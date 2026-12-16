@@ -75,11 +75,16 @@ func (s *Service) buildHostCommands(def Definition, caller Caller, policy *execP
 // runHostCommand executes one mapped host executable with translated sandbox
 // path arguments, a sanitized environment and the resolved working directory.
 func (s *Service) runHostCommand(ctx context.Context, def Definition, caller Caller, policy *execPolicy, spec hostCommandRuntime, inv bashbridge.Invocation) error {
-	args, err := translateHostArgs(ctx, policy, spec.mounts, inv.Cwd, inv.Args)
+	// Translation and the child's cwd must use the same normalized value. The
+	// shell can carry a cwd with surrounding whitespace (`cd '/host/ '`);
+	// trimming only in hostWorkingDir would let a relative argv path be checked
+	// against one path and opened from another.
+	sandboxCwd := normalizeHostCwd(inv.Cwd)
+	args, err := translateHostArgs(ctx, policy, spec.mounts, sandboxCwd, inv.Args)
 	if err != nil {
 		return bashbridge.ExitLine(1, "sandbox: "+denialMessage(err))
 	}
-	cwd, err := hostWorkingDir(ctx, policy, spec, inv.Cwd)
+	cwd, err := hostWorkingDir(ctx, policy, spec, sandboxCwd)
 	if err != nil {
 		return bashbridge.ExitLine(1, "sandbox: "+denialMessage(err))
 	}
@@ -146,8 +151,8 @@ func translateHostArgs(ctx context.Context, policy *execPolicy, mounts []resolve
 // absolute, a bare relative name (when it exists under cwd), a path-like
 // relative token (contains "/", "\\" or "."), an attached short-option value
 // (`-f<path>`), a `--flag=<path>` value, or an operand after "--". A pure flag
-// (`-n`, `--verbose`), a number without an existing cwd file and an attached
-// option string that is not path-like are not rewritten.
+// (`-n`, `--verbose`) and a number or attached option value that names no
+// existing cwd file are not rewritten.
 func translateHostToken(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, token string, operand bool) (string, error) {
 	if token == "" {
 		return token, nil
@@ -214,33 +219,73 @@ func splitAttachedShort(token string) (prefix, value string) {
 
 // hostAttachedPath handles an option value. A path-like value (absolute,
 // containing a separator, a dot or a backslash) MUST be checked even when it
-// does not exist; a missing attached path is a typed denial rather than a token
-// handed to the host process. A comma-separated value is checked segment by
-// segment, because an option parser may split it into several paths.
+// does not exist; a path-like value with no existing target is a typed denial
+// rather than a token handed to the host process. A bare value that names no
+// existing cwd path remains an option value. A comma-separated value is checked
+// as a complete path first, then segment by segment, because an option parser
+// may treat either the whole value or its parts as paths.
 func hostAttachedPath(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, value string) (string, bool, error) {
 	if value == "" || value == "-" {
 		return "", false, nil
 	}
 	if strings.Contains(value, ",") {
-		return hostAttachedCommaPath(ctx, policy, mounts, cwd, value)
+		fullTranslated, fullHandled, err := hostAttachedFullValue(ctx, policy, mounts, cwd, value)
+		if err != nil {
+			return "", false, err
+		}
+		translated, segmentHandled, err := hostAttachedCommaPath(ctx, policy, mounts, cwd, value)
+		if err != nil {
+			return "", false, err
+		}
+		if segmentHandled {
+			return translated, true, nil
+		}
+		if fullHandled {
+			return fullTranslated, true, nil
+		}
+		return "", false, nil
 	}
 	return hostArgPath(ctx, policy, mounts, cwd, value, true, true)
 }
 
-// hostAttachedCommaPath translates and checks each path segment of a
-// comma-joined option value. Pure option segments (`-rpath`) and non-path
-// values stay as they are; a path-like segment outside the mounts or missing
-// from the sandbox view is a typed denial. This deliberately fails closed:
-// option-list syntax is command-specific, so no comma heuristic may skip a
-// path.
+// hostAttachedFullValue checks the complete comma-bearing value before it is
+// split. A file literally named `secret,foo` must be denied when its rule
+// matches; checking only `secret` and `foo` would translate it into the denied
+// `<root>/secret,foo` path. A missing full value falls through to the segment
+// checks.
+func hostAttachedFullValue(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, value string) (string, bool, error) {
+	if value == "" || value == "-" {
+		return "", false, nil
+	}
+	if strings.Contains(value, "\\") {
+		return "", false, policy.denyHostPathReason(value, DenialOutsideMounts, "backslash path separators are not accepted in host command arguments")
+	}
+	sandboxPath := path.Clean(value)
+	if !strings.HasPrefix(value, "/") {
+		sandboxPath = path.Clean(path.Join(cwd, value))
+	}
+	if err := policy.AllowPath(ctx, bashbridge.PathRead, sandboxPath); err != nil {
+		return "", false, err
+	}
+	hostPath, exists := hostPathExists(mounts, sandboxPath)
+	if !exists {
+		return "", false, nil
+	}
+	return hostPath, true, nil
+}
+
+// hostAttachedCommaPath translates and checks each segment of a comma-joined
+// option value. A segment that names an existing cwd file or hits a deny rule
+// is checked even when it starts with "-" (`-secret`); otherwise pure option
+// segments (`-rpath`) and non-path values stay as they are.
 func hostAttachedCommaPath(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, value string) (string, bool, error) {
 	segments := strings.Split(value, ",")
 	changed := false
 	for index, segment := range segments {
-		if segment == "" || (strings.HasPrefix(segment, "-") && !isPathLikeRelative(segment)) {
+		if segment == "" {
 			continue
 		}
-		translated, ok, err := hostArgPath(ctx, policy, mounts, cwd, segment, true, true)
+		translated, ok, err := hostAttachedCommaSegment(ctx, policy, mounts, cwd, segment)
 		if err != nil {
 			return "", false, err
 		}
@@ -255,28 +300,38 @@ func hostAttachedCommaPath(ctx context.Context, policy *execPolicy, mounts []res
 	return "", false, nil
 }
 
-// checkBundledSuffixes checks every suffix of a bundled short-option token that
-// names an existing file in the sandbox view. `-xf<path>` is semantically
-// ambiguous without the command's option table, so a hidden denied path must
-// still fail before exec. A suffix that does not exist is not a path the
-// process could open and is left alone.
+// hostAttachedCommaSegment checks one candidate path inside a comma list or a
+// bundled option suffix. The file rules are applied before the existence test,
+// so a deny rule for a missing leading-dash name still fails closed. A segment
+// that is neither path-like, existing, nor denied remains a plain option value.
+func hostAttachedCommaSegment(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, segment string) (string, bool, error) {
+	if segment == "" {
+		return "", false, nil
+	}
+	sandboxPath := path.Clean(segment)
+	if !strings.HasPrefix(segment, "/") {
+		sandboxPath = path.Clean(path.Join(cwd, segment))
+	}
+	if err := policy.AllowPath(ctx, bashbridge.PathRead, sandboxPath); err != nil {
+		return "", false, err
+	}
+	return hostArgPath(ctx, policy, mounts, cwd, segment, true, true)
+}
+
+// checkBundledSuffixes checks every suffix of a bundled short-option token.
+// `-xf<path>` is semantically ambiguous without the command's option table, so
+// a hidden denied path (including `-xf-secret`) must still fail before exec.
+// Suffixes that name no path and hit no deny rule are left alone.
 func checkBundledSuffixes(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, token string) error {
 	if len(token) <= 2 || token[0] != '-' || token[1] == '-' {
 		return nil
 	}
 	for index := 2; index < len(token); index++ {
 		suffix := token[index:]
-		if suffix == "" || strings.HasPrefix(suffix, "-") || strings.Contains(suffix, ",") {
+		if suffix == "" || strings.Contains(suffix, ",") {
 			continue
 		}
-		candidate := path.Clean(suffix)
-		if !strings.HasPrefix(suffix, "/") {
-			candidate = path.Clean(path.Join(cwd, suffix))
-		}
-		if _, exists := hostPathExists(mounts, candidate); !exists {
-			continue
-		}
-		if _, _, err := hostArgPath(ctx, policy, mounts, cwd, suffix, true, false); err != nil {
+		if _, _, err := hostAttachedCommaSegment(ctx, policy, mounts, cwd, suffix); err != nil {
 			return err
 		}
 	}
@@ -286,8 +341,9 @@ func checkBundledSuffixes(ctx context.Context, policy *execPolicy, mounts []reso
 // hostArgPath is the shared path decision. It returns ok=false for a token the
 // policy keeps verbatim (a flag, a number with no matching cwd file, or a
 // non-path value); a path decision always passes the file rules before it is
-// translated. requireExisting is set for an attached option value: such a value
-// is a path, so a missing target must not be silently passed to the binary.
+// translated. requireExisting is set for an attached value: a path-like attached
+// value with no target is denied, while a bare value with no matching cwd file
+// remains an option value.
 func hostArgPath(ctx context.Context, policy *execPolicy, mounts []resolvedMount, cwd, value string, allowBare, requireExisting bool) (string, bool, error) {
 	if value == "" || value == "-" {
 		return "", false, nil
@@ -386,8 +442,14 @@ func (p *execPolicy) denyHostPathReason(target, code, reason string) error {
 	return errors.New(ruleDenialMarker + reason)
 }
 
+// normalizeHostCwd is the single cwd normalization used by argv translation,
+// hostWorkingDir and PWD. It trims surrounding whitespace and cleans the path.
+func normalizeHostCwd(cwd string) string {
+	return path.Clean(strings.TrimSpace(cwd))
+}
+
 func hostWorkingDir(ctx context.Context, policy *execPolicy, spec hostCommandRuntime, cwd string) (string, error) {
-	cleaned := path.Clean(strings.TrimSpace(cwd))
+	cleaned := normalizeHostCwd(cwd)
 	if cleaned == "." || cleaned == "/" {
 		return spec.scratch, nil
 	}

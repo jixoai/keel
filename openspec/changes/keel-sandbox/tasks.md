@@ -186,19 +186,25 @@
 - [x] 1c.2 Host command execution bridge: sanitized ENV, mapped cwd and every
       path-denoting argv token (absolute, bare relative, `./`/`../`, attached short
       option `-f<path>`, comma-joined/bundled option paths, `--flag=<path>`, operands
-      after `--`) translated through the file rules; a missing attached path is a
-      typed denial; numbers are checked when a same-named cwd file exists and stay
-      verbatim otherwise; process-group kill on timeout/cancel/output budget; exit
-      code and bounded streams; `sandbox.host_command` audit.
+      after `--`) translated through the file rules; a path-like attached value with
+      no target is a typed denial; numbers are checked when a same-named cwd file
+      exists and stay verbatim otherwise; the complete comma value and leading-dash
+      segments/suffixes are checked; translation and child cwd use one normalized
+      cwd; process-group kill on timeout/cancel/output budget; exit code and bounded
+      streams; `sandbox.host_command` audit.
       Evidence: `internal/sandbox/hostexec.go`, `hostproc_unix.go`,
       `hostcap_test.go`, `hostcap_exec_test.go`, `hostcap_argv_test.go`
       (`TestHostCommandRelativeAndAttachedPathBypassesAreDenied`,
       `TestHostCommandAllowedRelativePathIsTranslated`,
       `TestHostCommandNumericArgsAreCheckedWhenTheyNameFiles`,
       `TestHostCommandCommaAndBundledPathsAreChecked`,
+      `TestHostCommandCommaFullValueIsChecked`,
+      `TestHostCommandLeadingDashAttachedPathsAreChecked`,
+      `TestHostCommandCwdWhitespaceIsNormalizedBeforeTranslation`,
       `TestHostCommandLeavesPureFlagsNumbersAndOptionListsAlone`);
-      mutations: skipping attached relative paths, numeric file checks or
-      comma/bundled path checks each make the corresponding test fail.
+      mutations: skipping attached relative paths, numeric file checks,
+      comma/bundled path checks, the full comma value, the bundle suffix scan or
+      cwd normalization each make the corresponding test fail.
 - [x] 1c.3 `kind:"root"` derives the deployment host mapping (configured host roots
       read-only at `/host`, resolved host command allow rules), requires the name
       `root`, refuses caller-supplied mounts/rules, and fails typed when the

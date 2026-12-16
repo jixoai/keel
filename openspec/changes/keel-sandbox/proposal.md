@@ -80,9 +80,9 @@ ENV, quota and an owner. A Bot's `/workspace` stays its private content-addresse
   every path-denoting argv token (absolute, relative, attached short-option values,
   comma-joined/bundled option paths, `--flag=value`, operands after `--`) through the
   file rules, sanitizes ENV, kills the process group on timeout/cancellation/output
-  budget, and audits `sandbox.host_command`. A missing attached path is a typed
-  denial; a numeric token is checked when a same-named cwd file exists and stays
-  verbatim otherwise.
+  budget, and audits `sandbox.host_command`. A path-like attached value with no target
+  is a typed denial; a numeric token is checked when a same-named cwd file exists and
+  stays verbatim otherwise.
 - `POST /v1/sandboxes/{ref}/runs` is the operator HTTP run surface; it uses the
   existing `sandbox.run` key and passes the authenticated principal as the caller.
 - Boundary: the mapped binary runs as a host process under the keel identity; the file

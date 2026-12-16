@@ -70,11 +70,11 @@ A command rule may set `executable` to an absolute host binary. That is an expli
   absolute paths, bare relative names (when they exist under cwd), path-like relative
   tokens (containing `/`, `\` or `.`), attached short-option values (`-f<path>`,
   `-f=<path>`, `-DNAME=<path>`), comma-joined or bundled option paths, `--flag=<path>`
-  values, and operands after `--`. A missing attached path is a typed denial, and a
-  numeric token is checked when a same-named cwd file exists. Pure flags and non-path
-  option strings (`-n`, `-Wl,-z,now`) stay verbatim. A path outside every device is a
-  typed denial before exec. The child's cwd is the translated device path (or the run's
-  throwaway scratch).
+  values, and operands after `--`. A path-like attached value with no existing target
+  is a typed denial, and a numeric token is checked when a same-named cwd file exists.
+  Pure flags and option strings that name no existing cwd file (`-n`, `-Wl,-z,now`)
+  stay verbatim. A path outside every device is a typed denial before exec. The child's
+  cwd is the translated device path (or the run's throwaway scratch).
 - the child environment is constructed, never inherited: `PATH` is the configured
   executable roots, `HOME`/`TMPDIR` are the throwaway scratch, and shell/loader
   variables (`PATH`, `LD_*`, `DYLD_*`, `BASH_ENV`, ...) are stripped. Definition ENV

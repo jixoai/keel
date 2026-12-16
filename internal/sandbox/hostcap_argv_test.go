@@ -270,6 +270,135 @@ func TestHostCommandCommaAndBundledPathsAreChecked(t *testing.T) {
 	}
 }
 
+func TestHostCommandCommaFullValueIsChecked(t *testing.T) {
+	requireHostCommands(t)
+	hostRoot := t.TempDir()
+	execRoot := t.TempDir()
+	for _, name := range []string{"secret", "secret,foo"} {
+		if err := os.WriteFile(filepath.Join(hostRoot, name), []byte("SECRET"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reader := writeMappedExecutable(t, execRoot, "reader", `printf 'arg=%s\n' "$1"
+`)
+	service, _ := newHostCommandService(t, hostRoot, execRoot, nil, nil)
+	caller := testCaller(uuid.New())
+	def := hostCommandSandbox(caller.TenantID, hostRoot,
+		CommandRule{Mode: ModeAllow, Name: "reader", Executable: reader})
+	def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+		{Mode: ModeDeny, Path: "/host/secret,foo"},
+	}}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	// The complete comma-bearing value exists but is denied. Segment-only
+	// checking would translate `secret` and reconstruct the denied path.
+	for _, command := range []string{
+		"reader -fsecret,foo",
+		"reader --file=secret,foo",
+		"reader -f=secret,foo",
+	} {
+		result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: command})
+		if CodeOf(err) != CodeDenied || !containsDenial(result.Denials, DenialFileRule) {
+			t.Fatalf("full comma value %q: err=%v result=%+v", command, err, result)
+		}
+		if strings.Contains(result.Stdout, "arg=") {
+			t.Fatalf("full comma value reached the host process: %q", result.Stdout)
+		}
+	}
+}
+
+func TestHostCommandLeadingDashAttachedPathsAreChecked(t *testing.T) {
+	requireHostCommands(t)
+	hostRoot := t.TempDir()
+	execRoot := t.TempDir()
+	for _, name := range []string{"secret", "-secret"} {
+		if err := os.WriteFile(filepath.Join(hostRoot, name), []byte("SECRET"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reader := writeMappedExecutable(t, execRoot, "reader", `printf 'arg=%s\n' "$1"
+`)
+	service, _ := newHostCommandService(t, hostRoot, execRoot, nil, nil)
+	caller := testCaller(uuid.New())
+	def := hostCommandSandbox(caller.TenantID, hostRoot,
+		CommandRule{Mode: ModeAllow, Name: "reader", Executable: reader})
+	def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+		{Mode: ModeDeny, Path: "/host/secret"},
+		{Mode: ModeDeny, Path: "/host/-secret"},
+	}}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	// A leading dash must not turn a denied file into an unchecked option
+	// segment or bundled suffix. `-xfsecret` specifically exercises the bundle
+	// suffix scan without a path-like first value.
+	for _, command := range []string{
+		"reader -xfsecret",
+		"reader -f-secret,extra",
+		"reader -xf-secret",
+		"reader -xvf-secret",
+	} {
+		result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: command})
+		if CodeOf(err) != CodeDenied || len(result.Denials) == 0 {
+			t.Fatalf("leading-dash path %q: err=%v result=%+v", command, err, result)
+		}
+		if strings.Contains(result.Stdout, "arg=") {
+			t.Fatalf("leading-dash path reached the host process: %q", result.Stdout)
+		}
+	}
+}
+
+func TestHostCommandCwdWhitespaceIsNormalizedBeforeTranslation(t *testing.T) {
+	requireHostCommands(t)
+	hostRoot := t.TempDir()
+	execRoot := t.TempDir()
+	if err := os.WriteFile(filepath.Join(hostRoot, "secret.txt"), []byte("SECRET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// `/host/ ` must be a real virtual directory for gbash's cd to succeed; the
+	// host process cwd is then trimmed to /host.
+	if err := os.Mkdir(filepath.Join(hostRoot, " "), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	reader := writeMappedExecutable(t, execRoot, "reader", `printf 'arg=%s\n' "$1"
+`)
+	service, _ := newHostCommandService(t, hostRoot, execRoot, nil, nil)
+	caller := testCaller(uuid.New())
+	def := hostCommandSandbox(caller.TenantID, hostRoot,
+		CommandRule{Mode: ModeAllow, Name: "reader", Executable: reader})
+	// Blacklist mode keeps the `cd` builtin available, so the test can drive the
+	// whitespace cwd through the shell exactly as the reproduction does.
+	def.Commands = CommandPolicy{
+		Default: ModeAllow, DefaultAllowAcknowledged: true,
+		Rules: []CommandRule{{Mode: ModeAllow, Name: "reader", Executable: reader}},
+	}
+	def.Files = FilePolicy{Default: ModeAllow, Rules: []FileRule{
+		{Mode: ModeDeny, Path: "/host/secret.txt"},
+	}}
+	created, err := service.Create(context.Background(), caller, def)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	// gbash can carry a cwd with surrounding whitespace. Translation and the
+	// actual child cwd must use the same normalized value, or a denied relative
+	// path is checked under one path and opened under another.
+	for _, command := range []string{
+		`cd '/host/ ' && reader secret.txt`,
+		`cd '/host/ ' && reader ./secret.txt`,
+	} {
+		result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: command})
+		if CodeOf(err) != CodeDenied || !containsDenial(result.Denials, DenialFileRule) {
+			t.Fatalf("whitespace cwd %q: err=%v result=%+v", command, err, result)
+		}
+		if strings.Contains(result.Stdout, "arg=") {
+			t.Fatalf("whitespace cwd reached the host process: %q", result.Stdout)
+		}
+	}
+}
+
 func TestHostCommandShellMappingIsExplicitAndBashShaped(t *testing.T) {
 	requireHostCommands(t)
 	hostRoot := t.TempDir()

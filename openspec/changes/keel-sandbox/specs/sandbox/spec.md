@@ -190,17 +190,17 @@ A mapped host command MUST run with a constructed environment (configured PATH, 
 
 ### Requirement: Host command argv is path-checked
 
-Every argv token that can denote a path MUST be resolved against cwd, checked and
-translated before exec: absolute paths, existing bare relatives, path-like relatives,
-attached short-option values, comma-joined or bundled option paths, `--flag=value`
-values and `--` operands. A path outside every device, or a missing attached path,
-MUST be a typed denial before exec. A numeric token stays verbatim only when no
-same-named cwd file exists. Pure flags and non-path option strings remain verbatim.
+Every path-denoting argv token MUST be resolved against cwd, checked and translated:
+absolute paths, existing bare relatives, path-like relatives, attached short-option
+values, comma-joined or bundled option paths, `--flag=value` values and `--` operands.
+A path outside every device, or a path-like attached value with no target, MUST be a
+typed denial before exec. A numeric token stays verbatim only when no same-named cwd
+file exists; pure flags and option strings naming no file remain verbatim.
 
 #### Scenario: relative and attached argv paths are gated
 - **WHEN** a mapped command receives `secret.txt`, `-f/etc/passwd`, `-fsecret.txt,extra`, `-xfsecret.txt`, or an operand after `--`
-- **THEN** each path is checked against the file rules; a denied, outside or missing path prevents exec
-- **AND** pure flags and numbers without a matching cwd file pass through unchanged
+- **THEN** each path is checked against the file rules; a denied or outside path, or a path-like attached value with no target, prevents exec
+- **AND** pure flags and option strings naming no existing cwd file pass through unchanged
 
 ### Requirement: The root sandbox derives the deployment host mapping
 
