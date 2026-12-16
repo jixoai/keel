@@ -9,13 +9,23 @@ its numbers are the final head's (165 web files, 1506 citations).
 x = sha256(path) mod sum(weight), weight = (max declared load + 1) - declared load (integer tenths, gcd-reduced, walked over the sorted group names); equal declared loads reduce to groupNames[digest mod N]; placement is a pure function of the entry and the DECLARED baseline — never of sibling undeclared entries or input order
 
 ### Fixture digests (sha256, UTF-8 path)
-github.com/jixoai/keel/internal/webpush  ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7  mod3=2
-github.com/jixoai/keel/internal/fetchurl  c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563  mod3=0
-github.com/jixoai/keel/internal/delta  741c165f7d71f724fff805b3f4c8c56c4a58553707473bf4fc8cec7232f2e3b5  mod3=2
+github.com/jixoai/keel/internal/webpush  ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7  (equal-load slot = digest mod 3 = 2)
+github.com/jixoai/keel/internal/fetchurl  c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563  (equal-load slot = digest mod 3 = 0)
+github.com/jixoai/keel/internal/delta  741c165f7d71f724fff805b3f4c8c56c4a58553707473bf4fc8cec7232f2e3b5  (equal-load slot = digest mod 3 = 2)
 
 ### Real regression: the manifest that predates the two packages
-internal/webpush -> c (sha256 ac84da92d8ac4608820db95a06429d177b070dd4cd53f120ab1dbc3b1ca057c7, mod3=2)
-internal/fetchurl -> b (sha256 c9efdbf8baef9c3c6173f8f724d0bdf64b31c3d16612c49678a7b21fdb7d0563, mod3=0)
+The declared baseline at the shipped weights is not exactly equal (loads
+575.8 / 573.8 / 574.8 = group a / b / c), so the weights are not the plain
+one-unit-each case:
+
+```
+loads (a, b, c): 575.8, 573.8, 574.8
+weights:         [1, 3, 2]      (cap = 5758 + 10 tenths; gcd 2 -> tenths/2)
+total:           6              bounds [1, 4, 6]
+internal/webpush  ac84da92d8ac4608…  x = digest mod 6 = 5  -> c
+internal/fetchurl c9efdbf8baef9c3c…  x = digest mod 6 = 3  -> b
+```
+
 errors: 0  reversed input identical: true  counts: a=48 b=49 c=50
 
 ### Sibling independence (review P1)
