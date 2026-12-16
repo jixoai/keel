@@ -117,6 +117,16 @@ func TestVerifyCapabilities(t *testing.T) {
 func writeApp(t *testing.T, caps string) string {
 	t.Helper()
 	app := t.TempDir()
+	if err := writeAppAt(t, app, caps); err != nil {
+		t.Fatal(err)
+	}
+	return app
+}
+
+// writeAppAt writes the same layout below an existing directory, so the
+// packaging driver test can place it where `nsh package` would.
+func writeAppAt(t *testing.T, app, caps string) error {
+	t.Helper()
 	files := map[string][]byte{
 		"Keel.exe":                 peImage(imageFileMachineAMD64, pe32PlusMagic),
 		"nsh/bundle.nshc":          []byte("bytecode"),
@@ -128,13 +138,13 @@ func writeApp(t *testing.T, caps string) string {
 	for name, body := range files {
 		path := filepath.Join(app, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
+			return err
 		}
 		if err := os.WriteFile(path, body, 0o644); err != nil {
-			t.Fatal(err)
+			return err
 		}
 	}
-	return app
+	return nil
 }
 
 func writeZip(t *testing.T, files map[string][]byte) string {

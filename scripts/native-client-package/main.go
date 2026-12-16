@@ -1,16 +1,20 @@
-// Command native-client-package probes the Windows native-client toolchain,
-// packs the NSH app directory and verifies the archive the release embeds as
-// cmd/keel/assets/client.zip (issue #245).
+// Command native-client-package builds the Windows native client and verifies
+// the archive the release embeds as cmd/keel/assets/client.zip (issue #245).
 //
 // The native-windows job may run on a Windows self-hosted pool with no
-// zip/unzip/grep, no usable bash and no PowerShell that may run scripts. The
-// toolchain probe, the archive and every archive/PE/capability check therefore
-// live in this pure-Go helper instead of POSIX shell tools:
+// zip/unzip/grep, no POSIX shell and no PowerShell that may run scripts. Every
+// step is this pure-Go helper, so no `bash`, `sh`, `sed`, `awk`, `grep`, `zip`,
+// `unzip` or `file` has to exist on the runner:
 //
+//	go run ./scripts/native-client-package package [out-dir] [zip-path]
 //	go run ./scripts/native-client-package probe
 //	go run ./scripts/native-client-package archive <app-dir> <zip-path>
 //	go run ./scripts/native-client-package verify <zip-path> [expected-version]
 //
+// `package` is the whole release path: resolve the host, install the pinned
+// toolchain, assert nsh 0.9.x, add the MSVC target and llvm-tools, install
+// cargo-xwin when missing, run `nsh package --target windows` with the pinned
+// toolchain environment, check the app directory, then archive and verify it.
 // `probe` prints host=<triple> and toolchain=<name> as soon as they are
 // resolved, then fails unless nsh is 0.9.x and the toolchain is installed.
 // `archive` writes the app directory's contents flat, so extraction yields
@@ -47,6 +51,21 @@ func main() {
 	}
 	var err error
 	switch os.Args[1] {
+	case "package":
+		if len(os.Args) > 4 {
+			err = fmt.Errorf("package takes at most <out-dir> <zip-path>")
+		} else {
+			cfg := packageConfig{}
+			if len(os.Args) >= 3 {
+				cfg.outDir = os.Args[2]
+			}
+			if len(os.Args) == 4 {
+				cfg.archivePath = os.Args[3]
+			}
+			if cfg.root, err = os.Getwd(); err == nil {
+				err = packageClient(cfg, os.Stdout)
+			}
+		}
 	case "probe":
 		if len(os.Args) != 2 {
 			err = fmt.Errorf("probe takes no arguments")
@@ -79,7 +98,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: native-client-package probe | archive <app-dir> <zip-path> | verify <zip-path> [expected-version]")
+	fmt.Fprintln(os.Stderr, "usage: native-client-package package [out-dir] [zip-path] | probe | archive <app-dir> <zip-path> | verify <zip-path> [expected-version]")
 	os.Exit(2)
 }
 
@@ -94,19 +113,28 @@ func probe(out io.Writer) error {
 	}
 	toolchain := os.Getenv("NSH_RUST_TOOLCHAIN")
 	if toolchain == "" {
-		toolchain = "1.100.1-" + host
+		toolchain = toolchainForHost(host)
 	}
 	fmt.Fprintf(out, "host=%s\n", host)
 	fmt.Fprintf(out, "toolchain=%s\n", toolchain)
+	return assertProbe(execRun, toolchain, out)
+}
 
-	nshVersion, err := nshVersion()
+// toolchainForHost is the release's toolchain naming rule: the pinned Rust
+// series on the host triple rustc reports.
+func toolchainForHost(host string) string { return pinnedRust + "-" + host }
+
+// assertProbe is the version gate the packaging driver runs before it builds:
+// nsh must be 0.9.x and the pinned toolchain must be installed.
+func assertProbe(run runFunc, toolchain string, out io.Writer) error {
+	nshVersion, err := nshVersionWith(run)
 	if err != nil {
 		return err
 	}
 	if !strings.HasPrefix(nshVersion, "0.9.") {
 		return fmt.Errorf("nsh 0.9.x is required (found %s)", nshVersion)
 	}
-	installed, err := toolchainInstalled(toolchain)
+	installed, err := toolchainInstalled(run, toolchain)
 	if err != nil {
 		return err
 	}
@@ -119,19 +147,21 @@ func probe(out io.Writer) error {
 
 // rustcHost asks rustup's stable toolchain first (a developer machine may have
 // a custom cargo fork first on PATH), then falls back to rustc on PATH.
-func rustcHost() (string, error) {
-	var out []byte
+func rustcHost() (string, error) { return rustcHostWith(execRun) }
+
+func rustcHostWith(run runFunc) (string, error) {
+	var out string
 	var err error
 	if _, lookErr := exec.LookPath("rustup"); lookErr == nil {
-		out, err = runCommand("rustup", "run", "stable", "rustc", "-vV")
+		out, err = run("rustup", []string{"run", "stable", "rustc", "-vV"}, "", nil)
 	}
-	if out == nil || err != nil {
-		out, err = runCommand("rustc", "-vV")
+	if out == "" || err != nil {
+		out, err = run("rustc", []string{"-vV"}, "", nil)
 	}
 	if err != nil {
 		return "", err
 	}
-	return parseRustcHost(string(out))
+	return parseRustcHost(out)
 }
 
 func parseRustcHost(out string) (string, error) {
@@ -146,12 +176,14 @@ func parseRustcHost(out string) (string, error) {
 	return "", fmt.Errorf("rustc -vV: no host: line in output %q", strings.TrimSpace(out))
 }
 
-func nshVersion() (string, error) {
-	out, err := runCommand("nsh", "--version")
+func nshVersion() (string, error) { return nshVersionWith(execRun) }
+
+func nshVersionWith(run runFunc) (string, error) {
+	out, err := run("nsh", []string{"--version"}, "", nil)
 	if err != nil {
 		return "", fmt.Errorf("nsh 0.9.x is required: %w", err)
 	}
-	return parseNshVersion(string(out))
+	return parseNshVersion(out)
 }
 
 func parseNshVersion(out string) (string, error) {
@@ -162,12 +194,12 @@ func parseNshVersion(out string) (string, error) {
 	return fields[1], nil
 }
 
-func toolchainInstalled(toolchain string) (bool, error) {
-	out, err := runCommand("rustup", "toolchain", "list")
+func toolchainInstalled(run runFunc, toolchain string) (bool, error) {
+	out, err := run("rustup", []string{"toolchain", "list"}, "", nil)
 	if err != nil {
 		return false, err
 	}
-	return hasToolchain(string(out), toolchain), nil
+	return hasToolchain(out, toolchain), nil
 }
 
 func hasToolchain(list, toolchain string) bool {
@@ -177,20 +209,6 @@ func hasToolchain(list, toolchain string) bool {
 		}
 	}
 	return false
-}
-
-func runCommand(name string, args ...string) ([]byte, error) {
-	cmd := exec.Command(name, args...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		if msg := strings.TrimSpace(stderr.String()); msg != "" {
-			return nil, fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, msg)
-		}
-		return nil, fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
-	}
-	return out, nil
 }
 
 // archive writes every entry below appDir into a ZIP at archivePath with entry

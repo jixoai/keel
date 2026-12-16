@@ -325,7 +325,18 @@ node scripts/ui-alignment.mjs --web web
 
 ## 本地打包提示
 
-`scripts/package-native.sh` 与 `scripts/package-native-windows.sh` 只从 `PATH` 找 `nsh`
+`scripts/package-native.sh` 与 `scripts/native-client-package` 都只从 `PATH` 找 `nsh`
 （不再 prepend `$HOME/.nsh/bin`）。本机新装 nsh 后，`https://nsh.dev/install.sh` 只**打印**
 一行 `export PATH="<bin>:$PATH"`，它不写任何 shell profile——所以要自己把那一行加进
-`~/.zshrc` / `~/.bashrc`，或只对本次会话执行它；否则脚本会在 `command -v nsh` 处失败。
+`~/.zshrc` / `~/.bashrc`，或只对本次会话执行它；否则工具会在解析 `nsh` 时失败。
+
+Windows 原生客户端由纯 Go 的 `scripts/native-client-package` 打包（issue #245）：
+
+```
+go run ./scripts/native-client-package package [out-dir] [zip-path]
+```
+
+它依次解析 host、安装固定 toolchain、断言 nsh 0.9.x、加 MSVC target 与 `llvm-tools`、
+缺则安装 cargo-xwin、以固定 toolchain 环境执行 `nsh package --target windows`，然后归档并校验。
+整条链一个 argv 一个工具，不依赖 `bash`/`sh`、`zip`/`unzip`/`grep` 或 Git for Windows：
+Windows pool 上 `bash` 解析到 WSL stub（甚至没有 bash）也能出包。

@@ -229,14 +229,12 @@ jobs:
     # serializes behind the macOS machine (16.2m of x86_64 + 18.4m of Windows
     # in v0.17.0 run 48964530790).
     #
-    # Probe, archive and verification are pure Go
-    # (`scripts/native-client-package`): a Windows self-hosted pool may have no
-    # POSIX archive/search tools, no usable bash (the WSL stub can win PATH)
-    # and a PowerShell policy that refuses scripts. Every run step therefore
-    # uses pwsh. The packaging script is invoked through Git for Windows' own
-    # bash (never a PATH-resolved WSL stub) only for its environment setup,
-    # rustup shim and NSH call; all toolchain probing and archive checks are
-    # the Go helper.
+    # Packaging is one pure-Go command (`scripts/native-client-package
+    # package`): toolchain resolution and the rustup installs, the NSH call,
+    # the archive and every verification check. A Windows self-hosted pool may
+    # have no POSIX archive/search tools and no usable bash (the WSL stub can
+    # win PATH), so nothing in this job is a shell script or a `bash.exe`
+    # invocation; every run step uses pwsh.
     if: ${{ inputs.reuse_run_id == '' }}
     runs-on: ${{ fromJSON(vars.WIN_POOL || '["windows-latest"]') }}
     timeout-minutes: 60
@@ -275,27 +273,6 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: install Rust 1.100.1 and the Windows target
-        run: |
-          rustup toolchain install 1.100.1 --profile minimal
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustup target add x86_64-pc-windows-msvc --toolchain 1.100.1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustup component add llvm-tools --toolchain 1.100.1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustc --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: install cargo-xwin
-        run: |
-          $cargoXwin = Join-Path $HOME ".cargo/bin/cargo-xwin.exe"
-          if (-not (Test-Path $cargoXwin)) {
-            rustup run 1.100.1 cargo install --locked cargo-xwin
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          & $cargoXwin --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: fixed NSH build dir
         # Fixed path (see native-macos): the self-hosted disk keeps it in
         # place; the hosted job receives it from actions/cache below.
@@ -316,19 +293,17 @@ jobs:
             ~/.cache/keel/nsh-target-windows
           key: nsh-native-windows-${{ runner.os }}-${{ runner.arch }}-${{ env.NSH_VERSION }}-rust-${{ env.RUST_VERSION }}-${{ hashFiles('web/nsh.lock') }}
       - name: package the native client (Windows amd64)
+        # One command, `scripts/native-client-package package`: resolve the
+        # host, install the pinned toolchain, assert the NSH pin, add the MSVC
+        # target and llvm-tools, install cargo-xwin when missing, run
+        # `nsh package --target windows` with the pinned toolchain environment,
+        # then write and verify the archive. It is a Go program with one argv
+        # per tool: no POSIX shell, no zip/unzip/grep and no Git for Windows
+        # dependency, so a pool whose `bash` resolves to the WSL stub packages
+        # the same way.
         run: |
           $env:CARGO_TARGET_DIR = Join-Path $HOME ".cache/keel/nsh-target-windows"
-          # The packaging script keeps the rustup shim and the NSH call; it is
-          # the one step that still needs bash. Resolve Git for Windows' own
-          # bash explicitly so a WSL stub on PATH can never win. Probe, archive
-          # and verify are the pure-Go helper.
-          $gitDir = Split-Path (Split-Path (Get-Command git).Source)
-          $bash = Join-Path $gitDir "bin/bash.exe"
-          if (-not (Test-Path $bash)) {
-            Write-Host "::error::Git for Windows bash not found at $bash"
-            exit 1
-          }
-          & $bash ./scripts/package-native-windows.sh "$env:RUNNER_TEMP/native-windows" "$env:RUNNER_TEMP/client-windows-amd64.zip"
+          go run ./scripts/native-client-package package "$env:RUNNER_TEMP/native-windows" "$env:RUNNER_TEMP/client-windows-amd64.zip"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $ref = "${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
           $version = $ref -replace '^v', ''
