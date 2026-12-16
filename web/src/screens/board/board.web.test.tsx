@@ -12,11 +12,12 @@
 // browser viewport to measure and `forward()` rejects with
 // ERR_NSH_TEST_UNSUPPORTED. Their green run is therefore VACUOUS (zero
 // assertions in each case); only the web run above proves the clipping.
-// CI COVERAGE: the `web-tests` job's shard a runs the web-target command above
-// as its own step alongside the TUI suite; board.tui.test.tsx remains the
-// TUI layout smoke and the same-share geometry gate. nsh 0.10.0 ships the
-// nsh-testing wasm32 fix (upstream longbridge/nsh#5348, fixed by #5115), so
-// both the CI and local gate run without the removed 0.9.0 patch.
+// CI COVERAGE: the `web-extras` job (issue #434) runs the web-target command
+// above; the three `web-tests` shards run the TUI suite in parallel, and
+// board.tui.test.tsx remains the TUI layout smoke and same-share geometry gate.
+// nsh 0.10.0 ships the nsh-testing wasm32 fix (upstream longbridge/nsh#5348,
+// fixed by #5115), so both the CI and local gate run without the removed 0.9.0
+// patch.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 

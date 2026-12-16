@@ -12,7 +12,7 @@
 |---|---|---|---|---|---|
 | — | v0.22.0 发布准备 | 发版 | `task/keel-v0.22.0` · `.worktrees/keel-v0.22.0` | 版本 0.22.0 / build 30；`docs/releases/v0.22.0.md` 覆盖 0.21.0 以来全部已合 PR；未打 tag、未发 release | PR 独立复核 → 合并；tag 由后续发版批次执行 |
 | — | ComponentsPreview（协作者，非本编排） | 写（协作者在跑） | 协作者 · issue #316/#361 · `task/feat-components-preview-shell` · `keel/.worktrees/keel-components-preview` | 分支 head `89d71825`；#361 更新 2026-12-16T10:17Z（no-iframe 双 NSH player）；worktree 有未提交改动；无 PR | 由协作者自收 canonical report/PR；本编排只监控不抢写 |
-| 424 | CI 再加速 / runner 排队 / 外部 PR 审批 | 文档（决策） | `task/keel-ci-speed` · `keel/.worktrees/keel-ci-speed` | 量测（15:44Z 前）：`test-windows` 因 `WIN_POOL` 指向 public repo 不可达的 runner 组排队 1h16m–3h27m；Owner 已删 `WIN_POOL`/`MACOS_POOL`，Release 改 hosted；web shard a 串行附加门占 5.4–11.8m；nightly 跑全量 job；无原生 queued-fallback | PR 合并；旧 queued runs cancel/rerun；重新启用 self-hosted 需 approval + workflow-diff review + ephemeral/JIT；nsh 0.10 已合 `e510867e`，实现分单随后 |
+| 424 | CI 再加速 / runner 排队 / 外部 PR 审批 | 文档（决策）+ 实现（#434） | `task/keel-ci-speed`（PR #426 已合） · `task/keel-ci-impl` · `keel/.worktrees/keel-ci-impl` | 决策记录已合；#434 实现 web-extras 并行门、nightly 拆到 `chaos.yml`、删除 18 个死缓存并修正 NSH cache save 路径（PR #436） | PR #436 独立复核 → 合并；启用 self-hosted 仍需 approval + workflow-diff review + ephemeral/JIT |
 
 **上表是本编排的活跃面**：我们自己的写线只有 v0.22.0 发布准备；ComponentsPreview 是协作者独立 lane，不计入本编排；未列出的 issue 都在下面的批次里排队，不把未开始的事写成“推进中”。#421 archive 等下一批事项见 §5。
 
@@ -307,5 +307,5 @@ triage
 - **单机重构建**：任何新写线启动前先看 `pgrep -fl 'nsh test|nsh package'`；并行只会制造假失败。
 - **冲突时没有 CI run**：PR 与 main 冲突时 GitHub 可能不创建任何 workflow run，`gh pr checks` 显示 "no checks reported" 不是绿。合并前必须看 `mergeStateStatus`/`mergeable`，必要时本地 `git merge-tree --write-tree` 确认。
 - **shard 清单自动落组**：新增 Go 包 / web 测试文件会按路径哈希落组（纯函数）；`--check` 失败信息带再生命令，仍建议 `--generate` + `--check`。
-- **CI 关键路径**：race 拆三组后（10–14m）关键路径在 web shards；#392 的 23.1m 在 run `49783235713` 复现为 21.6m。2026-12-16 复核（`docs/ci-speed.md`）：15:44Z 前可见排队是 `test-windows` 的 `WIN_POOL` 组不可达（Windows job 1h16m–3h27m）；Owner 已删 vars，旧 runs 需 cancel/rerun，web shard a 串行附加门占 5.4–11.8m；nightly 仍跑全量 job。
+- **CI 关键路径**：race 拆三组后（10–14m）关键路径在 web shards；#392 的 23.1m 在 run `49783235713` 复现为 21.6m。2026-12-16 复核（`docs/ci-speed.md`）：15:44Z 前可见排队是 `test-windows` 的 `WIN_POOL` 组不可达（Windows job 1h16m–3h27m）；Owner 已删 vars，旧 runs 需 cancel/rerun。web shard a 的串行附加门（5.4–11.8m）已由 #434 移到并行的 `web-extras`；nightly 已拆到独立的 `chaos.yml`，不再跑全量 CI 或占 main concurrency group。
 - **Windows 打包实证缺口**：`native-windows` 只在 tag/workflow_dispatch 跑；#399 后的「无 bash 实际打包」首次证明仍是下一次 tag（任务 6.6），真实 Windows 验收（5.4）未做。旧 run `49809950784` 的 `test-windows` 仍排队；`WIN_POOL` 已于 15:44Z 删除，需 cancel/rerun 后才按 hosted 重跑，不能以 PR 检查的 pending 当作通过。

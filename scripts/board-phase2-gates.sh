@@ -727,7 +727,8 @@ run_block "nsh-check" "$repo_root/web" "$raw_dir/nsh-check.log" "nsh check" nsh 
 # state tabs, the selected 2px underline and the 1280 no-regression rows.
 # Issue #309: the web target runs when the wasm toolchain is present
 # (wasm32 target, llvm-tools, wasm-bindgen-cli 0.2.129 — see web/README.md);
-# CI shard a installs the same toolchain and runs this file with `--target web`.
+# CI's `web-extras` job installs the same toolchain and runs this file with
+# `--target web` (issue #434; the TUI shards run the TUI suite in parallel).
 # nsh 0.10.0 ships the nsh-testing wasm32 fix (upstream longbridge/nsh#5348,
 # fixed by #5115), so the browser gate no longer needs the removed 0.9.0 patch.
 run_block "board-mobile-web" "$repo_root/web" "$raw_dir/board-mobile-web.log" \

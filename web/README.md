@@ -26,9 +26,9 @@
 **web target 测试需要 wasm 工具链**：`nsh test --target web` 会构建 wasm 测试宿主，
 需要 `rustup target add wasm32-unknown-unknown`、`rustup component add llvm-tools` 和
 `cargo install wasm-bindgen-cli --version 0.2.129 --locked`，并让 `~/.cargo/bin` 与
-rustup 的 `llvm-ar` 目录在 `PATH` 内。CI 的 `web-tests` 作业在 shard a 安装同一工具链，
-并在 TUI 套件之后运行 `nsh test --target web src/screens/board/board.web.test.tsx`
-（#309）。`nsh package --target web` 同样使用这套 wasm 工具链，本仓每次发布都走它。
+rustup 的 `llvm-ar` 目录在 `PATH` 内。CI 的 `web-extras` 作业安装同一工具链，
+并在三个 TUI 分片并行时运行 `nsh test --target web src/screens/board/board.web.test.tsx`
+（#309/#434）。`nsh package --target web` 同样使用这套 wasm 工具链，本仓每次发布都走它。
 **不跟随 nightly**：nightly 是滚动目标，不能作为可复现的发布输入（0.6.x nightly 曾移除
 `Speech` 导出导致 web 构建失败）。
 
@@ -48,7 +48,7 @@ nsh run --target tui                        # 真实终端开发宿主
 > **Board 窄屏裁切门禁**：`board.web.test.tsx` 只有在 `nsh test --target web` 才真正
 > 断言（默认 headless 与 `--target tui` 经 `view.forward()` 的
 > `ERR_NSH_TEST_UNSUPPORTED` 探测后直接返回，**绿是空断言**，不代表裁切通过）。
-> CI 的 `web-tests` shard a 在 TUI 套件之后运行 `--target web` 版（工具链见上节），
+> CI 的 `web-extras` 作业运行 `--target web` 版（工具链见上节），与三个 TUI 分片并行，
 > 覆盖 queue 与 task 两页在 1280×900 / 390×844 的占比、复制链接边界与真实浏览器
 > `clipped`；`nsh check` + `nsh package --target web` + 浏览器证据继续覆盖打包产物。
 > `scripts/board-phase2-gates.sh` 的 `board-mobile-web` gate 同样执行该命令。
