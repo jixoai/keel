@@ -30,6 +30,7 @@ import (
 	"log/slog"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -130,7 +131,13 @@ type Events struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
-	closed bool
+	// active tracks the same producer goroutines as wg (listen supervisors and
+	// debounced refreshes) so Stop can record honest abandonment when wg.Wait
+	// does not finish inside the deadline.
+	active       atomic.Int64
+	closedCh     chan struct{}
+	closed       bool
+	abandonedCnt atomic.Int64
 
 	// listenCancels tracks the per-server supervisor (one per server), so a
 	// successful reconnect can replace the old connection's stream.
@@ -159,11 +166,12 @@ func NewEvents(options EventsOptions) *Events {
 		options.Now = time.Now
 	}
 	return &Events{
-		options: options,
-		logger:  options.Logger,
-		fleet:   options.Fleet,
-		dirty:   make(map[string]map[string]bool),
-		errors:  make(map[string]string),
+		options:  options,
+		logger:   options.Logger,
+		fleet:    options.Fleet,
+		dirty:    make(map[string]map[string]bool),
+		errors:   make(map[string]string),
+		closedCh: make(chan struct{}),
 	}
 }
 
@@ -249,22 +257,62 @@ func (e *Events) MarkDirty(server, kind string) {
 		return
 	}
 	e.mu.Lock()
-	defer e.mu.Unlock()
+	if e.closed {
+		e.mu.Unlock()
+		return
+	}
 	if e.dirty[server] == nil {
 		e.dirty[server] = make(map[string]bool, 3)
 	}
 	e.dirty[server][kind] = true
 	if e.timer != nil {
+		e.mu.Unlock()
 		return
 	}
 	e.pendingGen++
 	generation := e.pendingGen
 	timer := e.options.After(e.options.Debounce)
 	e.timer = timer
+	// Track the debounce goroutine under the same lock Stop uses to set closed,
+	// so Wait never races an Add after shutdown and a blocked refresh is part
+	// of the bounded join.
+	e.wg.Add(1)
+	e.active.Add(1)
+	closedCh := e.closedCh
+	e.mu.Unlock()
 	go func() {
-		<-timer
-		e.flushGeneration(context.Background(), generation)
+		defer e.finishGoroutine()
+		select {
+		case <-timer:
+			// The refresh keeps its background context: its transport is
+			// unblocked (closed) before Stop's bounded join, so the write it
+			// may be stuck in cannot outlive the join.
+			e.flushGeneration(context.Background(), generation)
+		case <-closedCh:
+		}
 	}()
+}
+
+func (e *Events) startGoroutineLocked() {
+	e.wg.Add(1)
+	e.active.Add(1)
+}
+
+func (e *Events) finishGoroutine() {
+	e.active.Add(-1)
+	e.wg.Done()
+}
+
+// defaultEventsStopWait bounds Stop when the caller supplies no deadline.
+const defaultEventsStopWait = 5 * time.Second
+
+// AbandonedJoins reports how many shutdown joins expired with event producer
+// goroutines still running.
+func (e *Events) AbandonedJoins() int64 {
+	if e == nil {
+		return 0
+	}
+	return e.abandonedCnt.Load()
 }
 
 // pending reports the currently dirty servers and kinds (tests and shutdown).
@@ -627,7 +675,7 @@ func (e *Events) startSupervisor(server *mcp.Server) {
 	}
 	// Add under the same lock Stop uses to set closed, so Wait never races an
 	// Add that started after shutdown.
-	e.wg.Add(1)
+	e.startGoroutineLocked()
 	e.mu.Unlock()
 
 	ctx, cancel := context.WithCancel(parent)
@@ -643,7 +691,7 @@ func (e *Events) startSupervisor(server *mcp.Server) {
 	e.listenMu.Unlock()
 
 	go func() {
-		defer e.wg.Done()
+		defer e.finishGoroutine()
 		e.supervise(ctx, server)
 	}()
 }
@@ -675,8 +723,9 @@ func (e *Events) ServerReconnected(name string) {
 	}
 }
 
-// Stop cancels every listener and waits for the goroutines.
-func (e *Events) Stop() {
+// Cancel cancels every listener/debouncer and rejects new producer work. It
+// does not wait. It is idempotent.
+func (e *Events) Cancel() {
 	if e == nil {
 		return
 	}
@@ -687,11 +736,60 @@ func (e *Events) Stop() {
 	}
 	e.closed = true
 	cancel := e.cancel
+	close(e.closedCh)
 	e.mu.Unlock()
 	if cancel != nil {
 		cancel()
 	}
-	e.wg.Wait()
+}
+
+// Stop cancels producers, closes/unblocks transports before joining them, and
+// bounded-waits for the listen supervisors and debounce goroutines within ctx
+// (or a default bound when ctx has no deadline). A producer still running at
+// the deadline is recorded as abandoned (AbandonedJoins counter plus warning)
+// and left behind instead of hanging the host teardown.
+func (e *Events) Stop(ctx context.Context) {
+	if e == nil {
+		return
+	}
+	e.Cancel()
+	if fleet := e.currentFleet(); fleet != nil {
+		for _, server := range fleet.Servers() {
+			server.Unblock()
+		}
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	waitCtx, waitCancel := ctx, context.CancelFunc(func() {})
+	if _, ok := ctx.Deadline(); !ok {
+		waitCtx, waitCancel = context.WithTimeout(ctx, defaultEventsStopWait)
+	}
+	defer waitCancel()
+	if e.active.Load() == 0 {
+		return
+	}
+	joined := make(chan struct{})
+	go func() {
+		e.wg.Wait()
+		close(joined)
+	}()
+	select {
+	case <-joined:
+	case <-waitCtx.Done():
+		if e.active.Load() == 0 {
+			select {
+			case <-joined:
+				return
+			default:
+			}
+		}
+		e.abandonedCnt.Add(1)
+		if e.logger != nil {
+			e.logger.Warn("mcp event producers abandoned after the shutdown budget",
+				"err", waitCtx.Err(), "active", e.active.Load())
+		}
+	}
 }
 
 func (e *Events) listenFor(server *mcp.Server) bool {

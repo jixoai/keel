@@ -20,6 +20,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -192,6 +193,26 @@ func (s *Server) SetAppReadiness(fn func(appID string) bool) {
 	s.appReadiness = fn
 }
 
+// Unblock releases a blocked Send/Receive on the server's transport without
+// waiting for the child process to exit. Manager.Close still performs the
+// bounded transport close and reap after the producers have joined.
+func (s *Server) Unblock() {
+	if s == nil {
+		return
+	}
+	if unblocker, ok := s.Transport.(interface{ Unblock() }); ok {
+		unblocker.Unblock()
+		return
+	}
+	if s.Transport != nil {
+		_ = s.Transport.Close()
+		return
+	}
+	if s.Client != nil {
+		_ = s.Client.Close()
+	}
+}
+
 // Manager owns every MCP connection of one host.
 type Manager struct {
 	mu        sync.Mutex
@@ -212,6 +233,12 @@ type Manager struct {
 	slots        map[string]*serverSlot
 	healthCancel context.CancelFunc
 	healthDone   chan struct{}
+	healthActive atomic.Int64
+
+	// abandonedJoins counts bounded teardown joins that expired with MCP work
+	// still running (the monitor or client closers). Stuck work is logged and
+	// left behind instead of hanging the host teardown.
+	abandonedJoins atomic.Int64
 }
 
 // Connect connects the enabled entries. It always returns a manager so callers
@@ -776,23 +803,128 @@ func (m *Manager) PromptSection() string {
 	return strings.Join(lines, "\n")
 }
 
-// Close closes every connection; failures are joined.
-func (m *Manager) Close() error {
+// Close closes every connection with a bounded wait; failures are joined. The
+// no-context form delegates to CloseContext with a default bound so a test
+// cleanup or other direct caller cannot hang forever.
+func (m *Manager) Close() error { return m.CloseContext(context.Background()) }
+
+// CloseContext cancels the health monitor, closes/unblocks every transport,
+// then bounded-joins the monitor and the client closers within ctx (or a
+// default bound when ctx has no deadline). Stuck work is recorded and
+// abandoned instead of leaving a wait-forever-then-close inversion.
+func (m *Manager) CloseContext(ctx context.Context) error {
 	if m == nil {
 		return nil
 	}
-	// Stop the health monitor before taking the server lock: the monitor calls
-	// Servers(), which takes the same lock, and this order is the only one that
-	// cannot deadlock.
-	m.stopHealthMonitor()
-	m.mu.Lock()
-	defer m.mu.Unlock()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	m.stopHealthMonitor(ctx)
+	return m.closeClients(ctx)
+}
+
+// CancelHealthMonitor cancels the health monitor loop without waiting. The
+// shutdown orchestrator uses it together with Events.Cancel before closing
+// transports and joining producers.
+func (m *Manager) CancelHealthMonitor() {
+	if m == nil {
+		return
+	}
+	m.healthMu.Lock()
+	cancel := m.healthCancel
+	m.healthMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// UnblockTransports closes/unblocks every live server transport so a blocked
+// Send/Receive returns. Process reaping is still Close's bounded job.
+func (m *Manager) UnblockTransports() {
+	if m == nil {
+		return
+	}
+	for _, server := range m.Servers() {
+		server.Unblock()
+	}
+}
+
+// AbandonedJoins reports how many teardown joins expired with MCP work still
+// running.
+func (m *Manager) AbandonedJoins() int64 {
+	if m == nil {
+		return 0
+	}
+	return m.abandonedJoins.Load()
+}
+
+// defaultManagerCloseWait bounds Close/CloseContext when the caller supplies no
+// deadline and each close step so a pathological transport cannot hang tests or
+// a process teardown forever.
+const defaultManagerCloseWait = 5 * time.Second
+
+func boundedWaitContext(ctx context.Context, fallback time.Duration) (context.Context, context.CancelFunc) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if _, ok := ctx.Deadline(); ok {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, fallback)
+}
+
+func (m *Manager) closeClients(ctx context.Context) error {
+	servers := m.Servers()
+	type closeResult struct {
+		name string
+		err  error
+	}
+	results := make(chan closeResult, len(servers))
+	remaining := 0
+	for _, server := range servers {
+		if server == nil || server.Client == nil {
+			continue
+		}
+		remaining++
+		go func(server *Server) {
+			results <- closeResult{name: server.Entry.Name, err: server.Client.Close()}
+		}(server)
+	}
+	if remaining == 0 {
+		return nil
+	}
+	waitCtx, cancel := boundedWaitContext(ctx, defaultManagerCloseWait)
+	defer cancel()
+
 	var failures []string
-	for _, server := range m.servers {
-		if server.Client != nil {
-			if err := server.Client.Close(); err != nil {
-				failures = append(failures, fmt.Sprintf("%s: %v", server.Entry.Name, err))
+waitLoop:
+	for remaining > 0 {
+		select {
+		case res := <-results:
+			remaining--
+			if res.err != nil {
+				failures = append(failures, fmt.Sprintf("%s: %v", res.name, res.err))
 			}
+		case <-waitCtx.Done():
+			// Drain completed closes before recording the abandoned ones.
+			for {
+				select {
+				case res := <-results:
+					remaining--
+					if res.err != nil {
+						failures = append(failures, fmt.Sprintf("%s: %v", res.name, res.err))
+					}
+				default:
+					break waitLoop
+				}
+			}
+		}
+	}
+	if remaining > 0 {
+		m.abandonedJoins.Add(1)
+		if m.logger != nil {
+			m.logger.Warn("mcp client closes abandoned after the shutdown budget",
+				"err", waitCtx.Err(), "servers", remaining)
 		}
 	}
 	if len(failures) > 0 {

@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -69,15 +70,19 @@ type StdioTransport struct {
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
 
-	writeMu sync.Mutex
+	// writeSlot serializes Send writes. A channel instead of a sparse mutex is
+	// what lets a context cancellation or Close wake a Send waiting behind a
+	// blocked write.
+	writeSlot chan struct{}
 
 	incoming chan Message
-	// closedCh is closed by Close and wakes a blocked Receive.
+	// closedCh is closed by Close/Unblock and wakes a blocked Receive.
 	closedCh chan struct{}
 	// done is closed when the child process exits (cmd.Wait returned).
 	done chan struct{}
 
-	closeOnce sync.Once
+	unblockOnce sync.Once
+	closeOnce   sync.Once
 }
 
 // NewStdioTransport returns a transport that spawns options.Command on Start.
@@ -94,10 +99,11 @@ func NewStdioTransport(options StdioTransportOptions) *StdioTransport {
 		options.Stderr = os.Stderr
 	}
 	return &StdioTransport{
-		options:  options,
-		incoming: make(chan Message, 16),
-		closedCh: make(chan struct{}),
-		done:     make(chan struct{}),
+		options:   options,
+		incoming:  make(chan Message, 16),
+		writeSlot: make(chan struct{}, 1),
+		closedCh:  make(chan struct{}),
+		done:      make(chan struct{}),
 	}
 }
 
@@ -200,8 +206,15 @@ func (t *StdioTransport) reportError(err error) {
 	}
 }
 
-// Send writes one message as a JSON line.
+// Send writes one message as a JSON line. A context deadline/cancellation or
+// transport Close unblocks a write to a child that stopped reading stdin: pipes
+// on Unix carry a write deadline, platforms without deadlines fall back to a
+// close watchdog. The write slot acquisition is interruptible too, so a second
+// sender cannot hang behind the first.
 func (t *StdioTransport) Send(ctx context.Context, message Message) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -217,13 +230,125 @@ func (t *StdioTransport) Send(ctx context.Context, message Message) error {
 	if !started || closed || stdin == nil {
 		return &ConnectionClosedError{}
 	}
-	t.writeMu.Lock()
-	defer t.writeMu.Unlock()
-	if _, err := stdin.Write(data); err != nil {
+
+	select {
+	case t.writeSlot <- struct{}{}:
+		defer func() { <-t.writeSlot }()
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.closedCh:
+		return &ConnectionClosedError{}
+	}
+
+	// Re-check after acquiring the slot: Close may have won the race, or the
+	// context may have expired while another write held the slot.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	t.mu.Lock()
+	started, closed, stdin = t.started, t.closed, t.stdin
+	t.mu.Unlock()
+	if !started || closed || stdin == nil {
+		return &ConnectionClosedError{}
+	}
+
+	if err := t.writeAll(ctx, stdin, data); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		t.mu.Lock()
+		closed := t.closed
+		t.mu.Unlock()
+		if closed {
+			return &ConnectionClosedError{}
+		}
 		return &ConnectionClosedError{Message: "MCP stdio write: " + err.Error()}
 	}
 	return nil
 }
+
+// writeAll writes one frame under a context-aware write deadline or a
+// close-based watchdog when the stream cannot carry a deadline (Windows
+// pipes return os.ErrNoDeadline). The mechanism mirrors internal/gateway's
+// StdioTransport.writeFrame. A failed/interrupted write closes the write side
+// so a partial frame cannot corrupt later messages.
+func (t *StdioTransport) writeAll(ctx context.Context, stdin io.WriteCloser, data []byte) error {
+	if setter, ok := stdin.(interface{ SetWriteDeadline(time.Time) error }); ok {
+		deadline, _ := ctx.Deadline()
+		if err := setter.SetWriteDeadline(deadline); err == nil {
+			var mu sync.Mutex
+			done := false
+			stop := context.AfterFunc(ctx, func() {
+				mu.Lock()
+				defer mu.Unlock()
+				if done {
+					return
+				}
+				// A cancellation without a deadline still has to wake Write.
+				_ = setter.SetWriteDeadline(time.Now())
+			})
+			_, err := stdin.Write(data)
+			mu.Lock()
+			done = true
+			_ = setter.SetWriteDeadline(time.Time{})
+			mu.Unlock()
+			stop()
+			if err != nil {
+				t.unblock()
+			}
+			return err
+		} else if !errors.Is(err, os.ErrNoDeadline) {
+			return fmt.Errorf("mcp: stdio write deadline: %w", err)
+		}
+		// The stream has the method but cannot carry a deadline: fall through
+		// to the close watchdog instead of failing the connection.
+	}
+
+	var mu sync.Mutex
+	done := false
+	stop := context.AfterFunc(ctx, func() {
+		mu.Lock()
+		if done {
+			mu.Unlock()
+			return
+		}
+		done = true
+		mu.Unlock()
+		// Closing stdin/closedCh is the only way to unblock this write; a full
+		// Close still terminates and reaps the child.
+		t.unblock()
+	})
+	_, err := stdin.Write(data)
+	mu.Lock()
+	done = true
+	mu.Unlock()
+	stop()
+	if err != nil {
+		t.unblock()
+	}
+	return err
+}
+
+// Unblock closes the write side and wakes blocked Send/Receive without waiting
+// for the child process to exit. Close still performs the bounded termination
+// and reap, so shutdown can unblock producers before joining them.
+func (t *StdioTransport) Unblock() { t.unblock() }
+
+func (t *StdioTransport) unblock() {
+	t.unblockOnce.Do(func() {
+		t.mu.Lock()
+		t.closed = true
+		stdin := t.stdin
+		t.mu.Unlock()
+		close(t.closedCh)
+		if stdin != nil {
+			_ = stdin.Close()
+		}
+	})
+}
+
+// Done is closed when the child process has exited.
+func (t *StdioTransport) Done() <-chan struct{} { return t.done }
 
 // Receive returns the next message, io.EOF once the transport closed, or the
 // context error.
@@ -260,19 +385,16 @@ func (t *StdioTransport) Receive(ctx context.Context) (Message, error) {
 // server exit, then SIGTERM, then SIGKILL. It is idempotent.
 func (t *StdioTransport) Close() error {
 	t.closeOnce.Do(func() {
+		// Close the write side/wake channel first: a Send blocked on a child
+		// that stopped reading stdin must return before the process wait.
+		t.unblock()
 		t.mu.Lock()
-		t.closed = true
 		started := t.started
-		stdin := t.stdin
 		cmd := t.cmd
 		t.mu.Unlock()
-		close(t.closedCh)
 
 		if !started || cmd == nil || cmd.Process == nil {
 			return
-		}
-		if stdin != nil {
-			_ = stdin.Close()
 		}
 		grace := stdinCloseGrace
 		if timeout := t.options.CloseTimeout; timeout < 0 {

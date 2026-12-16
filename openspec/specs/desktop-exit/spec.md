@@ -70,8 +70,16 @@ its context-aware job goroutines within that bound before the store close so no
 live writer races the WAL checkpoint.
 The store close is the deliberate exception: it is a critical close that still
 runs after the deadline is spent, covered by a reserve inside the budget.
-In-process resource closers that cannot accept a context MUST be synchronous and
-bounded by construction. The supervisor's grace MUST outlast the total deadline,
+Non-context closers MUST be audited against their implementation, not assumed
+bounded by construction: the MCP stdio shutdown path (#418) cancels producers,
+closes/unblocks transports before bounded joins, and records/abandons stuck
+work, while the known P2 exceptions still open are superagent provider/join
+order, boardSurface.Close, static-plugin closers, the fileStore closed-write
+gate, DecisionBroker close callbacks, hooks/triggers WaitGroup joins,
+Runtime.Close plugin cleanup, storage manager Store.Close, and bashbridge
+Session.Close detach. The teardown MUST NOT claim an exception was joined; the
+supervisor's grace remains the last resort. The supervisor's grace MUST outlast
+the total deadline,
 and that grace (not the teardown budget) is the forced-exit threshold. When the
 teardown overruns the supervisor's grace, the host MUST force-terminate the
 desktop process tree. A normal exit MUST complete `store.Close` (the SQLite WAL
@@ -101,6 +109,13 @@ is running MUST be recorded and MUST NOT start a second teardown.
   host observes the child exit first
 - **THEN** exactly one teardown runs and the duplicate is logged with both
   sources
+
+#### Scenario: blocked MCP stdio write during exit
+- **WHEN** an MCP stdio child stops reading stdin while a Send is blocked and a
+  producer is queued behind it
+- **THEN** teardown cancels the monitor/listen producers, closes/unblocks the
+  transport before joining, returns near the deadline, records any abandoned
+  producer, and stops the child
 
 ### Requirement: One teardown, two authenticated triggers
 
