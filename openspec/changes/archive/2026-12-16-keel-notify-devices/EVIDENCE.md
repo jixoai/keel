@@ -1,0 +1,21 @@
+# 验收证据（6.2–6.4）
+
+本 change 的验收证据由 follow-up change `keel-notify-evidence` 产生并持有：
+
+- 目录：`openspec/changes/keel-notify-evidence/evidence/`
+- 报告：`report.html`（脚本 `scripts/keel-notify-e2e/report.mjs` 生成）
+- 断言：`steps.json`（浏览器/HTTP 39/39）、`delivery/*.json`（投递 26 条）
+- PostgreSQL：`pg-dual-implementation.txt`（981 PASS / 0 FAIL / 0 个 DSN 门控 SKIP）
+- 安全负控：`grep.json`（68 份响应体 + 整份 serve.log 零命中）
+- 进程与端口回收：`receipt.json`（13797/13798/13799 均已释放）
+- 截图：`shots/`（4 张，真实 web 客户端打真实 `keel serve`）
+
+豁免（每条在报告第 5 节写明理由）：浏览器 service-worker `push` 事件；
+设置-设备页渲染推送订阅行（该页是 SSH 设备面）。
+
+复跑：
+
+```bash
+bash scripts/keel-notify-e2e/run.sh            # 需要 go/node/nsh/web 构建
+KEEL_NOTIFY_SKIP_PG=1 bash scripts/keel-notify-e2e/run.sh   # 只跑浏览器/投递腿
+```

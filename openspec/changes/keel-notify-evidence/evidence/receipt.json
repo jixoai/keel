@@ -1,0 +1,23 @@
+{
+  "ports": {
+    "serve": 13798,
+    "push": 13799,
+    "pg": 13797
+  },
+  "tenant": "00000000-0000-0000-0000-00000000a001",
+  "session": "baafcc9b-cf2e-40af-b604-fcebcb7cde38",
+  "processes": {
+    "keelServeExited": "yes",
+    "fakePushExited": "yes",
+    "postgresExited": "yes"
+  },
+  "portsReleased": {
+    "serve": "yes",
+    "push": "yes",
+    "pg": "yes"
+  },
+  "failures": 0,
+  "startedAt": "2026-12-16T03:00:42Z",
+  "finishedAt": "2026-12-16T03:04:14.136849+00:00",
+  "exitCode": 0
+}

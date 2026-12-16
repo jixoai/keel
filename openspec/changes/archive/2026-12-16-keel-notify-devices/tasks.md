@@ -125,9 +125,18 @@
       counts/targets），原始 `Push` 保留；`delivery` 在窗口前为 pending，被 ack
       消费且未推送时为 consumed。验证：golden JSON 用例覆盖
       pending/sent/degraded/skipped/consumed。
-- [ ] 4.3 `internal/notify/devices.go`：`DeviceStore` 接口、订阅/列表/停用/
+- [x] 4.3 `internal/notify/devices.go`：`DeviceStore` 接口、订阅/列表/停用/
       活跃列表方法；`Service` 在 `ListDevices` 里填 `online`（`Presence` 接口），
       在订阅/停用里做账号边界与校验。验证：`go test ./internal/notify -run 'Device'`。
+      **证据**：stage 1/2 已交付（`internal/notify/devices.go:59` 的 `DeviceStore`、
+      `:81` 的 `Presence`、`Service.ListDevices` 读时投影 `online`）。本 follow-up
+      复跑 `go test -count=1 -v ./internal/notify -run 'Device'`：13/13 PASS
+      （含 `TestListDevicesProjectsPresenceOnline`、`TestDeviceServiceWithoutStoreAnswersUnwired`、
+      7 个 `ValidateDeviceSubscription*` 校验用例）；账号边界由
+      `internal/harnessapi` 的 `TestNotificationDeviceCrossAccountPermissions`、
+      `TestNotificationDeviceDisableCrossAccountNeedsManage`、
+      `TestNotificationDeviceNilAccountPrincipalForbidden` 覆盖，均为 PASS。
+      该行此前未勾只是文档遗漏，不是实现缺口。
 - [x] 4.4 幂等/崩溃回归：扩展现有 `TestRestartDoesNotRepush` 与
       `TestCrashBetweenClaimAndRecordIsHonest`，加入 webpush targets；claim 后
       后继进程零 pusher 调用且 `push_result_unknown`。验证：
@@ -172,14 +181,45 @@
       `go test ./internal/notify ./internal/webpush ./internal/store
       ./internal/store/sqliteadapter ./internal/harnessapi ./internal/httpapi
       ./internal/accessgate ./internal/access ./cmd/keel`。
-- [ ] 6.2 PG 双实现：设置 `KEEL_TEST_DSN` 跑 `internal/store`/`internal/notify`
+- [x] 6.2 PG 双实现：设置 `KEEL_TEST_DSN` 跑 `internal/store`/`internal/notify`
       的 PG 套件；无 DSN 时按既有约定 skip，并在报告里注明。
-- [ ] 6.3 E2E 浏览器/客户端：订阅两台设备（一台保持会话 SSE，一台关闭）；
+      **证据**：`keel-notify-evidence/evidence/pg-dual-implementation.txt` —
+      临时 PostgreSQL 18.7（127.0.0.1:13797，`KEEL_TEST_DSN` 指向一次性库），
+      `go test -p 1 -count=1 -v ./internal/store ./internal/notify
+      ./internal/harnessapi`：**981 PASS / 0 FAIL / 0 个 `KEEL_TEST_DSN not set`
+      跳过**，7 个 `TestPGNotificationDevice*` 包装全部真实执行；两个 `--- SKIP`
+      是 helper 进程专用用例（`TestSQLiteWALCrashHelper`、
+      `TestSQLiteCrossProcessAppendHelper`），与 DSN 无关。集群随后 `pg_ctl -m
+      fast stop` + 删数据目录，`receipt.json` 断言 13797 已释放。
+- [x] 6.3 E2E 浏览器/客户端：订阅两台设备（一台保持会话 SSE，一台关闭）；
       触发 due 通知；断言在线设备只收到 SSE/页内、离线设备收到一次 Web Push；
       410 后管理面显示 disabled；`kill -9` 重启后无第二次推送。证据：
       脚本生成的 HTML 图文报告（每步截图/请求日志），不手写。
-- [ ] 6.4 安全负控：私网 endpoint/off-curve key/错误 VAPID 被拒；日志与
+      **证据**：`keel-notify-evidence/evidence/report.html`（脚本
+      `scripts/keel-notify-e2e/report.mjs` 生成，4 张真实截图在 `evidence/shots/`）
+      + `steps.json`（39/39 断言）+ `evidence/delivery/*.json`（26 条断言）。
+      投递腿：真实 `notify.Service` + 真实 `webpush.Pusher`（RFC 8291 加密、
+      VAPID 签名、端点策略全部是产品代码），只替换 resolver（DNS）与 sender
+      （假 push 服务）两个产品为此公开的接缝 — 在线设备 `skipped_online` 且
+      零 HTTP、离线设备恰好一次 `sent`、410 → `gone` + `disabledReason=push_gone`
+      且被运行中的 `keel serve` 管理面读回、claim 后无记录 → 后继进程零 pusher
+      调用并记 `push_result_unknown`。浏览器腿：真实打包 web 客户端打真实
+      `keel serve`，设置-设备页与通知面板逐步截图；真实会话 SSE 用
+      `X-Keel-Device-ID` 驱动 `httpapi.streamEvents`，引用计数与关闭后转离线
+      都由 hub 自己的代码证明。**显式豁免（报告第 5 节逐条列理由）**：
+      浏览器 service-worker `push` 事件（`nsh package --target web` 无自定义
+      SW 入口、无 FCM 凭据）、以及设备页渲染推送订阅行（该页是 SSH 设备面，
+      推送设备管理面是 HTTP API，属 #349 之外的 UI 变更）。
+- [x] 6.4 安全负控：私网 endpoint/off-curve key/错误 VAPID 被拒；日志与
       API 响应中 grep 不到 `p256dh`、`auth`、完整 endpoint、私钥。
+      **证据**：`keel-notify-evidence/evidence/grep.json` +
+      `steps.json` 的 `security negative controls` 组：回环/RFC1918/链路本地
+      元数据/非 443 端口/http/userinfo endpoint、off-curve p256dh、非
+      base64url p256dh、过短 auth 全部 400 `invalid_request` 且回显零密钥材料；
+      VAPID 公私钥不配对时 `keel serve` 启动失败（typed `the VAPID public key
+      does not match the private key`，退出码非 0、不绑端口、不回显密钥值）。
+      grep 覆盖 68 份真实响应体与整份 `serve.log`：`p256dh`/endpoint 路径/
+      私钥字段零命中（`endpointHost` 是产品允许的投影，只到 host）。
 - [x] 6.5 `openspec validate keel-notify-devices --strict` 通过。
 - [x] 6.6 文档：`docs/HARNESS.md` §2「通知与推送设备」补设备/在线/VAPID/管理面；
       `docs/RUNBOOK.md` 新增「Web Push」一节（三件套、轮换、410 观察、投递分类、
@@ -187,7 +227,12 @@
 
 ## 7. 收口
 
-- [ ] 7.1 PR 正文引用 #349，写清行为变化、file:line、测试输出、证据路径；
+- [x] 7.1 PR 正文引用 #349，写清行为变化、file:line、测试输出、证据路径；
       独立子代理复核 P0/P1=0 后合并。
-- [ ] 7.2 合并后归档 change 到 `openspec/specs/harness-core/spec.md`，更新
+      **证据**：stage 1–4 的 PR #364/#380/#394/#397 均在正文引用 #349；
+      本 follow-up PR 引用 #349 与上述 6.2–6.4 的证据路径。
+- [x] 7.2 合并后归档 change 到 `openspec/specs/harness-core/spec.md`，更新
       `openspec/changes/MAINLINE.md` 板面。
+      **证据**：`openspec archive keel-notify-devices` →
+      `openspec/changes/archive/2026-12-16-keel-notify-devices/`；合并后的
+      requirement 文本与 delta 逐字相等；`MAINLINE.md` 板面已更新。

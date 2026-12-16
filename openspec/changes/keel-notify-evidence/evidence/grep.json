@@ -1,0 +1,27 @@
+{
+  "needles": {
+    "p256dh": [
+      "p256dh"
+    ],
+    "auth": [
+      "\"auth\"",
+      "auth=",
+      "auth:"
+    ],
+    "endpointPath": [
+      "/push/gone",
+      "/push/online",
+      "/push/offline",
+      "/push/crash",
+      "/push/negative"
+    ],
+    "privateKeyField": [
+      "vapidPrivate",
+      "privateKey",
+      "KEEL_WEBPUSH_VAPID_PRIVATE_KEY"
+    ]
+  },
+  "inspected": 68,
+  "leaks": [],
+  "keyMaterialLeaks": []
+}
