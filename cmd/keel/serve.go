@@ -1696,8 +1696,21 @@ func runServe(parent context.Context, opts serveOptions) error {
 			},
 		})
 	}
+	// Blob uploader and the server-side URL fetch service (issue #391). Both are
+	// built before the product layer: /v1/capabilities publishes the very budget
+	// POST /v1/files/fetch enforces (issue #404), and the thumbnailer below
+	// attaches to this same uploader.
+	blobUploader := &blob.Uploader{Store: st, CASDir: opts.CASDir, TempDir: os.TempDir()}
+	fetchService, err := fetchurl.New(fetchurl.Options{
+		Uploader:     blobUploader,
+		StorageQuota: edge,
+	})
+	if err != nil {
+		return fmt.Errorf("url fetch: %w", err)
+	}
+	fetchLimits := fetchLimitsOf(fetchService)
 	product, err := newProductLayer(ctx, st, hub, kern, admissionEdge, placementGate, rt, hooks, runControl, partials, taskLog, fileStore, opts, secretBox, secretReason,
-		accessBridge, sandboxService, sandboxHostDevices, mcpApps, mcpAppsSandboxOrigin, hostTheme, edge, uploadLimit, mcpMetrics, mrtr,
+		accessBridge, sandboxService, sandboxHostDevices, mcpApps, mcpAppsSandboxOrigin, hostTheme, edge, uploadLimit, fetchLimits, mcpMetrics, mrtr,
 		newManualCompactor(rt.Binding(), st, kern, log), sessionPolicies, boardSurface, log)
 	if err != nil {
 		return err
@@ -1753,7 +1766,6 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// (metadata -> chunks -> CAS) and retries a crashed unlink through its
 	// orphan scan. Both loops stop with the serve context.
 	blobReader := blob.NewReaderWithCAS(st, 256, 1, opts.CASDir)
-	blobUploader := &blob.Uploader{Store: st, CASDir: opts.CASDir, TempDir: os.TempDir()}
 	thumbnails := blob.NewThumbnailer(st, blob.NewReaderWithCAS(st, 4, 1, opts.CASDir), blobUploader, log)
 	thumbnails.Interval = envDuration("KEEL_BLOB_THUMB_INTERVAL", blob.ThumbDefaultInterval)
 	blobUploader.Thumbnails = thumbnails
@@ -1762,15 +1774,6 @@ func runServe(parent context.Context, opts serveOptions) error {
 	blobGC.Interval = envDuration("KEEL_BLOB_GC_INTERVAL", blob.DefaultGCInterval)
 	blobGC.OrphanInterval = envDuration("KEEL_BLOB_ORPHAN_INTERVAL", blob.DefaultOrphanInterval)
 	go blobGC.Run(ctx)
-	// Server-side URL fetch (issue #391): SSRF stack over public https only,
-	// writing through the same blob uploader and tenant quota.
-	fetchService, err := fetchurl.New(fetchurl.Options{
-		Uploader:     blobUploader,
-		StorageQuota: edge,
-	})
-	if err != nil {
-		return fmt.Errorf("url fetch: %w", err)
-	}
 	// Prometheus text at /metrics: the fixed runtime/MCP set registered at
 	// boot (P4.7), plus the board families when the board surface is enabled.
 	var metricsExporter httpapi.MetricsExporter = metricsReg
@@ -2273,7 +2276,26 @@ func webPushPublicKeySource(config webpush.Config) harnessapi.VAPIDPublicKeySour
 // settings secret store; secretReason explains its absence to an operator;
 // theme is the host theme token document handed to plugin UIs through the
 // bridge (nil when the web build has none).
-func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
+// fetchLimitsOf adapts the live fetch service's budget to the discovery shape.
+// It is nil-safe: a deployment without the fetch service keeps both the feature
+// bit and the block absent instead of publishing invented numbers.
+func fetchLimitsOf(service *fetchurl.Service) func() harnessapi.URLFetchLimits {
+	if service == nil {
+		return nil
+	}
+	return func() harnessapi.URLFetchLimits {
+		limits := service.Limits()
+		return harnessapi.URLFetchLimits{
+			MaxBytes:               limits.MaxBytes,
+			TimeoutMillis:          limits.TimeoutMillis,
+			MaxConcurrentPerTenant: limits.MaxConcurrentPerTenant,
+			RatePerMinute:          limits.RatePerMinute,
+			MaxURLLength:           limits.MaxURLLength,
+		}
+	}
+}
+
+func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, kern *kernel.Kernel, admission kernel.Committer, admissionGate *placement.Gate, rt *servicehost.Runtime, hooks *harnessext.HookBus, runControl *harnessext.RunControl, partials *harnessext.PartialHub, taskLog *tasklog.Service, artifacts *layerfs.Store, opts serveOptions, secretBox *store.SecretBox, secretReason string, accessBridge *accesswire.Bridge, sandboxService *sandbox.Service, sandboxHostDevices bool, mcpApps *mcphost.Registry, mcpAppsSandboxOrigin string, theme json.RawMessage, edge *quota.Edge, maxUpload int64, fetchLimits func() harnessapi.URLFetchLimits, mcpMetrics *mcphost.Metrics, mrtr *mcphost.MRTR, compactSession harnessapi.CompactSessionFunc, checkpointPolicies harnessapi.SessionCheckpointPolicyService, boardSurface *boardintegration.Surface, log *slog.Logger) (*productLayer, error) {
 	sessions := storeSessions{Store: st}
 	decisions := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
 		Store:  harnessext.NewTasksDecisionStore(st),
@@ -2971,7 +2993,10 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// path uses; neither is reachable with a tenant credential alone.
 		Provisioner: tenantProvisioner{store: st},
 		Quota:       quotaReporter{store: st, edge: edge},
-		AdminKey:    adminKeyFromEnv,
+		// The discovery document reports the same budget the fetch route enforces;
+		// the closure reads the live service, so a lowered/raised budget is published.
+		URLFetchLimits: fetchLimits,
+		AdminKey:       adminKeyFromEnv,
 		RunStatus: func(tenantID, sessionID uuid.UUID) (string, bool) {
 			return runControl.Status(kernel.Scope{TenantID: tenantID, SessionID: sessionID})
 		},

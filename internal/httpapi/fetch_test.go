@@ -134,21 +134,25 @@ func TestFetchRouteSuccessShape(t *testing.T) {
 func TestFetchRouteErrorMapping(t *testing.T) {
 	srv := New(Config{})
 	tenant := uuid.NewString()
+	// The status keeps the historical HTTP semantics; the code carries the
+	// distinction the status cannot (issue #404). A shared status with a shared
+	// code would collapse two opposite user remedies (compress vs delete/expand).
 	cases := []struct {
-		err  error
-		want int
+		err      error
+		want     int
+		wantCode string
 	}{
-		{fetchurl.ErrInvalidURL, http.StatusBadRequest},
-		{fetchurl.ErrBlockedAddress, http.StatusBadRequest},
-		{fetchurl.ErrRedirect, http.StatusBadRequest},
-		{fetchurl.ErrTooLarge, http.StatusRequestEntityTooLarge},
-		{quota.ErrStorageQuota, http.StatusRequestEntityTooLarge},
-		{fetchurl.ErrUnsupportedMedia, http.StatusUnsupportedMediaType},
-		{fetchurl.ErrBusy, http.StatusTooManyRequests},
-		{fetchurl.ErrRateLimited, http.StatusTooManyRequests},
-		{fetchurl.ErrTimeout, http.StatusGatewayTimeout},
-		{fetchurl.ErrUpstream, http.StatusBadGateway},
-		{errors.New("boom"), http.StatusInternalServerError},
+		{fetchurl.ErrInvalidURL, http.StatusBadRequest, "invalid_url"},
+		{fetchurl.ErrBlockedAddress, http.StatusBadRequest, "address_blocked"},
+		{fetchurl.ErrRedirect, http.StatusBadRequest, "redirect_not_allowed"},
+		{fetchurl.ErrTooLarge, http.StatusRequestEntityTooLarge, "response_too_large"},
+		{quota.ErrStorageQuota, http.StatusRequestEntityTooLarge, "storage_quota"},
+		{fetchurl.ErrUnsupportedMedia, http.StatusUnsupportedMediaType, "unsupported_media"},
+		{fetchurl.ErrBusy, http.StatusTooManyRequests, "fetch_busy"},
+		{fetchurl.ErrRateLimited, http.StatusTooManyRequests, "fetch_rate_limited"},
+		{fetchurl.ErrTimeout, http.StatusGatewayTimeout, "fetch_timeout"},
+		{fetchurl.ErrUpstream, http.StatusBadGateway, "upstream_fetch_failed"},
+		{errors.New("boom"), http.StatusInternalServerError, "fetch_failed"},
 	}
 	for _, tc := range cases {
 		fake := &fakeURLFetcher{err: tc.err}
@@ -157,8 +161,71 @@ func TestFetchRouteErrorMapping(t *testing.T) {
 		if rec.Code != tc.want {
 			t.Fatalf("err %v status = %d, want %d", tc.err, rec.Code, tc.want)
 		}
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("err %v decode: %v (%s)", tc.err, err, rec.Body.String())
+		}
+		got, _ := body["code"].(string)
+		if got != tc.wantCode {
+			t.Fatalf("err %v code = %q, want %q (body %s)", tc.err, got, tc.wantCode, rec.Body.String())
+		}
 		if tc.want == http.StatusTooManyRequests && rec.Header().Get("Retry-After") != "1" {
 			t.Fatalf("Retry-After = %q, want 1", rec.Header().Get("Retry-After"))
 		}
+	}
+}
+
+// The two 413s must never share a code: "the file is too big" asks the user to
+// compress, "this tenant is out of storage" asks them to delete or expand. A
+// client that only sees 413 picks the wrong remedy (omni-v2#147 review P1-1).
+func TestFetchRouteDistinguishesBoth413s(t *testing.T) {
+	tenant := uuid.NewString()
+	codes := map[string]string{}
+	for name, err := range map[string]error{
+		"too_large":     fetchurl.ErrTooLarge,
+		"storage_quota": quota.ErrStorageQuota,
+	} {
+		srv := New(Config{URLFetch: &fakeURLFetcher{err: err}})
+		rec := postFetch(t, srv, tenant, `{"url":"https://example.com/a.png"}`)
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("%s status = %d, want 413", name, rec.Code)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("%s decode: %v", name, err)
+		}
+		code, _ := body["code"].(string)
+		if code == "" {
+			t.Fatalf("%s body carries no code: %s", name, rec.Body.String())
+		}
+		codes[name] = code
+	}
+	if codes["too_large"] == codes["storage_quota"] {
+		t.Fatalf("both 413s carry %q; they must differ", codes["too_large"])
+	}
+}
+
+func TestFetchRouteRejectsCarryCode(t *testing.T) {
+	srv := New(Config{URLFetch: &fakeURLFetcher{}})
+	tenant := uuid.NewString()
+	for name, body := range map[string]string{
+		"invalid json":  `{`,
+		"unknown field": `{"url":"https://example.com/a.png","extra":1}`,
+		"missing url":   `{}`,
+		"empty url":     `{"url":""}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := postFetch(t, srv, tenant, body)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400", rec.Code)
+			}
+			var payload map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if payload["code"] != "invalid_request" {
+				t.Fatalf("code = %v, want invalid_request (%s)", payload["code"], rec.Body.String())
+			}
+		})
 	}
 }

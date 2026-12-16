@@ -71,7 +71,7 @@
 
 ## 3. Harness API 端点
 
-来自 `internal/harnessapi/api.go:561`：
+来自 `internal/harnessapi/api.go:567`：
 
 | 方法 | 路径 | 语义 |
 |---|---|---|
@@ -171,13 +171,13 @@
 
 ## 6. 能力探测与降级
 
-能力文档是客户端获知「本部署提供什么」的唯一正确途径（`internal/harnessapi/api.go:819`）。形态如下
+能力文档是客户端获知「本部署提供什么」的唯一正确途径（`internal/harnessapi/api.go:841`）。形态如下
 （有省略——图中的 true 描述的是一个全接线的 `keel serve`；缺少对应 seam 的部署会在同一个键上报
 `false`，而依赖部署接线的块只在其 seam 接线时出现）：
 
 ```json
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
- "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"plugins":true,
+ "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"file.fetch":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
              "sessions.cancel":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
@@ -192,6 +192,7 @@
            "searchPageDefault":20,"searchPageMax":100,
            "exportPageDefault":200,"exportPageMax":500,"exportPageBytes":524288,
            "deliverablesDefault":100,"deliverablesMax":500},
+ "urlFetch":{"maxBytes":16777216,"timeoutMillis":15000,"maxConcurrentPerTenant":4,"ratePerMinute":60,"maxUrlLength":2048},
  "hooks":["subagent.started","subagent.finished","trigger.before","trigger.after",
           "turn.started","turn.finished","decision.opened","decision.answered","mcp.surface.changed"],
  "plugins":["keel.example"],"pluginRevision":3,
@@ -203,7 +204,9 @@ durable 审批、webview 桥）、`session.*`（搜索、导出、交付物、�
 `settings.*`（模型、密钥、技能）、`mcp.*`（apps 与 events）、`decision.*`（`decision.batchClarify`
 表示多题 `questions[]`、`decision.skip` 表示跳过原语；缺失或 false 时服务端拒绝这些请求，客户端
 隐藏对应控件）与 `team.tasks`。`configFile` 是块而不是 flag：只有部署加载了 `config.toml` 文件加载
-器时才出现。
+器时才出现。`file.fetch` 仅在服务端 URL 抓取栈（`POST /v1/files/fetch`）接线时为 true；其生效预算
+发布在 `urlFetch` 块（`maxBytes`、`timeoutMillis`、`maxConcurrentPerTenant`、`ratePerMinute`、
+`maxUrlLength`），同样只在接线时出现——缺席时客户端沿用各自的保守缺省。
 
 客户端应遵守：
 

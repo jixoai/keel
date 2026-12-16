@@ -1912,3 +1912,23 @@ func writeErr(w http.ResponseWriter, status int, err error) {
 	// a response-body leak. The status still carries the classification.
 	writeJSON(w, status, map[string]any{"error": logsafe.Redact(err.Error())})
 }
+
+// writeErrCode is writeErr plus a stable machine-readable code. Routes whose
+// failure classes share one status (413 for "too large" and "out of storage";
+// 400 for three different URL refusals) use it so a client never has to parse
+// the prose to pick the right remedy. The prose still goes through
+// logsafe.Redact, and a storage seam the backend cannot serve still answers 501.
+func writeErrCode(w http.ResponseWriter, status int, code string, err error) {
+	if err != nil && errors.Is(err, store.ErrUnsupported) {
+		writeJSON(w, http.StatusNotImplemented, map[string]any{
+			"error": "this deployment does not support the requested capability on its storage backend",
+			"code":  code,
+		})
+		return
+	}
+	message := ""
+	if err != nil {
+		message = logsafe.Redact(err.Error())
+	}
+	writeJSON(w, status, map[string]any{"error": message, "code": code})
+}

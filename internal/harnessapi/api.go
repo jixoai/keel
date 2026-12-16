@@ -378,6 +378,12 @@ type Config struct {
 	// Quota reports the tenant's limits and current usage (GET /v1/quota). Nil
 	// answers 501.
 	Quota QuotaReporter
+	// URLFetchLimits describes the deployment's POST /v1/files/fetch budget
+	// (bytes, timeout, concurrency, rate, URL length). It is a read-only facts
+	// seam: nil omits the block and reports `file.fetch=false`, so a client keeps
+	// its own conservative default instead of inventing numbers. cmd/keel binds
+	// it to the live fetchurl.Service — the same object that enforces them.
+	URLFetchLimits func() URLFetchLimits
 	// AdminKey decides whether a request carries the deployment's operator key.
 	// Nil means "KEEL_ADMIN_KEY only".
 	AdminKey func(r *http.Request) bool
@@ -734,6 +740,18 @@ func writeErr(w http.ResponseWriter, status int, err error) {
 
 // --- capabilities --------------------------------------------------------
 
+// URLFetchLimits is the read-only budget a deployment enforces behind
+// POST /v1/files/fetch. /v1/capabilities publishes it as the `urlFetch` block
+// next to `features["file.fetch"]`, so a client states the real numbers instead
+// of duplicating today's defaults.
+type URLFetchLimits struct {
+	MaxBytes               int64 `json:"maxBytes"`
+	TimeoutMillis          int64 `json:"timeoutMillis"`
+	MaxConcurrentPerTenant int   `json:"maxConcurrentPerTenant"`
+	RatePerMinute          int   `json:"ratePerMinute"`
+	MaxURLLength           int   `json:"maxUrlLength"`
+}
+
 // Capabilities is the discovery document. Clients downgrade on false flags
 // instead of guessing at the server version.
 type Capabilities struct {
@@ -742,6 +760,10 @@ type Capabilities struct {
 	Features       map[string]bool `json:"features"`
 	Limits         map[string]int  `json:"limits"`
 	Hooks          []string        `json:"hooks"`
+	// URLFetch is the fetch budget block (issue #404). Present only when the
+	// deployment wired the capability; absence is the same signal as
+	// features["file.fetch"]=false.
+	URLFetch *URLFetchLimits `json:"urlFetch,omitempty"`
 	// Plugins is the enabled plugin ids of the current inventory, and
 	// PluginRevision is its change identity: an enable/disable/install moves it,
 	// so a client can see hot plugin changes without polling the full inventory.
@@ -938,6 +960,11 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 		// affordance; the ordinary write guard simply has no frozen state to
 		// consult. cmd/keel always wires it.
 		"session.freeze": s.cfg.SessionStore != nil,
+		// Server-side URL fetch (change keel-fetch-url, issue #404): true only
+		// when the deployment wired the SSRF stack, so a client can state the real
+		// budget (the urlFetch block below) and the availability of `from-url`
+		// instead of offering an affordance this deployment cannot serve.
+		"file.fetch": s.cfg.URLFetchLimits != nil,
 	}
 	hooks := make([]string, 0, len(harnessext.HookEvents()))
 	for _, event := range harnessext.HookEvents() {
@@ -962,6 +989,13 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 			"deliverablesMax":      maxDeliverablesLimit,
 		},
 		Hooks: hooks,
+	}
+	if s.cfg.URLFetchLimits != nil {
+		// The block carries the numbers a caller must display (the same ones
+		// POST /v1/files/fetch enforces); nil keeps both the block and the
+		// feature flag absent so clients fall back to their own default.
+		limits := s.cfg.URLFetchLimits()
+		capabilities.URLFetch = &limits
 	}
 	if s.cfg.PluginManager != nil {
 		inventory := s.cfg.PluginManager.Snapshot()

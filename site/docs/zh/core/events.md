@@ -193,13 +193,13 @@ data: {"retry_after_ms":3000}
 
 客户端的线契约是版本化的：Harness API 以 `/v1` 前缀且只增不改（`internal/harnessapi/api.go:59`）。
 客户端不得从二进制版本推断特性；它问 `GET /v1/capabilities` 并对 `false` 降级。该文档由
-`internal/harnessapi/api.go:819` 的 feature 映射构建；下面是有省略的形态——依赖部署接线的块
-（`plugins`、`pluginRevision`、`mcpApps`、`configFile`）只在其 seam 接线时出现，且每个 feature flag
+`internal/harnessapi/api.go:841` 的 feature 映射构建；下面是有省略的形态——依赖部署接线的块
+（`plugins`、`pluginRevision`、`mcpApps`、`configFile`、`urlFetch`）只在其 seam 接线时出现，且每个 feature flag
 都跟随它真正需要的 seam：
 
 ```json
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
- "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"plugins":true,
+ "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"file.fetch":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
              "sessions.cancel":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
@@ -214,6 +214,7 @@ data: {"retry_after_ms":3000}
            "searchPageDefault":20,"searchPageMax":100,
            "exportPageDefault":200,"exportPageMax":500,"exportPageBytes":524288,
            "deliverablesDefault":100,"deliverablesMax":500},
+ "urlFetch":{"maxBytes":16777216,"timeoutMillis":15000,"maxConcurrentPerTenant":4,"ratePerMinute":60,"maxUrlLength":2048},
  "hooks":["subagent.started","subagent.finished","trigger.before","trigger.after",
           "turn.started","turn.finished","decision.opened","decision.answered","mcp.surface.changed"],
  "plugins":["keel.example"]}

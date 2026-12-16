@@ -228,13 +228,13 @@ in the log is permanent (`internal/kernel/validate.go:283`):
 The wire contract for clients is versioned: Harness API is prefixed `/v1` and only grows
 (`internal/harnessapi/api.go:59`). A client must not infer features from a binary version; it asks
 `GET /v1/capabilities` and downgrades on `false` flags. The document is the feature map built in
-`internal/harnessapi/api.go:819`; abridged — deployment-wired blocks (`plugins`, `pluginRevision`,
-`mcpApps`, `configFile`) appear only when that seam is wired, and every feature flag follows the
+`internal/harnessapi/api.go:841`; abridged — deployment-wired blocks (`plugins`, `pluginRevision`,
+`mcpApps`, `configFile`, `urlFetch`) appear only when that seam is wired, and every feature flag follows the
 seam it actually needs:
 
 ```json
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
- "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"plugins":true,
+ "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"file.fetch":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
              "sessions.cancel":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
@@ -249,6 +249,7 @@ seam it actually needs:
            "searchPageDefault":20,"searchPageMax":100,
            "exportPageDefault":200,"exportPageMax":500,"exportPageBytes":524288,
            "deliverablesDefault":100,"deliverablesMax":500},
+ "urlFetch":{"maxBytes":16777216,"timeoutMillis":15000,"maxConcurrentPerTenant":4,"ratePerMinute":60,"maxUrlLength":2048},
  "hooks":["subagent.started","subagent.finished","trigger.before","trigger.after",
           "turn.started","turn.finished","decision.opened","decision.answered","mcp.surface.changed"],
  "plugins":["keel.example"]}

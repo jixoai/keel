@@ -87,6 +87,17 @@ type rateWindow struct {
 	count int
 }
 
+// Limits is the deployment's fetch budget as a client should state it.
+// /v1/capabilities publishes these so callers render the real numbers instead
+// of duplicating today's defaults, which an operator may lower or raise.
+type Limits struct {
+	MaxBytes               int64 `json:"maxBytes"`
+	TimeoutMillis          int64 `json:"timeoutMillis"`
+	MaxConcurrentPerTenant int   `json:"maxConcurrentPerTenant"`
+	RatePerMinute          int   `json:"ratePerMinute"`
+	MaxURLLength           int   `json:"maxUrlLength"`
+}
+
 // Service is the fetch capability. It is safe for concurrent use.
 type Service struct {
 	uploader      *blob.Uploader
@@ -174,6 +185,18 @@ func New(opts Options) (*Service, error) {
 		inflight:   make(map[uuid.UUID]int),
 		rateWindow: make(map[uuid.UUID]*rateWindow),
 	}, nil
+}
+
+// Limits reports the budget this service enforces. It is the single source the
+// capabilities document publishes, so a client never restates a default.
+func (s *Service) Limits() Limits {
+	return Limits{
+		MaxBytes:               s.maxBytes,
+		TimeoutMillis:          s.timeout.Milliseconds(),
+		MaxConcurrentPerTenant: s.maxConcur,
+		RatePerMinute:          s.rate,
+		MaxURLLength:           MaxURLLength,
+	}
 }
 
 // Fetch validates rawURL, downloads its body, stores it as a blob in tenantID

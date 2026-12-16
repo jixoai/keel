@@ -97,3 +97,21 @@
       uploader 回退 `slog.Default()`，保证任何调用方至少一条日志。
 - [x] 7.3 回归测试：stale 行被回收后同内容上传成功；fresh incomplete 行保持
       等待且原行完好；裸 uploader 清理失败日志可见。
+
+## 8. 复审修正（issue #404：稳定 error code + 能力预算）
+
+- [x] 8.1 `internal/httpapi/fetch.go` 的每个失败分支改用 `writeErrCode` 输出
+      `{error, code}`；413 拆成 `response_too_large` 与 `storage_quota`；400 拆成
+      `invalid_url` / `address_blocked` / `redirect_not_allowed`；429 拆分成 `fetch_busy`
+      与 `fetch_rate_limited`；请求体错误统一 `invalid_request`。
+- [x] 8.2 `internal/httpapi/server.go` 新增 `writeErrCode`（保留 `ErrUnsupported`→501
+      与 `logsafe.Redact`）。
+- [x] 8.3 `internal/fetchurl` 新增 `Limits()`；`internal/harnessapi` 新增
+      `URLFetchLimits` seam 并在 `/v1/capabilities` 输出 `features["file.fetch"]`
+      与 `urlFetch` 块；`cmd/keel/serve.go` 把 live service 的预算接进去（抓取服务
+      提前到 product layer 之前构造，同一对象）。
+- [x] 8.4 测试：`internal/httpapi/fetch_test.go` 每个错误逐项断言状态 + code，
+      并单测「两个 413 的 code 不同」；新增 `internal/harnessapi/url_fetch_capability_test.go`
+      验证未接线=false+无块、接线=true+块内数字随 seam 变化。
+- [x] 8.5 OpenSpec `url-fetch/spec.md` 新增两条 requirement（失败响应稳定 code、
+      能力文档发布抓取预算）；`design.md` §8 给出 code 取值表。

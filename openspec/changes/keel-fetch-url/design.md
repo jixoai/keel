@@ -145,3 +145,31 @@ tenant schema 版本、PG migration 或 `blob_refs` 新列。附件面调查结�
   `CreateBlob` 成为创建者；新鲜 incomplete 行保持等待/2s 超时语义。
 - 清理失败日志统一走 `Uploader.logger()`：优先 `Thumbnails.Logger`，裸 uploader
   （无 Thumbnails）回退 `slog.Default()`；不再静默吞掉。
+
+## 8. 错误码表（issue #404）
+
+失败响应统一 `{error, code}`（`writeErrCode`）：`error` 是给人看的脱敏文案，
+`code` 是给机器判别的稳定取值。状态码保持既有语义，**不在状态码上加信息**
+（413 仍两义：`response_too_large` 与 `storage_quota`；400 仍三义）。
+消费者只按 `code` 选处置——413 配额满的正确处置是删除素材/扩容，而不是
+压文件；`response_too_large` 才是压缩/换源。
+
+| HTTP | code | 触发（`internal/fetchurl` → `writeFetchURLError`） |
+|---|---|---|
+| 400 | `invalid_request` | 请求体非法 / `url` 缺失或空 / 请求体超限 |
+| 400 | `invalid_url` | `ErrInvalidURL`（非 https、端口/形状非法、userinfo/fragment/非 443） |
+| 400 | `address_blocked` | `ErrBlockedAddress`（解析或拨号命中私网/环回/链路本地/保留段） |
+| 400 | `redirect_not_allowed` | `ErrRedirect`（上游 3xx；零跳策略） |
+| 413 | `response_too_large` | `ErrTooLarge`（响应体超单件上限） |
+| 413 | `storage_quota` | `quota.ErrStorageQuota`（租户存储配额准入被拒） |
+| 415 | `unsupported_media` | `ErrUnsupportedMedia`（魔数不进允许集合） |
+| 429 | `fetch_busy` | `ErrBusy`（每租户并发上限），带 `Retry-After: 1` |
+| 429 | `fetch_rate_limited` | `ErrRateLimited`（每分钟速率窗），带 `Retry-After: 1` |
+| 504 | `fetch_timeout` | `ErrTimeout`（15s 总预算） |
+| 502 | `upstream_fetch_failed` | `ErrUpstream`（源站非 2xx 或网络层） |
+| 500 | `fetch_failed` | 其它内部失败（默认分支） |
+
+`/v1/capabilities` 同时发布抓取预算：`features["file.fetch"]`（= 抓取服务已接线）与
+`urlFetch` 块（`maxBytes`/`timeoutMillis`/`maxConcurrentPerTenant`/`ratePerMinute`/
+`maxUrlLength`）。数字取自 live `fetchurl.Service.Limits()`，不复制默认值：运营调
+预算后文档自动跟随；未接线时两块一起缺席，客户端按自己的保守默认。
