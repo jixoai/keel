@@ -131,13 +131,13 @@ harnessext.Runtime (assembly: what is loaded right now)
 │    └─ Start(ctx, env) → hooks Subscribe → triggers Register → tool adaptation
 ├─ publishTools(): every active plugin's tools go to the host registry via ToolSink
 │    └─ in keel serve: sink = rt.RefreshProductTools     cmd/keel/serve.go:3692
-├─ Snapshot(): generation, plugin states, hooks stats, tool names   plugin.go:505
+├─ Snapshot(): generation, plugin states, hooks stats, tool names   plugin.go:670
 └─ Close(): unload everything in reverse order, then publish an empty tool set
 ```
 
-Citations: plugin contract `internal/harnessext/plugin.go:67`; assembly
-`internal/harnessext/plugin.go:209`; activation `:317`; reverse cleanup `:387`;
-unload `:417`; snapshot `:505`. The manager's loaders map is what decides which
+Citations: plugin contract `internal/harnessext/plugin.go:129`; assembly
+`internal/harnessext/plugin.go:316`; activation `:434`; reverse cleanup `:518`;
+unload `:586`; snapshot `:703`. The manager's loaders map is what decides which
 kinds can actually be materialized: `keel serve` registers the sidecar loader
 only (`cmd/keel/serve.go:3524`), and a UI-only `webview` package is enabled
 without an assembly entry (`internal/harnessext/plugin_manager_ops.go:447`).
@@ -195,9 +195,9 @@ tool.result commit      kernel pairs it with the call; duplicates deduped by too
   bounded (`internal/agenttool/utf8trim.go`).
 
 **Approvals** are not a property of the tool executor; they are the decision
-primitive of the product layer (`internal/harnessext/decisions.go:666`). A run
+primitive of the product layer (`internal/harnessext/decisions.go:692`). A run
 that needs a human answer opens a decision, waits with a bounded timeout
-(default 5 minutes, `internal/harnessext/decisions.go:405`), and continues or
+(default 5 minutes, `internal/harnessext/decisions.go:406`), and continues or
 fails on the answer. Decisions are durable rows in the tasks bookkeeping table,
 **never a new event kind** — the kernel's vocabulary is unchanged
 (`internal/kernel/validate.go:46`, `internal/harnessext/doc.go`). See

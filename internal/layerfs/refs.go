@@ -42,6 +42,11 @@ type refIndex struct {
 	path    string
 	journal *os.File
 	byHash  map[Hash]map[string]Ref
+	// closed is the write barrier of the journal: every mutation checks it
+	// under mu, and compact refuses to reopen a closed journal. Close sets it
+	// under the same lock, so a mutation either completed before Close returned
+	// or observes the closed index and writes nothing.
+	closed bool
 }
 
 func loadRefIndex(path string) (*refIndex, error) {
@@ -92,12 +97,25 @@ func loadRefIndex(path string) (*refIndex, error) {
 func (r *refIndex) close() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.closed {
+		return nil
+	}
+	r.closed = true
 	if r.journal == nil {
 		return nil
 	}
 	err := r.journal.Close()
 	r.journal = nil
 	return err
+}
+
+// requireOpenLocked reports whether a mutation may append to the journal. The
+// caller holds r.mu.
+func (r *refIndex) requireOpenLocked() error {
+	if r.closed || r.journal == nil {
+		return fmt.Errorf("%w: refs journal is closed", ErrUnavailable)
+	}
+	return nil
 }
 
 func (r *refIndex) addLocked(hash Hash, ref Ref) bool {
@@ -153,6 +171,9 @@ func (r *refIndex) retain(hash Hash, ref Ref) (bool, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.requireOpenLocked(); err != nil {
+		return false, err
+	}
 	if !r.addLocked(hash, ref) {
 		return false, nil
 	}
@@ -167,6 +188,9 @@ func (r *refIndex) retain(hash Hash, ref Ref) (bool, error) {
 func (r *refIndex) release(hash Hash, ref Ref) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.requireOpenLocked(); err != nil {
+		return false, err
+	}
 	if !r.removeLocked(hash, ref) {
 		return false, nil
 	}
@@ -183,6 +207,9 @@ func (r *refIndex) release(hash Hash, ref Ref) (bool, error) {
 func (r *refIndex) retainBatch(entries []RefEntry) (int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.requireOpenLocked(); err != nil {
+		return 0, err
+	}
 	for _, entry := range entries {
 		if !entry.Hash.Valid() || !entry.Ref.valid() {
 			return 0, fmt.Errorf("%w: malformed retain entry", ErrInvalid)
@@ -246,6 +273,9 @@ func (r *refIndex) refs(hash Hash) []Ref {
 func (r *refIndex) releaseSession(session string) (int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.requireOpenLocked(); err != nil {
+		return 0, err
+	}
 	var builder strings.Builder
 	released := 0
 	for hash, refs := range r.byHash {
@@ -278,6 +308,11 @@ func (r *refIndex) releaseSession(session string) (int, error) {
 func (r *refIndex) compact() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.closed {
+		// Close won the race: compact must not recreate the journal after the
+		// store's close has released it.
+		return fmt.Errorf("%w: refs journal is closed", ErrUnavailable)
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(r.path), "refs-*.tmp")
 	if err != nil {
 		return fmt.Errorf("%w: compact refs: %v", ErrIO, err)

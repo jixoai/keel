@@ -42,7 +42,7 @@ layerfs CAS 里作为**文件对象**存放；目录列表是**tree 对象**—�
 fork 的覆盖视图按哈希解码父会话的 tree，而不是复制行（`internal/fileplugin/fork.go:18`）。
 
 文件字节由点名它的事件 retain。`Collect` 会删除没有事件引用、且超过保留窗口的对象——默认 24h
-（`internal/layerfs/store.go:27`、`internal/layerfs/store.go:503`）。与 blob sweeper 不同，
+（`internal/layerfs/store.go:27`、`internal/layerfs/store.go:532`）。与 blob sweeper 不同，
 `keel serve` 目前不调度这条扫描，所以在当前 shell 里请把回收当作维护动作。
 
 ```
@@ -143,7 +143,7 @@ unlink 失败或崩溃留下的文件由 orphan 扫描重试；扫描只碰 `<2-
 （`internal/quota/edge.go:334`）。
 
 文件插件在下一层执行同一原则：layerfs 在 `Put` 的提交点限制已存字节，超额写入不会留下可见对象
-（`internal/layerfs/store.go:234`），工具面报告 `quota_exceeded`（`internal/fileplugin/types.go:34`）。
+（`internal/layerfs/store.go:254`），工具面报告 `quota_exceeded`（`internal/fileplugin/types.go:34`）。
 
 ## 9. 运维操作
 

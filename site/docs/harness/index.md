@@ -29,7 +29,7 @@ partials (`internal/harnessext/doc.go:1`).
 | What does the model see? | Harness host assembly + the loop | `internal/agent/runner.go:306` |
 | Which tools exist for this run? | Harness (host registry + plugin tools) | `internal/agenttool/registry.go` |
 | May this tool run? What did it see? | Harness (hooks, approvals, policy) | `internal/harnessext/hooks.go:18` |
-| Which plugins are active? | Harness (plugin runtime) | `internal/harnessext/plugin.go:163` |
+| Which plugins are active? | Harness (plugin runtime) | `internal/harnessext/plugin.go:216` |
 | What does the client display? | Harness projection (`@keel/chat-surface`) | `packages/chat-surface/src/types.ts` |
 
 The dependency direction is one-way: **Harness → Core**. A kernel package is
@@ -82,10 +82,10 @@ keel serve (one process)
 │   │                   POST …/{id}/fire                            internal/harnessapi/ext.go:63
 │   └─ sub-agents       GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:485
 ├─ Extension surface (harnessext)
-│   ├─ plugin runtime   declarative plugins, generation, reverse unload   internal/harnessext/plugin.go:163
+│   ├─ plugin runtime   declarative plugins, generation, reverse unload   internal/harnessext/plugin.go:216
 │   ├─ plugin manager   manifest packages, lifecycle, permissions, audit  internal/harnessext/plugin_manager_ops.go:504
-│   ├─ hook bus         closed event set, async, bounded queue            internal/harnessext/hooks.go:298
-│   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:666
+│   ├─ hook bus         closed event set, async, bounded queue            internal/harnessext/hooks.go:318
+│   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:692
 │   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:364
 │   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:175
 │   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:263

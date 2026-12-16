@@ -3076,8 +3076,8 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		func(ctx context.Context) { surface.callback.Close(ctx) },
 		func(ctx context.Context) { plugins.Close(ctx) },
 		func(ctx context.Context) { triggers.CloseContext(ctx) },
-		func(context.Context) { decisions.Close() },
-		func(context.Context) { hooks.Close() },
+		func(ctx context.Context) { decisions.CloseContext(ctx) },
+		func(ctx context.Context) { hooks.CloseContext(ctx) },
 		func(context.Context) { surface.stopBrowserPortSweep() },
 	}
 	// productLayer.close owns the reverse unload and the namespace handle from

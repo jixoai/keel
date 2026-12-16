@@ -416,13 +416,13 @@ func (l *SidecarLoader) Load(ctx context.Context, pkg pluginpkg.Package, manifes
 		// so a half-assembled plugin never keeps a process alive.
 		Effects: []Effect{{
 			Name: "sidecar-process",
-			Stop: func(context.Context) error {
-				l.stop(instance, "unloaded")
+			Stop: func(ctx context.Context) error {
+				l.stop(ctx, instance, "unloaded")
 				return nil
 			},
 		}},
-		Stop: func(context.Context) error {
-			l.stop(instance, "stopped")
+		Stop: func(ctx context.Context) error {
+			l.stop(ctx, instance, "stopped")
 			return nil
 		},
 	}
@@ -484,7 +484,7 @@ func (l *SidecarLoader) Close() {
 	}
 	l.mu.Unlock()
 	for _, instance := range instances {
-		l.stop(instance, "loader closed")
+		l.stop(context.Background(), instance, "loader closed")
 	}
 }
 
@@ -763,8 +763,14 @@ func (l *SidecarLoader) watch(instance *sidecarInstance) {
 
 // stop shuts one sidecar down: the best-effort `close` notification, then the
 // transport's ladder (stdin close, then SIGTERM/SIGKILL to the whole process
-// group, so nothing the sidecar spawned survives it).
-func (l *SidecarLoader) stop(instance *sidecarInstance, why string) {
+// group, so nothing the sidecar spawned survives it). ctx bounds the close
+// notification and the grace wait: a caller with a spent teardown budget does
+// not give the sidecar another fixed 2s. The transport close itself is still
+// the bounded ladder (see gateway_stdio).
+func (l *SidecarLoader) stop(ctx context.Context, instance *sidecarInstance, why string) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	instance.mu.Lock()
 	if instance.stopped {
 		instance.mu.Unlock()
@@ -778,17 +784,23 @@ func (l *SidecarLoader) stop(instance *sidecarInstance, why string) {
 	l.unregister(instance)
 
 	if !alreadyFailed && l.opts.CloseNoticeGrace > 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		sendCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		// Best effort: a sidecar that implements the notification exits on its
 		// own; one that does not never sees the ladder differently.
-		_ = instance.transport.Send(ctx, &gateway.Notification{JSONRPC: gateway.JSONRPCVersion, Method: gateway.MethodClose})
+		_ = instance.transport.Send(sendCtx, &gateway.Notification{JSONRPC: gateway.JSONRPCVersion, Method: gateway.MethodClose})
 		cancel()
-		deadline := time.Now().Add(l.opts.CloseNoticeGrace)
-		for time.Now().Before(deadline) {
+		graceDeadline := time.Now().Add(l.opts.CloseNoticeGrace)
+		for time.Now().Before(graceDeadline) {
 			if instance.transport.ExitState() != nil {
 				break
 			}
-			time.Sleep(10 * time.Millisecond)
+			select {
+			case <-ctx.Done():
+				// The caller's teardown budget is spent: stop waiting for the
+				// notification and let the transport close kill the process.
+				graceDeadline = time.Time{}
+			case <-time.After(10 * time.Millisecond):
+			}
 		}
 	}
 	_ = instance.conn.Close()
@@ -809,7 +821,7 @@ func (l *SidecarLoader) register(instance *sidecarInstance) {
 	if previous != nil && previous != instance {
 		// A re-activation while an old instance is still winding down: take the
 		// old one down so two processes never serve one plugin id.
-		l.stop(previous, "replaced")
+		l.stop(context.Background(), previous, "replaced")
 	}
 }
 

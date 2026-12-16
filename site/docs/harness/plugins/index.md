@@ -32,14 +32,14 @@ Three mechanisms express the same semantics in Go:
 | Mechanism | What it assembles | Citation |
 | --- | --- | --- |
 | **Service graph** (`internal/servicegraph` + `internal/loadout`) | first-party runtime services: store, llm, prompt, tools, loop, compaction, projection, telemetry, external gateways | `internal/loadout/loadout.go:63` |
-| **Plugin runtime** (`internal/harnessext`) | product extensions: tools, hooks, triggers, prompt sections, and their cleanup | `internal/harnessext/plugin.go:163` |
+| **Plugin runtime** (`internal/harnessext`) | product extensions: tools, hooks, triggers, prompt sections, and their cleanup | `internal/harnessext/plugin.go:216` |
 | **Plugin packages** (`internal/pluginpkg` + `internal/harnessext` manager) | installed `plugin.yaml` packages: manifest validation, managed root, lifecycle, permissions, audit | `internal/pluginpkg/manifest.go:142`, `internal/harnessext/plugin_manager_ops.go:504` |
 
 All three use the same vocabulary — `provides`/`requires`/`optional`, ordered
 activation, **reverse-order reversal** of every registered side effect, a
 generation counter, and observable diagnostics. A service whose assembly
 identity is unchanged is shared across generations (`docs/LOADOUT.md` §4); a
-plugin is re-assembled on every `Apply` (`internal/harnessext/plugin.go:209`).
+plugin is re-assembled on every `Apply` (`internal/harnessext/plugin.go:305`).
 
 The correlation with the DSH plugin model is deliberate but semantic, not
 mechanical — see §4.
@@ -64,24 +64,24 @@ type Plugin struct {
 }
 ```
 
-(`internal/harnessext/plugin.go:67`; `Start` `:78`, `Stop` `:80`, `Effect` `:51`,
-`PluginEnv` `:57`.)
+(`internal/harnessext/plugin.go:129`; `Start` `:145`, `Stop` `:147`, `Effect` `:93`,
+`PluginEnv` `:99`.)
 
 Guarantees the host provides, each with a test in
 `internal/harnessext/harnessext_test.go` / `e2e_test.go`:
 
 - **dependency topology** — activation proceeds in dependency order; a plugin
   whose requirement is missing stays `PENDING` with a `waiting for: …`
-  diagnostic instead of half-loading (`internal/harnessext/plugin.go:291`);
+  diagnostic instead of half-loading (`internal/harnessext/plugin.go:418`);
 - **reversible registration** — hook subscriptions, trigger registrations and
   declared effects are released in exact reverse order; an unload cannot leave
-  a listener, timer or tool behind (`internal/harnessext/plugin.go:386`,
-  `:417`);
+  a listener, timer or tool behind (`internal/harnessext/plugin.go:518`,
+  `:586`);
 - **fail-closed tool namespace** — two plugins declaring the same tool name
   make the second plugin `FAILED`; the model never sees an ambiguous name
-  (`internal/harnessext/plugin.go:236`);
+  (`internal/harnessext/plugin.go:384`);
 - **generation** — every `Apply` increments the generation once; the snapshot
-  reports it (`internal/harnessext/plugin.go:213`, `:505`);
+  reports it (`internal/harnessext/plugin.go:316`, `:703`);
 - **tool publishing** — after every assembly the active tool set is pushed into
   the host registry through one sink (in `keel serve`:
   `rt.RefreshProductTools`, `cmd/keel/serve.go:3692`).
@@ -181,7 +181,7 @@ this:
 
 | DSH plugin model | keel counterpart | Status |
 | --- | --- | --- |
-| plugin = `apply(ctx)` + injected dependencies + reversible side effects | `Plugin.Start(ctx, *PluginEnv)` with `Provides`/`Requires` and `Effects` released in reverse order (`internal/harnessext/plugin.go:57`, `:78`, `:51`, `:387`) | **Implemented** (in-process) |
+| plugin = `apply(ctx)` + injected dependencies + reversible side effects | `Plugin.Start(ctx, *PluginEnv)` with `Provides`/`Requires` and `Effects` released in reverse order (`internal/harnessext/plugin.go:129`, `:145`, `:93`, `:518`) | **Implemented** (in-process) |
 | capability triad: Definition / Provider / Consumer | service graph: a descriptor `provides` a capability, dependents declare `requires`/`optional`, bindings are asserted narrow interfaces (`internal/servicegraph/descriptor.go`, `docs/LOADOUT.md` §7) | **Implemented** |
 | bundle = a patch layer of config/plugins | assembly: four ordered layers (base → mode → preset → `config.toml`) plus row-id overlays (`docs/ASSEMBLY.md` §2) ; a *bundle of plugins* is still a coverage-matrix row, not a shipped artefact | **Implemented** (assembly), **Deferred** (plugin bundles) |
 | profile = an ordered stack of bundles | loadout: an immutable snapshot `{id, revision, version, summary, services}` pinned per run (`docs/LOADOUT.md` §1); assembly linearizes the config layers | **Implemented** |
