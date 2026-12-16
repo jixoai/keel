@@ -19,15 +19,36 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
 ```
 
 - Statuses: `open`, `answered`, `timed_out`, `cancelled`
-  (`internal/harnessext/decisions.go:28`).
-- An answer is an option id, a free-text string, or both — free text is only
-  accepted when the decision declared `allowFreeText`
-  (`internal/harnessext/decisions.go:607`, `:574`).
+  (`internal/harnessext/decisions.go:33`).
+- An answer is an option id, a free-text string, both when the decision
+  declared `allowFreeText`, or a deliberate skip (`skip: true`, recorded as
+  `skipped: true` with empty `optionId`/`text`). Approval-class decisions
+  (kind `approval`, `approval.*`, `sandbox.guardian`) and server-owned action
+  gates refuse skip with `ErrDecisionSkipNotAllowed` (HTTP 400); they use the
+  deny option (`internal/harnessext/decisions.go:870`,
+  `internal/harnessext/decisions.go:891`).
+- A decision may carry `questions[]` (`questionId`, `prompt`, `options`,
+  `allowFreeText`, `skipAllowed`). Each question of a multi-question decision
+  locks independently; the decision stays `open` with `remaining` unanswered
+  until every question has an answer (including skip), and only the last
+  answer settles it to `answered` (`DecisionQuestion`,
+  `internal/harnessext/decisions.go:86`).
 - Timeouts are bounded per decision: `timeoutMs` on open, default 5 minutes,
-  capped at 24 hours (`internal/harnessext/decisions.go:285`, `:281`).
+  capped at 24 hours (`internal/harnessext/decisions.go:405`,
+  `internal/harnessext/decisions.go:405`).
 - Per session there is a bound on in-process bookkeeping (512 decisions); the
   durable rows themselves are unbounded but a session opening thousands of
-  decisions is a bug (`internal/harnessext/decisions.go:291`).
+  decisions is a bug (`internal/harnessext/decisions.go:411`).
+- The primitive is **single-writer per session**: waiters, timeout timers and
+  per-question locks live in this process, and the durable row exists for
+  crash-restart recovery of the same process. A multi-replica deployment routes
+  a session to one replica (PostgreSQL single primary + lease); concurrent
+  answering of one decision from two replicas is out of scope (see
+  `docs/RUNBOOK.md` § 决策面 and `docs/MATURITY.md`).
+- An MCP elicitation (`mcp.elicitation`) that is skipped records
+  `skipped: true`, and the server answers the MCP `input_required` round with
+  `{"action":"cancel"}`: for elicitation a skip **is** a cancel, never an
+  implicit accept.
 
 ## 2. Identity and idempotency
 
@@ -35,17 +56,26 @@ Two keys, both durable, both at different levels:
 
 | Key | Scope | Meaning |
 | --- | --- | --- |
-| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:455`) |
+| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:584`) |
 | `decisionId` (deterministic UUID) | the answer | an answer is idempotent: the same answer replays as a no-op; a *different* answer is a conflict, never an overwrite |
 
 Answer semantics, exactly as implemented
-(`internal/harnessext/decisions.go:580`):
+(`internal/harnessext/decisions.go:801`):
 
-- already `answered` with the **same** answer → returns the row, `deduped=true`;
-- already `answered` **differently** → `ErrDecisionConflict` (HTTP 409);
+- same answer (including the same skip) replayed → returns the row with
+  `duplicate: true` and no new journal/hook/stream fact;
+- already answered/locked **differently** → `ErrDecisionConflict` (HTTP 409);
 - already `timed_out`/`cancelled` → `ErrDecisionClosed` (HTTP 409);
-- unknown option id, or free text when not allowed → `ErrInvalidDecision`
-  (HTTP 400).
+- unknown option id, free text when not allowed, unknown/missing `questionId`,
+  `skip` combined with an answer, or skip where it is not allowed
+  (`ErrDecisionSkipNotAllowed`) → `ErrInvalidDecision` (HTTP 400).
+
+For a multi-question decision, answering one question locks only that question:
+other questions remain answerable, the decision remains `open`, and the
+intermediate journal/stream entry is `question_answered`. A replay of the same
+question answer is idempotent; a different answer is a 409 conflict. Durable
+rows keep the per-question answers in the task document, so a restart or
+`kill -9` resumes the same locked set on SQLite and PostgreSQL alike.
 
 Because the decision id is deterministic, a client that resends an answer after
 a network failure converges instead of forking the conversation.
@@ -54,29 +84,29 @@ a network failure converges instead of forking the conversation.
 
 ```
 run (model or tool policy wants a human decision)
-  │  DecisionBroker.Open {requestId, kind, prompt, options, allowFreeText, timeoutMs}
-  │    ├─ durable row saved (tasks bookkeeping)               decisions.go:519
+  │  DecisionBroker.Open {requestId, kind, prompt, options, questions?, skipAllowed, timeoutMs}
+  │    ├─ durable row saved (tasks bookkeeping)               decisions.go:746
   │    ├─ hook emitted: decision.opened                       hooks.go:25
-  │    └─ timeout scheduled (bounded, cancellable)            decisions.go:542
+  │    └─ timeout scheduled (bounded, cancellable)            decisions.go:749
   ▼
 client sees the question
   │  GET  /v1/sessions/{id}/decisions            (list)
   │  GET  /v1/sessions/{id}/decisions/{decisionId}
-  │  POST /v1/sessions/{id}/decisions/{decisionId}  {optionId?|text?}
-  │    └─ first answer wins; hook: decision.answered          decisions.go:614
+  │  POST /v1/sessions/{id}/decisions/{decisionId}  {optionId?|text?|skip?|questionId?}
+  │    └─ first answer wins; hook: decision.answered          decisions.go:925
   ▼
 the waiter resumes
-  │  DecisionBroker.Wait returns the terminal decision        decisions.go:620
+  │  DecisionBroker.Wait returns the terminal decision        decisions.go:932
   ▼
 the run continues (or settles) — the answer is a fact again
 ```
 
 Cancelling a session cancels its open decisions in one pass — `CancelSession`
-(`internal/harnessext/decisions.go:713`) — so a stopped run never leaves
+(`internal/harnessext/decisions.go:1014`) — so a stopped run never leaves
 questions that nobody can answer.
 
 The broker is also the only place where the answer journal lives: rows carry
-their own ordered events (`DecisionEvent`, `internal/harnessext/decisions.go:137`),
+their own ordered events (`DecisionEvent`, `internal/harnessext/decisions.go:241`),
 which is how an operator can reconstruct "asked at T1, answered at T2" without
 touching the ledger.
 
@@ -86,8 +116,8 @@ Decisions are exposed to clients in two equivalent ways:
 
 1. **HTTP** — the `/v1/sessions/{id}/decisions` routes, mounted by the product
    API next to every other `/v1` route (`internal/harnessapi/api.go:614`). The
-   wire type is the `Decision` document (id, kind, prompt, options,
-   recommendation, status, answer, timestamps).
+   wire type is the `Decision` document (id, kind, prompt, options, questions,
+   answers, remaining, skipAllowed, recommendation, status, answer, timestamps).
 2. **Projection** — the UI consumes `decision` events. A host either feeds them
    from the decisions API or synthesizes the same shape from a SSE-adjacent
    channel; the projection only knows the event shape, never the API
@@ -101,7 +131,10 @@ opens a new run — the question never blocks a worker thread.
 
 If the deployment has no decision broker wired, the routes answer 503 and
 `GET /v1/capabilities` reports `"decisions": false`, so a client hides the
-section instead of guessing (`internal/harnessapi/api.go:822`).
+section instead of guessing (`internal/harnessapi/api.go:822`). The same
+document advertises `decision.batchClarify` and `decision.skip`; a deployment
+that does not declare them refuses `questions[]` and `skip` requests
+(fail-closed), and clients hide those affordances rather than guessing.
 
 ## 5. What a decision is not
 

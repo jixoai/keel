@@ -140,6 +140,7 @@
       "src/data/wire.test.ts",
       "src/open-intelligent/catalog/inventory.test.ts",
       "src/plugins/registry.test.ts",
+      "src/screens/approval-batch.tui.test.tsx",
       "src/screens/approval-prompt.tui.test.tsx",
       "src/screens/board/board.tui.test.tsx",
       "src/screens/books/bots-teams.tui.test.tsx",

@@ -14,7 +14,9 @@ import type {
   CommandExecutionView,
   CommandTarget,
   ConnectionState,
+  DecisionAnswerView,
   DecisionDeadlineAdjustment,
+  DecisionQuestionView,
   DecisionStreamFrame,
   DecisionStreamHandlers,
   DecisionStreamSnapshot,
@@ -376,31 +378,73 @@ const decisionRowOf = (raw: unknown): DecisionView | null => {
     ...(deadline !== undefined ? { deadline } : {}),
     ...(typeof row.paused === "boolean" ? { paused: row.paused } : {}),
     ...(pausedAt !== undefined ? { pausedAt } : {}),
-    options: listOf(row.options).map((option): DecisionView["options"][number] => {
-      const entry = asRecord(option);
-      return {
-        optionId: String(entry.optionId ?? entry.id ?? ""),
-        label: String(entry.label ?? entry.optionId ?? entry.id ?? ""),
-        ...(typeof entry.description === "string" ? { description: entry.description } : {}),
-      };
-    }),
+    options: parseDecisionOptions(row.options),
+    ...(listOf(row.questions).length > 0
+      ? {
+          questions: listOf(row.questions).flatMap((raw): DecisionQuestionView[] => {
+            const entry = asRecord(raw);
+            const questionId = String(entry.questionId ?? entry.qid ?? entry.id ?? "");
+            if (!questionId) return [];
+            return [
+              {
+                questionId,
+                prompt: String(entry.prompt ?? entry.question ?? ""),
+                options: parseDecisionOptions(entry.options),
+                ...(typeof entry.allowFreeText === "boolean" ? { allowFreeText: entry.allowFreeText } : {}),
+                ...(typeof entry.skipAllowed === "boolean" ? { skipAllowed: entry.skipAllowed } : {}),
+              },
+            ];
+          }),
+        }
+      : {}),
+    ...(row.answers && typeof row.answers === "object" && !Array.isArray(row.answers)
+      ? { answers: parseDecisionAnswerMap(row.answers) }
+      : {}),
+    ...(typeof row.remaining === "number" && Number.isFinite(row.remaining)
+      ? { remaining: Math.max(0, Math.floor(row.remaining)) }
+      : {}),
+    ...(typeof row.skipAllowed === "boolean" ? { skipAllowed: row.skipAllowed } : {}),
     status: asStatus(row.status),
-    ...(typeof row.answer === "string"
-      ? { answer: row.answer }
-      : row.answer && typeof row.answer === "object"
-        ? {
-            answer: {
-              ...(typeof asRecord(row.answer).optionId === "string"
-                ? { optionId: String(asRecord(row.answer).optionId) }
-                : {}),
-              ...(typeof asRecord(row.answer).text === "string"
-                ? { text: String(asRecord(row.answer).text) }
-                : {}),
-            },
-          }
-        : {}),
+    ...(answerOfDecision(row.answer) !== undefined ? { answer: answerOfDecision(row.answer) } : {}),
     ...(typeof row.recommendation === "string" ? { recommendation: row.recommendation } : {}),
   };
+};
+
+const parseDecisionOptions = (value: unknown): DecisionView["options"] =>
+  listOf(value).map((option): DecisionView["options"][number] => {
+    const entry = asRecord(option);
+    return {
+      optionId: String(entry.optionId ?? entry.id ?? ""),
+      label: String(entry.label ?? entry.optionId ?? entry.id ?? ""),
+      ...(typeof entry.description === "string" ? { description: entry.description } : {}),
+    };
+  });
+
+const parseDecisionAnswerValue = (value: unknown): DecisionAnswerView | undefined => {
+  if (typeof value === "string") return { text: value };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const entry = asRecord(value);
+  const answer: DecisionAnswerView = {
+    ...(typeof entry.optionId === "string" ? { optionId: entry.optionId } : {}),
+    ...(typeof entry.text === "string" ? { text: entry.text } : {}),
+    ...(entry.skipped === true ? { skipped: true } : {}),
+    ...(typeof entry.questionId === "string" ? { questionId: entry.questionId } : {}),
+  };
+  return Object.keys(answer).length > 0 ? answer : undefined;
+};
+
+const parseDecisionAnswerMap = (value: unknown): Record<string, DecisionAnswerView> => {
+  const out: Record<string, DecisionAnswerView> = {};
+  for (const [questionId, raw] of Object.entries(asRecord(value))) {
+    const answer = parseDecisionAnswerValue(raw);
+    if (answer !== undefined) out[questionId] = answer;
+  }
+  return out;
+};
+
+const answerOfDecision = (value: unknown): DecisionView["answer"] | undefined => {
+  if (typeof value === "string") return value;
+  return parseDecisionAnswerValue(value);
 };
 
 /** One checkpoint policy document. The server always sends `tenant` and
@@ -2121,10 +2165,27 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const embedded = body.decision && typeof body.decision === "object" ? body.decision : body;
     const decision = decisionRowOf(embedded);
     if (!decision) return null;
+    // The frame's own name is the transition fact. `question_answered` is the
+    // per-question lock: the decision stays open, so the status alone cannot
+    // tell it from a plain refresh. The top-level `answer` names the locked
+    // question when the embedded decision does not already carry it.
+    const answer = body.answer && typeof body.answer === "object" ? asRecord(body.answer) : undefined;
+    const topLocked = answer && typeof answer.questionId === "string" ? answer.questionId : undefined;
+    const viewAnswer = typeof decision.answer === "object" ? decision.answer : undefined;
+    const lockedQuestionId = topLocked ?? viewAnswer?.questionId;
     // A named-epoch cursor is `<epoch>:<seq>`; a legacy numeric id has no
     // epoch. Both are passed through, but only the named form resumes a ring.
     const epoch = id.includes(":") ? id.slice(0, id.lastIndexOf(":")) : null;
-    return { cursor: id || null, epoch, type, decision };
+    return {
+      cursor: id || null,
+      epoch,
+      type,
+      decision: {
+        ...decision,
+        transition: type,
+        ...(lockedQuestionId !== undefined ? { lockedQuestionId } : {}),
+      },
+    };
   }
 
   // ---- chat commands (change keel-plugin-commands) -----------------------
@@ -4702,7 +4763,18 @@ export class HttpCommands implements UiCommands {
     });
   }
 
-  async answerDecision(decisionId: string, answer: string, text?: string): Promise<void> {
+  async answerDecision(
+    decisionId: string,
+    answer: string,
+    text?: string,
+    extra?: { questionId?: string; skip?: boolean },
+  ): Promise<void> {
+    const body: Record<string, unknown> = extra?.skip
+      ? { skip: true }
+      : text
+        ? { optionId: answer || undefined, text }
+        : { optionId: answer };
+    if (extra?.questionId) body.questionId = extra.questionId;
     await this.http.request(
       `/v1/sessions/${encodeURIComponent(this.sessionId)}/decisions/${encodeURIComponent(decisionId)}`,
       {
@@ -4711,7 +4783,9 @@ export class HttpCommands implements UiCommands {
         // The answer route decodes with DisallowUnknownFields: an extra
         // `answer` field made every approval card answer a 400, so the option
         // id is the whole body (free text goes in `text`, which no card uses).
-        body: JSON.stringify(text ? { optionId: answer || undefined, text } : { optionId: answer }),
+        // questionId targets one question of a multi-question decision; skip
+        // records a deliberate empty answer.
+        body: JSON.stringify(body),
       },
     );
   }

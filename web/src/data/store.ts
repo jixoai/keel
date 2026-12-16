@@ -4301,8 +4301,12 @@ class KeelStore {
     if (this.appliedDecisions.get(row.decisionId) === applied) return false;
     const engine = this.engine;
     if (!engine) return false;
-    const kind =
-      row.status === "answered"
+    // The row's own transition wins (`question_answered` keeps the decision
+    // open and names the locked question); a journal read has no frame type,
+    // so the status-derived kind stays the fallback.
+    const kind = row.transition
+      ? `decision.${row.transition}`
+      : row.status === "answered"
         ? "decision.answered"
         : row.status === "timeout"
           ? "decision.timeout"
@@ -4328,6 +4332,12 @@ class KeelStore {
           label: option.label,
           ...(option.description ? { description: option.description } : {}),
         })),
+        ...(row.questions !== undefined ? { questions: row.questions } : {}),
+        ...(row.answers !== undefined ? { answers: row.answers } : {}),
+        ...(row.remaining !== undefined ? { remaining: row.remaining } : {}),
+        ...(row.skipAllowed !== undefined ? { skipAllowed: row.skipAllowed } : {}),
+        ...(row.transition !== undefined ? { transition: row.transition } : {}),
+        ...(row.lockedQuestionId !== undefined ? { lockedQuestionId: row.lockedQuestionId } : {}),
         status: row.status,
         ...(row.answer !== undefined ? { answer: row.answer } : {}),
         ...(row.recommendation ? { recommendation: row.recommendation } : {}),
@@ -4930,20 +4940,34 @@ class KeelStore {
   /** Answer an open decision. Returns false when nothing was written (no open
    * session, an already-answered id, or a refused write); the ChatView host
    * uses the fact, existing callers ignore it. */
-  async answerDecision(decisionId: string, answer: string, text?: string): Promise<boolean> {
+  async answerDecision(
+    decisionId: string,
+    answer: string,
+    text?: string,
+    extra?: { questionId?: string; skip?: boolean },
+  ): Promise<boolean> {
     const sessionId = this.activeId();
-    if (!sessionId || this.answered.has(decisionId)) return false;
-    this.answered.add(decisionId);
+    const row = this.engine?.view().decisions.find((item) => item.decisionId === decisionId);
+    const batch = extra?.questionId !== undefined || (row?.questions?.length ?? 0) > 1;
+    if (!sessionId || (!batch && this.answered.has(decisionId))) return false;
+    if (!batch) this.answered.add(decisionId);
     try {
-      await this.client.commands(sessionId).answerDecision(decisionId, answer, text);
+      await this.client.commands(sessionId).answerDecision(decisionId, answer, text, extra);
       this.clearDecisionConflict(decisionId);
-      this.engine?.answerDecisionLocal(decisionId, {
-        ...(answer ? { optionId: answer } : {}),
-        ...(text !== undefined ? { text } : {}),
-      });
-      // A destructive command's question is answered: replay the SAME
-      // requestId so the host executes it once (or records the refusal).
-      this.replayPendingForDecision(decisionId);
+      if (batch) {
+        // A per-question lock is not the whole decision: let the server/projection
+        // settle the question row (and fall back to a journal read when the stream
+        // is unavailable).
+        void this.syncDecisions(sessionId);
+      } else {
+        this.engine?.answerDecisionLocal(decisionId, {
+          ...(extra?.skip ? { skipped: true } : answer ? { optionId: answer } : {}),
+          ...(text !== undefined ? { text } : {}),
+        });
+        // A destructive command's question is answered: replay the SAME
+        // requestId so the host executes it once (or records the refusal).
+        this.replayPendingForDecision(decisionId);
+      }
       return true;
     } catch (error) {
       this.answered.delete(decisionId);

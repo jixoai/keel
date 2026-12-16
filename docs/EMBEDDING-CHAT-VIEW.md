@@ -127,7 +127,7 @@ the chat keeps rendering. The component does not change the Keel store route.
 | --- | --- | --- |
 | `onNavigate` | `{ kind: "session" \| "bot" \| "team" \| "account" \| "settings" \| "board" \| "plugin", ... }` | notification only; no handler = no-op |
 | `onOpenExternal` | `url` | `false` reports not opened; no handler uses NSH `openUrl` |
-| `onDecision` / `onApproval` | `{ sessionId, decisionId, optionId, question }` | `true` = host answered; otherwise Keel writes the answer |
+| `onDecision` / `onApproval` | `{ sessionId, decisionId, optionId, question, questionId?, skipped? }` | `true` = host answered; otherwise Keel writes the answer (multi-question `questionId` and `skip` included) |
 | `onSend` | `{ sessionId, text, delivery, attachmentCount, mentions }` | `true` = host sent; otherwise Keel's store sends |
 | `onStop` | `{ sessionId }` | `true` = host stopped; otherwise Keel's store stops |
 | `onError` | `{ sessionId, phase, message, retryable? }` | notification |

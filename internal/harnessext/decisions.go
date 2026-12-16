@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jixoai/keel/internal/approval"
 )
 
 // Decision lifecycle: approval/clarify questions an agent asks a human. The
@@ -38,13 +39,14 @@ const (
 // Decision journal entry types. They are also the decision stream event kinds;
 // the SSE event name is "decision." + type.
 const (
-	DecisionEventOpened    = "opened"
-	DecisionEventAnswered  = "answered"
-	DecisionEventTimedOut  = "timed_out"
-	DecisionEventCancelled = "cancelled"
-	DecisionEventPaused    = "paused"
-	DecisionEventResumed   = "resumed"
-	DecisionEventExtended  = "extended"
+	DecisionEventOpened           = "opened"
+	DecisionEventAnswered         = "answered"
+	DecisionEventQuestionAnswered = "question_answered"
+	DecisionEventTimedOut         = "timed_out"
+	DecisionEventCancelled        = "cancelled"
+	DecisionEventPaused           = "paused"
+	DecisionEventResumed          = "resumed"
+	DecisionEventExtended         = "extended"
 )
 
 // Countdown adjustment modes of AdjustDecisionDeadline.
@@ -77,6 +79,18 @@ type DecisionOption struct {
 	Description string `json:"description,omitempty"`
 }
 
+// DecisionQuestion is one question of a multi-question decision. A
+// single-question decision (no questions list, or a one-element list) keeps
+// the legacy top-level prompt/options/allowFreeText fields; a batch decision
+// answers each question by QuestionID.
+type DecisionQuestion struct {
+	QuestionID    string           `json:"questionId"`
+	Prompt        string           `json:"prompt"`
+	Options       []DecisionOption `json:"options,omitempty"`
+	AllowFreeText bool             `json:"allowFreeText"`
+	SkipAllowed   bool             `json:"skipAllowed"`
+}
+
 // sameDecisionOptions compares the menu a retry asks for with the menu already
 // stored under its requestId. Order matters: the UI renders the stored order.
 func sameDecisionOptions(a, b []DecisionOption) bool {
@@ -91,13 +105,92 @@ func sameDecisionOptions(a, b []DecisionOption) bool {
 	return true
 }
 
+// sameDecisionQuestions compares the batch questions a retry asks for with the
+// stored question list. Order matters (the UI renders the stored order), and
+// option menus must match per question.
+func sameDecisionQuestions(a, b []DecisionQuestion) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].QuestionID != b[i].QuestionID ||
+			a[i].Prompt != b[i].Prompt ||
+			a[i].AllowFreeText != b[i].AllowFreeText ||
+			a[i].SkipAllowed != b[i].SkipAllowed ||
+			!sameDecisionOptions(a[i].Options, b[i].Options) {
+			return false
+		}
+	}
+	return true
+}
+
+func copyDecisionQuestions(in []DecisionQuestion) []DecisionQuestion {
+	if in == nil {
+		return nil
+	}
+	out := make([]DecisionQuestion, len(in))
+	for i, q := range in {
+		out[i] = q
+		out[i].Options = append([]DecisionOption(nil), q.Options...)
+	}
+	return out
+}
+
+func copyDecisionAnswers(in map[string]DecisionAnswer) map[string]DecisionAnswer {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]DecisionAnswer, len(in))
+	for id, answer := range in {
+		out[id] = answer
+	}
+	return out
+}
+
+// decisionKindAllowsSkip reports whether a decision kind may be answered with
+// the skip primitive. Approval-class questions (the default approval kind, the
+// approve plugin's approval.* kinds and the sandbox guardian) and server-owned
+// action gates must use an explicit deny option instead: skipping them would
+// be a third state no gate can interpret. Any other question kind (clarify,
+// plan, prompt, a product-defined question) may be skipped.
+func decisionKindAllowsSkip(kind string) bool {
+	if kind == "" || kind == "approval" || approval.IsApprovalKind(kind) {
+		return false
+	}
+	switch {
+	case strings.HasPrefix(kind, "plugin."),
+		strings.HasPrefix(kind, "command."),
+		strings.HasPrefix(kind, "mcp-app."):
+		return false
+	}
+	return true
+}
+
+func validateDecisionOptions(options []DecisionOption) error {
+	seen := make(map[string]struct{}, len(options))
+	for _, option := range options {
+		if option.ID == "" {
+			return fmt.Errorf("%w: every option needs an id", ErrInvalidDecision)
+		}
+		if _, dup := seen[option.ID]; dup {
+			return fmt.Errorf("%w: duplicate option id %q", ErrInvalidDecision, option.ID)
+		}
+		seen[option.ID] = struct{}{}
+	}
+	return nil
+}
+
 // DecisionAnswer is the recorded answer: an option for a menu, free text for a
-// clarify question, or both when the decision allows free text. AnsweredBy*
-// names the authenticated approver (account id or the operator label) and its
-// principal kind; it is the audit attribution of "who answered".
+// clarify question, or both when the decision allows free text. Skipped marks a
+// deliberate skip (empty option/text); QuestionID names the question of a
+// batch decision. AnsweredBy* names the authenticated approver (account id or
+// the operator label) and its principal kind; it is the audit attribution of
+// "who answered".
 type DecisionAnswer struct {
 	OptionID       string    `json:"optionId,omitempty"`
 	Text           string    `json:"text,omitempty"`
+	Skipped        bool      `json:"skipped,omitempty"`
+	QuestionID     string    `json:"questionId,omitempty"`
 	At             time.Time `json:"at"`
 	AnsweredBy     string    `json:"answeredBy,omitempty"`
 	AnsweredByKind string    `json:"answeredByKind,omitempty"`
@@ -110,11 +203,16 @@ type Decision struct {
 	SessionID  string `json:"sessionId,omitempty"`
 	// RequestID is the opener's idempotency key: opening twice with the same
 	// key returns the same decision.
-	RequestID     string           `json:"requestId,omitempty"`
-	Kind          string           `json:"kind"`
-	Prompt        string           `json:"prompt"`
-	Options       []DecisionOption `json:"options,omitempty"`
-	AllowFreeText bool             `json:"allowFreeText"`
+	RequestID     string             `json:"requestId,omitempty"`
+	Kind          string             `json:"kind"`
+	Prompt        string             `json:"prompt"`
+	Options       []DecisionOption   `json:"options,omitempty"`
+	Questions     []DecisionQuestion `json:"questions,omitempty"`
+	AllowFreeText bool               `json:"allowFreeText"`
+	// SkipAllowed is the derived skip affordance: true for a single
+	// non-approval question that permits skip, and for a batch whose every
+	// question permits it. Approval/action kinds are always false.
+	SkipAllowed bool `json:"skipAllowed"`
 	// Sensitive marks a free-text answer the opener declared secret (a
 	// password, an API key). It is the only masking signal: clients must not
 	// infer it from Kind, prompt text or option ids. Default false.
@@ -128,6 +226,12 @@ type Decision struct {
 	PausedAt   *time.Time      `json:"pausedAt,omitempty"`
 	AnsweredAt *time.Time      `json:"answeredAt,omitempty"`
 	Answer     *DecisionAnswer `json:"answer,omitempty"`
+	// Answers is the per-question answer set of a multi-question decision
+	// (keyed by questionId). Single-question decisions use Answer instead.
+	Answers map[string]DecisionAnswer `json:"answers,omitempty"`
+	// Remaining is the number of questions still needing an answer (1 for an
+	// open single-question decision; 0 for any terminal decision).
+	Remaining int `json:"remaining"`
 	// Seq is the per-decision decision-journal sequence of the latest entry.
 	Seq    int64           `json:"seq"`
 	Events []DecisionEvent `json:"events,omitempty"`
@@ -159,6 +263,10 @@ var (
 	ErrDecisionClosed   = errors.New("harnessext: decision is already terminal")
 	ErrDecisionConflict = errors.New("harnessext: decision was already answered differently")
 	ErrInvalidDecision  = errors.New("harnessext: invalid decision request")
+	// ErrDecisionSkipNotAllowed reports that skip is refused for this decision
+	// kind or question. It wraps ErrInvalidDecision so the HTTP layer's 400
+	// mapping still applies; callers may test either sentinel.
+	ErrDecisionSkipNotAllowed = fmt.Errorf("%w: skip is not allowed for this decision or question (use the deny option)", ErrInvalidDecision)
 	// ErrDecisionAdjustmentLimit reports that a decision has used its bounded
 	// countdown-adjustment journal. The decision stays answerable; only further
 	// pause/resume/extend entries are refused.
@@ -179,12 +287,16 @@ func (d Decision) WireView() Decision {
 
 // OpenDecisionRequest asks for a new decision.
 type OpenDecisionRequest struct {
-	TenantID      uuid.UUID
-	SessionID     uuid.UUID
-	RequestID     string
-	Kind          string
-	Prompt        string
-	Options       []DecisionOption
+	TenantID  uuid.UUID
+	SessionID uuid.UUID
+	RequestID string
+	Kind      string
+	Prompt    string
+	Options   []DecisionOption
+	// Questions carries a multi-question decision's list. Empty means the
+	// legacy single-question shape; one entry is normalized back to the
+	// single-question wire (and still exposes its questionId/skipAllowed).
+	Questions     []DecisionQuestion
 	AllowFreeText bool
 	// Sensitive marks a free-text answer whose value is secret. It is declared
 	// by the opener (approve's `sensitive`, an elicitation schema's
@@ -202,6 +314,11 @@ type AnswerDecisionRequest struct {
 	DecisionID uuid.UUID
 	OptionID   string
 	Text       string
+	// Skip records a deliberate skip with an empty optionId/text.
+	Skip bool
+	// QuestionID targets one question of a multi-question decision. It may be
+	// omitted (or must match the only question) for a single-question decision.
+	QuestionID string
 	// Deadline, when non-zero, is an additional caller-side deadline. An answer
 	// arriving at/after it is refused while the decision's keyed lock is held
 	// (and the row is expired), so the answer and the caller's timeout settle
@@ -243,6 +360,7 @@ type DecisionRow struct {
 	Kind          string
 	Prompt        string
 	Options       []DecisionOption
+	Questions     []DecisionQuestion
 	AllowFreeText bool
 	// Sensitive is the opener-declared masking marker; it is durable with the
 	// question and never derived from Kind.
@@ -254,7 +372,9 @@ type DecisionRow struct {
 	PausedAt   *time.Time
 	AnsweredAt *time.Time
 	Answer     *DecisionAnswer
-	Events     []DecisionEvent
+	// Answers persists the per-question answers of a multi-question decision.
+	Answers map[string]DecisionAnswer
+	Events  []DecisionEvent
 }
 
 // DecisionStore persists decision rows and their journals. Two
@@ -293,6 +413,12 @@ const (
 	// The journal is part of every decision read and must stay small; a client
 	// can always re-open a question if it needs more control than this.
 	maxDecisionAdjustments = 64
+	// maxDecisionQuestions bounds one batch decision's question list. The
+	// questions and their answers live in the task row's JSON documents, so a
+	// buggy client cannot grow a row without bound.
+	maxDecisionQuestions = 32
+	// maxDecisionQuestionIDLen bounds one question's stable id.
+	maxDecisionQuestionIDLen = 128
 	// maxDecisionRequestIDLen bounds the opener key a pause/resume/extend may
 	// record. The adjustment cap counts entries but not their size, so without
 	// this bound 64 entries could each carry an arbitrarily large requestId
@@ -321,6 +447,9 @@ type DecisionStreamEvent struct {
 	Type     string    `json:"type"`
 	At       time.Time `json:"at"`
 	Decision Decision  `json:"decision"`
+	// Answer is the answer recorded by this transition (a batch lock carries
+	// its questionId; a terminal answer carries the final/single answer).
+	Answer *DecisionAnswer `json:"answer,omitempty"`
 }
 
 // DecisionStreamCursor is a client's resume position: the stream instance
@@ -461,6 +590,77 @@ func decisionKey(tenantID, sessionID, decisionID uuid.UUID) string {
 	return tenantID.String() + ":" + sessionID.String() + ":" + decisionID.String()
 }
 
+// normalizeOpenDecisionRequest validates the question shape and normalizes a
+// one-element questions list back to the legacy single-question wire fields.
+// The request is a value copy, so every slice is cloned before mutation and the
+// caller's memory is never touched.
+func normalizeOpenDecisionRequest(req *OpenDecisionRequest) error {
+	if len(req.Questions) == 0 {
+		if req.Prompt == "" && len(req.Options) == 0 {
+			return fmt.Errorf("%w: prompt or options are required", ErrInvalidDecision)
+		}
+		return validateDecisionOptions(req.Options)
+	}
+	req.Questions = copyDecisionQuestions(req.Questions)
+	if len(req.Questions) > maxDecisionQuestions {
+		return fmt.Errorf("%w: at most %d questions are allowed", ErrInvalidDecision, maxDecisionQuestions)
+	}
+	if len(req.Questions) > 1 && !decisionKindAllowsSkip(req.Kind) {
+		return fmt.Errorf("%w: multi-question decisions are not allowed for approval or server action kinds", ErrInvalidDecision)
+	}
+	if len(req.Questions) == 1 {
+		q := &req.Questions[0]
+		if q.Prompt == "" {
+			q.Prompt = req.Prompt
+		}
+		if len(q.Options) == 0 && len(req.Options) > 0 {
+			q.Options = append([]DecisionOption(nil), req.Options...)
+		}
+		if req.AllowFreeText {
+			q.AllowFreeText = true
+		}
+		if !decisionKindAllowsSkip(req.Kind) {
+			q.SkipAllowed = false
+		}
+		// The single-question wire is the legacy top-level fields: derive them
+		// from the one question so an old client sees the same decision.
+		req.Prompt = q.Prompt
+		req.Options = append([]DecisionOption(nil), q.Options...)
+		req.AllowFreeText = q.AllowFreeText
+	} else {
+		if len(req.Options) > 0 {
+			return fmt.Errorf("%w: a multi-question decision carries options per question", ErrInvalidDecision)
+		}
+		if req.AllowFreeText {
+			return fmt.Errorf("%w: a multi-question decision carries allowFreeText per question", ErrInvalidDecision)
+		}
+		for i := range req.Questions {
+			req.Questions[i].SkipAllowed = req.Questions[i].SkipAllowed && decisionKindAllowsSkip(req.Kind)
+		}
+	}
+	seen := make(map[string]struct{}, len(req.Questions))
+	for i := range req.Questions {
+		q := &req.Questions[i]
+		if strings.TrimSpace(q.QuestionID) == "" {
+			return fmt.Errorf("%w: every question needs a questionId", ErrInvalidDecision)
+		}
+		if len(q.QuestionID) > maxDecisionQuestionIDLen {
+			return fmt.Errorf("%w: questionId must be at most %d bytes", ErrInvalidDecision, maxDecisionQuestionIDLen)
+		}
+		if _, dup := seen[q.QuestionID]; dup {
+			return fmt.Errorf("%w: duplicate questionId %q", ErrInvalidDecision, q.QuestionID)
+		}
+		seen[q.QuestionID] = struct{}{}
+		if q.Prompt == "" && len(q.Options) == 0 {
+			return fmt.Errorf("%w: question %q needs a prompt or options", ErrInvalidDecision, q.QuestionID)
+		}
+		if err := validateDecisionOptions(q.Options); err != nil {
+			return fmt.Errorf("question %q: %w", q.QuestionID, err)
+		}
+	}
+	return nil
+}
+
 // Open creates (or returns) a decision and starts its timeout. created reports
 // whether this call inserted the row.
 func (b *DecisionBroker) Open(ctx context.Context, req OpenDecisionRequest) (Decision, bool, error) {
@@ -470,18 +670,8 @@ func (b *DecisionBroker) Open(ctx context.Context, req OpenDecisionRequest) (Dec
 	if req.Kind == "" {
 		req.Kind = "approval"
 	}
-	if req.Prompt == "" && len(req.Options) == 0 {
-		return Decision{}, false, fmt.Errorf("%w: prompt or options are required", ErrInvalidDecision)
-	}
-	seen := make(map[string]struct{}, len(req.Options))
-	for _, option := range req.Options {
-		if option.ID == "" {
-			return Decision{}, false, fmt.Errorf("%w: every option needs an id", ErrInvalidDecision)
-		}
-		if _, dup := seen[option.ID]; dup {
-			return Decision{}, false, fmt.Errorf("%w: duplicate option id %q", ErrInvalidDecision, option.ID)
-		}
-		seen[option.ID] = struct{}{}
+	if err := normalizeOpenDecisionRequest(&req); err != nil {
+		return Decision{}, false, err
 	}
 	timeout := req.Timeout
 	if timeout <= 0 {
@@ -502,15 +692,26 @@ func (b *DecisionBroker) Open(ctx context.Context, req OpenDecisionRequest) (Dec
 	if row, err := b.store.Get(ctx, req.TenantID, req.SessionID, decisionID); err == nil {
 		// Already opened: the retry gets the stored decision (with whatever
 		// terminal state it reached meanwhile). The identity of the question is
-		// (requestId, kind, prompt, options, sensitive): a different question
-		// cannot reuse an existing row, or a caller could squat an approval's
-		// derived id with a harmless-looking prompt and then answer it. An
-		// omitted options list is the API's "re-address the same question" shape,
-		// so it reuses the stored menu instead of conflicting. The sensitivity
-		// marker belongs to the question shape: silently turning a masked
-		// question into a plain one under the same id would change the contract.
+		// (requestId, kind, prompt, options, questions, sensitive): a different
+		// question cannot reuse an existing row, or a caller could squat an
+		// approval's derived id with a harmless-looking prompt and then answer
+		// it. An omitted options list is the API's "re-address the same
+		// question" shape, so it reuses the stored menu instead of conflicting.
+		// The sensitivity marker belongs to the question shape: silently
+		// turning a masked question into a plain one under the same id would
+		// change the contract.
 		optionsMatch := len(req.Options) == 0 || sameDecisionOptions(row.Options, req.Options)
-		if row.Kind != req.Kind || row.Prompt != req.Prompt || row.Sensitive != req.Sensitive || !optionsMatch {
+		questionsMatch := sameDecisionQuestions(row.Questions, req.Questions)
+		if !questionsMatch && len(req.Questions) == 0 && len(row.Questions) == 1 {
+			// A single-question decision was opened through questions[] and an
+			// older/simpler retry re-addresses it with the legacy top-level
+			// fields. They name the same one question.
+			q := row.Questions[0]
+			questionsMatch = q.Prompt == req.Prompt && q.AllowFreeText == req.AllowFreeText &&
+				(len(req.Options) == 0 || sameDecisionOptions(q.Options, req.Options))
+		}
+		if row.Kind != req.Kind || row.Prompt != req.Prompt || row.Sensitive != req.Sensitive ||
+			!optionsMatch || !questionsMatch {
 			return Decision{}, false, fmt.Errorf(
 				"%w: requestId %q was already opened with a different kind/prompt", ErrDecisionConflict, requestID)
 		}
@@ -529,6 +730,7 @@ func (b *DecisionBroker) Open(ctx context.Context, req OpenDecisionRequest) (Dec
 		Kind:          req.Kind,
 		Prompt:        req.Prompt,
 		Options:       append([]DecisionOption(nil), req.Options...),
+		Questions:     copyDecisionQuestions(req.Questions),
 		AllowFreeText: req.AllowFreeText,
 		Sensitive:     req.Sensitive,
 		Status:        DecisionOpen,
@@ -551,8 +753,51 @@ func (b *DecisionBroker) Open(ctx context.Context, req OpenDecisionRequest) (Dec
 	return decision, true, nil
 }
 
+// resolveAnswerQuestion resolves the question an answer targets. batch is true
+// for a multi-question decision (where questionId is required and every
+// question has its own answer slot). A single-question decision (legacy or a
+// one-element questions list) accepts an empty questionId and uses the legacy
+// row.Answer slot.
+func resolveAnswerQuestion(row DecisionRow, requested string) (question DecisionQuestion, batch bool, err error) {
+	if len(row.Questions) == 0 {
+		if requested != "" {
+			return DecisionQuestion{}, false, fmt.Errorf("%w: decision has no questionId %q", ErrInvalidDecision, requested)
+		}
+		return DecisionQuestion{
+			Prompt:        row.Prompt,
+			Options:       row.Options,
+			AllowFreeText: row.AllowFreeText,
+			SkipAllowed:   decisionSkipAllowed(row),
+		}, false, nil
+	}
+	if len(row.Questions) == 1 {
+		q := row.Questions[0]
+		if requested != "" && requested != q.QuestionID {
+			return DecisionQuestion{}, false, fmt.Errorf("%w: unknown questionId %q", ErrInvalidDecision, requested)
+		}
+		// A single question and a legacy single decision share one skip
+		// affordance: the decision-level derivation, so a row written by an
+		// older version (or a hand-built test row) cannot advertise a skip that
+		// the answer path refuses.
+		q.SkipAllowed = decisionSkipAllowed(row)
+		return q, false, nil
+	}
+	if requested == "" {
+		return DecisionQuestion{}, false, fmt.Errorf("%w: questionId is required for a multi-question decision", ErrInvalidDecision)
+	}
+	for _, q := range row.Questions {
+		if q.QuestionID == requested {
+			return q, true, nil
+		}
+	}
+	return DecisionQuestion{}, false, fmt.Errorf("%w: unknown questionId %q", ErrInvalidDecision, requested)
+}
+
 // Answer records an answer idempotently. duplicate reports that this exact
-// answer was already recorded (no new journal entry, no new hook).
+// answer was already recorded (no new journal entry, no new hook). A
+// multi-question decision locks one question at a time and stays open until
+// every question has an answer (including skip); only the last answer settles
+// the decision and wakes waiters.
 func (b *DecisionBroker) Answer(ctx context.Context, req AnswerDecisionRequest) (Decision, bool, error) {
 	if req.TenantID == uuid.Nil || req.SessionID == uuid.Nil || req.DecisionID == uuid.Nil {
 		return Decision{}, false, fmt.Errorf("%w: tenant, session and decision are required", ErrInvalidDecision)
@@ -579,7 +824,20 @@ func (b *DecisionBroker) Answer(ctx context.Context, req AnswerDecisionRequest) 
 	}
 	switch row.Status {
 	case DecisionAnswered:
-		if row.Answer != nil && sameAnswer(*row.Answer, req) {
+		question, batch, resolveErr := resolveAnswerQuestion(row, req.QuestionID)
+		if resolveErr != nil {
+			return rowToDecision(row), false, resolveErr
+		}
+		existing := row.Answer
+		if batch {
+			answer, ok := row.Answers[question.QuestionID]
+			if !ok {
+				existing = nil
+			} else {
+				existing = &answer
+			}
+		}
+		if existing != nil && sameAnswer(*existing, req) {
 			return rowToDecision(row), true, nil
 		}
 		return rowToDecision(row), false, ErrDecisionConflict
@@ -587,48 +845,91 @@ func (b *DecisionBroker) Answer(ctx context.Context, req AnswerDecisionRequest) 
 		return rowToDecision(row), false, ErrDecisionClosed
 	}
 
-	answer := DecisionAnswer{OptionID: req.OptionID, Text: req.Text, At: b.now(),
-		AnsweredBy: strings.TrimSpace(req.Actor), AnsweredByKind: strings.TrimSpace(req.ActorKind)}
-	if answer.OptionID == "" && answer.Text == "" {
-		return rowToDecision(row), false, fmt.Errorf("%w: optionId or text is required", ErrInvalidDecision)
+	question, batch, err := resolveAnswerQuestion(row, req.QuestionID)
+	if err != nil {
+		return rowToDecision(row), false, err
 	}
-	if answer.OptionID != "" {
-		found := false
-		for _, option := range row.Options {
-			if option.ID == answer.OptionID {
-				found = true
-				break
+	if batch {
+		if existing, ok := row.Answers[question.QuestionID]; ok {
+			if sameAnswer(existing, req) {
+				return rowToDecision(row), true, nil
 			}
+			return rowToDecision(row), false, ErrDecisionConflict
 		}
-		if !found {
-			return rowToDecision(row), false, fmt.Errorf("%w: unknown optionId %q", ErrInvalidDecision, answer.OptionID)
-		}
-	}
-	if answer.Text != "" && !row.AllowFreeText {
-		return rowToDecision(row), false, fmt.Errorf("%w: free text is not allowed for this decision", ErrInvalidDecision)
 	}
 
-	row.Status = DecisionAnswered
-	row.Answer = &answer
-	row.Paused = false
-	row.PausedAt = nil
-	answeredAt := answer.At
-	row.AnsweredAt = &answeredAt
+	answer := DecisionAnswer{
+		OptionID: req.OptionID, Text: req.Text, Skipped: req.Skip,
+		QuestionID: question.QuestionID, At: b.now(),
+		AnsweredBy: strings.TrimSpace(req.Actor), AnsweredByKind: strings.TrimSpace(req.ActorKind),
+	}
+	if answer.Skipped {
+		if answer.OptionID != "" || answer.Text != "" {
+			return rowToDecision(row), false, fmt.Errorf("%w: skip cannot be combined with optionId or text", ErrInvalidDecision)
+		}
+		if !decisionQuestionAllowsSkip(row, question) {
+			return rowToDecision(row), false, fmt.Errorf(
+				"%w: kind %q does not allow skip; answer the deny option instead", ErrDecisionSkipNotAllowed, row.Kind)
+		}
+	} else {
+		if answer.OptionID == "" && answer.Text == "" {
+			return rowToDecision(row), false, fmt.Errorf("%w: optionId, text or skip is required", ErrInvalidDecision)
+		}
+		if answer.OptionID != "" {
+			found := false
+			for _, option := range question.Options {
+				if option.ID == answer.OptionID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return rowToDecision(row), false, fmt.Errorf("%w: unknown optionId %q", ErrInvalidDecision, answer.OptionID)
+			}
+		}
+		if answer.Text != "" && !question.AllowFreeText {
+			return rowToDecision(row), false, fmt.Errorf("%w: free text is not allowed for this decision", ErrInvalidDecision)
+		}
+	}
+
+	settled := true
+	eventType := DecisionEventQuestionAnswered
+	if batch {
+		if row.Answers == nil {
+			row.Answers = make(map[string]DecisionAnswer, len(row.Questions))
+		}
+		row.Answers[question.QuestionID] = answer
+		settled = len(row.Answers) >= len(row.Questions)
+	} else {
+		row.Answer = &answer
+	}
+	if settled {
+		row.Status = DecisionAnswered
+		row.Paused = false
+		row.PausedAt = nil
+		answeredAt := answer.At
+		row.AnsweredAt = &answeredAt
+		eventType = DecisionEventAnswered
+	}
 	row.Events = append(row.Events, DecisionEvent{
 		Seq:        nextDecisionSeq(row.Events),
 		DecisionID: row.DecisionID.String(),
-		Type:       DecisionEventAnswered,
+		Type:       eventType,
 		At:         answer.At,
 		Answer:     &answer,
 	})
 	if err := b.store.Save(ctx, row); err != nil {
 		return Decision{}, false, err
 	}
-	b.cancelTimeout(key)
-	b.notifyWaiters(key)
+	if settled {
+		b.cancelTimeout(key)
+		b.notifyWaiters(key)
+	}
 	decision := rowToDecision(row)
-	b.emit(HookDecisionAnswered, decision, "answered")
-	b.publishDecision(req.TenantID, req.SessionID, decision, DecisionEventAnswered, answer.At)
+	if settled {
+		b.emit(HookDecisionAnswered, decision, "answered")
+	}
+	b.publishDecision(req.TenantID, req.SessionID, decision, eventType, answer.At, &answer)
 	return decision, false, nil
 }
 
@@ -1260,7 +1561,7 @@ func (b *DecisionBroker) SubscribeDecisionStream(ctx context.Context, tenantID, 
 // It runs after the transition is durable, so a reader never sees a state the
 // store does not hold. A session with no live reader has no ring: a later
 // reader gets a snapshot instead, so an idle session costs no stream memory.
-func (b *DecisionBroker) publishDecision(tenantID, sessionID uuid.UUID, decision Decision, eventType string, at time.Time) {
+func (b *DecisionBroker) publishDecision(tenantID, sessionID uuid.UUID, decision Decision, eventType string, at time.Time, answer ...*DecisionAnswer) {
 	key := sessionStreamKey(tenantID, sessionID)
 	b.streamMu.Lock()
 	defer b.streamMu.Unlock()
@@ -1272,7 +1573,11 @@ func (b *DecisionBroker) publishDecision(tenantID, sessionID uuid.UUID, decision
 		return
 	}
 	stream.seq++
-	event := DecisionStreamEvent{Seq: stream.seq, Type: eventType, At: at, Decision: decision.WireView()}
+	var recorded *DecisionAnswer
+	if len(answer) > 0 {
+		recorded = answer[0]
+	}
+	event := DecisionStreamEvent{Seq: stream.seq, Type: eventType, At: at, Decision: decision.WireView(), Answer: recorded}
 	stream.ring = append(stream.ring, event)
 	if len(stream.ring) > decisionStreamRing {
 		stream.ring = append(stream.ring[:0], stream.ring[len(stream.ring)-decisionStreamRing:]...)
@@ -1312,7 +1617,59 @@ func decisionAdjustmentCount(events []DecisionEvent) int {
 }
 
 func sameAnswer(answer DecisionAnswer, req AnswerDecisionRequest) bool {
-	return answer.OptionID == req.OptionID && answer.Text == req.Text
+	return answer.OptionID == req.OptionID && answer.Text == req.Text && answer.Skipped == req.Skip
+}
+
+// decisionRemaining derives the remaining count: an open single-question
+// decision needs one answer; an open batch counts unanswered questions; any
+// terminal decision is 0 (no further answer can be accepted).
+func decisionRemaining(row DecisionRow) int {
+	if row.Status != DecisionOpen {
+		return 0
+	}
+	if len(row.Questions) > 1 {
+		remaining := len(row.Questions)
+		for _, q := range row.Questions {
+			if _, ok := row.Answers[q.QuestionID]; ok {
+				remaining--
+			}
+		}
+		if remaining < 0 {
+			remaining = 0
+		}
+		return remaining
+	}
+	return 1
+}
+
+// decisionQuestionAllowsSkip is the single source of the skip affordance for
+// one question of a row: the kind must permit skip and the question must still
+// permit it. A legacy single-question row (no questions[]) has no per-question
+// flag, so the kind is the whole answer.
+func decisionQuestionAllowsSkip(row DecisionRow, question DecisionQuestion) bool {
+	if !decisionKindAllowsSkip(row.Kind) {
+		return false
+	}
+	if len(row.Questions) == 0 {
+		return true
+	}
+	return question.SkipAllowed
+}
+
+// decisionSkipAllowed derives the decision-level skip affordance from the same
+// per-question predicate: true for a single non-approval question that permits
+// skip, and for a batch whose every question permits it. Approval/action kinds
+// are always false.
+func decisionSkipAllowed(row DecisionRow) bool {
+	if len(row.Questions) == 0 {
+		return decisionQuestionAllowsSkip(row, DecisionQuestion{})
+	}
+	for _, q := range row.Questions {
+		if !decisionQuestionAllowsSkip(row, q) {
+			return false
+		}
+	}
+	return true
 }
 
 func rowToDecision(row DecisionRow) Decision {
@@ -1324,7 +1681,9 @@ func rowToDecision(row DecisionRow) Decision {
 		Kind:          row.Kind,
 		Prompt:        row.Prompt,
 		Options:       append([]DecisionOption(nil), row.Options...),
+		Questions:     copyDecisionQuestions(row.Questions),
 		AllowFreeText: row.AllowFreeText,
+		SkipAllowed:   decisionSkipAllowed(row),
 		Sensitive:     row.Sensitive,
 		Status:        row.Status,
 		CreatedAt:     row.CreatedAt,
@@ -1333,7 +1692,11 @@ func rowToDecision(row DecisionRow) Decision {
 		PausedAt:      row.PausedAt,
 		AnsweredAt:    row.AnsweredAt,
 		Answer:        row.Answer,
+		Remaining:     decisionRemaining(row),
 		Events:        append([]DecisionEvent(nil), row.Events...),
+	}
+	if len(row.Questions) > 1 {
+		decision.Answers = copyDecisionAnswers(row.Answers)
 	}
 	if len(row.Events) > 0 {
 		decision.Seq = row.Events[len(row.Events)-1].Seq

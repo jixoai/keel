@@ -53,7 +53,8 @@ NSH 0.9 起 `nsh package --target tui` 已可打包终端产物，但 keel 的�
 - queue/guide：composer 切换投递模式；运行中发送显示「等待引导当前任务…」；服务端把 guide
   降级为 queue 时，事件里 `delivery=queue`，UI 回到队列并保序；停止走 stop barrier
   （`run.finished` 才解除）。
-- 审批：decision 卡一键作答，重复提交幂等；超时/取消可见。
+- 审批：decision 卡一键作答，重复提交幂等；超时/取消可见。多题决策按 `questionId` 逐题锁定、
+  `remaining` 计数、末题结算；`skip` 用 `decision.skip` 能力门显示；单题线协议不变。
 - 可嵌入：单个会话的聊天面由 `KeelHarnessChatView`（`web/src/embed/`）提供；Keel 工作区与
   下游原生宿主渲染同一个组件。嵌入方式、props/events 与宿主职责见
   [`docs/EMBEDDING-CHAT-VIEW.md`](EMBEDDING-CHAT-VIEW.md)。

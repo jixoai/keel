@@ -120,6 +120,10 @@ export interface ChatViewDecisionAnswer {
   optionId: string;
   /** Free-text answer for prompt decisions. */
   text?: string;
+  /** The question targeted in a multi-question decision. */
+  questionId?: string;
+  /** A deliberate skip (empty optionId/text). */
+  skipped?: boolean;
   question: string;
 }
 

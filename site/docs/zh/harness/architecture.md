@@ -168,8 +168,8 @@ tool.result 提交          内核与调用配对；重复结果按 toolCallId �
 - 工具结果可能很大；执行器会裁剪，转录保持有界（`internal/agenttool/utf8trim.go`）。
 
 **审批**不是工具执行器的属性，而是产品层的 decision 原语
-（`internal/harnessext/decisions.go:380`）。需要人工回答的 run 打开一个 decision，以有界超时
-等待（默认 5 分钟，`internal/harnessext/decisions.go:285`），按答案继续或失败。Decision 是
+（`internal/harnessext/decisions.go:666`）。需要人工回答的 run 打开一个 decision，以有界超时
+等待（默认 5 分钟，`internal/harnessext/decisions.go:405`），按答案继续或失败。Decision 是
 tasks 记账表中的 durable 行，**绝不是新的内核事件 kind**——内核词汇表不变
 （`internal/kernel/validate.go:46`、`internal/harnessext/doc.go`）。见
 [审批与问句](/zh/harness/approvals-and-questions)。

@@ -234,7 +234,7 @@ seam it actually needs:
 
 ```json
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
- "features":{"decisions":true,"hooks":true,"partials":true,"plugins":true,
+ "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
              "sessions.cancel":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,

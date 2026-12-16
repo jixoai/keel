@@ -20,11 +20,16 @@ const decisionTaskKind = "keel.decision"
 
 // decisionDoc is the Input document of a decision task row.
 type decisionDoc struct {
-	RequestID     string           `json:"requestId"`
-	Kind          string           `json:"kind"`
-	Prompt        string           `json:"prompt"`
-	Options       []DecisionOption `json:"options,omitempty"`
-	AllowFreeText bool             `json:"allowFreeText,omitempty"`
+	RequestID     string             `json:"requestId"`
+	Kind          string             `json:"kind"`
+	Prompt        string             `json:"prompt"`
+	Options       []DecisionOption   `json:"options,omitempty"`
+	Questions     []DecisionQuestion `json:"questions,omitempty"`
+	AllowFreeText bool               `json:"allowFreeText,omitempty"`
+	// Answers persists the per-question answers of a multi-question decision.
+	// The Input document is rewritten on every Save, so a partial lock survives
+	// a restart without a schema change.
+	Answers map[string]DecisionAnswer `json:"answers,omitempty"`
 	// Sensitive is the opener-declared masking marker. Omitted/false is the
 	// plain-input default.
 	Sensitive bool      `json:"sensitive,omitempty"`
@@ -103,7 +108,17 @@ func (s *MemoryDecisionStore) List(_ context.Context, tenantID, sessionID uuid.U
 
 func copyDecisionRow(row DecisionRow) DecisionRow {
 	row.Options = append([]DecisionOption(nil), row.Options...)
-	row.Events = append([]DecisionEvent(nil), row.Events...)
+	row.Questions = copyDecisionQuestions(row.Questions)
+	row.Answers = copyDecisionAnswers(row.Answers)
+	events := make([]DecisionEvent, len(row.Events))
+	for i, event := range row.Events {
+		events[i] = event
+		if event.Answer != nil {
+			answer := *event.Answer
+			events[i].Answer = &answer
+		}
+	}
+	row.Events = events
 	if row.Answer != nil {
 		answer := *row.Answer
 		row.Answer = &answer
@@ -238,7 +253,9 @@ func encodeDecisionDoc(row DecisionRow) (json.RawMessage, error) {
 		Kind:          row.Kind,
 		Prompt:        row.Prompt,
 		Options:       row.Options,
+		Questions:     row.Questions,
 		AllowFreeText: row.AllowFreeText,
+		Answers:       row.Answers,
 		Sensitive:     row.Sensitive,
 		CreatedAt:     row.CreatedAt,
 		Deadline:      row.Deadline,
@@ -283,6 +300,8 @@ func decodeDecisionTask(task store.TaskRow) (DecisionRow, error) {
 		Kind:          doc.Kind,
 		Prompt:        doc.Prompt,
 		Options:       doc.Options,
+		Questions:     copyDecisionQuestions(doc.Questions),
+		Answers:       copyDecisionAnswers(doc.Answers),
 		AllowFreeText: doc.AllowFreeText,
 		Sensitive:     doc.Sensitive,
 		Status:        DecisionStatus(task.Status),

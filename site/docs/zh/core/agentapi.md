@@ -84,8 +84,8 @@
 | `GET` | `/v1/sessions/{id}/task-panel` · `/v1/sessions/{id}/file-preview` | run 面的任务树/事件流与经 manifest 校验的文件页 |
 | `POST`/`PATCH` | `/v1/sessions/{id}/tasks` · `/v1/sessions/{id}/tasks/{taskId}` · `…/close` · `…/notes` | 人面任务卡写（`task.write`）：建卡/改值/关闭/注记，`Idempotency-Key` 幂等，201/200 |
 | `POST` | `/v1/sessions/{id}/cancel` | 停止当前 attempt：幂等；`cancelling` 时 202，外部会话 409，未知 404，seam 未接线（跨进程）501 |
-| `GET`/`POST` | `/v1/sessions/{id}/decisions` | 列出 / 打开审批 decision |
-| `GET`/`POST` | `/v1/sessions/{id}/decisions/{decisionId}` | 读取 / 作答（幂等；重复相同答案返回 `answered` 且不产生新事件；冲突 409） |
+| `GET`/`POST` | `/v1/sessions/{id}/decisions` | 列出 / 打开审批或澄清 decision（`questions[]` 带 `questionId/prompt/options/allowFreeText/skipAllowed`；单题保持顶层兼容形状） |
+| `GET`/`POST` | `/v1/sessions/{id}/decisions/{decisionId}` | 读取 / 作答（`optionId`/`text`/`skip`，可带 `questionId`；逐题锁定、`remaining` 递减、末题结算；重放 `duplicate`，锁定冲突 409，非法 skip/未知题 400；审批/动作类拒绝 skip 应走 deny） |
 | `GET` | `/v1/plugins` | 插件清单：`revision`/`generation`/`plugins[]`/`tools[]`/`prompt[]`/`enabled[]`/`hooks`/`lifecycle`/`limits` |
 | `POST` | `/v1/plugins/install` · `/v1/plugins/{id}/enable\|disable\|uninstall\|update` | 生命周期写操作；需要 durable 审批时返回 **202** 与 decision id，带 `decisionId` 重投即执行 |
 | `GET` | `/v1/plugins/audit` · `/v1/plugin-approvals/{decisionId}` | 插件审计轨迹与 durable 审批记录 |
@@ -156,10 +156,10 @@
 
 | 状态码 | 本 API 上的含义 |
 |---|---|
-| 400 | 请求形状错误，或内核会拒绝的载荷 |
+| 400 | 请求形状错误（含非法 skip、未知/缺失 `questionId`），或内核会拒绝的载荷 |
 | 401 | 凭据缺失/无效，或 `X-Tenant-ID` 缺失/非 UUID |
 | 404 | 本租户视角下不存在的会话/租户（别家租户的资源给出完全相同的回答） |
-| 409 | 状态冲突：原生端点遇到外部会话、decision 已作答、向外部会话写原生 edge |
+| 409 | 状态冲突：原生端点遇到外部会话、decision 已作答/锁定题被改成不同答案、向外部会话写原生 edge |
 | 413 | 请求体超过配置上限 |
 | 429 | 容量拒绝：租户 run 配额或内存预算已用尽，按 `Retry-After` 重试。**组槽位**满不是 429——而是上面的 202 排队准入（`internal/httpapi/server.go:620`） |
 | 501 | 本进程未接线该操作（例如跨进程 cancel）——API 拒绝，而不是假装成功 |
@@ -177,7 +177,7 @@
 
 ```json
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
- "features":{"decisions":true,"hooks":true,"partials":true,"plugins":true,
+ "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
              "sessions.cancel":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
@@ -200,8 +200,10 @@
 
 `features` 是一张扁平映射，点号前缀就是客户端应遵循的分组：`plugins.*`（清单、生命周期写、审计、
 durable 审批、webview 桥）、`session.*`（搜索、导出、交付物、文件预览）、`task.panel`、`task.write`、
-`settings.*`（模型、密钥、技能）、`mcp.*`（apps 与 events）与 `team.tasks`。`configFile` 是块而不是
-flag：只有部署加载了 `config.toml` 文件加载器时才出现。
+`settings.*`（模型、密钥、技能）、`mcp.*`（apps 与 events）、`decision.*`（`decision.batchClarify`
+表示多题 `questions[]`、`decision.skip` 表示跳过原语；缺失或 false 时服务端拒绝这些请求，客户端
+隐藏对应控件）与 `team.tasks`。`configFile` 是块而不是 flag：只有部署加载了 `config.toml` 文件加载
+器时才出现。
 
 客户端应遵守：
 

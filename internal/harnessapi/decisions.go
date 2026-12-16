@@ -49,13 +49,35 @@ func (s *Server) listDecisions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"decisions": decisions})
 }
 
+// Decision feature keys advertised by /v1/capabilities and enforced by the
+// decision handlers from the same gate.
+const (
+	FeatureDecisionBatchClarify = "decision.batchClarify"
+	FeatureDecisionSkip         = "decision.skip"
+)
+
+// decisionFeatureEnabled is the server-side half of the decision feature gate:
+// a feature the deployment does not declare is refused by the handlers
+// (fail closed), never guessed from a service version.
+func (s *Server) decisionFeatureEnabled(feature string) bool {
+	if s.cfg.Decisions == nil {
+		return false
+	}
+	switch feature {
+	case FeatureDecisionBatchClarify, FeatureDecisionSkip:
+		return true
+	}
+	return false
+}
+
 // openDecisionRequest is the HTTP form of harnessext.OpenDecisionRequest.
 type openDecisionRequest struct {
-	RequestID     string                      `json:"requestId"`
-	Kind          string                      `json:"kind"`
-	Prompt        string                      `json:"prompt"`
-	Options       []harnessext.DecisionOption `json:"options"`
-	AllowFreeText bool                        `json:"allowFreeText"`
+	RequestID     string                        `json:"requestId"`
+	Kind          string                        `json:"kind"`
+	Prompt        string                        `json:"prompt"`
+	Options       []harnessext.DecisionOption   `json:"options"`
+	Questions     []harnessext.DecisionQuestion `json:"questions"`
+	AllowFreeText bool                          `json:"allowFreeText"`
 	// Sensitive declares a free-text answer as secret (masked input). It is a
 	// client-declared presentation fact, default false.
 	Sensitive bool  `json:"sensitive"`
@@ -98,6 +120,10 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("decision kind \"sandbox.guardian\" is reserved for the sandbox guardian transport"))
 		return
 	}
+	if len(body.Questions) > 0 && !s.decisionFeatureEnabled(FeatureDecisionBatchClarify) {
+		writeErr(w, http.StatusBadRequest, errors.New("decision.batchClarify is not advertised by this deployment"))
+		return
+	}
 	decision, created, err := s.cfg.Decisions.Open(r.Context(), harnessext.OpenDecisionRequest{
 		TenantID:      tenantID,
 		SessionID:     sessionID,
@@ -105,6 +131,7 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 		Kind:          body.Kind,
 		Prompt:        body.Prompt,
 		Options:       body.Options,
+		Questions:     body.Questions,
 		AllowFreeText: body.AllowFreeText,
 		Sensitive:     body.Sensitive,
 		Timeout:       time.Duration(body.TimeoutMs) * time.Millisecond,
@@ -150,13 +177,47 @@ func (s *Server) getDecision(w http.ResponseWriter, r *http.Request) {
 }
 
 // answerDecisionRequest is the answer body. Exactly one of optionId/text is
-// normally supplied; a decision that allows free text may carry both.
+// normally supplied; a decision that allows free text may carry both. Skip
+// records a deliberate skip with empty optionId/text; QuestionID targets one
+// question of a multi-question decision.
 type answerDecisionRequest struct {
-	OptionID string `json:"optionId"`
-	Text     string `json:"text"`
+	OptionID   string `json:"optionId"`
+	Text       string `json:"text"`
+	Skip       bool   `json:"skip,omitempty"`
+	QuestionID string `json:"questionId,omitempty"`
 	// Actor optionally names the human answering (the web app sends no actor;
 	// an authenticated operator UI may). X-Keel-Actor wins when both are set.
 	Actor string `json:"actor,omitempty"`
+}
+
+// decisionAnswerBody is the one answer response shape of every route that
+// answers a decision (session decisions, plugin lifecycle approvals, plugin
+// bridge approvals). The bytes are the same as when each route wrote the map
+// inline; one helper keeps `remaining` from drifting between them.
+func decisionAnswerBody(decision harnessext.Decision, duplicate bool) map[string]any {
+	return map[string]any{
+		"decision":  decision,
+		"duplicate": duplicate,
+		"status":    decision.Status,
+		"remaining": decision.Remaining,
+	}
+}
+
+// writeDecisionAnswerError maps one answer failure to its status. Every route
+// that answers a decision uses the same mapping, so a 409 (closed/conflict),
+// a 404 (unknown row) or a 400 (invalid answer) cannot differ by route.
+func writeDecisionAnswerError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, harnessext.ErrDecisionNotFound):
+		writeErr(w, http.StatusNotFound, err)
+	case errors.Is(err, harnessext.ErrDecisionClosed),
+		errors.Is(err, harnessext.ErrDecisionConflict):
+		writeErr(w, http.StatusConflict, err)
+	case errors.Is(err, harnessext.ErrInvalidDecision):
+		writeErr(w, http.StatusBadRequest, err)
+	default:
+		writeErr(w, http.StatusInternalServerError, err)
+	}
 }
 
 func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
@@ -179,6 +240,10 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 	var body answerDecisionRequest
 	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if body.Skip && !s.decisionFeatureEnabled(FeatureDecisionSkip) {
+		writeErr(w, http.StatusBadRequest, errors.New("decision.skip is not advertised by this deployment"))
 		return
 	}
 	bodyActor := body.Actor
@@ -216,30 +281,18 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 		DecisionID: decisionID,
 		OptionID:   body.OptionID,
 		Text:       body.Text,
+		Skip:       body.Skip,
+		QuestionID: body.QuestionID,
 		Deadline:   guardianDeadline,
 		Actor:      actor,
 		ActorKind:  actorKind,
 	})
 	if err != nil {
-		switch {
-		case errors.Is(err, harnessext.ErrDecisionNotFound):
-			writeErr(w, http.StatusNotFound, err)
-		case errors.Is(err, harnessext.ErrDecisionClosed),
-			errors.Is(err, harnessext.ErrDecisionConflict):
-			writeErr(w, http.StatusConflict, err)
-		case errors.Is(err, harnessext.ErrInvalidDecision):
-			writeErr(w, http.StatusBadRequest, err)
-		default:
-			writeErr(w, http.StatusInternalServerError, err)
-		}
+		writeDecisionAnswerError(w, err)
 		return
 	}
-	response := map[string]any{
-		"decision":  decision,
-		"duplicate": duplicate,
-		"status":    decision.Status,
-	}
-	if s.cfg.Approvals != nil && isApprovalDecision(decision) {
+	response := decisionAnswerBody(decision, duplicate)
+	if s.cfg.Approvals != nil && isApprovalDecision(decision) && decision.Status == harnessext.DecisionAnswered {
 		provenanceActor := strings.TrimSpace(r.Header.Get("X-Keel-Actor"))
 		if provenanceActor == "" {
 			provenanceActor = bodyActor

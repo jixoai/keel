@@ -412,6 +412,20 @@ curl -sS -X POST "$BASE/v1/plugin-actions/<task-id>/resolve" -H "X-Tenant-ID: $T
 `retrySafe=true` 且未超预算 → 回到 `pending`；否则失败为
 `attempts_exhausted` / `outcome_unknown`。非幂等动作绝不会被自动重放。
 
+### 决策面（审批/问句）的运维约束
+
+decision（审批/问句）的 waiter、超时 timer 与逐题锁都在**进程内**；tasks 表里的
+durable 行只用于**同进程崩溃重启恢复**（重启后重读行、重挂 deadline、继续作答）。
+
+- **重启恢复可用**：`kill -9` / 进程重启后，未答决策仍在原 `open` 状态并可续答；
+  已锁的题（含 `skipped`）保留。SQLite 与 PostgreSQL 语义一致。
+- **单副本每会话**：同一 session 同一时刻必须只由一个副本服务。多副本部署沿用
+  PG 单主 + 无状态 + 租约模型（租约把 session 固定到一个副本），决策面属于
+  「单副本每会话」；**跨副本并发作答不在支持范围**——`store.SaveTask` 是整行
+  UPDATE，没有 CAS，两处同时作答会丢题。
+- 若将来需要跨副本共享作答，需另立 change（DB 层原子读-合并-写 + 跨进程唤醒），
+  不要靠调大副本数解决。
+
 ### Board（keel-board v0.2.0）
 
 > `keel serve` 只从 `[modules.board]` 读取 board 拓扑；旧的 `KEEL_BOARD_*`

@@ -750,6 +750,8 @@ export class FixtureClient implements SettingsApi, BoardApi {
         // the server's separate decision SSE; the countdown control is served.
         "decisions.stream": false,
         "decisions.deadline": true,
+        "decision.batchClarify": true,
+        "decision.skip": true,
         partials: true,
         // The development transport serves the board surface (its fixture has
         // channels, tasks and the create route), so it advertises the same
@@ -863,7 +865,8 @@ export class FixtureClient implements SettingsApi, BoardApi {
       sendWithAttachments: (text, opts: SendOptions) =>
         this.send(peer, text, opts.delivery, opts.requestId, opts.attachments, opts.selection),
       stop: async () => this.stop(peer),
-      answerDecision: async (decisionId, answer, text) => this.answer(peer, decisionId, answer, text),
+      answerDecision: async (decisionId, answer, text, extra) =>
+        this.answer(peer, decisionId, answer, text, extra),
       upload: async () => ({ fileId: `fixture-file-${++this.sequence}` }),
     };
   }
@@ -964,12 +967,46 @@ export class FixtureClient implements SettingsApi, BoardApi {
       const row = asRecord(event.payload);
       return String(row.decisionId ?? row.id ?? "") === decisionId;
     }).length;
+    const questions = (Array.isArray(payload.questions) ? payload.questions : []).map((raw) => {
+      const entry = asRecord(raw);
+      const qOptions = (Array.isArray(entry.options) ? entry.options : []).map((rawOption) => {
+        const option = asRecord(rawOption);
+        return {
+          optionId: String(option.optionId ?? option.id ?? ""),
+          label: String(option.label ?? option.optionId ?? option.id ?? ""),
+          ...(typeof option.description === "string" ? { description: option.description } : {}),
+        };
+      });
+      return {
+        questionId: String(entry.questionId ?? ""),
+        prompt: String(entry.prompt ?? ""),
+        options: qOptions,
+        ...(typeof entry.allowFreeText === "boolean" ? { allowFreeText: entry.allowFreeText } : {}),
+        ...(typeof entry.skipAllowed === "boolean" ? { skipAllowed: entry.skipAllowed } : {}),
+      };
+    });
+    const answers = Object.entries(asRecord(payload.answers)).reduce<
+      Record<string, { optionId?: string; text?: string; skipped?: boolean; questionId?: string }>
+    >((out, [qid, raw]) => {
+      const entry = asRecord(raw);
+      out[qid] = {
+        ...(typeof entry.optionId === "string" ? { optionId: entry.optionId } : {}),
+        ...(typeof entry.text === "string" ? { text: entry.text } : {}),
+        ...(entry.skipped === true ? { skipped: true } : {}),
+        ...(typeof entry.questionId === "string" ? { questionId: entry.questionId } : {}),
+      };
+      return out;
+    }, {});
     return {
       decisionId,
       seq,
       ...(typeof payload.kind === "string" ? { kind: payload.kind } : {}),
       question: String(payload.question ?? payload.prompt ?? "需要你的确认"),
       options,
+      ...(questions.length > 0 ? { questions } : {}),
+      ...(Object.keys(answers).length > 0 ? { answers } : {}),
+      ...(typeof payload.remaining === "number" ? { remaining: payload.remaining } : {}),
+      ...(typeof payload.skipAllowed === "boolean" ? { skipAllowed: payload.skipAllowed } : {}),
       ...(typeof payload.allowFreeText === "boolean" ? { allowFreeText: payload.allowFreeText } : {}),
       ...(deadline > 0 ? { deadline } : {}),
       ...(payload.paused === true ? { paused: true } : {}),
@@ -3863,11 +3900,58 @@ export class FixtureClient implements SettingsApi, BoardApi {
     peer.timers.push(timer);
   }
 
-  private async answer(peer: Peer, decisionId: string, answer: string, text?: string) {
+  private async answer(
+    peer: Peer,
+    decisionId: string,
+    answer: string,
+    text?: string,
+    extra?: { questionId?: string; skip?: boolean },
+  ) {
+    if (extra?.questionId) {
+      const current = [...peer.events]
+        .reverse()
+        .find((event) => {
+          if (event.kind !== "decision") return false;
+          const row = asRecord(event.payload);
+          return String(row.decisionId ?? row.id ?? "") === decisionId;
+        });
+      const payload = current ? asRecord(current.payload) : {};
+      const questions = Array.isArray(payload.questions) ? payload.questions : [];
+      if (questions.length > 1) {
+        const answers = { ...asRecord(payload.answers) } as Record<string, unknown>;
+        if (answers[extra.questionId] !== undefined) return;
+        const target = questions
+          .map((item) => asRecord(item))
+          .find((item) => String(item.questionId ?? "") === extra.questionId);
+        if (!target) throw new KeelApiError(400, "unknown questionId");
+        if (extra.skip && target.skipAllowed === false) {
+          throw new KeelApiError(400, "skip is not allowed for this question");
+        }
+        answers[extra.questionId] = extra.skip
+          ? { questionId: extra.questionId, skipped: true, at: new Date().toISOString() }
+          : {
+              questionId: extra.questionId,
+              ...(answer ? { optionId: answer } : {}),
+              ...(text ? { text } : {}),
+              at: new Date().toISOString(),
+            };
+        const remaining = Math.max(0, questions.length - Object.keys(answers).length);
+        this.append(peer, "decision", {
+          ...payload,
+          decisionId,
+          questions,
+          answers,
+          remaining,
+          status: remaining === 0 ? "answered" : "open",
+          timestamp: Date.now(),
+        });
+        return;
+      }
+    }
     this.append(peer, "decision", {
       decisionId,
       status: "answered",
-      answer: text ? { text } : answer,
+      answer: extra?.skip ? { skipped: true } : text ? { text } : answer,
       timestamp: Date.now(),
     });
     // A command's approval question is answered by finishing the invocation —

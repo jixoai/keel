@@ -13,7 +13,8 @@
 //   run.finished      { turns, tokensIn|tokensOut|tokens|usage, toolTimings,
 //                       context, model, provider, durationMs, stopReason }
 //   decision          { decisionId, question, options, recommendation?,
-//                       status, answer?, timeoutAt? }
+//                       status, answer?, timeoutAt?, questions?, answers?,
+//                       remaining?, skipAllowed? }
 //   command.invoked   { requestId, command, source, status, actor?, decisionId?,
 //                       argsHash, argsBytes, durationMs, data?, errorCode?,
 //                       error? }
@@ -25,7 +26,13 @@
 // toolCallId/id, ...) so the projection never throws on an additive server
 // change. All schema decisions are pinned in docs/CHAT-SURFACE.md.
 
-import type { Delivery, TurnOrigin } from "./types";
+import type {
+  DecisionAnswerView,
+  DecisionOptionView,
+  DecisionQuestionView,
+  Delivery,
+  TurnOrigin,
+} from "./types";
 
 export const TURN_ORIGINS: readonly TurnOrigin[] = [
   "user_prompt",
@@ -357,15 +364,100 @@ export interface ParsedDecision {
   sensitive?: boolean;
   deadline?: number;
   question: string;
-  options: Array<{ optionId: string; label: string; description?: string }>;
+  options: DecisionOptionView[];
+  questions?: DecisionQuestionView[];
+  answers?: Record<string, DecisionAnswerView>;
+  remaining?: number;
+  skipAllowed?: boolean;
   recommendation?: string;
   status: DecisionStatus;
-  answer?: { optionId?: string; text?: string } | string;
+  answer?: DecisionAnswerView | string;
   /** The server froze the countdown; the decision stays open. */
   paused?: boolean;
   /** The instant the countdown froze (epoch ms). */
   pausedAt?: number;
+  /** The named wire transition that produced this state (`opened`,
+   * `question_answered`, ...); a journal read has no frame type and omits it. */
+  transition?: string;
+  /** The question locked by a `question_answered` transition. */
+  lockedQuestionId?: string;
   timestamp?: number;
+}
+
+function parseDecisionOptions(rawOptions: unknown[]): DecisionOptionView[] {
+  const options: DecisionOptionView[] = [];
+  for (const raw of rawOptions) {
+    const rec = asRecord(raw);
+    if (typeof raw === "string") {
+      options.push({ optionId: raw, label: raw });
+      continue;
+    }
+    const optionId = str(rec.optionId) ?? str(rec.id) ?? str(rec.value);
+    if (!optionId) continue;
+    const label = str(rec.label) ?? str(rec.title) ?? str(rec.name) ?? optionId;
+    const description = str(rec.description) ?? str(rec.detail);
+    options.push(description === undefined ? { optionId, label } : { optionId, label, description });
+  }
+  return options;
+}
+
+function parseDecisionQuestions(value: unknown): DecisionQuestionView[] | undefined {
+  const rawQuestions = asArray(value);
+  if (rawQuestions.length === 0) return undefined;
+  const questions: DecisionQuestionView[] = [];
+  for (const raw of rawQuestions) {
+    const rec = asRecord(raw);
+    const questionId = str(rec.questionId) ?? str(rec.qid) ?? str(rec.id);
+    if (!questionId) continue;
+    questions.push({
+      questionId,
+      prompt: str(rec.prompt) ?? str(rec.question) ?? "",
+      options: parseDecisionOptions(asArray(rec.options)),
+      ...(typeof rec.allowFreeText === "boolean" ? { allowFreeText: rec.allowFreeText } : {}),
+      ...(typeof rec.skipAllowed === "boolean" ? { skipAllowed: rec.skipAllowed } : {}),
+    });
+  }
+  return questions.length > 0 ? questions : undefined;
+}
+
+function parseDecisionAnswerMap(value: unknown): Record<string, DecisionAnswerView> | undefined {
+  const rec = asRecord(value);
+  const entries = Object.entries(rec);
+  if (entries.length === 0) return undefined;
+  const answers: Record<string, DecisionAnswerView> = {};
+  for (const [questionId, raw] of entries) {
+    const answer = decisionAnswerObjectOf(raw);
+    if (answer === undefined) continue;
+    answers[questionId] = answer;
+  }
+  return Object.keys(answers).length > 0 ? answers : undefined;
+}
+
+/** The questionId carried by an answer object, so a `question_answered`
+ * frame's top-level `answer` names the locked question even when the writer
+ * omitted `lockedQuestionId`. */
+function answerQuestionIdOf(value: unknown): string | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  return str(asRecord(value).questionId);
+}
+
+function decisionAnswerObjectOf(value: unknown): DecisionAnswerView | undefined {
+  if (typeof value === "string") return { text: value };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const rec = asRecord(value);
+  const optionId = str(rec.optionId);
+  const text = str(rec.text);
+  const skipped = rec.skipped === true ? true : undefined;
+  const questionId = str(rec.questionId);
+  if (optionId === undefined && text === undefined && skipped === undefined && questionId === undefined) {
+    return undefined;
+  }
+  return {
+    ...(optionId !== undefined ? { optionId } : {}),
+    ...(text !== undefined ? { text } : {}),
+    ...(skipped === true ? { skipped: true } : {}),
+    ...(questionId !== undefined ? { questionId } : {}),
+  };
 }
 
 export function parseDecisionStatus(value: unknown): DecisionStatus | undefined {
@@ -399,20 +491,16 @@ export function parseDecisionStatus(value: unknown): DecisionStatus | undefined 
 
 export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus = "open"): ParsedDecision {
   const p = asRecord(payload);
-  const rawOptions = asArray(p.options);
-  const options: ParsedDecision["options"] = [];
-  for (const raw of rawOptions) {
-    const rec = asRecord(raw);
-    if (typeof raw === "string") {
-      options.push({ optionId: raw, label: raw });
-      continue;
-    }
-    const optionId = str(rec.optionId) ?? str(rec.id) ?? str(rec.value);
-    if (!optionId) continue;
-    const label = str(rec.label) ?? str(rec.title) ?? str(rec.name) ?? optionId;
-    const description = str(rec.description) ?? str(rec.detail);
-    options.push(description === undefined ? { optionId, label } : { optionId, label, description });
-  }
+  const options = parseDecisionOptions(asArray(p.options));
+  const questions = parseDecisionQuestions(p.questions);
+  const answers = parseDecisionAnswerMap(p.answers);
+  const remaining = num(p.remaining);
+  const skipAllowed = typeof p.skipAllowed === "boolean" ? p.skipAllowed : undefined;
+  // The named transition is renderable only when the writer sent one: a
+  // journal read has no frame type, so it must stay absent rather than be
+  // guessed from `status` (a `question_answered` row is still `open`).
+  const transition = str(p.transition);
+  const lockedQuestionId = str(p.lockedQuestionId) ?? answerQuestionIdOf(p.answer);
   // The product layer records answers as `DecisionAnswer {optionId,text,at}`
   // (agentext); older/fixture shapes use a plain string or a top-level field.
   const answer = answerOf(p.answer) ?? str(p.optionId) ?? str(p.selected) ?? str(p.text);
@@ -424,11 +512,17 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
     deadline: firstInstant(p.deadline, p.timeoutAt, p.expiresAt),
     question: str(p.question) ?? str(p.prompt) ?? str(p.title) ?? "",
     options,
+    ...(questions !== undefined ? { questions } : {}),
+    ...(answers !== undefined ? { answers } : {}),
+    ...(remaining !== undefined ? { remaining } : {}),
+    ...(skipAllowed !== undefined ? { skipAllowed } : {}),
     recommendation: str(p.recommendation) ?? str(p.recommended) ?? str(p.recommendedOptionId),
     status: parseDecisionStatus(p.status) ?? fallbackStatus,
     answer,
     paused: typeof p.paused === "boolean" ? p.paused : undefined,
     pausedAt: deadlineMs(p.pausedAt),
+    ...(transition !== undefined ? { transition } : {}),
+    ...(lockedQuestionId !== undefined ? { lockedQuestionId } : {}),
     timestamp: num(p.timestamp),
   };
 }
@@ -468,11 +562,15 @@ function answerOf(value: unknown): ParsedDecision["answer"] {
     const rec = asRecord(value);
     const optionId = str(rec.optionId);
     const text = str(rec.text);
-    if (optionId !== undefined || (text !== undefined && text !== "")) {
-      if (optionId !== undefined && (!text || text === "")) return optionId;
+    const skipped = rec.skipped === true;
+    const questionId = str(rec.questionId);
+    if (skipped || optionId !== undefined || (text !== undefined && text !== "") || questionId !== undefined) {
+      if (!skipped && questionId === undefined && optionId !== undefined && (!text || text === "")) return optionId;
       return {
         ...(optionId !== undefined ? { optionId } : {}),
         ...(text !== undefined ? { text } : {}),
+        ...(skipped ? { skipped: true } : {}),
+        ...(questionId !== undefined ? { questionId } : {}),
       };
     }
     return str(rec.value) ?? str(rec.answer);

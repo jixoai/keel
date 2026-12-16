@@ -357,3 +357,50 @@ test("decisions: the answer POST carries only optionId (unknown fields are a 400
   // The route decodes with DisallowUnknownFields: an extra `answer` was a 400.
   expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({ optionId: "allow" });
 });
+
+test("decisions: per-question answers carry questionId; skip sends skip alone", async () => {
+  const { fetchImpl, calls } = stub({
+    "POST /v1/sessions/s-1/decisions/d-1": () => json(200, { status: "open", remaining: 1 }),
+  });
+  const http = new KeelHttp("", fetchImpl);
+  await http.commands("s-1").answerDecision("d-1", "prod", undefined, { questionId: "q1" });
+  await http.commands("s-1").answerDecision("d-1", "", undefined, { questionId: "q2", skip: true });
+  expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({ optionId: "prod", questionId: "q1" });
+  expect(JSON.parse(calls[1]?.body ?? "{}")).toEqual({ skip: true, questionId: "q2" });
+});
+
+test("decisions: the journal read keeps questions, answers, remaining and skipped", async () => {
+  const { fetchImpl } = stub({
+    "GET /v1/sessions/s-1/decisions": () =>
+      json(200, {
+        decisions: [
+          {
+            decisionId: "d-batch",
+            kind: "clarify",
+            prompt: "A few questions",
+            questions: [
+              { questionId: "q1", prompt: "Env?", options: [{ id: "prod", label: "Prod" }], skipAllowed: true },
+              { questionId: "q2", prompt: "Region?", options: [{ id: "eu", label: "EU" }], skipAllowed: false },
+            ],
+            answers: { q1: { questionId: "q1", skipped: true } },
+            remaining: 1,
+            skipAllowed: false,
+            status: "open",
+          },
+        ],
+      }),
+  });
+  const http = new KeelHttp("", fetchImpl);
+  const [row] = await http.decisions("s-1");
+  expect(row).toMatchObject({
+    decisionId: "d-batch",
+    remaining: 1,
+    skipAllowed: false,
+    questions: [
+      { questionId: "q1", prompt: "Env?", options: [{ optionId: "prod", label: "Prod" }], skipAllowed: true },
+      { questionId: "q2", prompt: "Region?", options: [{ optionId: "eu", label: "EU" }], skipAllowed: false },
+    ],
+    answers: { q1: { questionId: "q1", skipped: true } },
+    status: "open",
+  });
+});

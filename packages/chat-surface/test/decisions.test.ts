@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ChatSurfaceEngine } from "../src/engine";
-import { decision } from "./fixtures";
+import { decision, questionAnswered } from "./fixtures";
 
 function engine(): ChatSurfaceEngine {
   return new ChatSurfaceEngine({ sessionId: "s", now: () => 1, windowTurns: 0 });
@@ -324,5 +324,115 @@ describe("decision rows", () => {
     for (const row of e.view().decisions) {
       expect(row.sensitive).toBeUndefined();
     }
+  });
+});
+
+describe("batch decisions and skip", () => {
+  test("questions, answers, remaining and skipAllowed are projected", () => {
+    const e = engine();
+    e.apply(
+      decision(1, {
+        decisionId: "batch",
+        question: "A few questions",
+        questions: [
+          { questionId: "q1", prompt: "Env?", options: [{ id: "prod", label: "Prod" }], skipAllowed: true },
+          { questionId: "q2", prompt: "Region?", options: [{ id: "eu", label: "EU" }], skipAllowed: false },
+        ],
+        answers: { q1: { questionId: "q1", optionId: "prod", skipped: false } },
+        remaining: 1,
+        skipAllowed: false,
+        status: "open",
+      }),
+    );
+    expect(e.view().decisions[0]).toMatchObject({
+      decisionId: "batch",
+      remaining: 1,
+      skipAllowed: false,
+      questions: [
+        { questionId: "q1", prompt: "Env?", options: [{ optionId: "prod", label: "Prod" }], skipAllowed: true },
+        { questionId: "q2", prompt: "Region?", options: [{ optionId: "eu", label: "EU" }], skipAllowed: false },
+      ],
+      answers: { q1: { optionId: "prod" } },
+      status: "open",
+    });
+  });
+
+  test("a question_answered update keeps the decision open and updates the lock", () => {
+    const e = engine();
+    e.apply(
+      decision(1, {
+        decisionId: "batch",
+        question: "A few questions",
+        questions: [
+          { questionId: "q1", prompt: "Env?", options: [{ id: "prod", label: "Prod" }], skipAllowed: true },
+          { questionId: "q2", prompt: "Region?", options: [{ id: "eu", label: "EU" }], skipAllowed: true },
+        ],
+        remaining: 2,
+        status: "open",
+      }),
+    );
+    e.apply(
+      decision(2, {
+        decisionId: "batch",
+        questions: [{ questionId: "q1", prompt: "Env?", options: [{ id: "prod", label: "Prod" }], skipAllowed: true }],
+        answers: { q1: { questionId: "q1", skipped: true } },
+        remaining: 1,
+        status: "open",
+      }),
+    );
+    const row = e.view().decisions[0]!;
+    expect(row.status).toBe("open");
+    expect(row.remaining).toBe(1);
+    expect(row.answers?.q1).toEqual({ skipped: true, questionId: "q1" });
+  });
+
+  test("a question_answered frame carries the transition and the locked question", () => {
+    const e = engine();
+    e.apply(
+      decision(1, {
+        decisionId: "batch",
+        question: "A few questions",
+        questions: [
+          { questionId: "q1", prompt: "Env?", options: [{ id: "prod", label: "Prod" }, { id: "stage" }], skipAllowed: true },
+          { questionId: "q2", prompt: "Region?", options: [{ id: "eu", label: "EU" }], skipAllowed: true },
+        ],
+        remaining: 2,
+        status: "open",
+      }),
+    );
+    e.apply(
+      questionAnswered(2, {
+        decisionId: "batch",
+        questions: [
+          { questionId: "q1", prompt: "Env?", options: [{ id: "prod", label: "Prod" }, { id: "stage" }], skipAllowed: true },
+          { questionId: "q2", prompt: "Region?", options: [{ id: "eu", label: "EU" }], skipAllowed: true },
+        ],
+        answers: { q1: { questionId: "q1", optionId: "prod" } },
+        remaining: 1,
+        answer: { questionId: "q1", optionId: "prod" },
+      }),
+    );
+    const row = e.view().decisions[0]!;
+    // The decision stays open, only q1 is locked, q2 is still answerable.
+    expect(row.status).toBe("open");
+    expect(row.transition).toBe("question_answered");
+    expect(row.lockedQuestionId).toBe("q1");
+    expect(row.answers?.q1).toEqual({ questionId: "q1", optionId: "prod" });
+    expect(row.answers?.q2).toBeUndefined();
+    expect(row.remaining).toBe(1);
+  });
+
+  test("a plain decision frame carries no transition (journal reads have none)", () => {
+    const e = engine();
+    e.apply(decision(1, { decisionId: "plain", question: "Proceed?" }));
+    expect(e.view().decisions[0]?.transition).toBeUndefined();
+    expect(e.view().decisions[0]?.lockedQuestionId).toBeUndefined();
+  });
+
+  test("skipped single answer stays an answer object", () => {
+    const e = engine();
+    e.apply(decision(1, { decisionId: "single", question: "Optional?" }));
+    e.apply(decision(2, { decisionId: "single", status: "answered", answer: { skipped: true } }));
+    expect(e.view().decisions[0]).toMatchObject({ status: "answered", answer: { skipped: true } });
   });
 });

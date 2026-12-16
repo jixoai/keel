@@ -323,6 +323,8 @@ const api = async (request, response, path, method) => {
         decisions: true,
         "decisions.stream": true,
         "decisions.deadline": true,
+        "decision.batchClarify": true,
+        "decision.skip": true,
         partials: true,
         commands: true,
         "settings.models": true,

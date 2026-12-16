@@ -67,8 +67,14 @@ func (f *fakeDecisions) Wait(ctx context.Context, _, _, _ uuid.UUID) (harnessext
 }
 
 func (f *fakeDecisions) answerWith(optionID, text string) {
+	f.answerWithAnswer(harnessext.DecisionAnswer{OptionID: optionID, Text: text, At: time.Now()})
+}
+
+// answerWithAnswer settles the fake with the exact durable answer shape, so a
+// test can exercise skip (`Skipped: true`, empty option/text).
+func (f *fakeDecisions) answerWithAnswer(answer harnessext.DecisionAnswer) {
 	f.mu.Lock()
-	f.answer = &harnessext.DecisionAnswer{OptionID: optionID, Text: text, At: time.Now()}
+	f.answer = &answer
 	f.mu.Unlock()
 	f.once.Do(func() { close(f.decided) })
 }
@@ -346,6 +352,42 @@ func TestMRTRElicitationDisabledIsMethodNotFound(t *testing.T) {
 				t.Fatalf("err = %v, want -32601", err)
 			}
 		})
+	}
+}
+
+// TestMRTRElicitationSkipIsCancel pins the skip semantics of an elicitation:
+// `mcp.elicitation` is not an approval kind, so the human may skip it, and a
+// skipped answer is a cancel — never an implicit accept (the round must not
+// tell the server the requested data was provided).
+func TestMRTRElicitationSkipIsCancel(t *testing.T) {
+	decisions := newFakeDecisions()
+	executor := NewMRTR(MRTROptions{SamplingMode: SamplingOff})
+	executor.SetDecisions(decisions)
+	ctx, _, _ := mcpTestScopeContext(t)
+	round := mcp.InputRequiredResult{InputRequests: map[string]mcp.InputRequest{
+		"login": {Method: "elicitation/create", Params: elicitationSchemaParams(t, map[string]any{
+			"user": map[string]any{"type": "string", "title": "Account", "enum": []string{"alice", "bob"}},
+		})},
+	}}
+	type outcome struct {
+		responses map[string]json.RawMessage
+		err       error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		responses, err := executor.HandleInputRequests(ctx, "fixture", round, &mcp.InputRequestState{})
+		done <- outcome{responses: responses, err: err}
+	}()
+	if !waitForCondition(t, 2*time.Second, func() bool { return len(decisions.openedRequests()) == 1 }) {
+		t.Fatal("the executor never opened an elicitation decision")
+	}
+	decisions.answerWithAnswer(harnessext.DecisionAnswer{Skipped: true, At: time.Now()})
+	result := <-done
+	if result.err != nil {
+		t.Fatalf("handle: %v", result.err)
+	}
+	if got := string(result.responses["login"]); got != `{"action":"cancel"}` {
+		t.Fatalf("skipped elicitation result = %s, want cancel and no content", got)
 	}
 }
 

@@ -90,8 +90,8 @@ From `internal/harnessapi/api.go:561`:
 | `GET` | `/v1/sessions/{id}/task-panel` · `/v1/sessions/{id}/file-preview` | the run surface's task tree/event stream and a manifest-checked file page |
 | `POST`/`PATCH` | `/v1/sessions/{id}/tasks` · `/v1/sessions/{id}/tasks/{taskId}` · `…/close` · `…/notes` | human task-card writes (`task.write`): create/update/close/note, idempotent via `Idempotency-Key`, 201/200 |
 | `POST` | `/v1/sessions/{id}/cancel` | stop the current attempt: idempotent; 202 while `cancelling`, 409 for an external session, 404 unknown, 501 when the seam is not wired (cross-process) |
-| `GET`/`POST` | `/v1/sessions/{id}/decisions` | list / open an approval decision |
-| `GET`/`POST` | `/v1/sessions/{id}/decisions/{decisionId}` | read / answer (idempotent; a second identical answer returns `answered` and produces no new event; 409 on conflict) |
+| `GET`/`POST` | `/v1/sessions/{id}/decisions` | list / open an approval or clarify decision (`questions[]` carries `questionId/prompt/options/allowFreeText/skipAllowed`; one question keeps the legacy top-level shape) |
+| `GET`/`POST` | `/v1/sessions/{id}/decisions/{decisionId}` | read / answer (`optionId`/`text`/`skip`, optional `questionId`; per-question lock, `remaining` decreases, last answer settles; replay `duplicate`, 409 on locked conflict, 400 on illegal skip/unknown question; approval/action kinds refuse skip and use deny) |
 | `GET` | `/v1/plugins` | plugin inventory: `revision`/`generation`/`plugins[]`/`tools[]`/`prompt[]`/`enabled[]`/`hooks`/`lifecycle`/`limits` |
 | `POST` | `/v1/plugins/install` · `/v1/plugins/{id}/enable\|disable\|uninstall\|update` | the lifecycle writes; a write that needs a durable approval answers **202** with a decision id and is repeated with `decisionId` |
 | `GET` | `/v1/plugins/audit` · `/v1/plugin-approvals/{decisionId}` | the plugin audit trail and the durable approval record |
@@ -164,10 +164,10 @@ External sessions never enter the native run/lease flow; their events are Keel's
 
 | Status | Meaning on this API |
 |---|---|
-| 400 | malformed request or a payload the kernel would refuse |
+| 400 | malformed request (including illegal skip or unknown/missing `questionId`) or a payload the kernel would refuse |
 | 401 | missing/invalid credentials, or a missing/invalid `X-Tenant-ID` |
 | 404 | unknown session/tenant for this tenant (a foreign tenant's resource answers exactly the same way) |
-| 409 | conflicting state: external session on a native endpoint, a decision already answered, or a native edge write into an external session |
+| 409 | conflicting state: external session on a native endpoint, a decision already answered/locked with a different answer, or a native edge write into an external session |
 | 413 | request body over the configured limit |
 | 429 | capacity refusal: the tenant run quota or a memory budget is spent; retry after `Retry-After`. A full *group slot* is not a 429 — it is the 202 queued admission above (`internal/httpapi/server.go:620`) |
 | 501 | the operation is not wired in this process (for example cancel across processes) — the API refuses instead of pretending |
@@ -187,7 +187,7 @@ blocks appear only when their seam is wired):
 
 ```json
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
- "features":{"decisions":true,"hooks":true,"partials":true,"plugins":true,
+ "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
              "sessions.cancel":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
@@ -211,7 +211,9 @@ blocks appear only when their seam is wired):
 `features` is a flat map, and the dotted prefixes are the grouping a client should follow:
 `plugins.*` (inventory, lifecycle writes, audit, durable approvals, the webview bridge),
 `session.*` (search, export, deliverables, file preview), `task.panel`, `task.write`, `settings.*` (models,
-secrets, skills), `mcp.*` (apps and events) and `team.tasks`. `configFile` is a block rather than a
+secrets, skills), `mcp.*` (apps and events), `decision.*` (`decision.batchClarify` for multi-question
+`questions[]`, `decision.skip` for the skip primitive; absent or false means the server refuses those
+requests and the client hides the controls) and `team.tasks`. `configFile` is a block rather than a
 flag: it is present only when the deployment loaded a `config.toml` file loader.
 
 Rules a client should follow:

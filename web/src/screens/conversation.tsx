@@ -32,6 +32,7 @@
 import { cleanup, effect, keymap, type JSX, List, type ListRef, platform, signal, Text, untracked, View, windowSize } from "nsh";
 import type { CommandInvocationView, ConversationView, DecisionView, QueueItemView, ScrollState, TurnView } from "../data/contract";
 import { store } from "../data/store";
+import { can } from "../data/capabilities";
 import { localizeDecision } from "../data/commands";
 import { alpha, Badge, color, ComposerDock, ConversationColumn, focusRingInset, row, Skeleton, space, typeScale, zIndex,
   box,} from "../ui/kit";
@@ -210,6 +211,8 @@ function RowCell(props: { row: () => Row }) {
             adjusting={() => !!store.decisionAdjustingFor(props.row().decision!.decisionId)}
             conflict={() => store.decisionConflict(props.row().decision!.decisionId)}
             canAdjust={() => store.canAdjustDecisionDeadline()}
+            canSkip={() => can("decision.skip")}
+            canBatch={() => can("decision.batchClarify")}
             onAdjustDeadline={(decisionId, mode, sessionId) => {
               // A card left behind by a session switch must still be able to
               // resume its own session; the current session's freeze/read-only
@@ -225,7 +228,7 @@ function RowCell(props: { row: () => Row }) {
                 ...(target ? { sessionId: target } : {}),
               });
             }}
-            onAnswer={(decisionId, optionId, text) => {
+            onAnswer={(decisionId, optionId, text, extra) => {
               if (chatViewReadOnly() || store.sessionFreeze().frozen || submitting()[decisionId]) {
                 return Promise.resolve();
               }
@@ -241,11 +244,13 @@ function RowCell(props: { row: () => Row }) {
                       decisionId,
                       optionId,
                       ...(text ? { text } : {}),
+                      ...(extra?.questionId ? { questionId: extra.questionId } : {}),
+                      ...(extra?.skip ? { skipped: true } : {}),
                       question: decision.question,
                     })
                   : false;
                 if (!handled) {
-                  const ok = await store.answerDecision(decisionId, optionId, text);
+                  const ok = await store.answerDecision(decisionId, optionId, text, extra);
                   if (!ok) {
                     chatViewError({
                       sessionId,
