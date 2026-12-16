@@ -18,7 +18,38 @@ type URLFetcher interface {
 	Fetch(ctx context.Context, tenantID uuid.UUID, rawURL string) (fetchurl.Result, error)
 }
 
+// URLFetchLimiter is the optional budget seam: a fetcher that can describe the
+// limits it enforces implements it, and `keel serve` publishes them through
+// /v1/capabilities (see cmd/keel/serve.go). A test fake without it keeps the
+// capability bit false, which is the honest answer for a deployment that
+// cannot state its numbers.
+type URLFetchLimiter interface {
+	Limits() fetchurl.Limits
+}
+
 const maxFetchRequestBody = 16 << 10
+
+// Stable failure codes of POST /v1/files/fetch (issue #404).
+//
+// They are the discriminating contract: a client must be able to tell "the
+// origin file is too big" from "this tenant is out of storage" without parsing
+// prose, because the two 413s have opposite user remedies (compress vs
+// delete/expand). The same holds for the three 400 classes (bad url / private
+// address / redirect). Codes are additive; a rename is a breaking change.
+const (
+	codeFetchInvalidRequest = "invalid_request"
+	codeFetchInvalidURL     = "invalid_url"
+	codeFetchBlockedAddress = "address_blocked"
+	codeFetchRedirect       = "redirect_not_allowed"
+	codeFetchTooLarge       = "response_too_large"
+	codeFetchStorageQuota   = "storage_quota"
+	codeFetchUnsupported    = "unsupported_media"
+	codeFetchBusy           = "fetch_busy"
+	codeFetchRateLimited    = "fetch_rate_limited"
+	codeFetchTimeout        = "fetch_timeout"
+	codeFetchUpstream       = "upstream_fetch_failed"
+	codeFetchInternal       = "fetch_failed"
+)
 
 type fetchURLRequest struct {
 	URL string `json:"url"`
@@ -26,6 +57,9 @@ type fetchURLRequest struct {
 
 // fetchURL handles POST /v1/files/fetch: download a public https URL through
 // the SSRF stack, store it as a tenant blob and return the fileId handle.
+//
+// Every failure carries `{error, code}`: the prose is for humans, the code is
+// the contract (see the code constants above).
 func (s *Server) fetchURL(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantFrom(r)
 	if !ok {
@@ -43,14 +77,14 @@ func (s *Server) fetchURL(w http.ResponseWriter, r *http.Request) {
 	if err := dec.Decode(&req); err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
-			writeErr(w, http.StatusRequestEntityTooLarge, errors.New("request body is too large"))
+			writeErrCode(w, http.StatusRequestEntityTooLarge, codeFetchInvalidRequest, err)
 			return
 		}
-		writeErr(w, http.StatusBadRequest, errors.New("request body must be {\"url\":\"https://...\"}"))
+		writeErrCode(w, http.StatusBadRequest, codeFetchInvalidRequest, err)
 		return
 	}
 	if req.URL == "" {
-		writeErr(w, http.StatusBadRequest, errors.New("url is required"))
+		writeErrCode(w, http.StatusBadRequest, codeFetchInvalidRequest, errors.New("url is required"))
 		return
 	}
 	result, err := s.cfg.URLFetch.Fetch(r.Context(), tenantID, req.URL)
@@ -61,26 +95,38 @@ func (s *Server) fetchURL(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, result)
 }
 
+// writeFetchURLError maps a fetch failure to (status, code). The status keeps
+// the historical HTTP semantics; the code carries the distinction the status
+// cannot (413 has two meanings, 400 has three).
 func writeFetchURLError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, fetchurl.ErrInvalidURL),
-		errors.Is(err, fetchurl.ErrBlockedAddress),
-		errors.Is(err, fetchurl.ErrRedirect):
-		writeErr(w, http.StatusBadRequest, err)
-	case errors.Is(err, fetchurl.ErrTooLarge),
-		errors.Is(err, quota.ErrStorageQuota):
-		writeErr(w, http.StatusRequestEntityTooLarge, err)
+	case errors.Is(err, fetchurl.ErrInvalidURL):
+		writeErrCode(w, http.StatusBadRequest, codeFetchInvalidURL, err)
+	case errors.Is(err, fetchurl.ErrBlockedAddress):
+		writeErrCode(w, http.StatusBadRequest, codeFetchBlockedAddress, err)
+	case errors.Is(err, fetchurl.ErrRedirect):
+		writeErrCode(w, http.StatusBadRequest, codeFetchRedirect, err)
+	case errors.Is(err, fetchurl.ErrTooLarge):
+		writeErrCode(w, http.StatusRequestEntityTooLarge, codeFetchTooLarge, err)
+	case errors.Is(err, quota.ErrStorageQuota):
+		// Deliberately the same status as ErrTooLarge with a different code:
+		// the bytes did not exceed the fetch budget, the tenant's stored bytes
+		// hit its quota. A client that only sees 413 would tell the user to
+		// compress a file that is already within limits.
+		writeErrCode(w, http.StatusRequestEntityTooLarge, codeFetchStorageQuota, err)
 	case errors.Is(err, fetchurl.ErrUnsupportedMedia):
-		writeErr(w, http.StatusUnsupportedMediaType, err)
-	case errors.Is(err, fetchurl.ErrBusy),
-		errors.Is(err, fetchurl.ErrRateLimited):
+		writeErrCode(w, http.StatusUnsupportedMediaType, codeFetchUnsupported, err)
+	case errors.Is(err, fetchurl.ErrBusy):
 		w.Header().Set("Retry-After", "1")
-		writeErr(w, http.StatusTooManyRequests, err)
+		writeErrCode(w, http.StatusTooManyRequests, codeFetchBusy, err)
+	case errors.Is(err, fetchurl.ErrRateLimited):
+		w.Header().Set("Retry-After", "1")
+		writeErrCode(w, http.StatusTooManyRequests, codeFetchRateLimited, err)
 	case errors.Is(err, fetchurl.ErrTimeout):
-		writeErr(w, http.StatusGatewayTimeout, err)
+		writeErrCode(w, http.StatusGatewayTimeout, codeFetchTimeout, err)
 	case errors.Is(err, fetchurl.ErrUpstream):
-		writeErr(w, http.StatusBadGateway, err)
+		writeErrCode(w, http.StatusBadGateway, codeFetchUpstream, err)
 	default:
-		writeErr(w, http.StatusInternalServerError, err)
+		writeErrCode(w, http.StatusInternalServerError, codeFetchInternal, err)
 	}
 }

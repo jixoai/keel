@@ -148,3 +148,37 @@ display name `Fetch files from URLs`，risk `high`，`RelationNone`，允许 sco
 #### Scenario: 超级管理员/租户管理员持有
 - **WHEN** 内置 super-admin 或 tenant-admin 组调用抓取路由
 - **THEN** 权限门允许
+
+### Requirement: 失败响应携带稳定 error code
+
+`POST /v1/files/fetch` 的每个失败响应 MUST 同时带 `error`（人读文案）与 `code`
+（机器判据）。同一状态码下的不同语义 MUST 用不同 code 区分；消费者 MUST 只按
+`code` 选择处置，不得按 `error` 文案匹配。取值表见 `design.md` §错误码表；新增
+取值是加性改动，重命名是破坏性改动。
+
+#### Scenario: 两个 413 具不同 code
+- **WHEN** 一次抓取因响应体超过单件上限被拒，另一次因租户配额不足被拒
+- **THEN** 两次都是 413，但 `code` 分别是 `response_too_large` 与 `storage_quota`
+  （用户处置相反：压缩 vs 删除/扩容）
+
+#### Scenario: 400 三类具不同 code
+- **WHEN** 分别以非法 URL（非 https）、私网/环回地址、会重定向的 URL 调用
+- **THEN** 三次都是 400，`code` 分别为 `invalid_url`、`address_blocked`、
+  `redirect_not_allowed`
+
+### Requirement: 能力文档发布抓取预算
+
+`GET /v1/capabilities` MUST 在有抓取服务时报告 `features["file.fetch"]=true` 并给出
+`urlFetch` 块（`maxBytes`、`timeoutMillis`、`maxConcurrentPerTenant`、`ratePerMinute`、
+`maxUrlLength`）；未接线时 MUST 报 `false` 且 MUST 省略该块。块内数字 MUST 来自实际
+生效的抓取服务（同一对象），不得是重复的常量；运营调低或调高预算后文档 MUST 随之
+变化而无需改代码。
+
+#### Scenario: 未接线时不发布预算
+- **WHEN** 部署没有挂载抓取服务
+- **THEN** `features["file.fetch"]=false` 且没有 `urlFetch` 块（客户端按自己的保守
+  默认，而不是把某次部署的默认当成全局事实）
+
+#### Scenario: 预算随部署变化
+- **WHEN** 部署把单件上限调成 4MiB
+- **THEN** `urlFetch.maxBytes` 是 4MiB
