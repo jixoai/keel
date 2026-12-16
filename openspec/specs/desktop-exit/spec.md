@@ -73,14 +73,16 @@ runs after the deadline is spent, covered by a reserve inside the budget.
 Non-context closers MUST be audited against their implementation, not assumed
 bounded by construction: the MCP stdio shutdown path (#418) cancels producers,
 closes/unblocks transports before bounded joins, and records/abandons stuck
-work, while the known P2 exceptions still open are superagent provider/join
-order, boardSurface.Close, static-plugin closers, the fileStore closed-write
-gate, DecisionBroker close callbacks, hooks/triggers WaitGroup joins,
-Runtime.Close plugin cleanup, storage manager Store.Close, and bashbridge
-Session.Close detach. The teardown MUST NOT claim an exception was joined; the
-supervisor's grace remains the last resort. The supervisor's grace MUST outlast
-the total deadline, and that grace (not the teardown budget) is the forced-exit
-threshold. When the teardown overruns the supervisor's grace, the host MUST
+work; the trigger engine (#419) drains in-flight fires before cancelling its
+context; the fileStore close gate refuses post-close object/journal writes; the
+DecisionBroker close cancels and bounded-joins its timer callbacks; and the
+HookBus close bounded-joins its workers and records abandoned handlers. The
+known P2 exceptions still open are boardSurface.Close, static-plugin closers,
+storage-manager closes (the mount manager and the superagent provider
+namespace), and bashbridge Session.Close detach. The teardown MUST NOT claim an
+exception was joined; the supervisor's grace remains the last resort. The
+supervisor's grace MUST outlast the total deadline, and that grace (not the
+teardown budget) is the forced-exit threshold. When the teardown overruns the supervisor's grace, the host MUST
 force-terminate the desktop process tree instead of hanging. A normal exit MUST
 complete `store.Close` (the SQLite WAL checkpoint) and return status 0; the
 forced path is only for a genuinely hung teardown and MUST log `forced=true`. A
@@ -242,11 +244,12 @@ every handler finished.
 ### Requirement: Non-context closers are audited
 
 In-process resource closers that cannot accept a context MUST be audited
-against their implementation. Closers with a shared deadline or bounded wait
-MUST use it and record abandoned work. The teardown MUST NOT describe a
-non-context closer as bounded by construction without that audit; the MCP stdio
-path is fixed by #418 (producers cancelled; transports closed/unblocked before
-bounded joins; stuck work recorded and abandoned).
+against their implementation. A closer with a shared deadline or bounded wait
+MUST use it and record abandoned work. The teardown MUST NOT call a non-context
+closer bounded by construction without that audit; MCP stdio (#418), the
+trigger drain (#419), the fileStore close gate, the DecisionBroker callback
+drain and the HookBus worker join are fixed. The remaining exceptions are
+listed below.
 
 #### Scenario: contextless bounded closer finishes inside the closer stage
 - **WHEN** a closer that accepts no context has a documented bound
@@ -261,15 +264,72 @@ bounded joins; stuck work recorded and abandoned).
 ### Requirement: Known non-context P2 exceptions are tracked
 
 Until fixed, the known P2 exceptions MUST remain listed rather than claimed
-bounded: superagent provider/join order, boardSurface.Close, static-plugin
-closers, fileStore closed-write gate, DecisionBroker close callbacks,
-hooks/triggers joins, Runtime.Close plugin cleanup, storage manager Store.Close,
-and bashbridge Session.Close detach.
+bounded: boardSurface.Close, static-plugin closers, storage-manager closes
+(the mount manager and the superagent provider namespace), and
+bashbridge Session.Close detach.
 
 #### Scenario: known exception remains visible
 - **WHEN** a listed non-context closer runs during teardown
 - **THEN** it is treated as a P2 exception rather than bounded by construction,
   and the supervisor grace is the only remaining upper bound
+
+### Requirement: The file store close is a write barrier
+
+`layerfs.Store.Close` MUST synchronize with the object commit point and the
+refs journal so `Put`, `PutStatus`, `PutFile`, `Collect`, `Retain`,
+`RetainBatch`, `Release` and `ReleaseSession` fail with the typed unavailable
+error once close has run; `Collect` MUST NOT reopen the refs journal after
+close.
+
+#### Scenario: file store close races an in-flight put
+- **WHEN** a Put is spooling while `Store.Close` runs
+- **THEN** the Put fails with `ErrUnavailable` and no object becomes visible
+  after close
+
+#### Scenario: file store close races a collection
+- **WHEN** `Collect` races `Store.Close`
+- **THEN** either the collection finishes before close or it is refused, and
+  the refs journal is closed (not reopened) when `Close` returns
+
+### Requirement: Decision timeout callbacks are gated by close
+
+A `DecisionBroker` timer callback MUST derive its store context from the broker,
+re-check the closed gate after the store read and before the expiry write, and
+MUST NOT write the store after `Close` returns. `Close` MUST stop the timers,
+cancel the callbacks and bounded-join the callbacks that already started within
+the caller's teardown deadline (or a documented default); a callback still
+running at the budget MUST be recorded as abandoned (counter plus a warning
+naming the active count).
+
+#### Scenario: decision timer fires while the broker closes
+- **WHEN** a timeout callback is blocked in the store while `Close` runs
+- **THEN** the callback's context is cancelled, the callback re-checks the
+  closed gate and skips the expiry write, and a callback still blocked at the
+  close budget is counted and warned as abandoned
+
+### Requirement: Hook worker close is bounded
+
+`HookBus.Close` MUST keep the cancel-first ordering and MUST bound the worker
+join by the caller's teardown deadline (or a documented default). A handler
+still running at the budget MUST be recorded as abandoned (counter plus a
+warning naming the active handler count) instead of blocking the closer.
+
+#### Scenario: hook handler blocks past the close budget
+- **WHEN** a hook handler ignores cancellation past the close budget
+- **THEN** `Close` returns near the budget, `AbandonedWorkers` increments, and
+  the teardown does not wait without bound
+
+### Requirement: Plugin stop is bounded
+
+`Runtime.Close(ctx)` MUST bound each plugin `Stop` callback by the remaining
+caller budget (or a documented default) and record an abandoned stop when the
+plugin ignores cancellation; it MUST NOT wait on `context.WithoutCancel`
+without a bound.
+
+#### Scenario: plugin stop blocks past the close budget
+- **WHEN** a plugin `Stop` callback ignores cancellation past its budget
+- **THEN** `Runtime.Close` returns near the budget, `AbandonedStops`
+  increments, and the teardown does not wait without bound
 
 ### Requirement: MCP stdio transport writes are interruptible
 

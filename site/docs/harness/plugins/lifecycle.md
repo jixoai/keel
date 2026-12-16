@@ -56,13 +56,13 @@ side effect it registered:
 
 | Promise | Mechanism (implemented) | Citation |
 | --- | --- | --- |
-| dependency-ordered activation | iterative activation loop; dependents activate once their requirements are provided | `internal/harnessext/plugin.go:237` |
-| missing dependency ⇒ not loaded, visibly | state `PENDING` + `waiting for: <ids>` diagnostic | `internal/harnessext/plugin.go:291` |
-| disable removes tools | the published tool set is recomputed after every assembly | `internal/harnessext/plugin.go:438` |
-| disable removes subscriptions/triggers | `unsubs` and `triggerStops` are released in reverse order | `internal/harnessext/plugin.go:386` |
-| disable runs declared cleanups exactly once | `effectsRun` bookkeeping prevents double execution on partial unload | `internal/harnessext/plugin.go:396` |
-| a failed activation rolls back its own effects | failure path calls `cleanup` before returning | `internal/harnessext/plugin.go:317` |
-| every change is visible | generation increments once per assembly; snapshot reports states + diagnostics | `internal/harnessext/plugin.go:209`, `:505` |
+| dependency-ordered activation | iterative activation loop; dependents activate once their requirements are provided | `internal/harnessext/plugin.go:247` |
+| missing dependency ⇒ not loaded, visibly | state `PENDING` + `waiting for: <ids>` diagnostic | `internal/harnessext/plugin.go:301` |
+| disable removes tools | the published tool set is recomputed after every assembly | `internal/harnessext/plugin.go:448` |
+| disable removes subscriptions/triggers | `unsubs` and `triggerStops` are released in reverse order | `internal/harnessext/plugin.go:501` |
+| disable runs declared cleanups exactly once | `effectsRun` bookkeeping prevents double execution on partial unload | `internal/harnessext/plugin.go:406` |
+| a failed activation rolls back its own effects | failure path calls `cleanup` before returning | `internal/harnessext/plugin.go:327` |
+| every change is visible | generation increments once per assembly; snapshot reports states + diagnostics | `internal/harnessext/plugin.go:216`, `:670` |
 
 The spec's acceptance scenario is the same statement in product terms:
 *enable a plugin that provides tool `x` and a webhook trigger, disable it, and
@@ -89,13 +89,13 @@ This is why enablement is a durable decision, not a process-local flag.
 - `requires` names **plugins or services**. A requirement is satisfied when
   something active `provides` it; a plugin that cannot be satisfied is
   `disabled` with a named reason (or `PENDING` inside an assembly). It is never
-  partially loaded (`internal/harnessext/plugin.go:291`;
+  partially loaded (`internal/harnessext/plugin.go:301`;
   `internal/harnessext/plugin_manager_ops.go:690`).
 - Tools are a global namespace: two enabled plugins may not provide the same
   tool name. The second one fails closed with a diagnostic, whichever order
-  they are assembled in (`internal/harnessext/plugin.go:236`, `:454`).
+  they are assembled in (`internal/harnessext/plugin.go:246`, `:464`).
 - Hook events must belong to the closed set; an unknown event is an error at
-  subscription time, never a silent no-op (`internal/harnessext/hooks.go:249`).
+  subscription time, never a silent no-op (`internal/harnessext/hooks.go:269`).
 - Disable and uninstall refuse when an enabled plugin depends on the target, so
   a disable never leaves dependents pending (`internal/harnessext/
   plugin_manager_ops.go:788`).
@@ -111,7 +111,7 @@ This is why enablement is a durable decision, not a process-local flag.
 | sidecar process | protocol `close` notification, then stdin close → grace → SIGTERM → SIGKILL on the process group |
 | sub-agent sessions the plugin spawned | keep running — they are sessions in the ledger, not plugin state |
 
-(`internal/harnessext/plugin.go:386` for effects; sidecar close path
+(`internal/harnessext/plugin.go:501` for effects; sidecar close path
 `internal/gateway/stdio.go:225`.)
 
 ## 5. Hot update without disturbing in-flight work
@@ -124,7 +124,7 @@ Two levels of protection keep it from disturbing work in progress:
    callbacks and trigger fires that reference removed plugins fail visibly in
    their own counters; committed runs are untouched because the run's own
    registrations live in its transcript, not in the plugin table
-   (`internal/harnessext/plugin.go:163`, `internal/harnessext/hooks.go:399`).
+   (`internal/harnessext/plugin.go:170`, `internal/harnessext/hooks.go:421`).
 2. **Service level (where plugins become services).** The service graph adds
    generations with in-flight references: `RETIRING` instances accept no new
    runs and are unloaded in reverse dependency order once their references

@@ -24,12 +24,12 @@ Go 里用三个机制表达同一套语义：
 | 机制 | 装配什么 | 出处 |
 | --- | --- | --- |
 | **服务图**（`internal/servicegraph` + `internal/loadout`） | 一方运行时服务：store、llm、prompt、tools、loop、compaction、projection、telemetry、外部网关 | `internal/loadout/loadout.go:63` |
-| **插件运行时**（`internal/harnessext`） | 产品扩展：工具、hooks、触发器、prompt 分节及其清理 | `internal/harnessext/plugin.go:163` |
+| **插件运行时**（`internal/harnessext`） | 产品扩展：工具、hooks、触发器、prompt 分节及其清理 | `internal/harnessext/plugin.go:170` |
 | **插件包**（`internal/pluginpkg` + `internal/harnessext` 管理器） | 已安装的 `plugin.yaml` 包：清单校验、受管根目录、生命周期、权限、审计 | `internal/pluginpkg/manifest.go:142`、`internal/harnessext/plugin_manager_ops.go:504` |
 
 三者的词汇相同——`provides`/`requires`/`optional`、有序激活、对每个注册副作用做**反序撤销**、
 generation 计数、可观测诊断。装配身份未变的服务跨代共享（`docs/LOADOUT.md` §4）；插件则在
-每次 `Apply` 时重新装配（`internal/harnessext/plugin.go:209`）。
+每次 `Apply` 时重新装配（`internal/harnessext/plugin.go:216`）。
 
 它与 DSH 插件模型的对应是刻意的，但属于语义对应而非机械移植——见 §4。
 
@@ -53,19 +53,19 @@ type Plugin struct {
 }
 ```
 
-（`internal/harnessext/plugin.go:67`；`Start` `:78`、`Stop` `:80`、`Effect` `:51`、
-`PluginEnv` `:57`。）
+（`internal/harnessext/plugin.go:74`；`Start` `:134`、`Stop` `:136`、`Effect` `:82`、
+`PluginEnv` `:88`。）
 
 宿主提供的保证，每条都在 `internal/harnessext/harnessext_test.go` / `e2e_test.go` 有测试：
 
 - **依赖拓扑**——按依赖顺序激活；依赖缺失的插件保持 `PENDING` 并给出 `waiting for: …`
-  诊断，绝不半装载（`internal/harnessext/plugin.go:291`）；
+  诊断，绝不半装载（`internal/harnessext/plugin.go:301`）；
 - **可逆注册**——hook 订阅、触发器注册与声明的 effects 按精确反序释放；一次卸载不可能留下
-  监听器、定时器或工具（`internal/harnessext/plugin.go:386`、`:417`）；
+  监听器、定时器或工具（`internal/harnessext/plugin.go:501`、`:553`）；
 - **fail-closed 工具命名空间**——两个插件声明同名工具时，第二个插件进入 `FAILED`；模型永远
-  看不到有歧义的名字（`internal/harnessext/plugin.go:236`）；
-- **generation**——每次 `Apply` 令 generation 恰好 +1；快照可查（`internal/harnessext/plugin.go:213`、
-  `:505`）；
+  看不到有歧义的名字（`internal/harnessext/plugin.go:246`）；
+- **generation**——每次 `Apply` 令 generation 恰好 +1；快照可查（`internal/harnessext/plugin.go:220`、
+  `:670`）；
 - **工具发布**——每次装配后，激活的工具集经唯一 sink 推入宿主 registry（`keel serve` 中为
   `rt.RefreshProductTools`，`cmd/keel/serve.go:3692`）。
 
@@ -147,7 +147,7 @@ DeepSeek Harness 是**参考**，不是 keel 的事实源。其插件模型（�
 
 | DSH 插件模型 | keel 对应 | 状态 |
 | --- | --- | --- |
-| 插件 = `apply(ctx)` + 依赖注入 + 可逆副作用 | `Plugin.Start(ctx, *PluginEnv)` + `Provides`/`Requires` + 按反序释放的 `Effects`（`internal/harnessext/plugin.go:57`、`:78`、`:51`、`:387`） | **已实现**（进程内） |
+| 插件 = `apply(ctx)` + 依赖注入 + 可逆副作用 | `Plugin.Start(ctx, *PluginEnv)` + `Provides`/`Requires` + 按反序释放的 `Effects`（`internal/harnessext/plugin.go:64`、`:78`、`:51`、`:387`） | **已实现**（进程内） |
 | 能力三角：Definition / Provider / Consumer | 服务图：描述符 `provides` 一个 capability，依赖方声明 `requires`/`optional`，绑定被断言为窄接口（`internal/servicegraph/descriptor.go`、`docs/LOADOUT.md` §7） | **已实现** |
 | bundle = 一层补丁（配置/插件） | assembly：四个有序层（base → mode → preset → `config.toml`）加 row id 覆盖（`docs/ASSEMBLY.md` §2）；*插件 bundle* 仍是覆盖矩阵里的一行，不是已交付产物 | **已实现**（装配），**Deferred**（插件 bundle） |
 | profile = 有序的 bundle 栈 | loadout：不可变快照 `{id, revision, version, summary, services}`，按 run 钉住（`docs/LOADOUT.md` §1）；assembly 把配置层线性化 | **已实现** |

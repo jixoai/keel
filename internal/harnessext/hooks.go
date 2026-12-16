@@ -131,13 +131,22 @@ type HookBusOptions struct {
 	// RetryDelay is the pause before the single retry of a failed handler
 	// (default 25ms).
 	RetryDelay time.Duration
-	Logger     *slog.Logger
+	// CloseWait bounds Close's join of the dispatch workers when the caller has
+	// no deadline (default 5s). A handler still running at the budget is
+	// recorded as abandoned, never waited on without bound.
+	CloseWait time.Duration
+	Logger    *slog.Logger
 }
 
 // maxHookRetries is the bounded retry budget of one handler invocation. Hooks
 // are advisory: retrying forever would turn a broken plugin into an unbounded
 // background load, so one retry is the contract.
 const maxHookRetries = 1
+
+// defaultHookCloseWait bounds Close's worker join when the caller has no
+// deadline. A handler that ignores cancellation past this budget is recorded
+// and abandoned; the desktop teardown must not be held hostage by a plugin.
+const defaultHookCloseWait = 5 * time.Second
 
 type hookSubscription struct {
 	owner   string
@@ -199,16 +208,23 @@ type HookBus struct {
 	log        *slog.Logger
 	queue      chan job
 	retryDelay time.Duration
+	closeWait  time.Duration
 
-	mu      sync.RWMutex
-	subs    map[HookEvent][]*hookSubscription
-	nextID  uint64
-	closed  bool
-	workers sync.WaitGroup
+	mu        sync.RWMutex
+	subs      map[HookEvent][]*hookSubscription
+	nextID    uint64
+	closed    bool
+	closeDone chan struct{}
+	workers   sync.WaitGroup
 
 	dropped   atomic.Int64
 	emitted   atomic.Int64
 	delivered atomic.Int64
+	// active counts handlers running right now; abandoned counts closes that
+	// expired with a handler still running (the recorded cost of a plugin that
+	// ignores cancellation).
+	active    atomic.Int64
+	abandoned atomic.Int64
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -230,6 +246,9 @@ func NewHookBus(opts HookBusOptions) *HookBus {
 	if opts.RetryDelay <= 0 {
 		opts.RetryDelay = 25 * time.Millisecond
 	}
+	if opts.CloseWait <= 0 {
+		opts.CloseWait = defaultHookCloseWait
+	}
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
@@ -238,6 +257,7 @@ func NewHookBus(opts HookBusOptions) *HookBus {
 		log:        opts.Logger,
 		queue:      make(chan job, opts.Queue),
 		retryDelay: opts.RetryDelay,
+		closeWait:  opts.CloseWait,
 		subs:       make(map[HookEvent][]*hookSubscription),
 		ctx:        ctx,
 		cancel:     cancel,
@@ -359,7 +379,9 @@ func (b *HookBus) invoke(sub *hookSubscription, payload HookPayload) {
 			}
 		}
 		ctx, cancel := context.WithTimeout(b.ctx, sub.timeout)
+		b.active.Add(1)
 		err := sub.handler(ctx, payload)
+		b.active.Add(-1)
 		cancel()
 		if err == nil {
 			lastErr = nil
@@ -435,17 +457,83 @@ func (b *HookBus) Summary() StatsSummary {
 	}
 }
 
-// Close stops the workers. It does not wait for queued jobs: a hook is
-// advisory, and shutdown must not be held hostage by a slow plugin. It is
-// idempotent.
-func (b *HookBus) Close() {
+// Close stops the workers with the default close budget. It is idempotent.
+func (b *HookBus) Close() { b.CloseContext(context.Background()) }
+
+// CloseContext stops the workers. It cancels the dispatch context first (a
+// handler honoring ctx is released), then joins the worker goroutines within
+// the caller's teardown deadline (closeWait when ctx has none). A handler still
+// running at the budget is counted and warned as abandoned: Close returns, the
+// worker goroutine is left behind, and the teardown continues instead of
+// waiting without bound. It is idempotent; a second caller waits for the first
+// close's completion with the same bound.
+func (b *HookBus) CloseContext(ctx context.Context) {
 	b.mu.Lock()
 	if b.closed {
+		done := b.closeDone
 		b.mu.Unlock()
+		if done != nil {
+			wait := b.closeBudget(ctx)
+			timer := time.NewTimer(wait)
+			defer timer.Stop()
+			select {
+			case <-done:
+			case <-ctx.Done():
+			case <-timer.C:
+			}
+		}
 		return
 	}
 	b.closed = true
+	b.closeDone = make(chan struct{})
+	done := b.closeDone
 	b.mu.Unlock()
+
 	b.cancel()
-	b.workers.Wait()
+	workersDone := make(chan struct{})
+	go func() {
+		b.workers.Wait()
+		close(workersDone)
+	}()
+	wait := b.closeBudget(ctx)
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-workersDone:
+	case <-ctx.Done():
+	case <-timer.C:
+	}
+	select {
+	case <-workersDone:
+	default:
+		b.abandoned.Add(1)
+		b.log.Warn("hook workers abandoned after the close budget",
+			"active_handlers", b.active.Load(),
+			"budget", wait,
+			"abandoned_closes", b.abandoned.Load())
+	}
+	close(done)
 }
+
+// closeBudget resolves the bounded wait: the caller's remaining deadline when
+// it is shorter than the configured default, otherwise the default.
+func (b *HookBus) closeBudget(ctx context.Context) time.Duration {
+	wait := b.closeWait
+	if wait <= 0 {
+		wait = defaultHookCloseWait
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		if remaining := time.Until(deadline); remaining > 0 && remaining < wait {
+			wait = remaining
+		} else if remaining <= 0 {
+			wait = time.Nanosecond
+		}
+	}
+	return wait
+}
+
+// AbandonedWorkers reports how many closes expired with a dispatch worker still
+// running a handler. The counter plus the warning log is the record; the
+// handler keeps the context it was given and its eventual result is still
+// counted on the subscription.
+func (b *HookBus) AbandonedWorkers() int64 { return b.abandoned.Load() }

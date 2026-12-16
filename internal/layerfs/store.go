@@ -55,10 +55,15 @@ type Store struct {
 
 	// casMu serializes the commit point of Put against GC's sweep, so a GC pass
 	// can never delete an object between its rename and the usage accounting.
+	// Close takes it for writing while it sets closed and closes the journal,
+	// so an in-flight commit either finished before Close returned or observes
+	// the gate and refuses to commit.
 	casMu sync.RWMutex
 	usage atomic.Int64
 	refs  *refIndex
-	// closed is checked by every public operation.
+	// closed is checked at the entry of every public operation and again at
+	// the commit point under casMu; together with refIndex.closed (under
+	// refs.mu) it makes Close a real write barrier.
 	closed atomic.Bool
 }
 
@@ -159,8 +164,14 @@ func scanUsage(root string) (int64, error) {
 	return total, nil
 }
 
-// Close releases the journal handle. It is safe to call twice.
+// Close releases the journal handle and refuses every later write. It takes
+// the commit lock, so an in-flight Put either committed before Close returns or
+// observes the closed gate and leaves no visible object; the journal close
+// takes refs.mu, so a concurrent retain/release either finished or observes the
+// closed index. It is safe to call twice.
 func (s *Store) Close() error {
+	s.casMu.Lock()
+	defer s.casMu.Unlock()
 	if s.closed.Swap(true) {
 		return nil
 	}
@@ -220,6 +231,11 @@ func (s *Store) PutStatus(r io.Reader) (PutResult, error) {
 
 	s.casMu.Lock()
 	defer s.casMu.Unlock()
+	if s.closed.Load() {
+		// Close ran while this upload was spooling: the bytes must not become
+		// visible after the store closed (the caller may already have checkpointed).
+		return PutResult{}, fmt.Errorf("%w: store is closed", ErrUnavailable)
+	}
 	if info, err := os.Stat(path); err == nil {
 		if info.Size() != size {
 			return PutResult{}, fmt.Errorf("%w: object %s exists with size %d, upload is %d", ErrIO, hash, info.Size(), size)
@@ -298,6 +314,9 @@ func (s *Store) PutBytes(raw []byte) (Hash, int64, error) {
 // existing object before spooling, so capturing a tree whose files already
 // exist costs one read per file and no temporary file or fsync.
 func (s *Store) PutFile(path string) (PutResult, error) {
+	if s.closed.Load() {
+		return PutResult{}, fmt.Errorf("%w: store is closed", ErrUnavailable)
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return PutResult{}, fmt.Errorf("%w: stat %s: %v", ErrIO, path, err)
@@ -323,6 +342,9 @@ func (s *Store) PutFile(path string) (PutResult, error) {
 	}
 	s.casMu.Lock()
 	defer s.casMu.Unlock()
+	if s.closed.Load() {
+		return PutResult{}, fmt.Errorf("%w: store is closed", ErrUnavailable)
+	}
 	if existing, err := os.Stat(finalPath); err == nil {
 		if existing.Size() != info.Size() {
 			return PutResult{}, fmt.Errorf("%w: object %s exists with size %d, file is %d", ErrIO, hash, existing.Size(), info.Size())
@@ -513,6 +535,11 @@ func (s *Store) Collect(retention time.Duration) (int, error) {
 
 	s.casMu.Lock()
 	defer s.casMu.Unlock()
+	if s.closed.Load() {
+		// Close waited for casMu (or we waited for Close): after it returns the
+		// sweep and its journal compaction must not run.
+		return 0, fmt.Errorf("%w: store is closed", ErrUnavailable)
+	}
 	removed := 0
 	levelOne, err := os.ReadDir(s.root)
 	if err != nil {

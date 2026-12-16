@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jixoai/keel/internal/agentcore"
@@ -16,6 +17,12 @@ import (
 	"github.com/jixoai/keel/internal/projectroot"
 	"github.com/jixoai/keel/internal/telemetry"
 )
+
+// pluginStopTimeout bounds one plugin Stop callback during unload. The caller's
+// remaining teardown budget wins when it is shorter. A callback that ignores
+// its context past the bound is recorded as abandoned (AbandonedStops plus a
+// warning), never waited on without bound.
+const pluginStopTimeout = 2 * time.Second
 
 // Agent plugin contract. A plugin is declarative: it declares what it provides,
 // what it requires, the tools it adds to the model, the hooks it subscribes to,
@@ -220,6 +227,9 @@ type Runtime struct {
 	// with the activation call.
 	lifeCtx    context.Context
 	lifeCancel context.CancelFunc
+	// abandonedStops counts plugin Stop callbacks that outlived their unload
+	// budget; they are recorded and left behind instead of blocking Close.
+	abandonedStops atomic.Int64
 }
 
 type activatedPlugin struct {
@@ -448,13 +458,13 @@ func (r *Runtime) activate(ctx context.Context, plugin *Plugin) (*activatedPlugi
 				Timeout: spec.Timeout,
 			})
 			if err != nil {
-				entry.cleanup(ctx, r.log)
+				entry.cleanup(ctx, r.log, &r.abandonedStops)
 				return nil, fmt.Errorf("subscribe %s: %w", spec.Event, err)
 			}
 			entry.unsubs = append(entry.unsubs, unsub)
 		}
 	} else if len(plugin.Hooks) > 0 {
-		entry.cleanup(ctx, r.log)
+		entry.cleanup(ctx, r.log, &r.abandonedStops)
 		return nil, errors.New("hook bus is not wired")
 	}
 
@@ -467,18 +477,18 @@ func (r *Runtime) activate(ctx context.Context, plugin *Plugin) (*activatedPlugi
 				spec.Owner = plugin.ID
 			}
 			if spec.Enabled && (spec.Kind == TriggerInterval || spec.Kind == TriggerCron) && spec.TenantID == "" {
-				entry.cleanup(ctx, r.log)
+				entry.cleanup(ctx, r.log, &r.abandonedStops)
 				return nil, fmt.Errorf("trigger %s needs a tenantId", spec.ID)
 			}
 			stop, err := r.triggers.RegisterContext(ctx, spec)
 			if err != nil {
-				entry.cleanup(ctx, r.log)
+				entry.cleanup(ctx, r.log, &r.abandonedStops)
 				return nil, fmt.Errorf("trigger %s: %w", spec.ID, err)
 			}
 			entry.triggerStops = append(entry.triggerStops, stop)
 		}
 	} else if len(plugin.Triggers) > 0 {
-		entry.cleanup(ctx, r.log)
+		entry.cleanup(ctx, r.log, &r.abandonedStops)
 		return nil, errors.New("trigger engine is not wired")
 	}
 
@@ -488,7 +498,7 @@ func (r *Runtime) activate(ctx context.Context, plugin *Plugin) (*activatedPlugi
 	return entry, nil
 }
 
-func (entry *activatedPlugin) cleanup(ctx context.Context, log *slog.Logger) {
+func (entry *activatedPlugin) cleanup(ctx context.Context, log *slog.Logger, abandonedStops *atomic.Int64) {
 	for i := len(entry.triggerStops) - 1; i >= 0; i-- {
 		entry.triggerStops[i]()
 	}
@@ -511,9 +521,31 @@ func (entry *activatedPlugin) cleanup(ctx context.Context, log *slog.Logger) {
 		}
 	}
 	if entry.plugin.Stop != nil {
-		if err := entry.plugin.Stop(context.WithoutCancel(ctx)); err != nil {
-			log.Warn("plugin stop failed", "plugin", entry.plugin.ID, "err", err)
+		// Stop is plugin code: it can ignore its context. Bound the call by the
+		// remaining caller budget (default pluginStopTimeout) and record an
+		// abandoned stop instead of letting unload wait without bound.
+		stopTimeout := pluginStopTimeout
+		if deadline, ok := ctx.Deadline(); ok {
+			if remaining := time.Until(deadline); remaining > 0 && remaining < stopTimeout {
+				stopTimeout = remaining
+			} else if remaining <= 0 {
+				stopTimeout = time.Nanosecond
+			}
 		}
+		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
+		done := make(chan error, 1)
+		go func() { done <- entry.plugin.Stop(stopCtx) }()
+		select {
+		case err := <-done:
+			if err != nil {
+				log.Warn("plugin stop failed", "plugin", entry.plugin.ID, "err", err)
+			}
+		case <-stopCtx.Done():
+			abandonedStops.Add(1)
+			log.Warn("plugin stop abandoned after the cleanup budget",
+				"plugin", entry.plugin.ID, "budget", stopTimeout)
+		}
+		cancel()
 	}
 }
 
@@ -525,7 +557,7 @@ func (r *Runtime) unload(ctx context.Context) {
 	r.mu.Unlock()
 	for i := len(active) - 1; i >= 0; i-- {
 		entry := active[i]
-		entry.cleanup(ctx, r.log)
+		entry.cleanup(ctx, r.log, &r.abandonedStops)
 		r.mu.Lock()
 		status := r.statuses[entry.plugin.ID]
 		status.State = PluginStopped
@@ -676,7 +708,9 @@ func (r *Runtime) Generation() int64 {
 	return r.generation
 }
 
-// Close unloads everything and forbids further assembly.
+// Close unloads everything and forbids further assembly. Every plugin Stop is
+// bounded by the remaining caller budget (pluginStopTimeout when ctx has none);
+// a stop still running at that budget is recorded as abandoned.
 func (r *Runtime) Close(ctx context.Context) {
 	r.mu.Lock()
 	if r.closed {
@@ -694,6 +728,11 @@ func (r *Runtime) Close(ctx context.Context) {
 		_ = r.promptSink(nil)
 	}
 }
+
+// AbandonedStops reports how many plugin Stop callbacks outlived their unload
+// budget. The counter plus the warning log is the record; the callback runs in
+// its own goroutine and its eventual error is no longer observed.
+func (r *Runtime) AbandonedStops() int64 { return r.abandonedStops.Load() }
 
 func requiresSatisfied(requires []string, provided map[string]struct{}) bool {
 	for _, requirement := range requires {
