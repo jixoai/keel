@@ -148,7 +148,8 @@ native 证据必须看到 `1 passed`；`0 passed` 不算 native 证据。`nsh te
 （`web-tests (a)`、`web-tests (b)`、`web-tests (c)`）。它们跑在 `ubuntu-latest`、
 `timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在 `v0.9.0`，并断言 action
 的 resolved `version` 恰为 `0.9.0`。三个 job 与 Go 的 `gates` / `race (a)` / `race (b)` /
-`race (c)` / `test-windows`、独立的 `citations`（site path:line 锁）并行，不是彼此的
+`race (c)` / `test-windows`、独立的 `citations`（site path:line 锁 + 英文源零 CJK 扫描 +
+这两道门的自测）并行，不是彼此的
 `needs`；`image` 不再 `needs` 任何 Go lane——它只构建 `keel:ci`，不产、不推、不给下游任何
 输出，挂在 `race` 后只是把 1.2–1.6 分钟挪到整轮末尾（实测 run `49585655706` 排队 43.8m
 才开跑）。`chaos-nightly` 仅在 schedule / workflow_dispatch 运行。没有

@@ -548,17 +548,33 @@ jobs:
         run: docker build -t keel:ci .
 
   citations:
-    # The site's path:line lock is a hard gate. It is Node-only (no pnpm
-    # install): a moved or edited source line that a site page cites must be
-    # repointed in the same change, not discovered by the main-branch deploy.
+    # The site's English-tree gates are hard gates on a pull request, not
+    # something the main-branch deploy discovers. They are Node-only (no pnpm
+    # install, no vitepress build):
+    #
+    #   · the path:line lock: a moved or edited source line that a site page
+    #     cites must be repointed in the same change;
+    #   · the EN source purity scan: a Chinese character in an English page's
+    #     markdown (prose, headings, front matter) fails with `docs/<page>.md:<line>`
+    #     (#398 landed `docs/RUNBOOK.md` § 决策面 in an English page and only the
+    #     path-filtered Site workflow saw it, after the merge);
+    #   · the gates' own unit tests, so a broken gate cannot pass as a clean tree.
+    #
+    # The rendered form of the purity gate (`check-en-cjk.mjs` with no
+    # `--source`) still runs inside `site/scripts/build.mjs` at deploy time; it
+    # is the authoritative form because it sees what readers see.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: "26"
+      - name: site gate unit tests
+        run: node --test site/scripts/
       - name: site citations (path:line lock)
         run: node site/scripts/check-citations.mjs
+      - name: site EN purity (no CJK in the English source tree)
+        run: node site/scripts/check-en-cjk.mjs --source
 
   chaos-nightly:
     # The 10-minute random-SIGKILL soak: cmd/chaos restarts the runtime every

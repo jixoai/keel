@@ -43,8 +43,9 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
   per-question locks live in this process, and the durable row exists for
   crash-restart recovery of the same process. A multi-replica deployment routes
   a session to one replica (PostgreSQL single primary + lease); concurrent
-  answering of one decision from two replicas is out of scope (see
-  `docs/RUNBOOK.md` § 决策面 and `docs/MATURITY.md`).
+  answering of one decision from two replicas is out of scope (see the
+  decisions (approvals and questions) operational constraints in
+  `docs/RUNBOOK.md` and `docs/MATURITY.md`).
 - An MCP elicitation (`mcp.elicitation`) that is skipped records
   `skipped: true`, and the server answers the MCP `input_required` round with
   `{"action":"cancel"}`: for elicitation a skip **is** a cancel, never an
