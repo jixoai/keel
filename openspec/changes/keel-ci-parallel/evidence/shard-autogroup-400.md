@@ -20,7 +20,7 @@ one-unit-each case:
 
 ```
 loads (a, b, c): 575.8, 573.8, 574.8
-weights:         [1, 3, 2]      (cap = 5758 + 10 tenths; gcd 2 -> tenths/2)
+weights:         [1, 3, 2]      (cap = 5768 tenths; raw 10/30/20 -> gcd 10)
 total:           6              bounds [1, 4, 6]
 internal/webpush  ac84da92d8ac4608…  x = digest mod 6 = 5  -> c
 internal/fetchurl c9efdbf8baef9c3c…  x = digest mod 6 = 3  -> b
