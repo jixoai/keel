@@ -30,11 +30,11 @@ On a PostgreSQL mount, the schema uses `tenant_id` on every row and composite ke
 security is **on by default**: every
 tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a `tenant_isolation` policy that
 compares `tenant_id` with `current_setting('app.tenant_id', true)`, and the application assumes a
-dedicated non-owner role instead of connecting as the table owner (`internal/store/rls.go:316`,
+dedicated non-owner role instead of connecting as the table owner (`internal/store/rls.go:317`,
 `internal/store/rls.go:66`). An unset setting yields NULL, so a query that forgot its tenant
 predicate returns zero rows rather than another tenant's data; operator paths (provisioning,
 pre-tenant auth lookups) opt out explicitly with `app.bypass_rls = 'on'`
-(`internal/store/rls.go:349`).
+(`internal/store/rls.go:350`).
 
 `disable_rls = true` on a PostgreSQL mount (in the project/global deployment config) is the explicit
 escape hatch for a managed cluster that forbids `CREATE ROLE`; it is never auto-disabled. The
@@ -65,14 +65,15 @@ migrations with its own ledger; a foreign or newer ledger fails closed.
 | `tasks` | durable task rows (submissions/generation/nested tools, structured output) | the durable project state; both engines implement the same state machine |
 | `runs` | one run row per session: `status`, `lease_until`, `attempts`, `cursor_seq`, `last_error`, `pending_input`, `read_watermark`, `loadout_*` | PostgreSQL claims with `FOR UPDATE SKIP LOCKED`; SQLite uses one `BEGIN IMMEDIATE` transaction per file |
 | `blobs` / `blob_chunks` / `blob_refs` | blob metadata + 64KiB chunk rows + refcount keyed by the owning event | `UNIQUE (tenant_id, sha256)` dedupes uploads; PostgreSQL keeps compressed bytes out of TOAST, SQLite uses ordinary blob columns |
+| `resource_blobs` | identity-document blob refs (`bots.avatar`, `projects.logo`) | one row per `(tenant_id, resource_type, resource_id)`; the sweeper excludes a named blob even when its `expires_at` is past |
 | `usage_ledger` | one row per provider request, keyed by the runner-generated `request_id` | **no price columns** by design; `unaccounted` rows are upgraded in place when usage is recovered |
 | `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth state machine and encrypted credentials | AES-256-GCM with AAD = tenant+server |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | tenant model document + secret storage | secrets are encrypted; only references appear in configuration |
-| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/schema.sql:904`, `internal/store/schema.sql:945`) |
-| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/schema.sql:865`, `internal/store/schema.sql:881`) |
-| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/schema.sql:759`, `internal/store/schema.sql:783`) |
-| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact, so the tenant role gets no grant (`internal/store/schema.sql:592`, `internal/store/schema.sql:613`) |
-| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/schema.sql:835`) |
+| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/schema.sql:1202`, `internal/store/schema.sql:1243`) |
+| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/schema.sql:1163`, `internal/store/schema.sql:1179`) |
+| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/schema.sql:1012`, `internal/store/schema.sql:1036`) |
+| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact, so the tenant role gets no grant (`internal/store/schema.sql:729`, `internal/store/schema.sql:754`) |
+| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/schema.sql:1087`) |
 
 Two store behaviours matter for the runtime:
 
@@ -126,24 +127,25 @@ The base64 output carries no line breaks, or the 4:3 relationship would break
 
 ### Lifecycle: TTL reaping, orphan scan, thumbnails
 
-Reclamation is a database-first pipeline (`docs/BLOB-LIFECYCLE.md:73`):
+Reclamation is a database-first pipeline (`docs/BLOB-LIFECYCLE.md:99`):
 
-- **Candidates** are rows with `ref_count = 0`, `complete = true`, an `expires_at` in the past and
-  no parent blob naming them as `thumb_blob_id`; the select uses `FOR UPDATE SKIP LOCKED`, so
-  several workers can sweep at once (`docs/BLOB-LIFECYCLE.md:86`).
+- **Candidates** are rows with `ref_count = 0`, `complete = true`, an `expires_at` in the past,
+  no parent blob naming them as `thumb_blob_id`, and no `resource_blobs` identity reference
+  (Bot avatar / Project logo); the select uses `FOR UPDATE SKIP LOCKED`, so several workers can
+  sweep at once (`docs/BLOB-LIFECYCLE.md:115`).
 - **Delete order is strict**: `blob_refs` → `blobs` → `blob_chunks` in one transaction, commit,
   then unlink the CAS file outside it after a cross-tenant `CASBlobExists` recheck — the same
-  sha256 may be shared by another tenant (`docs/BLOB-LIFECYCLE.md:94`). Repeating a sweep is
+  sha256 may be shared by another tenant (`docs/BLOB-LIFECYCLE.md:123`). Repeating a sweep is
   idempotent (`internal/blob/gc.go:86`).
 - **Orphans are retried, not guessed**: `SweepOrphanCAS(grace)` walks only the two-level hex layout,
   ignores fresh files, and deletes a file only when no `blobs` row (`storage_kind = 2`) names its
-  sha256; the `layerfs/` subtree is out of scope by construction (`docs/BLOB-LIFECYCLE.md:111`,
+  sha256; the `layerfs/` subtree is out of scope by construction (`docs/BLOB-LIFECYCLE.md:140`,
   `internal/blob/gc.go:142`). Defaults: TTL sweep every `1m`, orphan scan every `30m` with a fixed
-  1h grace (`docs/BLOB-LIFECYCLE.md:125`, `docs/BLOB-LIFECYCLE.md:126`).
+  1h grace (`docs/BLOB-LIFECYCLE.md:154`, `docs/BLOB-LIFECYCLE.md:155`).
 - **Thumbnails are their own blobs**: a re-encoded `image/png` row (`complete`, `ref_count = 0`,
   longest edge 320px) tracked by `thumb_status` (`pending` → `ready`/`failed`); the parent row is
-  never rewritten (`docs/BLOB-LIFECYCLE.md:141`). `GET /v1/files/{id}/thumbnail` answers `200`,
-  `202` (pending), `404` (none) or `409` (failed) (`docs/BLOB-LIFECYCLE.md:161`).
+  never rewritten (`docs/BLOB-LIFECYCLE.md:170`). `GET /v1/files/{id}/thumbnail` answers `200`,
+  `202` (pending), `404` (none) or `409` (failed) (`docs/BLOB-LIFECYCLE.md:190`).
 
 The file tree is a projection too: `file_manifest` maps path → hash, `session_snapshot` records the
 layerfs tree hash at an event seq, and `MaterializeSnapshot` rebuilds a directory from that tree

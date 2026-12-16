@@ -58,7 +58,7 @@ SQLite is multi-file by owner decision (2026-11-29):
   `<control-db-path>.tenants`, so two control DBs in one directory never share tenant
   files). A tenant file contains `tenant_meta`, `sessions`, `events`, `checkpoints`,
   `checkpoint_requests`, `submissions`, `task_cards`, `runs`, `blobs`, `blob_chunks`,
-  `blob_refs`, `bash_jobs` (tenant v12), `tenant_usage`, `tasks`, `task_events`,
+  `blob_refs`, `resource_blobs` (tenant v30), `bash_jobs` (tenant v12), `tenant_usage`, `tasks`, `task_events`,
   `plugin_state`, `plugin_config`, `plugin_dependency`, `model_settings`,
   `model_settings_history`, `tenant_secrets`, `mcp_oauth_credentials`,
   `mcp_oauth_pending`, `mcp_app_contexts` (tenant v13), plus the identity,
@@ -532,14 +532,17 @@ tenant list, so the crash-recovery sweep only opens files that already exist.
 
 ## Blobs, byte usage and durable tasks
 
-The tenant file carries the three blob tables (`blobs`, `blob_chunks`, `blob_refs`), the
-byte-usage ledger (`tenant_usage`), the durable task state machine (`tasks`) and the
+The tenant file carries the four blob tables (`blobs`, `blob_chunks`, `blob_refs`,
+`resource_blobs`), the byte-usage ledger (`tenant_usage`), the durable task state machine (`tasks`) and the
 task-event projection (`task_events`). UUIDs and JSON are TEXT; `sha256` and chunk bytes
 are BLOB; every timestamp is INTEGER Unix microseconds; `tenant_id` leads every composite
 primary/unique key and tenant-scoped index. `tenant_usage` is an append-only ledger with
 an autoincrement row id instead of a tenant-led primary key, but every query still filters
 `tenant_id`.
 
+`resource_blobs` (tenant schema v30) pins identity-document image references
+(`projects.logo`, `bots.avatar`) to blob rows and backfills existing documents;
+the TTL sweeper excludes any blob named there even when `expires_at` is past.
 `events_task_seq` (tenant schema v29) is a partial index over the six `task.*` ledger
 kinds. It serves the task-projection staleness probe (`TaskLedgerSeq`), which compares the
 projection's own newest sequence with the ledger's newest task sequence; both sides are

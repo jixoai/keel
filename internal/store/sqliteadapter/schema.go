@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       29,
+	version:       30,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -115,6 +115,7 @@ var tenantSpec = schemaSpec{
 		{version: 27, statements: tenantSchemaV27},
 		{version: 28, statements: tenantSchemaV28},
 		{version: 29, statements: tenantSchemaV29},
+		{version: 30, statements: tenantSchemaV30},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -130,6 +131,7 @@ var tenantSpec = schemaSpec{
 		"blobs",
 		"blob_chunks",
 		"blob_refs",
+		"resource_blobs",
 		"bash_jobs",
 		"tenant_usage",
 		"tasks",
@@ -2153,4 +2155,51 @@ var tenantSchemaV29 = []string{
 		ON events (tenant_id, session_id, seq)
 		WHERE kind IN ('task.created','task.updated','task.attached',
 		               'task.detached','task.closed','task.note')`,
+}
+
+// tenantSchemaV30 adds identity-document blob references (issue #139). A
+// Project logo or Bot image avatar is an identity row fact, not an event, so
+// resource_blobs pins one blob to one (resource_type, resource_id) resource.
+// The sweeper excludes a blob named here; the same transaction that rewrites
+// or clears the identity row rewrites/deletes the reference. resource_type/
+// resource_id are polymorphic (no bots/projects FK); DeleteBot/DeleteProject
+// owns deleting the row with the identity row. The table mirrors PostgreSQL
+// field for field, and the backfill joins blobs so a legacy dangling reference
+// (store-level writes may name an unmaterialized UUID) never creates a dangling
+// resource_blobs row. DO NOTHING fills missing rows only; the write transaction
+// owns keeping an existing row current.
+var tenantSchemaV30 = []string{
+	`CREATE TABLE resource_blobs (
+		tenant_id     TEXT NOT NULL,
+		blob_id       TEXT NOT NULL,
+		resource_type TEXT NOT NULL CHECK (resource_type IN ('bot', 'project')),
+		resource_id   TEXT NOT NULL,
+		created_at    INTEGER NOT NULL DEFAULT (CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
+		PRIMARY KEY (tenant_id, resource_type, resource_id),
+		FOREIGN KEY (tenant_id, blob_id) REFERENCES blobs (tenant_id, blob_id) ON DELETE CASCADE
+	)`,
+
+	`CREATE INDEX resource_blobs_by_blob
+		ON resource_blobs (tenant_id, blob_id)`,
+
+	`INSERT OR IGNORE INTO resource_blobs (tenant_id, blob_id, resource_type, resource_id)
+	 SELECT p.tenant_id, b.blob_id, 'project', p.project_id
+	   FROM projects p
+	   JOIN blobs b
+	     ON b.tenant_id = p.tenant_id
+	    AND b.blob_id = CASE WHEN json_valid(p.logo)
+	                         THEN lower(json_extract(p.logo, '$.fileId')) END
+	  WHERE CASE WHEN json_valid(p.logo)
+	             THEN json_type(p.logo) END = 'object'`,
+
+	`INSERT OR IGNORE INTO resource_blobs (tenant_id, blob_id, resource_type, resource_id)
+	 SELECT bot.tenant_id, b.blob_id, 'bot', bot.bot_id
+	   FROM bots bot
+	   JOIN blobs b
+	     ON b.tenant_id = bot.tenant_id
+	    AND b.blob_id = CASE WHEN bot.avatar IS NOT NULL AND json_valid(bot.avatar)
+	                         THEN lower(json_extract(bot.avatar, '$.fileId')) END
+	  WHERE bot.avatar IS NOT NULL
+	    AND CASE WHEN json_valid(bot.avatar)
+	             THEN json_extract(bot.avatar, '$.kind') END = 'image'`,
 }

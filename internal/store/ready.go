@@ -144,7 +144,7 @@ func (r ReadyReport) DurationOf(step ReadyStep) (time.Duration, bool) {
 // their own storage namespaces and are checked by those modules.
 var requiredTables = []string{
 	"tenants", "sessions", "events", "checkpoints", "checkpoint_requests", "compaction_tasks", "session_checkpoint_policies", "submissions",
-	"tasks", "blobs", "blob_chunks", "blob_refs", "runs",
+	"tasks", "blobs", "blob_chunks", "blob_refs", "resource_blobs", "runs",
 	"usage_ledger", "mcp_oauth_pending", "mcp_oauth_credentials",
 	"runtime_instances", "handoffs",
 	"plugin_state", "plugin_config", "plugin_dependency", "plugin_action_tasks",

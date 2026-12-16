@@ -14,21 +14,21 @@ Keel 在两种存储引擎下都是多租户。**PostgreSQL mount** 使用一个
 
 `tenants` 保存身份与边缘限额（`internal/store/schema.sql:5`），以及配置文档和每次写入都会变动的
 revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALTER` 追加，让既有库收敛而不是
-重建（`internal/store/schema.sql:713`）。
+重建（`internal/store/schema.sql:966`）。
 
 ## 2. 行级安全默认开启
 
 - 应用不以表属主身份连接：它 `SET ROLE` 到专用非属主角色（`keel_app`，创建时
   `NOLOGIN NOSUPERUSER NOBYPASSRLS`），因为属主与超级用户会绕过 RLS（`internal/store/rls.go:46`、
-  `internal/store/rls.go:316`）。
+  `internal/store/rls.go:317`）。
 - 每张租户表都 `ENABLE` + `FORCE ROW LEVEL SECURITY`，并有一条 `tenant_isolation` 策略，其
   `USING`/`WITH CHECK` 把 `tenant_id` 与 `current_setting('app.tenant_id', true)` 比较。missing-ok
   形式让未设置的变量取 NULL，因此忘记谓词的查询返回**零行**而不是别的租户的数据；运维路径显式用
-  `app.bypass_rls = 'on'` 放行（`internal/store/rls.go:349`）。
+  `app.bypass_rls = 'on'` 放行（`internal/store/rls.go:350`）。
 - 受保护表清单只在一处维护（`internal/store/rls.go:66`）。`plugins` 被刻意排除：插件启用是进程事实而
   不是租户事实，租户角色在它上面没有任何授权（`internal/store/rls.go:54`）。
 - 迁移幂等、用 advisory lock 串行化、对并发目录写错误重试；无法创建角色的集群会**明确失败**，而不是
-  留着 `FORCE` RLS 却没有可用的角色（`internal/store/rls.go:172`）。
+  留着 `FORCE` RLS 却没有可用的角色（`internal/store/rls.go:173`）。
 - `postgres` mount 上的 `disable_rls = true` 是托管集群禁止 `CREATE ROLE` 时的显式逃生门，
   不会被推断出来。旧的 `KEEL_RLS=off` 输入已删除。
 

@@ -36,7 +36,7 @@ from the ledger"; no process state is copied.
 Both limits are counted in the database, so two groups cannot sell the same tenant slot and two
 workers cannot oversell a group (`internal/placement/types.go:10`). The `runs` table stays the only
 active-run account — placement adds `groups` and `session_placement`, never a second ledger
-(`internal/placement/types.go:21`, `internal/store/schema.sql:904`, `internal/store/schema.sql:945`).
+(`internal/placement/types.go:21`, `internal/store/schema.sql:1202`, `internal/store/schema.sql:1243`).
 
 ## 4. A full group queues; it does not fail
 

@@ -76,6 +76,7 @@ var rlsTenantTables = []string{
 	"blobs",
 	"blob_chunks",
 	"blob_refs",
+	"resource_blobs",
 	"runs",
 	"usage_ledger",
 	"tenant_usage",

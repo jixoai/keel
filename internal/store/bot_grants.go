@@ -354,7 +354,8 @@ func (s *Store) updateBotRecordPG(ctx context.Context, tx storage.Tx, record Bot
 		string(record.Harness), botAvatarArg(record.Avatar), record.Archived, expectedArchived,
 		record.ProfileID))
 	if err == nil {
-		if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
+		if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, record.TenantID,
+			resourceTypeBot, record.ID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
 			return BotRecord{}, identityWriteError("update bot", err)
 		}
 		return updated, nil

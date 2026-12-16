@@ -18,9 +18,10 @@ func TestPGProjectStoreAndPins(t *testing.T) {
 	account, _, _, bot := identityFixture(t, st)
 	tenant := account.TenantID
 
+	logoBlob := pgIdentityIconBlob(t, st, tenant, "image/png")
 	project, err := st.CreateProject(ctx, ProjectRecord{
 		TenantID: tenant, ProjectID: uuid.New(), Name: "PG 项目",
-		Logo: json.RawMessage(`{"fileId":"` + uuid.NewString() + `"}`),
+		Logo: json.RawMessage(`{"fileId":"` + logoBlob.String() + `"}`),
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -116,7 +116,8 @@ func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, err
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
-	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
+	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, record.TenantID,
+		resourceTypeBot, record.ID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -168,7 +169,8 @@ func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerA
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
-	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
+	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, record.TenantID,
+		resourceTypeBot, record.ID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
 	if _, err := tx.Exec(ctx,
@@ -288,7 +290,8 @@ func (s *Store) CreateBotWithAccountProfile(
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
-	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, bot.TenantID, uuid.Nil, botAvatarBlobID(bot.Avatar)); err != nil {
+	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, bot.TenantID,
+		resourceTypeBot, bot.ID, uuid.Nil, botAvatarBlobID(bot.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
 	}
 	if _, err := tx.Exec(ctx,
@@ -379,7 +382,8 @@ func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expect
 		}
 		return BotRecord{}, identityWriteError("update bot", err)
 	}
-	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
+	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, record.TenantID,
+		resourceTypeBot, record.ID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("update bot", err)
 	}
 	if newOwner != uuid.Nil && newOwner != oldOwner {
@@ -503,7 +507,8 @@ func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchive
 		}
 		return BotRecord{}, conflictIdentity("update bot", "lifecycle changed concurrently (archived=%v)", expectedArchived)
 	}
-	if err := syncIdentityBlob(ctx, s.sqlite != nil, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
+	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, record.TenantID,
+		resourceTypeBot, record.ID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
 		return BotRecord{}, identityWriteError("update bot", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -618,7 +623,7 @@ func (s *Store) DeleteBot(ctx context.Context, tenantID uuid.UUID, botID string)
 	if tag.RowsAffected() == 0 {
 		return identityWriteError("delete bot", ErrNotFound)
 	}
-	if err := syncIdentityBlob(ctx, false, tx, tenantID, oldAvatar, uuid.Nil); err != nil {
+	if err := syncIdentityResourceBlob(ctx, false, tx, tenantID, resourceTypeBot, botID, oldAvatar, uuid.Nil); err != nil {
 		return identityWriteError("delete bot", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
