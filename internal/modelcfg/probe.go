@@ -641,6 +641,12 @@ func CatalogModelFacts(providerID, apiType, modelID string) (facts ProbeModelFac
 	if id == "" {
 		return ProbeModelFacts{}, false
 	}
+	// The embedded models-json snapshot is a precise catalog layer when it
+	// names this exact (provider, model) pair; the curated builtin catalog
+	// remains the fallback for entries the snapshot does not carry.
+	if model, ok := EmbeddedModelSnapshot().FindModel(providerID, id); ok {
+		return snapshotProbeFacts(model), true
+	}
 	catalogDocOnce.Do(func() {
 		decoded, err := decodeDocument(EmbeddedBuiltin().doc)
 		if err != nil {
@@ -654,6 +660,28 @@ func CatalogModelFacts(providerID, apiType, modelID string) (facts ProbeModelFac
 		return ProbeModelFacts{}, false
 	}
 	return catalogFactsFor(provider, id, catalogDoc)
+}
+
+func snapshotProbeFacts(model SnapshotModel) ProbeModelFacts {
+	facts := ProbeModelFacts{}
+	caps := model.Capabilities
+	if caps.ContextWindow != nil {
+		facts.ContextWindow = *caps.ContextWindow
+	}
+	if caps.MaxOutput != nil {
+		facts.MaxOutputTokens = *caps.MaxOutput
+	}
+	if caps.Reasoning != nil {
+		facts.Reasoning = &ReasoningFacts{Supported: *caps.Reasoning}
+	}
+	if len(caps.Modalities.Input) > 0 {
+		facts.InputModalities = append([]string(nil), caps.Modalities.Input...)
+	}
+	if caps.ToolCall != nil {
+		value := *caps.ToolCall
+		facts.SupportsTools = &value
+	}
+	return facts
 }
 
 // catalogProviderFor is the deterministic match: the provider's own catalog

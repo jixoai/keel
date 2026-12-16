@@ -1,0 +1,31 @@
+{
+  "manifestVersion": 1,
+  "source": {
+    "repository": "https://github.com/jixoai/models-json",
+    "commit": "738a1da72b0e2793fb9228814681eb6286908b4b",
+    "path": "dist/models.json",
+    "url": "https://raw.githubusercontent.com/jixoai/models-json/738a1da72b0e2793fb9228814681eb6286908b4b/dist/models.json",
+    "sha256": "2c4c8c801a129fe0b95c758b0b829c44ebaac71566b0a8c3770395c45ab989f0",
+    "bytes": 14170020
+  },
+  "artifact": {
+    "path": "internal/modelcfg/catalog/models-json.snapshot.json.gz",
+    "sha256": "237164c7969baf55d6da88ad60b08701dc20f10d0bebe37d87db8ad18fcc54f5",
+    "bytes": 557624
+  },
+  "snapshot": {
+    "schemaVersion": "1",
+    "providers": 332,
+    "models": 10381,
+    "kinds": [
+      "llm",
+      "realtime",
+      "image",
+      "audio",
+      "embedding",
+      "systemone",
+      "video"
+    ]
+  },
+  "generatedBy": "scripts/sync-model-catalog.mjs"
+}
