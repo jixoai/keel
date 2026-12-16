@@ -5,7 +5,9 @@
 - 目录：`openspec/changes/keel-notify-evidence/evidence/`
 - 报告：`report.html`（脚本 `scripts/keel-notify-e2e/report.mjs` 生成）
 - 断言：`steps.json`（浏览器/HTTP 39/39）、`delivery/*.json`（投递 26 条）
-- PostgreSQL：`pg-dual-implementation.txt`（981 PASS / 0 FAIL / 0 个 DSN 门控 SKIP）
+- PostgreSQL：`pg-dual-implementation.txt`（987 PASS / 0 FAIL / 0 个 DSN 门控 SKIP；
+  本分支 rebase 到 `2878dc0e` 后同一命令重跑，main 在同包新增用例使计数由
+  981 升到 987，无跳过、无阈值放宽）
 - 安全负控：`grep.json`（68 份响应体 + 整份 serve.log 零命中）
 - 进程与端口回收：`receipt.json`（13797/13798/13799 均已释放）
 - 截图：`shots/`（4 张，真实 web 客户端打真实 `keel serve`）

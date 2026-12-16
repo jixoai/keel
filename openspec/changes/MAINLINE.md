@@ -29,7 +29,8 @@
   （follow-up change 目录 `keel-notify-evidence/evidence/`）：
   - 6.2 PG 双实现：临时 PostgreSQL 18.7 + `KEEL_TEST_DSN`，
     `go test -p 1 -count=1 -v ./internal/store ./internal/notify ./internal/harnessapi`
-    = **981 PASS / 0 FAIL / 0 个 DSN 门控 SKIP**（7 个 `TestPGNotificationDevice*`
+    = **987 PASS / 0 FAIL / 0 个 DSN 门控 SKIP**（rebase 到 `2878dc0e` 后的重跑；
+    首次 981，main 在同包新增用例，两次的失败与 DSN 跳过均为 0；7 个 `TestPGNotificationDevice*`
     包装全部真实执行）；集群随后停止删除，13797 释放有 `receipt.json` 断言。
   - 6.3 E2E：脚本生成的 `report.html`（`scripts/keel-notify-e2e/`），
     26 条投递断言 + 39/39 浏览器/HTTP 断言 + 4 张真实截图。投递腿用真实

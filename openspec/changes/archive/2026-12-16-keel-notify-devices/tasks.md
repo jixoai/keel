@@ -186,7 +186,7 @@
       **证据**：`keel-notify-evidence/evidence/pg-dual-implementation.txt` —
       临时 PostgreSQL 18.7（127.0.0.1:13797，`KEEL_TEST_DSN` 指向一次性库），
       `go test -p 1 -count=1 -v ./internal/store ./internal/notify
-      ./internal/harnessapi`：**981 PASS / 0 FAIL / 0 个 `KEEL_TEST_DSN not set`
+      ./internal/harnessapi`：**987 PASS / 0 FAIL / 0 个 `KEEL_TEST_DSN not set`（首次跑次 981，rebase 到 `2878dc0e` 后重跑因 main 新增用例升至 987；两次的 FAIL 与 DSN 门控跳过都是 0）
       跳过**，7 个 `TestPGNotificationDevice*` 包装全部真实执行；两个 `--- SKIP`
       是 helper 进程专用用例（`TestSQLiteWALCrashHelper`、
       `TestSQLiteCrossProcessAppendHelper`），与 DSN 无关。集群随后 `pg_ctl -m
