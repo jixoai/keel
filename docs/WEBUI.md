@@ -162,16 +162,26 @@ PostgreSQL，迁移套件不能交错——所以单个 `go test -race ./...` �
 `node scripts/race-shards.mjs run <group>` 用与原来完全相同的
 `go test -race -p 1 -timeout 30m <packages>`。分组清单
 `scripts/race-shards.json` 由 `--generate` 从 `scripts/race-shards-weights.json` 生成
-（实测每包耗时 + LPT 贪心 + 每包 1s 余量；当前 `a=48`/`b=49`/`c=49` 个包，权重
-575.8s/575.8s/574.8s ≈ 9.6m 各片），`--check` 证明三组不重不漏且并集等于
-`go list ./...`（146 个包，含 `internal/webpush`）——新包没归组就是红，不会静默漏跑。等价性用 36 个
+（实测每包耗时 + LPT 贪心 + 每包 1s 余量；当前 `a=48`/`b=49`/`c=50` 个包，权重
+575.8s/575.8s/576.8s ≈ 9.6m 各片），`--check` 证明三组不重不漏且并集等于
+`go list ./...`（147 个包，含 `internal/webpush` 与 `internal/fetchurl`）。等价性用 36 个
 DSN 相关包实测：一个库 vs 分三个库，逐包 `ok`/`FAIL` 结果完全相同（0 差异）。
 
-**新增 Go 包必须重新生成清单**：清单（`scripts/race-shards.json`）和它划分的
-`go list ./...` 是同一事实的两个视图，只有 `node scripts/race-shards.mjs --generate`
-会从后者写前者。加了包却没重生成，CI 会在 `--check` 用包名报错，并直接给出这条命令。
-权重来自 `scripts/race-shards-weights.json`（一次实测的每包 `-race` 耗时），生成是
-LPT 贪心 + 每包 1s 余量、输出字节稳定（同样的输入不会产生假 diff）。
+**新增 Go 包不再挡住 PR（#400）**：清单（`scripts/race-shards.json`）没声明的包，由
+`scripts/shard-autogroup.mjs` 按「路径 + 已声明基线」的纯函数落地——digest = 路径 UTF-8 的
+sha256 十六进制；只看已声明基线算权重：`cap = 最重组负载 + 1`、
+`weight_g = cap - 负载`（负载 = 已声明包的 `-race` 实测耗时 + 1s 余量，十分之一秒取整后除以
+gcd，等负载时各为 1）；`x = digest mod sum(weight)`，按排序后的组名累加，第一个累计权重
+超过 `x` 的组接收该包（等负载时就是 `digest mod 组数`）。落组只依赖该包自身和已声明清单，
+与同批其他未声明包、输入顺序无关，所以加入一个未声明包不会移动另一个；已声明的成员绝不
+移动，清单不会 churn。`--check`、`--diff`、`run` 都验证/执行同一份「声明 + 自动」有效分组；
+`--generate` 只是把它写回清单。多会话并行下（#392 红在 `internal/webpush`、#399 红在
+`internal/fetchurl`）不再需要先重生成：`--check` 会打印 `<包> -> <组> (sha256 <digest>)`
+并继续跑同一个 `-race -p 1` lane。真正不可修的情形（清单里声明了已不存在的包、同一包进两组、
+组集不对、组为空）仍然红，且失败信息最后一行固定为
+`node scripts/race-shards.mjs --generate && node scripts/web-tests-shards.mjs --generate`。
+权重来自 `scripts/race-shards-weights.json`（一次实测的每包 `-race` 耗时），`--generate`
+输出字节稳定（同样的输入不会产生假 diff）。
 实测三轮，必须分开写：**分片前**（run `49618415013`，head `1e52c71f`）`race (a)`
 13.4m、`race (b)` 13.7m、`race (c)` 13.7m，整轮 **23.1m**；**最终交付 head**（run
 `49643782327`，head `05ad827e`，含 rebase 来的 `internal/webpush`、`--generate` 清单与
@@ -197,15 +207,26 @@ SIGKILL 会把文件留在 `.shard-hold-*`，按 evidence/README 恢复）。sui
 app 根都不变，每个文件只在本片出现一次。
 
 ```bash
+node scripts/shard-autogroup.test.mjs        # 自动落组的规则 fixtures（两条清单共用）
 node scripts/web-tests-shards.test.mjs      # 清单校验器的失败关闭 fixtures
-node scripts/web-tests-shards.mjs --check   # 清单并集 == git ls-files
+node scripts/web-tests-shards.mjs --check   # 有效分片并集 == git ls-files
+node scripts/web-tests-shards.mjs --generate  # 把有效分片写回清单（已声明成员不动）
 node scripts/web-tests-shards.mjs run a     # 分片 a（本机等价于 CI 的一个 job）
 node scripts/web-tests-shards.mjs run b
 node scripts/web-tests-shards.mjs run c
 ```
 
-`--check` 在每个 job 里都先跑：新测试文件没进清单、同一文件进了两个分片、或清单里是
-已删除/改名的路径，都会在跑任何用例前失败（不静默丢文件）。三个 job 都带 NSH 的 Cargo
+`--check` 在每个 job 里都先跑。**新测试文件不再挡住 PR（#400）**：没被声明的文件按
+`sha256(web/ 相对路径)` 与已声明分片基线落组——只看已声明分片的文件数：`cap = 最大分片 + 1`、
+`weight = cap - 文件数`（除以 gcd，等数量时各为 1），`x = digest mod sum(weight)`，按排序后
+分片名累加，第一个累计权重超过 `x` 的分片接收该文件（等数量时即 `digest mod 分片数`）；
+与同批其他未声明文件无关。已声明的文件不动，所以实测的时长均衡切分不会 churn。`--check`
+与 `run` 共用同一份有效分片（声明 + 自动），会打印
+`<文件> -> <分片> (sha256 <digest>)`。真正不可修的（同一文件进两片、清单里是已删除/改名
+的路径、盘上有未跟踪的测试文件、或 CI matrix 与分片数不一致）仍在跑任何用例前失败
+（不静默丢文件），且失败块最后一行是
+`node scripts/race-shards.mjs --generate && node scripts/web-tests-shards.mjs --generate`。
+三个 job 都带 NSH 的 Cargo
 构建缓存（`~/.cargo/{registry,git,targets}` + `~/.nsh/{nshms,builds}`）；自托管 runner
 命中时改为原地复用这些持久目录（`if: runner.environment == 'self-hosted'`），不再
 解压/上传缓存归档。

@@ -157,3 +157,72 @@ Measured baseline and the equivalence proof: `evidence/ci-speed-376.md`.
 - [x] 6.13 Runner occupancy: `gh api .../actions/runners` → `total_count: 0`;
       every job is GitHub-hosted (`ubuntu-latest`/`windows-latest`, distinct
       `runner_name`), so local self-hosted contention is not in this path.
+
+## 7. Issue #400: undeclared shard entries auto-place
+
+The friction that motivated this slice: `internal/webpush` (from #380) red #392
+and `internal/fetchurl` (from #393) red #399, both because a branch cut from an
+older `main` met a sibling branch's package that the static manifest had no
+group for (`race-shards: not assigned to any group: …`).
+6.14 made `--generate` the only writer; 7.1-7.5 remove the regeneration
+requirement for a *new* entry while keeping every proof.
+
+- [x] 7.1 `scripts/shard-autogroup.mjs` (new): the rule in one place —
+      digest = sha256 of the UTF-8 path; weights from the declared baseline
+      only (`cap = max(load) + 1`, `weight = cap - load`, tenths divided by
+      gcd); `x = digest mod sum(weight)` walked over sorted group names to the
+      first cumulative bound above `x`; plus `REGENERATE_COMMAND` and the
+      failure block that always ends with it.
+- [x] 7.2 `scripts/race-shards.mjs`: `resolveGroups` = declared + auto, a
+      declared package outside `go list ./...` still errors, `--check`,
+      `--diff`, `--print` and `run` all use the effective split, and
+      `--generate` records it. Weights unchanged (`-p 1`, own PG, `-race`).
+- [x] 7.3 `scripts/web-tests-shards.mjs`: the same rule on `web/`-relative
+      paths with declared file counts as the baseline load; `--check` and `run`
+      share `checkManifest`, `--generate` stays additive and byte-stable.
+- [x] 7.4 Fixtures: `scripts/shard-autogroup.test.mjs` pins the arithmetic
+      (fixed digests; equal and skewed baselines), the ordered-pair sweep
+      (200 synthetic entries, all 79,600 ordered pairs, zero moves), the
+      add-only property, 3-run and shuffled determinism, and the failure text.
+      `scripts/race-shards.test.mjs` adds the real
+      `internal/webpush`/`internal/fetchurl` regression (pinned groups c/b and
+      pinned digests; each alone lands in the same group as together, in
+      either input order), 3-run reversal stability, and the `--check`
+      failure text. `scripts/web-tests-shards.test.mjs` adds the unknown-file
+      fixture (3 runs, shuffled), add-only regeneration and the failure text.
+- [x] 7.5 Effect: a branch whose manifest is one commit behind no longer reds
+      on a sibling's package. The new package is printed with its digest and
+      group and runs under the same `-race -p 1` lane; the manifest catches up
+      on the next `--generate` without moving a declared member.
+- [x] 7.6 Gates: `node scripts/shard-autogroup.test.mjs`,
+      `node scripts/race-shards.test.mjs`,
+      `node scripts/web-tests-shards.test.mjs`,
+      `node scripts/race-shards.mjs --check`,
+      `node scripts/web-tests-shards.mjs --check`,
+      `node scripts/race-shards.mjs --diff`,
+      `openspec validate keel-ci-parallel --strict`, `go build ./...`,
+      `node site/scripts/check-citations.mjs`.
+- [x] 7.7 Review P0 (first CI run 49691978231): all three race jobs went red on
+      my own fixture — `a missing go binary fails the check: 0 !== 1`. The
+      fixture trimmed `PATH`, which passed locally because `go` lives at
+      `/Users/admin/sdk/go/bin`, but the runner resolved `go` through its own
+      GOROOT/absolute link and the check exited 0. Fixed by adding a real seam
+      (`KEEL_GO_BIN`, unset in CI) that the script honours for both `go list`
+      and `go test`, with an unmistakable path (`/nonexistent/...`) and a
+      positive control (the same CLI passes with the real toolchain, and with
+      `KEEL_GO_BIN=go`). The failure now names the binary, the command and
+      `KEEL_GO_BIN`, and ends with the regenerate command. Assertion unchanged
+      at exit 1: the failure mode is real, not weakened.
+- [x] 7.8 Review P1 (sibling dependence): the first rule re-balanced a
+      running load after each placement, so an unknown entry's group depended
+      on which other unknowns existed (reviewer sweep: 435 of 870 ordered
+      pairs moved; pre-#400 manifest, `fetchurl` alone -> b, with `webpush`
+      -> c). Fixed by making placement a pure function of the entry plus the
+      DECLARED baseline: `placementWeights` computes `cap = max(declared
+      load) + 1`, `weight = cap - load` (tenths, gcd-reduced) once, and
+      `placeDigest` maps `digest mod sum(weight)` through the cumulative
+      bounds over sorted group names. No state between entries. Evidence:
+      sweep over 200 synthetic entries, all 79,600 ordered pairs, 0 moves;
+      `webpush -> c`, `fetchurl -> b` alone, together and reversed, at the
+      shipped weights; the spec requirement now states the rule and a
+      scenario for the sweep.

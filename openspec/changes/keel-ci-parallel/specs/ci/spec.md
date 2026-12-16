@@ -170,8 +170,19 @@ every package. Every package in `go list ./...` MUST run in exactly one group.
 
 - **WHEN** a package is added to the module without a group, or assigned to two
   groups
-- **THEN** `scripts/race-shards.mjs --check` fails before any test runs, naming
-  the unassigned or duplicated package
+- **THEN** the new package is placed by the deterministic auto rule (below)
+  instead of failing the check, a package assigned to two groups still fails
+  `scripts/race-shards.mjs --check` before any test runs, and every failure
+  block ends with the exact regeneration command
+
+#### Scenario: a race package auto-places
+
+- **WHEN** a branch cut from an older `main` meets a package another branch
+  added (`internal/webpush` in #392, `internal/fetchurl` in #399)
+- **THEN** `--check` places it in the hash-derived group, prints the package,
+  its sha256 and that group, and the job runs it there under the same
+  `-race -p 1` flags, so a sibling branch's package never reds a PR by being
+  newer than the checked-in manifest
 
 #### Scenario: race groups cannot see each other's migrations
 
@@ -240,3 +251,93 @@ run, while the default branch's cache is readable from a tag. Non-tag and
 - **WHEN** several releases run in one week
 - **THEN** they add no tag-scoped native entries, so the daily CI cache is not
   displaced by least-recently-accessed eviction
+
+### Requirement: An undeclared shard entry auto-places deterministically
+
+A package from `go list ./...` or a test file from `git ls-files` that the
+checked-in manifest does not declare MUST be placed by a pure function of its
+path and the DECLARED manifest alone, not of other undeclared entries or input
+order. The placement MUST be reproducible, adding one undeclared entry MUST NOT
+move another, and a declared entry MUST keep its declared group. Every package
+still runs under `-race` with `-p 1` and its own PostgreSQL database.
+
+#### Scenario: the exact rule
+
+- **WHEN** an undeclared entry is placed
+- **THEN** its digest is sha256 of the UTF-8 path in lowercase hex; the
+  baseline is the declared manifest only: a race group's load is the sum of its
+  declared packages' costs (measured `-race` duration + 1s margin, as in
+  `scripts/race-shards-weights.json`) and a web shard's load is its declared
+  file count; the weights use `cap = max(load) + 1` and
+  `weight_g = cap - load_g` (integer tenths, divided by their gcd, so equal
+  loads give one unit each); `x = digest mod sum(weight_g)`; the group names
+  are walked in sorted order and the first whose cumulative weight exceeds `x`
+  takes the entry; with equal declared loads this reduces exactly to
+  `groupNames[digest mod groupCount]`
+
+#### Scenario: adding one unknown never moves another
+
+- **WHEN** any ordered pair of undeclared entries is resolved together and
+  each also alone against the same declared baseline
+- **THEN** the earlier-sorted entry's group is identical in both resolutions
+  (sweep over 200 synthetic entries, all 200×199×2 ordered pairs: zero moves),
+  and the real `internal/webpush` / `internal/fetchurl` pair lands in `c` and
+  `b` at the shipped weights whether resolved alone, together, or in either
+  input order
+
+#### Scenario: the effective split is still a proof
+
+- **WHEN** `--check` resolves a manifest with an undeclared entry
+- **THEN** the effective split is disjoint and its union equals the full
+  `go list ./...` / `git ls-files` list exactly, and `--check`, `--diff` and
+  `run` resolve the same split from the same checkout
+
+#### Scenario: three runs and a shuffle agree
+
+- **WHEN** the same fixture is resolved three times and once with the entry list
+  shuffled
+- **THEN** every entry's group and the whole split are identical: no wall-clock,
+  randomness, locale-dependent comparison or dependence on the tooling's order
+
+#### Scenario: the real new packages are pinned
+
+- **WHEN** the manifest that predates `internal/webpush` and
+  `internal/fetchurl` is checked against a tree containing both
+- **THEN** each lands in its fixed hash-derived group
+  (`webpush -> c`, `fetchurl -> b` at the shipped weights) and the union still
+  covers the module
+
+#### Scenario: a complete manifest regenerates unchanged
+
+- **WHEN** `--generate` runs on a manifest whose entries already match the tree
+- **THEN** the manifest file is byte-identical to the one checked in, so the
+  effective split a job runs is exactly the committed one
+
+### Requirement: A shard check failure names the regenerate command
+
+`--check` and `run` MUST still fail closed when the effective split cannot be
+a proof: a manifest with the wrong group set, a duplicate entry, a declared
+entry outside the module, an unfillable empty group, a file on disk but not
+tracked, or a missing tool. Every failure block MUST end, last, with the exact
+regeneration command so a log tail is actionable:
+`node scripts/race-shards.mjs --generate && node scripts/web-tests-shards.mjs --generate`.
+
+#### Scenario: the failure text carries the fix
+
+- **WHEN** `--check` fails for any reason
+- **THEN** the last line of the output is exactly the regeneration command, and
+  the lines before it name each error
+
+#### Scenario: the failure text has a test
+
+- **WHEN** `node scripts/race-shards.test.mjs` and
+  `node scripts/web-tests-shards.test.mjs` run
+- **THEN** each asserts that a failing check's output ends with that command
+
+#### Scenario: a missing toolchain is a real failure
+
+- **WHEN** the `go` executable cannot be run
+- **THEN** `--check` exits non-zero, names the binary it could not execute and
+  the command it tried, and ends with the regeneration command; the seam is
+  `KEEL_GO_BIN` (unset in CI and on a developer machine), so the fixture needs
+  no PATH rewriting and cannot be bypassed by a runner's GOROOT

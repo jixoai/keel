@@ -7,9 +7,11 @@
 >
 > This delta also carries the #376 slice (Owner plan, 2026-12-15): cache
 > ownership (P0), the race lane split into measured package groups (P2), image
-> independence, and per-run timing (P3). Both issues modify the same `ci`
-> requirements, so they share one pending delta rather than stacking two that
-> would overwrite each other at archive.
+> independence, and per-run timing (P3), and the #400 slice (2026-12-16): an
+> undeclared shard entry auto-places deterministically instead of reddening a
+> PR, and every shard failure ends with the exact regenerate command. All three
+> issues modify the same `ci` requirements, so they share one pending delta
+> rather than stacking deltas that would overwrite each other at archive.
 
 ## Why
 
@@ -48,6 +50,20 @@ race step, not the Windows machine. Two structural wastes:
   self-hosted runner reuses `~/.cargo/targets` and `~/.nsh/{nshms,builds}` in
   place instead of restoring an archive (`if: runner.environment ==
   'self-hosted'`); hosted runners keep `actions/cache@v4`.
+- `scripts/shard-autogroup.mjs` (new, issue #400): one deterministic rule for
+  both manifests — digest = sha256 of the UTF-8 entry path; weights from the
+  DECLARED baseline only (`cap = max(load) + 1`, `weight_g = cap - load_g`,
+  tenths divided by gcd); `x = digest mod sum(weight)` walked over the sorted
+  group names to the first cumulative weight above `x` (equal loads reduce to
+  `digest mod groupCount`) — plus the exact regenerate command every failure
+  block ends with. The placement depends on the entry and the declared manifest
+  only, never on sibling undeclared entries.
+- `scripts/race-shards.mjs` and `scripts/web-tests-shards.mjs`: `--check`,
+  `--diff`, `--print` and `run` resolve the effective split (declared + auto),
+  so an undeclared package or test file is covered instead of failing; a
+  declared entry outside the tree, a duplicate or a bad group set still fails;
+  `--generate` records the effective split additively (no declared member
+  moves, byte-stable output).
 - `scripts/web-tests-shards.json` + `scripts/web-tests-shards.mjs` +
   `scripts/web-tests-shards.test.mjs`: three disjoint, exhaustive shards
   balanced from the per-file runtimes of run 48976643418 by greedy
@@ -77,6 +93,10 @@ race step, not the Windows machine. Two structural wastes:
   the race lane as three package groups with their own PostgreSQL databases;
   two new requirements fix cache ownership (one identity, main-only saves) and
   restore-only release caches on a tag.
+- `ci` (issue #400 slice): "The race lane runs in three package groups" now
+  says an undeclared package auto-places (rather than reds) while a duplicate
+  still fails; two new requirements pin the deterministic auto rule and the
+  failure text that ends with the exact regenerate command.
 
 ## Impact
 
@@ -97,4 +117,17 @@ race step, not the Windows machine. Two structural wastes:
   each) against two jobs of ~23 and ~20 minutes. Costs rise on hosted runners
   while the critical path falls; on a self-hosted pool the build cache is
   reused in place and only the test work repeats.
+- Issue #400 slice: an undeclared entry no longer reds a PR. Before, a branch
+  cut from an older main failed on a sibling's new package
+  (`internal/webpush` red #392, `internal/fetchurl` red #399); now `--check`
+  places it (pure function of the path against the declared baseline: digest
+  mod the summed deficit weights, walked over sorted group names), prints the
+  placement with its digest, and the job runs
+  it under the same `-race -p 1` lane. A regeneration becomes optional for a
+  new entry and remains the way to record it; a declared entry outside the
+  tree, a duplicate or a bad group set still fails, and every failure block
+  ends with
+  `node scripts/race-shards.mjs --generate && node scripts/web-tests-shards.mjs --generate`.
+  No gate is lowered: same `-p 1`, same own PostgreSQL per race job, `-race`
+  on every package, no web `--filter` or retry.
 - No product code, no test file content, no release behavior changes.
