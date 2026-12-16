@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { GROUP_NAMES, check, resolveGroups, validateGroups } from "./race-shards.mjs";
+import { GO_BIN_ENV, GROUP_NAMES, check, goBinary, resolveGroups, validateGroups } from "./race-shards.mjs";
 import { REGENERATE_COMMAND, digestIndex, digestOf } from "./shard-autogroup.mjs";
 
 assert.deepEqual(GROUP_NAMES, ["a", "b", "c"], "the CI matrix groups");
@@ -176,6 +176,13 @@ assert.equal(ok.auto.length, 1, "the happy path reports its auto placement");
 const cli = fileURLToPath(new URL("./race-shards.mjs", import.meta.url));
 const runCheck = (env) =>
   spawnSync(process.execPath, [cli, "--check"], { encoding: "utf8", env: { ...process.env, ...env } });
+
+// The seam's own resolution: unset and empty both mean `go` on PATH, so an
+// empty CI env cannot silently point at something else.
+assert.equal(GO_BIN_ENV, "KEEL_GO_BIN", "the seam variable's name is pinned");
+assert.equal(goBinary({}), "go", "an unset seam uses go on PATH");
+assert.equal(goBinary({ [GO_BIN_ENV]: "" }), "go", "an empty seam uses go on PATH");
+assert.equal(goBinary({ [GO_BIN_ENV]: "/x/go" }), "/x/go", "a set seam is used verbatim");
 
 // The positive control: the CLI passes with the real toolchain, so the exit 1
 // below comes from the bogus binary and not from the check being broken.
