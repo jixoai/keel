@@ -428,7 +428,9 @@ var identityEndpointCatalog = []access.Endpoint{
 
 	// Work IA (keel-work-ia T0): Projects, project↔session links and
 	// account-scoped pins. Project membership is data; project.read/manage are
-	// tenant-level keys. Pin is resource-scoped to a visible session.
+	// tenant-level keys. Explicit member writes are additionally gated on
+	// bot.read in the handler (memberBotIds and POST .../members). Pin is
+	// resource-scoped to a visible session.
 	{Kind: access.EndpointHTTP, Name: "GET /v1/projects", RequiredKey: access.KeyProjectRead},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/projects", RequiredKey: access.KeyProjectManage},
 	{Kind: access.EndpointHTTP, Name: "GET /v1/projects/{id}", RequiredKey: access.KeyProjectRead},

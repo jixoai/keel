@@ -328,8 +328,40 @@ func (s *Server) validatedProjectLogo(ctx context.Context, tenantID uuid.UUID, r
 	return normalized, nil
 }
 
+// authorizeProjectMemberBots requires bot.read (key plus the viewer relation at
+// the granted scope) on every non-empty member Bot id. It mirrors the source
+// Session gate above: the check runs before any write, deduplicates and trims
+// ids exactly like the store, and fails closed on an access error. A refusal
+// writes the structured 403 for the first unreadable Bot.
+func (s *Server) authorizeProjectMemberBots(w http.ResponseWriter, r *http.Request, principal access.Principal, tenantID uuid.UUID, botIDs []string) bool {
+	if s.cfg.Access == nil {
+		writeErr(w, http.StatusServiceUnavailable, errors.New("project membership requires the identity access surface"))
+		return false
+	}
+	seen := make(map[string]bool, len(botIDs))
+	for _, raw := range botIDs {
+		botID := strings.TrimSpace(raw)
+		if botID == "" || seen[botID] {
+			continue
+		}
+		seen[botID] = true
+		decision, err := s.cfg.Access.Authorize(r.Context(), principal, access.KeyBotRead, access.Resource{
+			TenantID: tenantID, Type: "bot", ID: botID,
+		})
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return false
+		}
+		if decision.Denied() {
+			writeDenied(w, decision)
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
-	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	principal, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
 	if !ok {
 		return
 	}
@@ -362,6 +394,13 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 	// session the caller cannot read. Refuse before the transaction so a denied
 	// call leaves neither a project nor a link behind.
 	if source != nil && !s.authorizeSessionResource(w, r, tenantID, *source, access.KeySessionRead) {
+		return
+	}
+	// Explicit members are named Bots, so adding them is a write on each Bot's
+	// visibility: project.manage alone must not attach a Bot the caller cannot
+	// read. Refuse before the transaction so a denied create leaves neither a
+	// project nor membership rows behind.
+	if !s.authorizeProjectMemberBots(w, r, principal, tenantID, body.MemberBotIDs) {
 		return
 	}
 	// The logo is an image reference, never a drawing recipe. Validate the
@@ -735,7 +774,7 @@ func (s *Server) listProjectMembers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) addProjectMember(w http.ResponseWriter, r *http.Request) {
-	_, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
+	principal, tenantID, ok := s.requireKey(w, r, access.KeyProjectManage)
 	if !ok {
 		return
 	}
@@ -748,6 +787,13 @@ func (s *Server) addProjectMember(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
 		writeIdentityError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	// Membership names a Bot: project.manage alone must not attach one the
+	// caller cannot read. Blank ids fall through to the store's 400 validation
+	// so the refusal shape stays the one the route already published.
+	if botID := strings.TrimSpace(body.BotID); botID != "" &&
+		!s.authorizeProjectMemberBots(w, r, principal, tenantID, []string{botID}) {
 		return
 	}
 	created, err := s.cfg.Identity.AddProjectMember(r.Context(), tenantID, projectID, body.BotID)
