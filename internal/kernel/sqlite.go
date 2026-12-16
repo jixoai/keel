@@ -597,6 +597,38 @@ func (s *SQLiteStore) LoadEvents(ctx context.Context, tenantID, sessionID uuid.U
 	return out, nil
 }
 
+// TaskLedgerSeq is the SQLite form of PGStore.TaskLedgerSeq: the newest task.*
+// sequence in the tenant file, guarded by the session-existence probe so a
+// foreign or missing session answers ErrNotFound instead of 0.
+func (s *SQLiteStore) TaskLedgerSeq(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int64, error) {
+	var seq int64
+	err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT COALESCE(MAX(seq), 0) FROM events
+			  WHERE tenant_id = ?1 AND session_id = ?2
+			    AND (?3 <= 0 OR seq < ?3)
+			    AND kind IN ('task.created','task.updated','task.attached',
+			                 'task.detached','task.closed','task.note')`,
+			tenantID.String(), sessionID.String(), beforeSeq).Scan(&seq)
+	})
+	if err != nil {
+		if sqliteTenantAbsent(err) {
+			return 0, sqliteSessionNotFound(tenantID, sessionID)
+		}
+		return 0, fmt.Errorf("kernel: task ledger seq: %w", sqliteFail(err))
+	}
+	if seq == 0 {
+		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
+		if existsErr != nil {
+			return 0, existsErr
+		}
+		if !exists {
+			return 0, sqliteSessionNotFound(tenantID, sessionID)
+		}
+	}
+	return seq, nil
+}
+
 // SaveCheckpoint upserts a compaction projection keyed by its upto_seq. The
 // summary hash is validated exactly like PGStore, a missing session answers
 // ErrNotFound, and a non-empty requestId is recorded in the independent

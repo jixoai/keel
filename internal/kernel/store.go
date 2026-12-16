@@ -41,6 +41,14 @@ type LogStore interface {
 	// (tenant, session) pair does not exist.
 	LoadEvents(ctx context.Context, tenantID, sessionID uuid.UUID, afterSeq int64, limit int) ([]Event, error)
 
+	// TaskLedgerSeq returns the newest committed task.* sequence below
+	// beforeSeq (beforeSeq <= 0 means "no bound"), or 0 when the session has
+	// none. It is the session-scoped indexed MAX the task projection's
+	// staleness probe compares itself against (jixoai/keel#137); a foreign or
+	// missing session answers ErrNotFound, the same boundary LoadEvents
+	// carries.
+	TaskLedgerSeq(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int64, error)
+
 	// SaveCheckpoint stores a compaction projection keyed by the compaction
 	// event's seq. A replay of the same compaction updates the row instead of
 	// inserting a second one. The requestId of a manual compaction is an

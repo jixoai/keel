@@ -15,9 +15,11 @@ Five read routes make a session's history, files and tasks legible without re-re
 | `GET /v1/sessions/{id}/file-preview` | a bounded page of one session file | 200 lines (max 2000), 256KiB |
 
 The routes are registered by `sessionQueryRoutes` (`internal/harnessapi/session_query.go:183`) and
-`taskPanelRoutes` (`internal/harnessapi/task_panel.go:142`). None of them writes state: search reads
-events, export reads events, deliverables and file-preview read `file_manifest`, and the task panel
-reads the task projection. A route whose seam is not wired answers **501** with `status: "not_wired"`
+`taskPanelRoutes` (`internal/harnessapi/task_panel.go:142`). None of them creates task state: search
+reads events, export reads events, deliverables and file-preview read `file_manifest`, and the task
+panel reads the task projection. The panel additionally rebuilds its projection from the session
+ledger when the projection is behind (a crash between a task commit and its projection); the rebuild
+appends no ledger fact and only derived rows change. A route whose seam is not wired answers **501** with `status: "not_wired"`
 (`internal/harnessapi/models.go:117`); a missing or cross-tenant session answers **404**
 (`internal/harnessapi/completion.go:296`).
 
@@ -158,8 +160,9 @@ is 400.
 ## 6. What these routes deliberately do not do
 
 - **No whole-session dump.** Export pages; there is no size-unbounded form.
-- **No write path.** The task panel is a read-only fold over `task_cards`/`task_events`; deliverables
-  and preview read `file_manifest`; search and export read `events`.
+- **No task write path.** The task panel is a read-only fold over `task_cards`/`task_events`; when the
+  projection is behind the ledger it may rebuild that projection from the ledger, but it never appends
+  a task fact. Deliverables and preview read `file_manifest`; search and export read `events`.
 - **No cross-tenant reads.** Every query carries `tenant_id`; a session id from another tenant is a
   404, not an empty page.
 - **No invented titles.** Titles come from `internal/sessiontitle`; nothing stores a rename.

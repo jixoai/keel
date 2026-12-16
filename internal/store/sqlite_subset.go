@@ -119,6 +119,15 @@ type sqliteSubset interface {
 	listTaskEventRows(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) ([]TaskEventRow, error)
 	replaceTaskSessionProjection(context.Context, uuid.UUID, uuid.UUID, []TaskCardRow, []TaskEventRow) error
 	countTaskEvents(context.Context, uuid.UUID, uuid.UUID) (int, error)
+	// applyTaskProjection writes one event row and its card row in one tenant
+	// write transaction (jixoai/keel#137): the pair is one fact, so a crash
+	// cannot leave a card row behind its event.
+	applyTaskProjection(context.Context, uuid.UUID, uuid.UUID, TaskEventRow, *TaskCardRow) error
+	// Projection staleness (jixoai/keel#137): the ledger's newest task.* seq and
+	// the projection's own newest seq. A projection behind the ledger is rebuilt
+	// from the ledger; neither number is a second truth.
+	taskLedgerSeq(context.Context, uuid.UUID, uuid.UUID, int64) (int64, error)
+	taskProjectionSeq(context.Context, uuid.UUID, uuid.UUID) (int64, error)
 
 	// Durable command invocation state machine (sqlite_command_invocations.go,
 	// tenant schema v17). The lease is a row deadline plus the tenant write

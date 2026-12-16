@@ -3,8 +3,8 @@ package tasklog
 // The panel's task-tree read: one session's cards, the member cards linked to
 // them, the parents those cards point at outside the session, the attachment
 // references their events record, and the session's task event stream. It is a
-// read-only fold over the projection tables — it creates no truth and opens no
-// write path (spec: 任务树是投影，跨会话可拼接; 任务树与面板 MUST 只读该投影).
+// read-only fold over the projection tables — it creates no truth, appends no
+// ledger fact, and repairs a stale projection from that ledger (freshness.go).
 //
 // Ordering is stable so two reads of the same state render identically:
 //   - cards: ledger creation sequence, then task id (a deterministic id when
@@ -83,6 +83,14 @@ type Panel struct {
 
 // Panel reads one session's task memory. memberLimit and eventLimit <= 0 take
 // the defaults; a value above the maximum is clamped to it.
+//
+// Before the fold, the projection is certified against the ledger
+// (freshness.go): when it is behind — a crash between a task commit and its
+// projection — the session is rebuilt from the ledger, so the panel never
+// renders a projection the ledger has already superseded. The repair derives
+// rows only from committed task.* events and appends no ledger fact; the fold
+// below still reads only projection rows. A service wired without a ledger
+// (projection-only tests) skips the probe and stays a pure read.
 func (s *Service) Panel(ctx context.Context, scope kernel.Scope, memberLimit, eventLimit int) (Panel, error) {
 	// The panel is a projection read, so only the projection has to be wired:
 	// a service built without a ledger still answers its read, and this method
@@ -93,6 +101,9 @@ func (s *Service) Panel(ctx context.Context, scope kernel.Scope, memberLimit, ev
 	}
 	if scope.IsZero() {
 		return Panel{}, fmt.Errorf("%w: tenant and session are required", ErrTaskRequired)
+	}
+	if _, err := s.ensureProjectionFresh(ctx, scope, 0); err != nil {
+		return Panel{}, err
 	}
 	panel := Panel{
 		TenantID:    scope.TenantID,

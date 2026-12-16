@@ -214,6 +214,42 @@ func (m *MemStore) LoadEvents(ctx context.Context, tenantID, sessionID uuid.UUID
 	return out, nil
 }
 
+// TaskLedgerSeq reports the newest task.* sequence in the session log.
+func (m *MemStore) TaskLedgerSeq(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.sessions[Scope{TenantID: tenantID, SessionID: sessionID}]
+	if !ok {
+		return 0, fmt.Errorf("memstore: session: %w", ErrNotFound)
+	}
+	for i := len(s.events) - 1; i >= 0; i-- {
+		event := s.events[i]
+		if beforeSeq > 0 && event.Seq >= beforeSeq {
+			continue
+		}
+		if isTaskLedgerKind(event.Kind) {
+			return event.Seq, nil
+		}
+	}
+	return 0, nil
+}
+
+// isTaskLedgerKind names the six task.* kinds the projection materializes.
+// MemStore answers the staleness probe with the same closed set the SQL
+// backends filter on.
+func isTaskLedgerKind(kind EventKind) bool {
+	switch kind {
+	case KindTaskCreated, KindTaskUpdated, KindTaskAttached,
+		KindTaskDetached, KindTaskClosed, KindTaskNote:
+		return true
+	default:
+		return false
+	}
+}
+
 // FindDedupe looks up one event by its namespaced dedupe key.
 func (m *MemStore) FindDedupe(ctx context.Context, tenantID, sessionID uuid.UUID, key string) (Event, bool, error) {
 	if err := ctx.Err(); err != nil {

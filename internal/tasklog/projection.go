@@ -19,37 +19,15 @@ const replayChunk = 500
 // derived only from the committed task.* events, so rebuilding twice yields the
 // same rows and a projection written around the ledger is erased (spec: 任务事件
 // 是账本投影；直接写入会被一致性测试判失败).
+//
+// The staleness repair (freshness.go) is this same rebuild behind a probe; this
+// exported form is the operator/test escape hatch and requires the full service
+// wiring.
 func (s *Service) RebuildSession(ctx context.Context, scope kernel.Scope) (Stats, error) {
 	if err := s.ready(); err != nil {
 		return Stats{}, err
 	}
-	if scope.IsZero() {
-		return Stats{}, fmt.Errorf("%w: tenant and session are required", ErrTaskRequired)
-	}
-	var ledger []kernel.Event
-	var after int64
-	for {
-		page, err := s.reader.LoadEvents(ctx, scope, after, replayChunk)
-		if err != nil {
-			return Stats{}, fmt.Errorf("tasklog: rebuild read %s: %w", scope, err)
-		}
-		if len(page) == 0 {
-			break
-		}
-		ledger = append(ledger, page...)
-		after = page[len(page)-1].Seq
-		if len(page) < replayChunk {
-			break
-		}
-	}
-	cards, events, err := buildProjection(scope, ledger, s.now)
-	if err != nil {
-		return Stats{}, err
-	}
-	if err := s.projection.ReplaceSession(ctx, scope.TenantID, scope.SessionID, cards, events); err != nil {
-		return Stats{}, err
-	}
-	return Stats{Events: len(events), Cards: len(cards)}, nil
+	return s.rebuildFromLedger(ctx, scope)
 }
 
 // buildProjection folds the task.* subset of a session ledger into cards and

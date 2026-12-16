@@ -174,12 +174,30 @@ func (p *PgProjection) CountEvents(ctx context.Context, tenantID, sessionID uuid
 	return p.store.CountTaskEvents(ctx, tenantID, sessionID)
 }
 
-// UpsertCard advances the current-state row.
-func (p *PgProjection) UpsertCard(ctx context.Context, card Card) error {
-	return p.store.UpsertTaskCardRow(ctx, cardToRow(card))
+// ProjectedSeq reports the newest sequence this projection materialized.
+func (p *PgProjection) ProjectedSeq(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error) {
+	return p.store.TaskProjectionSeq(ctx, tenantID, sessionID)
 }
 
-// InsertEvent materializes one committed event.
+// ApplyEvent materializes one committed event and, when it changes a card, that
+// card row — in one store transaction.
+func (p *PgProjection) ApplyEvent(ctx context.Context, tenantID, sessionID uuid.UUID, event Event, card *Card) error {
+	var row *store.TaskCardRow
+	if card != nil {
+		converted := cardToRow(*card)
+		row = &converted
+	}
+	return p.store.ApplyTaskProjection(ctx, tenantID, sessionID, store.TaskEventRow{
+		TenantID:  tenantID,
+		SessionID: sessionID,
+		Seq:       event.Seq,
+		TaskID:    event.TaskID,
+		Kind:      event.Kind,
+		Payload:   event.Payload,
+	}, row)
+}
+
+// InsertEvent materializes one committed event row only (fixtures).
 func (p *PgProjection) InsertEvent(ctx context.Context, tenantID, sessionID uuid.UUID, event Event) error {
 	return p.store.InsertTaskEventRow(ctx, store.TaskEventRow{
 		TenantID:  tenantID,

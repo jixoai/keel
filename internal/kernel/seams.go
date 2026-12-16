@@ -25,11 +25,22 @@ type Committer interface {
 	Lookup(ctx context.Context, scope Scope, key KeyRef) (Receipt, bool, error)
 }
 
-// Reader is the read seam. Both methods carry the tenant boundary: a foreign
+// Reader is the read seam. Every method carries the tenant boundary: a foreign
 // or missing session answers ErrNotFound, never an empty page.
 type Reader interface {
 	LoadEvents(ctx context.Context, scope Scope, afterSeq int64, limit int) ([]Event, error)
 	UnresolvedToolCalls(ctx context.Context, scope Scope) ([]ToolCallRef, error)
+	// TaskLedgerSeq reports the newest committed task.* sequence below
+	// beforeSeq (beforeSeq <= 0 means "no bound"), or 0 when the session has
+	// none. It is the ledger half of a projection's staleness probe
+	// (jixoai/keel#137): a read model that has materialized a lower sequence
+	// missed a commit, and its owner rebuilds it from this same ledger. The
+	// write path passes the sequence it just committed so that event — not yet
+	// projected by definition — cannot mask an earlier gap. The answer is
+	// derived from the log (the newest task.* row), never from a maintained
+	// counter, so the ledger stays the only truth. A foreign or missing session
+	// answers ErrNotFound exactly like LoadEvents.
+	TaskLedgerSeq(ctx context.Context, scope Scope, beforeSeq int64) (int64, error)
 }
 
 // Checkpoint is one compaction projection: the summary of a successful

@@ -639,6 +639,10 @@ func (f *fakeEvents) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kerne
 	return nil, nil
 }
 
+func (f *fakeEvents) TaskLedgerSeq(context.Context, kernel.Scope, int64) (int64, error) {
+	return 0, nil
+}
+
 func TestSubagentRoutes(t *testing.T) {
 	tenant, parent := uuid.New(), uuid.New()
 	gate := newFakeGate(parent)

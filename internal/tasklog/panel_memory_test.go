@@ -170,8 +170,18 @@ func (m *memProjection) CountEvents(context.Context, uuid.UUID, uuid.UUID) (int,
 	return len(m.events), nil
 }
 
-func (m *memProjection) UpsertCard(context.Context, tasklog.Card) error {
-	panic("tasklog panel read must not write a card")
+func (m *memProjection) ProjectedSeq(_ context.Context, _ uuid.UUID, sessionID uuid.UUID) (int64, error) {
+	var head int64
+	for _, row := range m.events {
+		if row.SessionID == sessionID && row.Event.Seq > head {
+			head = row.Event.Seq
+		}
+	}
+	return head, nil
+}
+
+func (m *memProjection) ApplyEvent(context.Context, uuid.UUID, uuid.UUID, tasklog.Event, *tasklog.Card) error {
+	panic("tasklog panel read must not apply an event")
 }
 
 func (m *memProjection) InsertEvent(context.Context, uuid.UUID, uuid.UUID, tasklog.Event) error {
