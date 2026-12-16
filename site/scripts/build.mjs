@@ -53,6 +53,7 @@ function runVitepress() {
 console.log('== EN source purity (no CJK in the English markdown tree) ==')
 const enSources = checkEnglishSources({ log: (line) => console.log(line) })
 if (!enSources.ok) {
+  if (enSources.error) console.error(enSources.error)
   console.error('EN source purity failed: a Chinese character is in an English page source')
   process.exit(1)
 }
@@ -91,6 +92,7 @@ if (!citations.ok) {
 console.log('\n== EN page purity (no CJK in the built English tree) ==')
 const enPages = checkEnglishPages({ log: (line) => console.log(line) })
 if (!enPages.ok) {
+  if (enPages.error) console.error(enPages.error)
   console.error('EN page purity failed: a Chinese character leaked into an English page')
   process.exit(1)
 }

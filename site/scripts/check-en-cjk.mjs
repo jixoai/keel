@@ -16,9 +16,11 @@
 //   · the English markdown sources (`--source`): a scan that needs no build
 //     and names `docs/<page>.md:<line>` directly, so a pull request author
 //     lands on the line instead of a generated page name. It reads front
-//     matter too — a Chinese page title is a defect in the browser tab even
-//     though the rendered <main> does not contain it — and blanks HTML
-//     comments, which the rendered form never sees.
+//     matter values too — a Chinese page title is a defect in the browser tab
+//     even though the rendered <main> does not contain it — and blanks what
+//     readers never see: YAML comments in front matter and HTML comments
+//     outside fenced code blocks (inside a fence they are literal code text
+//     and count, as the rendered form counts them).
 //
 // The rendered form stays authoritative: it sees what readers see, including
 // anything a theme injects. The source scan catches a leak in the page text
@@ -127,16 +129,109 @@ export function checkEnglishPages({ distRoot = join(siteRoot, 'dist'), log = con
 // and public/ holds copied assets (the bilingual /reports/ bundles).
 const SOURCE_SKIP_PREFIXES = ['zh/', 'public/']
 
-// Blank HTML comments but keep their newlines, so reported line numbers still
-// address the source file. The rendered check never sees comment text.
-function blankComments(text) {
-  return text.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, ' '))
+// Blank the parts of an English markdown source readers never see, keeping
+// line count and characters elsewhere so a reported line addresses the file:
+//
+//   · YAML comments in front matter (`# …`, full-line or after a value outside
+//     a quoted scalar) are not rendered — but front matter values are (a
+//     Chinese `title` becomes the browser tab), so only the comment is blanked;
+//   · HTML comments outside fenced code blocks are not rendered;
+//   · inside a fenced code block `<!-- … -->` is literal code text and IS
+//     rendered (the built-page scan counts it too), so fences are tracked and
+//     their content is left untouched.
+function blankYamlComment(line) {
+  let quote = null
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+    if (quote) {
+      if (ch === quote) quote = null
+      else if (ch === '\\' && quote === '"') i += 1
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+      continue
+    }
+    if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]))) {
+      return line.slice(0, i) + ' '.repeat(line.length - i)
+    }
+  }
+  return line
+}
+
+function blankUnrendered(text) {
+  const lines = text.split('\n')
+  const out = []
+  let inFrontMatter = false
+  let fence = null // { char, length }
+  let inHtmlComment = false
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
+    if (i === 0 && line.trim() === '---') {
+      inFrontMatter = true
+      out.push(line)
+      continue
+    }
+    if (inFrontMatter) {
+      if (line.trim() === '---' || line.trim() === '...') inFrontMatter = false
+      out.push(blankYamlComment(line))
+      continue
+    }
+    // An open HTML comment swallows the line text, fences included, until `-->`.
+    const fenceMatch = inHtmlComment ? null : /^\s{0,3}(`{3,}|~{3,})/.exec(line)
+    if (fence) {
+      out.push(line)
+      if (
+        fenceMatch &&
+        fenceMatch[1][0] === fence.char &&
+        fenceMatch[1].length >= fence.length &&
+        line.trim() === fenceMatch[1]
+      ) {
+        fence = null
+      }
+      continue
+    }
+    if (fenceMatch) {
+      fence = { char: fenceMatch[1][0], length: fenceMatch[1].length }
+      out.push(line)
+      continue
+    }
+    // Outside a fence: blank HTML comments, possibly spanning lines.
+    let rest = line
+    let result = ''
+    while (rest.length) {
+      if (inHtmlComment) {
+        const end = rest.indexOf('-->')
+        if (end === -1) {
+          result += ' '.repeat(rest.length)
+          rest = ''
+        } else {
+          result += ' '.repeat(end + 3)
+          rest = rest.slice(end + 3)
+          inHtmlComment = false
+        }
+      } else {
+        const start = rest.indexOf('<!--')
+        if (start === -1) {
+          result += rest
+          rest = ''
+        } else {
+          result += rest.slice(0, start) + ' '.repeat(4)
+          rest = rest.slice(start + 4)
+          inHtmlComment = true
+        }
+      }
+    }
+    out.push(result)
+  }
+  return out.join('\n')
 }
 
 /**
  * Check the English markdown sources. Returns `{ ok, pages, failures, report }`
  * (or `{ ok: false, error }` when docs/ is missing). Every hit is reported as
- * `<page>:<line>` followed by the offending characters and the line text.
+ * `docs/<page>.md:<line>` followed by the offending characters and the line
+ * text.
  */
 export function checkEnglishSources({ docsRoot = join(siteRoot, 'docs'), log = console.log } = {}) {
   if (!existsSync(docsRoot)) {
@@ -151,14 +246,15 @@ export function checkEnglishSources({ docsRoot = join(siteRoot, 'docs'), log = c
     const rel = relative(docsRoot, file).split(sep).join('/')
     if (SOURCE_SKIP_PREFIXES.some((prefix) => rel.startsWith(prefix))) continue
     pages += 1
-    const lines = blankComments(readFileSync(file, 'utf8')).split('\n')
+    const docPath = `docs/${rel}`
+    const lines = blankUnrendered(readFileSync(file, 'utf8')).split('\n')
     lines.forEach((line, index) => {
       const hits = line.match(CJK) ?? []
       if (!hits.length) return
       badPages.add(rel)
       const chars = [...new Set(hits)].join(' ')
       const text = line.trim().slice(0, 120)
-      report.push(`${rel}:${index + 1}: CJK characters ${chars}${text ? ` — ${text}` : ''}`)
+      report.push(`${docPath}:${index + 1}: CJK characters ${chars}${text ? ` — ${text}` : ''}`)
     })
   }
 

@@ -113,7 +113,7 @@ test('sources: a Chinese citation fails with the page and source line', () => {
     const result = checkEnglishSources({ docsRoot: docs, log: (line) => log.push(line) })
     assert.equal(result.ok, false)
     assert.equal(result.failures, 1)
-    assert.equal(log[0], '  harness/approvals-and-questions.md:3: CJK characters 决 策 面 — see `docs/RUNBOOK.md` § 决策面 and `docs/MATURITY.md`')
+    assert.equal(log[0], '  docs/harness/approvals-and-questions.md:3: CJK characters 决 策 面 — see `docs/RUNBOOK.md` § 决策面 and `docs/MATURITY.md`')
   })
 })
 
@@ -135,6 +135,31 @@ test('sources: Chinese inside an HTML comment passes (readers never see it)', ()
   })
 })
 
+test('sources: YAML comments in front matter pass (readers never see them)', () => {
+  fixture((root) => {
+    const docs = join(root, 'docs')
+    doc(
+      docs,
+      'page.md',
+      '---\ntitle: Approvals\n# 决策面 (approvals and questions)\ndescription: English # 概览\n---\n\nEnglish.\n'
+    )
+    const result = checkEnglishSources({ docsRoot: docs, log: () => {} })
+    assert.equal(result.ok, true)
+  })
+})
+
+test('sources: an HTML comment inside a fenced code block is literal code and fails', () => {
+  fixture((root) => {
+    const docs = join(root, 'docs')
+    doc(docs, 'page.md', '# Page\n\n```html\n<!-- 决策面 -->\n```\n')
+    const log = []
+    const result = checkEnglishSources({ docsRoot: docs, log: (line) => log.push(line) })
+    assert.equal(result.ok, false)
+    assert.equal(result.failures, 1)
+    assert.match(log[0], /docs\/page\.md:4: CJK characters 决 策 面/)
+  })
+})
+
 test('CLI: exit 1 on a planted line, exit 0 on the clean fixture', () => {
   fixture((root) => {
     const bad = join(root, 'bad')
@@ -144,7 +169,7 @@ test('CLI: exit 1 on a planted line, exit 0 on the clean fixture', () => {
 
     const badRun = spawnSync(process.execPath, [script, '--source', bad], { encoding: 'utf8' })
     assert.equal(badRun.status, 1)
-    assert.match(badRun.stdout, /page\.md:3: CJK characters 决 策 面/)
+    assert.match(badRun.stdout, /docs\/page\.md:3: CJK characters 决 策 面/)
 
     const cleanRun = spawnSync(process.execPath, [script, '--source', clean], { encoding: 'utf8' })
     assert.equal(cleanRun.status, 0)

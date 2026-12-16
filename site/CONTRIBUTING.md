@@ -102,8 +102,10 @@ The English tree is English: no CJK character may appear in its pages. The
 - **Sources** (`--source`; `pnpm --dir site purity:source`): the English
   markdown under `site/docs/`, excluding `zh/` and `public/`. A hit fails with
   `docs/<page>.md:<line>`, the offending characters and that source line. Front
-  matter counts (a Chinese `title` becomes the browser tab), and HTML comments
-  are blanked because readers never see them.
+  matter values count (a Chinese `title` becomes the browser tab), while YAML
+  comments in front matter and HTML comments outside fenced code blocks are
+  blanked because readers never see them. Inside a fenced code block
+  `<!-- … -->` is literal code text and counts, as the rendered form counts it.
 - **Rendered pages** (no argument; `pnpm --dir site purity`): the built English
   HTML, page body only (chrome, scripts, styles and the bilingual `/reports/`
   bundles are excluded by design). This is the authoritative form because it

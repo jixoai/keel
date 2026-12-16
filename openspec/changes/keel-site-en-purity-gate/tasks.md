@@ -23,20 +23,24 @@
       (rendered `dist/`, same output and skip list as before: `zh/`,
       `reports/`, `404.html`) and `checkEnglishSources()` (`--source`, English
       markdown under `site/docs/`, skipping `zh/` and `public/`; front matter
-      counts; HTML comments blanked with newlines preserved so line numbers
-      stay addressable).
+      values count; YAML comments in front matter and HTML comments outside
+      fenced code blocks are blanked with newlines preserved so line numbers
+      stay addressable; comments inside fences are literal code and count).
 - [x] 2.2 CLI keeps one entry point: no argument = rendered, `--source` =
       sources, a positional path = another root. Exit 1 on any hit, 0 clean,
       error text names `pnpm build` when `dist/` is missing.
 - [x] 2.3 `site/scripts/build.mjs`: step 1 runs the source scan (cheap, fails
-      before vitepress), step 6 keeps the rendered scan (authoritative).
-- [x] 2.4 `site/scripts/check-en-cjk.test.mjs`: 10 cases — clean tree passes
+      before vitepress), step 6 keeps the rendered scan (authoritative); a
+      failed check prints its `error` when one is returned.
+- [x] 2.4 `site/scripts/check-en-cjk.test.mjs`: 12 cases — clean tree passes
       with counts, one prose character fails and is named, CJK inside a code
       block fails, `zh/`+`reports/`+`404` are not English pages, missing
       `dist/` fails with the build command, sources skip `zh/`+`public/`,
-      a source hit reports `page:line` plus the line text, a Chinese front
-      matter title fails, a Chinese HTML comment passes, and the CLI exits 1
-      on a planted line and 0 on the clean fixture.
+      a source hit reports `docs/<page>.md:<line>` plus the line text, a
+      Chinese front matter title fails, a Chinese HTML comment passes, a YAML
+      comment in front matter passes, an HTML comment inside a fenced code
+      block fails, and the CLI exits 1 on a planted line and 0 on the clean
+      fixture.
 
 ## 3. PR CI gate
 
@@ -68,8 +72,8 @@
       gate, citation gate, EN page purity): green.
 - [x] 5.2 `node site/scripts/check-citations.mjs`: 1506 citations OK (no lock
       change).
-- [x] 5.3 `pnpm --dir site test` / `node --test site/scripts/`: 20 tests pass
-      (10 citation + 10 purity).
+- [x] 5.3 `pnpm --dir site test` / `node --test site/scripts/`: 22 tests pass
+      (10 citation + 12 purity).
 - [x] 5.4 `openspec validate keel-site-en-purity-gate --strict`.
 - [x] 5.5 `ruby -ryaml -e 'YAML.load_file(ARGV[0])' .github/workflows/ci.yml`;
       `node scripts/race-shards.mjs --check`;
@@ -77,10 +81,25 @@
       file changed, so no manifest regeneration).
 - [x] 5.6 Negative control before the fix: with the page reverted,
       `node site/scripts/check-en-cjk.mjs --source` exits 1 and prints
-      `harness/approvals-and-questions.md:47: CJK characters 决 策 面`; with the
-      fix it exits 0.
+      `docs/harness/approvals-and-questions.md:47: CJK characters 决 策 面`; with
+      the fix it exits 0.
 
 ## 6. Review
 
-- [ ] 6.1 Independent A/B/C review is required before merge and is not claimed
-      by this change.
+- [x] 6.1 Independent A/B/C review returned MERGE (P0/P1 = 0) with three P2s;
+      the incremental follow-up on the same branch resolved them in 7.1–7.3.
+
+## 7. Review follow-ups (P2)
+
+- [x] 7.1 P2-1: source-scan hits now report `docs/<page>.md:<line>` (was
+      `<page>.md:<line>`), matching the spec, `ci.yml` and `CONTRIBUTING.md`
+      contract; the source-mode and CLI fixture assertions were updated.
+- [x] 7.2 P2-2: `check-en-cjk.mjs` blanks only what readers never see: YAML
+      comments in front matter and HTML comments outside fenced code blocks;
+      `<!-- … -->` inside a fence is literal code text and is counted (it was
+      blanked before, so the source scan passed a page the rendered scan
+      fails). Two fixtures added: front-matter `#` comment passes, fenced
+      `<!-- 决策面 -->` fails at `docs/page.md:4`.
+- [x] 7.3 P2-3: `build.mjs` prints the returned `error` (for example
+      `dist/ is missing: run \`pnpm build\` first`) before the fixed failure
+      sentence; failure semantics unchanged (still exits 1).

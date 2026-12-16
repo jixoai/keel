@@ -26,7 +26,7 @@
    上 `pnpm --dir site build` 会打印 `harness/approvals-and-questions.html: prose=3
    incl. code=3` 并以 `EN page purity failed` 退出 1；修复前 `git stash` 掉内容改动后，
    `node site/scripts/check-en-cjk.mjs --source` 同样指出
-   `harness/approvals-and-questions.md:47`。
+   `docs/harness/approvals-and-questions.md:47`。
 2. 但**这道门只在部署路径上**：`.github/workflows/site.yml` 的 `on.push.paths` 是
    `site/**` 与 `.github/workflows/site.yml`，且只监听 `main`；PR CI（`ci.yml`）里只有
    `citations` job 跑 `site/scripts/check-citations.mjs`，从不跑 CJK 检查。
@@ -64,18 +64,22 @@
 - **同一规则、两个输入**：`site/scripts/check-en-cjk.mjs` 抽出可导入的
   `checkEnglishPages()`（渲染产物，行为与输出保持原样）与新增
   `checkEnglishSources()`（`--source`，英文 markdown 源；跳过 `zh/`、`public/`；front
-  matter 计入——中文 `title` 会成为浏览器标签；HTML 注释置空——读者看不到）。CLI 仍是
-  单文件入口：无参=渲染，`--source`=源扫描，位置参数指定另一个根。
+  matter 值计入——中文 `title` 会成为浏览器标签；front matter 的 YAML 注释与围栏代码块外的
+  HTML 注释置空——读者看不到；围栏内的 `<!-- … -->` 是字面代码文本，照常计入）。命中报
+  `docs/<page>.md:<line>`。CLI 仍是单文件入口：无参=渲染，`--source`=源扫描，位置参数指定
+  另一个根。
 - **`build.mjs` 接两个形态**：第 1 步先跑源扫描（便宜，失败早于 vitepress），第 6 步保留
-  渲染扫描（权威）。任一步失败即构建失败，行为不变：GitHub Pages 保留上一版。
+  渲染扫描（权威）。任一步失败即打印返回的 `error`（如 `dist/ is missing: run \`pnpm build\` first`）
+  并失败，行为不变：GitHub Pages 保留上一版。
 - **PR CI 补门**（`.github/workflows/ci.yml` 的 `citations` job，Node-only、无 pnpm）：
   - `node --test site/scripts/`（两道门的单测：渲染页/源扫描/CLI 退出码的正负控）；
   - `node site/scripts/check-citations.mjs`（已有，保持不变）；
   - `node site/scripts/check-en-cjk.mjs --source`（新增）。
 - **自测**：`site/scripts/check-en-cjk.test.mjs` 覆盖「干净树通过且计数正确 / 正文一个汉字
   失败并点名 / code block 内汉字失败 / `zh/`+`reports/`+`404` 不算英文页 / 缺 dist 失败并给
-  命令 / 源扫描跳过 `zh/`+`public/` / 源扫描命中报 `page:line` / front matter 中文 title 失败 /
-  注释内中文通过 / CLI 退出码 1→0」，10 用例。
+  命令 / 源扫描跳过 `zh/`+`public/` / 源扫描命中报 `docs/<page>.md:<line>` / front matter 中文
+  title 失败 / 注释内中文通过 / front matter YAML 注释通过 / 围栏代码块内 HTML 注释失败 /
+  CLI 退出码 1→0」，12 用例。
 - **贡献者文档**：`site/CONTRIBUTING.md` 增加「English-page purity」一节（两个输入、PR CI
   已接线、引用中文小节标题这个常见漏法怎么改）；`site/package.json` 增加
   `purity` / `purity:source` 脚本，`test` 扩为 `node --test scripts/`。
