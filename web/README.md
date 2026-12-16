@@ -8,20 +8,21 @@
 
 | 项 | 值 |
 |---|---|
-| CLI | **nsh 0.9.0 (24aaed6)**，2026-12-09 由 0.8.1 (98b97b1) `nsh update` 升级 |
-| 安装 | CI 用官方 action `native-shell/setup-nsh@v1`（`with: version: v0.9.0`，SHA-256 校验 + 缓存，自动上 PATH）；本机新机安装见 <https://nsh.dev/docs/installation/>，之后升级走 `nsh upgrade` |
+| CLI | **nsh 0.10.0 (138a434)**，2026-12-16 由 0.9.0 (24aaed6) `nsh upgrade` 升级 |
+| 安装 | CI 用官方 action `native-shell/setup-nsh@v1`（`with: version: v0.10.0`，SHA-256 校验 + 缓存，自动上 PATH）；本机新机安装见 <https://nsh.dev/docs/installation/>，之后升级走 `nsh upgrade` |
 | 组件 | `web`、`tui`（由 `nsh package/run/test` 自动安装）；Rust 1.100.1 + `wasm32-unknown-unknown` + `llvm-tools` + `wasm-bindgen-cli 0.2.129`（web 打包的 nshm 前置） |
 | 关键特性 | `List alignment="bottom"`、`--target tui` 开发宿主、`TextView` markdown/streaming、`Picker`、`host` 通道、`nsh test --target tui`、`nshm`（`nsh add` + `nsh.lock`）、`app.fake` |
 | 本地参考检出 | `~/Development/GitHub/longbridge/nsh` |
+| 0.10.0 升级适配 | `nsh update` 把 `nsh-extra` 升到 0.10.0（checksum 见 `nsh.lock`）。breaking change 中影响本仓的只有 `nsh package --target macos` 现在只在 `--sign` 时签名（配置 `updater` 时才写更新包；本仓未配置），`scripts/package-native.sh` 加 `--sign -` 保留 ad-hoc 签名；`Combobox`/`Slider` 的 ref 变成组件 ref（本仓未用它们的 `focus()`）；主题的 `radius-*`/`text-*` 步骤令牌改为驱动 Tailwind（本仓 `theme.json` 未定义这些步骤令牌）。`nsh-testing` 的 wasm32 cfg 缺陷随 0.10.0 修复，删除临时 patch。`nsh check`、board TUI 44/44、board web 11/11 通过。 |
 | 0.9.0 升级适配 | `nsh update` 把 `nsh-extra` 升到 0.9.0（checksum 见 `nsh.lock`）。breaking change 主要是 Rust API 重命名（本仓无 Rust 代码）、`nsh.json` 的 `window.defaultVisible` 移除（本仓未用）、检查更严与 RichEditor `listMarker` 拆成 `bulletMarker`/`orderedMarker`（composer 已改）。`nsh update` 现在更新 nshm，升级 NSH 本体改用 `nsh upgrade`；新增 `nsh package --target tui` 与 `MarkdownStream`。 |
 | 0.8.1 升级适配 | `nsh update` 直接从 0.8.0 升到 patch release（无公开 API/breaking change），`nsh-extra` 同步 0.8.1（checksum 见 `nsh.lock`）。本版包含 `TextView` 表格流式不变量的修复（#3952），与 `keel-chat-markdown-streaming` 的流式 Markdown 直接相关。 |
 | 0.8.0 升级适配 | `nsh-extra` 升至 `^0.8`（0.8.0，checksum 见 `nsh.lock`）；`nsh check`、TUI 测试与 `package --target macos --arch arm64` 全部在 Rust 1.100.1 下通过。macOS 原生包由 `scripts/package-native.sh` 固定该工具链（经 rustup 的 `cargo`/`rustc`，避开自定义 cargo fork）。 |
 | 0.7.0/0.7.1 升级适配 | ① `Speech` 从 `nsh` 移到 **`nsh-extra`**：`nsh add nsh-extra --features speech`，`import { Speech } from "nsh-extra"`；测试从 `app.speechRequests()/hear()/endSpeech()` 改为 `await app.fake("nsh-extra/speech", "requests"\|"hear"\|"end", ...)`；② `nsh.lock` 记录 nshm 版本与 checksum；③ web 打包现在会编译 Rust/wasm，需要 rustup 的 wasm target、`llvm-tools` 的 `llvm-ar` 与匹配版本的 `wasm-bindgen-cli` |
 
-**为什么锁 v0.9.0**：0.9 是带 breaking change 的 minor（Rust API 重命名、移除 `nsh.json`
-`window.defaultVisible`、检查更严、RichEditor `listMarker` 拆分）；本仓没有 Rust 代码，TSX 侧只改
-RichEditor 的 `bulletMarker`/`orderedMarker`，`nsh-extra` 0.9.0 的 Speech API 保持兼容。升级后
-`nsh check` 0 错、TUI 测试与 `nsh package --target web` 通过。
+**为什么锁 v0.10.0**：0.10 是带 breaking change 的 minor（`nsh package --target macos` 的签名行为、
+`Combobox`/`Slider` 组件 ref、主题步骤令牌、事件/焦点顺序等）；本仓没有 Rust crate，TSX 侧按上面
+0.10.0 行适配。升级后 `nsh check` 0 错，board TUI 44/44 与 board web 11/11 通过，
+`nsh package --target web` 作为发布路径继续使用。
 **web target 测试需要 wasm 工具链**：`nsh test --target web` 会构建 wasm 测试宿主，
 需要 `rustup target add wasm32-unknown-unknown`、`rustup component add llvm-tools` 和
 `cargo install wasm-bindgen-cli --version 0.2.129 --locked`，并让 `~/.cargo/bin` 与
@@ -304,19 +305,11 @@ node scripts/ui-alignment.mjs --web web
 7. **自定义组件的 `testID` 透传**：经 `Press` 包装后 `id:` 选择器找不到（`Input` 直接使用正常），
    本仓测试改用 `label:`；若为官方 bug 建议修复，否则请在文档说明限制。
 
-### 临时 workaround：nsh-testing 0.9.0 / wasm32
+### nsh-testing 0.9.0 / wasm32（fixed in nsh 0.10.0）
 
-nsh 0.9.0 CLI 固定 `nsh-testing =0.9.0`，其 `dev` web runtime 会把该 crate 编到
-wasm32；但 0.9.0 的 `Screen::chain` 带 `#[cfg(not(target_arch = "wasm32"))]`
-（`src/screen.rs:3128`），而 `hit_pointer_for` 无条件调用它（`src/screen.rs:2789`），
-冷 cargo 缓存的 CI 因此报 E0599。上游 longbridge/nsh#5348 已记录，
-longbridge/nsh#5115 合并修复，随下一个 nsh release（`nsh-testing 0.10.0`）发布。
-CLI 升级前，CI shard a 在 web gate 前运行 `node scripts/patch-nsh-testing-wasm.mjs`
-（`scripts/board-phase2-gates.sh` 的 `board-mobile-web` gate 同样先运行它）：脚本先
-`cargo fetch` 预热 `~/.cargo/registry`，再对
-`registry/src/*/nsh-testing-0.9.0/src/screen.rs` 做精确单行移除，校验原始/补丁后
-sha256，预期源码缺失或不匹配即失败关闭。**移除条件**：`nsh` 升级到含 #5115 且固定
-`nsh-testing >= 0.10.0` 的已发布 CLI 版本后，删除脚本及 CI/local 调用。
+0.9.0 的 `nsh-testing` 在 wasm32 上缺少 `Screen::chain`（上游 longbridge/nsh#5348），
+冷 cargo 缓存会让 web 测试宿主构建报 E0599。nsh 0.10.0 固定 `nsh-testing 0.10.0` 并包含
+上游 #5115 的修复，CI 的 web gate 不再需要临时 patch 脚本。
 
 ## 后端契约缺口（本地客户端已按宽容形状处理）
 
@@ -347,7 +340,7 @@ Windows 原生客户端由纯 Go 的 `scripts/native-client-package` 打包（is
 go run ./scripts/native-client-package package [out-dir] [zip-path]
 ```
 
-它依次解析 host、安装固定 toolchain、断言 nsh 0.9.x、加 MSVC target 与 `llvm-tools`、
+它依次解析 host、安装固定 toolchain、断言 nsh 0.10.x、加 MSVC target 与 `llvm-tools`、
 缺则安装 cargo-xwin、以固定 toolchain 环境执行 `nsh package --target windows`，然后归档并校验。
 整条链一个 argv 一个工具，不依赖 `bash`/`sh`、`zip`/`unzip`/`grep` 或 Git for Windows：
 Windows pool 上 `bash` 解析到 WSL stub（甚至没有 bash）也能出包。

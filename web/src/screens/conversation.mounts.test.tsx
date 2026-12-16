@@ -9,7 +9,7 @@
 // the app's own code decided (ops, commits, mount items, layout and text
 // measurements), the same on every machine and run. The TUI suite carries the
 // same 1,000-message scenario with a window count and a CI wall-clock budget;
-// `workCounts()` is headless-only in nsh 0.9.0, so this file's count assertions
+// `workCounts()` is headless-only in nsh 0.10.0, so this file's count assertions
 // self-skip under `--target tui` (the same honest-skip pattern as the web-only
 // cases) and the step still proves the transcript is interactive.
 import { expect, open, test } from "nsh/test";

@@ -91,6 +91,7 @@ export const SIZE_KIND = {
   translate: "dimension",
   translateX: "dimension",
   translateY: "dimension",
+  verticalAlign: "dimension",
   width: "dimension",
   zIndex: "structural",
 };

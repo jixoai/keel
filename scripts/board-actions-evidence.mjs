@@ -3,8 +3,9 @@
 //
 // The script is the only producer of the screenshots and the HTML report:
 //   1. builds the current web bundle (`after`) and the origin/main bundle
-//      (`before`) with `nsh package --target web` (nsh 0.9.0's web *test* target
-//      is blocked upstream; packaging works and is what releases use);
+//      (`before`) with `nsh package --target web` (the release artifact path;
+//      nsh 0.10.0 fixed the 0.9.0 web *test* target, but this script still
+//      exercises what releases ship);
 //   2. builds the current keel binary and serves both bundles through the real
 //      `keel serve --project --web-dir` on port 13681 against one isolated
 //      SQLite project, so every shot is the product over real HTTP;

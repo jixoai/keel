@@ -14,9 +14,9 @@
 // assertions in each case); only the web run above proves the clipping.
 // CI COVERAGE: the `web-tests` job's shard a runs the web-target command above
 // as its own step alongside the TUI suite; board.tui.test.tsx remains the
-// TUI layout smoke and the same-share geometry gate. `scripts/patch-nsh-testing-wasm.mjs`
-// applies the guarded one-line nsh-testing 0.9.0 wasm32 workaround (upstream
-// longbridge/nsh#5348, fixed by #5115) before both the CI and local gate.
+// TUI layout smoke and the same-share geometry gate. nsh 0.10.0 ships the
+// nsh-testing wasm32 fix (upstream longbridge/nsh#5348, fixed by #5115), so
+// both the CI and local gate run without the removed 0.9.0 patch.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 

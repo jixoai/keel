@@ -4,11 +4,11 @@
 // interactive; these cases pin that order, the first-frame source, and one mint
 // per file id across sibling icons.
 //
-// The web test target is blocked by the documented `nsh-testing` 0.9.0 wasm
-// defect (`web/README.md`), so this runs on the TUI host. That host reports
-// platform.idiom "terminal" and draws no image bytes, so the harness flips the
-// product's test seam to mount the desktop <Image> path. The browser paint of
-// the image itself stays uncovered here.
+// nsh 0.10.0 fixed the `nsh-testing` wasm defect that blocked the web test
+// target in 0.9.0 (`web/README.md`), but this case stays on the TUI host: that
+// host reports platform.idiom "terminal" and draws no image bytes, so the
+// harness flips the product's test seam to mount the desktop <Image> path. The
+// browser paint of the image itself stays uncovered here.
 import { expect, open, test } from "nsh/test";
 
 const openList = (defer: boolean) =>

@@ -47,8 +47,9 @@ test("uploadIconRecipe: preview and save project the same theme-neutral bytes", 
   await uploadIconRecipe(recipe, {
     render: async (next) => {
       // The real renderer is `renderIdentityIcon`; this harness records the
-      // same recipe→palette projection the preview uses, because the web PNG
-      // target is blocked by the documented nsh 0.9.0 test defect.
+      // same recipe→palette projection the preview uses. The web PNG target
+      // unblocked in nsh 0.10.0, but this suite still asserts the shared
+      // projection without an encoder.
       savedBytes = iconSvg(next, identityIconPalette(next));
       return new Blob([savedBytes], { type: "image/png" });
     },

@@ -62,11 +62,11 @@ layout smoke.
 #### Scenario: Browser gate runs in CI
 
 - **WHEN** a pull request reaches the web-tests job
-- **THEN** shard a applies the guarded `nsh-testing 0.9.0` wasm32 workaround
-  (upstream longbridge/nsh#5348, fixed by #5115; remove when the nsh CLI pins
-  `nsh-testing >= 0.10.0`) and runs `nsh test --target web
+- **THEN** shard a runs `nsh test --target web
   src/screens/board/board.web.test.tsx` after the TUI suite, and its failure
   fails the job
+- **AND** the temporary `nsh-testing 0.9.0` wasm32 workaround is gone: fixed
+  in nsh 0.10.0 (upstream longbridge/nsh#5348/#5115)
 
 ### Requirement: Phone board state tabs meet the touch floor
 

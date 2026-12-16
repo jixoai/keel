@@ -12,11 +12,11 @@
 //	go run ./scripts/native-client-package verify <zip-path> [expected-version]
 //
 // `package` is the whole release path: resolve the host, install the pinned
-// toolchain, assert nsh 0.9.x, add the MSVC target and llvm-tools, install
+// toolchain, assert nsh 0.10.x, add the MSVC target and llvm-tools, install
 // cargo-xwin when missing, run `nsh package --target windows` with the pinned
 // toolchain environment, check the app directory, then archive and verify it.
 // `probe` prints host=<triple> and toolchain=<name> as soon as they are
-// resolved, then fails unless nsh is 0.9.x and the toolchain is installed.
+// resolved, then fails unless nsh is 0.10.x and the toolchain is installed.
 // `archive` writes the app directory's contents flat, so extraction yields
 // client/Keel.exe and client/nsh/... with no wrapping folder. `verify` fails
 // unless the archive has a top-level Keel.exe that is a PE32+ x86-64 image,
@@ -125,14 +125,14 @@ func probe(out io.Writer) error {
 func toolchainForHost(host string) string { return pinnedRust + "-" + host }
 
 // assertProbe is the version gate the packaging driver runs before it builds:
-// nsh must be 0.9.x and the pinned toolchain must be installed.
+// nsh must be 0.10.x and the pinned toolchain must be installed.
 func assertProbe(run runFunc, toolchain string, out io.Writer) error {
 	nshVersion, err := nshVersionWith(run)
 	if err != nil {
 		return err
 	}
-	if !strings.HasPrefix(nshVersion, "0.9.") {
-		return fmt.Errorf("nsh 0.9.x is required (found %s)", nshVersion)
+	if !strings.HasPrefix(nshVersion, "0.10.") {
+		return fmt.Errorf("nsh 0.10.x is required (found %s)", nshVersion)
 	}
 	installed, err := toolchainInstalled(run, toolchain)
 	if err != nil {
@@ -181,7 +181,7 @@ func nshVersion() (string, error) { return nshVersionWith(execRun) }
 func nshVersionWith(run runFunc) (string, error) {
 	out, err := run("nsh", []string{"--version"}, "", nil)
 	if err != nil {
-		return "", fmt.Errorf("nsh 0.9.x is required: %w", err)
+		return "", fmt.Errorf("nsh 0.10.x is required: %w", err)
 	}
 	return parseNshVersion(out)
 }

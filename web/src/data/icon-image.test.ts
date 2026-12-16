@@ -2,10 +2,10 @@
 // a PNG identity image. The SVG helpers are fixture/offline art only; a host
 // without an offscreen canvas refuses the save rather than writing SVG.
 //
-// Issue #327: the identity palette is theme-neutral. The web `nsh test` target
-// is blocked by the documented nsh 0.9.0 defect, so this suite runs on the TUI
-// target and asserts the shared render projection (SVG bytes) while switching
-// the appearance context. The PNG branch uses the same palette and drawing
+// Issue #327: the identity palette is theme-neutral. nsh 0.10.0 fixed the
+// 0.9.0 web `nsh test` defect, but this suite stays on the TUI target and
+// asserts the shared render projection (SVG bytes) while switching the
+// appearance context. The PNG branch uses the same palette and drawing
 // helpers; only the encoder differs.
 import { setColorScheme, token } from "nsh";
 import { expect, test } from "nsh/test";

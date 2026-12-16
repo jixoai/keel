@@ -37,7 +37,7 @@ State: source changes are local to `task/keel-ui-overhaul`. The worktree preview
 - [ ] Run the critical journey against an authorized real service/tenant; verify actual session creation (including explicit Bot choice when multiple Bots are available), SSE updates, send/approval/failure behavior and permissions. Fixture transport cannot establish these claims.
 - [ ] Verify packaged native app icons, derived favicon/ICNS/ICO and tray artwork on supported host/device builds. `nsh package --target web` verifies only the web bundle; it does not prove native packaging or device rendering.
 - [ ] Complete real native/touch hardware checks and the CI/release acceptance path. TUI tests and browser emulation are not native-device evidence.
-- [ ] Revisit the known NSH 0.9.0 web-test runner failure (`nsh-testing` wasm `Screen::chain` cfg error) when upstream/toolchain support is available; do not attribute that known host compile issue to this UI change or claim the Web test shard passed.
+- [x] Revisit the known NSH 0.9.0 web-test runner failure (`nsh-testing` wasm `Screen::chain` cfg error): nsh 0.10.0 ships the upstream fix (#5348/#5115), the temporary patch is removed, and `nsh test --target web src/screens/board/board.web.test.tsx` passed 11/11 on 0.10.0; this UI change claims only the gates it ran.
 
 ## Local evidence boundary
 
