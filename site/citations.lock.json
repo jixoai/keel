@@ -107,19 +107,19 @@
       "154": "e3875e9bbdc4dddd96257a65cbf364718483cec661439fb460b352d0c4ecf717"
     },
     "docs/BLOB-LIFECYCLE.md": {
-      "33": "030bf9314098182d27063e659b31934ffe39ea204d3687559bb18063a25e9599",
-      "69": "06a71165c69227d977302612fc6bdf0884065a5b3233e4905adca41e8383d79f",
-      "73": "835a3c4c7bee7de39e62b7e6a9cf71de47af64bbef47d57c516ab3b7478f724f",
-      "86": "9901facc310d52983428dea47399fafcc88cc970f7600c44de9e5d0a5fcce022",
-      "92": "f9f4e8d66c396c92b1048dd2b2ab31e7877ae5fc47870b20ccd5d8752ee90ebf",
-      "94": "a318adea75096d149aaff16fe74e5bf7e2bf5c70efdb2620d7a1682e36c38197",
-      "109": "3d73e667bf976eb5bf8522678333d410e4e69fed02858408d553b17ae0b81f0f",
-      "111": "684ec9d535c373025b2653013fccfe46dc9a139f7e9632804abcd06a43bfbaaf",
-      "125": "6e46c6dee17912fba9abc7ea0fc2f6b745d7246b235a49f4f04c20c4b1ef6f86",
-      "126": "48bba99add4cbb224d1469497991efc4a2fc264da2a9b5c6fb4812660ff0ad25",
-      "130": "34725136543eb3b026d8a9a5d2c936038c6dd1a41bab83b93014b0230dae7908",
-      "141": "98de76b6ecd2394554e6d3cd59646cbe538eb253f18c15d0214b6c3dc45556ba",
-      "161": "dd7c38813f7ad3f26923761f17ecb80081705208e8940dfce5df14c1103b942a"
+      "34": "030bf9314098182d27063e659b31934ffe39ea204d3687559bb18063a25e9599",
+      "93": "06a71165c69227d977302612fc6bdf0884065a5b3233e4905adca41e8383d79f",
+      "97": "835a3c4c7bee7de39e62b7e6a9cf71de47af64bbef47d57c516ab3b7478f724f",
+      "113": "9901facc310d52983428dea47399fafcc88cc970f7600c44de9e5d0a5fcce022",
+      "119": "f9f4e8d66c396c92b1048dd2b2ab31e7877ae5fc47870b20ccd5d8752ee90ebf",
+      "121": "a318adea75096d149aaff16fe74e5bf7e2bf5c70efdb2620d7a1682e36c38197",
+      "136": "3d73e667bf976eb5bf8522678333d410e4e69fed02858408d553b17ae0b81f0f",
+      "138": "684ec9d535c373025b2653013fccfe46dc9a139f7e9632804abcd06a43bfbaaf",
+      "152": "6e46c6dee17912fba9abc7ea0fc2f6b745d7246b235a49f4f04c20c4b1ef6f86",
+      "153": "48bba99add4cbb224d1469497991efc4a2fc264da2a9b5c6fb4812660ff0ad25",
+      "157": "34725136543eb3b026d8a9a5d2c936038c6dd1a41bab83b93014b0230dae7908",
+      "168": "98de76b6ecd2394554e6d3cd59646cbe538eb253f18c15d0214b6c3dc45556ba",
+      "188": "dd7c38813f7ad3f26923761f17ecb80081705208e8940dfce5df14c1103b942a"
     },
     "docs/DSH-REFERENCE.md": {
       "41": "0cbca420662ac4f360b031a639547021ea0485f59ab9e9e4abcd3f7bb5782e30",
@@ -762,9 +762,9 @@
       "207": "c80811bfcef0eb6c4532f6a60ca7a15f7c8b9f994f1a0298e2fdc5e49bab6c4a"
     },
     "internal/store/blob_lifecycle.go": {
-      "93": "6f1971d18440d02336b67d8ef8be55d946050ee5d932eba0c833dba9e4a46609",
-      "239": "fee0b2004f81e27e4a30a7a97d29d1a89bb4230adb96950afaa64763e6f622e4",
-      "248": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2"
+      "106": "bdd9f1ad0d2a5e4c9ceda20063b7d50d0fedf1b4234f48d1c89a77b62c30b235",
+      "247": "0d714f18fc29d438c163f3fc02e0f950d5ff031008225d5d32d5b658a4e283a3",
+      "257": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2"
     },
     "internal/store/byte_usage.go": {
       "181": "5adc16a822431acedf835563ba1b6b998c6fbf4ed519ea9938b1c3b8e9c7784f"
@@ -776,9 +776,9 @@
       "46": "e60cb6f88ff61439bb555ad741037b40178667bdef69e1e3b1141e09ef8640e8",
       "54": "489b39211184ee73755407be214c6478ccdb7073d5ddac931120b508e9fa286f",
       "66": "403fe1260f1e660e4033a951eb2579edacbed060810ab64391be768584c4a0e5",
-      "172": "166b595b0cf1f4c8cdc371b17f1da508dc47f7230aec8cf3ec1f962ebee8ad07",
-      "316": "8959f4c6ab50bf8ef67b61d55e6f4a5d80580361080c0c60d480046295390e99",
-      "349": "57bdd7b32e17c3956d2e6d7d059ec7e4dcb2e90363e3405efe5d0471b9f3bfc6"
+      "173": "166b595b0cf1f4c8cdc371b17f1da508dc47f7230aec8cf3ec1f962ebee8ad07",
+      "317": "8959f4c6ab50bf8ef67b61d55e6f4a5d80580361080c0c60d480046295390e99",
+      "350": "57bdd7b32e17c3956d2e6d7d059ec7e4dcb2e90363e3405efe5d0471b9f3bfc6"
     },
     "internal/store/schema.sql": {
       "5": "05f43bd36755f888b3e4e11cad4e48ec4c01b7672b9a5ff94b7abefa8114ce10",
@@ -788,17 +788,17 @@
       "127": "9af831891a80d25a9cc61f2540936d36c2b6b190589f80dccfc36c4859ae6b14",
       "217": "93862a5b36fe35e45107c8efa51f6015862d984c57daefe988a4e095e4dc00c6",
       "323": "850a38f1f513902d34055af5ad3aae6aec44fe827fc128e4a53d8939809b736d",
-      "592": "41fc83eb3d3f18c5a83c4858f58ee4578b5bf140a0eddddda76a8679a596c108",
-      "613": "84d22d5b99ab6fd9611eb01edd61eff15a99eb6a5f1ab3a544efbe6ae313bede",
-      "713": "33d1fe31d09b5a930db1dcab7614d74f123c32bdbfa22203ba28f6604c281ee6",
-      "759": "6b31716ec9d1fbca24f7d160f2d7e83f6260d8ec675cf19aabde50f0645918c3",
-      "783": "fd0533c16528abe3e4ad923ea3b78ff3484aebe1016b0b8894ed14881e9f3e3d",
-      "835": "8e61a3deb635ba04ef07196e89625658a7fa4362c4f2105fcf13780310eebaf0",
-      "865": "42974ad8388da9489dcea86ea9289fc222c793443a62fb1f469f38714280486d",
-      "881": "96b3b1663edb7aedce962ea245a772b94b8f4ce5c1a45d8a268e40444f603448",
-      "904": "94c39da6a6a7b18e5f7ef168d72db02ecf98f076e735646fa8557776ef4701a7",
-      "945": "37ae0b05a6440f22fb29fd0aa55931c7228c7760f3c725de863e504e9c50b0a2",
-      "1835": "38e39490ee38f6e0e5ff880201cde01c2e4e4b99f4838a435a80948ff4b53a16"
+      "726": "ab272622760da3b0225a9c6bf67d1a03df4c4ba20d67af24b7a7e55850db0b3a",
+      "751": "4fffdc3a139d9c58927e76df6728f1b61244f841f044980a9e18d1aee35cf883",
+      "963": "2c559e09b5cf32ec5e43add5dd6fcfa5ada757733e4b3c431e19036ff76a27de",
+      "1009": "2c4499b9452a25d5c488d2d46cf2512bf029d467234e95a5af469377b01665ff",
+      "1033": "904ddbaf1f8dcfa611dd824c83d857ba7d992f50ee6cebac35ffad72cca74a64",
+      "1084": "6ca095824eeab014d38087a1ab5a8d84af48df3b5b5ea2413ffa0bc9fc2d5526",
+      "1160": "bb4015eb3b11f25824f1212c49209e2dc2051632f6a8a2701bfe21635dd56ea4",
+      "1176": "5747dbe289fd37417d459e4dd2aee6ab24f6cf085a9a9390bce5f3aa240322e2",
+      "1199": "2f1a8f18b8d78829f4d7d4620eadb5c43a87fd8787697910cc31eb69011394c8",
+      "1240": "0ac034a0b4e3b79733723884ab2ea1c5ace689715e4dd8f9c923ba44910a2528",
+      "1860": "38e39490ee38f6e0e5ff880201cde01c2e4e4b99f4838a435a80948ff4b53a16"
     },
     "internal/store/store.go": {
       "76": "95a4c15e8c1d263fc488ab4d2381002097927aea6a069c8bfb3a5fb074d8b89a"
@@ -1073,12 +1073,12 @@
       "cmd/keel/serve.go:1773",
       "cmd/keel/serve.go:1777",
       "cmd/keel/serve.go:3859",
-      "docs/BLOB-LIFECYCLE.md:33",
-      "docs/BLOB-LIFECYCLE.md:33",
-      "docs/BLOB-LIFECYCLE.md:69",
-      "docs/BLOB-LIFECYCLE.md:92",
-      "docs/BLOB-LIFECYCLE.md:109",
-      "docs/BLOB-LIFECYCLE.md:130",
+      "docs/BLOB-LIFECYCLE.md:34",
+      "docs/BLOB-LIFECYCLE.md:34",
+      "docs/BLOB-LIFECYCLE.md:93",
+      "docs/BLOB-LIFECYCLE.md:119",
+      "docs/BLOB-LIFECYCLE.md:136",
+      "docs/BLOB-LIFECYCLE.md:157",
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/thumb.go:51",
@@ -1109,14 +1109,14 @@
       "internal/pluginpkg/builtin/keel.file.yaml:1",
       "internal/quota/edge.go:295",
       "internal/quota/edge.go:334",
-      "internal/store/blob_lifecycle.go:93",
-      "internal/store/blob_lifecycle.go:239",
-      "internal/store/blob_lifecycle.go:248",
-      "internal/store/schema.sql:713",
-      "internal/store/schema.sql:713",
-      "internal/store/schema.sql:865",
-      "internal/store/schema.sql:865",
-      "internal/store/schema.sql:881"
+      "internal/store/blob_lifecycle.go:106",
+      "internal/store/blob_lifecycle.go:247",
+      "internal/store/blob_lifecycle.go:257",
+      "internal/store/schema.sql:963",
+      "internal/store/schema.sql:963",
+      "internal/store/schema.sql:1160",
+      "internal/store/schema.sql:1160",
+      "internal/store/schema.sql:1176"
     ],
     "docs/core/index.md": [
       "docs/ARCHITECTURE.md:6",
@@ -1154,8 +1154,8 @@
       "internal/placement/wiring/fromenv.go:33",
       "internal/placement/wiring/fromenv.go:36",
       "internal/quota/limits.go:227",
-      "internal/store/schema.sql:904",
-      "internal/store/schema.sql:945",
+      "internal/store/schema.sql:1199",
+      "internal/store/schema.sql:1240",
       "openspec/specs/harness-core/spec.md:24",
       "openspec/specs/harness-core/spec.md:26"
     ],
@@ -1198,14 +1198,14 @@
       "docs/BACKPRESSURE.md:102",
       "docs/BACKPRESSURE.md:108",
       "docs/BACKPRESSURE.md:154",
-      "docs/BLOB-LIFECYCLE.md:73",
-      "docs/BLOB-LIFECYCLE.md:86",
-      "docs/BLOB-LIFECYCLE.md:94",
-      "docs/BLOB-LIFECYCLE.md:111",
-      "docs/BLOB-LIFECYCLE.md:125",
-      "docs/BLOB-LIFECYCLE.md:126",
-      "docs/BLOB-LIFECYCLE.md:141",
-      "docs/BLOB-LIFECYCLE.md:161",
+      "docs/BLOB-LIFECYCLE.md:97",
+      "docs/BLOB-LIFECYCLE.md:113",
+      "docs/BLOB-LIFECYCLE.md:121",
+      "docs/BLOB-LIFECYCLE.md:138",
+      "docs/BLOB-LIFECYCLE.md:152",
+      "docs/BLOB-LIFECYCLE.md:153",
+      "docs/BLOB-LIFECYCLE.md:168",
+      "docs/BLOB-LIFECYCLE.md:188",
       "docs/LOADOUT.md:168",
       "docs/MATURITY.md:23",
       "docs/RUNBOOK.md:907",
@@ -1220,18 +1220,18 @@
       "internal/httpapi/ready.go:44",
       "internal/store/ready.go:222",
       "internal/store/rls.go:66",
-      "internal/store/rls.go:316",
-      "internal/store/rls.go:349",
+      "internal/store/rls.go:317",
+      "internal/store/rls.go:350",
       "internal/store/schema.sql:217",
-      "internal/store/schema.sql:592",
-      "internal/store/schema.sql:613",
-      "internal/store/schema.sql:759",
-      "internal/store/schema.sql:783",
-      "internal/store/schema.sql:835",
-      "internal/store/schema.sql:865",
-      "internal/store/schema.sql:881",
-      "internal/store/schema.sql:904",
-      "internal/store/schema.sql:945"
+      "internal/store/schema.sql:726",
+      "internal/store/schema.sql:751",
+      "internal/store/schema.sql:1009",
+      "internal/store/schema.sql:1033",
+      "internal/store/schema.sql:1084",
+      "internal/store/schema.sql:1160",
+      "internal/store/schema.sql:1176",
+      "internal/store/schema.sql:1199",
+      "internal/store/schema.sql:1240"
     ],
     "docs/core/tenancy.md": [
       "cmd/keel/serve.go:931",
@@ -1259,12 +1259,12 @@
       "internal/store/rls.go:46",
       "internal/store/rls.go:54",
       "internal/store/rls.go:66",
-      "internal/store/rls.go:172",
-      "internal/store/rls.go:316",
-      "internal/store/rls.go:349",
+      "internal/store/rls.go:173",
+      "internal/store/rls.go:317",
+      "internal/store/rls.go:350",
       "internal/store/schema.sql:5",
       "internal/store/schema.sql:16",
-      "internal/store/schema.sql:713"
+      "internal/store/schema.sql:963"
     ],
     "docs/glossary.md": [
       "cmd/keel/plugins_ui.go:17",
@@ -1397,7 +1397,7 @@
       "internal/browserport/wire.go:33",
       "internal/browserport/wire.go:473",
       "internal/browserport/wire.go:511",
-      "internal/store/schema.sql:1835"
+      "internal/store/schema.sql:1860"
     ],
     "docs/harness/creation-mode.md": [
       "cmd/keel/serve.go:3492",
@@ -1452,8 +1452,8 @@
       "cmd/keel/tui.go:25",
       "internal/harnessapi/ext.go:63",
       "internal/harnessapi/plugins.go:56",
-      "internal/store/schema.sql:592",
-      "internal/store/schema.sql:613",
+      "internal/store/schema.sql:726",
+      "internal/store/schema.sql:751",
       "web/README.md:295"
     ],
     "docs/harness/plugins/index.md": [
@@ -1538,8 +1538,8 @@
       "internal/harnessext/plugin_permissions.go:19",
       "internal/servicegraph/engine.go:270",
       "internal/servicegraph/lifecycle.go:21",
-      "internal/store/schema.sql:592",
-      "internal/store/schema.sql:613",
+      "internal/store/schema.sql:726",
+      "internal/store/schema.sql:751",
       "web/src/screens/plugins.tsx:1"
     ],
     "docs/harness/plugins/manifest.md": [
@@ -1566,7 +1566,7 @@
       "internal/harnessext/triggers.go:87",
       "internal/host/config.go:219",
       "internal/servicehost/models.go:575",
-      "internal/store/schema.sql:613"
+      "internal/store/schema.sql:751"
     ],
     "docs/harness/plugins/slots.md": [
       "docs/PLUGIN-CATALOG.md:3",
@@ -1897,12 +1897,12 @@
       "cmd/keel/serve.go:1773",
       "cmd/keel/serve.go:1777",
       "cmd/keel/serve.go:3859",
-      "docs/BLOB-LIFECYCLE.md:33",
-      "docs/BLOB-LIFECYCLE.md:33",
-      "docs/BLOB-LIFECYCLE.md:69",
-      "docs/BLOB-LIFECYCLE.md:92",
-      "docs/BLOB-LIFECYCLE.md:109",
-      "docs/BLOB-LIFECYCLE.md:130",
+      "docs/BLOB-LIFECYCLE.md:34",
+      "docs/BLOB-LIFECYCLE.md:34",
+      "docs/BLOB-LIFECYCLE.md:93",
+      "docs/BLOB-LIFECYCLE.md:119",
+      "docs/BLOB-LIFECYCLE.md:136",
+      "docs/BLOB-LIFECYCLE.md:157",
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/thumb.go:51",
@@ -1933,14 +1933,14 @@
       "internal/pluginpkg/builtin/keel.file.yaml:1",
       "internal/quota/edge.go:295",
       "internal/quota/edge.go:334",
-      "internal/store/blob_lifecycle.go:93",
-      "internal/store/blob_lifecycle.go:239",
-      "internal/store/blob_lifecycle.go:248",
-      "internal/store/schema.sql:713",
-      "internal/store/schema.sql:713",
-      "internal/store/schema.sql:865",
-      "internal/store/schema.sql:865",
-      "internal/store/schema.sql:881"
+      "internal/store/blob_lifecycle.go:106",
+      "internal/store/blob_lifecycle.go:247",
+      "internal/store/blob_lifecycle.go:257",
+      "internal/store/schema.sql:963",
+      "internal/store/schema.sql:963",
+      "internal/store/schema.sql:1160",
+      "internal/store/schema.sql:1160",
+      "internal/store/schema.sql:1176"
     ],
     "docs/zh/core/index.md": [
       "docs/ARCHITECTURE.md:6",
@@ -1978,8 +1978,8 @@
       "internal/placement/wiring/fromenv.go:33",
       "internal/placement/wiring/fromenv.go:36",
       "internal/quota/limits.go:227",
-      "internal/store/schema.sql:904",
-      "internal/store/schema.sql:945",
+      "internal/store/schema.sql:1199",
+      "internal/store/schema.sql:1240",
       "openspec/specs/harness-core/spec.md:24",
       "openspec/specs/harness-core/spec.md:26"
     ],
@@ -2024,14 +2024,14 @@
       "docs/BACKPRESSURE.md:102",
       "docs/BACKPRESSURE.md:108",
       "docs/BACKPRESSURE.md:154",
-      "docs/BLOB-LIFECYCLE.md:73",
-      "docs/BLOB-LIFECYCLE.md:86",
-      "docs/BLOB-LIFECYCLE.md:94",
-      "docs/BLOB-LIFECYCLE.md:111",
-      "docs/BLOB-LIFECYCLE.md:125",
-      "docs/BLOB-LIFECYCLE.md:126",
-      "docs/BLOB-LIFECYCLE.md:141",
-      "docs/BLOB-LIFECYCLE.md:161",
+      "docs/BLOB-LIFECYCLE.md:97",
+      "docs/BLOB-LIFECYCLE.md:113",
+      "docs/BLOB-LIFECYCLE.md:121",
+      "docs/BLOB-LIFECYCLE.md:138",
+      "docs/BLOB-LIFECYCLE.md:152",
+      "docs/BLOB-LIFECYCLE.md:153",
+      "docs/BLOB-LIFECYCLE.md:168",
+      "docs/BLOB-LIFECYCLE.md:188",
       "docs/LOADOUT.md:168",
       "docs/MATURITY.md:23",
       "docs/RUNBOOK.md:907",
@@ -2046,18 +2046,18 @@
       "internal/httpapi/ready.go:44",
       "internal/store/ready.go:222",
       "internal/store/rls.go:66",
-      "internal/store/rls.go:316",
-      "internal/store/rls.go:349",
+      "internal/store/rls.go:317",
+      "internal/store/rls.go:350",
       "internal/store/schema.sql:217",
-      "internal/store/schema.sql:592",
-      "internal/store/schema.sql:613",
-      "internal/store/schema.sql:759",
-      "internal/store/schema.sql:783",
-      "internal/store/schema.sql:835",
-      "internal/store/schema.sql:865",
-      "internal/store/schema.sql:881",
-      "internal/store/schema.sql:904",
-      "internal/store/schema.sql:945"
+      "internal/store/schema.sql:726",
+      "internal/store/schema.sql:751",
+      "internal/store/schema.sql:1009",
+      "internal/store/schema.sql:1033",
+      "internal/store/schema.sql:1084",
+      "internal/store/schema.sql:1160",
+      "internal/store/schema.sql:1176",
+      "internal/store/schema.sql:1199",
+      "internal/store/schema.sql:1240"
     ],
     "docs/zh/core/tenancy.md": [
       "cmd/keel/serve.go:931",
@@ -2085,12 +2085,12 @@
       "internal/store/rls.go:46",
       "internal/store/rls.go:54",
       "internal/store/rls.go:66",
-      "internal/store/rls.go:172",
-      "internal/store/rls.go:316",
-      "internal/store/rls.go:349",
+      "internal/store/rls.go:173",
+      "internal/store/rls.go:317",
+      "internal/store/rls.go:350",
       "internal/store/schema.sql:5",
       "internal/store/schema.sql:16",
-      "internal/store/schema.sql:713"
+      "internal/store/schema.sql:963"
     ],
     "docs/zh/glossary.md": [
       "cmd/keel/plugins_ui.go:17",
@@ -2222,7 +2222,7 @@
       "internal/browserport/wire.go:33",
       "internal/browserport/wire.go:473",
       "internal/browserport/wire.go:511",
-      "internal/store/schema.sql:1835"
+      "internal/store/schema.sql:1860"
     ],
     "docs/zh/harness/creation-mode.md": [
       "cmd/keel/serve.go:3492",
@@ -2277,8 +2277,8 @@
       "cmd/keel/tui.go:25",
       "internal/harnessapi/ext.go:63",
       "internal/harnessapi/plugins.go:56",
-      "internal/store/schema.sql:592",
-      "internal/store/schema.sql:613",
+      "internal/store/schema.sql:726",
+      "internal/store/schema.sql:751",
       "web/README.md:295"
     ],
     "docs/zh/harness/plugins/index.md": [
@@ -2366,8 +2366,8 @@
       "internal/harnessext/plugin_permissions.go:19",
       "internal/servicegraph/engine.go:270",
       "internal/servicegraph/lifecycle.go:21",
-      "internal/store/schema.sql:592",
-      "internal/store/schema.sql:613",
+      "internal/store/schema.sql:726",
+      "internal/store/schema.sql:751",
       "web/src/screens/plugins.tsx:1"
     ],
     "docs/zh/harness/plugins/manifest.md": [
@@ -2394,7 +2394,7 @@
       "internal/harnessext/triggers.go:87",
       "internal/host/config.go:219",
       "internal/servicehost/models.go:575",
-      "internal/store/schema.sql:613"
+      "internal/store/schema.sql:751"
     ],
     "docs/zh/harness/plugins/slots.md": [
       "docs/PLUGIN-CATALOG.md:3",

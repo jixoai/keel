@@ -812,7 +812,8 @@ func (b *sqliteBackend) createBot(ctx context.Context, record BotRecord) (BotRec
 		if err != nil {
 			return err
 		}
-		return syncIdentityBlob(ctx, true, tx, record.TenantID, uuid.Nil, botAvatarBlobID(record.Avatar))
+		return syncIdentityResourceBlob(ctx, true, tx, record.TenantID,
+			resourceTypeBot, record.ID, uuid.Nil, botAvatarBlobID(record.Avatar))
 	})
 	if err != nil {
 		return BotRecord{}, identityWriteError("create bot", err)
@@ -857,7 +858,8 @@ func (b *sqliteBackend) createBotWithOwner(ctx context.Context, record BotRecord
 		if err != nil {
 			return err
 		}
-		if err := syncIdentityBlob(ctx, true, tx, record.TenantID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
+		if err := syncIdentityResourceBlob(ctx, true, tx, record.TenantID,
+			resourceTypeBot, record.ID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx,
@@ -971,7 +973,8 @@ func (b *sqliteBackend) createBotWithAccountProfile(
 			return fmt.Errorf("create bot: %w", err)
 		}
 		out = created
-		if err := syncIdentityBlob(ctx, true, tx, bot.TenantID, uuid.Nil, botAvatarBlobID(bot.Avatar)); err != nil {
+		if err := syncIdentityResourceBlob(ctx, true, tx, bot.TenantID,
+			resourceTypeBot, bot.ID, uuid.Nil, botAvatarBlobID(bot.Avatar)); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx,
@@ -1095,7 +1098,8 @@ func (b *sqliteBackend) updateBot(ctx context.Context, record BotRecord, expecte
 		if err != nil {
 			return err
 		}
-		return syncIdentityBlob(ctx, true, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar))
+		return syncIdentityResourceBlob(ctx, true, tx, record.TenantID,
+			resourceTypeBot, record.ID, oldAvatar, botAvatarBlobID(record.Avatar))
 	})
 	if err == nil {
 		return updated, nil
@@ -1154,7 +1158,8 @@ func (b *sqliteBackend) updateBotWithOwner(ctx context.Context, record BotRecord
 		if err != nil {
 			return err
 		}
-		if err := syncIdentityBlob(ctx, true, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
+		if err := syncIdentityResourceBlob(ctx, true, tx, record.TenantID,
+			resourceTypeBot, record.ID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
 			return err
 		}
 		if newOwner != uuid.Nil && newOwner != oldOwner {
@@ -1290,7 +1295,7 @@ func (b *sqliteBackend) deleteBot(ctx context.Context, tenantID uuid.UUID, botID
 		if tag.RowsAffected() == 0 {
 			return identityWriteError("delete bot", ErrNotFound)
 		}
-		if err := syncIdentityBlob(ctx, true, tx, tenantID, oldAvatar, uuid.Nil); err != nil {
+		if err := syncIdentityResourceBlob(ctx, true, tx, tenantID, resourceTypeBot, botID, oldAvatar, uuid.Nil); err != nil {
 			return identityWriteError("delete bot", err)
 		}
 		return nil

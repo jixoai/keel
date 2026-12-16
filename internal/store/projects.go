@@ -383,7 +383,8 @@ func (s *Store) CreateProject(ctx context.Context, record ProjectRecord) (Projec
 		if err != nil {
 			return identityWriteError("create project", err)
 		}
-		if err := syncIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID, uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
+		if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, db, record.TenantID,
+			resourceTypeProject, record.ProjectID.String(), uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
 			return err
 		}
 		return nil
@@ -420,7 +421,8 @@ func (s *Store) CreateProjectBundle(ctx context.Context, record ProjectRecord, m
 			record.Name, record.Description, string(record.Logo)); err != nil {
 			return identityWriteError("create project", err)
 		}
-		if err := syncIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID, uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
+		if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, db, record.TenantID,
+			resourceTypeProject, record.ProjectID.String(), uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
 			return err
 		}
 		for botID := range unique {
@@ -575,7 +577,8 @@ func (s *Store) UpdateProject(ctx context.Context, record ProjectRecord) (Projec
 		if tag.RowsAffected() == 0 {
 			return ErrProjectNotFound
 		}
-		return syncIdentityBlob(ctx, s.sqlite != nil, db, record.TenantID,
+		return syncIdentityResourceBlob(ctx, s.sqlite != nil, db, record.TenantID,
+			resourceTypeProject, record.ProjectID.String(),
 			projectLogoBlobID(oldLogo), projectLogoBlobID(record.Logo))
 	})
 	if err != nil {
@@ -622,7 +625,8 @@ func (s *Store) DeleteProject(ctx context.Context, tenantID, projectID uuid.UUID
 		if tag.RowsAffected() == 0 {
 			return ErrProjectNotFound
 		}
-		return syncIdentityBlob(ctx, s.sqlite != nil, db, tenantID, projectLogoBlobID(oldLogo), uuid.Nil)
+		return syncIdentityResourceBlob(ctx, s.sqlite != nil, db, tenantID,
+			resourceTypeProject, projectID.String(), projectLogoBlobID(oldLogo), uuid.Nil)
 	})
 }
 

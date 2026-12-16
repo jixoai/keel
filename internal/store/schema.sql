@@ -420,6 +420,31 @@ BEGIN
 END
 $$;
 
+-- Identity-document blob references (issue #139). A Project logo or Bot image
+-- avatar is held by a row, not by an event, so the event-driven blob_refs table
+-- cannot name it. One row pins the blob to one identity resource; the sweeper
+-- excludes any blob still named here even when retention set expires_at, and
+-- the same transaction that replaces/clears the identity document rewrites or
+-- deletes the reference and expires the old blob when it has no other owner.
+-- The resource id is text so both Project and Bot handles share the table; the
+-- composite FK protects the reference -> blob direction and cascades as the
+-- backstop, exactly like blob_refs.
+CREATE TABLE IF NOT EXISTS resource_blobs (
+    tenant_id     uuid NOT NULL,
+    blob_id       uuid NOT NULL,
+    resource_type text NOT NULL,
+    resource_id   text NOT NULL,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, resource_type, resource_id),
+    CONSTRAINT resource_blobs_blob_fk FOREIGN KEY (tenant_id, blob_id)
+        REFERENCES blobs (tenant_id, blob_id) ON DELETE CASCADE,
+    CONSTRAINT resource_blobs_resource_type_check
+        CHECK (resource_type IN ('bot', 'project'))
+);
+
+CREATE INDEX IF NOT EXISTS resource_blobs_by_blob
+    ON resource_blobs (tenant_id, blob_id);
+
 -- Session listings and quota checks.
 CREATE INDEX IF NOT EXISTS sessions_by_tenant ON sessions (tenant_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS blobs_by_expiry ON blobs (expires_at) WHERE ref_count = 0;
@@ -2095,3 +2120,30 @@ CREATE INDEX IF NOT EXISTS events_task_seq
     ON events (tenant_id, session_id, seq)
     WHERE kind IN ('task.created','task.updated','task.attached',
                    'task.detached','task.closed','task.note');
+
+-- Backfill identity-document references for rows written before resource_blobs
+-- existed (issue #139). The join proves the referenced blob materializes in
+-- this tenant, so a legacy/store-level dangling reference never creates a
+-- dangling resource_blobs row; ON CONFLICT keeps the reference at the current
+-- document truth on every boot's idempotent schema pass.
+INSERT INTO resource_blobs (tenant_id, blob_id, resource_type, resource_id)
+SELECT p.tenant_id, b.blob_id, 'project', p.project_id::text
+  FROM projects p
+  JOIN blobs b
+    ON b.tenant_id = p.tenant_id
+   AND b.blob_id::text = lower(p.logo->>'fileId')
+ WHERE jsonb_typeof(p.logo) = 'object'
+   AND jsonb_typeof(p.logo->'fileId') = 'string'
+ON CONFLICT (tenant_id, resource_type, resource_id) DO NOTHING;
+
+INSERT INTO resource_blobs (tenant_id, blob_id, resource_type, resource_id)
+SELECT bt.tenant_id, b.blob_id, 'bot', bt.bot_id
+  FROM bots bt
+  JOIN blobs b
+    ON b.tenant_id = bt.tenant_id
+   AND b.blob_id::text = lower(bt.avatar->>'fileId')
+ WHERE bt.avatar IS NOT NULL
+   AND jsonb_typeof(bt.avatar) = 'object'
+   AND bt.avatar->>'kind' = 'image'
+   AND jsonb_typeof(bt.avatar->'fileId') = 'string'
+ON CONFLICT (tenant_id, resource_type, resource_id) DO NOTHING;

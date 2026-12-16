@@ -171,6 +171,12 @@ func pgSetProjectLogo(t *testing.T, ctx context.Context, tx storage.Tx, tenant, 
 		tenant, projectID, logo); err != nil {
 		t.Fatalf("set project logo: %v", err)
 	}
+	// Match the production write's explicit reference transition so this raw
+	// SQL simulation does not leave a stale resource_blobs row for the old logo.
+	if err := syncResourceBlobRef(ctx, false, tx, tenant, resourceTypeProject, projectID.String(),
+		uuid.Nil, projectLogoBlobID(json.RawMessage(logo))); err != nil {
+		t.Fatalf("sync project logo reference: %v", err)
+	}
 }
 
 // pgIdentitySyncSettled reports whether the sync returned inside the probe

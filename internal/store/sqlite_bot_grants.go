@@ -161,7 +161,8 @@ func (b *sqliteBackend) updateBotWithGrantReplacement(
 			sqliteBoolArg(record.Archived), now, sqliteBoolArg(expectedArchived),
 			record.ProfileID.String()))
 		if err == nil {
-			return syncIdentityBlob(ctx, true, tx, record.TenantID, oldAvatar, botAvatarBlobID(record.Avatar))
+			return syncIdentityResourceBlob(ctx, true, tx, record.TenantID,
+				resourceTypeBot, record.ID, oldAvatar, botAvatarBlobID(record.Avatar))
 		}
 		if !errors.Is(err, ErrNotFound) {
 			return identityWriteError("update bot", err)

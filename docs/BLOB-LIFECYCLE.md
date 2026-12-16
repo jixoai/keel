@@ -11,7 +11,8 @@
 | blob 元数据（tenant, blob_id, sha256, size, mime, storage_kind, complete, ref_count, expires_at） | PG `blobs`（`(tenant_id, blob_id)` 主键，`(tenant_id, sha256)` 唯一） |
 | 64KiB 分块（`storage_kind=1`） | PG `blob_chunks` |
 | 大对象（`storage_kind=2`） | 本地 CAS 文件 |
-| 引用事实 | PG `blob_refs`（`(tenant_id, blob_id, session_id, event_seq)` 主键） |
+| 引用事实（事件） | PG `blob_refs`（`(tenant_id, blob_id, session_id, event_seq)` 主键） |
+| 引用事实（身份资源） | PG/SQLite `resource_blobs`（`(tenant_id, resource_type, resource_id)` 主键，`resource_type IN ('bot','project')`，`blob_id` 外键） |
 | 缩略图状态 | `blobs.thumb_status` / `blobs.thumb_blob_id` |
 
 CAS 根目录由 `KEEL_CAS_DIR` 指定；未设置时 blob 仍可写 PG 分块，大对象退回 PG 分块。
@@ -66,6 +67,29 @@ WHERE tenant_id = $1 AND blob_id IN (SELECT blob_id FROM ins)
   导致整条 user.message/tool.result 被拒”。
 - 确定性排序（UUID 字符串序）保证并发事件对同一组 blob 的行锁顺序一致。
 
+### 2.1 身份文档资源引用（Project logo / Bot avatar）
+
+Project logo 与 Bot image avatar 的 `fileId` 由身份行持有，不是事件，因此事件驱动的
+`blob_refs`/`ref_count` 覆盖不到它们。选型为**显式资源引用表 + 既有 TTL 标记**：
+
+- `resource_blobs` 每个身份资源一行：`(tenant_id, resource_type, resource_id)` 唯一，值为
+  `blob_id`；`resource_type` 为 `bot` 或 `project`，`(tenant_id, blob_id)` 索引服务引用
+  检查/回收候选排除。表随身份文档写入（`POST /v1/bots`、`PATCH /v1/bots/{id}`、
+  `DELETE /v1/bots/{id}`、Project create/update/delete）在**同一事务**更新：附上时 upsert
+  该行并清除 `blobs.expires_at`；替换/清空/切非 image kind/删除时删除旧行并释放旧 blob。
+- `ReleaseExpired` 的候选选择（SQLite 重验与 PG `FOR UPDATE SKIP LOCKED` 选择）都加
+  `NOT EXISTS (SELECT 1 FROM resource_blobs r WHERE r.tenant_id = b.tenant_id AND r.blob_id = b.blob_id)`：
+  即使保留策略在 attach 之后把 `expires_at` 设为过去，活跃头像/logo 仍不会被回收；共享
+  blob 也因仍有任一 `resource_blobs` 行而存活。缩略图去重命中同一 blob 时，缩略图回收前
+  同样检查 `resource_blobs`，不会借父行回收用户头像。
+- 旧 blob 的可回收性仍由既有 TTL 路径表达：释放时若 `resource_blobs`（并兼容扫描身份
+  文档）已无引用，设置 `expires_at=now()`，下一次 `ReleaseExpired` 删除；仍有其他引用则
+  保留活跃。PostgreSQL 按 UUID 排序锁涉及的 blob 行，使替换、删除、并发 attach/detach
+  与 sweeper 串行化；替换事务若发现新 blob 已被并发 sweep 删除则回滚，不落悬空身份引用。
+- 既有数据升级：PG `schema.sql` 与 SQLite tenant schema v30 建表并按当前
+  `projects.logo`/`bots.avatar` 回填（只回填本租户真实存在的 blob，store 级悬空
+  `fileId` 不生成引用行）。事件引用与 `ref_count` 语义不变。
+
 ## 3. TTL 回收
 
 ### 3.1 候选
@@ -78,6 +102,9 @@ AND NOT EXISTS (SELECT 1 FROM blobs p
                 WHERE p.tenant_id = b.tenant_id
                   AND p.thumb_blob_id = b.blob_id
                   AND p.blob_id <> b.blob_id)
+AND NOT EXISTS (SELECT 1 FROM resource_blobs r
+                WHERE r.tenant_id = b.tenant_id
+                  AND r.blob_id = b.blob_id)
 ORDER BY expires_at LIMIT n FOR UPDATE SKIP LOCKED
 ```
 
@@ -176,7 +203,12 @@ chunks 与 metadata 在同一事务内，实际上不会出现“metadata 已提
   sweeper 锁行与 AddRef 交错：AddRef 返回 nil 且零引用）。
 - GC：`internal/blob/lifecycle_test.go`（metadata/chunks/CAS 全删、重复 sweep 幂等、
   ref_count>0 与 complete=false 保护、租户隔离 + 跨租户内容共享、缩略图随父删除、
-  共享缩略图/被引用用户 blob 保护、orphan 扫描只碰 blob CAS）。
+  共享缩略图/被引用用户 blob 保护、orphan 扫描只碰 blob CAS）、
+  `internal/store/resource_blob_lifecycle_sqlite_test.go` 与
+  `internal/store/resource_blob_lifecycle_pg_test.go`（`resource_blobs` 引用：激进过期
+  sweep 不删活跃 Bot avatar、替换/清除/删除后可回收、共享 blob 保护、PG 替换 vs sweep
+  与删除 vs 头像写的并发串行化）、`internal/harnessapi/icon_blob_lifecycle_sqlite_test.go`
+  与 `internal/harnessapi/bot_avatar_resource_blob_sqlite_test.go`（HTTP 写面生命周期）。
 - 缩略图：`internal/blob/thumb_test.go`（4000px → 320x240、原图字节不变、坏图 failed、
   非图片 none、dedupe 命中不改用户行 expiry、取消请求 ctx 仍排队）、
   `internal/httpapi/thumbnail_test.go`（200/202/404/409 与租户隔离）。

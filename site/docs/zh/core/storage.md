@@ -26,9 +26,9 @@ PostgreSQL mount 的 schema 每行带 `tenant_id` 与复合键。行级安全（
 每张租户表都 `ENABLE` + `FORCE ROW LEVEL SECURITY`，
 `tenant_isolation` 策略把 `tenant_id` 与 `current_setting('app.tenant_id', true)` 比较，应用以专用
 非属主角色（`keel_app`，`NOLOGIN NOSUPERUSER NOBYPASSRLS`）而不是表属主身份连接
-（`internal/store/rls.go:316`、`internal/store/rls.go:66`）。未设置该变量时取值为 NULL，因此一条忘了
+（`internal/store/rls.go:317`、`internal/store/rls.go:66`）。未设置该变量时取值为 NULL，因此一条忘了
 租户谓词的查询返回零行，而不是别的租户的数据；运维路径（provisioning、租户确定前的鉴权查询）显式用
-`app.bypass_rls = 'on'` 放行（`internal/store/rls.go:349`）。
+`app.bypass_rls = 'on'` 放行（`internal/store/rls.go:350`）。
 
 PostgreSQL mount 上的 `disable_rls = true`（项目/全局部署配置）是托管集群禁止
 `CREATE ROLE` 时的显式逃生门，永远不会被自动关闭。围绕这份 schema 的隔离与配额层见
@@ -61,11 +61,11 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
 | `usage_ledger` | 每次 provider 请求一行，以 runner 生成的 `request_id` 为键 | 刻意**没有价格列**；usage 恢复后把 `unaccounted` 行原地升级 |
 | `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth 状态机与加密凭据 | AES-256-GCM，AAD = tenant+server |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | 租户模型文档 + 密钥存储 | 密钥加密存储；配置里只出现引用 |
-| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/schema.sql:904`、`internal/store/schema.sql:945`） |
-| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/schema.sql:865`、`internal/store/schema.sql:881`） |
-| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/schema.sql:759`、`internal/store/schema.sql:783`） |
-| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实，租户角色在它上面没有任何授权（`internal/store/schema.sql:592`、`internal/store/schema.sql:613`） |
-| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/schema.sql:835`） |
+| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/schema.sql:1199`、`internal/store/schema.sql:1240`） |
+| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/schema.sql:1160`、`internal/store/schema.sql:1176`） |
+| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/schema.sql:1009`、`internal/store/schema.sql:1033`） |
+| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实，租户角色在它上面没有任何授权（`internal/store/schema.sql:726`、`internal/store/schema.sql:751`） |
+| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/schema.sql:1084`） |
 
 两处存储侧行为对运行时很重要：
 
@@ -109,22 +109,22 @@ base64 编码（4 个 base64 字符 ≡ 3 个源字节，这正是任意 wire of
 
 ### 生命周期：TTL 回收、orphan 扫描、缩略图
 
-回收是「先库后文件」的流水线（`docs/BLOB-LIFECYCLE.md:73`）：
+回收是「先库后文件」的流水线（`docs/BLOB-LIFECYCLE.md:97`）：
 
 - **候选**是 `ref_count = 0`、`complete = true`、`expires_at` 已过期、且没有父 blob 通过
   `thumb_blob_id` 指向它的行；查询用 `FOR UPDATE SKIP LOCKED`，多个 worker 可同时 sweep
-  （`docs/BLOB-LIFECYCLE.md:86`）。
+  （`docs/BLOB-LIFECYCLE.md:113`）。
 - **删除顺序是严格的**：同一事务内 `blob_refs` → `blobs` → `blob_chunks`，提交后再到事务外做跨租户
   的 `CASBlobExists` 复核并 unlink CAS 文件——同一个 sha256 可能被别的租户共享
-  （`docs/BLOB-LIFECYCLE.md:94`）。重复 sweep 幂等（`internal/blob/gc.go:86`）。
+  （`docs/BLOB-LIFECYCLE.md:121`）。重复 sweep 幂等（`internal/blob/gc.go:86`）。
 - **孤儿靠重试而不是猜**：`SweepOrphanCAS(grace)` 只走两级十六进制目录、跳过新鲜文件，且只有
   `blobs`（`storage_kind = 2`）中没有任何行引用该 sha256 时才删除；`layerfs/` 子树在结构上不在
-  扫描范围（`docs/BLOB-LIFECYCLE.md:111`、`internal/blob/gc.go:142`）。默认：TTL sweep 每 `1m`，
-  orphan 扫描每 `30m`、grace 固定 1h（`docs/BLOB-LIFECYCLE.md:125`、`docs/BLOB-LIFECYCLE.md:126`）。
+  扫描范围（`docs/BLOB-LIFECYCLE.md:138`、`internal/blob/gc.go:142`）。默认：TTL sweep 每 `1m`，
+  orphan 扫描每 `30m`、grace 固定 1h（`docs/BLOB-LIFECYCLE.md:152`、`docs/BLOB-LIFECYCLE.md:153`）。
 - **缩略图是独立 blob**：重新编码的 `image/png` 行（`complete`、`ref_count = 0`，最长边 320px），
-  `thumb_status` 走 `pending` → `ready`/`failed`；父行永不被改写（`docs/BLOB-LIFECYCLE.md:141`）。
+  `thumb_status` 走 `pending` → `ready`/`failed`；父行永不被改写（`docs/BLOB-LIFECYCLE.md:168`）。
   `GET /v1/files/{id}/thumbnail` 返回 `200`、`202`（pending）、`404`（none）或 `409`（failed）
-  （`docs/BLOB-LIFECYCLE.md:161`）。
+  （`docs/BLOB-LIFECYCLE.md:188`）。
 
 文件树同样是投影：`file_manifest` 记录 path → hash，`session_snapshot` 按事件 seq 记录 layerfs 的 tree
 hash，`MaterializeSnapshot` 从该 tree 重建目录（`internal/fileplugin/service.go:873`）。写入先提交

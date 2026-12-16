@@ -560,6 +560,10 @@ func (b *sqliteBackend) releaseExpired(ctx context.Context, limit int) ([]Expire
 			       WHERE p.tenant_id = b.tenant_id
 			         AND p.thumb_blob_id = b.blob_id
 			         AND p.blob_id <> b.blob_id)
+			   AND NOT EXISTS (
+			       SELECT 1 FROM resource_blobs r
+			       WHERE r.tenant_id = b.tenant_id
+			         AND r.blob_id = b.blob_id)
 			 ORDER BY b.expires_at, b.blob_id
 			 LIMIT ?3`, tenantID.String(), now, limit)
 		if err != nil {
@@ -641,11 +645,15 @@ func (b *sqliteBackend) reapExpiredTenant(ctx context.Context, tenantID uuid.UUI
 				   AND b.complete = 1
 				   AND b.expires_at IS NOT NULL
 				   AND b.expires_at < ?3
-				   AND NOT EXISTS (
-				       SELECT 1 FROM blobs p
-				       WHERE p.tenant_id = b.tenant_id
-				         AND p.thumb_blob_id = b.blob_id
-				         AND p.blob_id <> b.blob_id)`,
+			   AND NOT EXISTS (
+			       SELECT 1 FROM blobs p
+			       WHERE p.tenant_id = b.tenant_id
+			         AND p.thumb_blob_id = b.blob_id
+			         AND p.blob_id <> b.blob_id)
+			   AND NOT EXISTS (
+			       SELECT 1 FROM resource_blobs r
+			       WHERE r.tenant_id = b.tenant_id
+			         AND r.blob_id = b.blob_id)`,
 				tenantID.String(), blobID.String(), now).
 				Scan(&rawTenant, &rawBlob, &v.SHA256, &v.Storage, &thumbBlobID)
 			if errors.Is(err, ErrNotFound) {
@@ -691,16 +699,21 @@ func (b *sqliteBackend) reapExpiredTenant(ctx context.Context, tenantID uuid.UUI
 				continue
 			}
 			var (
-				tenant   string
-				thumbRow string
-				sum      []byte
-				kind     int64
-				refCount int64
+				tenant        string
+				thumbRow      string
+				sum           []byte
+				kind          int64
+				refCount      int64
+				resourceBound int64
 			)
 			err := tx.QueryRow(ctx,
-				`SELECT tenant_id, blob_id, sha256, storage_kind, ref_count
-				 FROM blobs WHERE tenant_id = ?1 AND blob_id = ?2`,
-				v.TenantID.String(), v.ThumbBlobID.String()).Scan(&tenant, &thumbRow, &sum, &kind, &refCount)
+				`SELECT b.tenant_id, b.blob_id, b.sha256, b.storage_kind, b.ref_count,
+				        EXISTS (
+				            SELECT 1 FROM resource_blobs r
+				             WHERE r.tenant_id = b.tenant_id AND r.blob_id = b.blob_id)
+				 FROM blobs b WHERE b.tenant_id = ?1 AND b.blob_id = ?2`,
+				v.TenantID.String(), v.ThumbBlobID.String()).
+				Scan(&tenant, &thumbRow, &sum, &kind, &refCount, &resourceBound)
 			if errors.Is(err, ErrNotFound) {
 				v.ThumbBlobID = nil
 				continue
@@ -708,7 +721,7 @@ func (b *sqliteBackend) reapExpiredTenant(ctx context.Context, tenantID uuid.UUI
 			if err != nil {
 				return fmt.Errorf("store: release expired: thumbnail: %w", err)
 			}
-			if refCount > 0 {
+			if refCount > 0 || resourceBound != 0 {
 				v.ThumbBlobID = nil
 				continue
 			}

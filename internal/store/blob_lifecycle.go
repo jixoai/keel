@@ -74,8 +74,9 @@ func (e ExpiredBlob) CASRefs() []CASRef {
 //
 // A blob whose row is still pointed at by another row's thumb_blob_id is not a
 // candidate: that reference is what keeps a ready thumbnail alive. A blob still
-// inside its upload (complete=false) or with ref_count>0 is never a candidate,
-// no matter how old it is.
+// inside its upload (complete=false), with ref_count>0, or named by a
+// resource_blobs identity reference (project logo / Bot avatar) is never a
+// candidate, no matter how old or how expired it is.
 //
 // The returned rows are the CAS unlink work; a second sweep finds no candidates
 // and returns an empty slice, which is the idempotent-repeat property.
@@ -104,6 +105,10 @@ func (s *Store) ReleaseExpired(ctx context.Context, limit int) ([]ExpiredBlob, e
 		       WHERE p.tenant_id = b.tenant_id
 		         AND p.thumb_blob_id = b.blob_id
 		         AND p.blob_id <> b.blob_id)
+		   AND NOT EXISTS (
+		       SELECT 1 FROM resource_blobs r
+		       WHERE r.tenant_id = b.tenant_id
+		         AND r.blob_id = b.blob_id)
 		 ORDER BY b.expires_at
 		 LIMIT $1
 		 FOR UPDATE OF b SKIP LOCKED`, limit)
@@ -150,16 +155,20 @@ func (s *Store) ReleaseExpired(ctx context.Context, limit int) ([]ExpiredBlob, e
 			continue
 		}
 		var (
-			tenant   uuid.UUID
-			blobID   uuid.UUID
-			sum      []byte
-			kind     int16
-			refCount int32
+			tenant        uuid.UUID
+			blobID        uuid.UUID
+			sum           []byte
+			kind          int16
+			refCount      int32
+			resourceBound bool
 		)
 		err := tx.QueryRow(ctx,
-			`SELECT tenant_id, blob_id, sha256, storage_kind, ref_count
-			 FROM blobs WHERE tenant_id = $1 AND blob_id = $2`,
-			v.TenantID, *v.ThumbBlobID).Scan(&tenant, &blobID, &sum, &kind, &refCount)
+			`SELECT b.tenant_id, b.blob_id, b.sha256, b.storage_kind, b.ref_count,
+			        EXISTS (
+			            SELECT 1 FROM resource_blobs r
+			             WHERE r.tenant_id = b.tenant_id AND r.blob_id = b.blob_id)
+			 FROM blobs b WHERE b.tenant_id = $1 AND b.blob_id = $2`,
+			v.TenantID, *v.ThumbBlobID).Scan(&tenant, &blobID, &sum, &kind, &refCount, &resourceBound)
 		if errors.Is(err, ErrNotFound) {
 			// The thumbnail row is already gone (a concurrent sweep or a failed
 			// generation cleanup). The parent can still be reaped.
@@ -169,10 +178,10 @@ func (s *Store) ReleaseExpired(ctx context.Context, limit int) ([]ExpiredBlob, e
 		if err != nil {
 			return nil, fmt.Errorf("store: release expired: thumbnail: %w", err)
 		}
-		if refCount > 0 {
-			// The dedupe hit an object events still reference (for example a
-			// user blob whose bytes happen to equal a thumbnail). Delete only the
-			// parent; the referenced row is not ours to reap.
+		if refCount > 0 || resourceBound {
+			// The dedupe hit an object still referenced (by events or by a
+			// project logo / Bot avatar). Delete only the parent; the referenced
+			// row is not ours to reap.
 			v.ThumbBlobID = nil
 			continue
 		}
