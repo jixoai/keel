@@ -540,6 +540,12 @@ primary/unique key and tenant-scoped index. `tenant_usage` is an append-only led
 an autoincrement row id instead of a tenant-led primary key, but every query still filters
 `tenant_id`.
 
+`events_task_seq` (tenant schema v29) is a partial index over the six `task.*` ledger
+kinds. It serves the task-projection staleness probe (`TaskLedgerSeq`), which compares the
+projection's own newest sequence with the ledger's newest task sequence; both sides are
+index lookups, so a read or write gate pays a bounded probe and a session rebuild runs
+only when the projection is actually behind (jixoai/keel#137).
+
 Blob admission preserves PostgreSQL's rules: content dedupe is `(tenant_id, sha256)`;
 `AddRef` inserts one row per `(blob, session, event_seq)` from a same-tenant *complete*
 blob, so a replayed event cannot increment `ref_count` twice. The reference insert and the

@@ -228,13 +228,67 @@ func (b *sqliteBackend) listTasks(ctx context.Context, tenantID, sessionID uuid.
 
 func (b *sqliteBackend) insertTaskEventRow(ctx context.Context, row TaskEventRow) error {
 	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
-		if _, err := db.Exec(ctx,
-			`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
-			 VALUES (?1,?2,?3,?4,?5,?6)
-			 ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`,
+		if _, err := db.Exec(ctx, sqliteInsertTaskEventSQL,
 			row.TenantID.String(), row.SessionID.String(), row.Seq, row.TaskID.String(),
 			row.Kind, sqliteTaskJSON(row.Payload)); err != nil {
 			return fmt.Errorf("store: insert task event: %w", err)
+		}
+		return nil
+	})
+}
+
+// sqliteInsertTaskEventSQL and sqliteUpsertTaskCardSQL mirror the PostgreSQL
+// statements in tasks.go (the placeholder syntax differs, the semantics must
+// not). Both are executed in one tenant write transaction by
+// applyTaskProjection.
+const sqliteInsertTaskEventSQL = `INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
+	 VALUES (?1,?2,?3,?4,?5,?6)
+	 ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`
+
+const sqliteUpsertTaskCardSQL = `INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
+	                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
+	 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?12)
+	 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
+	   parent_task_id = CASE WHEN excluded.updated_seq >= task_cards.updated_seq
+	                         THEN COALESCE(excluded.parent_task_id, task_cards.parent_task_id)
+	                         ELSE task_cards.parent_task_id END,
+	   title          = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.title ELSE task_cards.title END,
+	   status         = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.status ELSE task_cards.status END,
+	   origin_seq     = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN excluded.origin_seq ELSE task_cards.origin_seq END,
+	   created_seq    = CASE WHEN excluded.created_seq > 0 AND task_cards.created_seq = 0 THEN excluded.created_seq ELSE task_cards.created_seq END,
+	   updated_seq    = MAX(task_cards.updated_seq, excluded.updated_seq),
+	   closed_seq     = MAX(task_cards.closed_seq, excluded.closed_seq),
+	   updated_at     = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN ?12 ELSE task_cards.updated_at END`
+
+// applyTaskProjection is the SQLite form of Store.ApplyTaskProjection: the
+// event row and its card row land in one tenant write transaction, so a crash
+// leaves either both or neither (never a card row behind its event).
+func (b *sqliteBackend) applyTaskProjection(ctx context.Context, tenantID, sessionID uuid.UUID, event TaskEventRow, card *TaskCardRow) error {
+	now := microsNow()
+	var parent any
+	cardID := uuid.Nil
+	var title, status, origin string
+	var originSeq, createdSeq, updatedSeq, closedSeq int64
+	if card != nil {
+		if card.ParentTaskID != nil {
+			parent = card.ParentTaskID.String()
+		}
+		cardID, title, status, origin = card.TaskID, card.Title, card.Status, card.Origin
+		originSeq, createdSeq, updatedSeq, closedSeq = card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq
+	}
+	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
+		if _, err := db.Exec(ctx, sqliteInsertTaskEventSQL,
+			event.TenantID.String(), event.SessionID.String(), event.Seq, event.TaskID.String(),
+			event.Kind, sqliteTaskJSON(event.Payload)); err != nil {
+			return fmt.Errorf("store: insert task event: %w", err)
+		}
+		if card == nil {
+			return nil
+		}
+		if _, err := db.Exec(ctx, sqliteUpsertTaskCardSQL,
+			tenantID.String(), sessionID.String(), cardID.String(), parent, title, status,
+			origin, originSeq, createdSeq, updatedSeq, closedSeq, now); err != nil {
+			return fmt.Errorf("store: upsert task card: %w", err)
 		}
 		return nil
 	})
@@ -340,6 +394,45 @@ func (b *sqliteBackend) countTaskEvents(ctx context.Context, tenantID, sessionID
 		return 0, fmt.Errorf("store: count task events: %w", err)
 	}
 	return int(count), nil
+}
+
+// taskLedgerSeq is the SQLite form of Store.TaskLedgerSeq: the newest task.*
+// sequence in the session's ledger. The partial index events_task_seq (tenant
+// schema v29) keeps this probe on the task rows.
+func (b *sqliteBackend) taskLedgerSeq(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int64, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return 0, fmt.Errorf("store: task ledger seq: %w", err)
+	}
+	defer release()
+	var seq int64
+	if err := db.QueryRow(ctx,
+		`SELECT COALESCE(MAX(seq), 0) FROM events
+		  WHERE tenant_id=?1 AND session_id=?2
+		    AND (?3 <= 0 OR seq < ?3)
+		    AND kind IN ('task.created','task.updated','task.attached',
+		                 'task.detached','task.closed','task.note')`,
+		tenantID.String(), sessionID.String(), beforeSeq).Scan(&seq); err != nil {
+		return 0, fmt.Errorf("store: task ledger seq: %w", err)
+	}
+	return seq, nil
+}
+
+// taskProjectionSeq is the SQLite form of Store.TaskProjectionSeq: the newest
+// sequence the projection holds.
+func (b *sqliteBackend) taskProjectionSeq(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return 0, fmt.Errorf("store: task projection seq: %w", err)
+	}
+	defer release()
+	var seq int64
+	if err := db.QueryRow(ctx,
+		`SELECT COALESCE(MAX(seq), 0) FROM task_events WHERE tenant_id=?1 AND session_id=?2`,
+		tenantID.String(), sessionID.String()).Scan(&seq); err != nil {
+		return 0, fmt.Errorf("store: task projection seq: %w", err)
+	}
+	return seq, nil
 }
 
 // replaceTaskSessionProjection swaps one session's projection for a fresh one

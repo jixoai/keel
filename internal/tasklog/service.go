@@ -37,7 +37,20 @@ type Projection interface {
 	// from this page independently of the displayed event stream.
 	ListSessionAttachmentEvents(ctx context.Context, tenantID, sessionID uuid.UUID, limit int) ([]Event, error)
 	CountEvents(ctx context.Context, tenantID, sessionID uuid.UUID) (int, error)
-	UpsertCard(ctx context.Context, card Card) error
+	// ProjectedSeq reports the newest task.* ledger sequence this projection
+	// has materialized for the session, or 0 when it holds no row. Every event
+	// row carries the seq it materialized, so the projection's own MAX is its
+	// head; comparing it with the ledger's head is the staleness test the
+	// repair runs (jixoai/keel#137).
+	ProjectedSeq(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)
+	// ApplyEvent materializes one committed event: the event row, plus the card
+	// row it produced when card is non-nil. Both land in one store transaction,
+	// because they are one fact — a crash must not leave a card behind its own
+	// event.
+	ApplyEvent(ctx context.Context, tenantID, sessionID uuid.UUID, event Event, card *Card) error
+	// InsertEvent records an event row only. The service uses ApplyEvent; this
+	// stays for fixtures that need a projection row outside the ledger (the
+	// panel's corruption tests).
 	InsertEvent(ctx context.Context, tenantID, sessionID uuid.UUID, event Event) error
 	ReplaceSession(ctx context.Context, tenantID, sessionID uuid.UUID, cards []Card, events []Event) error
 }
@@ -122,6 +135,12 @@ func (s *Service) EnsureCard(ctx context.Context, scope kernel.Scope) (Card, err
 		return Card{}, fmt.Errorf("%w: tenant and session are required", ErrTaskRequired)
 	}
 	taskID := InitialTaskID(scope.TenantID, scope.SessionID)
+	// The initial card is created only when the ledger really has none: a
+	// projection behind the ledger (a crashed create) is rebuilt first, so this
+	// path cannot mint a second task.created for a card the ledger already has.
+	if _, err := s.ensureProjectionFresh(ctx, scope, 0); err != nil {
+		return Card{}, err
+	}
 	card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
 	if err == nil {
 		return card, nil
@@ -727,9 +746,19 @@ func (s *Service) activeCard(ctx context.Context, scope kernel.Scope) (Card, err
 	return s.EnsureCard(ctx, scope)
 }
 
-// requireCard resolves a card inside the session, repairing the projection once
-// from the ledger before answering not-found.
+// requireCard resolves a card inside the session. It certifies the session's
+// projection against the ledger first (freshness.go): a card read is only as
+// good as the projection behind it, so a projection behind the ledger — the
+// crash window between a task commit and its projection — is rebuilt from the
+// ledger before the card answers. The same probe subsumes the old
+// rebuild-on-not-found trigger: when the certified projection still has no such
+// card, one rebuild is attempted for the one state a head comparison cannot see
+// (an event row that never reached its card row), and the miss is then
+// definitive.
 func (s *Service) requireCard(ctx context.Context, scope kernel.Scope, taskID uuid.UUID) (Card, error) {
+	if _, err := s.ensureProjectionFresh(ctx, scope, 0); err != nil {
+		return Card{}, err
+	}
 	card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
 	if err == nil {
 		return card, nil
@@ -737,7 +766,7 @@ func (s *Service) requireCard(ctx context.Context, scope kernel.Scope, taskID uu
 	if !errors.Is(err, ErrTaskNotFound) {
 		return Card{}, err
 	}
-	if _, rebuildErr := s.RebuildSession(ctx, scope); rebuildErr == nil {
+	if _, rebuildErr := s.rebuildFromLedger(ctx, scope); rebuildErr == nil {
 		card, err = s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
 		if err == nil {
 			return card, nil
@@ -805,7 +834,16 @@ func (s *Service) validateParent(ctx context.Context, tenantID, childID, parentI
 // its UpdatedSeq is older than the event, the projection lagged behind the
 // ledger (a crash between commit and projection) and the caller falls through
 // to project the event as a repair.
+//
+// The session is certified against the ledger before the read (freshness.go).
+// A deduped commit proves the event was committed earlier — possibly by the
+// attempt that crashed before projecting it — and Create's retry path reaches
+// this read without passing requireCard. Without the gate a retry would answer
+// the stale card while the projection stayed behind the ledger.
 func (s *Service) replayCard(ctx context.Context, scope kernel.Scope, taskID uuid.UUID, eventSeq int64) (Card, bool, error) {
+	if _, err := s.ensureProjectionFresh(ctx, scope, 0); err != nil {
+		return Card{}, false, err
+	}
 	card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
 	if err == nil {
 		if card.UpdatedSeq < eventSeq {
@@ -844,40 +882,58 @@ func (s *Service) commit(ctx context.Context, scope kernel.Scope, kind kernel.Ev
 
 // project materializes a just-committed event into the read models and returns
 // the card as the projection now sees it.
+//
+// Before applying it, the projection is certified against the ledger *below*
+// event.Seq. A crash between an earlier commit and its projection leaves a gap
+// the new event would otherwise mask forever: the projection head would advance
+// past the hole and a head comparison would never see it again. When the
+// certificate fails, the session is rebuilt from the ledger — which already
+// contains this event — and the event is not applied twice.
 func (s *Service) project(ctx context.Context, scope kernel.Scope, event Event, payload taskEventPayload) (Card, error) {
-	if err := s.projection.InsertEvent(ctx, scope.TenantID, scope.SessionID, event); err != nil {
+	health, err := s.ensureProjectionFresh(ctx, scope, event.Seq)
+	if err != nil {
 		return Card{}, err
 	}
+	if health.Rebuilt {
+		return s.cardAfterEvent(ctx, scope, event.TaskID)
+	}
+	var card *Card
 	switch event.Kind {
 	case string(kernel.KindTaskCreated):
-		card := cardFromCreated(scope, event, payload, s.now())
-		if err := s.projection.UpsertCard(ctx, card); err != nil {
-			return Card{}, err
-		}
-		return card, nil
+		created := cardFromCreated(scope, event, payload, s.now())
+		card = &created
 	case string(kernel.KindTaskUpdated), string(kernel.KindTaskClosed):
-		card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, event.TaskID)
+		current, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, event.TaskID)
 		if errors.Is(err, ErrTaskNotFound) {
 			// The event references a card the projection has not seen yet; the
-			// next rebuild recreates it. The event row is already recorded.
-			return Card{}, nil
-		}
-		if err != nil {
+			// event row is still recorded and a rebuild recreates the card.
+		} else if err != nil {
 			return Card{}, err
+		} else {
+			applyCardChange(&current, event, payload, s.now())
+			card = &current
 		}
-		applyCardChange(&card, event, payload, s.now())
-		if err := s.projection.UpsertCard(ctx, card); err != nil {
-			return Card{}, err
-		}
-		return card, nil
 	default:
 		// attached / detached / note do not change the card row.
-		card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, event.TaskID)
-		if errors.Is(err, ErrTaskNotFound) {
-			return Card{}, nil
-		}
-		return card, err
 	}
+	// The event row and its card row are one fact and land together: a crash
+	// between the two must not leave a card behind its own event.
+	if err := s.projection.ApplyEvent(ctx, scope.TenantID, scope.SessionID, event, card); err != nil {
+		return Card{}, err
+	}
+	return s.cardAfterEvent(ctx, scope, event.TaskID)
+}
+
+// cardAfterEvent is the write path's read-back: the card as the projection now
+// sees it after one event was materialized. A card that the projection does not
+// hold after its event was recorded (an update whose create is not in the
+// ledger) answers the empty card the write paths always answered.
+func (s *Service) cardAfterEvent(ctx context.Context, scope kernel.Scope, taskID uuid.UUID) (Card, error) {
+	card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
+	if errors.Is(err, ErrTaskNotFound) {
+		return Card{}, nil
+	}
+	return card, err
 }
 
 // firstInputTitle is the initial card's title: the first user input, trimmed to

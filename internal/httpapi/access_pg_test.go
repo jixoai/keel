@@ -119,6 +119,10 @@ func (emptyEvents) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel.
 	return nil, nil
 }
 
+func (emptyEvents) TaskLedgerSeq(context.Context, kernel.Scope, int64) (int64, error) {
+	return 0, nil
+}
+
 func newAccessPGEnv(t *testing.T) *accessPGEnv {
 	t.Helper()
 	dsn := os.Getenv("KEEL_TEST_DSN")

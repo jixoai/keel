@@ -15,8 +15,10 @@ title: 会话查询
 | `GET /v1/sessions/{id}/file-preview` | 单个会话文件的有界分页 | 200 行（最大 2000），256KiB |
 
 路由由 `sessionQueryRoutes`（`internal/harnessapi/session_query.go:183`）与
-`taskPanelRoutes`（`internal/harnessapi/task_panel.go:142`）注册。没有一条会写状态：search 读事件、
-export 读事件、deliverables 与 file-preview 读 `file_manifest`、任务面板读任务投影。接入面未配置时
+`taskPanelRoutes`（`internal/harnessapi/task_panel.go:142`）注册。没有一条会创建任务状态：search 读事件、
+export 读事件、deliverables 与 file-preview 读 `file_manifest`、任务面板读任务投影。投影落后于账本时
+（任务 commit 与投影之间的崩溃窗口），任务面板会先从会话账本重建该投影；重建不追加账本事实，只改派生行。
+接入面未配置时
 返回 **501** 与 `status: "not_wired"`（`internal/harnessapi/models.go:117`）；会话不存在或跨租户
 返回 **404**（`internal/harnessapi/completion.go:296`）。
 
@@ -147,8 +149,8 @@ curl -sS -G "$API/v1/sessions/<id>/file-preview" -H "Authorization: Bearer $KEY"
 ## 6. 这些路由刻意不做的事
 
 - **不做全量转储。** 导出是分页的，没有无上界形态。
-- **没有写路径。** 任务面板是对 `task_cards`/`task_events` 的只读折叠；deliverables 与 preview 读
-  `file_manifest`；search 与 export 读 `events`。
+- **没有任务写路径。** 任务面板是对 `task_cards`/`task_events` 的只读折叠；投影落后账本时允许从账本
+  重建该投影，但不追加任何任务事实。deliverables 与 preview 读 `file_manifest`；search 与 export 读 `events`。
 - **没有跨租户读取。** 每条查询都带 `tenant_id`；别的租户的会话 id 是 404，而不是空页。
 - **不发明标题。** 标题来自 `internal/sessiontitle`，没有任何重命名存储。
 

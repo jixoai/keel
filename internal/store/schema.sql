@@ -2085,3 +2085,13 @@ CREATE TABLE IF NOT EXISTS session_sandboxes (
 
 CREATE INDEX IF NOT EXISTS session_sandboxes_by_sandbox
     ON session_sandboxes (tenant_id, sandbox_id, session_id);
+
+-- Task-projection staleness probe (jixoai/keel#137). The repair compares the
+-- projection's MAX(seq) with the ledger's MAX(seq) over the six task.* kinds;
+-- this partial index keeps the ledger half of that probe on the task rows
+-- instead of walking the session's transcript. Additive: a deployment whose
+-- schema predates this statement still answers correctly, only slower.
+CREATE INDEX IF NOT EXISTS events_task_seq
+    ON events (tenant_id, session_id, seq)
+    WHERE kind IN ('task.created','task.updated','task.attached',
+                   'task.detached','task.closed','task.note');

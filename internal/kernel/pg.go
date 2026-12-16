@@ -499,6 +499,38 @@ func (s *PGStore) LoadEvents(ctx context.Context, tenantID, sessionID uuid.UUID,
 	return out, nil
 }
 
+// TaskLedgerSeq is the ledger's newest task.* sequence. The partial index
+// events_task_seq (schema.sql) keeps the MAX on the task rows; the query
+// validates the (tenant, session) pair with a non-empty answer, so a session
+// that has no task event yet answers 0 only when it exists (a missing one
+// answers ErrNotFound).
+func (s *PGStore) TaskLedgerSeq(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int64, error) {
+	var seq int64
+	err := s.db.QueryRow(ctx,
+		`SELECT COALESCE(MAX(seq), 0) FROM events
+		  WHERE tenant_id = $1 AND session_id = $2
+		    AND ($3 <= 0 OR seq < $3)
+		    AND kind IN ('task.created','task.updated','task.attached',
+		                 'task.detached','task.closed','task.note')`,
+		tenantID, sessionID, beforeSeq).Scan(&seq)
+	if err != nil {
+		return 0, fmt.Errorf("kernel: task ledger seq: %w", pgFail(err))
+	}
+	if seq == 0 {
+		// A non-zero task sequence proves the session exists; only the empty
+		// answer needs the existence probe to tell "no task event yet" from
+		// "no such session".
+		exists, existsErr := s.SessionExists(ctx, tenantID, sessionID)
+		if existsErr != nil {
+			return 0, existsErr
+		}
+		if !exists {
+			return 0, fmt.Errorf("kernel: session %s/%s: %w", tenantID, sessionID, ErrNotFound)
+		}
+	}
+	return seq, nil
+}
+
 // SaveCheckpoint upserts a compaction projection. The event log is untouched;
 // a retry of the same compaction (same event seq) updates rather than
 // duplicates, and a later tail anchor fills kept_from_seq without clearing a

@@ -173,6 +173,10 @@ func (emptyEventReader) UnresolvedToolCalls(context.Context, kernel.Scope) ([]ke
 	return nil, nil
 }
 
+func (emptyEventReader) TaskLedgerSeq(context.Context, kernel.Scope, int64) (int64, error) {
+	return 0, nil
+}
+
 func newRealtimeTestServer(t *testing.T, logger *slog.Logger) *httptest.Server {
 	t.Helper()
 	if logger == nil {
@@ -408,6 +412,10 @@ func (notFoundReader) LoadEvents(context.Context, kernel.Scope, int64, int) ([]k
 
 func (notFoundReader) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel.ToolCallRef, error) {
 	return nil, nil
+}
+
+func (notFoundReader) TaskLedgerSeq(context.Context, kernel.Scope, int64) (int64, error) {
+	return 0, kernel.ErrNotFound
 }
 
 func TestRealtimeForeignSessionIs404(t *testing.T) {

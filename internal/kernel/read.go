@@ -35,6 +35,26 @@ func (k *Kernel) LoadEvents(ctx context.Context, scope Scope, afterSeq int64, li
 	return events, nil
 }
 
+// TaskLedgerSeq returns the newest committed task.* sequence of the session
+// below beforeSeq (beforeSeq <= 0 means "no bound"), or 0 when it has none. It
+// is the ledger half of the task projection's staleness probe
+// (jixoai/keel#137): the projection is stale when the newest sequence it
+// materialized is below this one, and its owner rebuilds it from the same
+// ledger. The write path passes the sequence it just committed, so its own
+// not-yet-projected event cannot mask an earlier gap. The answer is a
+// session-scoped indexed MAX over the six task.* kinds, never a maintained
+// counter — the ledger stays the only truth.
+func (k *Kernel) TaskLedgerSeq(ctx context.Context, scope Scope, beforeSeq int64) (int64, error) {
+	if scope.IsZero() {
+		return 0, k.reject(ReasonInvalidRequest, OpRead, scope, "", OwnerToken{}, "tenant and session are required", ErrInvalidRequest)
+	}
+	seq, err := k.log.TaskLedgerSeq(ctx, scope.TenantID, scope.SessionID, beforeSeq)
+	if err != nil {
+		return 0, k.classifyStoreError(OpRead, CommitRequest{Scope: scope}, err)
+	}
+	return seq, nil
+}
+
 // UnresolvedToolCalls scans the committed log and reports every assistant tool
 // call that has no committed tool.result yet, oldest first. It is the recovery
 // projection: a process that died after committing a call but before its

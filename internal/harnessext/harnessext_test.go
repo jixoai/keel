@@ -823,6 +823,10 @@ func (childLog) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel.Too
 	return nil, nil
 }
 
+func (childLog) TaskLedgerSeq(context.Context, kernel.Scope, int64) (int64, error) {
+	return 0, nil
+}
+
 func TestSpawnFromToolRequiresRunScope(t *testing.T) {
 	tenant, parent := uuid.New(), uuid.New()
 	runner := NewSubagentRunner(SubagentOptions{

@@ -102,6 +102,22 @@ func (l *memLedger) UnresolvedToolCalls(context.Context, kernel.Scope) ([]kernel
 	return nil, nil
 }
 
+// TaskLedgerSeq is the ledger half of the staleness probe. The in-memory ledger
+// stores only task events, so the newest row under the bound is the newest
+// task.* sequence.
+func (l *memLedger) TaskLedgerSeq(_ context.Context, scope kernel.Scope, beforeSeq int64) (int64, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	events := l.events[memSessionKey(scope.TenantID, scope.SessionID)]
+	for i := len(events) - 1; i >= 0; i-- {
+		if beforeSeq > 0 && events[i].Seq >= beforeSeq {
+			continue
+		}
+		return events[i].Seq, nil
+	}
+	return 0, nil
+}
+
 func (l *memLedger) eventsOfKind(scope kernel.Scope, kind string) []tasklog.Event {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -291,7 +307,19 @@ func (p *memProjection) CountEvents(_ context.Context, tenantID, sessionID uuid.
 	return len(p.events[projectSessionKey(tenantID, sessionID)]), nil
 }
 
-func (p *memProjection) UpsertCard(_ context.Context, card tasklog.Card) error {
+// ApplyEvent mirrors the store's atomic projection write: the event row and
+// the card row land together, under one lock.
+func (p *memProjection) ApplyEvent(ctx context.Context, tenantID, sessionID uuid.UUID, event tasklog.Event, card *tasklog.Card) error {
+	if err := p.InsertEvent(ctx, tenantID, sessionID, event); err != nil {
+		return err
+	}
+	if card == nil {
+		return nil
+	}
+	return p.upsertCard(*card)
+}
+
+func (p *memProjection) upsertCard(card tasklog.Card) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.upserts++
@@ -329,6 +357,18 @@ func (p *memProjection) UpsertCard(_ context.Context, card tasklog.Card) error {
 	}
 	p.cards[key] = existing
 	return nil
+}
+
+func (p *memProjection) ProjectedSeq(_ context.Context, tenantID, sessionID uuid.UUID) (int64, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var head int64
+	for _, event := range p.events[projectSessionKey(tenantID, sessionID)] {
+		if event.Seq > head {
+			head = event.Seq
+		}
+	}
+	return head, nil
 }
 
 func (p *memProjection) InsertEvent(_ context.Context, tenantID, sessionID uuid.UUID, event tasklog.Event) error {

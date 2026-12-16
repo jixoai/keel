@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       28,
+	version:       29,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -114,6 +114,7 @@ var tenantSpec = schemaSpec{
 		{version: 26, statements: tenantSchemaV26},
 		{version: 27, statements: tenantSchemaV27},
 		{version: 28, statements: tenantSchemaV28},
+		{version: 29, statements: tenantSchemaV29},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -2139,4 +2140,17 @@ var tenantSchemaV28 = []string{
 	`CREATE INDEX notification_devices_active
 		ON notification_devices (tenant_id, account_id)
 		WHERE disabled_at IS NULL`,
+}
+
+// tenantSchemaV29 adds the task-projection staleness support (jixoai/keel#137):
+// the six task.* ledger kinds are an indexed kind set, and the projection rows
+// already key (tenant_id, session_id, seq). The repair compares the projection's
+// own MAX(seq) with the ledger's MAX(seq) over this kind set; the partial index
+// keeps the ledger half of that probe on the task rows instead of scanning the
+// session's transcript.
+var tenantSchemaV29 = []string{
+	`CREATE INDEX IF NOT EXISTS events_task_seq
+		ON events (tenant_id, session_id, seq)
+		WHERE kind IN ('task.created','task.updated','task.attached',
+		               'task.detached','task.closed','task.note')`,
 }

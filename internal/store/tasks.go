@@ -622,6 +622,77 @@ func (s *Store) ListTaskEventRows(ctx context.Context, tenantID, sessionID, task
 	return out, rows.Err()
 }
 
+// insertTaskEventSQL is the projection half of one task event: the ledger
+// sequence is the primary key, so a repeated insert is a no-op.
+const insertTaskEventSQL = `INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
+	 VALUES ($1,$2,$3,$4,$5,$6)
+	 ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`
+
+// upsertTaskCardSQL advances one card. An event out of order (an older seq than
+// the row already carries) never rewrites newer state: the row is the
+// projection of the highest sequence applied so far.
+const upsertTaskCardSQL = `INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
+	                         origin, origin_seq, created_seq, updated_seq, closed_seq)
+	 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+	 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
+	   parent_task_id = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq
+	                         THEN COALESCE(EXCLUDED.parent_task_id, task_cards.parent_task_id)
+	                         ELSE task_cards.parent_task_id END,
+	   title          = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN EXCLUDED.title ELSE task_cards.title END,
+	   status         = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN EXCLUDED.status ELSE task_cards.status END,
+	   origin_seq     = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN EXCLUDED.origin_seq ELSE task_cards.origin_seq END,
+	   created_seq    = CASE WHEN EXCLUDED.created_seq > 0 AND task_cards.created_seq = 0 THEN EXCLUDED.created_seq ELSE task_cards.created_seq END,
+	   updated_seq    = GREATEST(task_cards.updated_seq, EXCLUDED.updated_seq),
+	   closed_seq     = GREATEST(task_cards.closed_seq, EXCLUDED.closed_seq),
+	   updated_at     = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN now() ELSE task_cards.updated_at END`
+
+// ApplyTaskProjection materializes one committed task event together with the
+// card row it produced, in a single transaction.
+//
+// It exists because the two rows are one fact (jixoai/keel#137): a crash between
+// the event insert and the card upsert used to leave a projection whose event
+// stream is current while a card row still carries the previous title/status,
+// a state a head comparison cannot see and a reader could answer from. With the
+// pair atomic, the only crash state is "neither row", which is exactly what the
+// projection head probe detects and repairs from the ledger.
+//
+// card is nil for the event kinds that do not change a card (attach/detach/
+// note); the event row is still materialized. Rows tagged with another tenant
+// or session are refused before any write.
+func (s *Store) ApplyTaskProjection(ctx context.Context, tenantID, sessionID uuid.UUID, event TaskEventRow, card *TaskCardRow) error {
+	if event.TenantID != tenantID || event.SessionID != sessionID {
+		return fmt.Errorf("store: task projection event %s/%s does not match tenant/session %s/%s",
+			event.TenantID, event.SessionID, tenantID, sessionID)
+	}
+	if card != nil && (card.TenantID != tenantID || card.SessionID != sessionID) {
+		return fmt.Errorf("store: task projection card %s/%s does not match tenant/session %s/%s",
+			card.TenantID, card.SessionID, tenantID, sessionID)
+	}
+	if s.sqlite != nil {
+		return s.sqlite.applyTaskProjection(ctx, tenantID, sessionID, event, card)
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("store: begin task projection tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, insertTaskEventSQL,
+		event.TenantID, event.SessionID, event.Seq, event.TaskID, event.Kind, jsonOrNil(event.Payload)); err != nil {
+		return fmt.Errorf("store: insert task event: %w", err)
+	}
+	if card != nil {
+		if _, err := tx.Exec(ctx, upsertTaskCardSQL,
+			card.TenantID, card.SessionID, card.TaskID, card.ParentTaskID, card.Title, card.Status,
+			card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq); err != nil {
+			return fmt.Errorf("store: upsert task card: %w", err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("store: commit task projection: %w", err)
+	}
+	return nil
+}
+
 // UpsertTaskCardRow advances one card. An event out of order (an older seq than
 // the row already carries) never rewrites newer state: the row is the
 // projection of the highest sequence applied so far.
@@ -629,21 +700,7 @@ func (s *Store) UpsertTaskCardRow(ctx context.Context, row TaskCardRow) error {
 	if s.sqlite != nil {
 		return s.sqlite.upsertTaskCardRow(ctx, row)
 	}
-	_, err := s.pool.Exec(ctx,
-		`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
-		                         origin, origin_seq, created_seq, updated_seq, closed_seq)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-		 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
-		   parent_task_id = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq
-		                         THEN COALESCE(EXCLUDED.parent_task_id, task_cards.parent_task_id)
-		                         ELSE task_cards.parent_task_id END,
-		   title          = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN EXCLUDED.title ELSE task_cards.title END,
-		   status         = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN EXCLUDED.status ELSE task_cards.status END,
-		   origin_seq     = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN EXCLUDED.origin_seq ELSE task_cards.origin_seq END,
-		   created_seq    = CASE WHEN EXCLUDED.created_seq > 0 AND task_cards.created_seq = 0 THEN EXCLUDED.created_seq ELSE task_cards.created_seq END,
-		   updated_seq    = GREATEST(task_cards.updated_seq, EXCLUDED.updated_seq),
-		   closed_seq     = GREATEST(task_cards.closed_seq, EXCLUDED.closed_seq),
-		   updated_at     = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN now() ELSE task_cards.updated_at END`,
+	_, err := s.pool.Exec(ctx, upsertTaskCardSQL,
 		row.TenantID, row.SessionID, row.TaskID, row.ParentTaskID, row.Title, row.Status,
 		row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq)
 	if err != nil {
@@ -654,14 +711,14 @@ func (s *Store) UpsertTaskCardRow(ctx context.Context, row TaskCardRow) error {
 
 // InsertTaskEventRow records the projection row of one already-committed
 // ledger event. Repeats are no-ops (the primary key is the ledger sequence).
+// Write paths use ApplyTaskProjection instead so the event and its card row
+// land together; this method stays for fixtures and for event kinds that carry
+// no card change.
 func (s *Store) InsertTaskEventRow(ctx context.Context, row TaskEventRow) error {
 	if s.sqlite != nil {
 		return s.sqlite.insertTaskEventRow(ctx, row)
 	}
-	_, err := s.pool.Exec(ctx,
-		`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
-		 VALUES ($1,$2,$3,$4,$5,$6)
-		 ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`,
+	_, err := s.pool.Exec(ctx, insertTaskEventSQL,
 		row.TenantID, row.SessionID, row.Seq, row.TaskID, row.Kind, jsonOrNil(row.Payload))
 	if err != nil {
 		return fmt.Errorf("store: insert task event: %w", err)
@@ -744,6 +801,55 @@ func (s *Store) CountTaskEvents(ctx context.Context, tenantID, sessionID uuid.UU
 		return 0, fmt.Errorf("store: count task events: %w", err)
 	}
 	return count, nil
+}
+
+// TaskLedgerSeq returns the newest ledger sequence of a task.* event in a
+// session, or 0 when the session has none.
+//
+// It is the staleness probe of the task projection (jixoai/keel#137): the
+// projection is stale when TaskProjectionSeq is behind this number, which is
+// exactly the window a crash between the ledger commit and the projection
+// upsert leaves open. The read is an indexed MAX over the session's ledger
+// (the `events` primary key is (tenant, session, seq)), so it costs one bounded
+// lookup. A maintained "projected head" column would be cheaper to read but
+// would be a second source of truth next to the ledger; the ledger is already
+// the only truth, and its MAX is derivable.
+func (s *Store) TaskLedgerSeq(ctx context.Context, tenantID, sessionID uuid.UUID, beforeSeq int64) (int64, error) {
+	if s.sqlite != nil {
+		return s.sqlite.taskLedgerSeq(ctx, tenantID, sessionID, beforeSeq)
+	}
+	var seq int64
+	if err := s.pool.QueryRow(ctx,
+		`SELECT COALESCE(MAX(seq), 0) FROM events
+		  WHERE tenant_id=$1 AND session_id=$2
+		    AND ($3 <= 0 OR seq < $3)
+		    AND kind IN ('task.created','task.updated','task.attached',
+		                 'task.detached','task.closed','task.note')`,
+		tenantID, sessionID, beforeSeq).Scan(&seq); err != nil {
+		return 0, fmt.Errorf("store: task ledger seq: %w", err)
+	}
+	return seq, nil
+}
+
+// TaskProjectionSeq returns the newest sequence the task projection holds for a
+// session, or 0 when the projection has no row.
+//
+// Every task_events row carries the ledger sequence it materializes, so the
+// projection's own MAX is its head. Comparing it with TaskLedgerSeq answers
+// "is the projection behind the ledger" without a second ledger, a change
+// counter or a full-table scan.
+func (s *Store) TaskProjectionSeq(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error) {
+	if s.sqlite != nil {
+		return s.sqlite.taskProjectionSeq(ctx, tenantID, sessionID)
+	}
+	var seq int64
+	if err := s.pool.QueryRow(ctx,
+		`SELECT COALESCE(MAX(seq), 0) FROM task_events
+		  WHERE tenant_id=$1 AND session_id=$2`,
+		tenantID, sessionID).Scan(&seq); err != nil {
+		return 0, fmt.Errorf("store: task projection seq: %w", err)
+	}
+	return seq, nil
 }
 
 func jsonOrNil(raw json.RawMessage) any {
