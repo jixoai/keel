@@ -1,12 +1,14 @@
 # CI speed, runner queues, and fork-run approval (#424)
 
-> Status: decision record. Docs-only; no `.github/workflows/**` change in this
-> PR. Base: `origin/main` @ `e510867e` (nsh 0.10.0); the timing data was
-> collected at `6079eaf9` on 2026-12-16.
+> Status: decision record + implementation record. Base: `origin/main` @
+> `e510867e` (nsh 0.10.0); the audit timing data was collected at `6079eaf9` on
+> 2026-12-16. The implemented state is recorded in §0.2 and
+> `openspec/changes/keel-ci-speed/evidence/impl-434.md` (final run `49903943220`,
+> 21.2m wall).
 > Companion change: `openspec/changes/keel-ci-speed/`.
-> Scope: audit the current critical path, decide whether a queued self-hosted
-> fallback is possible, define the external-contributor approval policy, and
-> list low-risk reductions for later PRs.
+> Scope: audit the pre-#434 critical path, the runner-queue and fork-approval
+> decisions, and the implemented reductions (web-extras, `chaos.yml`, cache
+> cleanup/save path, and the #444 image mirrors).
 
 ## 0. 结论（给 Owner）
 
@@ -21,14 +23,16 @@
   重新启用 self-hosted 不是 ops-only：必须先有 `all_external_contributors`、
   workflow diff 强制 review 和 ephemeral/JIT（或等价隔离）；`runs-on` 的 fork
   expression 只是路由，不是安全边界（§4.3）。
-- **修完 Windows 后，关键路径是 `web-tests (a)`：** 它把 full TUI suite 和
+- **修完 Windows 后，pre-#434 的关键路径是 `web-tests (a)`：** 它把 full TUI suite 和
   headless mount-count（3.5–5.4m）、board browser geometry（6.5m）、wasm toolchain
   （1.8m）串在同一个 job，实测 26.6–34.8m；同轮 b/c 为 17.3–24.4m，串行附加门本身
-  占 5.4–11.8m。把两个 one-file gate 移到并行的 `web-extras` job，墙钟可回到
-  ~21–24m。
-- **Nightly 在跑全量 CI。** `schedule` 会执行除 chaos 外的全部 10 个 job；它占住 main
-  的 concurrency group，main push 只能排队（run 49014898679 占 23.3m；run 49827129030
-  在 20.9m 后被 main push 顶掉，一个 job 都没起）。nightly 只应跑 chaos。
+  占 5.4–11.8m。**#434 已把两个 one-file gate 移到并行的 `web-extras` job**；final
+  9-job run `49903943220` 墙钟 21.2m，关键路径是 `web-tests (c)` 20m52s，不再是
+  shard a。
+- **Nightly 曾跑全量 CI（#434 已修）。** pre-#434 的 `schedule` 会执行除 chaos 外的
+  全部 10 个 job；它占住 main 的 concurrency group，main push 只能排队（run
+  `49014898679` 占 23.3m；run `49827129030` 在 20.9m 后被 main push 顶掉，一个 job
+  都没起）。#434 把 nightly 移到 `chaos.yml`，`ci.yml` 不再有 `schedule`。
 - **GitHub Actions 没有原生 hosted → self-hosted 排队回退。** 不建议 probe + dispatch：
   `GITHUB_TOKEN` 配 `actions: write`（`workflow_dispatch`）/`contents: write`
   （`repository_dispatch`）确实能建新的 run，所以阻塞不在鉴权，而在：已排队 job 的
@@ -116,8 +120,8 @@ red-path evidence live in
 - `push: branches: [main]` (a PR branch is covered once by `pull_request`; #212).
 - `pull_request` (all branches, including forks).
 - `workflow_dispatch`.
-- `schedule: 0 4 * * *` — the nightly chaos trigger (moved to `chaos.yml` by
-  #434; `ci.yml` has no schedule trigger now).
+- No `schedule` trigger since #434: the 04:00 nightly is `chaos.yml`'s
+  `schedule: 0 4 * * *`.
 - Workflow-level concurrency `ci-CI-${{ github.ref }}`; `cancel-in-progress` is
   true only for `pull_request`. Push to main is uncancellable; the chaos
   workflow has its own `chaos-*` group.
@@ -132,13 +136,13 @@ owns the schedule and cannot run or displace the CI gates.
 
 | Job | Runner | Typical duration (recent) | Notes |
 |---|---|---:|---|
-| `gates` | `ubuntu-latest` | 4.2–5.7m before #434 | 20 static gates, `nsh check`, pgtest, binary-size gate; since #434 also site citations and the `keel:ci` image (~1.5–2m more) |
-| `race (a/b/c)` | `ubuntu-latest` | 9.3–17.4m | 3 package groups, own PostgreSQL service each |
-| `web-tests (a/b/c)` | `ubuntu-latest` | 17.3–34.8m | full TUI suite; before #434 shard a also ran the extras |
-| `web-extras` | `ubuntu-latest` | 17.0m in run `49882729076` | moved browser/headless gates; started with the shards |
-| `test-windows` | `fromJSON(vars.WIN_POOL \|\| '["windows-latest"]')` | 10.5–16.5m work | queued until the 15:44Z variable deletion; now hosted (see §0.1) |
-| `image` | `ubuntu-latest` | 1.0–1.7m | folded into `gates` by #434; `docker build -t keel:ci .` with no push/artifact |
-| `citations` | `ubuntu-latest` | 0.2–0.4m | folded into `gates` by #434; site path:line lock, EN purity, gate tests |
+| `gates` | `ubuntu-latest` | 6.4m in run `49903943220` (4.2–5.7m before #434) | 20 static gates, `nsh check`, pgtest, binary-size gate; since #434 also site citations and the `keel:ci` image |
+| `race (a/b/c)` | `ubuntu-latest` | 13.9–15.7m in run `49903943220` | 3 package groups, own PostgreSQL service each |
+| `web-tests (a/b/c)` | `ubuntu-latest` | 18.0–20.9m in run `49903943220` (17.3–34.8m pre-#434) | full TUI suite; before #434 shard a also ran the extras |
+| `web-extras` | `ubuntu-latest` | 17.0m in run `49903943220` | moved browser/headless gates; started with the shards |
+| `test-windows` | `fromJSON(vars.WIN_POOL \|\| '["windows-latest"]')` | 11.2m in run `49903943220` | queued until the 15:44Z variable deletion; now hosted (see §0.1) |
+| `image` | `ubuntu-latest` | 1.0–1.7m historically | folded into `gates` by #434; `docker build -t keel:ci .` with no push/artifact |
+| `citations` | `ubuntu-latest` | 0.2–0.4m historically | folded into `gates` by #434; site path:line lock, EN purity, gate tests |
 | `chaos-nightly` | `ubuntu-latest` | 10m work (schedule/dispatch only) | skipped on PR/push; since #434 it runs from `chaos.yml`, not this workflow |
 
 Nine jobs run per PR/main revision (chaos is in `chaos.yml`; before #434 the
@@ -292,15 +296,16 @@ ephemeral/JIT runners (or equivalent isolation), or keep the pool unset. The
 `.github/workflows/**` to target self-hosted labels after approval.
 
 **Estimated saving.** 1h16m–3h27m of queue removed. With `WIN_POOL` unset,
-`test-windows` runs on hosted Windows in 11.8–16.6m in the samples; the run
-wall is then bounded by `web-tests (a)` at 26.6–34.8m until the web-extras
-split, and ~21–24m after it.
+`test-windows` ran on hosted Windows in 11.8–16.6m in the samples; the run
+wall was then bounded by `web-tests (a)` at 26.6–34.8m before #434. The final
+9-job run `49903943220` is 21.2m wall, with `web-tests (c)` 20m52s as the
+critical path and `web-tests (a)` 17m58s.
 
 **Risk.** Low for the current hosted fallback. Re-enabling self-hosted on this
 public repo is high risk unless the approval, workflow-review and
 ephemeral/JIT controls are in place; do not describe it as ops-only.
 
-### 3.2 `web-tests (a)` serializes two one-file target gates after the full suite
+### 3.2 `web-tests (a)` serialized two one-file target gates after the full suite (fixed in #434)
 
 **Evidence.** §2.2: in `49786017924`, `web-tests (a)` is 34.8m while b/c are
 19.1/24.4m; the suite is 20.95m, then `board browser geometry` adds 6.53m and
@@ -317,85 +322,86 @@ delete them and do not add an allowed-failure. Move them to a parallel job:
 - a new `web-extras` job runs the wasm toolchain, the board browser gate, and
   the headless mount gate (in that order) while the three suite shards run.
 
-This changes one 34.8m job into a ~21–23m job plus a ~13–14m job that starts in
-the first wave. The critical path becomes the slowest suite shard (~21–24m),
-not the extras.
+This was implemented in #434: one 34.8m job became a ~18m shard-a job plus a
+~17.0m `web-extras` job that starts in the first wave. The final 9-job run
+`49903943220` is 21.2m wall; the critical path is the slowest suite shard
+(`web-tests (c)` 20m52s), not the extras.
 
-**Estimated saving.** 4–11m per run in the measured samples. The extras add
-5.4–11.8m of step time, but the wall is bounded by the slowest remaining suite
-shard: `49786017924` would end at ~30.4m instead of 40.8m (save ~10m), and
-`49776344754` at ~33.2m instead of 37.8m (save ~4.6m, with its 11.2m shard-a
-queue still present). With a warm queue the saving is closer to the extras'
-own duration.
+**Estimated saving.** 4–11m per run in the measured samples. The final same-
+branch comparison is 35.0m (`49875019735`) to 21.2m (`49903943220`), a 13.8m
+wall reduction (~39%). The extras add 8.0m/7.3m of step time, but run in
+parallel; the wall is bounded by the slowest remaining suite shard.
 
-**Risk.** Medium: one extra job (10 → 11) works against the 20-job hosted cap;
-offset it by folding `citations` and `image` into `gates` (§3.4) or by making
-`web-extras` the only new job. The extras job must keep the same fail-closed
-rules, run against a normal checkout (no shard move), and must not run the full
-suite.
+**Risk.** Medium: one extra job (10 → 11 before the citations/image fold; the
+final graph is 9) works against the 20-job hosted cap; offset it by folding
+`citations` and `image` into `gates` (§3.4). The extras job must keep the same
+fail-closed rules, run against a normal checkout (no shard move), and must not
+run the full suite.
 
-### 3.3 The nightly schedule runs the entire pull-request pipeline
+### 3.3 The nightly schedule ran the entire pull-request pipeline (fixed in #434)
 
-**Evidence.** The `schedule` trigger has no job-level filter; only
-`chaos-nightly` has `if: github.event_name == 'schedule' || ...`. The other ten
-jobs run on the schedule. `ci.yml`'s own comment records run `49014898679`
+**Evidence (pre-#434).** The `schedule` trigger had no job-level filter; only
+`chaos-nightly` had `if: github.event_name == 'schedule' || ...`. The other ten
+jobs ran on the schedule. `ci.yml`'s own comment records run `49014898679`
 holding `ci-CI-refs/heads/main` for 23.3m; run `49827129030` was displaced
-after 20.9m with zero jobs when a main push queued. A nightly therefore burns a
-full PR suite (~100–130 runner-minutes by the durations above) and can block a
-main push.
+after 20.9m with zero jobs when a main push queued. A nightly therefore burned
+a full PR suite (~100–130 runner-minutes by the durations above) and could
+block a main push.
 
-**Fix.** Either add `if: github.event_name != 'schedule'` to every non-chaos job
-(or an equivalent job-level condition), or move the chaos soak to its own
-workflow with its own schedule. The separate workflow is cleaner: it removes the
-shared concurrency group, so a pending nightly can never displace a main push.
+**Fix (implemented in #434).** `chaos-nightly` moved to `chaos.yml` with its
+own `0 4 * * *` schedule and `chaos-*` concurrency group; `ci.yml` has no
+`schedule` trigger. The final 9-job run `49903943220` contains no scheduled CI
+jobs, so a nightly cannot run or displace the PR gates.
 
 **Estimated saving.** ~100–130 runner-minutes/night; 20–45m of main-group
 blocking removed. No PR wall-clock change.
 
-**Risk.** Low: the nightly soak coverage is unchanged; it just stops running
-the PR gates at 04:00. The chaos job already has its own PostgreSQL container
-and evidence upload.
+**Risk.** Low: the nightly soak coverage is unchanged; it stopped running the
+PR gates at 04:00. The chaos job already has its own PostgreSQL container and
+evidence upload.
 
 ### 3.4 Next tier: small jobs and cache/quota
 
 These are lower wall-clock impact but cheap to fix.
 
-- **`citations` + `image` are tiny standalone jobs.** `citations` is 0.2–0.4m
-  of work; `image` is 1.0–1.7m. They consume two runner slots and two checkouts,
-  and their queue can be 5.1–14.2m when the pool is busy (`49776344754`,
-  `49775802805`). Folding both into `gates` adds ~1.5–2m to a 5m job (still far
-  below the web lane) and cuts the job count from 10 to 8. Keep them
-  fail-closed; do not make `gates` `continue-on-error`. If independent verdicts
-  are required, keep them as jobs but run them only on main pushes (not the
-  nightly, which is chaos-only).
-- **The NSH cache is not doing what the comment claims.** After #309 added
-  `~/.keel-tools/bin` to the cache paths, `actions/cache`'s path-set version
-  changed. In `49786017924`, the restore logs
+- **`citations` + `image` were tiny standalone jobs (folded in #434).**
+  `citations` was 0.2–0.4m of work; `image` was 1.0–1.7m. They consumed two
+  runner slots and two checkouts, and their queue could be 5.1–14.2m when the
+  pool was busy (`49776344754`, `49775802805`). They are now steps in `gates`;
+  the final 9-job graph with `web-extras` fits two overlapping runs under the
+  20-job cap. Keep them fail-closed; do not make `gates` `continue-on-error`.
+  Because the site citation/site-gate steps moved into `gates`, the whole job
+  now uses Node 26 (`actions/setup-node` with `node-version: "26"`), not just
+  those steps. That is intentional: one job, one Node major, the version the
+  site itself builds with; it is not a behavior change in the other gates.
+  If independent verdicts are required, keep them as jobs but run them only on
+  main pushes.
+- **The NSH cache had the wrong path set (fixed in #434).** At the audit,
+  after #309 added `~/.keel-tools/bin` to the cache paths, `actions/cache`'s
+  path-set version changed. In `49786017924`, the restore logged
   `Cache not found for input keys: nsh-web-tests-Linux-0.9.0-<hash>,
-  nsh-web-tests-Linux-0.9.0-`; the old three shard-suffixed caches (132.1/132.3/
-  132.3 MB) are listed by the API but are not restorable by the new path set.
-  The new key is never saved: the post-suite check logs
+  nsh-web-tests-Linux-0.9.0-`; the three old shard-suffixed caches
+  (132.1/132.3/132.3 MB) were listed by the API but not restorable by the new
+  path set. The new key was never saved: the post-suite check logged
   `no ~/.cargo/targets or ~/.nsh/builds after the suite: nothing to save`, so
-  `produced=false` and the save step is skipped. The 132 MB entries are
-  consistent with crate downloads/NSH dirs, not a multi-GB Rust target; #392
-  measured a 77 MB host binary but deferred trusting a cached host because
-  nsh's built-already check is not input-hash keyed. Do not claim a 10-minute
-  saving from this cache without a fresh measurement. The 0.9.0 identity is
-  historical: #429 moved the nsh cache key to `0.10.0`, so the next runs start
-  from a fresh identity regardless.
-- **Quota is over the 10 GB limit.** `GET /repos/jixoai/keel/actions/caches`
-  totals 10.41 GB across 27 entries. ~6.9 GB is tag-scoped `nsh-native-*` /
-  `setup-nsh-*` release caches from v0.18–v0.20.1; ~397 MB is the three
-  orphaned shard-suffixed web caches. #392 stopped new tag saves, but the old
-  entries remain and LRU eviction can push out the live CI cache. Delete the
-  tag-scoped and shard-suffixed entries now; then decide whether to repair the
-  save gate or remove the cache step.
+  `produced=false` and the save step was skipped. #434 deleted those entries,
+  corrected the path to `~/.nsh/target` + `~/.nsh/builds`, added `-ps2-` to
+  the key so the path-set change is explicit, and the final shard-a log says
+  `produced=true` (`~/.nsh/target` 4.0G, `builds` 528K, `nshms` 800K, no
+  `web/target`). The old 132 MB entries were crate downloads/NSH dirs, not a
+  multi-GB Rust target; do not claim a 10-minute saving without a fresh main-run
+  measurement.
+- **Cache quota was over the 10 GB limit (cleaned in #434).** The pre-cleanup
+  API total was 10.41 GB across 27 entries; #434 deleted 18 dead entries
+  (7,060.9 MiB: 15 tag-scoped, 3 shard-suffixed), leaving 12 entries /
+  3,071.90 MiB and no tag-scoped entry. The first main-run save after merge is
+  the next quota check.
 - **Docs-only PRs run the full pipeline.** A change touching only `docs/` or
-  `site/` still runs 10 jobs. `paths-ignore` at the workflow trigger would leave
-  required checks pending; use a `changes` job plus job-level `if:` and an
-  aggregate `ci-ok` check. Estimated saving ~100–120 runner-minutes and 20–40m
-  wall per docs-only PR. Risk medium because the required-check names must stay
-  stable.
+  `site/` still runs the full 9-job pipeline (the filter was not added).
+  `paths-ignore` at the workflow trigger would leave required checks pending;
+  use a `changes` job plus job-level `if:` and an aggregate `ci-ok` check.
+  Estimated saving ~100–120 runner-minutes and 20–40m wall per docs-only PR.
+  Risk medium because the required-check names must stay stable.
 - **Build-once NSH artifact fan-out.** The 10–14m Rust/host build is paid by
   each suite shard (and again by the extras). A same-run build job that
   uploads the built workspace/host and lets the shards restore it avoids #392's
@@ -649,9 +655,9 @@ must never process untrusted fork input.
 
 | Change | Estimated saving | Risk | Prerequisite / sequencing |
 |---|---:|---|---|
-| Unset `WIN_POOL`/`MACOS_POOL` (done 15:44Z) | 1h16m–3h27m queue removed; run ends at `web-tests (a)` 26.6–34.8m now, ~21–24m after web-extras | Low | Done; old queued runs need cancel/rerun |
+| Unset `WIN_POOL`/`MACOS_POOL` (done 15:44Z) | 1h16m–3h27m queue removed; the pre-#434 run ended at `web-tests (a)` 26.6–34.8m; final 9-job run `49903943220` is 21.2m (`web-tests (c)` 20.9m) | Low | Done; old queued runs need cancel/rerun |
 | Re-enable a self-hosted pool for this public repo | None until isolation is in place; avoids a future queue only if the pool is healthy | **High** | `all_external_contributors` + required workflow-diff review + ephemeral/JIT; a `runs-on` expression is not a boundary |
-| Move shard-a extras to a parallel `web-extras` job | 4–11m wall in the measured runs | Medium | **Implemented in #434** (`web-extras`); measured before/after run ids in the evidence file. citations/image were not folded, so the PR job count is 11 |
+| Move shard-a extras to a parallel `web-extras` job | 4–11m in the measured runs; final same-branch 35.0m → 21.2m | Medium | **Implemented in #434** (`web-extras`); citations/image also folded, final graph 9 jobs; evidence file has the run ids |
 | Gate non-chaos jobs on `schedule` (or split chaos workflow) | ~100–130 runner-min/night; 20–45m main-group block | Low | **Implemented in #434**: `chaos.yml` owns the 04:00 schedule and its own concurrency group |
 | Delete tag-scoped and shard-suffixed caches; repair/remove the save step | 1–2m/shard crate download when a hit works; frees ~7 GB quota | Low–medium | **Done 2026-12-16**: 18 entries / 7,060.9 MiB deleted; save path corrected to `~/.nsh/target` + `~/.nsh/builds`; first real upload is the first main run after merge |
 | Fold `citations` and `image` into `gates` | ~2–4 runner-min/run; keeps the graph at 9 jobs with web-extras | Low | **Implemented in #434**: steps live in gates; the `citations`/`image` check names are gone (no branch protection requires them) |
@@ -671,13 +677,13 @@ changed:
   `scripts/patch-nsh-testing-wasm.mjs`;
 - `web/nsh.json`, `web/nsh.lock`, and the packaging version gates.
 
-This PR is **docs-only** and is rebased onto `e510867e`; it still does not edit
-`ci.yml`. Merge order is now:
+The #426 decision record was **docs-only** and rebased onto `e510867e`;
+#434/#436 now implement the web-extras split, the cache/save changes, the
+`chaos.yml` split and the #444 image mirrors. Merge order was:
 
 1. nsh 0.10.0 (landed as `e510867e`);
-2. this decision record;
-3. CI speed implementation PRs, rebased on `e510867e`. The `web-extras` split
-   and the cache/save changes must be based on that head. Re-enabling
+2. this decision record (landed as #426);
+3. the CI speed implementation PR (#436), rebased on `e510867e`. Re-enabling
    self-hosted is a separate, security-gated decision (§5), not an ops step
    bundled with this PR.
 

@@ -1317,11 +1317,13 @@ docker stop keel-keel-1   # SIGTERM -> drain -> 关闭
 `.github/workflows/ci.yml`：
 
 - `gofmt -l .` 零输出、`go vet ./...`、`go test -race ./...`（GitHub Actions
-  `postgres:18` service，注入 `KEEL_TEST_DSN`）、`go build ./...`、
-  `scripts/acceptance-rss.sh --self-test`（VmRSS 解析/求和/阈值夹具，不启动进程）；
-- `image` job：`docker build -t keel:ci .`；
-- `chaos-nightly`：schedule/workflow_dispatch 触发，`scripts/acceptance-g5-chaos.sh`
-  跑 600s、每 30s SIGKILL 一次并审计 ledger 不变量；证据作为 artifact 上传。
+  `public.ecr.aws/docker/library/postgres:18` service，注入 `KEEL_TEST_DSN`）、
+  `go build ./...`、`scripts/acceptance-rss.sh --self-test`（VmRSS 解析/求和/阈值
+  夹具，不启动进程）；
+- `gates` 内的 `docker build -t keel:ci .`（#434 把原 `image` job 折入 `gates`）；
+- `chaos-nightly`：在 `.github/workflows/chaos.yml` 的 schedule/workflow_dispatch
+  触发，`scripts/acceptance-g5-chaos.sh` 跑 600s、每 30s SIGKILL 一次并审计 ledger
+  不变量；证据作为 artifact 上传。
 
 本地等价门：
 

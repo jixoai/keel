@@ -22,14 +22,19 @@
 - Before steps (run `49875019735`): wasm toolchain 1.73m, full TUI suite
   21.10m, board browser gate 6.37m, headless mount gate 5.43m.
   `web-tests (a)` 35.0m; run wall 35.0m (0m queue).
-- After steps (run `49882729076`): `web-extras` 17.00m job (queue 3.6m;
-  toolchain 1.32m, board browser gate 8.03m, headless mount gate 7.35m).
-  `web-tests (a)` 18.57m (suite 18.28m; cache restore missed; produced check:
-  `~/.nsh/target` 4.0G, `~/.nsh/builds` 528K, `~/.nsh/nshms` 800K, no
-  `web/target`; `produced=true`). Run wall 24.8m from creation to the last job
-  (19:18:39→19:43:24), including ~2m queue while two other 11-job PR runs held
-  the hosted pool. The run was cancelled externally at 28.1m after all steps
-  had completed; 24.8m is the measured wall, not the cancelled run conclusion.
+- After steps (final run `49903943220`, head `bd2ce208`, 9-job graph):
+  `web-extras` 17.00m (board browser gate 8.00m, headless mount gate 7.31m);
+  `web-tests (a)` 18.0m (suite 17.62m), `web-tests (b/c)` 19.8/20.9m;
+  `gates` 6.4m, `race (a/b/c)` 15.0/15.7/13.9m, `test-windows` 11.2m. Run wall
+  21.2m (0.3m queue); the critical path is `web-tests (c)` 20m52s. The shard-a
+  produced check: `~/.nsh/target` 4.0G, `~/.nsh/builds` 528K,
+  `~/.nsh/nshms` 800K, no `web/target`; `produced=true`.
+- Intermediate run `49882729076` (11-job draft before the citations/image
+  fold) measured 24.8m to the last job and was cancelled externally at 28.1m
+  after its steps had completed; `web-tests (c)` and `race (a)` show
+  `cancelled`, so it is not the clean comparison. Its `web-tests (a)` was
+  18.57m (suite 18.28m) and `web-extras` 17.00m (toolchain 1.32m, board
+  8.03m, headless 7.35m).
 - Low-risk offset: `citations` and `image` are now steps in `gates`, not
   separate jobs. The PR graph is 9 jobs (`gates`, `race (a/b/c)`,
   `web-tests (a/b/c)`, `web-extras`, `test-windows`), so two overlapping runs
@@ -73,8 +78,11 @@ After: 12 entries, 3071.9 MiB; no `refs/.../tags/` entry remains.
 The `produced=false` save path is corrected from `~/.cargo/targets` (never
 written by nsh 0.10) to `~/.nsh/target` plus `~/.nsh/builds`; the check now runs
 on every shard-a run so a PR log proves the directories exist, while the save
-remains main + cache-miss only. The cache key, read-only PR restores and the
-main-only single writer are unchanged.
+remains main + cache-miss only. The key now carries an explicit path-set
+version, `nsh-web-tests-<os>-0.10.0-ps2-<hash>` (the `ps2` segment): actions/cache
+already invalidates on a path-set change, and the key records the same fact so
+the pre-#434 0.9 shard entries cannot be restored by a 0.10 runner. The
+read-only PR restores and the main-only single writer are unchanged.
 
 ## 4. Red path
 
@@ -118,9 +126,10 @@ main-only single writer are unchanged.
   `ci-ok`, not the old names.
 - A docs-only path filter with `ci-ok` was not added; it needs a required-check
   design that cannot hide a citations failure on a docs change.
-- The after code run `49882729076` was cancelled externally after all its
-  successful steps (PR head `ea8be3c9`); the final evidence commit's run is the
-  clean final-head check. The job-level timings above are unaffected.
+- The final clean check is run `49903943220` on head `bd2ce208` (21.2m wall,
+  9 jobs green). The earlier 11-job run `49882729076` was cancelled externally
+  after its successful steps and is quoted only as the intermediate split
+  measurement.
 
 ## 7. Docker Hub mirror (#444)
 
@@ -142,7 +151,7 @@ main-only single writer are unchanged.
   `public.ecr.aws/docker/library/golang:1.27.3` (the same Docker Official
   Image); the distroless runtime stage (`gcr.io`) is unchanged. This is still
   the #444 reliability fix, not a product image change.
-- The final head run after both mirrors is the clean final-head check; its run
-  id and result are in PR #436's body. If `public.ecr.aws` also fails to pull,
+- The final head run after both mirrors is `49903943220` (head `bd2ce208`):
+  success, all 9 jobs green, 21.2m wall. If `public.ecr.aws` also fails to pull,
   the fallback is `mirror.gcr.io/library/postgres:18`, with both failure logs
   recorded in the PR before any further change.

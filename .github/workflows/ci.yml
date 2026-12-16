@@ -443,6 +443,12 @@ jobs:
       # resolved version. The key also names the NSH version (0.10.0). A
       # manifest change therefore lands on a fresh key instead of reusing
       # objects built for a different feature set.
+      #
+      # `ps2` is the explicit path-set version. #434 changed the payload from
+      # the never-written `~/.cargo/targets` to the real `~/.nsh/target`;
+      # actions/cache already derives its own path-set version, and this
+      # segment records the same invalidation in the key so the pre-#434 0.9
+      # shard entries can never be restored by a 0.10 runner again.
       - uses: actions/cache/restore@v4
         id: nsh-cache
         with:
@@ -452,9 +458,9 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.10.0-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.10.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.10.0-
+            nsh-web-tests-${{ runner.os }}-0.10.0-ps2-
       # Issue #212: a self-hosted runner keeps its cache between jobs, so the
       # archive restore/save above is pure overhead there and the job is told to
       # reuse the persistent dirs in place. A hosted runner has a fresh home per
@@ -579,9 +585,9 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.10.0-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.10.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.10.0-
+            nsh-web-tests-${{ runner.os }}-0.10.0-ps2-
       - name: web test toolchain (extras)
         # `nsh test --target web` builds the wasm test harness, so it needs the
         # wasm32 target and the wasm-bindgen CLI matching nsh's runtime. The CLI
