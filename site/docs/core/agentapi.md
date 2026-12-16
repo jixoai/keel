@@ -77,7 +77,7 @@ answers 202 with the same body plus a `queued` block — `internal/httpapi/serve
 
 ## 3. Harness API endpoints
 
-From `internal/harnessapi/api.go:561`:
+From `internal/harnessapi/api.go:567`:
 
 | Method | Path | Semantics |
 |---|---|---|
@@ -181,13 +181,13 @@ capability discovery flag is `false` at the same time, so a client can hide the 
 ## 6. Capabilities and downgrade
 
 The discovery document is the only correct way for a client to learn what this deployment serves
-(`internal/harnessapi/api.go:819`). The shape (abridged — the booleans shown describe a fully wired
+(`internal/harnessapi/api.go:841`). The shape (abridged — the booleans shown describe a fully wired
 `keel serve`; a deployment without a seam reports the same key as `false`, and deployment-wired
 blocks appear only when their seam is wired):
 
 ```json
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
- "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"plugins":true,
+ "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"file.fetch":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
              "sessions.cancel":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
@@ -202,6 +202,7 @@ blocks appear only when their seam is wired):
            "searchPageDefault":20,"searchPageMax":100,
            "exportPageDefault":200,"exportPageMax":500,"exportPageBytes":524288,
            "deliverablesDefault":100,"deliverablesMax":500},
+ "urlFetch":{"maxBytes":16777216,"timeoutMillis":15000,"maxConcurrentPerTenant":4,"ratePerMinute":60,"maxUrlLength":2048},
  "hooks":["subagent.started","subagent.finished","trigger.before","trigger.after",
           "turn.started","turn.finished","decision.opened","decision.answered","mcp.surface.changed"],
  "plugins":["keel.example"],"pluginRevision":3,
@@ -214,7 +215,11 @@ blocks appear only when their seam is wired):
 secrets, skills), `mcp.*` (apps and events), `decision.*` (`decision.batchClarify` for multi-question
 `questions[]`, `decision.skip` for the skip primitive; absent or false means the server refuses those
 requests and the client hides the controls) and `team.tasks`. `configFile` is a block rather than a
-flag: it is present only when the deployment loaded a `config.toml` file loader.
+flag: it is present only when the deployment loaded a `config.toml` file loader. `file.fetch` is true
+only when the server-side URL fetch stack (`POST /v1/files/fetch`) is wired; its enforced budget is
+published in the `urlFetch` block (`maxBytes`, `timeoutMillis`, `maxConcurrentPerTenant`,
+`ratePerMinute`, `maxUrlLength`), present only when wired — an absent block means clients keep their
+own conservative default.
 
 Rules a client should follow:
 
