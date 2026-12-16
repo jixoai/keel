@@ -78,6 +78,21 @@ seam both exit 0 with the real proof), so exit 1 is attributable to the bogus
 binary. The assertion stayed at exit 1 — the failure mode was made real, not
 weakened.
 
+### The auto-placed package is actually executed
+
+The point is not only that `--check` passes: `run <group>` must include the
+auto-placed package in the command it executes. With the manifest that omits
+`internal/fetchurl`, `--print c` (the same effective split `run c` executes)
+contains it:
+
+```
+$ ... manifest without internal/fetchurl ...
+$ node scripts/race-shards.mjs --print c | tr ' ' '\n' | grep -c fetchurl
+1
+$ node scripts/race-shards.mjs --print c | tr ' ' '\n' | grep fetchurl
+github.com/jixoai/keel/internal/fetchurl
+```
+
 ### Coverage: the two failure modes the issue names
 
 - `internal/webpush` (from #380) red PR #392: with the manifest that
@@ -100,3 +115,31 @@ weakened.
 - `--check` still fails on a duplicate, a declared entry outside the
   tree/module, a bad group set, an unfillable empty group, a disk/manifest
   mismatch and a missing tool; each block ends with the exact command.
+
+### Live drift while this PR was open
+
+`origin/main` advanced twice during the work (#402 `80f655d3`, #398 `cadd96b3`),
+which is the exact multi-session situation the issue describes. #398 hand-added
+`src/screens/approval-batch.tui.test.tsx` to `scripts/web-tests-shards.json`;
+#402 did not touch the manifests. This branch was rebased (no merge commit).
+
+Resolving the pre-#398 manifest against the rebased tree (the manifest this
+branch carried before the rebase) placed that file itself:
+
+```
+auto: src/screens/approval-batch.tui.test.tsx -> c (sha256 2cc0949ec6be286d…, mod3=2)
+counts: a=58 b=55 c=52
+reversed input identical: true
+errors: []
+```
+
+The hand edit and the hash rule agree on the shard (c), so a regeneration is
+not needed for this file and no declared member moved. `--check` on the merged
+tree is green without a regeneration:
+
+```
+$ node scripts/race-shards.mjs --check
+race-shards: 147 packages (a=48, b=49, c=50); union equals go list ./... and no package is duplicated
+$ node scripts/web-tests-shards.mjs --check
+web-tests shards: 165 files (a=58, b=55, c=52); union matches git ls-files and the tree; no duplicates
+```
