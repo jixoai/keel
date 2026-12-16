@@ -64,6 +64,8 @@ export interface SettingsShellProps {
   children: JSX.Element;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Preview-only: keep sections interactive without reading/writing device storage. */
+  persist?: boolean;
 }
 
 /** The settings page: icon rail (68 → 268 from lg) + one content card. */
@@ -78,7 +80,7 @@ export function SettingsShell(props: SettingsShellProps) {
 
   // The remembered section, read once on mount (async storage).
   effect(() => {
-    if (props.initialSection !== undefined) return;
+    if (props.initialSection !== undefined || props.persist === false) return;
     void (async () => {
       const stored = await Storage.getItem(SETTINGS_SECTION_STORAGE_KEY);
       if (stored === null || stored.length === 0) return;
@@ -90,7 +92,7 @@ export function SettingsShell(props: SettingsShellProps) {
   const selectSection = (sectionId: string) => {
     if (props.section === undefined) {
       ownSection.set(sectionId);
-      void Storage.setItem(SETTINGS_SECTION_STORAGE_KEY, sectionId);
+      if (props.persist !== false) void Storage.setItem(SETTINGS_SECTION_STORAGE_KEY, sectionId);
     }
     props.onSectionChange?.(sectionId);
   };

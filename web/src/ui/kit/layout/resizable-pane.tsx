@@ -250,6 +250,10 @@ export interface ResizablePaneProps {
   handleInsetPx?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Preview-only: keep panes interactive without reading/writing device storage. */
+  persist?: boolean;
+  /** Preview-only: lay out against this width instead of the real window width. */
+  viewportWidthPx?: number | (() => number);
 }
 
 /**
@@ -260,7 +264,7 @@ export interface ResizablePaneProps {
 export function ResizablePane(props: ResizablePaneProps) {
   // The viewport is the app's own fact (`windowSize`, no container queries);
   // it decides the band and therefore which columns are columns.
-  const viewportWidthPx = () => windowSize().width;
+  const viewportWidthPx = () => props.viewportWidthPx !== undefined ? (typeof props.viewportWidthPx === "function" ? props.viewportWidthPx() : props.viewportWidthPx) : windowSize().width;
   const columns = () =>
     (["leftNav", "secondaryNav", "extensionRail"] as PaneRole[]).filter(
       (role) => columnOf(props, role) != null,
@@ -332,6 +336,7 @@ export function ResizablePane(props: ResizablePaneProps) {
   // column's range (the clamp runs at render), and a host without storage keeps
   // the defaults.
   effect(() => {
+    if (props.persist === false) return;
     void (async () => {
       for (const role of ["leftNav", "secondaryNav", "extensionRail"] as PaneRole[]) {
         if (columnOf(props, role) == null) continue;
@@ -362,7 +367,7 @@ export function ResizablePane(props: ResizablePaneProps) {
     const next = clampPaneWidth(nextWidthPx, rangeOf(role));
     widths[role].set(next);
     columnOf(props, role)?.onWidthChange?.(next);
-    if (options.persist) {
+    if (options.persist && props.persist !== false) {
       void Storage.setItem(PANE_WIDTH_STORAGE_KEYS[role], String(next)).catch(() => {
         /* a host without storage just forgets the width */
       });

@@ -279,26 +279,35 @@ export const color = {
 };
 
 /**
- * The 4px spacing ladder, plus 2px and 6px steps the dense chrome needs.
- * Use `space.md` for the default gap between stacked controls, `space.lg` for
- * panel padding, `space.xl`/`space["2xl"]` for section rhythm.
+ * The global 4px-multiple spacing ladder. Every value is a multiple of 4, and
+ * the names follow Gestalt proximity rather than magnitude:
+ * - `xxs` / `xs` / `dense`: within one unit — an icon with its label, a badge's
+ *   line box, a tight header stack.
+ * - `sm` / `md`: related controls in one group — form stacks, action rows,
+ *   menu-row insets.
+ * - `lg`: a subgroup inside a panel — header to body, title to description.
+ * - `xl`: a panel or popup's outer padding; one nested layer must never use a
+ *   larger inset than its container (outer `xl` → inner `lg` → `md` → `xs`).
+ * - `2xl` / `3xl` / `4xl`: page sections, board-level rhythm, empty-state hero.
+ * Use `space.md` for stacked controls, `space.xl` for panel/popup padding, and
+ * `space["2xl"]`+ for section rhythm. Legacy names (`xxs`, `dense`, `sm`) stay
+ * on the ladder so existing call sites never fall back to off-grid pixels.
  */
 export const space = {
   none: 0,
-  /** 2px — hairline insets, badge vertical padding. */
-  xxs: 2,
-  /** 3px — the compressed step between an icon and its label (a tab's
-   * glyph/label stack, a legend); the only sub-ladder gap the product uses. */
-  dense: 3,
-  /** 4px — the unit step (toolbar gaps, chip padding). */
+  /** 4px — tightest intra-unit gap and badge vertical padding. */
+  xxs: 4,
+  /** 4px — the compressed dense-chrome step (alias on the 4px grid). */
+  dense: 4,
+  /** 4px — the unit step (toolbar gaps, chip padding, icon-label stack). */
   xs: 4,
-  /** 6px — dense list rows. */
-  sm: 6,
-  /** 8px — the default gap between stacked controls. */
+  /** 8px — compact related-control gap and menu-row horizontal inset. */
+  sm: 8,
+  /** 8px — the default gap between stacked controls and grouped items. */
   md: 8,
-  /** 12px — control padding, inline groups. */
+  /** 12px — subgroup gap and inline groups inside a 16px panel. */
   lg: 12,
-  /** 16px — panel padding, card padding. */
+  /** 16px — panel, popup and card padding. */
   xl: 16,
   /** 24px — section rhythm inside a column. */
   "2xl": 24,

@@ -14,18 +14,14 @@
 // KitGallery resolves against the same generated registry (a sub-component that
 // has not landed renders as "missing child: <Name>" instead of breaking the
 // build). The kit's `harness-*.tsx` files are the usage reference.
-import { Text, View } from "nsh";
-import { color } from "../src/ui/kit/tokens";
+import { Text, View, type JSX } from "nsh";
+import { alpha, color, radius, space, typeScale, weight } from "../src/ui/kit/tokens";
 
 export type KitGroupId = "base" | "form" | "container" | "overlay" | "layout" | "block";
 
 export const PREVIEW_STATES = ["default", "loading", "empty", "error", "permission-denied", "disabled", "expired", "success", "press"] as const;
 export type KitStateId = typeof PREVIEW_STATES[number];
-export type PreviewSource = "kit" | "preview";
 export type KitState = { id: KitStateId; props?: Record<string, unknown> };
-export type PreviewVariant = { id: string; props?: Record<string, unknown> };
-export type PreviewSupport = { supported: true; props?: Record<string, unknown> } | { supported: false; explanation: string };
-export type PreviewEntry = KitEntry & { id: string; source: PreviewSource; category: "primitive" | "composite"; variants: readonly PreviewVariant[]; scenarios: readonly { id: string; containerWidth?: 320 | 720; note: string }[]; containerSensitivity: "container-sensitive" | "container-insensitive"; support: Record<KitStateId, PreviewSupport> };
 
 /** A component the gallery renders dynamically (see the generated registry). */
 export type KitNode = (props: any) => any;
@@ -58,10 +54,87 @@ export const KIT_GROUPS: ReadonlyArray<{ id: KitGroupId; label: string }> = [
   { id: "container", label: "C3 · 容器件" },
   { id: "overlay", label: "C4 · 浮层与导航" },
   { id: "layout", label: "C5 · 布局原语" },
-  { id: "block", label: "L · 布局块（zcode 参数）" },
+  { id: "block", label: "L · 布局块" },
 ];
 
-const text = (value: string) => <Text>{` ${value} `}</Text>;
+const text = (value: string) => <Text style={{ color: color.foreground }}>{` ${value} `}</Text>;
+
+const demoHeading = (value: string) => <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{value}</Text>;
+const demoMuted = (value: string) => <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{value}</Text>;
+const demoNavRow = (label: string, active = false) => (
+  <View style={{ paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.sm, backgroundColor: active ? alpha(color.primary, 0.14) : "transparent" }}>
+    <Text style={{ fontSize: typeScale.xs, fontWeight: active ? weight.semibold : weight.regular, color: active ? color.primary : color.foreground }}>{label}</Text>
+  </View>
+);
+const demoCard = (children: JSX.Element) => (
+  <View style={{ padding: space.md, gap: space.xs, borderWidth: 1, borderColor: alpha(color.border, 0.8), borderRadius: radius.lg, backgroundColor: color.card }}>{children}</View>
+);
+
+const demoNav = () => (
+  <View style={{ padding: space.md, gap: space.xs }}>
+    <Text style={{ fontSize: typeScale.xs, fontWeight: weight.semibold, color: color.mutedForeground }}>会话</Text>
+    {demoNavRow("修复 Select 弹层锚定", true)}
+    {demoNavRow("复核 Presentation World")}
+    {demoNavRow("更新预览构建脚本")}
+  </View>
+);
+const demoList = () => (
+  <View style={{ padding: space.md, gap: space.xs }}>
+    <Text style={{ fontSize: typeScale.xs, fontWeight: weight.semibold, color: color.mutedForeground }}>工作项</Text>
+    {demoNavRow("设计评审 · 2 个变体", true)}
+    {demoNavRow("浮层结果图层 · 键盘关闭")}
+    {demoNavRow("三 Player 无 iframe 画布")}
+  </View>
+);
+const demoMain = () => (
+  <View style={{ padding: space.lg, gap: space.md }}>
+    <View style={{ gap: space.xxs }}>
+      {demoHeading("修复 Select 弹层锚定")}
+      {demoMuted("C2 · 表单件 · 2 个变体待确认")}
+    </View>
+    {demoCard(demoMuted("画布中的 Select 弹层已按真实锚点展开；Presentation World 展示全部变体与状态。"))}
+    <View style={{ flexDirection: "row", gap: space.xs }}>
+      {["#form", "#overlay"].map((tag) => <View style={{ paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: alpha(color.primary, 0.12) }}><Text style={{ fontSize: typeScale.xs, color: color.primary }}>{tag}</Text></View>)}
+    </View>
+  </View>
+);
+const demoContext = () => (
+  <View style={{ padding: space.md, gap: space.sm }}>
+    {demoHeading("上下文")}
+    {demoMuted("状态 · 进行中")}
+    {demoMuted("标签 · form / overlay")}
+    <View style={{ height: 1, backgroundColor: alpha(color.border, 0.8) }} />
+    {demoMuted("浮层锚定已校准，关闭后焦点回到触发按钮。")}
+  </View>
+);
+const demoHeader = () => (
+  <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1 }}>
+    {demoHeading("工作区")}
+    {demoMuted("主区 min 320")}
+  </View>
+);
+const demoConversation = () => (
+  <View style={{ gap: space.md }}>
+    <View style={{ alignSelf: "flex-end", maxWidth: 280, padding: space.md, borderRadius: radius.lg, backgroundColor: color.primary }}>
+      <Text style={{ fontSize: typeScale.sm, color: color.primaryForeground }}>Select 弹层锚定修好了吗？</Text>
+    </View>
+    <View style={{ alignSelf: "flex-start", maxWidth: 360, padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: alpha(color.border, 0.8), backgroundColor: color.card }}>
+      <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>已经用三 Player 架构校准，并可在 Presentation World 检查全部变体。</Text>
+    </View>
+  </View>
+);
+const demoStatusRail = () => (
+  <View style={{ padding: space.md, gap: space.xs }}>
+    {demoHeading("运行中")}
+    {demoMuted("3 个工作项 · 2 个待确认")}
+  </View>
+);
+const demoComposer = () => (
+  <View style={{ padding: space.md, gap: space.xs }}>
+    {demoMuted("回复消息…")}
+    <Text style={{ fontSize: typeScale.xs, fontWeight: weight.semibold, color: color.primary }}>发送 ↵</Text>
+  </View>
+);
 
 /** default / disabled / error — the three states every kit component owes. */
 const TRIO: KitState[] = [
@@ -117,7 +190,7 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Spinner",
     group: "base",
-    base: { size: 14 },
+    base: { size: 24 },
     states: defaultThenEmpty({ size: 8 }),
   },
   {
@@ -141,7 +214,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "error", props: { value: 1, tone: "danger" } },
       { id: "empty", props: { value: 0 } },
     ],
-    note: "进度条：轨道是凹槽，填充是实心墨面（solid-glass Progress）",
+    note: "进度条：凹槽轨道 + 实心墨面填充。",
   },
 
   // C2 · 表单件
@@ -156,6 +229,51 @@ export const KIT_MANIFEST: KitEntry[] = [
     group: "form",
     base: { placeholder: "示例文本", defaultValue: "示例文本", rows: 3 },
     states: TRIO,
+  },
+  {
+    name: "InputGroup",
+    wide: true,
+    group: "form",
+    base: { accessibilityLabel: "搜索", children: text("过滤条件") },
+    compose: (need) => {
+      const Input = need("InputGroupInput");
+      const Addon = need("InputGroupAddon");
+      const AddonText = need("InputGroupText");
+      const Button = need("InputGroupButton");
+      const TextInput = need("InputGroupTextarea");
+      return { children: <><Addon><AddonText>https://</AddonText></Addon><Input placeholder="api.example.test" /><Button label="检查" /><TextInput rows={2} placeholder="多行" /></> };
+    },
+    states: defaultThenEmpty({ children: null }),
+  },
+  {
+    name: "ButtonGroup",
+    group: "base",
+    base: { children: text("上一项 · 下一项"), accessibilityLabel: "分页操作" },
+    states: defaultThenEmpty({ children: null }),
+  },
+  {
+    name: "ToastViewport",
+    group: "overlay",
+    base: { toasts: [{ id: "preview-toast", title: "已保存", tone: "success" }] },
+    states: defaultThenEmpty({ toasts: [] }),
+  },
+  {
+    name: "TooltipText",
+    group: "overlay",
+    base: { label: "快捷提示" },
+    states: defaultThenEmpty({ label: "" }),
+  },
+  {
+    name: "ComposerSurface",
+    group: "container",
+    base: { children: text("输入内容") },
+    states: defaultThenEmpty({ children: null }),
+  },
+  {
+    name: "FieldGroup",
+    group: "form",
+    base: { children: text("字段组") },
+    states: defaultThenEmpty({ children: null }),
   },
   {
     name: "Segmented",
@@ -229,7 +347,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       placeholder: "请选择",
     },
     states: TRIO,
-    note: "shadcn 形态：items 是数据，弹层由 nsh/base 呈现",
+    note: "下拉选择：items 数据驱动；兼具表单与浮层角色。",
   },
   {
     name: "Command",
@@ -275,7 +393,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "error", props: { variant: "destructive", icon: "alert", children: null } },
       { id: "empty", props: { title: "", description: "", children: null } },
     ],
-    note: "内联提示：中性玻璃面 / 失败色玻璃面",
+    note: "内联提示：中性与失败两种语气。",
   },
   {
     name: "Card",
@@ -333,7 +451,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "disabled", props: { open: true } },
       { id: "empty", props: { open: false } },
     ],
-    note: "empty = 收起态（关闭时内容不占高）；静态 open=true 起始时 native Collapsible 不渲染 content（0→1 展开路径由 kit 单测覆盖）",
+    note: "可折叠区域：收起后内容不占高度。",
   },
   {
     name: "Accordion",
@@ -378,22 +496,22 @@ export const KIT_MANIFEST: KitEntry[] = [
       };
     },
     states: defaultThenEmpty({ children: null }),
-    note: "Tabs 是 tab 列表，TabsContent 是面板（shadcn 形态）",
+    note: "标签页：Tab 列表 + TabsContent 面板。",
   },
   {
     name: "Table",
     group: "container",
     compose: (need) => {
-      const Table = need("Table");
       const HeaderRow = need("TableHeaderRow");
       const Th = need("Th");
       const Body = need("TableBody");
       const BodyRow = need("TableBodyRow");
       const Td = need("Td");
+      const Caption = need("TableCaption");
+      const Footer = need("TableFooter");
       return {
         children: (
-          <Table accessibilityLabel="运行记录">
-            <>
+          <>
               <HeaderRow>
                 <>
                   <Th>{text("会话")}</Th>
@@ -408,13 +526,14 @@ export const KIT_MANIFEST: KitEntry[] = [
                   </>
                 </BodyRow>
               </Body>
-            </>
-          </Table>
+              <Footer>{text("共 1 条记录")}</Footer>
+              <Caption>{text("最近运行记录")}</Caption>
+          </>
         ),
       };
     },
     states: defaultThenEmpty({ children: null }),
-    note: "tasks 把它放在 C3 容器组",
+    note: "数据表格：表头、内容行、页脚与说明。",
   },
 
   // C4 · 浮层与导航
@@ -423,7 +542,7 @@ export const KIT_MANIFEST: KitEntry[] = [
     group: "overlay",
     base: { open: false, title: "对话框", description: "说明文字", children: text("对话框内容") },
     states: closedStates({}),
-    note: "窗口层浮层（NSH dialog）：gallery 只渲染关闭态，自动打开会遮住整页",
+    note: "窗口层对话框：主画布展示结果图层，可在“展示”中查看真实交互。",
   },
   {
     name: "AlertDialog",
@@ -437,21 +556,21 @@ export const KIT_MANIFEST: KitEntry[] = [
       destructive: true,
     },
     states: closedStates({}),
-    note: "窗口层浮层：gallery 只渲染关闭态",
+    note: "确认型窗口浮层：destructive 确认与取消操作。",
   },
   {
     name: "Sheet",
     group: "overlay",
     base: { open: false, side: "right", title: "筛选", children: text("抽屉内容") },
     states: closedStates({}),
-    note: "窗口层浮层：gallery 只渲染关闭态",
+    note: "边界抽屉：支持 top / bottom / left / right 方位。",
   },
   {
     name: "Popover",
     group: "overlay",
     base: { trigger: text("气泡触发"), children: text("气泡内容") },
     states: defaultThenEmpty({ children: null }),
-    note: "组合形态：trigger + 内容子元素",
+    note: "锚定气泡：trigger + 内容子元素。",
   },
   {
     name: "Tooltip",
@@ -462,7 +581,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "disabled", props: { disabled: true } },
       { id: "empty", props: { label: "", children: text("") } },
     ],
-    note: "内容走 label / 子元素（不是 content）；浮层默认隐藏，gallery 不自动 open（会浮到别的卡片上）",
+    note: "轻量提示气泡：由宿主元素的 tooltip 槽承载。",
   },
   {
     name: "DropdownMenu",
@@ -484,7 +603,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       };
     },
     states: defaultThenEmpty({ children: null }),
-    note: "组合形态：trigger + Item / Label / Separator",
+    note: "下拉菜单：trigger + Label / Item / Separator。",
   },
   {
     name: "ContextMenu",
@@ -492,10 +611,11 @@ export const KIT_MANIFEST: KitEntry[] = [
     base: { trigger: text("右键区域") },
     compose: (need) => {
       const Item = need("ContextMenuItem");
-      return { menu: <Item label="复制路径" /> };
+      const Separator = need("ContextMenuSeparator");
+      return { menu: <><Item label="复制路径" /><Separator /></> };
     },
     states: defaultThenEmpty({ menu: null }),
-    note: "组合形态：trigger + menu 子元素",
+    note: "右键菜单：trigger + menu 子元素。",
   },
   {
     name: "Toast",
@@ -506,7 +626,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "error", props: { tone: "danger", title: "保存失败", description: "网络不可达" } },
       { id: "empty", props: { title: "", description: "", children: null } },
     ],
-    note: "内容走 title / description（不是 message）",
+    note: "轻量提示条：支持 default / success / warning / danger 色调。",
   },
   {
     name: "Empty",
@@ -537,6 +657,7 @@ export const KIT_MANIFEST: KitEntry[] = [
     group: "overlay",
     compose: (need) => {
       const List = need("BreadcrumbList");
+      const Ellipsis = need("BreadcrumbEllipsis");
       const Item = need("BreadcrumbItem");
       const Link = need("BreadcrumbLink");
       const Page = need("BreadcrumbPage");
@@ -549,6 +670,7 @@ export const KIT_MANIFEST: KitEntry[] = [
                 <Link label="首页" />
               </Item>
               <Separator />
+              <Ellipsis />
               <Item>
                 <Page label="设置" />
               </Item>
@@ -558,7 +680,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       };
     },
     states: defaultThenEmpty({ children: null }),
-    note: "层级组合：List / Item / Link / Separator / Page",
+    note: "层级路径：列表 / 项 / 链接 / 分隔符 / 当前页。",
   },
 
   {
@@ -599,7 +721,7 @@ export const KIT_MANIFEST: KitEntry[] = [
       };
     },
     states: defaultThenEmpty({ children: null }),
-    note: "当前页是实心墨面；其余页是清玻璃",
+    note: "分页导航：当前页实心、其余清玻璃。",
   },
 
   // C5 · 布局原语
@@ -624,12 +746,12 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "disabled", props: { disabled: true } },
       { id: "empty", props: { children: null } },
     ],
-    note: "shadcn 形态：PanelGroup + Panel（handle 4px band / 16px 键盘步长在组件内）",
+    note: "可拖拽面板组：4px 分割条 + 16px 键盘步长。",
   },
   {
     name: "IconButton",
     group: "base",
-    base: { label: "关闭" },
+    base: { icon: "x", label: "关闭" },
     states: TRIO,
   },
   {
@@ -638,40 +760,45 @@ export const KIT_MANIFEST: KitEntry[] = [
     group: "layout",
     base: {
       testID: "gallery-resizable-pane",
+      persist: false,
       mainMinWidthPx: 320,
-      leftNav: { children: text("左导航") },
-      secondaryNav: { children: text("二级导航") },
-      extensionRail: { children: text("右扩展栏") },
-      main: text("主区"),
     },
+    compose: () => ({
+      leftNav: { children: demoNav() },
+      secondaryNav: { children: demoList() },
+      extensionRail: { children: demoContext() },
+      main: demoMain(),
+    }),
     states: [
       { id: "default" },
       { id: "empty", props: { secondaryNav: null, extensionRail: null } },
       { id: "error", props: { leftNav: { children: text("左导航"), collapsed: true } } },
     ],
-    note: "三栏容器（#147）：拖拽/键盘/双击复位/持久化与 1280/1024/768/390 折叠规则在组件内",
+    note: "三栏容器：拖拽 / 键盘调整 / 双击复位，支持窄屏折叠。",
   },
   {
     name: "Sidebar",
     group: "layout",
-    base: { collapsed: false, children: text("侧栏内容") },
+    base: { collapsed: false, persist: false },
+    compose: () => ({ children: demoNav() }),
     states: [
       { id: "default" },
       { id: "empty", props: { collapsed: true, children: null } },
       { id: "error", props: { collapsed: false, children: null } },
     ],
-    note: "empty = 折叠成 4px 条（264 / 50% / 16px 步长在组件内）",
+    note: "侧边栏：可折叠为 4px 条并支持拖拽调整宽度。",
   },
   {
     name: "SidePane",
     group: "layout",
-    base: { open: true, children: text("右面板 45%") },
+    base: { open: true, persist: false },
+    compose: () => ({ children: demoContext() }),
     states: [
       { id: "default" },
       { id: "empty", props: { open: false, children: null } },
       { id: "error", props: { open: true, children: null } },
     ],
-    note: "45% / min 240 / max 65%；独立渲染时宽度按窗口折算",
+    note: "右侧扩展栏：默认 45%，最小 240px，最大 65%。",
   },
 
   // L · 布局块
@@ -680,18 +807,21 @@ export const KIT_MANIFEST: KitEntry[] = [
     wide: true,
     group: "block",
     base: {
-      header: text("标题栏 h-12"),
-      sidebar: text("侧栏 264"),
-      main: text("主区 min 320"),
-      sidePane: text("右栏 45%"),
       defaultSidePaneOpen: true,
+      persist: false,
     },
+    compose: () => ({
+      header: demoHeader(),
+      sidebar: demoNav(),
+      main: demoMain(),
+      sidePane: demoContext(),
+    }),
     states: [
       { id: "default" },
       { id: "empty", props: { sidebar: null, sidePane: null } },
       { id: "error", props: { defaultSidebarCollapsed: true } },
     ],
-    note: "参数在块内（264/50%/16px/4px 折叠/767 断点/自动折叠阈值），gallery 不传壳宽",
+    note: "工作区壳层：标题栏 + 侧栏 + 主区 + 右侧上下文。",
   },
   {
     name: "SettingsShell",
@@ -703,6 +833,7 @@ export const KIT_MANIFEST: KitEntry[] = [
         { id: "model", label: "模型", icon: "spark" },
       ],
       breadcrumb: ["设置", "通用"],
+      persist: false,
       children: text("内容列 max-w-4xl"),
     },
     states: [
@@ -710,23 +841,26 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "empty", props: { children: null } },
       { id: "error", props: { section: "model" } },
     ],
-    note: "rail 68 → lg 268，内容卡 + h-12 面包屑，分区记忆在块内",
+    note: "设置壳层：图标栏（68→268）+ 内容卡 + 面包屑。",
   },
   {
     name: "ConversationColumn",
     group: "block",
-    base: { children: text("对话列（2xl / 4xl / 6xl 档）") },
+    base: {},
+    compose: () => ({ children: demoConversation() }),
     states: [
       { id: "default" },
       { id: "empty", props: { draft: true } },
       { id: "error", props: { children: null } },
     ],
-    note: "empty = 草稿/空态（max-w-2xl，无左移）",
+    note: "对话列：按窗口适配 2xl / 4xl / 6xl 内容宽度。",
   },
   {
     name: "ConversationStatusRail",
     group: "block",
-    base: { variant: "inline", children: text("状态栏（≥1280 宽 320）") },
+    base: { variant: "inline" },
+    compose: () => ({ children: demoStatusRail() }),
+    note: "会话状态栏：行内 / mini 两种形态。",
     states: [
       { id: "default" },
       { id: "empty", props: { variant: "mini", label: "状态", children: null } },
@@ -736,7 +870,9 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "ComposerDock",
     group: "block",
-    base: { children: text("输入区（sticky dock / rounded-2xl / p-3 / focus ring）") },
+    base: { backToBottomVisible: true, onBackToBottom: () => {} },
+    compose: () => ({ children: demoComposer() }),
+    note: "输入区停靠栏：圆角浮岛 + 回到底部按钮。",
     states: [
       { id: "default" },
       { id: "empty", props: { draft: true } },
@@ -746,29 +882,3 @@ export const KIT_MANIFEST: KitEntry[] = [
 ];
 
 /** Preview renderer names only; renderer modules are resolved by gen-registry.mjs. */
-export const PREVIEW_MANIFEST: PreviewEntry[] = [{
-  id: "ContainerProof", name: "ContainerProof", source: "preview", category: "composite", group: "block",
-  variants: [{ id: "no-variants" }], scenarios: [
-    { id: "narrow", containerWidth: 320, note: "one column" },
-    { id: "wide", containerWidth: 720, note: "two columns" },
-  ], containerSensitivity: "container-sensitive",
-  states: [{ id: "default" }], support: Object.fromEntries(PREVIEW_STATES.map((id) => [id, id === "default" ? { supported: true } : { supported: false, explanation: `ContainerProof does not demonstrate ${id}.` }])) as Record<KitStateId, PreviewSupport>,
-  note: "Two container widths measured inside one unchanged viewport.",
-}];
-
-export const COMPONENTS_MANIFEST: PreviewEntry[] = [
-  ...KIT_MANIFEST.map((entry) => ({
-    ...entry, id: entry.name, source: "kit" as const,
-    category: (entry.compose || entry.group === "block" ? "composite" : "primitive") as "composite" | "primitive",
-    variants: [{ id: "no-variants" }], scenarios: [{ id: "default", note: "manifest example" }],
-    containerSensitivity: "container-insensitive" as const,
-    support: Object.fromEntries(PREVIEW_STATES.map((id) => {
-      const state = (entry.states ?? TRIO).find((candidate) => candidate.id === id);
-      return [id, state ? { supported: true, props: state.props } : { supported: false, explanation: `${entry.name} does not declare ${id}.` }];
-    })) as Record<KitStateId, PreviewSupport>,
-  })),
-  ...PREVIEW_MANIFEST,
-];
-
-/** Every public name the gate expects (the entry's own name plus its aliases). */
-export const KIT_NAMES: string[] = KIT_MANIFEST.flatMap((entry) => [entry.name, ...(entry.aliases ?? [])]);

@@ -6,6 +6,58 @@ Define the standalone ComponentsPreview review app that extends the existing kit
 
 ## ADDED Requirements
 
+### Requirement: Canvas mode MUST show the complete canonical live inventory together
+
+Canvas mode MUST represent each canonical manifest id once as live, read-only, or explicitly BLOCKED/UNCOVERED. Safe entries use real generated renderers; single-item and canvas share entry rendering, while kit mode remains independent. No duplicate inventory, bitmap, recursive entry, NSH edit, or production `web/src/**` edit is allowed. See design for card counts, provider and safety details.
+
+#### Scenario: A reviewer opens the all-components overview
+- **WHEN** the reviewer opens `?mode=canvas`
+- **THEN** every canonical id appears exactly once in a grouped card; safe entries are live and unsafe-to-mount entries are explicitly BLOCKED/UNCOVERED or read-only, never omitted or faked
+- **AND** status reports `canonicalCount`, `liveCount`, `blockedCount`, and `readOnlyCount`; blocked includes both BLOCKED and UNCOVERED cards (reported separately), and `liveCount + blockedCount + readOnlyCount = canonicalCount` (current source: 53 kit + 3 preview entries = 56), excluding helpers/types
+- **AND** acceptance requires exact canonical/rendered id-set equality, no duplicate ids, and each card classification backed by actual rendered evidence or an explicit safety/limitation record
+- **AND** Fit shows an overview, explicitly not coverage of all variants/states
+
+#### Scenario: A reviewer interacts with a compound or storage-affecting demo
+- **WHEN** the reviewer uses a live card's controls
+- **THEN** actual component state responds under its proper provider, including InputGroup
+- **AND** storage-affecting layout demos use public controlled/non-persisting APIs or show an explicit read-only limitation; an unsafe mount is BLOCKED/UNCOVERED, never faked
+- **AND** production appearance/settings/pane keys remain unchanged, without restoring or clearing storage to conceal writes
+
+### Requirement: Canvas navigation MUST use a bounded, measurable camera without stealing controls
+
+The preview MUST transform live Views using NSH transform/responder patterns, with local camera scale/pan, a finite generous world derived from actual group/card bounds, pointer-anchored Ctrl/Meta-wheel zoom, centroid-anchored pinch, two-axis wheel and mouse/touch pan, existing-kit +/-/Fit/Reset, and keyboard navigation. Interaction ownership MUST protect editable inputs, child controls, selectable text, nested scroll owners, and overlays. Camera transforms MUST NOT remount demos.
+
+#### Scenario: A reviewer navigates and finds a readable component
+- **WHEN** the reviewer pans, zooms, searches/jumps to a card, uses Fit, or uses Reset
+- **THEN** measured View transforms and hit targets follow the camera, zoom stays within declared bounds, Fit contains all actual cards, jump centers the chosen demo at 100%, and Reset centers the first card at 100%
+- **AND** all other cards remain mounted, search with no match offers clear-search recovery, and toolbar/status remain untransformed and reachable on mobile
+- **AND** camera-owned keyboard arrows/+/-/Fit/Reset and card navigation work with visible focus; release/cancel/terminate ends gestures cleanly
+
+#### Scenario: A reviewer edits a control instead of navigating
+- **WHEN** an input, textarea, editable selection, child control, nested scroller, or open overlay owns an interaction
+- **THEN** typing, selection, arrows, space, wheel, touch and pointer behavior remain owned by that target and do not move the camera
+- **AND** transformed visible controls activate their actual intended target at different scales and nonzero pan, and overlay dismissal restores its invoking control
+
+### Requirement: Canvas evidence MUST be fresh and prove rendered camera behavior
+
+Canvas evidence MUST use a fresh package/run directory; historical root reports/assets remain immutable and root hashes match before/after. The run records `keyboardMatrix` rows (`key`, expected/actual action, status, focus owner; including Home/End), camera/card bounds, ids, gestures, hit-testing, focus, mobile/theme/storage and screenshots. See design for rollup and evidence detail.
+
+#### Scenario: A new canvas evidence run is reviewed
+- **WHEN** a new packaged canvas run captures overview and readable targets at 375x667, 390x844, 768x1024, and 1440x900 in dark/light
+- **THEN** settled frame-boundary screen rectangles match camera/world transforms within 1 CSS px; unclamped pointer/pinch anchors and normalized pan deltas match within 1 CSS px, or the affected host coordinate path is explicitly UNCOVERED
+- **AND** actual transformed-control hits, camera keyboard pan/zoom/Fit/Reset and next/previous-card navigation, focus safety, both pan axes, wheel/pinch, Fit/search/Reset, clamps, cancellation and unchanged single-item/kit modes have evidence or explicit UNCOVERED status
+- **AND** the external NSH semantic-class collector gate stays BLOCKED/UNCOVERED, never PASS based on testID/data-* or DOM mutation; independent Shell behavior may proceed with non-marker evidence
+
+#### Scenario: A camera, keyboard, or viewport path is not measurable
+- **WHEN** NSH host behavior prevents reliable coordinate conversion or observation of wheel `deltaMode`, pinch centroid/distance, pointer release outside the viewport, resize recentering, readable-scale focus reveal, no-results recovery, mobile toolbar reachability, or card-local renderer failure
+- **THEN** the exact path is listed individually as UNCOVERED with the host limitation and is not treated as a pass or silently removed from the matrix
+- **AND** supported coordinate paths state screen/client/viewport/world conversions, CSS-pixel units, deltaMode normalization and actual observed release/cancel behavior
+
+#### Scenario: Phase-one documentation is complete
+- **WHEN** proposal, design, both capability specs, and tasks are synchronized as five documents and strict validation passes in both change repositories
+- **THEN** work stops for independent document review before product implementation, build, browser or capture work
+- **AND** all five authorized documents, including `specs/shell-multilayers-preview/spec.md`, are byte-identical between repositories; freeze/commit tasks remain pending explicit user authorization
+
 ### Requirement: The preview app MUST use one manifest and generated registries
 
 The standalone preview app MUST resolve entries through the shared manifest and generated registries. It MUST NOT maintain a second hand-written inventory.
@@ -56,7 +108,7 @@ The preview MUST expose selectors for the current entry, variant, and state. Uns
 
 #### Scenario: A reviewer selects an unsupported state
 - **WHEN** the reviewer selects a known state that the entry declares unsupported
-- **THEN** the preview renders a visible `ui-preview-support-unsupported` semantic marker and explanation
+- **THEN** the preview renders a visible explanation, does not render the component, and records the semantic marker assertion as UNCOVERED until the NSH class-transport dependency is available
 - **AND** it MUST NOT render a default or empty component while claiming the requested state is rendered
 
 ### Requirement: The preview app MUST demonstrate measured container-sensitive behavior
@@ -95,10 +147,10 @@ The change MUST keep the existing developer `/kit` route and its 390/768/1280 de
 
 ### Requirement: Preview evidence MUST be bound to the current build
 
-The preview capture MUST produce `openspec/changes/feat-components-preview-shell/evidence/preview/report.json`, screenshots, and a script-generated HTML report. The structured report MUST include `schemaVersion`, build identity, route, viewport, theme, container, entry/variant/state/scenario, semantic markers, geometry, screenshots, and computed uncovered scenarios.
+Historical root evidence MUST remain immutable. New canvas runs write under `evidence/preview/canvas/<run-id>/`; an optional write-once `canvas-rollup.json` references runs by path and SHA-256. Reports carry build, route/mode, viewport/theme, entry counts, camera geometry, screenshots, semantic markers and layered uncovered results. See design for the full evidence contract.
 
 #### Scenario: A preview evidence run completes
 - **WHEN** the capture script renders the required ComponentsPreview scenarios
-- **THEN** all required files are present and the report records their measured facts
-- **AND** missing or failed scenarios make `uncovered` non-empty and exit non-zero
-- **AND** an unavailable route or state is marked `UNCOVERED` rather than inferred from source code
+- **THEN** required files are present and the historical report remains unchanged
+- **AND** failed measured assertions fail the affected capability gate; unmeasurable or blocked scenarios remain explicitly UNCOVERED
+- **AND** route/state/camera behavior is never inferred from source code, and semantic-class transport remains a separate upstream-blocked gate

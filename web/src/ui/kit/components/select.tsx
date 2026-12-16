@@ -27,7 +27,7 @@
 // invalid. TUI: the trigger is one row with the chosen title and `▾`.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
-import { Select as NativeSelect, type SelectEntry, type SelectItem } from "nsh/base";
+import { Select as NativeSelect, type OpenChangeReason, type SelectEntry, type SelectItem } from "nsh/base";
 import { Icon } from "../../icons";
 import { color, radius, space, typeScale } from "../tokens";
 import { controlFieldHeight, controlHeight, controlIconSize, controlPadding, controlRadius, corners, focusRing, glassField, invalidRing, menuRow, popupSurface, withoutUndefined, type ControlSize } from "./styles";
@@ -38,6 +38,12 @@ export function Select(props: {
   items?: SelectItem[];
   value?: string | null;
   defaultValue?: string | null;
+  /** Controlled list visibility; omit to let the native select own it. */
+  open?: boolean | null;
+  /** Open at first while `open` is not set. */
+  defaultOpen?: boolean;
+  /** Reports every open/close; required when `open` is controlled. */
+  onOpenChange?: (event: { open: boolean; reason: OpenChangeReason }) => void;
   onChange?: (value: string | null) => void;
   placeholder?: string;
   size?: ControlSize;
@@ -70,6 +76,9 @@ export function Select(props: {
       items={props.items}
       value={props.value}
       defaultValue={props.defaultValue}
+      open={props.open ?? null}
+      defaultOpen={props.defaultOpen}
+      onOpenChange={(event) => props.onOpenChange?.(event)}
       placeholder={props.placeholder ?? "请选择"}
       searchable={props.searchable}
       searchPlaceholder={props.searchPlaceholder}

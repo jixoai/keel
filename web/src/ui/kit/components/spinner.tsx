@@ -28,7 +28,7 @@ export function Spinner(props: { size?: number; tint?: string; accessibilityLabe
         borderRadius: size() / 2,
         borderCurve: "continuous",
         borderWidth: 2,
-        borderColor: alpha(color.mutedForeground, 0.3),
+        borderColor: alpha(color.mutedForeground, 0.42),
         borderTopColor: props.tint ?? color.foreground,
         animationName: "spin",
         animationDuration: 900,

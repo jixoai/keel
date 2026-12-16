@@ -45,13 +45,14 @@ export function Tooltip(props: {
       defaultOpen={props.defaultOpen}
       placement={props.placement ?? "top"}
       align={props.align ?? "center"}
-      offset={props.offset ?? 6}
+      offset={props.offset ?? space.sm}
       delay={props.delay ?? 500}
       disabled={props.disabled}
       style={[
         {
           maxWidth: 320,
-          paddingHorizontal: space.md,
+          // A compact bubble: 12px inline, 8px block, both on the 4px ladder.
+          paddingHorizontal: space.lg,
           paddingVertical: space.sm,
           borderRadius: radius.md,
           borderCurve: "continuous",

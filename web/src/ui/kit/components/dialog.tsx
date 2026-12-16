@@ -159,7 +159,9 @@ export function Dialog(props: {
               minHeight: 0,
               pointerEvents: "auto",
               flexDirection: "column",
-              gap: space.xl,
+              // Gestalt nesting: 16px outer padding frames 12px section gaps
+              // (header/body/footer), which in turn frame 8px group gaps.
+              gap: space.lg,
               padding: space.xl,
               // A phone's bottom safe area is inside the dialog layer; the card
               // keeps its last action above the home indicator, and the footer

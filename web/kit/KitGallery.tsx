@@ -25,6 +25,7 @@ import {
   kitBarrelPresent,
   kitComponentSources,
   kitComponentVia,
+  kitPublicInventory,
   kitComponents,
   kitDetected,
   kitUnlisted,
@@ -72,7 +73,10 @@ const statesOf = (entry: KitEntry): KitState[] => entry.states ?? TRIO;
 
 const cellProps = (entry: KitEntry, state: KitState): Record<string, unknown> => ({
   ...(entry.base ?? {}),
-  ...(entry.compose ? entry.compose(subComponent) : {}),
+  // InputGroup's compound children require lexical provider ownership. The
+  // standalone preview supplies its provider-safe adapter; the historical kit
+  // gallery keeps this entry renderable with its safe base text only.
+  ...(entry.name !== "InputGroup" && entry.compose ? entry.compose(subComponent) : {}),
   ...(state.props ?? {}),
 });
 
@@ -208,6 +212,7 @@ function EntryCard(props: { entry: KitEntry }) {
       {props.entry.note ? (
         <Text style={{ fontSize: typeScale["2xs"], color: color.mutedForeground }}>{props.entry.note}</Text>
       ) : null}
+      {props.entry.name === "InputGroup" ? <Text style={{ fontSize: typeScale["2xs"], color: color.warning }}>inventory-only · provider-safe compound unavailable in legacy gallery; base content only (not a full compound demo)</Text> : null}
 
       {resolved.kind === "component" ? (
         <View style={{ gap: space.lg }}>
@@ -241,7 +246,7 @@ function Header(props: { rendered: number; objects: number; missing: string[] })
         <Text style={{ fontSize: typeScale.lg, fontWeight: weight.bold, color: color.foreground }}>Keel UI Kit Gallery</Text>
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        {`组件清单 ${KIT_MANIFEST.length} 件 · 已渲染 ${props.rendered} · 复合对象 ${props.objects} · 缺件 ${props.missing.length} · kit 导出 ${kitDetected.length} 件（清单内 ${kitDetected.length - kitUnlisted.length} · 其它 ${kitUnlisted.length}）`}
+        {`组件清单 ${KIT_MANIFEST.length} 件 · 已渲染 ${props.rendered} · 复合对象 ${props.objects} · 缺件 ${props.missing.length} · 公开 runtime 出口 ${kitPublicInventory.runtime} 件 · 扫描到的模块值 ${kitDetected.length} 件（含公开出口；清单引用 ${kitDetected.length - kitUnlisted.length} · 未引用 ${kitUnlisted.length}）`}
       </Text>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
         {kitBarrelPresent
