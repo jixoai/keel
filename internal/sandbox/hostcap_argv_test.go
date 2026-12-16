@@ -340,6 +340,8 @@ func TestHostCommandLeadingDashAttachedPathsAreChecked(t *testing.T) {
 		"reader -f-secret,extra",
 		"reader -xf-secret",
 		"reader -xvf-secret",
+		"reader -xf-secret,extra",
+		"reader -xfsecret,extra",
 	} {
 		result, err := service.Run(context.Background(), caller, created.Name, RunRequest{Command: command})
 		if CodeOf(err) != CodeDenied || len(result.Denials) == 0 {

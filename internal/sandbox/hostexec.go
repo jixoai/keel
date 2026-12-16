@@ -328,7 +328,16 @@ func checkBundledSuffixes(ctx context.Context, policy *execPolicy, mounts []reso
 	}
 	for index := 2; index < len(token); index++ {
 		suffix := token[index:]
-		if suffix == "" || strings.Contains(suffix, ",") {
+		if suffix == "" {
+			continue
+		}
+		if strings.Contains(suffix, ",") {
+			// A comma list can itself be hidden behind a bundle
+			// (`-xfsecret,extra`); run the same complete-value and segment
+			// checks on the suffix before leaving the token unchanged.
+			if _, _, err := hostAttachedPath(ctx, policy, mounts, cwd, suffix); err != nil {
+				return err
+			}
 			continue
 		}
 		if _, _, err := hostAttachedCommaSegment(ctx, policy, mounts, cwd, suffix); err != nil {
