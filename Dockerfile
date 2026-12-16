@@ -1,6 +1,8 @@
 # Build stage: static binary, no cgo. The runtime image is distroless, so the
 # binary must not depend on libc or shell utilities.
-FROM golang:1.27.3 AS build
+# Issue #444: Docker Hub anonymous pulls hit 429 on hosted runners; use the
+# AWS-maintained mirror of the same Docker Official Image.
+FROM public.ecr.aws/docker/library/golang:1.27.3 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

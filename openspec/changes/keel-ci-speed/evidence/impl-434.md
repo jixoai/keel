@@ -122,7 +122,7 @@ main-only single writer are unchanged.
   successful steps (PR head `ea8be3c9`); the final evidence commit's run is the
   clean final-head check. The job-level timings above are unaffected.
 
-## 7. Postgres image mirror (#444)
+## 7. Docker Hub mirror (#444)
 
 - The final-head run `49895623604` failed `gates` and `race (a/b/c)` at
   Initialize containers on all three attempts (20:20, 20:42, 20:50): the runner
@@ -133,9 +133,16 @@ main-only single writer are unchanged.
   and earlier 19:51/19:56 runs pulled the image normally.
 - `ci.yml` (gates, race) and `chaos.yml` now pull
   `public.ecr.aws/docker/library/postgres:18`, the AWS-maintained mirror of the
-  same Docker Official Image. No Dockerfile, port, healthcheck or credential
-  change. This is the first landing item for #444.
-- The final head run after the mirror is the clean final-head check; its run id
-  and result are in PR #436's body. If `public.ecr.aws` also fails to pull, the
-  fallback is `mirror.gcr.io/library/postgres:18`, with both failure logs
+  same Docker Official Image. Port, healthcheck and credential settings are
+  unchanged.
+- After the service mirror, the `gates` job reached the folded `docker build`
+  but its build stage still pulled `golang:1.27.3` from Docker Hub and failed:
+  `429 Too Many Requests: too many failed login attempts for username or IP
+  address` (`auth.docker.io`). The Dockerfile build stage now uses
+  `public.ecr.aws/docker/library/golang:1.27.3` (the same Docker Official
+  Image); the distroless runtime stage (`gcr.io`) is unchanged. This is still
+  the #444 reliability fix, not a product image change.
+- The final head run after both mirrors is the clean final-head check; its run
+  id and result are in PR #436's body. If `public.ecr.aws` also fails to pull,
+  the fallback is `mirror.gcr.io/library/postgres:18`, with both failure logs
   recorded in the PR before any further change.

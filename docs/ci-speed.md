@@ -98,10 +98,12 @@ red-path evidence live in
 - Docker Hub anonymous pulls failed intermittently on hosted runners
   (`gates`/`race` could not pull `postgres:18`; three attempts at 20:20, 20:42
   and 20:50 all stopped at Initialize containers). The `gates`/`race` services
-  and `chaos.yml` now use `public.ecr.aws/docker/library/postgres:18`, the
-  AWS-maintained mirror of the same Docker Official Image; no Dockerfile,
-  port, healthcheck or credential change. This is the first landing item for
-  #444.
+  and `chaos.yml` now use `public.ecr.aws/docker/library/postgres:18`, and the
+  Dockerfile build stage uses
+  `public.ecr.aws/docker/library/golang:1.27.3`; both are the AWS-maintained
+  mirrors of the same Docker Official Images. The distroless runtime stage,
+  ports, healthchecks and credentials are unchanged. This is the first landing
+  item for #444.
 
 ---
 

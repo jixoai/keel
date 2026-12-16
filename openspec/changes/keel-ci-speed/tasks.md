@@ -110,7 +110,8 @@
       not jobs), keeping the PR graph at 9 jobs with `web-extras` and
       preserving fail-closed behavior; the two check names are removed and no
       branch protection currently requires them.
-- [x] 5.8 Postgres image mirror (#444): `gates`/`race` and `chaos.yml` pull
-      `public.ecr.aws/docker/library/postgres:18` after Docker Hub anonymous
-      pulls failed with `authentication required` on hosted runners; no
-      Dockerfile, port, healthcheck or credential change.
+- [x] 5.8 Docker Hub mirror (#444): `gates`/`race` and `chaos.yml` pull
+      `public.ecr.aws/docker/library/postgres:18`, and the Dockerfile build
+      stage pulls `public.ecr.aws/docker/library/golang:1.27.3`, after Docker
+      Hub anonymous pulls failed with `authentication required` / 429 on hosted
+      runners; no port, healthcheck or credential change.
