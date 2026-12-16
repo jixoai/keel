@@ -42,7 +42,14 @@ type uploadResult struct {
 	err  error
 }
 
-func newOutputSink(ctx context.Context, uploader *blob.Uploader, tenantID uuid.UUID, bound *bashbridge.Bounded) *outputSink {
+// outputUploader is the one upload operation the sink needs. *blob.Uploader
+// implements it; the interface is the test seam for a blocking uploader that
+// proves Close's cancel branch returns instead of waiting for Put.
+type outputUploader interface {
+	Put(ctx context.Context, tenantID uuid.UUID, mime string, r io.Reader) (store.BlobMeta, error)
+}
+
+func newOutputSink(ctx context.Context, uploader outputUploader, tenantID uuid.UUID, bound *bashbridge.Bounded) *outputSink {
 	sink := &outputSink{bound: bound, ctx: ctx}
 	if uploader == nil {
 		return sink

@@ -47,8 +47,11 @@ func TestSessionCloseContextBoundsCapture(t *testing.T) {
 		t.Fatalf("run: %v", err)
 	}
 
-	closeCtx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	closeDeadline := 100 * time.Millisecond
+	closeSlack := 300 * time.Millisecond
+	closeCtx, cancel := context.WithTimeout(context.Background(), closeDeadline)
 	defer cancel()
+	start := time.Now()
 	done := make(chan error, 1)
 	go func() { done <- session.CloseContext(closeCtx) }()
 
@@ -62,7 +65,10 @@ func TestSessionCloseContextBoundsCapture(t *testing.T) {
 		if err == nil {
 			t.Fatal("CloseContext reported success for an aborted capture")
 		}
-	case <-time.After(2 * time.Second):
+		if elapsed := time.Since(start); elapsed > closeDeadline+closeSlack {
+			t.Fatalf("CloseContext returned after %s, want within %s of the %s deadline", elapsed, closeSlack, closeDeadline)
+		}
+	case <-time.After(closeDeadline + closeSlack):
 		t.Fatal("CloseContext blocked past its deadline in a blocked capture")
 	}
 }
