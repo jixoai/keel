@@ -25,8 +25,8 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
   `skipped: true` with empty `optionId`/`text`). Approval-class decisions
   (kind `approval`, `approval.*`, `sandbox.guardian`) and server-owned action
   gates refuse skip with `ErrDecisionSkipNotAllowed` (HTTP 400); they use the
-  deny option (`internal/harnessext/decisions.go:861`,
-  `internal/harnessext/decisions.go:886`).
+  deny option (`internal/harnessext/decisions.go:870`,
+  `internal/harnessext/decisions.go:891`).
 - A decision may carry `questions[]` (`questionId`, `prompt`, `options`,
   `allowFreeText`, `skipAllowed`). Each question of a multi-question decision
   locks independently; the decision stays `open` with `remaining` unanswered
@@ -39,6 +39,16 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
 - Per session there is a bound on in-process bookkeeping (512 decisions); the
   durable rows themselves are unbounded but a session opening thousands of
   decisions is a bug (`internal/harnessext/decisions.go:411`).
+- The primitive is **single-writer per session**: waiters, timeout timers and
+  per-question locks live in this process, and the durable row exists for
+  crash-restart recovery of the same process. A multi-replica deployment routes
+  a session to one replica (PostgreSQL single primary + lease); concurrent
+  answering of one decision from two replicas is out of scope (see
+  `docs/RUNBOOK.md` § 决策面 and `docs/MATURITY.md`).
+- An MCP elicitation (`mcp.elicitation`) that is skipped records
+  `skipped: true`, and the server answers the MCP `input_required` round with
+  `{"action":"cancel"}`: for elicitation a skip **is** a cancel, never an
+  implicit accept.
 
 ## 2. Identity and idempotency
 
@@ -50,7 +60,7 @@ Two keys, both durable, both at different levels:
 | `decisionId` (deterministic UUID) | the answer | an answer is idempotent: the same answer replays as a no-op; a *different* answer is a conflict, never an overwrite |
 
 Answer semantics, exactly as implemented
-(`internal/harnessext/decisions.go:796`):
+(`internal/harnessext/decisions.go:801`):
 
 - same answer (including the same skip) replayed → returns the row with
   `duplicate: true` and no new journal/hook/stream fact;
@@ -92,7 +102,7 @@ the run continues (or settles) — the answer is a fact again
 ```
 
 Cancelling a session cancels its open decisions in one pass — `CancelSession`
-(`internal/harnessext/decisions.go:1009`) — so a stopped run never leaves
+(`internal/harnessext/decisions.go:1014`) — so a stopped run never leaves
 questions that nobody can answer.
 
 The broker is also the only place where the answer journal lives: rows carry

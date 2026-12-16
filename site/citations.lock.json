@@ -190,10 +190,10 @@
       "262": "9a48881d4f6de1f0bc65455b1a8ac6993d4a7c2beefd4bec3f22113f5a7a794c"
     },
     "docs/RUNBOOK.md": {
-      "893": "b776b22916dfce407a3e3d5330b0a9a6088e58a5c601c4ff481f6a2c9c704353",
-      "968": "7b5b962dcb319dd95765aa3ef8a75c518ad34ebd62617f9857104b91363e1df5",
-      "988": "bd5187c95c6c6094157df87e0b4ecc716df83c6c0cf8b41bc14e3c0fa1ca7c52",
-      "1073": "919db30b4be9d1b13786b6b53c8bba3e89db0b4706e1e7987a8ec1778d027823"
+      "907": "b776b22916dfce407a3e3d5330b0a9a6088e58a5c601c4ff481f6a2c9c704353",
+      "982": "7b5b962dcb319dd95765aa3ef8a75c518ad34ebd62617f9857104b91363e1df5",
+      "1002": "bd5187c95c6c6094157df87e0b4ecc716df83c6c0cf8b41bc14e3c0fa1ca7c52",
+      "1087": "919db30b4be9d1b13786b6b53c8bba3e89db0b4706e1e7987a8ec1778d027823"
     },
     "docs/SERVICE-GRAPH.md": {
       "30": "a3c355f13a79be9b0901a3d855bdd7b165069b31558c3c8c0adc14992f88779d",
@@ -440,10 +440,10 @@
       "411": "003fee35d814236d04588e8bfc01cabf3cdf49aec35726cd24a7b652139b9064",
       "584": "3707621df8a0a0ec0a6283d6ab8c6a45f6adb4b138d7784cb2d452e9d8ef099c",
       "666": "779dcbcacdf1aa5e33c2e5c47a974078a80f0d3ca27ea85ab575e3ec08d6246a",
-      "796": "c2284228d47cddba2b110f80da190772e6c3f099f21858da8fb474bb44b8a324",
-      "861": "bce4d55b939f1813781c263b58d0f44dd14df64d989c1792ef993f9128551a72",
-      "886": "e11317ad55e5420c6fd9b3686f4feebe84df11e540b7341af2465da2286abae8",
-      "1009": "8503ef0e52eba15e0b0dd174413ff10022e02d7601f9a7d17ddf368274d9b158"
+      "801": "c2284228d47cddba2b110f80da190772e6c3f099f21858da8fb474bb44b8a324",
+      "870": "acd34edeae8ecf2c99d1c49546403553f06fe1de53f5e5a9b35530f57284c531",
+      "891": "e11317ad55e5420c6fd9b3686f4feebe84df11e540b7341af2465da2286abae8",
+      "1014": "8503ef0e52eba15e0b0dd174413ff10022e02d7601f9a7d17ddf368274d9b158"
     },
     "internal/harnessext/doc.go": {
       "1": "c0998f21a3755d2a413ac8259bdd8e1ab6d9a4b0859404697937b4e4445d2fb4"
@@ -1048,7 +1048,7 @@
       "docs/LOADOUT.md:44",
       "docs/LOADOUT.md:48",
       "docs/LOADOUT.md:115",
-      "docs/RUNBOOK.md:968",
+      "docs/RUNBOOK.md:982",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:55",
@@ -1065,7 +1065,7 @@
       "docs/MATURITY.md:8",
       "docs/MATURITY.md:37",
       "docs/MATURITY.md:51",
-      "docs/RUNBOOK.md:988"
+      "docs/RUNBOOK.md:1002"
     ],
     "docs/core/files.md": [
       "cmd/keel/edge_quota.go:58",
@@ -1208,8 +1208,8 @@
       "docs/BLOB-LIFECYCLE.md:161",
       "docs/LOADOUT.md:168",
       "docs/MATURITY.md:23",
-      "docs/RUNBOOK.md:893",
-      "docs/RUNBOOK.md:1073",
+      "docs/RUNBOOK.md:907",
+      "docs/RUNBOOK.md:1087",
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/stream.go:116",
@@ -1344,10 +1344,10 @@
       "internal/harnessext/decisions.go:405",
       "internal/harnessext/decisions.go:411",
       "internal/harnessext/decisions.go:584",
-      "internal/harnessext/decisions.go:796",
-      "internal/harnessext/decisions.go:861",
-      "internal/harnessext/decisions.go:886",
-      "internal/harnessext/decisions.go:1009",
+      "internal/harnessext/decisions.go:801",
+      "internal/harnessext/decisions.go:870",
+      "internal/harnessext/decisions.go:891",
+      "internal/harnessext/decisions.go:1014",
       "internal/harnessext/hooks.go:25",
       "internal/kernel/validate.go:46"
     ],
@@ -1872,7 +1872,7 @@
       "docs/LOADOUT.md:44",
       "docs/LOADOUT.md:48",
       "docs/LOADOUT.md:115",
-      "docs/RUNBOOK.md:968",
+      "docs/RUNBOOK.md:982",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:18",
       "internal/loadout/conformance.go:55",
@@ -1889,7 +1889,7 @@
       "docs/MATURITY.md:8",
       "docs/MATURITY.md:37",
       "docs/MATURITY.md:51",
-      "docs/RUNBOOK.md:988"
+      "docs/RUNBOOK.md:1002"
     ],
     "docs/zh/core/files.md": [
       "cmd/keel/edge_quota.go:58",
@@ -2034,8 +2034,8 @@
       "docs/BLOB-LIFECYCLE.md:161",
       "docs/LOADOUT.md:168",
       "docs/MATURITY.md:23",
-      "docs/RUNBOOK.md:893",
-      "docs/RUNBOOK.md:1073",
+      "docs/RUNBOOK.md:907",
+      "docs/RUNBOOK.md:1087",
       "internal/blob/gc.go:86",
       "internal/blob/gc.go:142",
       "internal/blob/stream.go:116",
@@ -2170,10 +2170,10 @@
       "internal/harnessext/decisions.go:405",
       "internal/harnessext/decisions.go:411",
       "internal/harnessext/decisions.go:584",
-      "internal/harnessext/decisions.go:796",
-      "internal/harnessext/decisions.go:861",
-      "internal/harnessext/decisions.go:886",
-      "internal/harnessext/decisions.go:1009",
+      "internal/harnessext/decisions.go:801",
+      "internal/harnessext/decisions.go:870",
+      "internal/harnessext/decisions.go:891",
+      "internal/harnessext/decisions.go:1014",
       "internal/harnessext/hooks.go:25",
       "internal/kernel/validate.go:46"
     ],

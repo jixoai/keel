@@ -190,6 +190,36 @@ type answerDecisionRequest struct {
 	Actor string `json:"actor,omitempty"`
 }
 
+// decisionAnswerBody is the one answer response shape of every route that
+// answers a decision (session decisions, plugin lifecycle approvals, plugin
+// bridge approvals). The bytes are the same as when each route wrote the map
+// inline; one helper keeps `remaining` from drifting between them.
+func decisionAnswerBody(decision harnessext.Decision, duplicate bool) map[string]any {
+	return map[string]any{
+		"decision":  decision,
+		"duplicate": duplicate,
+		"status":    decision.Status,
+		"remaining": decision.Remaining,
+	}
+}
+
+// writeDecisionAnswerError maps one answer failure to its status. Every route
+// that answers a decision uses the same mapping, so a 409 (closed/conflict),
+// a 404 (unknown row) or a 400 (invalid answer) cannot differ by route.
+func writeDecisionAnswerError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, harnessext.ErrDecisionNotFound):
+		writeErr(w, http.StatusNotFound, err)
+	case errors.Is(err, harnessext.ErrDecisionClosed),
+		errors.Is(err, harnessext.ErrDecisionConflict):
+		writeErr(w, http.StatusConflict, err)
+	case errors.Is(err, harnessext.ErrInvalidDecision):
+		writeErr(w, http.StatusBadRequest, err)
+	default:
+		writeErr(w, http.StatusInternalServerError, err)
+	}
+}
+
 func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 	tenantID, ok := tenantFrom(w, r)
 	if !ok {
@@ -258,25 +288,10 @@ func (s *Server) answerDecision(w http.ResponseWriter, r *http.Request) {
 		ActorKind:  actorKind,
 	})
 	if err != nil {
-		switch {
-		case errors.Is(err, harnessext.ErrDecisionNotFound):
-			writeErr(w, http.StatusNotFound, err)
-		case errors.Is(err, harnessext.ErrDecisionClosed),
-			errors.Is(err, harnessext.ErrDecisionConflict):
-			writeErr(w, http.StatusConflict, err)
-		case errors.Is(err, harnessext.ErrInvalidDecision):
-			writeErr(w, http.StatusBadRequest, err)
-		default:
-			writeErr(w, http.StatusInternalServerError, err)
-		}
+		writeDecisionAnswerError(w, err)
 		return
 	}
-	response := map[string]any{
-		"decision":  decision,
-		"duplicate": duplicate,
-		"status":    decision.Status,
-		"remaining": decision.Remaining,
-	}
+	response := decisionAnswerBody(decision, duplicate)
 	if s.cfg.Approvals != nil && isApprovalDecision(decision) && decision.Status == harnessext.DecisionAnswered {
 		provenanceActor := strings.TrimSpace(r.Header.Get("X-Keel-Actor"))
 		if provenanceActor == "" {

@@ -567,6 +567,7 @@ export class ConversationProjection {
           return;
         case "decision":
         case "decision.opened":
+        case "decision.question_answered":
         case "decision.answered":
         case "decision.timeout":
         case "decision.cancelled":
@@ -963,6 +964,10 @@ export class ConversationProjection {
           : "open";
     const parsed = parseDecision(event.payload, fallback);
     if (!parsed.decisionId) return;
+    // The event kind is the named wire transition (`decision.question_answered`
+    // included). It is carried into the row so a client can tell a per-question
+    // lock (still open) from an ordinary open refresh.
+    const transition = event.kind.startsWith("decision.") ? event.kind.slice("decision.".length) : undefined;
     const existing = this.decisionById.get(parsed.decisionId);
     if (!existing) {
       const row: DecisionView = {
@@ -982,6 +987,8 @@ export class ConversationProjection {
         answer: parsed.answer,
         ...(parsed.paused !== undefined ? { paused: parsed.paused } : {}),
         ...(parsed.pausedAt !== undefined ? { pausedAt: parsed.pausedAt } : {}),
+        ...(transition !== undefined ? { transition } : {}),
+        ...(parsed.lockedQuestionId !== undefined ? { lockedQuestionId: parsed.lockedQuestionId } : {}),
       };
       if (parsed.recommendation !== undefined) row.recommendation = parsed.recommendation;
       this.decisions.push(row);
@@ -1033,6 +1040,8 @@ export class ConversationProjection {
       if (parsed.options.length > 0) existing.options = parsed.options;
       if (parsed.recommendation !== undefined) existing.recommendation = parsed.recommendation;
     }
+    if (transition !== undefined) existing.transition = transition;
+    if (parsed.lockedQuestionId !== undefined) existing.lockedQuestionId = parsed.lockedQuestionId;
   }
 
   // ---------------------------------------------------------------------

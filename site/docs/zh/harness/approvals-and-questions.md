@@ -21,7 +21,7 @@ open ──▶ （等待中）──┬─▶ answered     （选项和/或自�
   （`skip: true`，记录为 `skipped: true` 且 `optionId`/`text` 为空）。审批类（kind
   `approval`、`approval.*`、`sandbox.guardian`）与服务端动作门拒绝 skip
   （`ErrDecisionSkipNotAllowed`，HTTP 400），应改用 deny 选项
-  （`internal/harnessext/decisions.go:861`、`internal/harnessext/decisions.go:886`）。
+  （`internal/harnessext/decisions.go:870`、`internal/harnessext/decisions.go:891`）。
 - 一个 decision 可以带 `questions[]`（`questionId`、`prompt`、`options`、`allowFreeText`、
   `skipAllowed`）。多题决策的每题独立锁定：未答完时 decision 保持 `open` 且 `remaining`
   递减，全部答完（含 skip）才结算为 `answered`（`DecisionQuestion`，
@@ -30,6 +30,13 @@ open ──▶ （等待中）──┬─▶ answered     （选项和/或自�
   （`internal/harnessext/decisions.go:405`、`internal/harnessext/decisions.go:405`）。
 - 每会话对进程内记账设界（512 条 decision）；durable 行本身无上限，但一个打开数千条
   decision 的会话是 bug（`internal/harnessext/decisions.go:411`）。
+- 原语是**单副本每会话**：waiter、超时 timer、逐题锁都在本进程内，durable 行只用于
+  同进程崩溃重启恢复。多副本部署把 session 路由到一个副本（PostgreSQL 单主 + 租约），
+  跨副本并发作答同一条 decision 不在支持范围（见 `docs/RUNBOOK.md` 决策面约束与
+  `docs/MATURITY.md`）。
+- 被 skip 的 MCP elicitation（`mcp.elicitation`）记录 `skipped: true`，服务端对该轮
+  `input_required` 回答 `{"action":"cancel"}`：对 elicitation 而言 skip **就是** cancel，
+  绝不是隐式 accept。
 
 ## 2. 身份与幂等
 
@@ -40,7 +47,7 @@ open ──▶ （等待中）──┬─▶ answered     （选项和/或自�
 | `requestId`（开题者的键） | 问题 | 同一键开两次返回同一条 decision（`DecisionIDFor`，`internal/harnessext/decisions.go:584`） |
 | `decisionId`（确定性 UUID） | 答案 | 作答幂等：同一答案重放为 no-op；*不同*答案是冲突，绝不覆盖 |
 
-答案语义，与实现逐字一致（`internal/harnessext/decisions.go:796`）：
+答案语义，与实现逐字一致（`internal/harnessext/decisions.go:801`）：
 
 - 相同答案（含相同 skip）重放 → 返回该行且 `duplicate=true`，不产生新的 journal/hook/stream 事实；
 - 已锁定/已答但答案**不同** → `ErrDecisionConflict`（HTTP 409）；
@@ -76,7 +83,7 @@ run 继续（或结算）——答案重新成为事实
 ```
 
 取消会话会一次取消其全部未决 decision——`CancelSession`
-（`internal/harnessext/decisions.go:1009`）——被停止的 run 绝不会留下无人可答的问题。
+（`internal/harnessext/decisions.go:1014`）——被停止的 run 绝不会留下无人可答的问题。
 
 broker 也是答案日志的唯一居所：行自带有序事件（`DecisionEvent`
 `internal/harnessext/decisions.go:241`），运维因此无需触碰账本就能重建「何时问、何时答」。

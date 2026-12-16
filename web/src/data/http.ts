@@ -2165,10 +2165,27 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const embedded = body.decision && typeof body.decision === "object" ? body.decision : body;
     const decision = decisionRowOf(embedded);
     if (!decision) return null;
+    // The frame's own name is the transition fact. `question_answered` is the
+    // per-question lock: the decision stays open, so the status alone cannot
+    // tell it from a plain refresh. The top-level `answer` names the locked
+    // question when the embedded decision does not already carry it.
+    const answer = body.answer && typeof body.answer === "object" ? asRecord(body.answer) : undefined;
+    const topLocked = answer && typeof answer.questionId === "string" ? answer.questionId : undefined;
+    const viewAnswer = typeof decision.answer === "object" ? decision.answer : undefined;
+    const lockedQuestionId = topLocked ?? viewAnswer?.questionId;
     // A named-epoch cursor is `<epoch>:<seq>`; a legacy numeric id has no
     // epoch. Both are passed through, but only the named form resumes a ring.
     const epoch = id.includes(":") ? id.slice(0, id.lastIndexOf(":")) : null;
-    return { cursor: id || null, epoch, type, decision };
+    return {
+      cursor: id || null,
+      epoch,
+      type,
+      decision: {
+        ...decision,
+        transition: type,
+        ...(lockedQuestionId !== undefined ? { lockedQuestionId } : {}),
+      },
+    };
   }
 
   // ---- chat commands (change keel-plugin-commands) -----------------------

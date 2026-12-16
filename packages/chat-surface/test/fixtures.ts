@@ -155,6 +155,9 @@ export interface DecisionFixtureOptions {
   answers?: Record<string, { optionId?: string; text?: string; skipped?: boolean; questionId?: string }>;
   remaining?: number;
   skipAllowed?: boolean;
+  /** A named transition carried in the payload (`question_answered`). */
+  transition?: string;
+  lockedQuestionId?: string;
   recommendation?: string;
   status?: string;
   answer?: { optionId?: string; text?: string; skipped?: boolean; questionId?: string } | string;
@@ -175,10 +178,19 @@ export function decision(seq: number, opts: DecisionFixtureOptions = {}): WireEv
   if (opts.answers !== undefined) payload.answers = opts.answers;
   if (opts.remaining !== undefined) payload.remaining = opts.remaining;
   if (opts.skipAllowed !== undefined) payload.skipAllowed = opts.skipAllowed;
+  if (opts.transition !== undefined) payload.transition = opts.transition;
+  if (opts.lockedQuestionId !== undefined) payload.lockedQuestionId = opts.lockedQuestionId;
   if (opts.recommendation !== undefined) payload.recommendation = opts.recommendation;
   if (opts.answer !== undefined) payload.answer = opts.answer;
   if (opts.timestamp !== undefined) payload.timestamp = opts.timestamp;
   return { seq, kind: "decision", payload };
+}
+
+/** One named `decision.question_answered` frame: a per-question lock while the
+ * decision stays open. */
+export function questionAnswered(seq: number, opts: DecisionFixtureOptions = {}): WireEvent {
+  const event = decision(seq, { status: "open", ...opts });
+  return { ...event, kind: "decision.question_answered" };
 }
 
 export function goalEvent(seq: number, kind: string, payload: Record<string, unknown>): WireEvent {

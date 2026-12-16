@@ -76,10 +76,21 @@ interface WireRow {
   /** Compatible journal spellings of the same fact. */
   timeoutAt?: string | number;
   expiresAt?: string | number;
-  answer?: { optionId?: string; text?: string };
+  answer?: { optionId?: string; text?: string; questionId?: string; skipped?: boolean };
   /** The server-owned countdown (change keel-decision-live-client). */
   paused?: boolean;
   pausedAt?: string | number;
+  /** Multi-question shape (change keel-decision-batch-skip). */
+  questions?: Array<{
+    questionId: string;
+    prompt: string;
+    options: Array<{ id: string; label: string }>;
+    allowFreeText?: boolean;
+    skipAllowed?: boolean;
+  }>;
+  answers?: Record<string, { optionId?: string; text?: string; skipped?: boolean; questionId?: string }>;
+  remaining?: number;
+  skipAllowed?: boolean;
 }
 
 const decision = (status: WireRow["status"], seq = 1): WireRow => ({
@@ -206,6 +217,10 @@ const streamDecision = (row: WireRow): Record<string, unknown> => {
     paused: row.paused === true,
     ...(row.pausedAt !== undefined ? { pausedAt: instant(row.pausedAt) } : {}),
     ...(row.answer !== undefined ? { answer: row.answer } : {}),
+    ...(row.questions !== undefined ? { questions: row.questions } : {}),
+    ...(row.answers !== undefined ? { answers: row.answers } : {}),
+    ...(row.remaining !== undefined ? { remaining: row.remaining } : {}),
+    ...(row.skipAllowed !== undefined ? { skipAllowed: row.skipAllowed } : {}),
   };
 };
 
@@ -232,6 +247,7 @@ function makeStreamStub(events: WireEvent[] = transcript()): { state: StreamStub
             `id: ${id}\nevent: decision.${type}\ndata: ${JSON.stringify({
               type,
               seq: row.seq,
+              ...(row.answer !== undefined ? { answer: row.answer } : {}),
               decision: streamDecision(row),
             })}\n\n`,
           ),
@@ -754,6 +770,52 @@ test("stream: timed_out 帧直接结算，不需要日志读取", async () => {
     expect(conversationState(store.conversation())).not.toBe("waiting");
     // The terminal state arrived on the push channel: no journal read.
     expect(stub.journalReads).toBe(reads);
+  } finally {
+    stub.disconnect();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
+test("stream: question_answered 帧锁定该题、其余题仍可答（P1 复审）", async () => {
+  store.skipBootForTest();
+  const stub = installStreamStub();
+  const batchRow = (seq: number, answers?: WireRow["answers"]): WireRow => ({
+    ...decision("open", seq),
+    decisionId: "dec-batch",
+    prompt: "两个问题",
+    questions: [
+      { questionId: "q1", prompt: "发布环境？", options: [{ id: "prod", label: "Prod" }, { id: "stage", label: "Stage" }], skipAllowed: true },
+      { questionId: "q2", prompt: "目标区域？", options: [{ id: "eu", label: "EU" }, { id: "us", label: "US" }], skipAllowed: true },
+    ],
+    ...(answers !== undefined ? { answers } : {}),
+    remaining: answers === undefined ? 2 : 1,
+    skipAllowed: true,
+    deadline: Date.now() + 90_000,
+  });
+  stub.setSnapshot("epoch-1", [batchRow(1)]);
+  try {
+    await store.openSession(SESSION);
+    await waitFor(() => store.conversation()?.decisions.length === 1, 4000);
+    await waitFor(() => store.decisionStreamStateForTest() === "live", 4000);
+
+    stub.pushEvent("epoch-1:2", "question_answered", {
+      ...batchRow(2, { q1: { questionId: "q1", optionId: "prod" } }),
+      answer: { questionId: "q1", optionId: "prod" },
+    });
+    await waitFor(() => store.conversation()?.decisions[0]?.answers?.q1 !== undefined, 4000);
+    const row = store.conversation()?.decisions[0];
+    // The frame type is preserved, the decision stays open, and the lock is
+    // per question: q1 is answered, q2 is still open and answerable.
+    expect(row?.status).toBe("open");
+    expect(row?.transition).toBe("question_answered");
+    expect(row?.lockedQuestionId).toBe("q1");
+    expect(row?.remaining).toBe(1);
+    expect(row?.answers?.q1?.optionId).toBe("prod");
+    expect(row?.answers?.q2).toBeUndefined();
+    // A second per-question answer is still accepted by the store's guard: the
+    // batch is not marked "answered", so answering q2 is not a silent no-op.
+    await store.answerDecision("dec-batch", "eu", undefined, { questionId: "q2" });
   } finally {
     stub.disconnect();
     store.closeSession();

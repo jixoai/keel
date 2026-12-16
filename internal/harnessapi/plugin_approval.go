@@ -848,25 +848,10 @@ func (s *Server) answerPluginApproval(w http.ResponseWriter, r *http.Request) {
 		ActorKind:  actorKind,
 	})
 	if err != nil {
-		switch {
-		case errors.Is(err, harnessext.ErrDecisionNotFound):
-			writeErr(w, http.StatusNotFound, err)
-		case errors.Is(err, harnessext.ErrDecisionClosed),
-			errors.Is(err, harnessext.ErrDecisionConflict):
-			writeErr(w, http.StatusConflict, err)
-		case errors.Is(err, harnessext.ErrInvalidDecision):
-			writeErr(w, http.StatusBadRequest, err)
-		default:
-			writeErr(w, http.StatusInternalServerError, err)
-		}
+		writeDecisionAnswerError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"decision":  decision,
-		"duplicate": duplicate,
-		"status":    decision.Status,
-		"remaining": decision.Remaining,
-	})
+	writeJSON(w, http.StatusOK, decisionAnswerBody(decision, duplicate))
 }
 
 func pluginApprovalIDFrom(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {

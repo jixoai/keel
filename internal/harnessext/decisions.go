@@ -767,7 +767,7 @@ func resolveAnswerQuestion(row DecisionRow, requested string) (question Decision
 			Prompt:        row.Prompt,
 			Options:       row.Options,
 			AllowFreeText: row.AllowFreeText,
-			SkipAllowed:   decisionKindAllowsSkip(row.Kind),
+			SkipAllowed:   decisionSkipAllowed(row),
 		}, false, nil
 	}
 	if len(row.Questions) == 1 {
@@ -775,6 +775,11 @@ func resolveAnswerQuestion(row DecisionRow, requested string) (question Decision
 		if requested != "" && requested != q.QuestionID {
 			return DecisionQuestion{}, false, fmt.Errorf("%w: unknown questionId %q", ErrInvalidDecision, requested)
 		}
+		// A single question and a legacy single decision share one skip
+		// affordance: the decision-level derivation, so a row written by an
+		// older version (or a hand-built test row) cannot advertise a skip that
+		// the answer path refuses.
+		q.SkipAllowed = decisionSkipAllowed(row)
 		return q, false, nil
 	}
 	if requested == "" {
@@ -862,7 +867,7 @@ func (b *DecisionBroker) Answer(ctx context.Context, req AnswerDecisionRequest) 
 		if answer.OptionID != "" || answer.Text != "" {
 			return rowToDecision(row), false, fmt.Errorf("%w: skip cannot be combined with optionId or text", ErrInvalidDecision)
 		}
-		if !decisionKindAllowsSkip(row.Kind) || !question.SkipAllowed {
+		if !decisionQuestionAllowsSkip(row, question) {
 			return rowToDecision(row), false, fmt.Errorf(
 				"%w: kind %q does not allow skip; answer the deny option instead", ErrDecisionSkipNotAllowed, row.Kind)
 		}
@@ -1637,18 +1642,30 @@ func decisionRemaining(row DecisionRow) int {
 	return 1
 }
 
-// decisionSkipAllowed derives the decision-level skip affordance: true for a
-// single non-approval question that permits skip, and for a batch whose every
-// question permits it. Approval/action kinds are always false.
-func decisionSkipAllowed(row DecisionRow) bool {
+// decisionQuestionAllowsSkip is the single source of the skip affordance for
+// one question of a row: the kind must permit skip and the question must still
+// permit it. A legacy single-question row (no questions[]) has no per-question
+// flag, so the kind is the whole answer.
+func decisionQuestionAllowsSkip(row DecisionRow, question DecisionQuestion) bool {
 	if !decisionKindAllowsSkip(row.Kind) {
 		return false
 	}
 	if len(row.Questions) == 0 {
 		return true
 	}
+	return question.SkipAllowed
+}
+
+// decisionSkipAllowed derives the decision-level skip affordance from the same
+// per-question predicate: true for a single non-approval question that permits
+// skip, and for a batch whose every question permits it. Approval/action kinds
+// are always false.
+func decisionSkipAllowed(row DecisionRow) bool {
+	if len(row.Questions) == 0 {
+		return decisionQuestionAllowsSkip(row, DecisionQuestion{})
+	}
 	for _, q := range row.Questions {
-		if !q.SkipAllowed {
+		if !decisionQuestionAllowsSkip(row, q) {
 			return false
 		}
 	}

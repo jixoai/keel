@@ -81,6 +81,25 @@
      `remaining` 与已有 `answer`；快照自然携带完整 `Decision`（含新字段）。
    - 新 journal/stream 事件类型为 `question_answered` / `decision.question_answered`。
 
+## 单进程每会话（不变量）
+
+- 决策 broker 的 waiter、超时 timer、SSE ring、逐题 keyed lock 全部是**进程内**状态；
+  持久化行（tasks 表 Input/Checkpoint/Outcome）只用于**同进程崩溃重启恢复**：重启后
+  重读行、重挂 deadline、继续作答。恢复能力由 SQLite/PG 重启用例与真实 `kill -9` 用例
+  覆盖。
+- `TasksDecisionStore.Save` 走既有的 `store.SaveTask` 整行 UPDATE，没有 CAS/版本条件；
+  同一决策在两处同时作答时后写覆盖先写。这不是本 change 引入的回归：在它之前，
+  `Wait`/waiter/超时 timer 就已经是进程内的，同一 session 本来就不可能由两个副本同时
+  服务。
+- 因此把它写成**显式架构不变量**而不是隐含假设：**同一 session 同一时刻只由一个副本
+  服务**。多副本部署沿用 `docs/MATURITY.md` 的 PG 单主 + 无状态 + 租约模型（租约路由
+  把 session 固定到一个副本），决策面属于「单副本每会话」；跨副本并发作答**不在支持
+  范围**，`internal/harnessext/decisions_batch_test.go` 的双 broker 防御测试钉住当前
+  行为（后写覆盖 → 决策停留 open），防止有人误把它当能力。
+- 不改 `store.SaveTask` 的通用语义（调用面太大，属另一个 change）。若未来要支持跨
+  副本共享作答，需要另立 change：DB 层原子读-合并-写（CAS/版本号/单写者）加上跨进程
+  唤醒机制，本原语不提供。
+
 ## Risks / Trade-offs
 
 - [旧客户端收到带 `questions[]` 的单题决策] → 顶层 prompt/options/allowFreeText 已从

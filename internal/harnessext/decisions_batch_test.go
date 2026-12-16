@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -109,10 +110,15 @@ func TestDecisionBatchPartialLockAndFinalSettlement(t *testing.T) {
 		t.Fatalf("batch snapshot = %+v", got)
 	}
 
-	// Start a waiter before any answer: partial locks must not wake it.
-	waited := make(chan Decision, 1)
-	waitErr := make(chan error, 1)
+	// Start a waiter before any answer: partial locks must not wake it. The
+	// result channel is UNBUFFERED on purpose: a send can only complete while
+	// the reader is in its select, so a non-blocking receive BEFORE the select
+	// proves the waiter has not attempted to report a result.
+	waited := make(chan Decision)
+	waitErr := make(chan error)
+	waitArmed := make(chan struct{})
 	go func() {
+		close(waitArmed)
 		result, err := broker.Wait(context.Background(), tenant, session, decisionID)
 		if err != nil {
 			waitErr <- err
@@ -120,6 +126,7 @@ func TestDecisionBatchPartialLockAndFinalSettlement(t *testing.T) {
 		}
 		waited <- result
 	}()
+	<-waitArmed
 
 	// First answer: stays open, locks q1, emits question_answered.
 	partial, duplicate, err := broker.Answer(ctx, AnswerDecisionRequest{
@@ -143,12 +150,15 @@ func TestDecisionBatchPartialLockAndFinalSettlement(t *testing.T) {
 	if event := nextDecisionEvent(t, sub, 2*time.Second); event.Type != DecisionEventQuestionAnswered || event.Decision.Status != DecisionOpen || event.Decision.Remaining != 1 {
 		t.Fatalf("partial stream event = %+v", event)
 	}
+	// The waiter may sit blocked inside Wait, so a non-blocking receive is the
+	// whole assertion: no result was sent (an unbuffered send cannot be pending
+	// without the reader) and no error was reported.
 	select {
 	case result := <-waited:
 		t.Fatalf("waiter woke after a partial answer: %+v", result)
 	case err := <-waitErr:
 		t.Fatalf("waiter errored: %v", err)
-	case <-time.After(50 * time.Millisecond):
+	default:
 	}
 
 	// Same answer replay: idempotent, no new journal/hook/stream.
@@ -158,10 +168,13 @@ func TestDecisionBatchPartialLockAndFinalSettlement(t *testing.T) {
 	if err != nil || !duplicate || len(replay.Events) != len(partial.Events) {
 		t.Fatalf("duplicate partial: err=%v duplicate=%v events=%d", err, duplicate, len(replay.Events))
 	}
+	// publishDecision runs synchronously inside Answer, so an empty buffered
+	// channel right after the call IS "no frame was emitted": a default select
+	// cannot race a later send.
 	select {
 	case event := <-sub.Events():
 		t.Fatalf("a duplicate partial answer emitted: %+v", event)
-	case <-time.After(50 * time.Millisecond):
+	default:
 	}
 
 	// A locked question cannot change; the other question remains answerable.
@@ -473,6 +486,54 @@ func TestDecisionSkipValidationMessage(t *testing.T) {
 	}
 }
 
+// TestDecisionSingleQuestionHandBuiltRowRefusesSkip pins the one derivation of
+// the skip affordance. A row written by an older version (or a fixture) can
+// carry a single `questions[]` entry whose SkipAllowed was left true while the
+// kind cannot skip; the answer path must refuse it instead of trusting the
+// per-question flag. The stale row is allowed to stay on disk (no rewrite); the
+// refusal has to happen when the answer arrives.
+func TestDecisionSingleQuestionHandBuiltRowRefusesSkip(t *testing.T) {
+	ctx := context.Background()
+	tenant, session := uuid.New(), uuid.New()
+	store := NewMemoryDecisionStore()
+	decisionID := uuid.New()
+	if err := store.Create(ctx, DecisionRow{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID, RequestID: "hand-built",
+		Kind: "approval.confirm", Prompt: "Approve?",
+		Questions: []DecisionQuestion{{
+			QuestionID: "q1", Prompt: "Approve?", Options: []DecisionOption{{ID: "allow"}, {ID: "deny"}},
+			SkipAllowed: true, // stale: the kind refuses skip
+		}},
+		Status:   DecisionOpen,
+		Deadline: time.Now().Add(time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	broker := NewDecisionBroker(DecisionBrokerOptions{Store: store, Logger: testLogger()})
+	defer broker.Close()
+	// The derived view never advertises the stale affordance.
+	got, found := broker.Get(ctx, tenant, session, decisionID)
+	if !found || got.SkipAllowed {
+		t.Fatalf("derived skipAllowed = %+v found=%v, want false", got, found)
+	}
+	// A skip is refused with the skip sentinel, not recorded.
+	if _, _, err := broker.Answer(ctx, AnswerDecisionRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID, QuestionID: "q1", Skip: true,
+	}); !errors.Is(err, ErrDecisionSkipNotAllowed) {
+		t.Fatalf("hand-built single-question skip = %v, want ErrDecisionSkipNotAllowed", err)
+	}
+	unchanged, found := broker.Get(ctx, tenant, session, decisionID)
+	if !found || unchanged.Status != DecisionOpen || len(unchanged.Answers) != 0 || unchanged.Answer != nil {
+		t.Fatalf("refused skip changed the row: %+v found=%v", unchanged, found)
+	}
+	// The legitimate deny answer still works.
+	if answered, _, err := broker.Answer(ctx, AnswerDecisionRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID, OptionID: "deny",
+	}); err != nil || answered.Status != DecisionAnswered || answered.Answer == nil || answered.Answer.OptionID != "deny" {
+		t.Fatalf("deny answer: err=%v decision=%+v", err, answered)
+	}
+}
+
 func TestDecisionBatchHookOnlyOnSettlement(t *testing.T) {
 	bus := NewHookBus(HookBusOptions{Logger: testLogger(), Queue: 16, Workers: 1})
 	defer bus.Close()
@@ -526,4 +587,137 @@ func TestDecisionBatchHookOnlyOnSettlement(t *testing.T) {
 	if got := answered.Load(); got != 1 {
 		t.Fatalf("duplicate final emitted decision.answered hook %d times", got)
 	}
+}
+
+// TestDecisionTwoBrokersOverOneRowDocumentedLoss pins the architectural
+// invariant of change keel-decision-batch-skip: the decision primitive is
+// single-writer per session. Two brokers sharing one store (the closest
+// in-process stand-in for two replicas, and exactly what a cross-process
+// deployment without a shared lock looks like) each hold their own keyed lock,
+// and TasksDecisionStore.Save is an unconditional whole-row write (no CAS).
+// When both answer different questions from the same snapshot, the last writer
+// wins: one question's lock is lost and the decision stays open. This test
+// exists so nobody mistakes the durable row for cross-replica coordination;
+// see the change's design.md, docs/RUNBOOK.md and docs/MATURITY.md (PG single
+// primary + per-session lease).
+func TestDecisionTwoBrokersOverOneRowDocumentedLoss(t *testing.T) {
+	ctx := context.Background()
+	tenant, session := uuid.New(), uuid.New()
+	store := &snapshotBarrierStore{MemoryDecisionStore: NewMemoryDecisionStore()}
+	first := NewDecisionBroker(DecisionBrokerOptions{Store: store, Logger: testLogger()})
+	defer first.Close()
+	second := NewDecisionBroker(DecisionBrokerOptions{Store: store, Logger: testLogger()})
+	defer second.Close()
+
+	opened, _, err := first.Open(ctx, OpenDecisionRequest{
+		TenantID: tenant, SessionID: session, RequestID: "two-brokers",
+		Kind: "clarify", Prompt: "Two questions", Questions: multiQuestions(), Timeout: time.Minute,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decisionID := uuid.MustParse(opened.DecisionID)
+	// Both brokers must answer from the SAME snapshot: the barrier holds each
+	// Get until both have read the open row, so the interleaving is the
+	// cross-replica one instead of whichever goroutine happened to run first.
+	store.arm()
+
+	var wg sync.WaitGroup
+	answers := make(chan error, 2)
+	for _, target := range []struct {
+		broker   *DecisionBroker
+		question string
+		option   string
+	}{
+		{first, "q1", "prod"},
+		{second, "q2", "eu"},
+	} {
+		answer := target
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _, err := answer.broker.Answer(ctx, AnswerDecisionRequest{
+				TenantID: tenant, SessionID: session, DecisionID: decisionID,
+				QuestionID: answer.question, OptionID: answer.option,
+			})
+			answers <- err
+		}()
+	}
+	wg.Wait()
+	close(answers)
+	for err := range answers {
+		if err != nil {
+			t.Fatalf("an answer returned an error (the race is supposed to be silent): %v", err)
+		}
+	}
+	store.disarm()
+
+	// The documented (unsupported) shape: exactly one question lock survives,
+	// the decision stays open and the other question is answerable again. A
+	// version/CAS in the store would be the change that makes this hold both.
+	final, found := first.Get(ctx, tenant, session, decisionID)
+	if !found || final.Status != DecisionOpen || len(final.Answers) != 1 || final.Remaining != 1 {
+		t.Fatalf("two brokers kept both answers, which would mean the store coordinates: %+v found=%v", final, found)
+	}
+	var missing string
+	if _, ok := final.Answers["q1"]; ok {
+		missing = "q2"
+	} else {
+		missing = "q1"
+	}
+	if got, _, err := first.Answer(ctx, AnswerDecisionRequest{
+		TenantID: tenant, SessionID: session, DecisionID: decisionID, QuestionID: missing,
+		OptionID: map[string]string{"q1": "prod", "q2": "eu"}[missing],
+	}); err != nil || got.Status != DecisionAnswered || len(got.Answers) != 2 {
+		t.Fatalf("the surviving answer must not settle the batch: err=%v decision=%+v", err, got)
+	}
+}
+
+// snapshotBarrierStore holds each Get until two have happened, so two brokers
+// answer from one snapshot. Save stays the real whole-row write; the test is
+// about the store having no version, not about a new lock.
+type snapshotBarrierStore struct {
+	*MemoryDecisionStore
+	mu       sync.Mutex
+	armed    bool
+	reads    int
+	released bool
+	release  chan struct{}
+}
+
+func (s *snapshotBarrierStore) arm() {
+	s.mu.Lock()
+	s.armed = true
+	s.reads = 0
+	s.released = false
+	s.release = make(chan struct{})
+	s.mu.Unlock()
+}
+
+func (s *snapshotBarrierStore) disarm() {
+	s.mu.Lock()
+	s.armed = false
+	s.mu.Unlock()
+}
+
+func (s *snapshotBarrierStore) Get(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID) (DecisionRow, error) {
+	row, err := s.MemoryDecisionStore.Get(ctx, tenantID, sessionID, decisionID)
+	s.mu.Lock()
+	if !s.armed {
+		s.mu.Unlock()
+		return row, err
+	}
+	s.reads++
+	if s.reads >= 2 && !s.released {
+		s.released = true
+		close(s.release)
+	}
+	release := s.release
+	s.mu.Unlock()
+	select {
+	case <-release:
+	case <-ctx.Done():
+		return DecisionRow{}, ctx.Err()
+	}
+	return row, err
 }

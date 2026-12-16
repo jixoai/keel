@@ -4301,8 +4301,12 @@ class KeelStore {
     if (this.appliedDecisions.get(row.decisionId) === applied) return false;
     const engine = this.engine;
     if (!engine) return false;
-    const kind =
-      row.status === "answered"
+    // The row's own transition wins (`question_answered` keeps the decision
+    // open and names the locked question); a journal read has no frame type,
+    // so the status-derived kind stays the fallback.
+    const kind = row.transition
+      ? `decision.${row.transition}`
+      : row.status === "answered"
         ? "decision.answered"
         : row.status === "timeout"
           ? "decision.timeout"
@@ -4332,6 +4336,8 @@ class KeelStore {
         ...(row.answers !== undefined ? { answers: row.answers } : {}),
         ...(row.remaining !== undefined ? { remaining: row.remaining } : {}),
         ...(row.skipAllowed !== undefined ? { skipAllowed: row.skipAllowed } : {}),
+        ...(row.transition !== undefined ? { transition: row.transition } : {}),
+        ...(row.lockedQuestionId !== undefined ? { lockedQuestionId: row.lockedQuestionId } : {}),
         status: row.status,
         ...(row.answer !== undefined ? { answer: row.answer } : {}),
         ...(row.recommendation ? { recommendation: row.recommendation } : {}),

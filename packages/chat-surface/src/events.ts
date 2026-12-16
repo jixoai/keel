@@ -376,6 +376,11 @@ export interface ParsedDecision {
   paused?: boolean;
   /** The instant the countdown froze (epoch ms). */
   pausedAt?: number;
+  /** The named wire transition that produced this state (`opened`,
+   * `question_answered`, ...); a journal read has no frame type and omits it. */
+  transition?: string;
+  /** The question locked by a `question_answered` transition. */
+  lockedQuestionId?: string;
   timestamp?: number;
 }
 
@@ -426,6 +431,14 @@ function parseDecisionAnswerMap(value: unknown): Record<string, DecisionAnswerVi
     answers[questionId] = answer;
   }
   return Object.keys(answers).length > 0 ? answers : undefined;
+}
+
+/** The questionId carried by an answer object, so a `question_answered`
+ * frame's top-level `answer` names the locked question even when the writer
+ * omitted `lockedQuestionId`. */
+function answerQuestionIdOf(value: unknown): string | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  return str(asRecord(value).questionId);
 }
 
 function decisionAnswerObjectOf(value: unknown): DecisionAnswerView | undefined {
@@ -483,6 +496,11 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
   const answers = parseDecisionAnswerMap(p.answers);
   const remaining = num(p.remaining);
   const skipAllowed = typeof p.skipAllowed === "boolean" ? p.skipAllowed : undefined;
+  // The named transition is renderable only when the writer sent one: a
+  // journal read has no frame type, so it must stay absent rather than be
+  // guessed from `status` (a `question_answered` row is still `open`).
+  const transition = str(p.transition);
+  const lockedQuestionId = str(p.lockedQuestionId) ?? answerQuestionIdOf(p.answer);
   // The product layer records answers as `DecisionAnswer {optionId,text,at}`
   // (agentext); older/fixture shapes use a plain string or a top-level field.
   const answer = answerOf(p.answer) ?? str(p.optionId) ?? str(p.selected) ?? str(p.text);
@@ -503,6 +521,8 @@ export function parseDecision(payload: unknown, fallbackStatus: DecisionStatus =
     answer,
     paused: typeof p.paused === "boolean" ? p.paused : undefined,
     pausedAt: deadlineMs(p.pausedAt),
+    ...(transition !== undefined ? { transition } : {}),
+    ...(lockedQuestionId !== undefined ? { lockedQuestionId } : {}),
     timestamp: num(p.timestamp),
   };
 }

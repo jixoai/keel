@@ -26,6 +26,14 @@ idempotent no-op with no new journal entry, hook or stream frame.
 - **WHEN** the same skipped answer is replayed
 - **THEN** the response reports `duplicate: true` and no event count grows
 
+#### Scenario: a skipped MCP elicitation is a cancel
+
+- **GIVEN** an open `mcp.elicitation` decision
+- **WHEN** the human answers it with `skip: true`
+- **THEN** the answer is recorded as skipped
+- **AND** the elicitation round returns `{"action":"cancel"}`, never an implicit
+  accept
+
 ### Requirement: Approval-class decisions refuse skip
 
 Approval-class decisions (kind `approval`, `approval.*`, `sandbox.guardian`) and
@@ -122,6 +130,25 @@ lock MUST be visible as a `question_answered` journal entry and a
 
 - **WHEN** a multi-question answer omits `questionId` or names an unknown one
 - **THEN** the server returns 400 and the decision is unchanged
+
+### Requirement: Answers are single-writer per session
+
+The decision primitive MUST be served by exactly one process per session at a
+time. Its waiters, timeout timers and per-question locks are in-process state;
+the durable row exists for crash-restart recovery of the same process, not for
+concurrent answering across replicas. A multi-replica deployment MUST route a
+session to one replica (the PostgreSQL single-primary + lease model), and
+concurrent answers to one decision from two replicas are out of scope.
+
+#### Scenario: one replica per session
+
+- **GIVEN** a multi-replica deployment
+- **WHEN** a session is served
+- **THEN** exactly one replica serves its decisions at a time
+- **AND** a restart of that replica can continue a partially-answered decision
+  from the durable row
+- **AND** concurrent answering of one decision from two replicas is not a
+  supported mode
 
 ### Requirement: Partial answers are durable and session-scoped
 

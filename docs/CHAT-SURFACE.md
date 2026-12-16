@@ -108,6 +108,9 @@ import { ChatSurfaceEngine, toAgUi } from "@keel/chat-surface";
     `open` 且 `remaining` 递减；末题（含 skip）结算全量并转发 `decision.answered`。同答案
     重放 `duplicate:true` 零副作用，异答案 409；`skip:true` 记录 `skipped:true` 空答案，
     审批/动作门与 `skipAllowed:false` 的题返回 400（`ErrDecisionSkipNotAllowed`）。
+    客户端从帧名保留 `transition`（如 `question_answered`），并以 `lockedQuestionId`
+    （帧顶层 `answer.questionId` 或已锁答案自带的 questionId）识别「该题已锁、其余题仍可答」，
+    不能只靠 `status`（中间帧仍是 `open`）。
     单题决策（无 `questions[]` 或单题）保持既有顶层 `prompt`/`options`/`answer` 线协议。
   - `Last-Event-ID: <epoch>:<seq>`：epoch 绑定会话与当前 stream 实例（最后一个订阅者离开后
     stream 回收，重建时 epoch 改变）；跨会话/旧实例游标不会被 replay。同 epoch 从进程内 ring

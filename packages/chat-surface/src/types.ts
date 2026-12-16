@@ -166,6 +166,16 @@ export interface DecisionView {
   /** When `paused`, the instant the countdown froze (epoch ms). */
   pausedAt?: number;
   status: "open" | "answered" | "timeout" | "cancelled";
+  /** The wire event type of the transition that last updated this row
+   * (`opened`, `question_answered`, `answered`, `paused`, `resumed`,
+   * `extended`, `timed_out`, `cancelled`). A host that synthesizes rows from a
+   * journal read has no frame type and omits it. `question_answered` is how a
+   * client can tell "one question locked, the rest are still answerable" from a
+   * plain refresh. */
+  transition?: string;
+  /** The questionId locked by the `question_answered` transition, when known:
+   * the concrete per-question lock fact for the card's locked-row rendering. */
+  lockedQuestionId?: string;
   /** Durable answer as recorded by the decision journal. */
   answer?: DecisionAnswerView | string;
 }
