@@ -40,7 +40,11 @@ present on `origin/main` (`9ee112df`, 2026-12-16):
   share floor: the TUI host's before share already passes the browser floors,
   so only the browser case can distinguish the revert.
 - Run `board.web.test.tsx` with `--target web` in CI shard a (with the wasm
-  toolchain) and correct the stale non-CI notes.
+  toolchain) and correct the stale non-CI notes. nsh 0.9.0's `nsh-testing
+  0.9.0` has an upstream wasm32 cfg mismatch (longbridge/nsh#5348, fixed by
+  #5115); before the CLI upgrade, a guarded script prefetches the crate and
+  removes exactly that one cfg line (failing closed on unexpected source).
+  The browser gate keeps running in CI rather than being deleted or weakened.
 - Export and test the disclosure's `accessibilityControls` mapping
   (`false → null`, `true → content ref`); the native `ViewProps` wiring remains
   the real ARIA `aria-controls` path.
@@ -49,8 +53,10 @@ present on `origin/main` (`9ee112df`, 2026-12-16):
 
 No product UI, board data, API, permission, or task-state behavior changes.
 No change to the queue geometry floors, the existing 1000-message scenario, or
-the 390/1280 accepted viewports. The browser suite is added as a CI step; the
-TUI suite remains the required full-suite shard.
+the 390/1280 accepted viewports. The browser suite is added as a CI step that
+runs through the guarded temporary `nsh-testing 0.9.0` wasm32 workaround
+(upstream #5348/#5115; remove when the nsh CLI pins `nsh-testing >= 0.10.0`);
+the TUI suite remains the required full-suite shard.
 
 ## Owner acceptance
 
@@ -60,4 +66,6 @@ manifest, and writes `geometry.json` + `index.html` with the same five-state
 set on both sides and UNCOVERED=0. `nsh test --target tui
 src/screens/board/board.tui.test.tsx` and `nsh test --target web
 src/screens/board/board.web.test.tsx` pass, including the new task-page and
-aria-controls assertions. CI shard a runs the web-target geometry gate.
+aria-controls assertions. CI shard a runs the web-target geometry gate through
+the guarded `nsh-testing 0.9.0` wasm32 workaround (upstream #5348/#5115;
+remove with the CLI upgrade that pins `nsh-testing >= 0.10.0`).

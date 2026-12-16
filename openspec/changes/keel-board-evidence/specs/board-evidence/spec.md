@@ -41,12 +41,12 @@ compare the same state on both sides rather than reading a one-sided matrix.
 
 ### Requirement: Queue and task geometry use browser clipping semantics
 
-The browser board geometry gate MUST cover both the queue and the task page
-at 1280×900 and 390×844. The task case MUST assert the task page's share of the
-page, that the page and task surface are unclipped, and that the 390 card's
-copy link is a complete target inside the card and page. The browser suite MUST
-run `clipped === false` against a real browser viewport, and CI MUST run that
-suite with `--target web` in addition to the TUI layout smoke.
+The browser board geometry gate MUST cover both the queue and the task page at
+1280×900 and 390×844. The task case MUST assert the task page's share, that
+both surfaces are unclipped, and that the 390 card's copy link stays inside the
+card and page. The browser suite MUST assert `clipped === false` in a real
+browser viewport, and CI MUST run it with `--target web` alongside the TUI
+layout smoke.
 
 #### Scenario: Task page at both widths
 
@@ -54,10 +54,12 @@ suite with `--target web` in addition to the TUI layout smoke.
 - **THEN** the task page meets its share floor, the copy link stays inside the
   card and page, and the browser reports the copy link as unclipped
 
-#### Scenario: Browser gate is CI-enforced
+#### Scenario: Browser gate runs in CI
 
 - **WHEN** a pull request reaches the web-tests job
-- **THEN** shard a runs `nsh test --target web
+- **THEN** shard a applies the guarded `nsh-testing 0.9.0` wasm32 workaround
+  (upstream longbridge/nsh#5348, fixed by #5115; remove when the nsh CLI pins
+  `nsh-testing >= 0.10.0`) and runs `nsh test --target web
   src/screens/board/board.web.test.tsx` after the TUI suite, and its failure
   fails the job
 

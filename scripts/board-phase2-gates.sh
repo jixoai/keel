@@ -725,12 +725,16 @@ run_docs_pin
 run_block "nsh-check" "$repo_root/web" "$raw_dir/nsh-check.log" "nsh check" nsh check
 # 3b. Board phone reachability (#94): real 390 clipping/coordinates, wrapped
 # state tabs, the selected 2px underline and the 1280 no-regression rows.
-# Issue #309: the web target now runs when the wasm toolchain is present
+# Issue #309: the web target runs when the wasm toolchain is present
 # (wasm32 target, llvm-tools, wasm-bindgen-cli 0.2.129 — see web/README.md);
 # CI shard a installs the same toolchain and runs this file with `--target web`.
+# The temporary nsh-testing 0.9.0 wasm32 patch (upstream longbridge/nsh#5348,
+# fixed by #5115; remove when nsh CLI ships nsh-testing >= 0.10.0) prefetches
+# the crate and removes the single cfg that breaks a cold-cache build.
 run_block "board-mobile-web" "$repo_root/web" "$raw_dir/board-mobile-web.log" \
-  "nsh test --target web src/screens/board/board.web.test.tsx" \
-  nsh test --target web src/screens/board/board.web.test.tsx
+  "node ../scripts/patch-nsh-testing-wasm.mjs && nsh test --target web src/screens/board/board.web.test.tsx" \
+  bash -c 'node "$0" && nsh test --target web src/screens/board/board.web.test.tsx' \
+  "$repo_root/scripts/patch-nsh-testing-wasm.mjs"
 run_block "ui-evidence" "$repo_root" "$ui_log" "node scripts/board-phase2-ui-evidence.mjs" node scripts/board-phase2-ui-evidence.mjs
 
 ui_ok=1
