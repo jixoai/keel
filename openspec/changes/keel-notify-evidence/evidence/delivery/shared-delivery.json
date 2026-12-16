@@ -10,7 +10,7 @@
     {
       "label": "the device row is disabled",
       "ok": true,
-      "detail": "disabledAt=2026-12-17 05:10:18.869157 +0000 UTC"
+      "detail": "disabledAt=2026-12-17 06:19:41.680837 +0000 UTC"
     },
     {
       "label": "the disable reason is push_gone",
@@ -22,7 +22,7 @@
     "channel": "webpush",
     "disabledReason": "push_gone",
     "gap": "",
-    "notificationId": "ed91306e-a5df-58eb-a838-2d8f0c01a32b",
+    "notificationId": "d3afa67c-d5d1-5051-b316-3b5348cadb7d",
     "targets": {
       "device-gone": "gone",
       "device-offline": "sent",

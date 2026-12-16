@@ -46,9 +46,11 @@ acceptance evidence and performs the archival:
    the product's own `webpush.NewPusher` resolver seam. No production test back
    door is added; the browser lane drives only UI/SSE real paths and the push
    arrival is evidenced by the fake service's request log.
-3. **Security negative controls over the real HTTP surface** and a grep of every
-   response body and the server log for `p256dh`, `auth`, the full endpoint path
-   and the private VAPID key.
+3. **Security negative controls over the real HTTP surface** and a byte-for-byte
+   grep of every response body and the server log for the exact material values
+   the run generated (`p256dh`, `auth`, the private VAPID key, full endpoints;
+   the VAPID public key is public only in its own route and is recorded
+   separately).
 4. **Archive `keel-notify-devices`** into `openspec/specs/harness-core/spec.md`
    with `openspec archive`, tick the evidence tasks with their paths, and update
    the `openspec/changes/MAINLINE.md` board.

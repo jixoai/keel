@@ -1,23 +1,50 @@
 {
+  "commit": "e6ffe5dbee6a943e096df9f13e8979589992edb3",
+  "tree": "7ba3e0f30c64c481df739a0849e732d78d75b38c",
+  "repo": "jixoai/keel",
+  "change": "keel-notify-evidence (follow-up of keel-notify-devices, #349)",
   "ports": {
     "serve": 13798,
     "push": 13799,
     "pg": 13797
   },
   "tenant": "00000000-0000-0000-0000-00000000a001",
-  "session": "3c6814b7-d6ce-481d-9f33-16e94480f0dd",
+  "session": "76cf4e8d-ce86-4cde-8467-7f7df1c4134d",
   "processes": {
-    "keelServeExited": "yes",
-    "fakePushExited": "yes",
-    "postgresExited": "yes"
+    "keelServe": {
+      "pid": "10630",
+      "exited": "yes"
+    },
+    "fakePushService": {
+      "pid": "10610",
+      "exited": "yes"
+    },
+    "postgres": {
+      "pid": "6491",
+      "exited": "yes"
+    },
+    "sigkilledHolder": {
+      "pid": "10574",
+      "killedBy": "SIGKILL"
+    }
   },
   "portsReleased": {
     "serve": "yes",
     "push": "yes",
     "pg": "yes"
   },
+  "binaries": {
+    "keel": {
+      "path": "",
+      "sha256": "b7b3a6faa340bd229a8407bab3f8891c04fa68d62b7aa130f68ef7267cac5ee7"
+    },
+    "delivery": {
+      "path": "",
+      "sha256": "4840372af917fd0e1649c8b438bbe19e092678486758416768ebc9e7d71279da"
+    }
+  },
   "failures": 0,
-  "startedAt": "2026-12-16T04:07:00Z",
-  "finishedAt": "2026-12-16T04:10:29.092888+00:00",
+  "startedAt": "2026-12-16T05:16:18Z",
+  "finishedAt": "2026-12-16T05:19:52.348510+00:00",
   "exitCode": 0
 }
