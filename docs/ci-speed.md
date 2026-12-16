@@ -1,10 +1,10 @@
 # CI speed, runner queues, and fork-run approval (#424)
 
-> Status: decision record + implementation record. Base: `origin/main` @
+> Status: decision record + implementation record. Audit base: `origin/main` @
 > `e510867e` (nsh 0.10.0); the audit timing data was collected at `6079eaf9` on
 > 2026-12-16. The implemented state is recorded in §0.2 and
-> `openspec/changes/keel-ci-speed/evidence/impl-434.md` (final run `49903943220`,
-> 21.2m wall).
+> `openspec/changes/keel-ci-speed/evidence/impl-434.md` (pre-rebase
+> implementation run `49903943220`, 21.2m wall).
 > Companion change: `openspec/changes/keel-ci-speed/`.
 > Scope: audit the pre-#434 critical path, the runner-queue and fork-approval
 > decisions, and the implemented reductions (web-extras, `chaos.yml`, cache
@@ -26,8 +26,8 @@
 - **修完 Windows 后，pre-#434 的关键路径是 `web-tests (a)`：** 它把 full TUI suite 和
   headless mount-count（3.5–5.4m）、board browser geometry（6.5m）、wasm toolchain
   （1.8m）串在同一个 job，实测 26.6–34.8m；同轮 b/c 为 17.3–24.4m，串行附加门本身
-  占 5.4–11.8m。**#434 已把两个 one-file gate 移到并行的 `web-extras` job**；final
-  9-job run `49903943220` 墙钟 21.2m，关键路径是 `web-tests (c)` 20m52s，不再是
+  占 5.4–11.8m。**#434 已把两个 one-file gate 移到并行的 `web-extras` job**；9-job
+  implementation run `49903943220` 墙钟 21.2m，关键路径是 `web-tests (c)` 20m52s，不再是
   shard a。
 - **Nightly 曾跑全量 CI（#434 已修）。** pre-#434 的 `schedule` 会执行除 chaos 外的
   全部 10 个 job；它占住 main 的 concurrency group，main push 只能排队（run
@@ -297,9 +297,9 @@ ephemeral/JIT runners (or equivalent isolation), or keep the pool unset. The
 
 **Estimated saving.** 1h16m–3h27m of queue removed. With `WIN_POOL` unset,
 `test-windows` ran on hosted Windows in 11.8–16.6m in the samples; the run
-wall was then bounded by `web-tests (a)` at 26.6–34.8m before #434. The final
-9-job run `49903943220` is 21.2m wall, with `web-tests (c)` 20m52s as the
-critical path and `web-tests (a)` 17m58s.
+wall was then bounded by `web-tests (a)` at 26.6–34.8m before #434. The
+9-job implementation run `49903943220` is 21.2m wall, with `web-tests (c)`
+20m52s as the critical path and `web-tests (a)` 17m58s.
 
 **Risk.** Low for the current hosted fallback. Re-enabling self-hosted on this
 public repo is high risk unless the approval, workflow-review and
@@ -323,9 +323,9 @@ delete them and do not add an allowed-failure. Move them to a parallel job:
   the headless mount gate (in that order) while the three suite shards run.
 
 This was implemented in #434: one 34.8m job became a ~18m shard-a job plus a
-~17.0m `web-extras` job that starts in the first wave. The final 9-job run
-`49903943220` is 21.2m wall; the critical path is the slowest suite shard
-(`web-tests (c)` 20m52s), not the extras.
+~17.0m `web-extras` job that starts in the first wave. The 9-job
+implementation run `49903943220` is 21.2m wall; the critical path is the slowest
+suite shard (`web-tests (c)` 20m52s), not the extras.
 
 **Estimated saving.** 4–11m per run in the measured samples. The final same-
 branch comparison is 35.0m (`49875019735`) to 21.2m (`49903943220`), a 13.8m
@@ -350,8 +350,8 @@ block a main push.
 
 **Fix (implemented in #434).** `chaos-nightly` moved to `chaos.yml` with its
 own `0 4 * * *` schedule and `chaos-*` concurrency group; `ci.yml` has no
-`schedule` trigger. The final 9-job run `49903943220` contains no scheduled CI
-jobs, so a nightly cannot run or displace the PR gates.
+`schedule` trigger. The 9-job implementation run `49903943220` contains no
+scheduled CI jobs, so a nightly cannot run or displace the PR gates.
 
 **Estimated saving.** ~100–130 runner-minutes/night; 20–45m of main-group
 blocking removed. No PR wall-clock change.
@@ -655,7 +655,7 @@ must never process untrusted fork input.
 
 | Change | Estimated saving | Risk | Prerequisite / sequencing |
 |---|---:|---|---|
-| Unset `WIN_POOL`/`MACOS_POOL` (done 15:44Z) | 1h16m–3h27m queue removed; the pre-#434 run ended at `web-tests (a)` 26.6–34.8m; final 9-job run `49903943220` is 21.2m (`web-tests (c)` 20.9m) | Low | Done; old queued runs need cancel/rerun |
+| Unset `WIN_POOL`/`MACOS_POOL` (done 15:44Z) | 1h16m–3h27m queue removed; the pre-#434 run ended at `web-tests (a)` 26.6–34.8m; the 9-job implementation run `49903943220` is 21.2m (`web-tests (c)` 20.9m) | Low | Done; old queued runs need cancel/rerun |
 | Re-enable a self-hosted pool for this public repo | None until isolation is in place; avoids a future queue only if the pool is healthy | **High** | `all_external_contributors` + required workflow-diff review + ephemeral/JIT; a `runs-on` expression is not a boundary |
 | Move shard-a extras to a parallel `web-extras` job | 4–11m in the measured runs; final same-branch 35.0m → 21.2m | Medium | **Implemented in #434** (`web-extras`); citations/image also folded, final graph 9 jobs; evidence file has the run ids |
 | Gate non-chaos jobs on `schedule` (or split chaos workflow) | ~100–130 runner-min/night; 20–45m main-group block | Low | **Implemented in #434**: `chaos.yml` owns the 04:00 schedule and its own concurrency group |
@@ -683,9 +683,9 @@ The #426 decision record was **docs-only** and rebased onto `e510867e`;
 
 1. nsh 0.10.0 (landed as `e510867e`);
 2. this decision record (landed as #426);
-3. the CI speed implementation PR (#436), rebased on `e510867e`. Re-enabling
-   self-hosted is a separate, security-gated decision (§5), not an ops step
-   bundled with this PR.
+3. the CI speed implementation PR (#436), rebased on `576ca4d0` (after #439).
+   Re-enabling self-hosted is a separate, security-gated decision (§5), not an
+   ops step bundled with this PR.
 
 ## 8. Decisions needed from the Owner
 

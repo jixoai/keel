@@ -3,7 +3,9 @@
 > Issue: jixoai/keel#434, from the #424/#426 decision record
 > (`docs/ci-speed.md`, OpenSpec `keel-ci-speed` tasks 3.3–3.5).
 > Branch: `task/keel-ci-impl`; PR: #436.
-> Base: `origin/main` @ `3de8f831` (#426; includes #429 nsh 0.10.0).
+> Base: `origin/main` @ `3de8f831` (#426; includes #429 nsh 0.10.0). The branch
+> was later rebased onto `576ca4d0` (after #439); the workflow content is
+> unchanged.
 
 ## 1. Web-extras split
 
@@ -17,12 +19,12 @@
 - Before run (same branch, old workflow): `49875019735` (PR #436 head
   `f19facd5`, a docs-only task-scope commit; `web-tests (a)` ran the suite and
   both extras in one job).
-- After run (same branch, new workflow): `49882729076` (PR #436 head
-  `ea8be3c9`).
+- After run (same branch, new workflow): `49903943220` (PR #436 head
+  `bd2ce208`).
 - Before steps (run `49875019735`): wasm toolchain 1.73m, full TUI suite
   21.10m, board browser gate 6.37m, headless mount gate 5.43m.
   `web-tests (a)` 35.0m; run wall 35.0m (0m queue).
-- After steps (final run `49903943220`, head `bd2ce208`, 9-job graph):
+- After steps (run `49903943220`):
   `web-extras` 17.00m (board browser gate 8.00m, headless mount gate 7.31m);
   `web-tests (a)` 18.0m (suite 17.62m), `web-tests (b/c)` 19.8/20.9m;
   `gates` 6.4m, `race (a/b/c)` 15.0/15.7/13.9m, `test-windows` 11.2m. Run wall
@@ -41,7 +43,7 @@
   fit the 20-job hosted cap. The `citations`/`image` check names are removed;
   no branch protection currently requires them. The image step uses plain
   `docker build` (the old `docker/setup-buildx-action` pulled `moby/buildkit`
-  from Docker Hub and the first final run hit a 429 there; the Dockerfile is a
+  from Docker Hub and the first fold run hit a 429 there; the Dockerfile is a
   standard multi-stage build and does not need it).
 
 ## 2. Nightly isolation
@@ -95,8 +97,8 @@ read-only PR restores and the main-only single writer are unchanged.
   green (the TUI target returns before that browser-only assertion by design);
   (c) was still running when the browser gate failed and the red run was
   cancelled to free the hosted pool. The temp branch and worktree were
-  deleted; the PR branch stays at the implementation commit. The final head is
-  the evidence commit and its clean run.
+  deleted; the PR branch was restored to the implementation commit and re-run
+  clean.
 
 ## 5. Local gates
 
@@ -126,14 +128,15 @@ read-only PR restores and the main-only single writer are unchanged.
   `ci-ok`, not the old names.
 - A docs-only path filter with `ci-ok` was not added; it needs a required-check
   design that cannot hide a citations failure on a docs change.
-- The final clean check is run `49903943220` on head `bd2ce208` (21.2m wall,
-  9 jobs green). The earlier 11-job run `49882729076` was cancelled externally
-  after its successful steps and is quoted only as the intermediate split
-  measurement.
+- The final pre-rebase check is run `49903943220` on head `bd2ce208` (21.2m
+  wall, 9 jobs green). The earlier 11-job run `49882729076` was cancelled
+  externally after its successful steps and is quoted only as the intermediate
+  split measurement. The rebased head was re-run after the docs cleanup; its
+  run id is in PR #436.
 
 ## 7. Docker Hub mirror (#444)
 
-- The final-head run `49895623604` failed `gates` and `race (a/b/c)` at
+- The implementation-head run `49895623604` failed `gates` and `race (a/b/c)` at
   Initialize containers on all three attempts (20:20, 20:42, 20:50): the runner
   could not pull `postgres:18` from Docker Hub
   (`authentication required - incorrect username or password`,
@@ -151,7 +154,7 @@ read-only PR restores and the main-only single writer are unchanged.
   `public.ecr.aws/docker/library/golang:1.27.3` (the same Docker Official
   Image); the distroless runtime stage (`gcr.io`) is unchanged. This is still
   the #444 reliability fix, not a product image change.
-- The final head run after both mirrors is `49903943220` (head `bd2ce208`):
-  success, all 9 jobs green, 21.2m wall. If `public.ecr.aws` also fails to pull,
-  the fallback is `mirror.gcr.io/library/postgres:18`, with both failure logs
-  recorded in the PR before any further change.
+- The mirror-fix implementation run is `49903943220` (head `bd2ce208`,
+  pre-rebase): success, all 9 jobs green, 21.2m wall. If `public.ecr.aws` also
+  fails to pull, the fallback is `mirror.gcr.io/library/postgres:18`, with both
+  failure logs recorded in the PR before any further change.

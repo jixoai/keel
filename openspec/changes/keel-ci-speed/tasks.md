@@ -2,7 +2,8 @@
 
 > Issue: jixoai/keel#424. Base: `origin/main` @ `3de8f831` (includes #429 nsh
 > 0.10.0 and #426's decision record). The decision-record PR was docs-only;
-> #434's implementation landed in PR #436 and is tracked in §5.
+> #434's implementation landed in PR #436 and is tracked in §5. The
+> implementation branch was rebased onto `576ca4d0` after #439.
 
 ## 1. Evidence
 
@@ -54,9 +55,9 @@
       runner isolation.
 - [x] 3.3 Move the board browser gate and headless mount gate into one
       `web-extras` job that starts with the three suite shards; keep shard a to
-      the full TUI suite only. Implemented in #434: final run `49903943220`
-      has `web-extras` 17.0m in parallel with `web-tests (a)` 18.0m
-      (suite 17.62m).
+      the full TUI suite only. Implemented in #434: implementation run
+      `49903943220` has `web-extras` 17.0m in parallel with `web-tests (a)`
+      18.0m (suite 17.62m).
 - [x] 3.4 Gate the non-chaos jobs on `schedule` or move `chaos-nightly` to its
       own workflow with its own schedule. Implemented in #434: `chaos.yml`
       owns `0 4 * * *`, `workflow_dispatch` and the `chaos-*` concurrency
