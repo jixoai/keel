@@ -6,14 +6,16 @@
 
 ## Context
 
-The measured facts at `origin/main` @ `6079eaf9` (2026-12-16):
+The measured facts at audit base `origin/main` @ `6079eaf9` (2026-12-16); the
+branch is rebased on `e510867e` (nsh 0.10.0).
 
-- `test-windows` is the only queued job in the current runs: 1h16m–3h27m while
-  its work is 10.5–14.8m. The `WIN_POOL` variable points at self-hosted Windows
+- `test-windows` was the only queued job: 1h16m–3h27m while its work is
+  10.5–16.5m. Until 2026-12-16T15:44Z, `WIN_POOL` selected self-hosted Windows
   labels, but the runners are in the org `Default` group
   (`allows_public_repositories:false`), and this repository is public. The
   `Pub` group allows public repositories but has zero selected repositories and
-  only a macOS runner.
+  only a macOS runner. The Owner deleted `WIN_POOL`/`MACOS_POOL` at 15:44Z;
+  `test-windows` and Release now use hosted runners.
 - After the #392 split, a clean run is 21.6m (`49783235713`). The slow runs are
   40.8m (`49786017924`, #417/#309 merge, cold cache) and 37.8m (`49776344754`,
   11.2m shard-a queue). `web-tests (a)` is the critical path at 26.6–34.8m
@@ -32,17 +34,27 @@ The measured facts at `origin/main` @ `6079eaf9` (2026-12-16):
 
 `runs-on` has no alternates. A self-hosted job whose labels match no reachable
 runner queues until a runner appears (24h platform cancellation), and a queued
-job cannot be re-targeted. Probe + dispatch is rejected: it needs a PAT/App
-(native `GITHUB_TOKEN` events cannot start the second run), it duplicates the
-run, and the original queued run's check names cannot be satisfied by the
-second run.
+job cannot be re-targeted. Probe + dispatch is rejected for real blockers, not
+authentication: `GITHUB_TOKEN` with the required `actions: write`/`contents:
+write` permission can create `workflow_dispatch`/`repository_dispatch` runs. It
+still cannot retarget a job whose `runs-on` is already evaluated; it duplicates
+the run; the second run has different check-run identities; cancelling the
+original leaves its checks cancelled/red; and the dispatch workflow is a
+privileged trusted surface that must not process untrusted fork input.
 
 Instead:
 
-- GitHub-hosted is the default for all jobs and all fork PRs.
-- Self-hosted is used only for trusted events (push to `main`, same-repository
-  pull requests, schedule/dispatch) and only through a repository variable
-  whose runner group is verified reachable.
+- GitHub-hosted is the default for all jobs. Self-hosted is used only for
+  trusted events (push to `main`, same-repository pull requests,
+  schedule/dispatch) and only through a repository variable whose runner group
+  is verified reachable.
+- A `runs-on` fork-PR expression is routing, not a security boundary. A
+  `pull_request` run uses the PR merge commit's workflow file, so a fork can
+  edit `.github/workflows/**` to target self-hosted labels after approval. Do
+  not re-enable `WIN_POOL`/`MACOS_POOL` for this public repository until
+  `all_external_contributors` approval, required workflow-diff review,
+  runner-group access (the `Pub` group must include this repository), and
+  ephemeral/JIT isolation are in place; the variables are unset now.
 - A health check (scheduled or pre-release) alerts or resets the variable when
   the selected group has no online runner. This steers future runs; it is not a
   per-job fallback.
@@ -61,8 +73,11 @@ Keep fork PRs on a read-only `GITHUB_TOKEN` with no secrets. Never use
 `pull_request_target` or `workflow_run` to check out or execute fork code.
 Protect `main` and `v*` tags, require Code Owner review for
 `.github/workflows/**` and `scripts/**`, and add a `release` environment with
-required reviewers for the packaging jobs. Approval is not a substitute for
-reviewing the workflow diff: an approved malicious workflow can still run.
+required reviewers for the packaging jobs (both tag push and manual dispatch).
+Approval is not a substitute for reviewing the workflow diff: an approved
+malicious workflow can still run. The approval policy, required workflow-diff
+review, and ephemeral/JIT runner isolation are the fork-PR controls; a
+`runs-on` expression is not.
 
 ### D3: The web critical path must isolate one-file target gates
 
@@ -115,7 +130,7 @@ workspace Rust build remains the dominant cost.
 |---|---|
 | Pool variable points at an unreachable group | Default to hosted; health check resets/alert; verify group selected repositories before setting the variable |
 | Self-hosted runner offline | Job queues up to 24h; health check + documented cancel/rerun; keep hosted default for untrusted events |
-| Fork PR reaches a self-hosted label | Dynamic `runs-on` sends fork PRs to hosted; do not enable public repos on `Default`; restrict `Pub` to this repo |
+| Fork PR reaches a self-hosted label | Approval + required workflow-diff review + ephemeral/JIT isolation; keep the pool unset; a `runs-on` expression is not a boundary |
 | arm64 becomes the only coverage | Keep x86_64 jobs; arm64 is an additional matrix/nightly entry |
 | Web extras lengthen the run | Combine extras into one job; offset job count by folding `citations`/`image` into `gates` |
 | Cache save fails after a path change | Explicit `produced` check; delete stale identities; do not poison the primary key |
@@ -123,15 +138,16 @@ workspace Rust build remains the dominant cost.
 
 ## Sequencing
 
-1. Merge this docs-only change.
-2. Land the nsh 0.10.0 upgrade (`task/keel-nsh-010`), which owns the
-   `setup-nsh` pins, cache keys and the `nsh-testing` wasm patch.
-3. Implement the CI speed PRs rebased on the nsh head. The Windows runner-group
-   fix is ops-only and can happen immediately.
+1. nsh 0.10.0 landed as `e510867e` (#429); it owns the `setup-nsh` pins, cache
+   keys and the `nsh-testing` wasm patch removal.
+2. Merge this docs-only change, rebased onto `e510867e`.
+3. Implement the CI speed PRs rebased on `e510867e`. Re-enabling self-hosted is
+   a separate, security-gated decision, not an ops step.
 
 ## Open questions
 
-- Owner choice between unsetting `WIN_POOL` now and repairing the `Pub` group.
+- Whether and when to re-enable a self-hosted pool under the approval,
+  workflow-review and ephemeral/JIT controls.
 - Owner choice between a Team plan upgrade and a self-hosted x64 Linux lane if
   the hosted queue becomes real for Linux.
 - Whether linux-arm64 is wanted as additional nightly coverage.

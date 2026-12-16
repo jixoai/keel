@@ -1,7 +1,8 @@
 # CI speed, runner queues, and fork-run approval (#424)
 
 > Status: decision record. Docs-only; no `.github/workflows/**` change in this
-> PR. Base: `origin/main` @ `6079eaf9` (2026-12-16).
+> PR. Base: `origin/main` @ `e510867e` (nsh 0.10.0); the timing data was
+> collected at `6079eaf9` on 2026-12-16.
 > Companion change: `openspec/changes/keel-ci-speed/`.
 > Scope: audit the current critical path, decide whether a queued self-hosted
 > fallback is possible, define the external-contributor approval policy, and
@@ -13,9 +14,13 @@
   用不了的 self-hosted runner 组。** 2026-12-16T15:29Z 时三个 CI run 的 Linux job
   全部 success，只有 `test-windows` 分别排队 1h16m、1h50m、3h27m；四个 Windows
   runner 在线，但都在只允许 private repo 的 `Default` 组；允许 public repo 的
-  `Pub` 组没有选 `jixoai/keel`，且组里只有一个 macOS runner。
-- **修法不需要 queued-fallback。** 先把 keel 加进 `Pub` 组并把 Windows runner 移进去，
-  或者直接 `DELETE vars.WIN_POOL`（退回 `windows-latest`）。这是 ops 修复，不改 workflow。
+  `Pub` 组没有选 `jixoai/keel`，且组里只有一个 macOS runner。Owner 已在 15:44Z
+  删除 `WIN_POOL`/`MACOS_POOL`，Release 已回到 hosted；旧 queued runs 需
+  cancel/rerun（见 §0.1）。
+- **修法不需要 queued-fallback。** 当前用 hosted `windows-latest` 即可解除排队。
+  重新启用 self-hosted 不是 ops-only：必须先有 `all_external_contributors`、
+  workflow diff 强制 review 和 ephemeral/JIT（或等价隔离）；`runs-on` 的 fork
+  expression 只是路由，不是安全边界（§4.3）。
 - **修完 Windows 后，关键路径是 `web-tests (a)`：** 它把 full TUI suite 和
   headless mount-count（3.5–5.4m）、board browser geometry（6.5m）、wasm toolchain
   （1.8m）串在同一个 job，实测 26.6–34.8m；同轮 b/c 为 17.3–24.4m，串行附加门本身
@@ -24,13 +29,32 @@
 - **Nightly 在跑全量 CI。** `schedule` 会执行除 chaos 外的全部 10 个 job；它占住 main
   的 concurrency group，main push 只能排队（run 49014898679 占 23.3m；run 49827129030
   在 20.9m 后被 main push 顶掉，一个 job 都没起）。nightly 只应跑 chaos。
-- **GitHub Actions 没有原生 hosted → self-hosted 排队回退。** 不建议 probe + dispatch
-  （需要 PAT/App、会重复 run、check 名冲突、原 run 的 check 变 cancelled）。若 Linux
-  以后也排队，优先升级 Team（60 concurrent），或只对受信任事件静态路由到 self-hosted
-  **x64**；linux-arm64 只做附加覆盖，不能静默替换 x86_64。
+- **GitHub Actions 没有原生 hosted → self-hosted 排队回退。** 不建议 probe + dispatch：
+  `GITHUB_TOKEN` 配 `actions: write`（`workflow_dispatch`）/`contents: write`
+  （`repository_dispatch`）确实能建新的 run，所以阻塞不在鉴权，而在：已排队 job 的
+  `runs-on` 已求值、重复 run、check 名称歧义、24h queue、以及一个必须被信任的
+  dispatch workflow。若 Linux 以后也排队，优先升级 Team（60 concurrent），或只对
+  受信任事件静态路由到 self-hosted **x64**；linux-arm64 只做附加覆盖，不能静默替换
+  x86_64。
 - **外部 PR：** 仓库当前是 `first_time_contributors`，建议改为
   `all_external_contributors`；fork PR 只读 token / 无 secret；同时补 main/tag 保护、
   `release` environment 和 CODEOWNERS。
+
+## 0.1 Ops update (2026-12-16T15:44Z)
+
+- The Owner deleted the repository variables `WIN_POOL` and `MACOS_POOL`;
+  `GET /repos/jixoai/keel/actions/variables` now returns `total_count: 0`.
+- The Release workflow rerun used `macos-15` / `windows-latest`; the
+  self-hosted pools are no longer selected.
+- Stale queued runs from the old pool still need cancel/rerun:
+  `49809950784` (main #421), `49816770563` (PR v0.22.0), `49791858991`
+  (PR #421), and `49835737185` (#426). #426's stale run was cancelled as part
+  of this fix; the other three belong to their lanes.
+- Re-enabling a self-hosted pool for this public repository is not ops-only.
+  It requires the `all_external_contributors` approval policy, required
+  workflow-diff review (CODEOWNERS), runner-group access (the `Pub` group must
+  include this repository), and ideally ephemeral/JIT runners; the §4.3
+  `runs-on` expression is routing, not a security boundary.
 
 ---
 
@@ -59,7 +83,7 @@ One `schedule` event executes **every job without an `if:`**, not only
 | `gates` | `ubuntu-latest` | 4.2–5.7m | 20 static gates, `nsh check`, pgtest, binary-size gate |
 | `race (a/b/c)` | `ubuntu-latest` | 9.3–17.4m | 3 package groups, own PostgreSQL service each |
 | `web-tests (a/b/c)` | `ubuntu-latest` | 17.3–34.8m | full TUI suite; shard a also runs extras |
-| `test-windows` | `fromJSON(vars.WIN_POOL)` | 10.5–16.5m work | currently queues indefinitely (see §3.1) |
+| `test-windows` | `fromJSON(vars.WIN_POOL \|\| '["windows-latest"]')` | 10.5–16.5m work | queued until the 15:44Z variable deletion; now hosted (see §0.1) |
 | `image` | `ubuntu-latest` | 1.0–1.7m | `docker build -t keel:ci .`, no push/artifact |
 | `citations` | `ubuntu-latest` | 0.2–0.4m | site path:line lock, EN purity, gate tests |
 | `chaos-nightly` | `ubuntu-latest` | 10m work (schedule/dispatch only) | skipped on PR/push |
@@ -74,14 +98,20 @@ bounded by the runners you register.
 
 - Linux jobs are hard-coded `ubuntu-latest`; there is no Linux pool variable.
 - `test-windows`: `runs-on: ${{ fromJSON(vars.WIN_POOL || '["windows-latest"]') }}`.
-  The repo variable is currently `["self-hosted","Windows","X64"]`.
+  The repo variable was `["self-hosted","Windows","X64"]` until
+  2026-12-16T15:44Z; it is now deleted, so the expression resolves to
+  `["windows-latest"]`.
 - `release.yml` native macOS: `fromJSON(vars.MACOS_POOL || '["macos-15"]')`;
-  the repo variable is currently `["self-hosted","macOS","ARM64"]`.
-- `release.yml` native Windows: same `WIN_POOL` variable.
+  the variable was `["self-hosted","macOS","ARM64"]` until 15:44Z and is now
+  deleted, so the job uses `macos-15`.
+- `release.yml` native Windows: same `WIN_POOL` variable; it is now deleted,
+  so the job uses `windows-latest`.
 
 This design was introduced in #212/#239 to make the runner pool a repository
-variable rather than a fixed label. Its failure mode is §3.1: the variable is
-set, but the selected runner group is not reachable by this public repository.
+variable rather than a fixed label. Its failure mode was §3.1: when the
+variable was set, the selected runner group was not reachable by this public
+repository. The variables are now deleted (15:44Z), so the hosted fallback is
+the active path.
 
 ### 1.4 Deterministic sharding
 
@@ -148,7 +178,8 @@ suite a 20.87m + headless 5.38m = 26.55m, while b was 22.05m and c 21.22m.
 
 The run-level `queued` status is entirely `test-windows`. The Linux web/race/
 gates lanes started in the first wave and finished; there is no Linux capacity
-queue in these samples.
+queue in these samples. These runs predate the 15:44Z variable deletion and are
+still stale; they need cancel/rerun (see §0.1).
 
 ### 2.4 What #392 already delivered (not reopened here)
 
@@ -169,52 +200,49 @@ re-splitting web shards. The next levers are different and measured below.
 
 **Evidence.**
 
-- `gh api orgs/jixoai/actions/runners` lists four online Windows runners
-  (`win-ext-1`, `win-ext-2`, `win-bfs-01`, `win-bfs-02`), all with labels
-  `self-hosted`, `Windows`, `X64`, and all `busy:false`.
-- All of them are in the org runner group **`Default`**, which has
+- At audit time, `gh api orgs/jixoai/actions/runners` listed four online Windows
+  runners (`win-ext-1`, `win-ext-2`, `win-bfs-01`, `win-bfs-02`), all with
+  labels `self-hosted`, `Windows`, `X64`, and all `busy:false`.
+- All of them were in the org runner group **`Default`**, which has
   `allows_public_repositories:false`.
 - `jixoai/keel` is **public** (`private:false`, `visibility:public`).
-- The only group that allows public repositories is **`Pub`**
+- The only group that allowed public repositories was **`Pub`**
   (`allows_public_repositories:true`, `visibility:selected`), but
-  `GET /orgs/jixoai/actions/runner-groups/3/repositories` is empty: keel is not
-  selected. `Pub` contains only `gaubee-m6-pub-01` (macOS ARM64), no Windows
-  runner.
-- Therefore `test-windows`'s `runs-on` matches a group the repo cannot use. It
-  queues; the job's `timeout-minutes: 30` does not start until a runner picks
+  `GET /orgs/jixoai/actions/runner-groups/3/repositories` was empty: keel was
+  not selected. `Pub` contained only `gaubee-m6-pub-01` (macOS ARM64), no
+  Windows runner.
+- Therefore `test-windows`'s `runs-on` matched a group the repo could not use.
+  It queued; the job's `timeout-minutes: 30` does not start until a runner picks
   it up, and GitHub only cancels an unassigned job after 24h.
 
 This is the exact failure the `WIN_POOL` comment warned about, except the
 comment's fallback only covers an **unset** variable, not a set variable that
 points at an unreachable group.
 
-**Why it is the top cost.** It is 1h16m–3h27m of wall time in the three current
-runs, while the actual Windows work is 10.5–14.8m. It also makes the whole run
-look "queued" even though every Linux gate is green, and it blocks the release
-gate's ability to say "CI finished".
+**Why it is the top cost.** It is 1h16m–3h27m of wall time in the three
+historical runs, while the actual Windows work is 10.5–16.5m (§1.2). It also
+makes the whole run look "queued" even though every Linux gate is green, and it
+blocks the release gate's ability to say "CI finished".
 
-**Fix (ops, no workflow edit).** Pick one:
+**Fix (already executed).** The Owner deleted `WIN_POOL`/`MACOS_POOL` at
+2026-12-16T15:44Z; `test-windows` now falls back to `windows-latest` and the
+Release uses `macos-15`/`windows-latest`. Old queued runs need cancel/rerun;
+#426's stale run was cancelled. Do not re-enable self-hosted on this public
+repository as an "ops-only" change: the enforceable order is
+`all_external_contributors` + required workflow-diff review (CODEOWNERS) +
+ephemeral/JIT runners (or equivalent isolation), or keep the pool unset. The
+§4.3 dynamic `runs-on` expression is routing, not a security boundary: a
+`pull_request` run uses the PR merge commit's workflow, so a fork can edit
+`.github/workflows/**` to target self-hosted labels after approval.
 
-1. Add `jixoai/keel` to the `Pub` group and move the four Windows runners into
-   `Pub` (or create a public-repo group containing them). Verify:
-   `gh api orgs/jixoai/actions/runner-groups/3/repositories` contains keel and
-   `.../3/runners` contains the Windows runners.
-2. Or unset the pool variable so the existing fallback runs:
-   `gh api --method DELETE repos/jixoai/keel/actions/variables/WIN_POOL`.
-   `runs-on` then resolves to `["windows-latest"]`; the job runs on hosted
-   Windows (10.5–14.8m work, 0.1–1.2m queue in the samples where hosted Windows
-   started in the first wave).
+**Estimated saving.** 1h16m–3h27m of queue removed. With `WIN_POOL` unset,
+`test-windows` runs on hosted Windows in 11.8–16.6m in the samples; the run
+wall is then bounded by `web-tests (a)` at 26.6–34.8m until the web-extras
+split, and ~21–24m after it.
 
-Do not enable public repositories on `Default`: it would expose every public
-repo in the org to those runners.
-
-**Estimated saving.** 1h16m–3h27m of queue now; the run wall becomes the web
-lane (~21–24m) once Windows starts in the first wave. Runner-minutes are
-unchanged (the Windows work still happens).
-
-**Risk.** Low for option 2 (hosted Windows is a known quantity). Option 1 is
-also low, but only after the runner group is verified; self-hosted Windows on a
-public repo must not run fork PR code (see §5).
+**Risk.** Low for the current hosted fallback. Re-enabling self-hosted on this
+public repo is high risk unless the approval, workflow-review and
+ephemeral/JIT controls are in place; do not describe it as ops-only.
 
 ### 3.2 `web-tests (a)` serializes two one-file target gates after the full suite
 
@@ -282,7 +310,8 @@ These are lower wall-clock impact but cheap to fix.
   `49775802805`). Folding both into `gates` adds ~1.5–2m to a 5m job (still far
   below the web lane) and cuts the job count from 10 to 8. Keep them
   fail-closed; do not make `gates` `continue-on-error`. If independent verdicts
-  are required, keep them as jobs but run them only on main/nightly.
+  are required, keep them as jobs but run them only on main pushes (not the
+  nightly, which is chaos-only).
 - **The NSH cache is not doing what the comment claims.** After #309 added
   `~/.keel-tools/bin` to the cache paths, `actions/cache`'s path-set version
   changed. In `49786017924`, the restore logs
@@ -295,7 +324,9 @@ These are lower wall-clock impact but cheap to fix.
   consistent with crate downloads/NSH dirs, not a multi-GB Rust target; #392
   measured a 77 MB host binary but deferred trusting a cached host because
   nsh's built-already check is not input-hash keyed. Do not claim a 10-minute
-  saving from this cache without a fresh measurement.
+  saving from this cache without a fresh measurement. The 0.9.0 identity is
+  historical: #429 moved the nsh cache key to `0.10.0`, so the next runs start
+  from a fresh identity regardless.
 - **Quota is over the 10 GB limit.** `GET /repos/jixoai/keel/actions/caches`
   totals 10.41 GB across 27 entries. ~6.9 GB is tag-scoped `nsh-native-*` /
   `setup-nsh-*` release caches from v0.18–v0.20.1; ~397 MB is the three
@@ -326,17 +357,17 @@ names a single target: a GitHub-hosted label, a larger runner, or a set of
 self-hosted labels/runner group. A self-hosted job whose labels match no
 available runner is queued; it is not reassigned. `timeout-minutes` does not
 start until a runner picks the job up, and the platform's unassigned-job
-cancellation is 24h. This is not a hypothesis: §3.1 is a live instance.
+cancellation is 24h. This is not a hypothesis: §3.1 records a live instance.
 
 ### 4.2 Options considered
 
 | Option | What it does | Cost | Failure modes | Verdict |
 |---|---|---|---|---|
-| A. Fixed self-hosted labels/groups | `runs-on: [self-hosted, Linux, X64]` | Hardware/electricity/maintenance | Own finite queue; offline runner = 24h queue; fork PR code on your machine | Only for trusted events, after group health |
-| B. Event/branch routing | hosted for fork PRs, self-hosted for same-repo/main; one job with dynamic `runs-on` or two jobs | Low code change | Two jobs = different check names; dynamic expression needs careful fork test; self-hosted still has its own queue | Recommended if self-hosted is used |
+| A. Fixed self-hosted labels/groups | `runs-on: [self-hosted, Linux, X64]` | Hardware/electricity/maintenance | Own finite queue; offline runner = 24h queue; fork PR code on your machine | Only for trusted events, after group health and isolation controls |
+| B. Event/branch routing | hosted for fork PRs, self-hosted for same-repo/main; one job with dynamic `runs-on` or two jobs | Low code change | Two jobs = different check names; routing only, not a security control; self-hosted still has its own queue | Routing only; approval + workflow review + isolation are the controls |
 | C. ARC / autoscaling (Kubernetes/cloud) | Ephemeral runners, scale to queue | Cloud + ops | Complexity; image maintenance; cost | Overkill for this repo today |
 | D. Larger runners / plan upgrade | Team = 60 concurrent hosted; larger runners on Team/Enterprise | Paid plan/runner minutes | Budget approval; still hosted capacity, but much less queue | Best low-risk fix if queue persists |
-| E. Probe + dispatch | Scheduled workflow checks queue API, dispatches a self-hosted workflow | PAT/App + duplicate run | `GITHUB_TOKEN` cannot trigger a new run (needs PAT/App); original run stays queued; two runs/check-run names; canceling the original turns its checks cancelled/red; duplicated setup | **Reject** |
+| E. Probe + dispatch | Scheduled workflow checks queue API, dispatches a self-hosted workflow | A trusted workflow with the required `actions: write`/`contents: write` permission + duplicate run | `GITHUB_TOKEN` can create the dispatch, so auth is not the blocker; the original run stays queued; two runs/check-run names; cancelling the original turns its checks cancelled/red; duplicated setup; privileged trusted workflow must handle untrusted input | **Reject** |
 | F. Pool-variable steering | A monitor flips `WEB_POOL`/`WIN_POOL` between hosted and self-hosted for future runs | PAT + monitor | Does not rescue the already-queued run (its `runs-on` is already evaluated); can oscillate; needs health check | Optional emergency lever, not fallback |
 
 **Why probe + dispatch is not a fallback.** It cannot change the runner of a job
@@ -345,23 +376,32 @@ a second one; the second run has a different workflow/check-run identity, so
 branch protection that requires the first check name can never go green. If you
 keep the same workflow name/job names in a second file, GitHub still scopes
 check runs by workflow run and the required-check matching becomes ambiguous.
-And the dispatch token itself is a privileged secret, which is exactly what a
-public repo's fork PRs must not get.
+The blocker is not authentication: `GITHUB_TOKEN` with the required permission
+(`actions: write` for `workflow_dispatch`, `contents: write` for
+`repository_dispatch`) can create a run. The blockers are that the queued job's
+`runs-on` is already evaluated, the second run duplicates the first, the
+check-run identities differ, cancelling the original leaves its checks
+cancelled/red, and the dispatch workflow is a privileged trusted surface that
+must never process untrusted fork input.
 
 ### 4.3 Recommendation
 
 **Do not build automatic queued-fallback.** Adopt this design:
 
-1. **Hosted is the default.** All jobs, and every fork PR, use
-   `ubuntu-latest`/`windows-latest`/`macos-15`.
-2. **Repair the existing Windows pool first.** Add keel to `Pub` and move the
-   Windows runners, or unset `WIN_POOL` (§3.1). This removes the queue you see
-   today without any fallback machinery.
-3. **Self-hosted only for trusted events.** If you want self-hosted Linux, use
-   the existing x64 Linux runner (`instabox-ci`, online) after it is placed in a
-   group that allows public repositories, for same-repo PRs and pushes to main,
-   never for fork PRs. Use one job with a dynamic `runs-on`; do not create a
-   second job with a different check name:
+1. **Hosted is the default.** With `WIN_POOL`/`MACOS_POOL` unset, all jobs use
+   `ubuntu-latest`/`windows-latest`/`macos-15`; every fork PR uses hosted.
+2. **Keep the Windows pool unset.** `WIN_POOL`/`MACOS_POOL` were deleted at
+   15:44Z; `test-windows` and Release use hosted runners. Do not re-enable the
+   pool until the security controls in item 3 and §5 are in place.
+3. **Self-hosted only for trusted events, and never as a security boundary.**
+   The dynamic `runs-on` below is routing, not isolation: a `pull_request` run
+   uses the PR merge commit's workflow file, so a fork can edit
+   `.github/workflows/**` to target self-hosted labels after approval. Do not
+   enable self-hosted on this public repo unless `all_external_contributors` is
+   on, workflow diffs require Code Owner review, and the runners are
+   ephemeral/JIT (or equally isolated). Keep `WIN_POOL`/`MACOS_POOL` unset
+   until then. Use one job with the dynamic expression; do not create a second
+   job with a different check name:
 
    ```yaml
    runs-on: >-
@@ -373,7 +413,9 @@ public repo's fork PRs must not get.
 
    For `test-windows`, the same pattern with `WIN_POOL`/`windows-latest`.
    `WEB_POOL`/`WIN_POOL` are only set after the group is verified reachable;
-   the default is hosted.
+   the default is hosted. After those controls, if a Linux pool is still
+   wanted, use the x64 runner (`instabox-ci`) for parity (and make it
+   ephemeral/isolated), not the arm64 proot tablets (item 6).
 4. **Add a health check, not a fallback.** A small scheduled workflow (or an
    ops check before a release) queries the selected runner group and alerts /
    resets the variable when it has no online runner. A job cannot re-route
@@ -386,16 +428,18 @@ public repo's fork PRs must not get.
 6. **linux-arm64 is additional coverage, not a fallback.** The arm64 runners
    (`y700g4-proot-01/02`, currently in the `Default` group) are proot
    environments on tablets; a 20m web build there is not a parity substitute
-   for x86_64. After the same group fix, running the suite on arm64 changes the
-   native target under test (`keel-linux-arm64`); keep at least one x86_64 job
-   per lane and add arm64 as a separate nightly/extra matrix entry. If the
-   `image` job ever runs on arm64, build with `--platform linux/amd64` or keep
-   it on x86_64; otherwise the smoke image changes architecture.
-7. **Manual overflow is acceptable.** A `workflow_dispatch`-only workflow that
-   runs the same job steps on self-hosted labels is a legitimate emergency
-   lever: a maintainer cancels the stuck hosted run and dispatches the overflow
-   run. It has no automatic duplicate and no check-name conflict if the hosted
-   run is cancelled deliberately.
+   for x86_64. After the approval/review/isolation controls and group access,
+   running the suite on arm64 changes the native target under test
+   (`keel-linux-arm64`); keep at least one x86_64 job per lane and add arm64 as
+   a separate nightly/extra matrix entry. If the `image` job ever runs on
+   arm64, build with `--platform linux/amd64` or keep it on x86_64; otherwise
+   the smoke image changes architecture.
+7. **Manual overflow has a check-name cost.** A `workflow_dispatch`-only
+   workflow that runs the same steps on self-hosted labels is an emergency
+   lever, but it is not transparent: cancelling the stuck hosted run leaves its
+   checks cancelled/red, and the overflow run has a different check identity.
+   Use it only with an aggregate required check or after accepting the red
+   hosted check; it is not a seamless fallback.
 
 ## 5. External-contribution approval
 
@@ -404,7 +448,7 @@ public repo's fork PRs must not get.
 | Setting | Current value | Assessment |
 |---|---|---|
 | Repo visibility | public, 0 forks | fork PRs are possible |
-| Fork PR approval | `first_time_contributors` | too weak for a public repo with self-hosted runners |
+| Fork PR approval | `first_time_contributors` | too weak for a public repo with any self-hosted runner exposure |
 | Default workflow token | `read` | good |
 | `can_approve_pull_request_reviews` | `true` | workflows can create/approve PRs; set false |
 | Branch protection on `main` | none (`protected:false`) | no required review/checks |
@@ -453,7 +497,10 @@ public repo's fork PRs must not get.
    - require a pull request before merging;
    - require at least one approval and Code Owner review for
      `.github/workflows/**` and `scripts/**`;
-   - require the CI status checks (or an aggregate `ci-ok` job added later);
+   - require the CI status checks: all 10 job contexts (`gates`, `race (a/b/c)`,
+     `web-tests (a/b/c)`, `test-windows`, `image`, `citations`), or replace the
+     list with an aggregate `ci-ok` job after adding it; requiring only
+     `gates` would miss the web/race/windows lanes;
    - dismiss stale approvals on push; require conversation resolution;
    - block force pushes and deletions; require linear history.
 
@@ -478,23 +525,33 @@ public repo's fork PRs must not get.
        }},
        {"type": "required_status_checks", "parameters": {
          "strict_required_status_checks_policy": true,
-         "required_status_checks": [{"context": "gates"}]
+         "required_status_checks": [
+           {"context": "gates"},
+           {"context": "race (a)"}, {"context": "race (b)"}, {"context": "race (c)"},
+           {"context": "web-tests (a)"}, {"context": "web-tests (b)"}, {"context": "web-tests (c)"},
+           {"context": "test-windows"}, {"context": "image"}, {"context": "citations"}
+         ]
        }}
      ]
    }
    ```
 
-6. **Protect release tags.** Add a tag ruleset for `refs/tags/v*` that blocks
-   creation/update/deletion except for the maintainer bypass actors. The
-   release workflow is tag-only; a tag is the release trigger, so tag creation
-   is the release permission.
+6. **Protect release tags and manual release dispatch.** `release.yml` runs on
+   `push: tags: v*` and on `workflow_dispatch` with a tag input; a tag ruleset
+   does not gate the manual-dispatch path. Restrict tag creation/update/deletion
+   to maintainer bypass actors, and gate both paths with the `release`
+   environment (required reviewers). Manual dispatch is limited to users with
+   write access, but it is still a release path and must go through the same
+   environment.
 
-7. **Gate the release environment.** Create a `release` environment with
-   required reviewers and a tag deployment policy for `v*`; add
-   `environment: release` to the packaging jobs in `release.yml`. This is the
-   last line of defense if a tag is pushed by a compromised account. (The
-   `release.yml` change is part of the implementation follow-up, after the nsh
-   0.10.0 lane.)
+7. **Gate the release environment on both paths.** Create a `release`
+   environment with required reviewers; add `environment: release` to the
+   packaging jobs in `release.yml`. Required reviewers cover both
+   `push: tags` and `workflow_dispatch`. If a deployment branch/tag policy is
+   used, include `main` as well as `v*` tags, because the environment sees the
+   workflow ref, not the manual `tag` input. This is the last line of defense
+   if a tag is pushed by a compromised account. (The `release.yml` change is
+   part of the implementation follow-up, on top of the landed nsh 0.10.0 head.)
 
 8. **Add CODEOWNERS.** At minimum:
 
@@ -507,11 +564,14 @@ public repo's fork PRs must not get.
    Replace the team with the real maintainer team. CODEOWNERS only requests
    review; the branch ruleset's "require Code Owner review" makes it blocking.
 
-9. **Keep self-hosted runners off fork PRs.** Do not enable public repositories
-   on the `Default` group. If Windows/macOS runners move to `Pub`, select only
-   this repository and gate the `runs-on` expression by event/repo as in §4.3.
-   Prefer ephemeral/JIT runners if the machine can run untrusted code; the
-   current static runners are not a sandbox.
+9. **Keep self-hosted runners off fork PRs; an expression is not enough.**
+    Do not enable public repositories on the `Default` group. Do not re-enable
+    `WIN_POOL`/`MACOS_POOL` for this public repo until the approval policy,
+    required workflow-diff review, and ephemeral/JIT isolation are in place; a
+    fork can change `.github/workflows/**` to target self-hosted labels even if
+    the base branch has a fork-PR `runs-on` expression. Prefer ephemeral/JIT
+    runners if the machine can run untrusted code; the current static runners
+    are not a sandbox.
 
 10. **Supply chain.** `sha_pinning_required` is currently false. Pin third-party
     actions (including `native-shell/setup-nsh`) to full commit SHAs and enable
@@ -532,51 +592,51 @@ public repo's fork PRs must not get.
 
 | Change | Estimated saving | Risk | Prerequisite / sequencing |
 |---|---:|---|---|
-| Fix `WIN_POOL` runner group or unset `WIN_POOL` | 1h16m–3h27m queue now; run ends with the web lane | Low (ops) | None; do first |
-| Move shard-a extras to a parallel `web-extras` job | 4–11m wall in the measured runs | Medium | After nsh 0.10.0 (same `web-tests` block); offset job count by folding citations/image |
+| Unset `WIN_POOL`/`MACOS_POOL` (done 15:44Z) | 1h16m–3h27m queue removed; run ends at `web-tests (a)` 26.6–34.8m now, ~21–24m after web-extras | Low | Done; old queued runs need cancel/rerun |
+| Re-enable a self-hosted pool for this public repo | None until isolation is in place; avoids a future queue only if the pool is healthy | **High** | `all_external_contributors` + required workflow-diff review + ephemeral/JIT; a `runs-on` expression is not a boundary |
+| Move shard-a extras to a parallel `web-extras` job | 4–11m wall in the measured runs | Medium | After `e510867e` (same `web-tests` block); offset job count by folding citations/image |
 | Gate non-chaos jobs on `schedule` (or split chaos workflow) | ~100–130 runner-min/night; 20–45m main-group block | Low | Independent |
 | Delete tag-scoped and shard-suffixed caches; repair/remove the save step | 1–2m/shard crate download when a hit works; frees ~7 GB quota | Low–medium | Ops + small CI change |
 | Fold `citations` and `image` into `gates` | ~2–4 runner-min/run; 10 → 8 jobs | Low | Check names if they are required |
 | Docs/site-only path filter with aggregate `ci-ok` | 20–40m wall + ~100–120 runner-min per docs-only PR | Medium | Needs required-check design |
-| Windows hosted fallback (`WIN_POOL` unset) while self-hosted is repaired | Removes the current queue | Low | Immediate ops |
 | Build-once NSH artifact fan-out | Up to ~10m/shard, unproven | Medium–high | After the simpler fixes; needs a same-run artifact proof |
 | Fourth race shard | 0 | — | Do not: race is already below the web lane |
 | Cross-run prebuilt NSH host cache | ~10m, unproven | High | Do not: #392's input-hash trust problem is unresolved |
 
 ## 7. Sequencing with the nsh 0.10.0 lane
 
-The in-flight upgrade lane is `task/keel-nsh-010` (worktree
-`.worktrees/keel-nsh-010`, at `f2409a57` with no branch-specific commits at the
-time of this audit). It will touch:
+The nsh 0.10.0 upgrade landed first as `e510867e` (#429, issue #423). It
+changed:
 
-- the `native-shell/setup-nsh` pins (`v0.9.0` → the 0.10.0 release) in
-  `ci.yml` and `release.yml`;
-- the NSH cache keys (`0.9.0` → `0.10.0`);
-- the `nsh-testing 0.9.0` wasm32 patch step and `scripts/patch-nsh-testing-wasm.mjs`
-  (remove when nsh-testing >= 0.10.0 is available);
+- the `native-shell/setup-nsh` pins to `v0.10.0` in `ci.yml` and `release.yml`;
+- the NSH cache keys from `0.9.0` to `0.10.0`;
+- removed the `nsh-testing 0.9.0` wasm32 patch step and
+  `scripts/patch-nsh-testing-wasm.mjs`;
 - `web/nsh.json`, `web/nsh.lock`, and the packaging version gates.
 
-This PR is **docs-only** and deliberately does not edit `ci.yml`, so it cannot
-conflict with that lane. Merge order:
+This PR is **docs-only** and is rebased onto `e510867e`; it still does not edit
+`ci.yml`. Merge order is now:
 
-1. this decision record (no workflow change);
-2. nsh 0.10.0 upgrade (owns `ci.yml`/`release.yml` pins and the patch step);
-3. CI speed implementation PRs, rebased on the upgraded pin. The `web-extras`
-   split and the cache/save changes must be based on the nsh lane's head; the
-   Windows runner-group fix is ops-only and can happen now.
+1. nsh 0.10.0 (landed as `e510867e`);
+2. this decision record;
+3. CI speed implementation PRs, rebased on `e510867e`. The `web-extras` split
+   and the cache/save changes must be based on that head. Re-enabling
+   self-hosted is a separate, security-gated decision (§5), not an ops step
+   bundled with this PR.
 
 ## 8. Decisions needed from the Owner
 
-1. For the immediate queue: add the repo/runners to `Pub`, or unset
-   `WIN_POOL` and use hosted Windows? (Recommended: unset `WIN_POOL` now; fix
-   the group and re-enable only after verification.)
-2. If hosted Linux queue becomes a real problem: upgrade to Team (60
+Already done at 2026-12-16T15:44Z: `WIN_POOL`/`MACOS_POOL` deleted; Release
+rerun on hosted; #426's stale run cancelled.
+
+1. If hosted Linux queue becomes a real problem: upgrade to Team (60
    concurrent) or adopt a static trusted-event self-hosted x64 lane? (Do not
    build probe + dispatch.)
-3. Is linux-arm64 wanted as additional nightly coverage? If yes, it is a
+2. Is linux-arm64 wanted as additional nightly coverage? If yes, it is a
    separate matrix entry, not a replacement for x86_64.
-4. Approve the security policy in §5: all-external-contributor approval,
-   read-only fork token, main/tag rulesets, CODEOWNERS, release environment.
+3. Approve the security policy in §5: all-external-contributor approval,
+   read-only fork token, main/tag rulesets, CODEOWNERS, release environment,
+   and the isolation requirements before any self-hosted pool is re-enabled.
 
 ## Appendix A: how the numbers were produced
 
@@ -593,6 +653,8 @@ gh api repos/jixoai/keel/actions/permissions/fork-pr-contributor-approval
 gh api repos/jixoai/keel/actions/permissions/workflow
 gh api repos/jixoai/keel/branches/main
 gh api repos/jixoai/keel/rulesets
+gh api repos/jixoai/keel/actions/variables
+gh run cancel <run-id>
 ```
 
 Run references: `49783235713`, `49776344754`, `49780187646`, `49786017924`,
