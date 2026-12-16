@@ -213,16 +213,21 @@ func newDeviceKey() (deviceKey, error) {
 	}, nil
 }
 
-func newVAPID() (*webpush.VAPID, error) {
+func newVAPID() (*webpush.VAPID, string, string, error) {
 	key, err := ecdh.P256().GenerateKey(rand.Reader)
 	if err != nil {
-		return nil, err
+		return nil, "", "", err
 	}
-	return webpush.NewVAPID(webpush.VAPIDOptions{
-		PublicKey:  base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()),
-		PrivateKey: base64.RawURLEncoding.EncodeToString(key.Bytes()),
-		Subject:    "mailto:notify-e2e@example.test",
+	publicKey := base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes())
+	privateKey := base64.RawURLEncoding.EncodeToString(key.Bytes())
+	vapid, err := webpush.NewVAPID(webpush.VAPIDOptions{
+		PublicKey: publicKey, PrivateKey: privateKey,
+		Subject: "mailto:notify-e2e@example.test",
 	})
+	if err != nil {
+		return nil, "", "", err
+	}
+	return vapid, publicKey, privateKey, nil
 }
 
 type outcome struct {
@@ -272,6 +277,22 @@ type harness struct {
 	services     []*notify.Service
 	// pushLog is the append-only fake-service log, when the caller wants one.
 	pushLog string
+	// material holds the secret values this process actually generated (the
+	// devices' p256dh/auth and the VAPID pair). It never reaches a result JSON:
+	// a --material-out path writes it as a 0600 file so the reporter can grep
+	// the product's own responses and log for the exact strings.
+	material materialSet
+}
+
+// materialSet is the run's own capability material, kept for the leak grep.
+// Values are base64url keys and full endpoints — the exact strings a leak would
+// contain — and they are written only to a 0600 file the report reader owns.
+type materialSet struct {
+	P256DH    []string `json:"p256dh"`
+	Auth      []string `json:"auth"`
+	VAPIDPub  []string `json:"vapidPublicKey"`
+	VAPIDPriv []string `json:"vapidPrivateKey"`
+	Endpoints []string `json:"endpoints"`
 }
 
 func openHarness(dbPath string, pushLog string, verbose bool) (*harness, error) {
@@ -456,6 +477,9 @@ func (h *harness) subscribe(deviceID, endpoint string) (subscription, error) {
 	}); err != nil {
 		return subscription{}, fmt.Errorf("upsert %s: %w", deviceID, err)
 	}
+	h.material.P256DH = append(h.material.P256DH, key.P256DH)
+	h.material.Auth = append(h.material.Auth, key.Auth)
+	h.material.Endpoints = append(h.material.Endpoints, endpoint)
 	return subscription{DeviceID: deviceID, Endpoint: endpoint}, nil
 }
 
@@ -507,10 +531,12 @@ func (s *httpRelaySender) Do(ctx context.Context, request webpush.Request) webpu
 }
 
 func (h *harness) pusher(service *fakePushService) (*webpush.Pusher, error) {
-	vapid, err := newVAPID()
+	vapid, publicKey, privateKey, err := newVAPID()
 	if err != nil {
 		return nil, err
 	}
+	h.material.VAPIDPub = append(h.material.VAPIDPub, publicKey)
+	h.material.VAPIDPriv = append(h.material.VAPIDPriv, privateKey)
 	return webpush.NewPusher(webpush.Options{
 		Devices:  notify.NewDeviceStore(h.st),
 		Presence: h.hub,
@@ -522,10 +548,12 @@ func (h *harness) pusher(service *fakePushService) (*webpush.Pusher, error) {
 }
 
 func (h *harness) pusherWithSender(sender webpush.Sender) (*webpush.Pusher, error) {
-	vapid, err := newVAPID()
+	vapid, publicKey, privateKey, err := newVAPID()
 	if err != nil {
 		return nil, err
 	}
+	h.material.VAPIDPub = append(h.material.VAPIDPub, publicKey)
+	h.material.VAPIDPriv = append(h.material.VAPIDPriv, privateKey)
 	return webpush.NewPusher(webpush.Options{
 		Devices:  notify.NewDeviceStore(h.st),
 		Presence: h.hub,
@@ -649,28 +677,28 @@ func (h *harness) listDeviceOnline(service *notify.Service, deviceID string) (fo
 // exactly one push and is recorded sent.
 var verboseLog bool
 
-func scenarioOneOnlineOneOffline(dir, pushLog string) outcome {
+func scenarioOneOnlineOneOffline(dir, pushLog string) (outcome, materialSet) {
 	o := outcome{Name: "one-online-one-offline"}
 	h, err := newSelfContained(dir, pushLog, verboseLog)
 	if err != nil {
 		o.check("harness opens", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	defer h.close()
 	online, err := h.subscribe("device-online", "https://push.example.test/push/online")
 	if err != nil {
 		o.check("subscribe the online device", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	offline, err := h.subscribe("device-offline", "https://push.example.test/push/offline")
 	if err != nil {
 		o.check("subscribe the offline device", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	release, err := h.openSessionStream(online.DeviceID)
 	if err != nil {
 		o.check("open the online device's session SSE stream", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	defer release()
 	o.check("the real hub registers the stream's device as online", h.online(online.DeviceID),
@@ -681,7 +709,7 @@ func scenarioOneOnlineOneOffline(dir, pushLog string) outcome {
 	pusher, err := h.pusher(push)
 	if err != nil {
 		o.check("build the real webpush pusher", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	service := h.service(notify.NewCompositePusher(map[string]notify.Pusher{notify.ChannelWeb: pusher}, nil))
 	if found, present, err := h.listDeviceOnline(service, online.DeviceID); err != nil || !found || !present {
@@ -694,17 +722,17 @@ func scenarioOneOnlineOneOffline(dir, pushLog string) outcome {
 	view, err := h.push(service, "one online, one offline", 0)
 	if err != nil {
 		o.check("create the notification", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	if err := service.Sweep(context.Background()); err != nil {
 		o.check("sweep before the window", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("no push before the ack window", push.count() == 0, "requests=%d", push.count())
 	h.advance(3 * time.Second)
 	if err := service.Sweep(context.Background()); err != nil {
 		o.check("sweep after the window", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	requests := push.snapshot()
 	o.check("offline device received exactly one push", len(requests) == 1,
@@ -720,7 +748,7 @@ func scenarioOneOnlineOneOffline(dir, pushLog string) outcome {
 	got, err := h.get(service, view)
 	if err != nil {
 		o.check("read the notification back", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	statuses := targetStatuses(got)
 	o.check("the online device is recorded skipped_online",
@@ -746,22 +774,22 @@ func scenarioOneOnlineOneOffline(dir, pushLog string) outcome {
 	o.check("closing the last stream makes the device offline", !h.online(online.DeviceID),
 		"DeviceOnline(%s)=%v", online.DeviceID, h.online(online.DeviceID))
 	o.Extra = map[string]any{"requests": redactedRequests(requests), "targets": statuses}
-	return o
+	return o, materialOf(h)
 }
 
 // scenarioGoneDisables pins the 410 path: the push service answers 410, the
 // target is recorded gone, and the device row is disabled with push_gone.
-func scenarioGoneDisables(dir, pushLog string, target *sharedTarget) outcome {
+func scenarioGoneDisables(dir, pushLog string, target *sharedTarget) (outcome, materialSet) {
 	o := outcome{Name: "410-disables-the-device"}
 	h, err := openFor(target, dir, pushLog, verboseLog)
 	if err != nil {
 		o.check("harness opens", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	defer h.close()
 	if _, err := h.subscribe("device-gone", "https://push.example.test/push/gone"); err != nil {
 		o.check("subscribe the device", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	push := &fakePushService{byPath: map[string]webpush.Response{
 		"/push/gone": {StatusCode: 410},
@@ -769,32 +797,32 @@ func scenarioGoneDisables(dir, pushLog string, target *sharedTarget) outcome {
 	pusher, err := h.pusher(push)
 	if err != nil {
 		o.check("build the real webpush pusher", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	service := h.service(notify.NewCompositePusher(map[string]notify.Pusher{notify.ChannelWeb: pusher}, nil))
 	view, err := h.push(service, "a device that is gone", 0)
 	if err != nil {
 		o.check("create the notification", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	h.advance(3 * time.Second)
 	if err := service.Sweep(context.Background()); err != nil {
 		o.check("sweep", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	requests := push.snapshot()
 	o.check("the gone device received exactly one push", len(requests) == 1, "requests=%d", len(requests))
 	got, err := h.get(service, view)
 	if err != nil {
 		o.check("read the notification back", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("the target is recorded gone", targetStatuses(got)["device-gone"] == notify.TargetGone,
 		"%s", targetStatuses(got)["device-gone"])
 	row, err := h.deviceRow("device-gone")
 	if err != nil {
 		o.check("read the device row", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("the device row is disabled", row.DisabledAt != nil, "disabledAt=%v", row.DisabledAt)
 	o.check("the disable reason is push_gone", row.DisabledReason == "push_gone", "%q", row.DisabledReason)
@@ -804,23 +832,23 @@ func scenarioGoneDisables(dir, pushLog string, target *sharedTarget) outcome {
 		"targets":        targetStatuses(got),
 		"requests":       redactedRequests(requests),
 	}
-	return o
+	return o, materialOf(h)
 }
 
 // scenarioClaimNoRepush pins the crash boundary: a process claims the push and
 // dies before writing the record; the successor records push_result_unknown and
 // never calls the pusher.
-func scenarioClaimNoRepush(dir, pushLog string, target *sharedTarget) outcome {
+func scenarioClaimNoRepush(dir, pushLog string, target *sharedTarget) (outcome, materialSet) {
 	o := outcome{Name: "claimed-then-restart-does-not-repush"}
 	h, err := openFor(target, dir, pushLog, verboseLog)
 	if err != nil {
 		o.check("harness opens", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	defer h.close()
 	if _, err := h.subscribe("device-crash", "https://push.example.test/push/crash"); err != nil {
 		o.check("subscribe the device", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	// The producing process creates the row and claims the push; it then exits
 	// without recording, which is exactly the kill -9 window.
@@ -828,13 +856,13 @@ func scenarioClaimNoRepush(dir, pushLog string, target *sharedTarget) outcome {
 	pusher, err := h.pusher(push)
 	if err != nil {
 		o.check("build the real webpush pusher", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	service := h.service(notify.NewCompositePusher(map[string]notify.Pusher{notify.ChannelWeb: pusher}, nil))
 	view, err := h.push(service, "claimed but the process dies", 0)
 	if err != nil {
 		o.check("create the notification", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	h.advance(3 * time.Second)
 	// ClaimPush is the product's own compare-and-set: claiming without recording
@@ -843,7 +871,7 @@ func scenarioClaimNoRepush(dir, pushLog string, target *sharedTarget) outcome {
 		context.Background(), h.tenant, uuid.MustParse(view.NotificationID), h.clock.Now())
 	if err != nil || !claimed {
 		o.check("the producer claimed the push", false, "claimed=%v err=%v", claimed, err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("the producer claimed the push", claimed, "claimed=%v", claimed)
 	o.check("the producer never reached the push service", push.count() == 0,
@@ -852,27 +880,27 @@ func scenarioClaimNoRepush(dir, pushLog string, target *sharedTarget) outcome {
 		// The successor is the running serve (shared database): hand the row over
 		// and let the browser/HTTP lane read what the serve's own sweep records.
 		o.Extra = map[string]any{"notificationId": view.NotificationID, "claimed": true, "successor": "keel serve"}
-		return o
+		return o, materialOf(h)
 	}
 	successorPush := &fakePushService{byPath: map[string]webpush.Response{}}
 	successorPusher, err := h.pusher(successorPush)
 	if err != nil {
 		o.check("build the successor pusher", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	// A successor process shares the durable rows but not the producer's
 	// memory: a fresh Service over the same store.
 	successor := h.service(notify.NewCompositePusher(map[string]notify.Pusher{notify.ChannelWeb: successorPusher}, nil))
 	if err := successor.Sweep(context.Background()); err != nil {
 		o.check("successor sweep", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("the successor never called the pusher", successorPush.count() == 0,
 		"requests=%d", successorPush.count())
 	got, err := h.get(successor, view)
 	if err != nil {
 		o.check("read the notification after restart", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("the successor records push_result_unknown",
 		got.Push != nil && got.Push.Gap == "push_result_unknown" && got.Push.Degraded,
@@ -887,7 +915,7 @@ func scenarioClaimNoRepush(dir, pushLog string, target *sharedTarget) outcome {
 		"targets":        targetStatuses(got),
 		"delivery":       map[string]any{"status": got.Delivery.Status, "gap": got.Delivery.Gap},
 	}
-	return o
+	return o, materialOf(h)
 }
 
 // scenarioHold is the first half of the real kill -9 boundary: it creates the
@@ -895,36 +923,36 @@ func scenarioClaimNoRepush(dir, pushLog string, target *sharedTarget) outcome {
 // ClaimPush, and then blocks. run.sh sends SIGKILL to this process, so the claim
 // is durable while the record is not — exactly the state a crash between claim
 // and result leaves.
-func scenarioHold(dir, pushLog string) outcome {
+func scenarioHold(dir, pushLog string) (outcome, materialSet) {
 	o := outcome{Name: "kill9-holder"}
 	h, err := newSelfContained(dir, pushLog, verboseLog)
 	if err != nil {
 		o.check("harness opens", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	defer h.close()
 	if _, err := h.subscribe("device-crash", "https://push.example.test/push/crash"); err != nil {
 		o.check("subscribe the device", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	push := &fakePushService{byPath: map[string]webpush.Response{}}
 	pusher, err := h.pusher(push)
 	if err != nil {
 		o.check("build the real webpush pusher", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	service := h.service(notify.NewCompositePusher(map[string]notify.Pusher{notify.ChannelWeb: pusher}, nil))
 	view, err := h.push(service, "claimed then the process is killed", 0)
 	if err != nil {
 		o.check("create the notification", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	h.advance(3 * time.Second)
 	claimed, err := notify.NewPostgresStore(h.st).ClaimPush(
 		context.Background(), h.tenant, uuid.MustParse(view.NotificationID), h.now())
 	if err != nil || !claimed {
 		o.check("the holder claimed the push", false, "claimed=%v err=%v", claimed, err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("the holder claimed the push", claimed, "claimed=%v", claimed)
 	o.check("the holder never reached the push service", push.count() == 0,
@@ -937,17 +965,17 @@ func scenarioHold(dir, pushLog string) outcome {
 		"account":        h.account.String(),
 		"session":        h.session.String(),
 	}
-	return o
+	return o, materialOf(h)
 }
 
 // scenarioAfterKill is the second half: a fresh process over the same database
 // reads what the killed holder left and sweeps as a successor would.
-func scenarioAfterKill(dir, pushLog, notificationID string, ids notificationIDs) outcome {
+func scenarioAfterKill(dir, pushLog, notificationID string, ids notificationIDs) (outcome, materialSet) {
 	o := outcome{Name: "kill9-successor"}
 	h, err := openHarness(filepath.Join(dir, "delivery.db"), pushLog, verboseLog)
 	if err != nil {
 		o.check("open the killed holder's database", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	defer h.close()
 	// The successor adopts the ids the holder wrote: they are the durable rows it
@@ -958,19 +986,19 @@ func scenarioAfterKill(dir, pushLog, notificationID string, ids notificationIDs)
 	pusher, err := h.pusher(successorPush)
 	if err != nil {
 		o.check("build the successor pusher", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	successor := h.service(notify.NewCompositePusher(map[string]notify.Pusher{notify.ChannelWeb: pusher}, nil))
 	if err := successor.Sweep(context.Background()); err != nil {
 		o.check("successor sweep", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("the successor never called the pusher", successorPush.count() == 0,
 		"requests=%d", successorPush.count())
 	got, err := successor.Get(context.Background(), h.tenant, uuid.MustParse(notificationID))
 	if err != nil {
 		o.check("read the notification after the kill", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("the successor records push_result_unknown",
 		got.Push != nil && got.Push.Gap == "push_result_unknown" && got.Push.Degraded,
@@ -985,17 +1013,17 @@ func scenarioAfterKill(dir, pushLog, notificationID string, ids notificationIDs)
 		"targets":        targetStatuses(got),
 		"delivery":       map[string]any{"status": got.Delivery.Status, "gap": got.Delivery.Gap},
 	}
-	return o
+	return o, materialOf(h)
 }
 
 // scenarioSharedSeed writes the two subscriptions into a running serve's
 // database, so the browser/HTTP lane manages real rows.
-func scenarioSharedSeed(target *sharedTarget, pushLog string) outcome {
+func scenarioSharedSeed(target *sharedTarget, pushLog string) (outcome, materialSet) {
 	o := outcome{Name: "shared-seed"}
 	h, err := openFor(target, "", pushLog, verboseLog)
 	if err != nil {
 		o.check("open the serve's database", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	defer h.close()
 	for _, device := range [][2]string{
@@ -1004,17 +1032,17 @@ func scenarioSharedSeed(target *sharedTarget, pushLog string) outcome {
 	} {
 		if _, err := h.subscribe(device[0], device[1]); err != nil {
 			o.check("subscribe "+device[0], false, "%v", err)
-			return o
+			return o, materialOf(h)
 		}
 	}
 	rows, err := h.deviceRows()
 	if err != nil {
 		o.check("list the seeded devices", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("both devices are active in the serve's database", len(rows) >= 2, "rows=%d", len(rows))
 	o.Extra = map[string]any{"devices": []string{"device-online", "device-offline"}}
-	return o
+	return o, materialOf(h)
 }
 
 // scenarioSharedDelivery is shared mode's delivery leg: the row and the pusher
@@ -1025,23 +1053,23 @@ func scenarioSharedSeed(target *sharedTarget, pushLog string) outcome {
 // this leg asserts the offline device got exactly one request and the online
 // device got none only when the serve reports it online; the browser lane
 // proves that half.
-func scenarioSharedDelivery(target *sharedTarget, pushURL string) outcome {
+func scenarioSharedDelivery(target *sharedTarget, pushURL string) (outcome, materialSet) {
 	o := outcome{Name: "shared-delivery"}
 	h, err := openFor(target, "", "", verboseLog)
 	if err != nil {
 		o.check("open the serve's database", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	defer h.close()
 	if pushURL == "" {
 		o.check("a local push service URL is configured", false, "missing --push-url")
-		return o
+		return o, materialOf(h)
 	}
 	// Seed the two devices with live endpoints; the fake service answers by path.
 	gones, err := h.subscribe("device-gone", "https://push.example.test/push/gone")
 	if err != nil {
 		o.check("subscribe the gone device", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	relay := &httpRelaySender{
 		base: strings.TrimRight(pushURL, "/"),
@@ -1056,7 +1084,7 @@ func scenarioSharedDelivery(target *sharedTarget, pushURL string) outcome {
 	pusher, err := h.pusherWithSender(relay)
 	if err != nil {
 		o.check("build the real webpush pusher over a real HTTP sender", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	service := h.service(notify.NewCompositePusher(map[string]notify.Pusher{notify.ChannelWeb: pusher}, nil))
 	// A 24h window: the live serve's own sweeper (wall clock) must not consider
@@ -1065,18 +1093,18 @@ func scenarioSharedDelivery(target *sharedTarget, pushURL string) outcome {
 	view, err := h.push(service, "shared delivery to a gone device", 24*time.Hour)
 	if err != nil {
 		o.check("create the notification", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 
 	h.advance(25 * time.Hour)
 	if err := service.Sweep(context.Background()); err != nil {
 		o.check("sweep", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	got, err := service.Get(context.Background(), h.tenant, uuid.MustParse(view.NotificationID))
 	if err != nil {
 		o.check("read the notification back", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	statuses := targetStatuses(got)
 	o.check("the gone device's target is recorded gone", statuses[gones.DeviceID] == notify.TargetGone,
@@ -1084,7 +1112,7 @@ func scenarioSharedDelivery(target *sharedTarget, pushURL string) outcome {
 	row, err := h.deviceRow(gones.DeviceID)
 	if err != nil {
 		o.check("read the device row", false, "%v", err)
-		return o
+		return o, materialOf(h)
 	}
 	o.check("the device row is disabled", row.DisabledAt != nil, "disabledAt=%v", row.DisabledAt)
 	o.check("the disable reason is push_gone", row.DisabledReason == "push_gone", "%q", row.DisabledReason)
@@ -1095,7 +1123,36 @@ func scenarioSharedDelivery(target *sharedTarget, pushURL string) outcome {
 		"gap":            gapOf(got),
 		"channel":        channelOf(got),
 	}
-	return o
+	return o, materialOf(h)
+}
+
+// materialOf returns the harness material, tolerating a failed open (a nil h).
+func materialOf(h *harness) materialSet {
+	if h == nil {
+		return materialSet{}
+	}
+	return h.material
+}
+
+// writeMaterial persists the run's own capability material so the reporter can
+// grep the product's responses and log for those exact strings. The file is
+// 0600 and holds secrets: the lane deletes it with the rest of its run
+// directory, and nothing in the report ever repeats a value (the report records
+// hashes and lengths only).
+func writeMaterial(path string, material materialSet) {
+	encoded, err := json.Marshal(material)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "note: encode material: %v\n", err)
+		os.Exit(2)
+	}
+	if err := os.WriteFile(path, append(encoded, '\n'), 0o600); err != nil {
+		fmt.Fprintf(os.Stderr, "note: write material: %v\n", err)
+		os.Exit(2)
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		fmt.Fprintf(os.Stderr, "note: chmod material: %v\n", err)
+		os.Exit(2)
+	}
 }
 
 // openFor picks shared or self-contained mode.
@@ -1212,15 +1269,16 @@ func degradedOf(view notify.View) any {
 
 func main() {
 	var (
-		scenario = flag.String("scenario", "", "scenario name (see the package comment)")
-		dir      = flag.String("dir", "", "self-contained mode: working directory for the throw-away database")
-		db       = flag.String("db", "", "shared mode: the SQLite control database a running keel serve owns")
-		tenant   = flag.String("tenant", "", "shared mode: tenant UUID")
-		account  = flag.String("account", "", "shared mode: account UUID")
-		session  = flag.String("session", "", "shared mode: session UUID")
-		pushLog  = flag.String("push-log", "", "append one JSON line per delivery attempt here")
-		pushURL  = flag.String("push-url", "", "shared mode: local fake push service base URL for real HTTP sends")
-		notifID  = flag.String("notification", "", "after-kill: the notification the killed holder claimed")
+		scenario    = flag.String("scenario", "", "scenario name (see the package comment)")
+		dir         = flag.String("dir", "", "self-contained mode: working directory for the throw-away database")
+		db          = flag.String("db", "", "shared mode: the SQLite control database a running keel serve owns")
+		tenant      = flag.String("tenant", "", "shared mode: tenant UUID")
+		account     = flag.String("account", "", "shared mode: account UUID")
+		session     = flag.String("session", "", "shared mode: session UUID")
+		pushLog     = flag.String("push-log", "", "append one JSON line per delivery attempt here")
+		pushURL     = flag.String("push-url", "", "shared mode: local fake push service base URL for real HTTP sends")
+		notifID     = flag.String("notification", "", "after-kill: the notification the killed holder claimed")
+		materialOut = flag.String("material-out", "", "write the generated capability material here (0600) for the leak grep")
 
 		hold = flag.Bool("hold", false, "hold-claim: block after writing the result, so the caller can SIGKILL this process")
 		out  = flag.String("out", "", "write the JSON result here (stdout when empty)")
@@ -1258,15 +1316,16 @@ func main() {
 		}
 	}
 	var result outcome
+	var material materialSet
 	switch *scenario {
 	case "one-online-one-offline":
-		result = scenarioOneOnlineOneOffline(*dir, *pushLog)
+		result, material = scenarioOneOnlineOneOffline(*dir, *pushLog)
 	case "410-disables-the-device":
-		result = scenarioGoneDisables(*dir, *pushLog, target)
+		result, material = scenarioGoneDisables(*dir, *pushLog, target)
 	case "kill9-then-restart-does-not-repush":
-		result = scenarioClaimNoRepush(*dir, *pushLog, target)
+		result, material = scenarioClaimNoRepush(*dir, *pushLog, target)
 	case "hold-claim":
-		result = scenarioHold(*dir, *pushLog)
+		result, material = scenarioHold(*dir, *pushLog)
 	case "after-kill":
 		if *notifID == "" {
 			fmt.Fprintln(os.Stderr, "note: --notification is required for after-kill")
@@ -1277,11 +1336,11 @@ func main() {
 			fmt.Fprintf(os.Stderr, "note: %v\n", idErr)
 			os.Exit(2)
 		}
-		result = scenarioAfterKill(*dir, *pushLog, *notifID, ids)
+		result, material = scenarioAfterKill(*dir, *pushLog, *notifID, ids)
 	case "shared-seed":
-		result = scenarioSharedSeed(target, *pushLog)
+		result, material = scenarioSharedSeed(target, *pushLog)
 	case "shared-delivery":
-		result = scenarioSharedDelivery(target, *pushURL)
+		result, material = scenarioSharedDelivery(target, *pushURL)
 	default:
 		fmt.Fprintf(os.Stderr, "note: unknown --scenario %q\n", *scenario)
 		os.Exit(2)
@@ -1299,6 +1358,12 @@ func main() {
 		os.Exit(2)
 	}
 	encoded = append(encoded, '\n')
+	// Material first: hold-claim's result file is the caller's readiness signal,
+	// so by the time the result is visible the 0600 material file is complete
+	// (the holder is SIGKILLed as soon as the result file appears).
+	if *materialOut != "" {
+		writeMaterial(*materialOut, material)
+	}
 	if *out != "" {
 		if err := os.WriteFile(*out, encoded, 0o644); err != nil {
 			fmt.Fprintf(os.Stderr, "note: %v\n", err)

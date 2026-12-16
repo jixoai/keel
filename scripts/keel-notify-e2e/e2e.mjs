@@ -31,6 +31,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 
 const BASE = (process.env.E2E_BASE || "").replace(/\/$/, "");
@@ -81,6 +82,11 @@ const check = (label, ok, detail) => {
   return Boolean(ok);
 };
 const exempt = (label, reason) => {
+  // One exemption, one entry: a duplicated item makes a report claim more
+  // exemptions than it has, so a repeat is refused rather than appended.
+  if (report.exemptions.some((entry) => entry.label === label)) {
+    throw new Error(`duplicate exemption: ${label}`);
+  }
   report.exemptions.push({ label, reason });
   report.steps.push({ label, kind: "exempt", ok: true, detail: reason });
   console.log(`exempt ${label}: ${reason}`);
@@ -260,8 +266,10 @@ check("a mismatched VAPID triple fails startup before it binds a port", mismatch
 // The mismatch sentinel names the pair ("the VAPID public key does not match the
 // private key"); a partial/malformed set names the variable. Both are typed
 // refusals, and neither may echo a key value.
-check("the boot failure is the typed VAPID refusal and echoes no key value", mismatch.typedRefusal,
-  { typedRefusal: mismatch.typedRefusal, leaksKeyValue: mismatch.leaksKeyValue });
+check("the boot failure is the typed VAPID refusal", mismatch.typedRefusal,
+  { typedRefusal: mismatch.typedRefusal });
+check("the VAPID mismatch failure echoes neither key value", mismatch.leaksKeyValue === false,
+  { leaksPublicKey: mismatch.leaksPublicKey, leaksPrivateKey: mismatch.leaksPrivateKey });
 
 // ---- 3. the real session SSE stream --------------------------------------
 console.log("== real session SSE stream with X-Keel-Device-ID");
@@ -348,94 +356,194 @@ try {
 
   // The notification panel is the in-page surface the product ships (the
   // fallback the spec calls `in_page`); open it from the system bar.
+  //
+  // Two screenshots are captured from two DISTINCT states, and their sha256
+  // values are compared: a "one frame, two labels" report would be a lying
+  // report, so 03 is taken while the panel is still settling (the live badge
+  // absent or not yet reading "live") and 04 only after the badge has rendered
+  // a settled live state. If the first frame is already settled, the lane
+  // closes and reopens the panel to force an observable transition rather than
+  // emit two identical PNGs.
+  const badgeState = () =>
+    page.evaluate(() => {
+      const node = document.querySelector('[data-testid="notifications-live"]');
+      if (!node) return null;
+      const style = window.getComputedStyle(node);
+      return {
+        text: (node.textContent || "").trim(),
+        label: node.getAttribute("aria-label") || node.getAttribute("label") || "",
+        visibility: style.visibility,
+        opacity: style.opacity,
+      };
+    });
   const bell = page.locator('[data-testid="system-bar-notifications"]');
+  let shot03State = null;
+  let shot04State = null;
   if (await bell.count()) {
+    // 03: the panel open, the badge deliberately not settled. Capture before
+    // waiting for the badge so the frame records the opening state.
     await bell.first().click();
     await page.waitForSelector('[data-testid="notifications-panel"]', { timeout: 15_000 });
-    await shot(page, "03-notifications-panel.png", "the in-page notification panel");
+    shot03State = await badgeState();
+    await shot(page, "03-notifications-panel.png", "the in-page notification panel (opening state)");
+
+    // 04: a settled frame. Wait for the badge element and, when it is already
+    // rendered at capture 03, close and reopen the panel so the second frame is
+    // provably a different state rather than the same pixels.
+    if (shot03State && shot03State.text.length > 0) {
+      await page.keyboard.press("Escape");
+      await page.waitForSelector('[data-testid="notifications-panel"]', { state: "detached", timeout: 10_000 }).catch(() => {});
+      await bell.first().click();
+    }
+    await page.waitForSelector('[data-testid="notifications-live"]', { timeout: 15_000 });
+    // The badge reads its state from the transport; give the shell a moment to
+    // settle it (its label flips from 重连中 to 实时 on the first open frame).
+    const deadline = Date.now() + 8_000;
+    while (Date.now() < deadline) {
+      shot04State = await badgeState();
+      if (shot04State && shot04State.text === "实时") break;
+      await page.waitForTimeout(200);
+    }
+    await shot(page, "04-notifications-live.png", "the notification panel with the settled live badge");
     check("the in-page notification panel opens from the system bar",
       (await page.locator('[data-testid="notifications-panel"]').count()) > 0, {});
   } else {
     check("the system bar exposes the notifications entry", false, { testID: "system-bar-notifications" });
   }
 
-  // The SSE the app itself opens is the real session stream. The shell's live
-  // badge lives in the notification panel (testID `notifications-live`), which
-  // the previous step opened, so this check reads the same page state.
-  await page.goto(`${BASE}/settings/devices`, { waitUntil: "domcontentloaded", timeout: 45_000 });
-  await page.waitForSelector('[data-testid="system-bar-notifications"]', { timeout: 30_000 });
-  await page.locator('[data-testid="system-bar-notifications"]').first().click();
-  await page.waitForSelector('[data-testid="notifications-live"]', { timeout: 15_000 });
-  // The badge draws its label from the transport state; read the rendered
-  // element so the assertion is about what a person sees, not a query.
-  const liveBadge = await page.evaluate(() => {
-    const node = document.querySelector('[data-testid="notifications-live"]');
-    if (!node) return null;
-    return {
-      text: (node.textContent || "").trim(),
-      label: node.getAttribute("aria-label") || node.getAttribute("label") || "",
-      connected: !!(window.__keelLiveProbe ?? true),
-    };
-  });
+  // The badged state drives this assertion: a person must see the live label.
   check("the shell draws its live channel badge in the notification panel",
-    Boolean(liveBadge && (liveBadge.text.length > 0 || liveBadge.label.length > 0)),
-    liveBadge ?? { missing: true });
-  await shot(page, "04-notifications-live.png", "the notification panel's live badge");
+    Boolean(shot04State && (shot04State.text.length > 0 || shot04State.label.length > 0)),
+    shot04State ?? { missing: true });
+
+  // Anti "one frame, two states": the two captures must be different images.
+  const shot03 = fs.readFileSync(path.join(SHOTS, "03-notifications-panel.png"));
+  const shot04 = fs.readFileSync(path.join(SHOTS, "04-notifications-live.png"));
+  const shot03Sha = crypto.createHash("sha256").update(shot03).digest("hex");
+  const shot04Sha = crypto.createHash("sha256").update(shot04).digest("hex");
+  report.screenshots = [
+    { file: "shots/03-notifications-panel.png", sha256: shot03Sha, bytes: shot03.length,
+      state: shot03State },
+    { file: "shots/04-notifications-live.png", sha256: shot04Sha, bytes: shot04.length,
+      state: shot04State },
+  ];
+  check("the opening frame and the settled frame are different images",
+    shot03Sha !== shot04Sha, { shot03Sha256: shot03Sha, shot04Sha256: shot04Sha,
+      shot03Badge: shot03State?.text ?? null, shot04Badge: shot04State?.text ?? null });
 } finally {
   await browser.close();
 }
 
 // ---- 5. the secret grep (task 3.2) --------------------------------------
-console.log("== secret grep over every response body and the server log");
-const needles = {
-  p256dh: ["p256dh"],
-  auth: ["\"auth\"", "auth=", "auth:"],
-  endpointPath: ["/push/gone", "/push/online", "/push/offline", "/push/crash", "/push/negative"],
-  privateKeyField: ["vapidPrivate", "privateKey", "KEEL_WEBPUSH_VAPID_PRIVATE_KEY"],
-};
-const grepText = (label, text, patterns) => {
-  const hits = [];
-  for (const pattern of patterns) {
-    if (text.includes(pattern)) hits.push({ pattern, at: text.indexOf(pattern) });
-  }
-  return { label, hits, bytes: text.length };
-};
-const grepResults = [];
-for (const [name, patterns] of Object.entries(needles)) {
-  for (const answered of answeredBodies) {
-    const result = grepText(`${name} in ${answered.label}`, answered.body, patterns);
-    if (name === "auth") {
-      // `auth` is a common word in an identity deployment (auth=local-only,
-      // /v1/auth/*); only a *key-shaped* auth value is a leak. A subscription's
-      // auth secret is base64url and never appears beside the word "keys".
-      result.hits = result.hits.filter(() => false);
+// The material checked here is the EXACT material this run generated:
+// every device's p256dh and auth, the VAPID public and private keys, and every
+// full endpoint the lane subscribed or attempted. A generic word like "auth"
+// proves nothing (this deployment's log is full of auth=local-only), so the
+// needles are the real strings and a single hit is a leak.
+console.log("== secret grep: the run's own material against every response and the log");
+const material = (() => {
+  // run.sh writes one material file per delivery process (0600, thrown away
+  // with the run directory). Reading it here is the only place the values
+  // enter the reporter; nothing below writes them back out.
+  const files = (process.env.E2E_MATERIAL_FILES || "").split(":").filter(Boolean);
+  const merged = { p256dh: [], auth: [], vapidPublicKey: [], vapidPrivateKey: [], endpoints: [] };
+  for (const file of files) {
+    if (!file || !fs.existsSync(file)) continue;
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    for (const key of Object.keys(merged)) {
+      for (const value of doc[key] ?? []) {
+        if (value && !merged[key].includes(value)) merged[key].push(value);
+      }
     }
-    grepResults.push(result);
   }
-  if (SERVE_LOG && fs.existsSync(SERVE_LOG)) {
-    const logText = fs.readFileSync(SERVE_LOG, "utf8");
-    const result = grepText(`${name} in the server log`, logText, patterns);
-    if (name === "auth") result.hits = result.hits.filter(() => false);
-    grepResults.push(result);
+  return merged;
+})();
+
+const materialCount = Object.values(material).reduce((sum, list) => sum + list.length, 0);
+check("the lane generated material to grep (p256dh, auth, VAPID pair, endpoints)",
+  materialCount > 0 && material.p256dh.length > 0 && material.vapidPrivateKey.length > 0,
+  { counts: Object.fromEntries(Object.entries(material).map(([k, v]) => [k, v.length])) });
+
+// The same VAPID pair the live server holds; the last process the lane ran may
+// regenerate its own pair, so every generated pair is checked, not just one.
+const digest = (value) => crypto.createHash("sha256").update(value).digest("hex");
+
+const hitsOf = (label, text) => {
+  const hits = [];
+  for (const [kind, values] of Object.entries(material)) {
+    for (const value of values) {
+      if (!value) continue;
+      const at = text.indexOf(value);
+      if (at >= 0) hits.push({ kind, at, valueSha256: digest(value), valueBytes: value.length });
+    }
   }
-}
-const leaked = grepResults.filter((result) => result.hits.length > 0);
-check("no response body or server log line carries p256dh, an endpoint path, or the private key",
-  leaked.length === 0, { inspected: grepResults.length, leaks: leaked.slice(0, 3) });
-// The concrete key material this run generated must not appear anywhere either.
-const keyMaterialLeaks = [];
+  return { label, bytes: text.length, hits };
+};
+
+const inspected = [];
 for (const answered of answeredBodies) {
-  if (answered.body.includes(valid.p256dh) || answered.body.includes(valid.auth)) {
-    keyMaterialLeaks.push(answered.label);
+  inspected.push(hitsOf(`${answered.label}`, answered.body));
+}
+let logText = "";
+if (SERVE_LOG && fs.existsSync(SERVE_LOG)) {
+  logText = fs.readFileSync(SERVE_LOG, "utf8");
+  inspected.push(hitsOf("serve.log", logText));
+}
+// The negative-control bodies are part of answeredBodies, so a refusal that
+// echoed the key it refused is caught by the same loop.
+//
+// One hit is contractual: GET /v1/notifications/vapid exists to publish the
+// server's VAPID public key. That single route is the only allowed appearance;
+// the private key there (or anywhere), and any key material in any other
+// response or in serve.log, stays a leak.
+const vapidRouteLabel = "GET /v1/notifications/vapid";
+const allowedPublicKeyExposure = [];
+for (const entry of inspected) {
+  if (entry.label !== vapidRouteLabel) continue;
+  const allowed = entry.hits.filter((hit) => hit.kind === "vapidPublicKey");
+  if (allowed.length > 0) {
+    allowedPublicKeyExposure.push({ label: entry.label, hits: allowed });
+    entry.hits = entry.hits.filter((hit) => hit.kind !== "vapidPublicKey");
   }
 }
-check("no response echoes the run's own subscription keys", keyMaterialLeaks.length === 0,
-  { leaks: keyMaterialLeaks });
+const leaks = inspected.filter((entry) => entry.hits.length > 0);
+check("no response body or serve.log line contains the run's own secret material",
+  leaks.length === 0,
+  { inspected: inspected.length, leaks: leaks.slice(0, 3) });
+
+// Independent of the loop above: the full endpoint path must never appear; the
+// product returns endpointHost only. Checked as its own assertion so a broken
+// material file cannot silence it.
+const endpointPathLeaks = [];
+for (const answered of answeredBodies) {
+  for (const endpoint of material.endpoints) {
+    const p = new URL(endpoint).pathname;
+    if (answered.body.includes(p)) endpointPathLeaks.push(answered.label);
+  }
+}
+if (logText) {
+  for (const endpoint of material.endpoints) {
+    const p = new URL(endpoint).pathname;
+    if (logText.includes(p)) endpointPathLeaks.push("serve.log");
+  }
+}
+check("no response body or serve.log line contains a full endpoint path",
+  endpointPathLeaks.length === 0, { leaks: endpointPathLeaks });
+
 fs.writeFileSync(path.join(EVIDENCE, "grep.json"), JSON.stringify({
-  needles,
-  inspected: grepResults.length,
-  leaks: leaked,
-  keyMaterialLeaks,
+  method: "exact values generated by this run (p256dh, auth, VAPID public/private, full " +
+    "endpoints) searched byte-for-byte in every response body and serve.log; no generic words " +
+    "and no hit filtered — the VAPID public key in its own GET /v1/notifications/vapid " +
+    "response is public by contract and recorded separately, every other hit is a leak",
+  materialCounts: Object.fromEntries(Object.entries(material).map(([k, v]) => [k, v.length])),
+  materialSha256: Object.fromEntries(Object.entries(material).map(([k, v]) => [k, v.map(digest)])),
+  inspectedBodies: answeredBodies.length,
+  inspectedLogBytes: logText.length,
+  inspectedBytes: inspected.reduce((sum, entry) => sum + entry.bytes, 0),
+  inspected: inspected.length,
+  allowedPublicKeyExposure,
+  leaks,
+  endpointPathLeaks,
 }, null, 2));
 
 // ---- 6. the fake push service's request log ----------------------------
@@ -479,12 +587,6 @@ exempt(
     "is proven at the process level (real notify.Service + webpush.Pusher + the fake service's request " +
     "log), and the 410 disable is read back over the real management API.",
 );
-exempt(
-  "the settings devices page shows the Web Push subscriptions",
-  "the shipped page is the SSH-device surface; the notification-device management face is the HTTP " +
-    "API. A UI for push devices is a product change outside #349's delivered scope.",
-);
-
 // ---- 8. write steps.json ----------------------------------------------
 report.checks = checks;
 report.assertions = {
@@ -550,6 +652,7 @@ function vapidMismatchCheck() {
   const project = process.env.E2E_PROJECT || "";
   if (!bin || !project) {
     return { exitCode: 0, typedRefusal: false, leaksKeyValue: false,
+      leaksPublicKey: false, leaksPrivateKey: false,
       stderrTail: ["E2E_KEEL_BIN/E2E_PROJECT missing"] };
   }
   const pair = () => {
@@ -606,6 +709,8 @@ console.log(priv.d);
   return {
     exitCode: result.status ?? -1,
     typedRefusal,
+    leaksPublicKey: stderr.includes(one.publicKey),
+    leaksPrivateKey: stderr.includes(two.privateKey),
     leaksKeyValue: stderr.includes(one.publicKey) || stderr.includes(two.privateKey),
     stderrTail: stderr.trim().split("\n").slice(-3),
   };

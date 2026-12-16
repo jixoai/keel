@@ -75,6 +75,11 @@ DELIVERY_BIN="$RUN_DIR/keel-notify-evidence-delivery"
 KEEL_BIN="$RUN_DIR/keel"
 FAILURES=0
 STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+# The code this run executes on, captured before any build so the receipt and
+# steps.json name the same commit/tree.
+START_COMMIT="$(cd "$ROOT" && git rev-parse HEAD 2>/dev/null || true)"
+START_TREE="$(cd "$ROOT" && git rev-parse 'HEAD^{tree}' 2>/dev/null || true)"
+KILLED_PID=""
 
 say() { printf '%s\n' "$*"; }
 fail() { say "FAIL: $*" >&2; FAILURES=$((FAILURES + 1)); }
@@ -124,27 +129,60 @@ cleanup() {
   port_free "$PUSH_PORT" && push_port="yes" || push_port="no"
   port_free "$PG_PORT" && pg_port="yes" || pg_port="no"
 
+  # Capability material files are secrets: they stay in the 0700 secrets
+  # directory, are never copied into the evidence tree, and are removed here
+  # even when the stack itself is kept for debugging.
+  rm -f "$SECRETS"/*.material.json 2>/dev/null || true
   [[ "$KEEP" == "1" ]] || rm -rf "$SECRETS" "$PGDATA" "$PG_SOCK"
 
+  # The receipt records the run itself: the commit AND tree the lane executed on
+  # (an evidence file that cannot name its own code is not evidence), every
+  # process it started with its pid and exit state, every port and whether it
+  # was released, the pid of the SIGKILLed holder, and the harness build hashes.
   python3 - "$RUN_DIR" "$SERVE_PORT" "$PUSH_PORT" "$PG_PORT" "$SERVE_TENANT" \
     "$SERVE_SESSION" "$serve_gone" "$push_gone" "$pg_gone" \
-    "$serve_port" "$push_port" "$pg_port" "$STARTED_AT" "$code" "$FAILURES" <<'PY'
-import json, sys, datetime
+    "$serve_port" "$push_port" "$pg_port" "$STARTED_AT" "$code" "$FAILURES" \
+    "${START_COMMIT:-}" "${START_TREE:-}" \
+    "${SERVE_PID:-}" "${PUSH_PID:-}" "${PG_PID:-}" "${HOLD_PID:-}" "${KILLED_PID:-}" \
+    "${KEEL_BIN:-}" "${DELIVERY_BIN:-}" <<'PY'
+import hashlib, json, os, sys, datetime
 (run_dir, serve_port, push_port, pg_port, tenant, session, serve_gone, push_gone,
- pg_gone, serve_port_free, push_port_free, pg_port_free, started, code, failures) = sys.argv[1:]
+ pg_gone, serve_port_free, push_port_free, pg_port_free, started, code, failures,
+ commit, tree, serve_pid, push_pid, pg_pid, hold_pid, killed_pid,
+ keel_bin, delivery_bin) = sys.argv[1:]
+
+def sha256_of(path):
+    if not path or not os.path.exists(path):
+        return None
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 payload = {
+    "commit": commit or None,
+    "tree": tree or None,
+    "repo": "jixoai/keel",
+    "change": "keel-notify-evidence (follow-up of keel-notify-devices, #349)",
     "ports": {"serve": int(serve_port), "push": int(push_port), "pg": int(pg_port)},
     "tenant": tenant,
     "session": session or None,
     "processes": {
-        "keelServeExited": serve_gone,
-        "fakePushExited": push_gone,
-        "postgresExited": pg_gone,
+        "keelServe": {"pid": serve_pid or None, "exited": serve_gone},
+        "fakePushService": {"pid": push_pid or None, "exited": push_gone},
+        "postgres": {"pid": pg_pid or None, "exited": pg_gone},
+        "sigkilledHolder": {"pid": killed_pid or hold_pid or None,
+                            "killedBy": "SIGKILL" if killed_pid else None},
     },
     "portsReleased": {
         "serve": serve_port_free,
         "push": push_port_free,
         "pg": pg_port_free,
+    },
+    "binaries": {
+        "keel": {"path": "", "sha256": sha256_of(keel_bin)},
+        "delivery": {"path": "", "sha256": sha256_of(delivery_bin)},
     },
     "failures": int(failures),
     "startedAt": started,
@@ -261,6 +299,7 @@ mkdir -p "$RUN_DIR/delivery"
 for scenario in one-online-one-offline 410-disables-the-device; do
   if "$DELIVERY_BIN" --scenario "$scenario" --dir "$RUN_DIR/delivery/$scenario" \
       --push-log "$RUN_DIR/delivery/$scenario.push.jsonl" \
+      --material-out "$SECRETS/$scenario.material.json" \
       --out "$RUN_DIR/delivery/$scenario.json" 2>"$RUN_DIR/delivery/$scenario.err"; then
     say "   $scenario: PASS"
   else
@@ -277,6 +316,7 @@ mkdir -p "$RUN_DIR/delivery/kill9"
 HOLD_OUT="$RUN_DIR/delivery/hold-claim.json"
 "$DELIVERY_BIN" --scenario hold-claim --dir "$RUN_DIR/delivery/kill9" --hold \
     --push-log "$RUN_DIR/delivery/kill9.push.jsonl" --out "$HOLD_OUT" \
+    --material-out "$SECRETS/hold-claim.material.json" \
     >"$RUN_DIR/delivery/hold-claim.log" 2>&1 &
 HOLD_PID=$!
 HOLD_READY=0
@@ -292,6 +332,7 @@ else
   # SIGSTOP first is unnecessary: the holder writes its result file and then
   # blocks in a sleep, so the claim is already durable when the kill lands.
   kill -9 "$HOLD_PID" 2>/dev/null || true
+  KILLED_PID="$HOLD_PID"
   wait "$HOLD_PID" 2>/dev/null || true
   if kill -0 "$HOLD_PID" 2>/dev/null; then
     fail "the holder process survived SIGKILL"
@@ -305,6 +346,7 @@ else
   elif "$DELIVERY_BIN" --scenario after-kill --dir "$RUN_DIR/delivery/kill9" \
       --notification "$NOTIFICATION_ID" \
       --tenant "$HOLD_TENANT" --account "$HOLD_ACCOUNT" --session "$HOLD_SESSION" \
+      --material-out "$SECRETS/after-kill.material.json" \
       --out "$RUN_DIR/delivery/after-kill.json" 2>"$RUN_DIR/delivery/after-kill.err"; then
     say "   after-kill: PASS (successor recorded push_result_unknown, zero pusher calls)"
   else
@@ -317,6 +359,7 @@ fi
 mkdir -p "$RUN_DIR/delivery/claim"
 if "$DELIVERY_BIN" --scenario kill9-then-restart-does-not-repush \
     --dir "$RUN_DIR/delivery/claim" --push-log "$RUN_DIR/delivery/claim.push.jsonl" \
+    --material-out "$SECRETS/claimed-then-restart.material.json" \
     --out "$RUN_DIR/delivery/claimed-then-restart.json" 2>"$RUN_DIR/delivery/claimed-then-restart.err"; then
   say "   claimed-then-restart: PASS"
 else
@@ -401,6 +444,7 @@ SERVE_SESSION="$(curl -fsS -X POST -H "X-Tenant-ID: $SERVE_TENANT" \
 [[ -n "$SERVE_SESSION" ]] || fail "could not create a session through the real API"
 
 if "$DELIVERY_BIN" --scenario shared-seed "${TENANT_ARGS[@]}" --session "$SERVE_SESSION" \
+    --material-out "$SECRETS/shared-seed.material.json" \
     --out "$RUN_DIR/delivery/shared-seed.json" 2>"$RUN_DIR/delivery/shared-seed.err"; then
   say "   shared-seed: PASS"
 else
@@ -411,24 +455,45 @@ fi
 # product disables the device; the serve's own management face then reports it.
 if "$DELIVERY_BIN" --scenario shared-delivery "${TENANT_ARGS[@]}" --session "$SERVE_SESSION" \
     --push-url "http://127.0.0.1:$PUSH_PORT" --verbose \
+    --material-out "$SECRETS/shared-delivery.material.json" \
     --out "$RUN_DIR/delivery/shared-delivery.json" 2>"$RUN_DIR/delivery/shared-delivery.err"; then
   say "   shared-delivery: PASS"
 else
   fail "shared-delivery failed; see $RUN_DIR/delivery/shared-delivery.json"
 fi
 
+# The live server's own VAPID pair (generated above) is material too: a leak of
+# the deployment's private key would appear in serve.log or a response, so the
+# reporter greps for it exactly like the lane-generated pairs.
+python3 - "$SECRETS/vapid.env" "$SECRETS/serve-vapid.material.json" <<'PYGEN'
+import json, sys
+env_file, out = sys.argv[1:]
+public = private = ""
+for line in open(env_file, encoding="utf-8"):
+    if line.startswith("pub="):
+        public = line[4:].strip()
+    elif line.startswith("priv="):
+        private = line[5:].strip()
+json.dump({"vapidPublicKey": [public] if public else [],
+           "vapidPrivateKey": [private] if private else []},
+          open(out, "w", encoding="utf-8"), indent=2)
+PYGEN
+chmod 600 "$SECRETS/serve-vapid.material.json"
+
 # ---- 5. browser + HTTP lane ----------------------------------------------
 say "== browser + HTTP lane (real serve, real web client)"
 export E2E_BASE="http://127.0.0.1:$SERVE_PORT"
 export E2E_EVIDENCE="$RUN_DIR"
 export E2E_REPO_ROOT="$ROOT"
-export E2E_HEAD_COMMIT="$(cd "$ROOT" && git rev-parse HEAD)"
-export E2E_HEAD_TREE="$(cd "$ROOT" && git rev-parse HEAD^{tree})"
+export E2E_HEAD_COMMIT="${START_COMMIT:-$(cd "$ROOT" && git rev-parse HEAD)}"
+export E2E_HEAD_TREE="${START_TREE:-$(cd "$ROOT" && git rev-parse HEAD^{tree})}"
 export E2E_TENANT="$SERVE_TENANT"
 export E2E_ACCOUNT="$SERVE_ACCOUNT"
 export E2E_SESSION="$SERVE_SESSION"
 export E2E_PUSH_URL="http://127.0.0.1:$PUSH_PORT"
 export E2E_PUSH_LOG="$RUN_DIR/push-service.jsonl"
+E2E_MATERIAL_FILES="$(ls "$SECRETS"/*.material.json 2>/dev/null | tr '\n' ':' | sed -e 's/:$//')"
+export E2E_MATERIAL_FILES
 export E2E_SERVE_LOG="$LOG"
 export E2E_KEEL_BIN="$KEEL_BIN"
 export E2E_PROJECT="$PROJECT"
