@@ -79,13 +79,13 @@ gate, DecisionBroker close callbacks, hooks/triggers WaitGroup joins,
 Runtime.Close plugin cleanup, storage manager Store.Close, and bashbridge
 Session.Close detach. The teardown MUST NOT claim an exception was joined; the
 supervisor's grace remains the last resort. The supervisor's grace MUST outlast
-the total deadline,
-and that grace (not the teardown budget) is the forced-exit threshold. When the
-teardown overruns the supervisor's grace, the host MUST force-terminate the
-desktop process tree. A normal exit MUST complete `store.Close` (the SQLite WAL
-checkpoint) and return status 0; the forced path is only for a genuinely hung
-teardown and MUST log `forced=true`. A second trigger while the first teardown
-is running MUST be recorded and MUST NOT start a second teardown.
+the total deadline, and that grace (not the teardown budget) is the forced-exit
+threshold. When the teardown overruns the supervisor's grace, the host MUST
+force-terminate the desktop process tree instead of hanging. A normal exit MUST
+complete `store.Close` (the SQLite WAL checkpoint) and return status 0; the
+forced path is only for a genuinely hung teardown and MUST log `forced=true`. A
+second trigger while the first teardown is running MUST be recorded and MUST NOT
+start a second teardown.
 
 #### Scenario: normal exit
 - **WHEN** the exit request arrives and the server stops inside the total budget
@@ -197,3 +197,116 @@ MUST be emitted through the existing credential-redacting handler.
 - **WHEN** an operator reads the host log after a quit
 - **THEN** the trigger, every ordered step and any forced termination are
   visible with sources and durations
+
+### Requirement: Detached job work is cancelled and bounded-joined
+
+Detached closer work (a background job's output upload, workspace capture or
+terminal write) MUST be cancelled when the closer's bounded wait is spent.
+Context-aware job goroutines MUST get a bounded join inside the same teardown
+deadline; a goroutine still running at the deadline MUST be recorded as
+abandoned (AbandonedJoins counter plus a warning logging live jobs) and the
+teardown proceeds. It may still write when the store closes and the host MUST
+NOT claim it was joined.
+
+#### Scenario: stuck job goroutine is recorded and abandoned
+- **WHEN** a job goroutine ignores cancellation past the deadline
+- **THEN** `AbandonedJoins` increments and the warning names the live job count,
+  the teardown returns near the deadline, and the store close still runs
+
+#### Scenario: blocked output upload is cancelled
+- **WHEN** the upload context is cancelled while the uploader is blocked
+- **THEN** `outputSink.Close` returns the bounded head/tail window with the
+  cancellation error, the job goroutine joins, and the uploader goroutine is
+  not waited on
+
+#### Scenario: job start races close
+- **WHEN** a job start finds the manager already closed
+- **THEN** the interrupted terminal write runs on the manager flush context
+  capped by a short timeout, not an unbounded background context
+
+### Requirement: A forced HTTP close joins in-flight handlers
+
+After `http.Server.Shutdown` times out, the host MUST close the listener's
+connections so request contexts cancel, then MUST bounded-join the in-flight
+HTTP handlers inside the same teardown deadline before the store close. A
+handler still active at the deadline MUST be recorded as abandoned (a warning
+with the active count) and the teardown proceeds; the host MUST NOT claim
+every handler finished.
+
+#### Scenario: timed-out shutdown with an in-flight handler
+- **WHEN** `http.Server.Shutdown` times out while a handler still runs
+- **THEN** `Close` drops connections, the host waits for handlers within the
+  remaining deadline, an active handler at the deadline is logged with its
+  count, and the store still closes without the forced path
+
+### Requirement: Non-context closers are audited
+
+In-process resource closers that cannot accept a context MUST be audited
+against their implementation. Closers with a shared deadline or bounded wait
+MUST use it and record abandoned work. The teardown MUST NOT describe a
+non-context closer as bounded by construction without that audit; the MCP stdio
+path is fixed by #418 (producers cancelled; transports closed/unblocked before
+bounded joins; stuck work recorded and abandoned).
+
+#### Scenario: contextless bounded closer finishes inside the closer stage
+- **WHEN** a closer that accepts no context has a documented bound
+- **THEN** it completes synchronously inside the closer stage before the store
+  close and cannot outlive the deadline
+
+#### Scenario: audit gap remains visible
+- **WHEN** a non-context closer has no documented bound
+- **THEN** it is not claimed bounded by construction and stays listed as an
+  open audit item
+
+### Requirement: Known non-context P2 exceptions are tracked
+
+Until fixed, the known P2 exceptions MUST remain listed rather than claimed
+bounded: superagent provider/join order, boardSurface.Close, static-plugin
+closers, fileStore closed-write gate, DecisionBroker close callbacks,
+hooks/triggers joins, Runtime.Close plugin cleanup, storage manager Store.Close,
+and bashbridge Session.Close detach.
+
+#### Scenario: known exception remains visible
+- **WHEN** a listed non-context closer runs during teardown
+- **THEN** it is treated as a P2 exception rather than bounded by construction,
+  and the supervisor grace is the only remaining upper bound
+
+### Requirement: MCP stdio transport writes are interruptible
+
+The MCP stdio transport `Send` MUST honor its context deadline/cancellation and
+transport close: on streams supporting write deadlines (Unix pipes) it MUST set
+a write deadline; where `SetWriteDeadline` is unavailable (Windows pipes) it
+MUST use a close/stream watchdog. A canceled/expired context or transport close
+MUST unblock a blocked `stdin.Write`, including a second sender waiting behind
+it.
+
+#### Scenario: blocked stdin write is interrupted by ctx or close
+- **WHEN** an MCP stdio child stays alive without reading stdin and `Send`
+  blocks in `stdin.Write`
+- **THEN** canceling/expiring the Send context or closing/unblocking the
+  transport makes `Send` return promptly on both deadline-capable and
+  close-watchdog platforms
+
+### Requirement: MCP service shutdown is ordered and bounded
+
+MCP service shutdown MUST cancel monitor/listen producers, close/unblock
+transports before joining them, and bound producer/monitor/client-close joins
+inside the caller's teardown deadline (or a documented default bound). Stuck
+work at the deadline MUST be recorded (AbandonedJoins counter plus a warning
+naming the step) and abandoned. Debounced catalogue refresh goroutines MUST be
+tracked by the dispatcher's bounded join. MCP shutdown MUST NOT leave a
+wait-forever-then-close inversion.
+
+#### Scenario: blocked write during Runtime.Close
+- **WHEN** a blocked Send and a queued debounce refresh exist while
+  `Runtime.Close(ctx)` runs with a deadline
+- **THEN** shutdown cancels producers, closes/unblocks the transport before the
+  bounded join, returns within/near the deadline with zero abandoned joins in
+  the normal path, and the helper child process is stopped
+
+#### Scenario: stuck producer is recorded and abandoned
+- **WHEN** a tracked monitor/listen/debounce producer does not exit by the
+  shared deadline
+- **THEN** the corresponding `AbandonedJoins` counter increments with a warning
+  naming the active count/step, and the teardown still proceeds and closes the
+  remaining work instead of blocking forever
