@@ -281,10 +281,10 @@ export const color = {
 /**
  * The global 4px-multiple spacing ladder. Every value is a multiple of 4, and
  * the names follow Gestalt proximity rather than magnitude:
- * - `xxs` / `xs` / `dense`: within one unit — an icon with its label, a badge's
- *   line box, a tight header stack.
- * - `sm` / `md`: related controls in one group — form stacks, action rows,
- *   menu-row insets.
+ * - `xxs` / `xs` / `dense` / `sm`: within one unit and compact dense rows — an
+ *   icon with its label, a badge's line box, a tight header stack, compact
+ *   related-control gaps.
+ * - `md`: the default gap between stacked controls and grouped items.
  * - `lg`: a subgroup inside a panel — header to body, title to description.
  * - `xl`: a panel or popup's outer padding; one nested layer must never use a
  *   larger inset than its container (outer `xl` → inner `lg` → `md` → `xs`).
@@ -301,8 +301,8 @@ export const space = {
   dense: 4,
   /** 4px — the unit step (toolbar gaps, chip padding, icon-label stack). */
   xs: 4,
-  /** 8px — compact related-control gap and menu-row horizontal inset. */
-  sm: 8,
+  /** 4px — compact related-control gap and menu-row horizontal inset. */
+  sm: 4,
   /** 8px — the default gap between stacked controls and grouped items. */
   md: 8,
   /** 12px — subgroup gap and inline groups inside a 16px panel. */

@@ -207,13 +207,13 @@ for (const route of ROUTES) {
         if (viewport.width >= 1024) {
           check(`${key}: workspace shell/sidebar geometry unchanged (±1px)`, sameRect(geometryBefore.workspaceShell, geometryAfter.workspaceShell) && sameRect(geometryBefore.workspaceSidebar, geometryAfter.workspaceSidebar), JSON.stringify({ before: geometryBefore, after: geometryAfter }));
         } else {
-          // The 4px token alignment (space.sm 6→8) intentionally moves compact
-          // chrome by 4px on the 390 workspace single-column frame; require it
-          // to stay bounded (≤8px) without horizontal/layout break.
+          // The 4px token alignment (space.sm 6→4) keeps compact chrome close
+          // to the baseline; require the single-column frame to stay bounded
+          // (≤8px) without horizontal/layout break.
           const shellDelta = geometryBefore.workspaceShell && geometryAfter.workspaceShell
             ? { x: geometryAfter.workspaceShell.x - geometryBefore.workspaceShell.x, y: geometryAfter.workspaceShell.y - geometryBefore.workspaceShell.y, width: geometryAfter.workspaceShell.width - geometryBefore.workspaceShell.width, height: geometryAfter.workspaceShell.height - geometryBefore.workspaceShell.height }
             : null;
-          check(`${key}: mobile workspace frame stays within the 4px spacing-token delta`, Boolean(shellDelta && shellDelta.x === 0 && shellDelta.y === 0 && shellDelta.width === 0 && Math.abs(shellDelta.height) <= 8 && after.geometry.workspaceShell?.height > 600), JSON.stringify({ before: geometryBefore.workspaceShell, after: geometryAfter.workspaceShell, shellDelta, note: "sm 6→8 token shift on compact chrome" }));
+          check(`${key}: mobile workspace frame stays within the 4px spacing-token delta`, Boolean(shellDelta && shellDelta.x === 0 && shellDelta.y === 0 && shellDelta.width === 0 && Math.abs(shellDelta.height) <= 8 && after.geometry.workspaceShell?.height > 600), JSON.stringify({ before: geometryBefore.workspaceShell, after: geometryAfter.workspaceShell, shellDelta, note: "sm 6→4 token shift on compact chrome" }));
         }
       }
       if (route.id === "kit-prod") {
@@ -223,8 +223,8 @@ for (const route of ROUTES) {
   }
 }
 
-// ---- Per-file audit for the 17 production files in this PR ----
-const changedProduction = git(["diff", "--name-only", "3de8f831", "HEAD", "--", "web/src/ui/kit", "web/theme.json", "web/src/screens/work-navigation.tsx"]).split("\n").filter(Boolean).sort();
+// ---- Per-file audit for the 16 production kit/theme files in this PR ----
+const changedProduction = git(["diff", "--name-only", "3de8f831", "HEAD", "--", "web/src/ui/kit", "web/theme.json"]).split("\n").filter(Boolean).sort();
 const visualShots = [
   "production/before/workspace-dark-1280.png", "production/after/workspace-dark-1280.png",
   "production/before/workspace-light-390.png", "production/after/workspace-light-390.png",
@@ -234,7 +234,7 @@ const visualShots = [
   "production/before/kit-fixture-light-390.png", "production/after/kit-fixture-light-390.png",
 ];
 const auditSpecs = {
-  "web/src/ui/kit/tokens.ts": { kind: "visual-source", change: "4px spacing ladder (xxs 2→4, dense 3→4, sm 6→8) + Gestalt hierarchy; repo-wide tokens.", evidence: visualShots },
+  "web/src/ui/kit/tokens.ts": { kind: "visual-source", change: "4px spacing ladder (xxs 2→4, dense 3→4, sm 6→4) + Gestalt hierarchy; repo-wide tokens.", evidence: visualShots },
   "web/theme.json": { kind: "visual-source", change: "muted-foreground #637068→#5c685f and warning #966027→#8a5620 contrast tokens.", evidence: visualShots },
   "web/src/ui/kit/components/dialog.tsx": { kind: "visual-source", change: "Dialog body gap xl→lg (nested 16/12/8), padding unchanged.", evidence: visualShots },
   "web/src/ui/kit/components/popover.tsx": { kind: "visual-source", change: "Popover offset 6→space.sm, padding lg→xl, content gap md→lg; anchor values become tokens.", evidence: visualShots },
@@ -250,7 +250,6 @@ const auditSpecs = {
   "web/src/ui/kit/layout/settings-shell.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false; skips storage read/write only when explicitly false.", exemption: "Opt-in persist guard only; production callers omit it. Settings before/after screenshots + storage key parity + TUI tests." },
   "web/src/ui/kit/layout/sidebar.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false; default behavior unchanged.", exemption: "Opt-in persist guard only; production callers omit it. Workspace geometry/storage parity + TUI tests." },
   "web/src/ui/kit/layout/workspace-shell.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false and autoCollapse?: false; default behavior unchanged.", exemption: "Opt-in preview flags only; production callers omit them. Workspace shell/sidebar geometry + storage parity + TUI tests." },
-  "web/src/screens/work-navigation.tsx": { kind: "visual-source", change: "Session row right padding follows the 4px spacing ladder (space.sm→space.xs); this keeps the title readable when sm grows 6→8 in the terminal layout. No route, storage or interaction change.", evidence: visualShots },
 };
 report.fileAudit = changedProduction.map((file) => {
   const spec = auditSpecs[file];
@@ -268,7 +267,7 @@ report.fileAudit = changedProduction.map((file) => {
   };
 });
 const missingAudit = report.fileAudit.filter((row) => row.kind === "unclassified" || (row.kind === "visual-source" && !row.evidencePresent));
-check("all 17 production files (16 kit/theme + the session-row layout adaptation) have before/after screenshots or an explicit exemption", changedProduction.length === 17 && missingAudit.length === 0, JSON.stringify({ changedProduction, missingAudit }));
+check("all 16 production kit/theme files have before/after screenshots or an explicit exemption", changedProduction.length === 16 && missingAudit.length === 0, JSON.stringify({ changedProduction, missingAudit }));
 
 const failed = report.checks.filter((entry) => !entry.pass);
 report.summary = { checks: report.checks.length, passed: report.checks.length - failed.length, failed: failed.length, screenshots: fs.readdirSync(path.join(OUT, "production"), { recursive: true }).filter((entry) => String(entry).endsWith(".png")).length };
