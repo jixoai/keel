@@ -282,8 +282,15 @@ func TestCheckJSONManifest(t *testing.T) {
 func TestCheckReleasePage(t *testing.T) {
 	u := New(Options{CurrentVersion: "0.1.0", GOOS: "darwin", GOARCH: "arm64", Home: t.TempDir()})
 	asset, _ := u.assetName("9.9.9")
-	var tagHits int
+	var tagHits, manifestHits int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/jixoai/keel/releases/latest.json" {
+			// A 302-capable source publishes no manifest; the probe must not
+			// turn into a second page fetch.
+			manifestHits++
+			http.NotFound(w, r)
+			return
+		}
 		if r.URL.Path == "/jixoai/keel/releases/latest" {
 			http.Redirect(w, r, "/jixoai/keel/releases/tag/v9.9.9", http.StatusFound)
 			return
@@ -297,6 +304,9 @@ func TestCheckReleasePage(t *testing.T) {
 	result, err := u.Check(context.Background())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if manifestHits != 1 {
+		t.Fatalf("the manifest probe ran %d times, want exactly 1", manifestHits)
 	}
 	if result.Latest != "9.9.9" || !result.CanInstall || result.AssetName != asset {
 		t.Fatalf("result=%+v", result)

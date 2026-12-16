@@ -118,6 +118,49 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 控制的镜像。明文 HTTP 只允许回环地址（`localhost`、`127.0.0.1`、`::1`）；其他更新
 URL 必须 HTTPS。校验和只能发现截断、损坏或错配资产，不能证明镜像或发布账号未被攻陷。
 
+#### 镜像怎么回答「最新是哪个版本」
+
+一次检查按顺序尝试三个来源：
+
+1. **JSON 清单**，位于发布页的 `.json` 兄弟路径，即
+   `https://github.com/jixoai/keel/releases/latest.json`，经前缀镜像为
+   `https://mirror.example/https://github.com/jixoai/keel/releases/latest.json`。
+   当它返回带 `tag` 的对象时，该清单就是权威事实：不再请求发布页；清单声明了
+   校验和时也不再请求 `SHA256SUMS.txt`。
+2. **发布页的跳转**到 `/releases/tag/<tag>`，GitHub 的行为。
+3. **发布页内联**，用于直接返回 `200` 而不跳转的代理。只读取页面的 canonical 链接
+   或 `og:url`，且必须是 `vX.Y.Z` 形式的 `/jixoai/keel/releases/tag/<tag>`；
+   不从页面读取任何要下载的 URL。
+
+镜像提供清单即可让 `keel update` 工作：
+
+```json
+{
+  "tag": "v0.21.0",
+  "notes": "release notes（可选）",
+  "assets": [
+    {
+      "name": "keel-0.21.0-darwin-arm64.tar.gz",
+      "url": "https://github.com/jixoai/keel/releases/download/v0.21.0/keel-0.21.0-darwin-arm64.tar.gz",
+      "size": 55000000,
+      "sha256": "0123…cdef"
+    },
+    { "name": "SHA256SUMS.txt", "url": "https://github.com/jixoai/keel/releases/download/v0.21.0/SHA256SUMS.txt" }
+  ]
+}
+```
+
+`tag` 必填，且必须是不带预发布后缀的 `X.Y.Z`（可带 `v`）；`assets` 必填且至少一项；
+`name` 必须是纯文件名。资产 `url` 可以是绝对地址或相对清单的地址，且必须指向 GitHub
+host 或清单自身 host——清单不能把下载引到别处。顶层
+`"sha256": {"<资产名>": "<摘要>"}` 可替代逐资产摘要。未知字段、未声明的摘要名、坏摘要
+或空 tag 都会让检查失败并报出清单路径；更新器不会转去猜 HTML。既没有摘要、也没有
+`SHA256SUMS.txt` 资产的清单会被报告为不可安装，而不是下载未校验的字节。
+
+内联页面（第 3 个来源）是过渡能力，保留给今天仍然内联该页面的代理；它不能改变下载
+地址：资产 URL 仍来自配置的清单，并在请求前通过 URL 校验。
+
+
 在声明 `updater` 块的原生 NSH 宿主上，关于卡片改用 `nsh/updater`：该路径校验由 app
 包（`nsh.json`）固定源站的签名清单，因此没有运行时镜像字段，Keel 镜像不适用。Keel
 的 Go `.app` 没有该块，始终走 Keel 更新 API。
@@ -203,7 +246,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
   `KEEL_GH_PROXY`，或在 **设置 → 关于 → 更新** 保存镜像（`$KEEL_HOME/update.json`）。
   优先级与 HTTPS/回环规则见上。通用 GitHub 代理
   `https://gh.fde2e.tweb.xin/` 与 `https://ghfast.top/https://github.com/…` 遵循同一
-  路径规则。截至 0.12.0，自建镜像 `https://gh.fde2e.tweb.xin/` 仅用于手动下载：
-  `keel update` 无法通过它解析最新 tag（直接返回 200，不跳转）；支持见 #113
-  （https://github.com/jixoai/keel/issues/113）。`ghfast.top` 代理同样尚未验证可用于
+  路径规则。`keel update` 可经 `https://gh.fde2e.tweb.xin/` 工作：它对
+  `/releases/latest` 返回 200 内联页而不跳转，发现回退会从该页 canonical 链接读取
+  tag。自控镜像优先提供上文描述的清单来源。`ghfast.top` 代理尚未验证可用于
   `keel update`。

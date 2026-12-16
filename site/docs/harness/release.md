@@ -207,11 +207,12 @@ app package (`nsh.json`), so there is no runtime mirror field and the Keel mirro
 Keel's Go `.app` has no such block and always uses the Keel API.
 
 - `https://gh.fde2e.tweb.xin/` — self-built mirror, domestic first choice; it carries the full
-  GitHub URL in its path (`https://gh.fde2e.tweb.xin/https://github.com/jixoai/keel/...`). This is
-  a manual download mirror for now: checksums and artifacts fetch correctly, but `keel update`
-  cannot resolve the latest tag through it (`/releases/latest` answers 200 inline instead of
-  redirecting to `/releases/tag/<tag>`). In-app/CLI update through it is tracked in #113
-  (https://github.com/jixoai/keel/issues/113).
+  GitHub URL in its path (`https://gh.fde2e.tweb.xin/https://github.com/jixoai/keel/...`).
+  `keel update` works through it: `/releases/latest` answers 200 inline instead of redirecting to
+  `/releases/tag/<tag>`, and the discovery fallback reads the tag from that page's canonical link
+  or `og:url` (under the strict `jixoai/keel` / `vX.Y.Z` checks). A mirror that serves a
+  `latest.json` manifest beside the page is answered from the manifest instead — see
+  [Download](/downloads#how-a-mirror-answers-which-release-is-latest).
 - `https://ghfast.top/https://github.com/…` — public proxy fallback with the same full-URL form;
   use it for manual downloads. `keel update` is not verified through it.
 

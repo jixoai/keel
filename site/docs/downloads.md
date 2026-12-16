@@ -135,6 +135,56 @@ you control. Plain HTTP is accepted only for loopback (`localhost`,
 truncation, corruption or a mixed-up asset, not a compromised mirror or release
 account.
 
+#### How a mirror answers "which release is latest?"
+
+A check tries three sources in order:
+
+1. **A JSON manifest** at the release page's `.json` sibling, i.e.
+   `https://github.com/jixoai/keel/releases/latest.json` → through a prefix
+   mirror `https://mirror.example/https://github.com/jixoai/keel/releases/latest.json`.
+   When it answers an object carrying `tag`, that manifest is the canonical
+   fact: the page is not fetched and neither is `SHA256SUMS.txt` when the
+   manifest declares the digest.
+2. **The release page's redirect** to `/releases/tag/<tag>`, which GitHub serves.
+3. **The release page inline**, for proxies that answer `200` instead of a
+   redirect. Only the page's canonical link or `og:url` is read, and only when
+   it names `/jixoai/keel/releases/tag/<tag>` under the tag form `vX.Y.Z`;
+   no URL from the page is fetched.
+
+A mirror can therefore make `keel update` work by serving the manifest:
+
+```json
+{
+  "tag": "v0.21.0",
+  "notes": "release notes (optional)",
+  "assets": [
+    {
+      "name": "keel-0.21.0-darwin-arm64.tar.gz",
+      "url": "https://github.com/jixoai/keel/releases/download/v0.21.0/keel-0.21.0-darwin-arm64.tar.gz",
+      "size": 55000000,
+      "sha256": "0123…cdef"
+    },
+    { "name": "SHA256SUMS.txt", "url": "https://github.com/jixoai/keel/releases/download/v0.21.0/SHA256SUMS.txt" }
+  ]
+}
+```
+
+`tag` is required and must be `v`-prefixed-or-bare `X.Y.Z` without a prerelease
+suffix; `assets` is required with at least one entry; `name` must be a plain
+file name. An asset `url` may be absolute or relative to the manifest, and must
+point at a GitHub host or the manifest's own host — a manifest cannot send the
+download anywhere else. A top-level `"sha256": {"<asset name>": "<digest>"}` map
+may replace the per-asset digest. Unknown fields, a stray digest name, a bad
+digest or an empty tag fail the check with an error naming the manifest; the
+updater does not guess from HTML instead. A manifest with neither a digest nor
+a `SHA256SUMS.txt` asset is reported as not installable rather than downloaded
+unverified.
+
+The inline page (source 3) is transitional and is kept for proxies that inline
+the page today. It cannot redirect a download: the asset URL still comes from
+the configured manifest and is validated before the request.
+
+
 On a native NSH host whose app declares an `updater` block, the About card
 delegates to `nsh/updater` instead: that path verifies the signed manifest whose
 origin is fixed by the app package (`nsh.json`), so there is no runtime mirror
@@ -240,8 +290,9 @@ asset to verify.
   About → Update** (`$KEEL_HOME/update.json`). Precedence and the HTTPS/loopback
   rule are described above. The generic GitHub proxies
   `https://gh.fde2e.tweb.xin/` and `https://ghfast.top/https://github.com/…`
-  follow the same path rules. As of 0.12.0 the self-built mirror
-  `https://gh.fde2e.tweb.xin/` is manual-download only: `keel update` cannot
-  resolve the latest tag through it (200 inline instead of a redirect); support
-  is tracked in #113 (https://github.com/jixoai/keel/issues/113). The
-  `ghfast.top` proxy is likewise unverified for `keel update`.
+  follow the same path rules. `keel update` works through
+  `https://gh.fde2e.tweb.xin/` even though it answers `/releases/latest` with a
+  200 inline page instead of a redirect: the discovery fallback reads the tag
+  from that page's canonical link. The manifest source described above is the
+  preferred answer for a mirror you control. `ghfast.top` remains unverified
+  for `keel update`.

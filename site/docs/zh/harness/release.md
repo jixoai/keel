@@ -185,10 +185,11 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 更新 API。
 
 - `https://gh.fde2e.tweb.xin/`——自建镜像，国内首选；路径里带完整 GitHub URL
-  （`https://gh.fde2e.tweb.xin/https://github.com/jixoai/keel/...`）。目前它只是手动下载镜像：
-  校验和与产物都能正常下载，但 `keel update` 无法通过它解析最新 tag
-  （`/releases/latest` 直接返回 200，不跳转到 `/releases/tag/<tag>`）。经该镜像的应用内/CLI
-  更新支持见 #113（https://github.com/jixoai/keel/issues/113）。
+  （`https://gh.fde2e.tweb.xin/https://github.com/jixoai/keel/...`）。`keel update` 可经它工作：
+  `/releases/latest` 返回 200 内联页而不跳转到 `/releases/tag/<tag>`，发现回退会从该页的
+  canonical 链接或 `og:url` 读取 tag（严格匹配 `jixoai/keel` 与 `vX.Y.Z`）。若镜像在页面旁
+  提供 `latest.json` 清单，则优先用清单回答——见
+  [下载](/zh/downloads#镜像怎么回答「最新是哪个版本」)。
 - `https://ghfast.top/https://github.com/…`——公共代理兜底，同样是完整 URL 形式；
   仅用于手动下载，`keel update` 尚未验证可经它工作。
 
