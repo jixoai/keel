@@ -11,7 +11,11 @@
 
 ## Review gates
 
-- [ ] A (independent): evidence provenance, deterministic capture and no missing/uncovered cells.
-- [ ] B (independent): queue/task geometry assertions fail when the fix is reverted, not just a vacuous pass.
-- [ ] C (independent): 390/1280 dark/light evidence and the browser `clipped` semantics.
-- [ ] P0/P1 clear in this change's scope; any residual P2 is listed in the PR.
+- [x] A (independent): evidence provenance, deterministic capture and no missing/uncovered cells.
+      Evidence: PR #417 final head `a4371f5e` delta re-review comment, "A: MERGE"; 72/72 cells, UNCOVERED=0.
+- [x] B (independent): queue/task geometry assertions fail when the fix is reverted, not just a vacuous pass.
+      Evidence: PR #417 final head `a4371f5e` delta re-review comment, "B: MERGE"; before browser task shares 0.6627/0.6030 sit under the 0.67/0.61 floors.
+- [x] C (independent): 390/1280 dark/light evidence and the browser `clipped` semantics.
+      Evidence: PR #417 final head `a4371f5e` delta re-review comment, "C: MERGE"; TUI 44/44, web 11/11.
+- [x] P0/P1 clear in this change's scope; any residual P2 is listed in the PR.
+      Evidence: PR #417 comments "No remaining P0/P1"; non-blocking body wording fixed before merge.

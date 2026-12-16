@@ -24,6 +24,16 @@ MUST NOT 就地覆盖历史。任务卡的当前状态 MUST 是事件投影。
 `task_events` MUST 是从所属会话账本重建的**物化投影**，MUST NOT 直接写入；重建 MUST 幂等，
 且与账本中的 `task.created/updated/attached/detached/closed/note` 事件逐条一致。任务树与面板 MUST 只读该投影。
 
+投影 MUST 在落后于账本时从同一账本重建，MUST NOT 引入第二账本、第二事件存储或投影水位表：
+
+- 判定 MUST 比较会话级「账本最新 `task.*` seq」与「投影最新 seq」，两侧 MUST 是索引查询；
+- `requireCard`（按卡校验的写与 `Resolve`）、`EnsureCard`、`Panel` 读 MUST 在返回前完成该判定，
+  落后即重建该会话投影再读；
+- 写路径 MUST 在 commit 之后、把事件写入投影之前，以 `beforeSeq = 该事件 seq` 判定连续性，
+  使更早的缺口不会被新事件抬起 head 而永久不可见；
+- 重建 MUST 只替换该会话的投影行（一个事务），MUST NOT 重写其他会话或整表；
+- 事件行与其卡行 MUST 在同一事务写入：崩溃只允许「两行都没有」，MUST NOT 留下「事件在、卡旧」。
+
 #### Scenario: 重建一致
 - **WHEN** 从账本重建 `task_events`
 - **THEN** 行数与上述六类 `task.*` 事件数一致，payload 逐条相等；重复重建不产生重复行
@@ -31,6 +41,22 @@ MUST NOT 就地覆盖历史。任务卡的当前状态 MUST 是事件投影。
 #### Scenario: 直接写入被拒
 - **WHEN** 任何代码绕过账本直接写 `task_events`
 - **THEN** 被拒绝（或在一致性测试中被判失败）
+
+#### Scenario: 崩溃窗口后下一次读自愈
+- **WHEN** 一条 `task.*` 已 commit 而进程在投影写入前消失，随后面板读该会话
+- **THEN** 面板返回账本已提交的标题/状态与事件，投影最新 seq 等于账本最新 `task.*` seq
+
+#### Scenario: 崩溃窗口后下一次写先修复再校验
+- **WHEN** 一条 `task.closed` 已 commit 但未进投影，随后对同一张卡 `Update`
+- **THEN** 写路径先重建该会话投影，再以 `ErrCardClosed` 拒绝，账本不追加事件
+
+#### Scenario: 中间缺口不被后续写掩埋
+- **WHEN** 投影缺 seq N，随后同一会话成功写入 seq N+1
+- **THEN** 写前判定发现 N 未投影并重建，投影含 N 与 N+1 各一次
+
+#### Scenario: 重建只影响落后会话
+- **WHEN** 会话 A 的投影落后并触发重建
+- **THEN** 同租户会话 B 的 `task_cards` / `task_events` 行数不变
 
 ### Requirement: 每次工具调用必须归属任务卡
 
@@ -42,6 +68,9 @@ Harness MUST 为每一次工具调用确定 `taskId`：调用显式携带则用�
 （2026-11-19 B 轴复核裁决：本 requirement 由「模型未带即拒绝」修订为「Harness 先归属、无法归属才
 拒绝」。理由：各工具 schema 未把 taskId 声明为 required，字面拒绝会使模型每次调用被卡死；而「每次
 调用可归因 + 账本留痕」的保证完整成立，且与下方「会话起步即有卡」自洽。）
+
+归属 MUST NOT 基于落后于账本的投影：初始卡在账本已存在而投影缺失时，归属 MUST 先重建投影并
+复用该卡，MUST NOT 再提交第二条 `task.created`。
 
 #### Scenario: 缺省归属初始卡
 - **WHEN** 一次工具调用未携带 `taskId`，而会话已有初始任务卡
@@ -58,6 +87,10 @@ Harness MUST 为每一次工具调用确定 `taskId`：调用显式携带则用�
 #### Scenario: 会话起步即有卡
 - **WHEN** 新建一个会话并提交第一条输入
 - **THEN** 已存在一张初始任务卡，第一条工具调用即挂在它下面
+
+#### Scenario: 崩溃过的初始卡不重复创建
+- **WHEN** 初始卡的 `task.created` 已 commit 但未进投影，随后 `EnsureCard`
+- **THEN** 先重建投影并返回账本里的初始卡；账本仍只有一条 `task.created`
 
 ### Requirement: 任务树是投影，跨会话可拼接
 

@@ -67,6 +67,24 @@ Bot 账号 MUST 使用 API key 认证，MUST NOT 登录浏览器 UI。每个 key
 ∩ Bot Harness permissions。key 明文 MUST 只在签发时返回一次，MUST NOT 落库、落日志或回读；
 key MUST 可轮换、可吊销，吊销 MUST 即时生效。触发器、Webhook 与后台任务 MUST 使用 Bot key。
 
+Bot 凭证的签发 MUST 拒绝 owner 账号已被禁用的 Bot：`POST /v1/bots/{id}/keys` MUST 在
+Bot 归档之外同时检查其 owner account 的 `disabled_at`，命中时 MUST 返回 409
+`account_disabled`（与账号级 `POST /v1/accounts/{id}/keys` 同一错误码），
+MUST NOT 持久化 key 行、MUST NOT 写 `bot_key.issued` 审计事件。
+
+吊销 MUST 幂等，且重复吊销 MUST NOT 追加审计：对一把已吊销的 key 再次
+`DELETE /v1/bots/{id}/keys/{keyId}` MUST 返回 200 `{revoked:true}`，
+MUST NOT 新增 `bot_key.revoked` 事件，MUST NOT 改写首次吊销时间。
+吊销与其 `bot_key.revoked` 审计 MUST 在同一存储事务内提交：若吊销写入成功而审计写入失败，
+吊销 MUST 回滚，下一次重试 MUST 同时完成二者；对同一把 key 的并发吊销 MUST 只为实际发生
+状态变化的那一次写一条审计。审计账本记录的是「发生过一次吊销」，不是「客户端重试了几次」。
+
+Bot 凭证的管理 MUST 只经 HTTP 存在：签发、列举、吊销三条路由 MUST 由 CLI/TUI 与任何
+管理端共用，MUST NOT 存在只有 CLI 能执行的凭证操作。CLI 的 `--json` key 投影与 HTTP 投影
+MUST 共享 6 个核心字段（`keyId`/`prefix`/`label`/`createdAt`/`revokedAt`/`lastUsedAt`），
+名称与含义 MUST 一致；HTTP 投影 MUST 允许额外携带管理端字段 `accountId`/`botId`，
+CLI 输出 MUST 保持既有 6 字段不变（收敛契约到实际对等面，不改用户可见输出）。
+
 #### Scenario: Bot key 只能以绑定 Bot 身份行动
 - **GIVEN** key K 绑定到 Account A 的 Bot X
 - **WHEN** 用 K 调用 `/v1/bots/{id}/invoke` 且 id 是 Bot Y
@@ -75,6 +93,40 @@ key MUST 可轮换、可吊销，吊销 MUST 即时生效。触发器、Webhook 
 #### Scenario: 吊销即时生效
 - **WHEN** 管理员吊销 K
 - **THEN** K 的下一个请求返回 401
+
+#### Scenario: 禁用账号的 Bot 不能拿到新凭证
+- **GIVEN** Bot X 的 owner 账号 A 已被禁用
+- **WHEN** 持有 `bot.manage` 的调用者 `POST /v1/bots/{X}/keys`
+- **THEN** 返回 409 `account_disabled`
+- **AND** 没有新增 key 行，也没有 `bot_key.issued` 事件
+
+#### Scenario: 重复吊销只留一条审计
+
+- **GIVEN** key K 已经被吊销一次
+- **WHEN** 调用者再次 `DELETE /v1/bots/{X}/keys/{K}`
+- **THEN** 返回 200，`revoked` 为 `true`
+- **AND** `auth_events` 中该 key 的 `bot_key.revoked` 仍然只有一条
+- **AND** K 的 `revokedAt` 是第一次吊销的时间
+
+#### Scenario: 并发吊销只留一条审计
+
+- **GIVEN** key K 尚未吊销
+- **WHEN** 多个 `DELETE /v1/bots/{X}/keys/{K}` 并发到达
+- **THEN** 每个请求都返回 200，`revoked` 为 `true`
+- **AND** `auth_events` 中该 key 的 `bot_key.revoked` 只有一条
+- **AND** K 的 `revokedAt` 是唯一实际执行吊销那次的时间
+
+#### Scenario: 吊销与审计同事务
+
+- **GIVEN** 吊销操作在同一事务内写 `bot_key.revoked`
+- **WHEN** 审计写入失败使事务回滚
+- **THEN** key 保持未吊销，下一次重试同时完成吊销与审计
+
+#### Scenario: CLI 能做的 HTTP 都能做
+
+- **WHEN** 一个管理端只有 HTTP 访问（没有宿主机 shell）
+- **THEN** 它可以列出、签发、吊销 Bot 凭证
+- **AND** 明文凭证只在签发响应里出现一次，列表与吊销响应都不含明文或哈希
 
 ### Requirement: 首个超级管理员通过一次性 token 创建
 
@@ -912,3 +964,166 @@ MUST 停留在登录门（`authenticated:false`、`localEntryAvailable:true`）�
 - **WHEN** `auth=required` 部署收到 `POST /v1/auth/local-session`
 - **THEN** 返回 409 `local_session_unavailable`
 - **AND** 用户名/密码登录与访客身份区分保持不变
+
+### Requirement: DELETE /v1/bots/{id} 的授权与响应
+
+`DELETE /v1/bots/{id}` MUST 要求 `bot.manage` 权限与 Bot 的 `owner` 关系。未持有该权限/
+关系的调用者（即使 Bot id 不存在或属于另一租户）MUST 统一回 403 `missing_relation`，
+MUST NOT 用 404 泄露存在性；仅当授权已通过、行随后被并发删除时 MAY 回 404。成功 MUST 回
+200 `{"botId":"<id>","deleted":true}`。身份面未接线 MUST 回 503。
+
+#### Scenario: 成功响应
+- **WHEN** 具 `bot.manage` 且为 owner 的调用者删除已存在 Bot
+- **THEN** 返回 200 `{"botId":"<id>","deleted":true}`
+
+#### Scenario: 权限与租户隔离
+- **WHEN** 调用者无 `bot.manage`/owner 关系，或 Bot id 不存在/属于另一租户
+- **THEN** 统一返回 403 `missing_relation`，Bot 未被删除（不泄露存在性）
+
+### Requirement: Bot 硬删除的事务级联与历史保留
+
+删除 MUST 在单事务内删除 `resource_relations` 行，级联 `bot_api_keys`、`project_members`、
+`bot_sandboxes`，并释放无人引用的 image avatar blob。MUST NOT 删除历史 Session（保留
+`sessions.bot_id`）；MUST NOT 删除 Profile/Role，且 Bot 行消失后既有 Profile/Role 删除
+路由 MUST 成功。删除 MUST 发 bots 失效事件，超级管理员 MUST 写 `bot.delete` 审计。
+
+#### Scenario: 级联删除并解锁 Profile/Role
+- **GIVEN** Bot 带有 owner/viewer relation、API key、project membership、bot sandbox
+  grant 与历史 Session
+- **WHEN** `DELETE /v1/bots/{id}` 成功
+- **THEN** 相关 relation/key/membership/grant 消失，历史 Session 仍可读
+- **AND** 既有 `DELETE /v1/profiles/{id}` 与 `DELETE /v1/roles/{id}` 返回成功
+
+#### Scenario: 头像 blob 释放
+- **WHEN** 被删 Bot 的 image avatar blob 已无其他 project logo 或 Bot avatar 引用
+- **THEN** 该 blob 被标记过期并可被既有回收器回收
+
+### Requirement: Bot 硬删除的安全拒绝
+
+Bot 仍拥有 Sandbox（`sandboxes.owner_bot_id`）时 MUST 拒绝 409 `bot_owns_sandboxes`。
+任一 TeamBot roster 点名该 Bot 时 MUST 拒绝 409 `bot_in_team_roster`。拒绝 MUST 零写入，
+保持 Bot、Profile 与 Role 原样。
+
+#### Scenario: Sandbox owner 拒绝
+- **WHEN** `sandboxes.owner_bot_id` 等于该 Bot
+- **THEN** 返回 409 `bot_owns_sandboxes`，Bot 仍在
+
+#### Scenario: TeamBot roster 拒绝
+- **WHEN** 任一 TeamBot roster 条目点名该 Bot
+- **THEN** 返回 409 `bot_in_team_roster`，Bot 仍在
+
+### Requirement: 删除守卫与引用写入必须串行
+
+`DeleteBot` MUST 在事务内锁定 Bot 行后再读取 Sandbox/roster 守卫；创建 Sandbox owner 与
+写入 TeamBot roster 的写者 MUST 在各自事务内锁定同一 Bot 行。若删除先提交，引用写者 MUST
+失败且 MUST NOT 落库悬空引用；若引用写者先提交，删除 MUST 看到新引用并回 409。
+
+#### Scenario: 并发创建 Sandbox owner
+- **WHEN** 删除事务已锁定 Bot 且守卫读到零 Sandbox，另一事务并发创建 owner 为该 Bot 的
+  Sandbox
+- **THEN** 写者等待删除事务；删除提交后写者失败，不留下悬空 `owner_bot_id`
+
+#### Scenario: 并发添加 TeamBot roster
+- **WHEN** 删除事务已锁定 Bot 且守卫读到空 roster，另一事务并发把该 Bot 写入 roster
+- **THEN** 写者等待删除事务；删除提交后写者回 Bot 不存在，roster 不含已删 Bot
+
+### Requirement: 身份图片引用维护 blob 生命周期
+
+`POST/PATCH /v1/bots/{id}`、`DELETE /v1/bots/{id}` 与 Project create/update/delete 对 image
+`fileId` MUST 在同一事务维护 `resource_blobs` 引用并释放旧 blob；wire 仍只传 `{fileId,...}`，
+MUST NOT 暴露新字段。写入时新 blob 已被 retention sweep 删除时 MUST 回滚并返回 409
+`blob_not_found`。
+
+#### Scenario: PATCH 头像刷新引用
+- **WHEN** `PATCH /v1/bots/{id}` 写入 image avatar
+- **THEN** Bot 行、`resource_blobs` 行与 blob 保留状态同事务提交
+
+#### Scenario: 头像/图标已被 sweep
+- **WHEN** 写事务发现新 blob 已被并发 sweep 删除
+- **THEN** 返回 409 `blob_not_found`，Bot/Project 行与引用不变
+
+### Requirement: 账号显示名可经 HTTP 修改
+
+系统 MUST 提供 `PATCH /v1/accounts/{id}`，且它 MUST 是唯一可经 HTTP 修改账号显示名的入口。
+请求体 MUST 只接受 `displayName` 一个字段；`username`、`kind`、`isSuperAdmin` MUST NOT
+经该路由写入，未知字段 MUST 返回 400 而不是被忽略。写入 MUST 走 `account.manage`
+（与 `POST /v1/accounts`、`POST /v1/accounts/{id}/disable` 同一权限键），
+MUST NOT 要求新的权限键。扩展 MUST 同时适用于 PostgreSQL 与 SQLite 后端，且不引入 schema 变更。
+
+#### Scenario: 管理员改显示名
+
+- **GIVEN** 账号 A 属于租户 T，调用者持有 T 的 `account.manage`
+- **WHEN** 调用者 `PATCH /v1/accounts/{A}` 发送 `{"displayName":"Owner Two"}`
+- **THEN** 返回 200，`account.displayName` 为 `Owner Two`
+- **AND** `account.username`、`account.kind` 与调用前一致
+- **AND** `auth_events` 新增一条 `account.updated`，detail 含 `username` 与新 `displayName`
+
+#### Scenario: 缺权限被拒
+
+- **GIVEN** 调用者在本租户没有任何 `account.manage` 授予
+- **WHEN** 调用者 `PATCH /v1/accounts/{A}`
+- **THEN** 返回 403，`reason` 为 `missing_grant`（不是 404，也不泄露账号是否存在）
+
+#### Scenario: 跨租户与非法 id 被拒
+
+- **WHEN** 调用者用一个属于另一租户的账号 id `PATCH`
+- **THEN** 返回 404 `not_found`，与本租户不存在的账号同一响应
+- **WHEN** 路径 id 是 `00000000-0000-0000-0000-000000000000` 或非 UUID
+- **THEN** 返回 400 `invalid_account_id`
+
+### Requirement: 账号显示名的校验与响应投影
+
+显示名 MUST 非空：字段缺席、空串或纯空白一律 400，字段错误码 MUST 与
+`POST /v1/accounts` 的创建路径一致（`missing_display_name`）。PATCH MUST NOT 对显示名施加
+`username` 的长度与控制字符规则 —— 创建路径不施加，改名施加会让同一份数据「建得成、改不成」。
+
+响应 MUST 是既有的账号投影
+（`{"account": {accountId, username, displayName, kind, isSuperAdmin, disabledAt,
+createdAt, updatedAt}}`），MUST NOT 携带密码哈希、盐、会话或任何凭证。
+
+#### Scenario: 空值与未知字段被拒
+
+- **WHEN** 请求体是 `{}`、`{"displayName":""}`、`{"displayName":"   "}` 或 `{"username":"x"}`
+- **THEN** 均返回 400
+- **AND** 空值用例带 `fields[].code == missing_display_name`
+- **AND** 账号行的 `display_name` 保持原值
+
+#### Scenario: 显示名不受 username 的长度规则约束
+
+- **WHEN** 管理员先对一个 200 字符的显示名 `POST /v1/accounts`（成功），再 `PATCH` 同一值
+- **THEN** 两次都成功
+- **AND** 长度与控制字符限制只作用于 `username`
+
+#### Scenario: 响应投影不含凭证
+
+- **WHEN** 任何一次成功的 PATCH 返回
+- **THEN** 响应体不含 `passwordHash`、`password_hash`、`salt`、`token` 或会话字段
+- **AND** 账号投影的键集合与 `GET /v1/accounts/{id}` 的 `account` 对象一致
+
+### Requirement: 账号显示名写入幂等且无 CAS 前态
+
+写入 MUST 幂等：同一 `displayName` 重复 PATCH MUST 每次都返回 200 且账号终态一致；
+它 MUST NOT 要求 compare-and-swap 的前态参数（显示名是标量，并发写入的结果与顺序无关）。
+
+#### Scenario: 同一值重复提交是幂等的
+- **GIVEN** 账号 A 的显示名已经是 `Owner Two`
+- **WHEN** 同一调用者再次 `PATCH` 同一 `{"displayName":"Owner Two"}`
+- **THEN** 返回 200 且账号终态不变
+- **AND** 每次调用各产生一条 `account.updated`（审计记录操作次数，不是状态差异）
+
+### Requirement: 账号显示名写入的审计
+
+每次实际写入 MUST 在同一存储事务内追加一条 `account.updated` 审计事件，detail 只含
+`username` 与 `displayName`，MUST NOT 含密码或凭证。调用者是超级管理员时 MUST 额外写一条
+既有的 `superadmin.action`（action `account.rename`）。
+
+#### Scenario: 响应与审计都不含凭证
+- **WHEN** 任何一次成功的 PATCH 返回
+- **THEN** 响应体不含 `passwordHash`、`password_hash`、`salt`、`token` 或会话字段
+- **AND** 同一事务写下的 `account.updated` detail 只含 `username` 与 `displayName`
+
+#### Scenario: 超管动作留双份证据
+- **GIVEN** 调用者是部署超级管理员
+- **WHEN** 它 `PATCH` 一个账号的显示名
+- **THEN** 除 `account.updated` 外，另有一条 `superadmin.action`
+- **AND** 该事件的 detail 标明 `action == account.rename` 与目标账号 id

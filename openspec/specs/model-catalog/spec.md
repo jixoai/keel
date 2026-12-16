@@ -367,7 +367,33 @@ cleared group MUST NOT make a row `user` on its own and MUST NOT borrow a lower
 layer's guess when the row is `user` because another group is declared: it MUST
 report the executed value (context/output `0`, capability `false`). A document
 whose only statement for the model is a clear declares no group; the whole row
-MUST fall through to the lower layers.
+MUST fall through to the lower layers. A clear exists only where the fact key is
+explicitly `null`: a rule that touches nothing but a group's request-patch map or
+level map addresses neither the fact nor a clear, so that group falls through to
+the lower layers and the row reports the executed value those layers supply.
+
+A nested option group states its fact only through its operative key, and the
+merged config MUST be read at that key: `options.maxOutputTokens` states the
+output limit only when `max` carries a value, and `options.reasoningLevel` states
+the level set only when `values` is present. The same operative key MUST decide
+whether the group is addressed: `max` or `values` present (with a value or with
+`null`) addresses the group, while a container carrying only the request-patch
+map (`maxOutputTokens.map`, `reasoningLevel.map`) neither states nor clears it.
+A `values: []` array is a stated "no level vocabulary" and MUST NOT be read as a
+clear; an absent or `null` `values` is a clear. The same reading applies to the
+`null` a clear leaves behind: a rule whose only statement for a nested group is
+`max: null` or `values: null` clears that group and MUST NOT credit it to the
+`user` layer.
+
+A stated value of `0` is a declaration, not a gap. A `user`-sourced row MUST
+report the declared zero of a group the declaration states (`contextWindow: 0`,
+`max: 0`) instead of a lower layer's number. The group still falls through for
+the layers that publish no such claim: upstream, catalog and heuristic answer a
+group only when they carry a positive fact. The zero-is-a-fact reading applies
+to the groups whose fact is the number itself; a claimed group the caller
+supplies no fact for (a pointer- or slice-shaped group such as the reasoning
+vocabulary) MUST keep falling through rather than be blanked by the user layer's
+zero.
 
 #### Scenario: a site rule names the model
 
@@ -406,6 +432,55 @@ MUST fall through to the lower layers.
   entry clearing `properties.contextWindow`
 - **THEN** the row is not `user` and falls through the normal chain (`catalog`
   for a catalog-named model, otherwise `heuristic`)
+
+#### Scenario: a nested null clear is a clear
+
+- **WHEN** an exact rule declares `properties.contextWindow` and writes
+  `options.maxOutputTokens: {max: null}` (the editor's clear path)
+- **THEN** the output-limit group is reported cleared, not declared
+- **AND** the row stays `source: user` through the declared window and reports
+  the executed `0` output limit, never the catalog's `8192`
+
+#### Scenario: an empty level array is a statement
+
+- **WHEN** an exact rule writes `options.reasoningLevel: {values: []}` and
+  another exact rule writes `{values: null}`
+- **THEN** the empty array is a declared group with no level vocabulary
+- **AND** the `null` is a cleared group, and only a sibling declared group can
+  keep the row `source: user`
+
+#### Scenario: a patch-only container is neither a statement nor a clear
+
+- **WHEN** an exact rule declares `properties.contextWindow` and writes
+  `options.maxOutputTokens: {map: …}` — the request-patch map without `max`
+- **THEN** the output-limit group is neither declared nor cleared, so the row
+  reports the catalog's `8192` and its level vocabulary, exactly what the
+  resolved view executes
+- **AND** the declared window still keeps the row `source: user`
+
+#### Scenario: a declared zero is reported
+
+- **WHEN** an exact rule states `properties.contextWindow: 0` or
+  `options.maxOutputTokens.max: 0` and the catalog names the model
+- **THEN** the `user` row reports the declared `0`, not the catalog's `128000`
+  or `8192`
+- **AND** the groups the rule does not state still fall through to the catalog
+
+#### Scenario: a claimed group without a fact falls through
+
+- **WHEN** the declaration claims a group whose fact the caller supplies nothing
+  for (the reasoning vocabulary is pointer-shaped, not a number)
+- **THEN** the row reports the catalog's vocabulary for that group instead of
+  the user layer's zero fact
+- **AND** the row stays `source: user` because another group is declared
+
+#### Scenario: a clear-only nested max falls back
+
+- **WHEN** the document's only statement for the model is
+  `options.maxOutputTokens: {max: null}`
+- **THEN** the row is not `user` and reports the catalog's `8192` fallback
+  (issue #100's second example)
+- **AND** the resolved view still executes the cleared `0`
 
 ### Requirement: 进入精确有理数比较前数字字面量必有界
 
@@ -686,3 +761,125 @@ MUST 保持正常内容或加载态，MUST NOT 误判为无权限，MUST NOT 闪
 - **WHEN** `finishSignIn` 已发布账号（identity 非空）但 whoami 尚未返回，权限集未读取
 - **THEN** 模型接入照常渲染默认模型卡与 Provider 卡
 - **AND** 权限面在整个窗口内一次也不出现
+
+### Requirement: Embedded snapshot is pinned and offline
+
+Keel MUST embed the `github.com/jixoai/models-json` v1 snapshot pinned to a
+recorded commit and source SHA-256. The manifest MUST record commit, source
+path/SHA-256/bytes, artifact SHA-256/bytes and counts. Startup and runtime MUST
+NOT fetch the snapshot or any upstream over the network.
+
+#### Scenario: source tampered or drifted
+- **WHEN** the embedded artifact or manifest differs from the pinned source
+  digest, byte count or recorded metadata
+- **THEN** snapshot loading fails closed instead of resolving partial data
+
+#### Scenario: snapshot equivalence
+- **WHEN** the embedded artifact is decompressed
+- **THEN** it equals the pinned `dist/models.json` bytes and reports the pinned
+  provider/model/taxonomy counts
+
+### Requirement: Reproducible snapshot sync
+
+The sync script MUST generate the embedded artifact deterministically, verify
+the pinned source digest, and refuse drift. `--check` MUST exit non-zero when
+the working tree no longer matches the pinned snapshot.
+
+#### Scenario: deterministic sync
+- **WHEN** the sync script runs twice from the pinned source then `--check` runs
+- **THEN** both artifacts are byte-identical and `--check` exits 0
+
+#### Scenario: stale working tree
+- **WHEN** the artifact or manifest is modified after generation
+- **THEN** `--check` exits non-zero and names the stale files
+
+### Requirement: Patch contract uses RFC 7386 and immutable provenance
+
+Keel MUST support models-json patch v1: `patchVersion: "1"`, `overrides[]`
+targeting one existing model by `provider` + `id`, and RFC 7386 merge
+semantics. Structural fields `provider`, `id` and `sources` MUST be immutable.
+
+#### Scenario: override merges fields and replaces arrays
+- **WHEN** an override sets a baseline field and a new tier list
+- **THEN** untouched baseline siblings remain, arrays replace wholesale, and
+  null removes only an optional member
+
+#### Scenario: structural edit refused
+- **WHEN** a patch attempts to change `provider`, `id` or `sources`
+- **THEN** the patch is rejected before any model is resolved
+
+### Requirement: Bad patches and invalid merged models fail closed
+
+Duplicate targets, missing targets, unknown fields, wrong patch versions and
+merged models failing snapshot schema or semantic validation MUST be rejected.
+Local overrides MUST live in the tenant models document under
+`catalogPatch` and validate before resolution.
+
+#### Scenario: bad patch at load
+- **WHEN** a tenant models document carries a bad `catalogPatch`
+- **THEN** overlay construction and service boot fail closed naming the patch
+
+#### Scenario: merged model invalid
+- **WHEN** an override produces an invalid kind, subcategory, negative price,
+  unsorted tiers or deletes a required field
+- **THEN** the patch is rejected and the original snapshot stays unchanged
+
+### Requirement: Pricing keeps legacy fields and exposes baseline plus tiers
+
+Pricing MUST preserve `currency`, `input`, `output`, `cacheRead`, `cacheWrite`,
+`free` and `notes`, and expose the models-json shape: `unit`, `baseline`,
+`tiers[]` keyed by `minContextTokens`, `source` and raw provenance `raw`.
+Missing upstream price MUST stay null or absent, never invented as zero.
+
+#### Scenario: missing upstream price
+- **WHEN** a snapshot model's baseline is null
+- **THEN** rates and baseline stay absent, tiers stay empty, no numeric price
+  is fabricated, and raw provenance is retained when present
+
+#### Scenario: legacy flat pricing still resolves
+- **WHEN** a model declares only the legacy flat price block
+- **THEN** the existing fields round-trip unchanged and resolve as baseline
+
+### Requirement: Effective price resolves context tiers at boundaries
+
+A pricing helper MUST return the effective base price line for a context size:
+the highest tier whose `minContextTokens` is at or below the size, falling back
+field-by-field to lower tiers and finally the baseline.
+
+#### Scenario: threshold boundary
+- **WHEN** a model has a tier at `minContextTokens: 100000`
+- **THEN** context 99999 resolves to baseline and context 100000 to the tier
+
+#### Scenario: omitted tier fields fall back
+- **WHEN** a higher tier sets only input and leaves output absent
+- **THEN** output falls back to the previous tier then baseline, while input
+  uses the higher tier
+
+### Requirement: Snapshot taxonomy maps to the seven existing kinds
+
+Snapshot `kind` and `subcategories` MUST map to Keel's `ProviderKind` and
+closed first-class `Subcategory` vocabulary with `source: declared`, and every
+imported model MUST validate against the taxonomy sets.
+
+#### Scenario: imported snapshot taxonomy
+- **WHEN** the embedded snapshot loads
+- **THEN** all seven kinds and every model's kind/subcategories validate, and
+  the resolved model taxonomy reports `source: declared`
+
+### Requirement: Snapshot facts enrich resolution beneath exact rules
+
+Exact snapshot `(provider, model)` facts MUST enrich resolved model views
+(capabilities, pricing, taxonomy) as a precise catalog layer. Exact document
+rules MUST remain strongest; wildcard and baseline rules sit beneath snapshot
+facts. The probe MUST use exact snapshot matches as catalog facts.
+
+#### Scenario: snapshot model resolves end to end
+- **WHEN** a provider resolves a model named by the embedded snapshot, with or
+  without a tenant `catalogPatch`
+- **THEN** the resolved view carries snapshot context/modalities/pricing/tiers
+  and taxonomy, and servicehost and harnessapi projections expose those values
+
+#### Scenario: exact user rule wins
+- **WHEN** an exact provider/model rule overrides a snapshot property or price
+- **THEN** the resolved view uses the rule value while other groups keep the
+  snapshot facts
