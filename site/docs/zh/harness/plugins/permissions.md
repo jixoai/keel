@@ -90,7 +90,7 @@ POST /v1/plugins/install {"path": ..., "decisionId": ...}      → 201（或被�
 `{kind,target,reason}` 的行——与生命周期动作同一张表（`internal/store/schema.sql:613`）。
 
 插件审计沿用代码库既有的风格：有界记录、只含标识、无载荷无密钥。触发器审计保留逐次触发历史
-与最近 N 条窗口（`internal/harnessext/triggers.go:86`、`:135`），内核审计 sink 把每次拒绝
+与最近 N 条窗口（`internal/harnessext/triggers.go:87`、`:136`），内核审计 sink 把每次拒绝
 投影为结构化日志字段并限频（`internal/servicehost/audit.go`、`docs/LOADOUT.md` §6）。
 
 ## 5. 存量风险，如实列出

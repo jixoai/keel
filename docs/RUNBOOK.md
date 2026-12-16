@@ -268,7 +268,7 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
   cancel serve → SSE 排水（3s）→ 停 worker → `http.Server.Shutdown`（10s）→ 通知 sweep drain（≤5s）→ 逆向关闭
   store/plugins。四个相位共用**一个总预算 63s**（3s + 10s + 5s + 45s；45s = product 10s +
   servicehost 10s + bash CloseWait 15s + 关键关闭预留 10s）。有 context 的 closers 只能
-  花剩余预算；bash job 的收尾（输出上传、workspace capture、终态写入）在预算内被有界取消
+  花剩余预算；触发器在飞 fire 与游标写在预算内排水，到点抛弃并记录（AbandonedJoins + abandoned 告警）；bash job 的收尾（输出上传、workspace capture、终态写入）在预算内被有界取消
   与 join；真正卡死的 goroutine 记为抛弃（AbandonedJoins + abandoned 告警），不等待。
   强制 Close 后在途 HTTP handler 同样只在剩余预算内 join，到点记为 abandoned。store.Close
   （SQLite WAL checkpoint）是刻意例外：预算耗尽仍会执行，由预留 10s 与 supervisor 余量兜底。

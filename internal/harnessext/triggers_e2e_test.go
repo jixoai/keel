@@ -509,6 +509,146 @@ func waitForConditionOrWarning(t *testing.T, timeout time.Duration, logs *trigge
 // silently accept an in-memory-only advancement.
 const cursorWarning = "trigger cursor persist failed"
 
+// gatedCursorStore wraps the real store and holds SaveTriggerState briefly
+// while checking the context it was handed. It models a cursor write that is
+// already in flight when shutdown begins: under the correct Close order the
+// engine context is still alive after the delay, so the row commits; under the
+// old cancel-before-wait order the context is cancelled immediately and the
+// write returns an error without touching the durable row (#168).
+type gatedCursorStore struct {
+	store   *store.Store
+	entered chan struct{}
+	once    sync.Once
+	delay   time.Duration
+}
+
+func (s *gatedCursorStore) LoadTriggerState(ctx context.Context, tenantID uuid.UUID, triggerID string) (store.TriggerState, bool, error) {
+	return s.store.LoadTriggerState(ctx, tenantID, triggerID)
+}
+
+func (s *gatedCursorStore) SaveTriggerState(ctx context.Context, state store.TriggerState) error {
+	s.once.Do(func() { close(s.entered) })
+	timer := time.NewTimer(s.delay)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return s.store.SaveTriggerState(ctx, state)
+}
+
+// TestTriggerCloseDrainsInFlightCursorPersistE2E is the issue #168 red-green
+// test for the product-side shutdown order. Close must stop accepting new
+// fires, let an in-flight scheduled fire and its saveCursor finish inside the
+// teardown budget, and only then cancel the engine context. The gated cursor
+// store makes the race deterministic: the context it observes is the engine's
+// context, so cancelling before the join aborts the write and leaves the seed
+// cursor; waiting for the join persists the window and the restart replays
+// nothing.
+func TestTriggerCloseDrainsInFlightCursorPersistE2E(t *testing.T) {
+	st := openTestStore(t)
+	ctx := context.Background()
+	tenantID := uuid.New()
+	if err := st.CreateTenant(ctx, tenantID, "w10-cursor-drain"); err != nil {
+		t.Fatal(err)
+	}
+	bot, _ := createE2EBot(t, st, ctx, tenantID, "w10-cursor-drain-bot")
+	owner := storeTriggerOwner{store: st}
+	// The frozen clock one hour ahead makes the missed window and the next
+	// scheduled window exact 1s-grid values, and keeps the next timer an hour
+	// away so no normal scheduled fire can enter the assertion.
+	base := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
+	clock := func() time.Time { return base }
+	seed := base.Add(-1500 * time.Millisecond)
+	missedWindow := base.Add(-500 * time.Millisecond)
+	nextWindow := base.Add(time.Second)
+	if err := st.SaveTriggerState(ctx, store.TriggerState{
+		TenantID:        tenantID,
+		TriggerID:       "e2e.drain",
+		LastScheduledAt: seed,
+		LastFiredAt:     seed,
+		LastStatus:      "fired",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	logs := &triggerLogSink{}
+	log := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	starter := &recordingStarter{}
+	gated := &gatedCursorStore{
+		store:   st,
+		entered: make(chan struct{}),
+		delay:   200 * time.Millisecond,
+	}
+	engine := harnessext.NewTriggerEngine(harnessext.TriggerEngineOptions{
+		Starter: starter, Logger: log, Now: clock, State: gated, CatchUpLimit: 2,
+		Bots: owner, Ownership: owner,
+	})
+	defer engine.Close()
+	if _, err := engine.Register(harnessext.TriggerSpec{
+		ID: "e2e.drain", Kind: harnessext.TriggerInterval, Schedule: "1s",
+		BotID: bot.ID, Prompt: "tick", TenantID: tenantID.String(), Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Wait until the catch-up fire's saveCursor is inside SaveTriggerState,
+	// then shut the engine down while the cursor write is in flight.
+	select {
+	case <-gated.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("saveCursor never entered SaveTriggerState")
+	}
+	engine.Close()
+	if got := engine.AbandonedJoins(); got != 0 {
+		t.Fatalf("AbandonedJoins() = %d, want 0 for a fire finished within the budget", got)
+	}
+	if logged := logs.String(); strings.Contains(logged, cursorWarning) {
+		t.Fatalf("Close cancelled the in-flight cursor write: %s", logged)
+	}
+	cursor, ok, err := st.LoadTriggerState(ctx, tenantID, "e2e.drain")
+	if err != nil || !ok {
+		t.Fatalf("load persisted cursor: ok=%v err=%v", ok, err)
+	}
+	if !cursor.LastScheduledAt.Equal(missedWindow) {
+		t.Fatalf("persisted cursor = %v, want the missed window %v (in-flight write lost on shutdown)",
+			cursor.LastScheduledAt, missedWindow)
+	}
+
+	// Restart over the same database: the persisted window must not replay.
+	beforeRequests := starter.requests()
+	seen := make(map[string]bool, len(beforeRequests))
+	for _, req := range beforeRequests {
+		seen[req.RequestID] = true
+	}
+	restarted := harnessext.NewTriggerEngine(harnessext.TriggerEngineOptions{
+		Starter: starter, Logger: log, Now: clock, State: st, CatchUpLimit: 2,
+		Bots: owner, Ownership: owner,
+	})
+	defer restarted.Close()
+	if _, err := restarted.Register(harnessext.TriggerSpec{
+		ID: "e2e.drain", Kind: harnessext.TriggerInterval, Schedule: "1s",
+		BotID: bot.ID, Prompt: "tick", TenantID: tenantID.String(), Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitForCondition(t, 5*time.Second, func() bool {
+		status, _ := restarted.Get("e2e.drain")
+		return status.NextFireAt != nil && status.NextFireAt.Equal(nextWindow)
+	}, "restarted scheduler published its next window")
+	status, _ := restarted.Get("e2e.drain")
+	if status.Skipped != 0 || status.Fires != 0 {
+		t.Fatalf("restart replayed the drained window: %+v", status)
+	}
+	for _, req := range starter.requests()[len(beforeRequests):] {
+		if seen[req.RequestID] {
+			t.Fatalf("restart replayed an already processed window: %q", req.RequestID)
+		}
+	}
+}
+
 // TestTriggerCatchUpUsesDurableCursorE2E pins the restart contract: a restart
 // must not replay a window its persisted cursor already covers.
 //
@@ -529,14 +669,13 @@ const cursorWarning = "trigger cursor persist failed"
 // resume() (the whole catch-up pass) has returned, so when it is visible the
 // replay decision is final.
 //
-// Residual (#168): saveCursor (triggers.go:1509) only logs a warning when
-// SaveTriggerState fails, and Close (triggers.go:1264-1278) joins the
-// scheduler goroutines without waiting for an in-flight fire's commit. This
-// test does not change that product contract; it makes the failure visible
-// instead — it waits for the durable cursor before Close and fails on any
-// captured "trigger cursor persist failed" line.
-// TODO(#168): decide whether the engine should return/expose the persist
-// failure (result field or counter) instead of warn-only.
+// Shutdown contract (#168): CloseContext stops accepting new fires, drains
+// in-flight scheduled fires (including their saveCursor) inside the teardown
+// budget, and only then cancels the engine context; a fire that finished
+// inside the budget gets its cursor persisted. This test still waits for the
+// durable cursor BEFORE Close as an independent assertion and fails on any
+// captured "trigger cursor persist failed" line; the Close race itself is
+// pinned by TestTriggerCloseDrainsInFlightCursorPersistE2E.
 func TestTriggerCatchUpUsesDurableCursorE2E(t *testing.T) {
 	st := openTestStore(t)
 	ctx := context.Background()
@@ -602,11 +741,11 @@ func TestTriggerCatchUpUsesDurableCursorE2E(t *testing.T) {
 		scheduledFor[1] != fmt.Sprintf("sched:e2e.tick:%d", secondWindow.Unix()) {
 		t.Fatalf("catch-up windows = %v, want [%d %d]", scheduledFor, firstWindow.Unix(), secondWindow.Unix())
 	}
-	// Observe the durable cursor BEFORE Close: Close joins the scheduler but
-	// cannot commit a fire's cursor for it, so a memory-only advancement is
-	// exactly the state this test must not accept. The engine's only evidence
-	// of a failed SaveTriggerState is its warning line, so a missing cursor and
-	// a captured warning share one failure path (the residual in #168).
+	// Observe the durable cursor BEFORE Close as an independent assertion of
+	// the fire path itself. The close race is covered separately by
+	// TestTriggerCloseDrainsInFlightCursorPersistE2E; the engine's warning line
+	// remains the only evidence of a failed SaveTriggerState, so a missing
+	// cursor and a captured warning share one failure path.
 	waitForConditionOrWarning(t, 5*time.Second, logs, func() bool {
 		cursor, ok, err := st.LoadTriggerState(ctx, tenantID, "e2e.tick")
 		return err == nil && ok && cursor.LastScheduledAt.Equal(secondWindow)
@@ -655,13 +794,11 @@ func TestTriggerCatchUpUsesDurableCursorE2E(t *testing.T) {
 			t.Fatalf("restart replayed an already processed window: %q", req.RequestID)
 		}
 	}
-	// Guard the whole captured log one last time. The pre-Close wait above covers
-	// the fire path's saveCursor; this covers the residual the audit names — a
-	// saveCursor that starts after Close cancels rootCtx gets a canceled context
-	// and fails warn-only (triggers.go:1509), so a warning appearing late is a
-	// durability loss the test must not report as a pass. The product-side
-	// decision (return/expose the error instead of warn-only) stays with
-	// TODO(#168); the test only refuses to be blind to it.
+	// Guard the whole captured log one last time: a "trigger cursor persist
+	// failed" line appearing late is a durability loss the test must not report
+	// as a pass. CloseContext keeps the engine context alive through an in-flight
+	// cursor write inside the teardown budget, so a normal shutdown cannot
+	// produce this warning.
 	logged := logs.String()
 	if strings.Contains(logged, cursorWarning) {
 		t.Fatalf("engine swallowed a cursor persist failure: %s", logged)
