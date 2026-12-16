@@ -162,9 +162,13 @@ test("WEB: 1280/390 任务页——工作区占比达标，复制链接完整落
   // both accepted widths, and the phone card's copy-link is a complete 44px
   // target inside the card and page rather than a half row cut at the card
   // bottom. `clipped` is the real browser clipping rectangle.
+  // Floors are strictly above the archived before task shares (0.6627 at
+  // 1280×900 and 0.603 at 390×844), so reverting #304 fails the share gate;
+  // the before copy-link was already inside the card, so the share floor is
+  // the discriminator.
   for (const [width, height, taskShareFloor] of [
-    [1280, 900, 0.65],
-    [390, 844, 0.58],
+    [1280, 900, 0.67],
+    [390, 844, 0.61],
   ] as const) {
     const view = await openBoard(width, height);
     if (!(await browserTarget(view))) return;

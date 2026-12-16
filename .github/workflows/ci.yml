@@ -413,6 +413,7 @@ jobs:
             ~/.cargo/targets
             ~/.nsh/nshms
             ~/.nsh/builds
+            ~/.keel-tools/bin
           key: nsh-web-tests-${{ runner.os }}-0.9.0-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
             nsh-web-tests-${{ runner.os }}-0.9.0-
@@ -430,7 +431,10 @@ jobs:
       - name: web test toolchain (shard a)
         # Issue #309: `nsh test --target web` builds the wasm test harness, so
         # it needs the wasm32 target and the wasm-bindgen CLI matching nsh's
-        # runtime. Only shard a runs the browser-target board geometry gate.
+        # runtime. The CLI lives in the cached ~/.keel-tools/bin (not the
+        # runner's ~/.cargo/bin), is path-gated and version-pinned to 0.2.129,
+        # and is asserted after the install so a stale cached binary fails
+        # closed. Only shard a runs the browser-target board geometry gate.
         if: matrix.shard == 'a'
         run: |
           set -euo pipefail
@@ -438,12 +442,19 @@ jobs:
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
             echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           fi
-          export PATH="$HOME/.cargo/bin:$PATH"
-          rustup target add wasm32-unknown-unknown
-          rustup component add llvm-tools
-          if ! command -v wasm-bindgen >/dev/null 2>&1; then
-            cargo install wasm-bindgen-cli --version 0.2.129 --locked
+          export PATH="$HOME/.keel-tools/bin:$HOME/.cargo/bin:$PATH"
+          if ! rustup target list --installed 2>/dev/null | grep -qx 'wasm32-unknown-unknown'; then
+            rustup target add wasm32-unknown-unknown
           fi
+          if ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
+            rustup component add llvm-tools
+          fi
+          wasm_bindgen_version="0.2.129"
+          if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')" != "$wasm_bindgen_version" ]; then
+            cargo install --root "$HOME/.keel-tools" wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          fi
+          test "$(wasm-bindgen --version | awk '{print $2}')" = "$wasm_bindgen_version"
+          echo "$HOME/.keel-tools/bin" >> "$GITHUB_PATH"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           rustbin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
           if [ -d "$rustbin" ]; then echo "$rustbin" >> "$GITHUB_PATH"; fi
@@ -516,6 +527,7 @@ jobs:
             ~/.cargo/targets
             ~/.nsh/nshms
             ~/.nsh/builds
+            ~/.keel-tools/bin
           key: ${{ steps.nsh-cache.outputs.cache-primary-key }}
 
   test-windows:
