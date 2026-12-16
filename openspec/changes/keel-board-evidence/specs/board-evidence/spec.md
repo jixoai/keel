@@ -41,8 +41,8 @@ compare the same state on both sides rather than reading a one-sided matrix.
 
 ### Requirement: Queue and task geometry use browser clipping semantics
 
-The board geometry gate MUST cover both the queue and the task page at
-1280×900 and 390×844. The task case MUST assert the task page's share of the
+The browser board geometry gate MUST cover both the queue and the task page
+at 1280×900 and 390×844. The task case MUST assert the task page's share of the
 page, that the page and task surface are unclipped, and that the 390 card's
 copy link is a complete target inside the card and page. The browser suite MUST
 run `clipped === false` against a real browser viewport, and CI MUST run that

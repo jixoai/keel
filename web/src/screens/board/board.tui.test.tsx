@@ -253,13 +253,14 @@ test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队
   // would not prove the layout. The drop is in points on both widths: CI's
   // terminal font metrics made the 390 share drop 0.039 (about 27px), so a
   // share threshold would encode the host's metrics rather than the product's.
-  // Task floors mirror the browser gate's non-vacuous thresholds (0.67 at
-  // 1280×900 and 0.61 at 390×844, above the archived before browser task
-  // shares 0.6627/0.603); the browser test carries the revert discriminator
-  // while this TUI case stays the layout smoke.
-  for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop, taskShareFloor] of [
-    [1280, 900, 0.65, 0.58, 4, 0.67],
-    [390, 844, 0.58, 0.5, 8, 0.61],
+  // The browser test in board.web.test.tsx carries the #304 revert
+  // discriminator (its share is red on the before app). This TUI case stays a
+  // layout smoke: the terminal host gives the task page a much larger share
+  // (~0.875/0.86) on both widths, so copying the browser floor here would be
+  // vacuous and a floor above the TUI values cannot distinguish the revert.
+  for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop] of [
+    [1280, 900, 0.65, 0.58, 4],
+    [390, 844, 0.58, 0.5, 8],
   ] as const) {
     const view = await openBoardAt(width, height);
     await view.waitFor("id:board-queue", { timeout: 20_000 });
@@ -312,9 +313,10 @@ test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队
     expect(restored).toBeDefined();
     expect(restored!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
 
-    // The task page is the other work surface: it owns the same share floor,
-    // and the 390 card's copy-link stays a complete target inside the card
-    // and page (no half-line cut at the card bottom).
+    // The task page is the other work surface: it must not clip, and the
+    // 390 card's copy-link stays a complete target inside the card and page
+    // (no half-line cut at the card bottom). Share floors are browser-only
+    // (see the comment above).
     await openTask(view, "809");
     await view.waitFor("id:board-task-card", { timeout: 20_000 });
     const taskRoot = view.layout("id:board-page");
@@ -328,7 +330,6 @@ test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队
     expect(taskPage!.clipped).toBe(false);
     expect(right(taskPage!)).toBeLessThanOrEqual(edgeLimit);
     expect(right(taskPage!)).toBeLessThanOrEqual(right(taskRoot!));
-    expect(taskPage!.height / taskRoot!.height).toBeGreaterThanOrEqual(taskShareFloor);
     expect(copyLink!.clipped).toBe(false);
     expect(copyLink!.x).toBeGreaterThanOrEqual(taskPage!.x);
     expect(right(copyLink!)).toBeLessThanOrEqual(right(taskPage!));
@@ -906,9 +907,9 @@ test("TUI: 390 任务页——线程根与已有回复首屏可读，Composer �
   expect(composer).toBeDefined();
   expect(composer?.y ?? 0).toBeGreaterThan(0);
   expect((composer?.y ?? 0) + (composer?.height ?? 0)).toBeLessThanOrEqual(844);
-  // The task page owns the same first-screen share as the queue, and the copy
-  // link is a complete phone target inside the card and page: no half-line cut
-  // at the card bottom, no horizontal or vertical clipping.
+  // The copy link is a complete phone target inside the card and page: no
+  // half-line cut at the card bottom, no horizontal or vertical clipping.
+  // The task-share floor lives in the browser test, not here.
   const page = view.layout("id:board-page");
   const taskPage = view.layout("id:board-task-page");
   const taskCard = view.layout("id:board-task-card");
@@ -917,8 +918,6 @@ test("TUI: 390 任务页——线程根与已有回复首屏可读，Composer �
   expect(taskPage).toBeDefined();
   expect(taskCard).toBeDefined();
   expect(copyLink).toBeDefined();
-  // 0.61 is above the archived before task share (0.603) so a revert fails.
-  expect(taskPage!.height / page!.height).toBeGreaterThanOrEqual(0.61);
   expect(taskPage!.clipped).toBe(false);
   expect(copyLink!.clipped).toBe(false);
   expect(copyLink!.y).toBeGreaterThanOrEqual(taskPage!.y);
