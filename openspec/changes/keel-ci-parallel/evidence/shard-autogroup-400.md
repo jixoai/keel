@@ -1,7 +1,10 @@
 # Evidence for #400 (shard auto-placement)
 
-Commands run at the PR head on this machine (Node 26.15.0, go1.27.5,
-darwin/arm64). Every line below is command output, not an estimate.
+Commands run at the PR head `ec6e4d92` on this machine (Node 26.15.0,
+go1.27.5, darwin/arm64). Every line below is command output, not an estimate;
+the gate block was captured at `34f1ac96` (same code plus the rebase's extra
+web test file, so the two manifest checks read 165 files / 1506 citations at
+the final head — both numbers appear verbatim in "Live drift" below).
 
 ### Rule
 sha256(path) hex, new entries in ascending digest order each to the least-loaded group, ties broken by digest mod the tied group count (names sorted)
@@ -30,7 +33,7 @@ $ node scripts/race-shards.mjs --check
 race-shards: 147 packages (a=48, b=49, c=50); union equals go list ./... and no package is duplicated
 (exit 0)
 $ node scripts/web-tests-shards.mjs --check
-web-tests shards: 164 files (a=58, b=55, c=51); union matches git ls-files and the tree; no duplicates
+web-tests shards: 165 files (a=58, b=55, c=52); union matches git ls-files and the tree; no duplicates
 (exit 0)
 $ node scripts/race-shards.mjs --diff
 ## diff: effective split minus go list (must be empty)
@@ -47,8 +50,8 @@ $ go build ./...
 
 (exit 0)
 $ node site/scripts/check-citations.mjs
-citations checked: 1500
-CITATIONS OK (1500)
+citations checked: 1506
+CITATIONS OK (1506)
 (exit 0)
 
 ### Missing toolchain (review P0, run 49691978231)
