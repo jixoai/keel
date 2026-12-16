@@ -82,3 +82,25 @@
       document or a skill, so `pnpm agents:check` is not required. Run it if a
       follow-up touches the routing table or `.agents/skills/`.
 - [x] 4.5 Markdown links in the changed docs checked; no local dead links.
+
+## 5. Implementation (#434, this PR)
+
+- [ ] 5.1 `web-extras`: move the wasm toolchain, board browser geometry gate and
+      headless mount-count gate out of `web-tests (a)` into one parallel job
+      that starts with the suite shards; keep shard a to the full TUI suite.
+      Same fail-closed steps, same cold-cache build, no second browser run.
+- [ ] 5.2 Nightly: move `chaos-nightly` to its own `chaos.yml` workflow with its
+      own schedule and concurrency group; remove `schedule` from `ci.yml` so a
+      nightly cannot run or displace the pull-request gates / main push.
+- [ ] 5.3 Cache: delete the tag-scoped release entries and the shard-suffixed
+      `nsh-web-tests-*` entries after confirming no active run needs them; fix
+      the post-suite save path to the directories nsh 0.10 actually produces,
+      with a named skip when they are absent.
+- [ ] 5.4 Evidence: record the before/after PR run ids and wall times, the
+      red-path run (broken board browser assertion -> `web-extras` red), the
+      cache ids/names/sizes deleted, and the local gates.
+- [ ] 5.5 Run `node scripts/web-tests-shards.mjs --check`,
+      `node scripts/race-shards.mjs --check`, workflow YAML parse,
+      `node site/scripts/check-citations.mjs`, and `git diff --check`.
+- [ ] 5.6 Do not change `release.yml` tag triggers/assets, do not add a fourth
+      race shard, do not re-chain `needs`, and do not merge.
