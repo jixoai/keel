@@ -375,6 +375,10 @@ var rules = []Rule{
 	// The read surface lists the tenant's sandbox definitions. It is a tenant
 	// setting, so it needs the tenant-level sandbox.read key.
 	route(http.MethodGet, "/v1/sandboxes", ModeKey, access.KeySandboxRead),
+	// Running one command in a sandbox definition is sandbox.run: the tool
+	// action and this operator HTTP route share the same high-risk tenant key;
+	// the handler checks ownership and the guardian gate does not move.
+	route(http.MethodPost, "/v1/sandboxes/{ref}/runs", ModeKey, access.KeySandboxRun),
 
 	// --- devices (change keel-work-ia slice C; issue #195 Q1, #252) ---------
 	// A device is the SSH transport target. Reading the list, adding a device

@@ -1,8 +1,9 @@
 # Proposal: keel-sandbox
 
 > Issue: `jixoai/keel#159` (Owner escalation). Baseline: `origin/main` @ `3a474af5`.
-> This change is **design + slice 1 + slice 2**; the transfer primitive, reference
-> passing and the settings UI are recorded slices that this PR does not claim.
+> This change is **design + slice 1 + slice 2 + slice 1c (host capability mapping)**;
+> the transfer primitive, reference passing and the settings UI are recorded slices
+> that this PR does not claim.
 
 ## Why
 
@@ -42,9 +43,11 @@ ENV, quota and an owner. A Bot's `/workspace` stays its private content-addresse
 
 - File rules: `allow` / `deny` / `guardian` over sandbox path prefixes, with an alias
   that exposes the same subtree at a second sandbox path (a mount alias).
-- Command rules: `allow` / `deny` / `guardian` over the gbash registry names; the
-  command view of a session is exactly the allowlist (a command outside it is a
-  typed denial, not a silent 127).
+- Command rules: `allow` / `deny` / `guardian` over the gbash registry names and, since
+  slice 1c, explicit mapped host executables (`executable`); the command view of a
+  session is exactly the allowlist (a command outside it is a typed denial, not a
+  silent 127). A mapped executable is an explicit deployment capability, not a
+  generic host shell.
 - Guardian: an intercepted file/command request becomes a decision request for the
   owning (parent) Bot; timeout denies by default and the decision is auditable.
 
@@ -62,15 +65,42 @@ ENV, quota and an owner. A Bot's `/workspace` stays its private content-addresse
   transport is slice 2.
 - Quota enforcement: concurrent runs, command bytes, output bytes, run timeout.
 
-### 4. Explicitly not in slice 1
+### 3a. Slice 1c (this PR): host capability mapping and the operator run route
+
+- A command rule may map an allowlisted host executable (`executable`); the
+  deployment configures executable roots (`KEEL_SANDBOX_HOST_PATH`) and the root
+  template names (`KEEL_SANDBOX_HOST_COMMANDS`). Create and every run canonicalize
+  the binary, so a symlink swap is refused.
+- `kind:"root"` derives the deployment's host mapping: configured host roots read-only
+  at `/host` (or `/host/<n>`) plus one allow rule per resolved host command. It is
+  created explicitly (never by the default install), must be named `root`, and is
+  refused when the deployment exposes no host roots or no host commands.
+- `sandbox run` over mapped host commands captures stdout/stderr/exit code, applies
+  the command view/alias/guardian gate before process start, resolves and translates
+  every path-denoting argv token (absolute, relative, attached short-option values,
+  comma-joined/bundled option paths, `--flag=value`, operands after `--`) through the
+  file rules, sanitizes ENV, kills the process group on timeout/cancellation/output
+  budget, and audits `sandbox.host_command`. A path-like attached value with no target
+  is a typed denial; a numeric token is checked when a same-named cwd file exists and
+  stays verbatim otherwise.
+- `POST /v1/sandboxes/{ref}/runs` is the operator HTTP run surface; it uses the
+  existing `sandbox.run` key and passes the authenticated principal as the caller.
+- Boundary: the mapped binary runs as a host process under the keel identity; the file
+  rules constrain the shell view and translated argv/cwd, not the binary's syscalls.
+  An operator may explicitly map a shell/interpreter as an allowlisted capability (the
+  default root template does not); OS-level syscall containment remains a separate
+  hardening decision (design §3.1).
+
+### 4. Explicitly not in slice 1/1c
 
 - `sandbox cp` (slice 1b): the transfer primitive, hash verification and audit rows.
 - Guardian notify to the owning Bot and the `sandbox decide` primitive (slice 2).
 - Reference passing between Bots and granted-rule subsets (slice 3).
 - Settings page / five states (slice 4).
 - Durable sandbox definitions (node-affine store) and durable audit rows.
-- Real host processes (see design §3: gbash is virtual; a real-process host sandbox is
-  its own higher-risk decision).
+- A generic real-process host shell or network shell, and OS-level syscall
+  containment of mapped host binaries (design §3.1); an explicit mapped command is
+  not a general host sandbox and its containment must not be inferred.
 
 ## Capabilities
 
@@ -87,10 +117,11 @@ ENV, quota and an owner. A Bot's `/workspace` stays its private content-addresse
 
 ## Impact
 
-- `internal/bashbridge` (per-session mounts, command view, policy hook),
-  `internal/sandbox` (new), `internal/toolsurface` (sandbox tool + permission map),
-  `internal/access` (three keys), `internal/accessgate` (one route row),
-  `internal/harnessapi` (list route), `cmd/keel` (wiring, tool backend),
+- `internal/bashbridge` (per-session mounts, command view, policy hook and exit-status
+  helpers), `internal/sandbox` (new; host command bridge and root kind),
+  `internal/toolsurface` (sandbox tool + permission map), `internal/access` (three
+  keys), `internal/accessgate` (two route rows), `internal/harnessapi` (list and run
+  routes), `cmd/keel` (catalog wiring, tool backend),
   `web/src/data/permission-catalog.ts` + TUI catalogue count (display vocabulary).
 - No store schema change in slice 1: definitions are process-local (design §11).
 - No site documentation change.

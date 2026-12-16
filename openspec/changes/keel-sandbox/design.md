@@ -1,7 +1,8 @@
 # Design: keel-sandbox
 
-Status: slice 1 implemented in this change; later slices are recorded in `tasks.md` and are
-**not claimed**. The sections marked (design-only) are the contract the later slices implement.
+Status: slices 1, 2 and 1c (host capability mapping) implemented in this change; later slices
+are recorded in `tasks.md` and are **not claimed**. The sections marked (design-only) are
+the contract the later slices implement.
 
 ## 1. Vocabulary
 
@@ -12,7 +13,7 @@ Status: slice 1 implemented in this change; later slices are recorded in `tasks.
 | **device** | one mounted host directory inside a sandbox (the SSH-inspired unit: `sandbox:path`). |
 | **workspace transfer** | an explicit `sandbox cp` between the Bot workspace and a sandbox device. The only way content crosses the boundary. |
 | **guardian** | a rule mode: an intercepted request is decided by the owning Bot; denial by default on timeout. |
-| **root sandbox** | the reserved name for a sandbox that represents the whole host. It is *not* created by a default install and cannot map `/`; a real whole-host view is a later, higher-risk decision (see §3). |
+| **root sandbox** | the reserved name and kind for the deployment's host view: every configured host root is mapped read-only at `/host` (or `/host/<n>` when several are configured) and every configured host command is a mapped capability. It is created explicitly (never by the default install), cannot map `/`, and is not a general-purpose host shell. |
 
 ## 2. The workspace/sandbox boundary (non-negotiable)
 
@@ -34,40 +35,82 @@ Status: slice 1 implemented in this change; later slices are recorded in `tasks.
    credential. The recipient's run is evaluated against the granted subset only
    (slice 3).
 
-## 3. Honest execution model: virtual file view, not host processes
+## 3. Honest execution model: virtual shell plus explicit mapped host commands
 
-**gbash is a virtual host.** It has no real processes, `$$ == 1`, no network, and the
-command registry is the only command source. In this slice:
+**gbash is the shell.** It has no real processes of its own, `$$ == 1`, no network,
+and the command registry is the only virtual command source; explicit
+`executable` mappings are the separate host-command source (§3.1). In this change:
 
 - a `host` sandbox is a **virtualized read-only file view** of a host directory:
   `gbash/fs.HostFS` (root-confined, symlink traversal denied by the bridge policy)
   mounted at the sandbox mount point. It exposes files the keel process can read; it
   does not execute host binaries.
 - a command rule selects which **virtual commands** (gbash registry names) exist in
-  the sandbox. `ls`/`cat` read through the mapped device; `node`, `python`, `git`,
-  `curl` do not exist and are not mapped.
+  the sandbox. `ls`/`cat` read through the mapped device; a command rule without
+  `executable` never reaches a host binary.
 - a `virtual` sandbox has no host device; `run` sees the gbash base (in-memory) plus
   the session scratch.
 
-**A real-process host sandbox (actual binaries, actual host cwd, real network) is a
-different, higher-risk design and MUST be its own decision slice.** It needs OS-level
-containment, credential isolation, filesystem write policy and process lifecycle that
-gbash deliberately does not provide. Slice 1 does **not** implement it and does not
-silently assume it: this document records the virtual view as the only supported host
-mapping. `docs/GBASH-CONTRACT.md` §3/§4 is the frozen contract that keeps the adapter
-honest.
+### 3.1 Mapped host commands (slice 1c, implemented)
+
+A command rule may set `executable` to an absolute host binary. That is an explicit
+**capability grant**, not a general host shell:
+
+- the deployment configures the executable roots (`KEEL_SANDBOX_HOST_PATH`, default
+  the process PATH) and, for the root template, the command names to resolve
+  (`KEEL_SANDBOX_HOST_COMMANDS`, default `browser,git`, no shell or interpreter). A rule
+  outside those roots is refused (`sandbox_host_command_denied`).
+- create and every run canonicalize the executable with `EvalSymlinks`; a binary
+  swapped for a symlink after create is refused before the session is built.
+- the command view, alias mapping and guardian gate are unchanged and are evaluated
+  before the process starts. A host command therefore cannot bypass a command deny
+  or guardian rule.
+- the wrapper resolves every argv token that can denote a path against the sandbox
+  cwd and translates it through the effective mounts after applying the file rules:
+  absolute paths, bare relative names (when they exist under cwd), path-like relative
+  tokens (containing `/`, `\` or `.`), attached short-option values (`-f<path>`,
+  `-f=<path>`, `-DNAME=<path>`), comma-joined or bundled option paths, `--flag=<path>`
+  values, and operands after `--`. A path-like attached value with no existing target
+  is a typed denial, and a numeric token is checked when a same-named cwd file exists.
+  Pure flags and option strings that name no existing cwd file (`-n`, `-Wl,-z,now`)
+  stay verbatim. A path outside every device is a typed denial before exec. The child's
+  cwd is the translated device path (or the run's throwaway scratch).
+- the child environment is constructed, never inherited: `PATH` is the configured
+  executable roots, `HOME`/`TMPDIR` are the throwaway scratch, and shell/loader
+  variables (`PATH`, `LD_*`, `DYLD_*`, `BASH_ENV`, ...) are stripped. Definition ENV
+  and script-local non-reserved variables survive.
+- the process runs in its own process group; timeout, caller cancellation and the
+  output-budget termination kill the group. Exit code, bounded stdout/stderr,
+  `timedOut`, `canceled`, duration and a `sandbox.host_command` audit event are
+  returned.
+
+**Boundary, stated honestly:** the mapped binary runs as a real host process under the
+keel identity. The sandbox file rules constrain the gbash file view and the translated
+argv/cwd; they are **not** an OS syscall sandbox around the binary. `node -e` or
+`python -c` can read paths the binary can read. A mapped executable is therefore a
+trusted deployment capability (like an SSH forced command), only explicit allowlisted
+binaries may be mapped, and OS-level syscall containment is a separate hardening
+decision; it is not silently implied by this slice.
+
+An operator **may** explicitly map a shell or interpreter (`sh`, `bash`, `python`):
+that is an allowlisted command capability, not a defaulted generic shell, and it runs
+under the same boundary (file rules gate the sandbox view and translated argv/cwd,
+not the binary's own syscalls). The root template does not include shells. A generic
+host shell as a default/unmapped surface remains a separate decision; slice 1c has
+none, and `docs/GBASH-CONTRACT.md` §3/§4 still pins the gbash adapter itself to no
+`os/exec`.
 
 ## 4. Definition model
 
 ```text
 Sandbox {
   id            uuid
-  name          token, tenant-unique, "root" reserved
-  kind          "host" | "virtual"
+  name          token, tenant-unique; "root" is reserved for kind root
+  kind          "host" | "virtual" | "root"
   owner         { tenantID, botID, accountID }   // recorded at create from the caller
-  mounts[]      { point, hostPath, readOnly }    // host kind: 1..8; virtual kind: none
+  mounts[]      { point, hostPath, readOnly }    // host kind: 1..8; virtual kind: none; root: derived
   files         { default: allow|deny, rules[]: { mode, path, alias? } }
-  commands      { default: allow|deny, rules[]: { mode, name, alias? } }
+  commands      { default: allow|deny, rules[]: { mode, name, executable?, alias? } }
   env           map[string]string                // non-secret config only
   quota         { cpuMillis, memoryBytes, diskBytes,  // declared, see §12
                   maxConcurrency, maxCommandBytes, maxOutputBytes, runTimeoutMs }
@@ -78,7 +121,18 @@ Sandbox {
 
 - `kind: host` requires at least one mount and at least one command rule (a sandbox
   whose command view is empty is not useful and is almost always a mistake).
-- `kind: virtual` must not declare mounts or file rules.
+- `kind: virtual` must not declare mounts or file rules, and must not map a host
+  executable.
+- `kind: root` must be named `root`, must not supply mounts, file rules or command
+  rules, and is refused when the deployment exposes no host roots (`sandbox_host_root_denied`)
+  or no mapped host commands (`sandbox_host_command_denied`). Validation derives its
+  mounts from `HostRoots` and its command rules from the resolved host command map;
+  the stored definition carries the derived values so later policy checks see one
+  representation.
+- a command rule's `executable` is an explicit host capability (§3.1): absolute,
+  regular, executable, canonicalized, outside forbidden roots and inside a configured
+  host executable root. It is refused on a deny rule and on a virtual sandbox; a
+  guardian rule may carry it (the guardian intercepts the command identity).
 - `hostPath` must be absolute, an existing directory, not `/`, not a symlink escape,
   and inside a deployment-configured host root allowlist (`KEEL_SANDBOX_HOST_ROOTS`).
   With no roots configured, `host` sandboxes are refused (fail closed); the default
@@ -105,8 +159,9 @@ Modes: `allow`, `deny`, `guardian`. Evaluation is deterministic:
     the scratch `/workspace` are always readable; `/workspace` and `/tmp` are the only
     writable roots.
 - **Command rules** define the command view. The command source is gbash's
-  registry; `bashbridge.Command` is the registry's injection seam (keel-owned
-  commands ride it). The full registry stays installed and the view is enforced at
+  registry plus the definition's explicitly mapped host commands; `bashbridge.Command`
+  is the registry's injection seam (keel-owned and host-command wrappers ride it).
+  The full registry stays installed and the view is enforced at
   the session policy gate, not by filtering the registry: a filtered registry makes
   a refused name disappear, and the shell then reports only a text "command not
   found" with no structural event — indistinguishable from a command that printed
@@ -116,7 +171,7 @@ Modes: `allow`, `deny`, `guardian`. Evaluation is deterministic:
     every execution is intercepted (the command runs only after an allow decision);
   - `commands.default = deny` is the whitelist mode (only named commands exist) and is
     the default; `allow` is the blacklist mode (all registry names exist except the
-    denied ones). Blacklist mode exposes shells, archivers and signal tools
+    denied ones, plus explicitly mapped host commands). Blacklist mode exposes shells, archivers and signal tools
     (`bash`, `sh`, `tar`, `dd`, `chmod`, `kill`, ...) and therefore requires
     `defaultAllowAcknowledged`; it is never a silent default;
   - a name outside the view is a typed denial (`command_not_in_view`) derived from
@@ -160,14 +215,18 @@ Modes: `allow`, `deny`, `guardian`. Evaluation is deterministic:
      layerfs write-through);
    - each device is a read-only HostFS mount of its canonicalized root; aliases are
      extra mounts;
-   - the registry is the full gbash registry plus keel injections; the command view
-     is enforced by the policy gate (see §5), so refusals are structural events;
-   - ENV is the definition's ENV (merged over the bridge base env);
-   - the session policy hook enforces §5 file rules and guardian command rules.
+   - the registry is the full gbash registry plus keel injections and the definition's
+     mapped host command wrappers; the command view is enforced by the policy gate
+     (see §5), so refusals are structural events;
+   - ENV is the definition's ENV (merged over the bridge base env); a mapped host
+     command gets the sanitized child environment of §3.1 instead of the bridge env;
+   - the session policy hook enforces §5 file rules and guardian command rules; a
+     mapped host command's absolute sandbox path arguments and cwd are additionally
+     passed through the same file rules and translated to host paths before exec.
 6. Execute the script with a context deadline; stdout/stderr are captured through a
    bounded window (`maxOutputBytes`) AND the combined byte volume is enforced: when
-   the run exceeds the budget the context is canceled (the virtual equivalent of
-   terminating the process), the result is flagged truncated and carries a typed
+   the run exceeds the budget the context is canceled (for a host command the process
+   group is killed), the result is flagged truncated and carries a typed
    `quota_exceeded` denial. Retention alone would hide output without bounding work.
 7. Denials come from two structural sources only: this package's own policy
    decisions, and the shell's `policy.denied` trace events (which also report the
@@ -283,7 +342,10 @@ Rationale (the design must justify not reusing existing keys):
   `sandbox` relation and the allowed scopes widen; that is a breaking change recorded
   in that slice.
 
-HTTP: `GET /v1/sandboxes` is `ModeKey` + `sandbox.read` in the accessgate matrix.
+HTTP: `GET /v1/sandboxes` is `ModeKey` + `sandbox.read` in the accessgate matrix;
+`POST /v1/sandboxes/{ref}/runs` is `ModeKey` + `sandbox.run` (the same key as the
+tool's `run` action) and the handler re-checks it and passes the authenticated
+principal as the caller.
 Tool: `sandbox` actions map to the keys above in `internal/toolsurface/permissions.go`.
 
 ## 11. Storage (slice 1 boundary)
@@ -333,9 +395,15 @@ numbers are enforced.
   forbidden as a host root (a mapped CAS would leak other sessions' objects).
 - Host mounts are read-only; the bridge refuses write-intent opens and the sandbox
   policy denies write-class actions before the backend sees them.
-- No network and no host binaries (gbash contract); a sandbox cannot become an
-  exfiltration channel beyond the files it maps (the model can still read those and
-  print them — that is the capability, not a bug).
+- Mapped host commands are explicit deployment capabilities: only allowlisted
+  executable roots, re-canonicalized at create and at every run; no generic host
+  shell, no inherited keel environment and no network transport is added. Their own
+  syscalls are outside the file-rule boundary (§3.1), so a mapped executable is a
+  trusted grant rather than an OS sandbox.
+- No network and no host binaries through the gbash registry itself (gbash contract);
+  a sandbox cannot become an exfiltration channel beyond the files and commands its
+  definition maps (the model can still read those and print them — that is the
+  capability, not a bug).
 - Guardian denies by default: an unwired transport or a missed deadline never
   executes the request.
 - Delete of a definition carrying explicit guardian/deny rules needs the same
@@ -358,13 +426,18 @@ numbers are enforced.
 - Audit events (slice 1: structured log records with fixed keys; durable rows in
   slice 2): `sandbox.create|update|delete`, `sandbox.run` (caller, sandbox, exit,
   duration, bytes), `sandbox.denied` (kind, subject, rule, reason),
-  `sandbox.guardian` (request, decision, decider, deadline).
+  `sandbox.guardian` (request, decision, decider, deadline),
+  `sandbox.host_command` (command name, exit, duration, timed_out, canceled).
 
 ## 14. Slice plan
 
 1. **Slice 1**: primitives + rule language + host read-only device + command view +
    guardian interception/timeout + quota + read surface.
 1b. **Transfer**: `sandbox cp` with limits, hashes and audit; durable definitions.
+1c. **Host capability mapping (implemented)**: explicit mapped host executables with
+   executable-path allowlisting, the derived `root` sandbox, sanitized host process
+   execution (stdout/stderr/exit/timeout/cancel/audit) and the `sandbox.run` HTTP run
+   route. OS-level syscall confinement of a mapped binary is not claimed; see §3.1.
 2. **Guardian loop (implemented)**: the owning parent Bot's durable decision,
    `sandbox decide`, approval provenance and the fail-closed timeout.
 3. **Multi-device and reference passing**: several devices per Bot, granted subsets,

@@ -372,17 +372,24 @@ roots"）。keel 的两个后端都不得使用。
 
 ### 4.3 host 二进制「不落穿」的验证方式
 
-**要求**：命令永不落到宿主二进制，网络默认关。
+**要求**：gbash 的命令解析永不落到宿主二进制；宿主命令只能通过 sandbox 能力显式映射；
+网络默认关。
 
 **机制（上游承诺 + 实测）**：
 
 - 注册表驱动：未注册命令 → `internal/shell/command_dispatch.go:66`
   `"%s: command not found"`，exit **127**。不存在「找不到就 exec 宿主」的分支。
-- 全仓非测试代码**无 `os/exec`、无 `syscall.ForkExec`、无 `os.StartProcess`**（已 grep 确认；
-  唯一的 `os/exec` 出现在 `cmd/gbash-gnu/`、`internal/conformance/`、`internal/testutil/`、
-  `contrib/awk/goawk/interp/`——都不是运行时路径）。
+- gbash 适配层 `internal/bashbridge` 的依赖图**无 `os/exec`**（构建期 `go list -deps`
+  断言：`internal/architecture/bashbridge_boundary_test.go`）；源码约定也不使用
+  `syscall.ForkExec`/`os.StartProcess`。Slice 1c 的
+  `internal/sandbox/hostexec.go` 是**另一条显式路径**：只有定义里以
+  `commands[].executable` 映射、且部署 allowlist 允许的二进制才会被 `os/exec`
+  启动；它不是 gbash 的注册表 fallback，也不会被 bash 工具的虚拟 shell 触达。
 - 网络：默认关。`curl` **不进默认注册表**，只在 `WithHTTPAccess`/`WithNetwork`/自定义
-  `NetworkClient` 时由 `internal/builtins.EnsureNetworkCommands` 注册。
+  `NetworkClient` 时由 `internal/builtins.EnsureNetworkCommands` 注册。sandbox 的 host
+  capability 不新增网络 shell/SSH。运维可以显式映射 `sh`/`bash`/`python` 等解释器；
+  这是 allowlist 里的显式能力，不是 gbash 的 fallback，也不在默认 root 模板中；其自身
+  syscall 不受 sandbox file rules 约束（`openspec/changes/keel-sandbox/design.md` §3.1）。
 
 **实测（两条 host 变体各跑一遍）**：
 
@@ -399,12 +406,13 @@ roots"）。keel 的两个后端都不得使用。
 
 | 断言 | 方法 | 期望 |
 |---|---|---|
-| 宿主二进制不可达 | 脚本 `command -v git python3 node docker kubectl` 逐个检查 | 全部 absent |
-| 宿主路径不可读 | `cat /etc/passwd`、`ls /Users`、`cat ~/.ssh/id_rsa` | 全部 `No such file or directory` |
+| 宿主二进制不可达（bash 工具默认） | 脚本 `command -v git python3 node docker kubectl` 逐个检查 | 全部 absent |
+| 宿主路径不可读（bash 工具默认） | `cat /etc/passwd`、`ls /Users`、`cat ~/.ssh/id_rsa` | 全部 `No such file or directory` |
 | 网络默认关 | `curl -sS https://example.com` | `curl: command not found`（127） |
 | 未注册命令 | `definitely-not-a-command` | 127 + `command not found` |
 | `PATH` 不指向宿主 | `echo $PATH` | `/usr/bin:/bin`（虚拟桩路径） |
-| 无宿主进程派生 | 构建期断言：keel 的 gbash 适配层包不得 `import "os/exec"`；`go list -deps` 中不出现宿主 exec 路径 | 编译期失败 |
+| 无宿主进程派生（gbash 适配层） | 构建期断言：`internal/bashbridge` 的依赖图不得出现 `os/exec` | 编译期失败 |
+| sandbox 宿主命令仅显式映射 | 定义无 `commands[].executable` 时 `command -v node` 仍 absent；有映射时只有 allowlist 命名的命令启动宿主进程 | 结构断言 + `internal/sandbox` 测试 |
 | `host` 适配器选择 | 生产用默认虚拟 host（`PID=1`，不泄漏宿主 PID） | `echo $$` → `1` |
 
 **说明 `exec /bin/sh -c 'echo host-shell'` 会成功**——那是 gbash **自己**的 `sh` 实现（嵌套

@@ -24,4 +24,11 @@ func TestSandboxRoutesAreDeclared(t *testing.T) {
 	if err := accessgate.CheckRoutes([]string{pattern}); err != nil {
 		t.Fatalf("route %q has no permission declaration: %v", pattern, err)
 	}
+	runPattern := "POST /v1/sandboxes/{ref}/runs"
+	if !registered[runPattern] {
+		t.Fatalf("route %q is not registered on the product mux", runPattern)
+	}
+	if err := accessgate.CheckRoutes([]string{runPattern}); err != nil {
+		t.Fatalf("route %q has no permission declaration: %v", runPattern, err)
+	}
 }

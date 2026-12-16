@@ -4,13 +4,7 @@
 
 ### Requirement: Sandbox 是三个独立的租户级权限键
 
-permission-key registry MUST contain `sandbox.read` (normal), `sandbox.manage`
-(high) and `sandbox.run` (high). Each key MUST be a tenant-level action
-(`RelationNone`) with the closed scope set `tenant | all`; `own`/`team` grants MUST be
-refused. The keys MUST be independent: `sandbox.read` MUST NOT authorize a run or a
-definition write; `sandbox.manage` MUST NOT authorize a run; `sandbox.run` MUST NOT
-authorize a definition write. A Bot's Harness narrowing MUST apply to all three keys
-like every other key.
+The permission-key registry MUST contain `sandbox.read` (normal), `sandbox.manage` (high) and `sandbox.run` (high). Each MUST be tenant-level (`RelationNone`) with scopes `tenant|all`; `own`/`team` MUST be refused. The keys are independent: `sandbox.read` MUST NOT authorize a run or a definition write; `sandbox.manage` MUST NOT authorize a run; `sandbox.run` MUST NOT authorize a definition write. A Bot's Harness narrowing MUST apply to all three.
 
 #### Scenario: 只读不能运行
 - **GIVEN** 普通账号只被授予 `sandbox.read` + tenant

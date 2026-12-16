@@ -29,6 +29,10 @@ func DescribeLoosening(current, candidate Definition) []string {
 		if commandModeRank(after) > commandModeRank(before) {
 			reasons = append(reasons, "command "+name+" moves from "+modeLabel(before)+" to "+modeLabel(after))
 		}
+		beforeExec, afterExec := commandExecutable(current, name), commandExecutable(candidate, name)
+		if afterExec != "" && afterExec != beforeExec {
+			reasons = append(reasons, "command "+name+" maps a host executable")
+		}
 	}
 	if current.Commands.Default == ModeDeny && candidate.Commands.Default != ModeDeny {
 		reasons = append(reasons, "commands.default moves from deny to allow")
@@ -92,6 +96,15 @@ func commandRuleMode(def Definition, name string) RuleMode {
 	for _, rule := range def.Commands.Rules {
 		if rule.Name == name {
 			return rule.Mode
+		}
+	}
+	return ""
+}
+
+func commandExecutable(def Definition, name string) string {
+	for _, rule := range def.Commands.Rules {
+		if rule.Name == name {
+			return rule.Executable
 		}
 	}
 	return ""

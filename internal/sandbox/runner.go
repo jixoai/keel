@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -93,6 +94,7 @@ func (s *Service) runOnce(ctx context.Context, def Definition, caller Caller, co
 	// and an alias root is computed from a sandbox path (never from the host
 	// filesystem), so it must not be trusted until resolved here.
 	mounts := make([]bashbridge.ExtraMount, 0, len(effective.Mounts))
+	resolvedMounts := make([]resolvedMount, 0, len(effective.Mounts))
 	for _, mount := range effective.Mounts {
 		resolved, err := s.catalog.ResolveDeviceRoot(mount.HostPath)
 		if err != nil {
@@ -114,6 +116,22 @@ func (s *Service) runOnce(ctx context.Context, def Definition, caller Caller, co
 			return RunResult{}, errorf(CodeInvalid, "mount %s: %v", mount.Point, err)
 		}
 		mounts = append(mounts, host)
+		resolvedMounts = append(resolvedMounts, resolvedMount{Point: mount.Point, HostPath: resolved})
+	}
+
+	// Mapped host executables are re-resolved at run time exactly like device
+	// roots: a binary swapped for a symlink after create-time validation must be
+	// refused before the session is built.
+	hostExecs := def.hostExecutables()
+	for name, executable := range hostExecs {
+		resolved, err := s.catalog.ResolveExecutable(executable)
+		if err != nil {
+			s.audit("sandbox.denied", def, caller, "host command refused at run time", map[string]any{
+				"command": name, "code": CodeOf(err),
+			})
+			return RunResult{}, err
+		}
+		hostExecs[name] = resolved
 	}
 
 	view := def.commandView(s.catalog.CommandNames)
@@ -137,6 +155,22 @@ func (s *Service) runOnce(ctx context.Context, def Definition, caller Caller, co
 	// under files.default=deny.
 	policy := &execPolicy{service: s, def: def, caller: caller, denials: denials}
 
+	// Mapped host executables are injected as session-scoped commands beside
+	// the gbash registry. The policy gate above still sees every command name
+	// (allow/deny/alias/guardian) before a process starts; the wrapper narrows
+	// the invocation to the sandbox path view and sanitized environment.
+	var hostCommands []bashbridge.Command
+	var scratchHost string
+	if len(hostExecs) > 0 {
+		var err error
+		scratchHost, err = os.MkdirTemp("", "keel-sandbox-host-*")
+		if err != nil {
+			return RunResult{}, errorf(CodeInvalid, "sandbox host scratch: %v", err)
+		}
+		defer os.RemoveAll(scratchHost)
+		hostCommands = s.buildHostCommands(def, caller, policy, hostExecs, resolvedMounts, scratchHost)
+	}
+
 	// The output budget is a hard byte cap across BOTH streams, not a retention
 	// window: once the run has produced maxOutputBytes, the streams stop copying
 	// and the run is terminated (the shell's ctx is what a real process would
@@ -152,6 +186,7 @@ func (s *Service) runOnce(ctx context.Context, def Definition, caller Caller, co
 	session, err := bridge.NewSessionWithOptions(ctx, bashbridge.SessionOptions{
 		ExtraMounts:     mounts,
 		AllowedCommands: view,
+		Commands:        hostCommands,
 		CommandAliases:  aliases,
 		Policy:          policy,
 		OnTrace:         denials.recordTrace,
