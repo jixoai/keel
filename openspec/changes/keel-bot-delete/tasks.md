@@ -24,7 +24,8 @@
 - [x] 2.2 `internal/store/sqlite_identity.go` + `identity_sqlite_dispatch.go`：SQLite 等价
       实现与接口接线。
 - [x] 2.3 `internal/harnessapi/bots.go` + `identity.go`：`deleteBot` handler、
-      `DELETE /v1/bots/{id}` 路由与 `KeyBotManage` 目录声明、409 typed code、审计与失效事件。
+      `DELETE /v1/bots/{id}` 路由与 `KeyBotManage` 目录声明、409 typed code、审计与失效事件；
+      `internal/accessgate/matrix.go` 同步声明 `bot.manage` + `bot` resource 规则。
 - [x] 2.4 并发/TOCTOU：`DeleteBot` 锁 Bot 行后读守卫；`sandboxOwnerExists` PG `FOR SHARE`；
       TeamBot roster 写者在事务内锁同名 Bot 并拒绝缺失成员；SQLite 写事务内同样校验。
 
