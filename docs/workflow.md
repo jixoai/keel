@@ -12,6 +12,7 @@
 |---|---|---|---|---|---|
 | — | v0.22.0 发布准备 | 发版 | `task/keel-v0.22.0` · `.worktrees/keel-v0.22.0` | 版本 0.22.0 / build 30；`docs/releases/v0.22.0.md` 覆盖 0.21.0 以来全部已合 PR；未打 tag、未发 release | PR 独立复核 → 合并；tag 由后续发版批次执行 |
 | — | ComponentsPreview（协作者，非本编排） | 写（协作者在跑） | 协作者 · issue #316/#361 · `task/feat-components-preview-shell` · `keel/.worktrees/keel-components-preview` | 分支 head `89d71825`；#361 更新 2026-12-16T10:17Z（no-iframe 双 NSH player）；worktree 有未提交改动；无 PR | 由协作者自收 canonical report/PR；本编排只监控不抢写 |
+| 424 | CI 再加速 / runner 排队 / 外部 PR 审批 | 文档（决策） | `task/keel-ci-speed` · `keel/.worktrees/keel-ci-speed` | 量测（15:44Z 前）：`test-windows` 因 `WIN_POOL` 指向 public repo 不可达的 runner 组排队 1h16m–3h27m；Owner 已删 `WIN_POOL`/`MACOS_POOL`，Release 改 hosted；web shard a 串行附加门占 5.4–11.8m；nightly 跑全量 job；无原生 queued-fallback | PR 合并；旧 queued runs cancel/rerun；重新启用 self-hosted 需 approval + workflow-diff review + ephemeral/JIT；nsh 0.10 已合 `e510867e`，实现分单随后 |
 
 **上表是本编排的活跃面**：我们自己的写线只有 v0.22.0 发布准备；ComponentsPreview 是协作者独立 lane，不计入本编排；未列出的 issue 都在下面的批次里排队，不把未开始的事写成“推进中”。#421 archive 等下一批事项见 §5。
 
@@ -168,7 +169,7 @@ triage
 
 | # | 事项 | 处置 |
 |---|---|---|
-| 235 | self-hosted runner 去留 | 已由 Owner 用常驻组织级 runner 解决（`self-hosted/macOS/ARM64`）；issue 已闭，NSH 工具缓存需预置 |
+| 235 | self-hosted runner 去留 | 组织级 runner 已注册（`self-hosted/macOS/ARM64`）；#424 复核发现 public repo 的 runner group 访问未配置（`Default` 禁止 public，`Pub` 未选 keel）。Owner 已于 15:44Z 删除 `WIN_POOL`/`MACOS_POOL`，CI/Release 回到 hosted；重新启用需 Pub membership + `all_external_contributors` + workflow-diff review + ephemeral/JIT；见 `docs/ci-speed.md` §3.1/§5 |
 | 252 | Table1/Table2 推导语义 | 已按 device→sandbox 的保守/`--force`/AlertDialog 交付（#347）；issue 已闭 |
 
 ### 5.3.1 轮询台账结论（2026-12-14）
@@ -281,7 +282,7 @@ triage
 ## 8. 接下来 24 小时的实际顺序
 
 1. **v0.22.0 发布准备**：本 PR 只升 `cmd/keel/main.go`（0.22.0）、`web/nsh.json`（0.22.0/build 30）、写 `docs/releases/v0.22.0.md` 并更新本文件；**不打 tag、不发 release**。
-2. **main CI 事实**：`f2409a57` 的 Site run 已 success；CI run `49809950784` 仍在跑，`test-windows` 排队（`#421` 的 PR CI 里 `test-windows` 也排队），因此不以“main CI 全绿”作为发布依据；tag-run 才是发版门。
+2. **main CI 事实**：`f2409a57` 的 Site run 已 success；CI run `49809950784` 的 Linux job 已绿、`test-windows` 仍排队（`#421` 的 PR CI 同样）。Owner 已于 15:44Z 删除 `WIN_POOL`/`MACOS_POOL`，旧 queued runs 需 cancel/rerun 后才按 hosted 重跑；不以“main CI 全绿”作为发布依据，tag-run 才是发版门。
 3. **合并后**：走 `release.yml` 打 tag `v0.22.0`，核验 6/6 资产 SHA，更新父仓指针，重建 alpha 预览；已公布 SHA 不重跑。
 4. **#421 archive + editorial**：`keel-bot-avatar-refs` 等本批 change 单独归档，不并入发布 PR；`#371/#372/#149/#179/#133/#85/#87/#90/#67` 等是 backlog，不是“在跑”。
 5. **models-json 独立发布**：模型库在 `jixoai/models-json` 独立发布，keel 只嵌入 pinned snapshot；`node scripts/sync-model-catalog.mjs --check` 防漂移。
@@ -292,7 +293,8 @@ triage
 
 ## 9. 已知风险 / 未决
 
-- **常驻 runner 仍依赖 Owner 机器**：`gaubee-m6-local-01/02` 在线时 Release 才走得动；离线需回退临时注册或托管池。NSH 工具缓存必须预置，否则 macOS leg 可能卡在下载（v0.20.4 教训）。
+- **常驻 runner 已不再被 CI/Release 选中**：`WIN_POOL`/`MACOS_POOL` 已于 2026-12-16T15:44Z 删除，Release 用 `macos-15`/`windows-latest`；若重新启用，见下一条的组访问与隔离要求。NSH 工具缓存必须预置，否则 macOS leg 可能卡在下载（v0.20.4 教训）。
+- **self-hosted runner group 可达性（#424）**：15:44Z 前 Windows runner 在 `Default` 组（`allows_public_repositories:false`），`Pub` 组允许 public 但未选 keel，`WIN_POOL` 让 `test-windows` 排队 1h16m–3h27m。Owner 已删 `WIN_POOL`/`MACOS_POOL`，旧 queued runs 需 cancel/rerun；重新启用 self-hosted 不是 ops-only，必须先有 `all_external_contributors` + workflow-diff review + ephemeral/JIT，`runs-on` expression 不是安全边界。见 `docs/ci-speed.md` §3.1/§4.3/§5。
 - **#305/#307/#326 均已关闭**：#305 由 #310 + #333 回归覆盖；#326 blob 生命周期由 #336 交付；#307 敏感标记由 #337 交付（浏览器 password field 仍 UNCOVERED，见 release notes）。
 - **store race flake**：`TestMCPOAuthPendingPruneConcurrent` 在 #362 的 race job 上失败一次（PostgreSQL deadlock），隔离 5/5 通过、最终全量 race 绿；属已知并发 flake，遇到按 flake 重跑并留证，不放宽测试。
 - **复核证据新鲜度**：#293 C 轴已因“截图绑定旧 SHA”判 NO-MERGE；任何代码 commit 后必须在新 head 重建/重截，不能复用旧图。
@@ -305,5 +307,5 @@ triage
 - **单机重构建**：任何新写线启动前先看 `pgrep -fl 'nsh test|nsh package'`；并行只会制造假失败。
 - **冲突时没有 CI run**：PR 与 main 冲突时 GitHub 可能不创建任何 workflow run，`gh pr checks` 显示 "no checks reported" 不是绿。合并前必须看 `mergeStateStatus`/`mergeable`，必要时本地 `git merge-tree --write-tree` 确认。
 - **shard 清单自动落组**：新增 Go 包 / web 测试文件会按路径哈希落组（纯函数）；`--check` 失败信息带再生命令，仍建议 `--generate` + `--check`。
-- **CI 关键路径**：race 拆三组后（10–14m）关键路径在 web shards（实测 `web-tests (a)` ~22.7m）；下一杠杆是 shard 的 NSH 构建（P1-4 因判据不可证而暂缓）。
-- **Windows 打包实证缺口**：`native-windows` 只在 tag/workflow_dispatch 跑；#399 后的「无 bash 实际打包」首次证明仍是下一次 tag（任务 6.6），真实 Windows 验收（5.4）未做。`f2409a57` 的 `test-windows` 在 CI 上仍排队，不能以 PR 检查的 pending 当作通过。
+- **CI 关键路径**：race 拆三组后（10–14m）关键路径在 web shards；#392 的 23.1m 在 run `49783235713` 复现为 21.6m。2026-12-16 复核（`docs/ci-speed.md`）：15:44Z 前可见排队是 `test-windows` 的 `WIN_POOL` 组不可达（Windows job 1h16m–3h27m）；Owner 已删 vars，旧 runs 需 cancel/rerun，web shard a 串行附加门占 5.4–11.8m；nightly 仍跑全量 job。
+- **Windows 打包实证缺口**：`native-windows` 只在 tag/workflow_dispatch 跑；#399 后的「无 bash 实际打包」首次证明仍是下一次 tag（任务 6.6），真实 Windows 验收（5.4）未做。旧 run `49809950784` 的 `test-windows` 仍排队；`WIN_POOL` 已于 15:44Z 删除，需 cancel/rerun 后才按 hosted 重跑，不能以 PR 检查的 pending 当作通过。
