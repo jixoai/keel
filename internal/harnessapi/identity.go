@@ -397,6 +397,7 @@ var identityEndpointCatalog = []access.Endpoint{
 	{Kind: access.EndpointHTTP, Name: "POST /v1/bots", RequiredKey: access.KeyBotCreate},
 	{Kind: access.EndpointHTTP, Name: "GET /v1/bots/{id}", RequiredKey: access.KeyBotRead},
 	{Kind: access.EndpointHTTP, Name: "PATCH /v1/bots/{id}", RequiredKey: access.KeyBotManage},
+	{Kind: access.EndpointHTTP, Name: "DELETE /v1/bots/{id}", RequiredKey: access.KeyBotManage},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/bots/{id}/archive", RequiredKey: access.KeyBotManage},
 	{Kind: access.EndpointHTTP, Name: "POST /v1/bots/{id}/invoke", RequiredKey: access.KeyBotInvoke},
 	{Kind: access.EndpointHTTP, Name: "GET /v1/bots/{id}/keys", RequiredKey: access.KeyBotManage},
@@ -505,6 +506,7 @@ func (s *Server) identityRoutes() {
 	s.mux.HandleFunc("POST /v1/bots", s.createBot)
 	s.mux.HandleFunc("GET /v1/bots/{id}", s.getBot)
 	s.mux.HandleFunc("PATCH /v1/bots/{id}", s.updateBot)
+	s.mux.HandleFunc("DELETE /v1/bots/{id}", s.deleteBot)
 	s.mux.HandleFunc("POST /v1/bots/{id}/archive", s.archiveBot)
 	s.mux.HandleFunc("POST /v1/bots/{id}/invoke", s.invokeBot)
 	s.mux.HandleFunc("GET /v1/bots/{id}/keys", s.listBotKeys)

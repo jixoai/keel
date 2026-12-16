@@ -188,7 +188,7 @@ ticker/异步 pass 都会被等到。预算内没等到就打一条警告并继�
 | GET/POST/PATCH/DELETE | `/v1/roles`、`/v1/profiles` | Role（只给身份/Instruction，不授权）与 Profile（Account + Role） |
 | GET/POST/PATCH/DELETE | `/v1/permission-groups`、`POST …/{id}/members`、`POST …/{id}/grants` | 权限组与成员/授权；有效权限是并集，同 key 取最大 scope |
 | GET | `/v1/permissions` | permission registry + 当前账号有效权限 |
-| GET/POST/PATCH | `/v1/bots`、`/v1/bots/{id}`、`POST …/archive`、`POST …/invoke` | Bot CRUD/归档/调用；Session 属于 Bot → Account |
+| GET/POST/PATCH/DELETE | `/v1/bots`、`/v1/bots/{id}`、`POST …/archive`、`POST …/invoke` | Bot CRUD/归档/硬删除/调用；Session 属于 Bot → Account；删除保留历史 Session，Profile/Role 之后可删 |
 | GET/POST/DELETE | `/v1/bots/{id}/keys`、`/v1/bots/{id}/keys/{keyId}` | 签发/列出/吊销绑定到具体 Bot 的 key（明文只出现一次）；owner 账号被禁用时签发 409 `account_disabled`（不落 key 行、不写 `bot_key.issued`）；重复吊销幂等返回 200 且不再追加 `bot_key.revoked` 审计 |
 | GET/POST/DELETE | `/v1/accounts/{id}/keys`、`/v1/accounts/{id}/keys/{keyId}` | 服务账号（`kind=service`）的账号级 key：签发/列出/吊销；只能在账号主体上认证，不带 Bot（明文只出现一次） |
 | GET/POST/PATCH | `/v1/team-bots`、`/v1/team-bots/{id}`、`POST …/roster`、`POST …/start`、`POST …/archive` | TeamBot = Mission + Roster；不是权限主体，不拥有 Session |
@@ -198,6 +198,12 @@ ticker/异步 pass 都会被等到。预算内没等到就打一条警告并继�
 - **内联 Bot 创建**：`POST /v1/bots` 省略 `harness` 时服务端默认 `{}`（空工具/空 Harness 权限），
   不是 400；创建事务同时给创建者写 `bot` `owner` relation，因此非超管创建者可以立即读取、
   管理并签发该 Bot 的第一把 key。普通创建（`profileId`）与内联创建共用这一默认。
+- **Bot 硬删除（change `keel-bot-delete`, issue #66）**：`DELETE /v1/bots/{id}`（`bot.manage` +
+  owner relation）返回 200 `{botId, deleted:true}`；同事务删除 `resource_relations` 并级联
+  API key、project members、bot sandbox grants，释放无人引用的图片头像 blob。历史 Session
+  保留，Profile/Role 不再被外键阻塞、可由原路由删除。Bot 仍拥有 Sandbox 时回 409
+  `bot_owns_sandboxes`，TeamBot roster 仍点名该 Bot 时回 409 `bot_in_team_roster`，两者
+  均不落库。未知/跨租户 id 回 404。
 - **Bot 媒体模型（change `keel-bot-media-models`，PR1）**：`POST /v1/bots` 与
   `PATCH /v1/bots/{id}` 接受可选 `media: {image?: {providerId, modelId}, video?: {...}}`，
   与 `defaultModel` 并列为执行事实（不是权限，不影响 Harness 收窄）。缺省/`null` 保持不变；

@@ -26,6 +26,16 @@ import (
 // rather than carrying a literal that can drift.
 const OwnerBotID = "owner"
 
+var (
+	// ErrBotOwnsSandboxes reports a Bot delete refused because a Sandbox row
+	// still names the Bot as its owner. owner_bot_id is a plain reference (no
+	// FK), so deleting the Bot would leave the owner grant dangling.
+	ErrBotOwnsSandboxes = errors.New("store: bot owns sandboxes")
+	// ErrBotInTeamRoster reports a Bot delete refused because a TeamBot roster
+	// still names the Bot; the team could no longer start.
+	ErrBotInTeamRoster = errors.New("store: bot is named in a team roster")
+)
+
 // BotRecord is one stored bot row.
 type BotRecord struct {
 	TenantID uuid.UUID
@@ -524,6 +534,90 @@ func (s *Store) ArchiveBot(ctx context.Context, tenantID uuid.UUID, botID string
 	}
 	if _, err := s.GetBot(ctx, tenantID, botID); err != nil {
 		return err
+	}
+	return nil
+}
+
+// DeleteBot removes a Bot row and everything that hangs off its lifecycle: the
+// Bot's resource relations (owner/viewer/editor), the schema-cascaded API keys,
+// project memberships and Bot sandbox grants, and the image avatar blob
+// reference (released only when no other identity document still names it).
+// Sessions are deliberately not deleted: sessions.bot_id has no FK and the
+// identity contract keeps history after a Bot is removed. The Profile and Role
+// stay; once the Bot row is gone the existing profile/role deletes work.
+//
+// It refuses while the Bot still owns a Sandbox or is named by a TeamBot
+// roster, and writes nothing in that case. The HTTP edge owns authorization
+// (bot.manage plus the owner relation); this layer checks the tenant-scoped
+// rows.
+func (s *Store) DeleteBot(ctx context.Context, tenantID uuid.UUID, botID string) error {
+	if s.identity != nil {
+		return s.identity.deleteBot(ctx, tenantID, botID)
+	}
+	botID = strings.TrimSpace(botID)
+	if tenantID == uuid.Nil || botID == "" {
+		return invalidIdentity("delete bot", "tenant and bot ids are required")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return identityWriteError("delete bot", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	// Lock the Bot row first so a concurrent delete/update serializes; no row
+	// is ErrNotFound rather than a silent no-op.
+	var one int
+	if err := tx.QueryRow(ctx,
+		`SELECT 1 FROM bots WHERE tenant_id = $1 AND bot_id = $2 FOR UPDATE`,
+		tenantID, botID).Scan(&one); err != nil {
+		return identityWriteError("delete bot", err)
+	}
+	var ownedSandboxes int
+	if err := tx.QueryRow(ctx,
+		`SELECT COUNT(*) FROM sandboxes WHERE tenant_id = $1 AND owner_bot_id = $2`,
+		tenantID, botID).Scan(&ownedSandboxes); err != nil {
+		return identityWriteError("delete bot", err)
+	}
+	if ownedSandboxes > 0 {
+		return identityWriteError("delete bot",
+			fmt.Errorf("%w: %d sandbox(es) still name %s as owner", ErrBotOwnsSandboxes, ownedSandboxes, botID))
+	}
+	var rosters int
+	if err := tx.QueryRow(ctx,
+		`SELECT COUNT(*) FROM team_bots tb
+		  WHERE tb.tenant_id = $1
+		    AND jsonb_typeof(tb.roster) = 'array'
+		    AND EXISTS (
+		        SELECT 1 FROM jsonb_array_elements(tb.roster) AS entry
+		         WHERE entry->>'botId' = $2)`, tenantID, botID).Scan(&rosters); err != nil {
+		return identityWriteError("delete bot", err)
+	}
+	if rosters > 0 {
+		return identityWriteError("delete bot",
+			fmt.Errorf("%w: %d team roster(s) still name %s", ErrBotInTeamRoster, rosters, botID))
+	}
+	oldAvatar, err := botAvatarBlobInTx(ctx, false, tx, tenantID, botID)
+	if err != nil {
+		return identityWriteError("delete bot", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM resource_relations
+		  WHERE tenant_id = $1 AND resource_type = 'bot' AND resource_id = $2`,
+		tenantID, botID); err != nil {
+		return identityWriteError("delete bot", err)
+	}
+	tag, err := tx.Exec(ctx,
+		`DELETE FROM bots WHERE tenant_id = $1 AND bot_id = $2`, tenantID, botID)
+	if err != nil {
+		return identityWriteError("delete bot", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return identityWriteError("delete bot", ErrNotFound)
+	}
+	if err := syncIdentityBlob(ctx, false, tx, tenantID, oldAvatar, uuid.Nil); err != nil {
+		return identityWriteError("delete bot", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return identityWriteError("delete bot", err)
 	}
 	return nil
 }

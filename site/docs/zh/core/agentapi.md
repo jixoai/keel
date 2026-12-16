@@ -104,7 +104,7 @@
 | GET/POST/PATCH | `/v1/accounts`、`PATCH /v1/accounts/{id}`、`POST …/disable`、`POST …/password-reset`、`GET/POST/DELETE …/groups` | Account（登录/权限主体）；`PATCH /v1/accounts/{id}` 改显示名（`displayName` 是唯一可写字段）、禁用/重置密码/权限组写入 |
 | GET/POST/PATCH/DELETE | `/v1/roles`、`/v1/profiles` | Role（只给身份，不授权）、Profile（Account + Role） |
 | GET/POST/PATCH/DELETE | `/v1/permission-groups`、`/v1/permissions` | permission-key registry、scope、权限组与有效授权 |
-| GET/POST/PATCH | `/v1/bots`、`/v1/bots/{id}`、`/v1/bots/{id}/archive`、`/v1/bots/{id}/invoke` | Bot CRUD/归档/调用；Session 属于 Bot → Account |
+| GET/POST/PATCH/DELETE | `/v1/bots`、`/v1/bots/{id}`、`/v1/bots/{id}/archive`、`/v1/bots/{id}/invoke` | Bot CRUD/归档/硬删除/调用；Session 属于 Bot → Account。`DELETE /v1/bots/{id}` 级联 key、project members、sandbox grants 与 relations 并释放无人引用的头像 blob；Session 保留，Profile/Role 之后可删；409 `bot_owns_sandboxes` / `bot_in_team_roster` |
 | GET/POST/DELETE | `/v1/bots/{id}/keys` | 签发/列出/吊销绑定 Bot 的 key（明文只显示一次；owner 账号已禁用时签发 409 `account_disabled`，重复吊销幂等且不再追加审计） |
 | GET/POST/PATCH | `/v1/team-bots`、`/v1/team-bots/{id}`、`/v1/team-bots/{id}/roster`、`/v1/team-bots/{id}/start` | TeamBot = Mission + Roster；不是权限主体 |
 

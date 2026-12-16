@@ -111,7 +111,7 @@ Identity, permissions and Bots (change `keel-bot-identity-access`; full table in
 | GET/POST/PATCH | `/v1/accounts`, `PATCH /v1/accounts/{id}`, `POST …/disable`, `POST …/password-reset`, `GET/POST/DELETE …/groups` | Account (login/permission subject); `PATCH /v1/accounts/{id}` renames (`displayName` only), disable/reset/password-group writes |
 | GET/POST/PATCH/DELETE | `/v1/roles`, `/v1/profiles` | Role (identity only, no permissions), Profile (Account + Role) |
 | GET/POST/PATCH/DELETE | `/v1/permission-groups`, `/v1/permissions` | permission-key registry, scopes, groups and effective grants |
-| GET/POST/PATCH | `/v1/bots`, `/v1/bots/{id}`, `/v1/bots/{id}/archive`, `/v1/bots/{id}/invoke` | Bot CRUD/archive/invoke; a Session belongs to a Bot → Account |
+| GET/POST/PATCH/DELETE | `/v1/bots`, `/v1/bots/{id}`, `/v1/bots/{id}/archive`, `/v1/bots/{id}/invoke` | Bot CRUD/archive/hard-delete/invoke; a Session belongs to a Bot → Account. `DELETE /v1/bots/{id}` cascades keys/project members/sandbox grants/relations and releases an unreferenced avatar blob; sessions stay, Profile/Role become deletable; 409 `bot_owns_sandboxes` / `bot_in_team_roster` |
 | GET/POST/DELETE | `/v1/bots/{id}/keys` | issue/list/revoke a Bot-bound key (plaintext shown once; 409 `account_disabled` when the owner account is disabled, and a repeated revoke is idempotent without a second audit row) |
 | GET/POST/PATCH | `/v1/team-bots`, `/v1/team-bots/{id}`, `/v1/team-bots/{id}/roster`, `/v1/team-bots/{id}/start` | TeamBot = Mission + Roster; not a permission subject |
 

@@ -1233,6 +1233,70 @@ func (b *sqliteBackend) archiveBot(ctx context.Context, tenantID uuid.UUID, botI
 	return nil
 }
 
+func (b *sqliteBackend) deleteBot(ctx context.Context, tenantID uuid.UUID, botID string) error {
+	botID = strings.TrimSpace(botID)
+	if tenantID == uuid.Nil || botID == "" {
+		return invalidIdentity("delete bot", "tenant and bot ids are required")
+	}
+	return b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		var one int64
+		if err := tx.QueryRow(ctx,
+			`SELECT 1 FROM bots WHERE tenant_id = ?1 AND bot_id = ?2`,
+			tenantID.String(), botID).Scan(&one); err != nil {
+			return identityWriteError("delete bot", err)
+		}
+		oldAvatar, err := botAvatarBlobInTx(ctx, true, tx, tenantID, botID)
+		if err != nil {
+			return identityWriteError("delete bot", err)
+		}
+		var ownedSandboxes int64
+		if err := tx.QueryRow(ctx,
+			`SELECT COUNT(*) FROM sandboxes WHERE tenant_id = ?1 AND owner_bot_id = ?2`,
+			tenantID.String(), botID).Scan(&ownedSandboxes); err != nil {
+			return identityWriteError("delete bot", err)
+		}
+		if ownedSandboxes > 0 {
+			return identityWriteError("delete bot",
+				fmt.Errorf("%w: %d sandbox(es) still name %s as owner", ErrBotOwnsSandboxes, ownedSandboxes, botID))
+		}
+		var rosters int64
+		if err := tx.QueryRow(ctx,
+			`SELECT COUNT(*) FROM team_bots tb
+			  WHERE tb.tenant_id = ?1
+			    AND json_valid(tb.roster)
+			    AND json_type(tb.roster) = 'array'
+			    AND EXISTS (
+			        SELECT 1 FROM json_each(tb.roster) AS entry
+			         WHERE json_extract(entry.value, '$.botId') = ?2)`,
+			tenantID.String(), botID).Scan(&rosters); err != nil {
+			return identityWriteError("delete bot", err)
+		}
+		if rosters > 0 {
+			return identityWriteError("delete bot",
+				fmt.Errorf("%w: %d team roster(s) still name %s", ErrBotInTeamRoster, rosters, botID))
+		}
+		if _, err := tx.Exec(ctx,
+			`DELETE FROM resource_relations
+			  WHERE tenant_id = ?1 AND resource_type = 'bot' AND resource_id = ?2`,
+			tenantID.String(), botID); err != nil {
+			return identityWriteError("delete bot", err)
+		}
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM bots WHERE tenant_id = ?1 AND bot_id = ?2`,
+			tenantID.String(), botID)
+		if err != nil {
+			return identityWriteError("delete bot", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return identityWriteError("delete bot", ErrNotFound)
+		}
+		if err := syncIdentityBlob(ctx, true, tx, tenantID, oldAvatar, uuid.Nil); err != nil {
+			return identityWriteError("delete bot", err)
+		}
+		return nil
+	})
+}
+
 func (b *sqliteBackend) providersReferencingProvider(ctx context.Context, tenantID uuid.UUID, providerID string) ([]ProviderReference, error) {
 	if tenantID == uuid.Nil {
 		return nil, invalidIdentity("providers referencing provider", "tenant id is required")
