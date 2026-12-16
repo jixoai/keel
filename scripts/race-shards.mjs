@@ -55,10 +55,17 @@
 // rewrite the file.
 //
 // Fail-closed: a missing group, an unknown group, a duplicate package, an
-// empty group that placement cannot fill, or a declaration outside the module
-// fails before any test runs, and every failure block ends with the
-// regeneration command. A non-zero `go test` exit fails the job (no retry, no
-// allowed-failure list).
+// empty group that placement cannot fill, a declaration outside the module, or
+// a toolchain that cannot be executed fails before any test runs, and every
+// failure block ends with the regeneration command. A non-zero `go test` exit
+// fails the job (no retry, no allowed-failure list).
+//
+// `KEEL_GO_BIN` overrides the `go` executable. It exists so the missing-
+// toolchain failure is testable on any machine: a fixture points it at a path
+// that cannot exist and asserts exit 1 with the command that failed. Trimming
+// PATH cannot prove that, because a CI runner still resolves `go` through
+// GOROOT or an absolute link — which is how the first #400 run fooled a
+// PATH-only fixture.
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -76,9 +83,31 @@ const PREFIX = "race-shards";
  * together: `--check` fails if the manifest has any other set. */
 export const GROUP_NAMES = ["a", "b", "c"];
 
-/** Every package the module builds, sorted. */
+/** The environment seam for the `go` executable. CI and developers leave it
+ * unset, so the default is plain `go` on PATH. A fixture sets it to a path that
+ * cannot exist to prove the missing-toolchain failure: trimming PATH cannot
+ * stand in for that, because a runner may still resolve `go` through its own
+ * GOROOT or an absolute link (the first #400 CI run showed exactly that — the
+ * trimmed-PATH fixture passed locally and exited 0 on the runner). */
+export const GO_BIN_ENV = "KEEL_GO_BIN";
+
+/** The `go` executable to invoke: `KEEL_GO_BIN` when set, `go` otherwise. */
+export function goBinary(env = process.env) {
+  const bin = env[GO_BIN_ENV];
+  return bin && bin.length > 0 ? bin : "go";
+}
+
+/** Every package the module builds, sorted. The error names the executable it
+ * tried, so a runner without a toolchain reads which binary is missing instead
+ * of a bare ENOENT. */
 export function packagesInRepo(root = ROOT) {
-  const out = execFileSync("go", ["list", "./..."], { cwd: root, encoding: "utf8" });
+  const bin = goBinary();
+  let out;
+  try {
+    out = execFileSync(bin, ["list", "./..."], { cwd: root, encoding: "utf8" });
+  } catch (error) {
+    throw new Error(`could not run \`${bin} list ./...\` (${GO_BIN_ENV} or PATH): ${error instanceof Error ? error.message : String(error)}`);
+  }
   return out.split("\n").map((line) => line.trim()).filter(Boolean).sort();
 }
 
@@ -347,7 +376,7 @@ async function main() {
     const weights = readWeights();
     const weightSeconds = Math.round(packages.reduce((sum, pkg) => sum + costOf(pkg, weights), 0) * 10) / 10;
     const started = Date.now();
-    const child = spawn("go", ["test", "-race", "-p", "1", "-timeout", "30m", ...packages], {
+    const child = spawn(goBinary(), ["test", "-race", "-p", "1", "-timeout", "30m", ...packages], {
       cwd: ROOT,
       stdio: "inherit",
     });

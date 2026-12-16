@@ -320,3 +320,11 @@ regeneration command so a log tail is actionable:
 - **WHEN** `node scripts/race-shards.test.mjs` and
   `node scripts/web-tests-shards.test.mjs` run
 - **THEN** each asserts that a failing check's output ends with that command
+
+#### Scenario: a missing toolchain is a real failure
+
+- **WHEN** the `go` executable cannot be run
+- **THEN** `--check` exits non-zero, names the binary it could not execute and
+  the command it tried, and ends with the regeneration command; the seam is
+  `KEEL_GO_BIN` (unset in CI and on a developer machine), so the fixture needs
+  no PATH rewriting and cannot be bypassed by a runner's GOROOT

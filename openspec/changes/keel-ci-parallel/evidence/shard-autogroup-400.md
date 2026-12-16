@@ -51,6 +51,33 @@ citations checked: 1500
 CITATIONS OK (1500)
 (exit 0)
 
+### Missing toolchain (review P0, run 49691978231)
+
+The first head failed all three race jobs on my own fixture
+(`a missing go binary fails the check: 0 !== 1`). A fixture that trimmed `PATH`
+passed on this laptop (`go` lives at `/Users/admin/sdk/go/bin`) and exited 0 on
+the runner, which still resolved `go` through its own GOROOT/absolute link. The
+fixture premise was wrong, not the check: a PATH scrub cannot make a tool
+unavailable on a machine that has it linked absolutely.
+
+Reproduced locally, then fixed with a seam the script honours:
+
+```
+$ PATH=/tmp/keel400-sim:/usr/bin:/bin node scripts/race-shards.mjs --check
+(exit 0)   # a reachable `go` makes the PATH-only premise vacuously true
+$ KEEL_GO_BIN=/nonexistent/keel-400-no-go PATH=/tmp/keel400-sim:/usr/bin:/bin node scripts/race-shards.mjs --check
+race-shards: could not run the check: could not run `/nonexistent/keel-400-no-go list ./...` (KEEL_GO_BIN or PATH): spawnSync /nonexistent/keel-400-no-go ENOENT
+race-shards: fix: node scripts/race-shards.mjs --generate && node scripts/web-tests-shards.mjs --generate
+(exit 1)
+```
+
+`KEEL_GO_BIN` is unset in CI and on a developer machine, so the default path is
+unchanged; it is honoured by both `go list ./...` and `go test` in `run
+<group>`. The fixture now also has a positive control (`KEEL_GO_BIN=go` and no
+seam both exit 0 with the real proof), so exit 1 is attributable to the bogus
+binary. The assertion stayed at exit 1 — the failure mode was made real, not
+weakened.
+
 ### Coverage: the two failure modes the issue names
 
 - `internal/webpush` (from #380) red PR #392: with the manifest that

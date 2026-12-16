@@ -167,16 +167,37 @@ assert.deepEqual(ok.errors, [], "the happy path has no errors");
 assert.deepEqual(ok.groups.a, [repo[0]], "the effective group a is what --check returned");
 assert.equal(ok.auto.length, 1, "the happy path reports its auto placement");
 
-// A missing tool is a failure too, and its block ends with the same command:
-// run the real CLI with no `go` on PATH, so the spawn error is what a runner
-// without the toolchain would see.
+// A missing toolchain must fail the check, not silently auto-group nothing.
+// Trimming PATH cannot prove that: a runner resolves `go` through GOROOT or an
+// absolute link even with a stripped PATH (the first #400 CI run failed here —
+// the trimmed-PATH fixture passed on the laptop and exited 0 on the runner).
+// `KEEL_GO_BIN` is the script's own seam, so a path that cannot exist is
+// unbypassable on every machine.
 const cli = fileURLToPath(new URL("./race-shards.mjs", import.meta.url));
-const noGo = spawnSync(process.execPath, [cli, "--check"], {
-  encoding: "utf8",
-  env: { PATH: "/usr/bin:/bin", HOME: process.env.HOME },
-});
+const runCheck = (env) =>
+  spawnSync(process.execPath, [cli, "--check"], { encoding: "utf8", env: { ...process.env, ...env } });
+
+// The positive control: the CLI passes with the real toolchain, so the exit 1
+// below comes from the bogus binary and not from the check being broken.
+const baseline = runCheck({});
+assert.equal(baseline.status, 0, "the check passes with the real toolchain");
+assert.match(baseline.stdout, /union equals go list \.\/\.\.\./, "the baseline reaches the real proof");
+
+// The failure itself: a bogus KEEL_GO_BIN is a path that cannot exist on any
+// machine, so this cannot be bypassed by GOROOT, an absolute link, or a
+// runner-provided PATH — the three ways a stripped PATH fixture passed locally
+// and exited 0 in the first #400 CI run.
+const noGo = runCheck({ KEEL_GO_BIN: "/nonexistent/keel-400-no-go/keel-400-no-go" });
 assert.equal(noGo.status, 1, "a missing go binary fails the check");
-assert.match(noGo.stderr, /could not run the check: .*ENOENT/, "the spawn error is named");
+assert.match(noGo.stderr, /could not run the check/, "the failure is a failed check");
+assert.match(noGo.stderr, /go list \.\/\.\.\./, "the failure names the command it could not run");
+assert.match(noGo.stderr, /KEEL_GO_BIN/, "the failure names the seam it honoured");
+assert.match(noGo.stderr, /ENOENT/, "the spawn error is named");
 assert.equal(noGo.stderr.trim().split("\n").at(-1), `race-shards: fix: ${REGENERATE_COMMAND}`, "the missing-tool failure ends with the command");
+
+// The seam honours a real binary too, so the failure above is the bogus path
+// and not "KEEL_GO_BIN breaks the check".
+const withGo = runCheck({ KEEL_GO_BIN: process.env.KEEL_GO_BIN_FOR_TEST ?? "go" });
+assert.equal(withGo.status, 0, "an explicit go binary is used and the check passes");
 
 console.log("race-shards fixtures: ok");

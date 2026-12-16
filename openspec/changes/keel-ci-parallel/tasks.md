@@ -199,3 +199,14 @@ requirement for a *new* entry while keeping every proof.
       `node scripts/race-shards.mjs --diff`,
       `openspec validate keel-ci-parallel --strict`, `go build ./...`,
       `node site/scripts/check-citations.mjs`.
+- [x] 7.7 Review P0 (first CI run 49691978231): all three race jobs went red on
+      my own fixture — `a missing go binary fails the check: 0 !== 1`. The
+      fixture trimmed `PATH`, which passed locally because `go` lives at
+      `/Users/admin/sdk/go/bin`, but the runner resolved `go` through its own
+      GOROOT/absolute link and the check exited 0. Fixed by adding a real seam
+      (`KEEL_GO_BIN`, unset in CI) that the script honours for both `go list`
+      and `go test`, with an unmistakable path (`/nonexistent/...`) and a
+      positive control (the same CLI passes with the real toolchain, and with
+      `KEEL_GO_BIN=go`). The failure now names the binary, the command and
+      `KEEL_GO_BIN`, and ends with the regenerate command. Assertion unchanged
+      at exit 1: the failure mode is real, not weakened.
