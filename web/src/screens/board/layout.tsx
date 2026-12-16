@@ -23,6 +23,15 @@ export function parseBoardLayoutPreference(raw: string | null): Record<PanelKey,
   return { context: false };
 }
 
+/** The disclosure's aria-controls mapping: the controlled region is named
+ * while expanded and absent while collapsed. `ViewProps.accessibilityControls`
+ * is the real ARIA `aria-controls` wiring on the native View; the test API's
+ * `AccessibilityNode` does not expose the relation yet, so the mapping is
+ * exported and pinned by the board layout test instead. */
+export function boardContextControls(expanded: boolean, content: ViewRef | null): ViewRef | null {
+  return expanded ? content : null;
+}
+
 // The device store (`nsh/storage`; localStorage on the web) is async, so the
 // first paint keeps the work-first default and a stored `true` expands the
 // panel once the read lands. The write waits for that read, so an initial
@@ -78,7 +87,7 @@ export function BoardContextDisclosure(props: { children: unknown }) {
         testID="board-context-disclosure"
         accessibilityLabel={t(expanded() ? "board.layout.collapseContext" : "board.layout.expandContext")}
         accessibilityState={{ expanded: expanded() }}
-        accessibilityControls={expanded() ? contentRef() : null}
+        accessibilityControls={boardContextControls(expanded(), contentRef())}
         style={{ flexDirection: "column" }}
       >
         <Button

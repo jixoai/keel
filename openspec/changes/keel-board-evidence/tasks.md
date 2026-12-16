@@ -1,0 +1,16 @@
+# Tasks
+
+- [x] Add the committed `web/BoardStates.tsx` entry so state packaging reads `web/nsh.json` and the real harness, not a nonexistent `zz-state-entry.tsx`.
+- [x] Export `boardContextControls` and pin the collapsed/expanded `accessibilityControls` mapping in the TUI layout test.
+- [x] Add TUI queue+task first-screen share and 390 copy-link bounds/clipping assertions (both 1280×900 and 390×844).
+- [x] Add the browser task-page share and copy-link `clipped === false` geometry case to `board.web.test.tsx`.
+- [x] Run `board.web.test.tsx` with `--target web` as a CI shard-a step; install wasm32/llvm-tools/wasm-bindgen 0.2.129; update stale non-CI notes.
+- [ ] Rebuild the #304 evidence from the committed manifest: before `49632345`, after the source commit, both five-state sets and sync/automation, queue/task, generated HTML report with UNCOVERED=0.
+- [ ] Run the focused TUI/web tests, `nsh check`, kit gates, shard `--check`, citations and `openspec validate keel-board-evidence --strict`.
+
+## Review gates
+
+- [ ] A (independent): evidence provenance, deterministic capture and no missing/uncovered cells.
+- [ ] B (independent): queue/task geometry assertions fail when the fix is reverted, not just a vacuous pass.
+- [ ] C (independent): 390/1280 dark/light evidence and the browser `clipped` semantics.
+- [ ] P0/P1 clear in this change's scope; any residual P2 is listed in the PR.
