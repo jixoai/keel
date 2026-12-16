@@ -74,6 +74,7 @@ const sourceFiles = [
       file.startsWith("web/src/ui/kit/") ||
       file === "web/theme.json" ||
       file === "web/tsconfig.json" ||
+      file === "web/src/screens/board/queue.tsx" ||
       file === "scripts/preview-canvas-build.mjs" ||
       file === "scripts/preview-canvas-evidence.mjs" ||
       file === "scripts/preview-production-regression.mjs" ||
