@@ -62,7 +62,10 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:18
+        # Issue #444: Docker Hub anonymous pulls intermittently returned
+        # "authentication required" on hosted runners; use the AWS-maintained
+        # mirror of the same Docker Official Image.
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_PASSWORD: runtime
           POSTGRES_DB: runtime
@@ -302,7 +305,10 @@ jobs:
     timeout-minutes: 40
     services:
       postgres:
-        image: postgres:18
+        # Issue #444: Docker Hub anonymous pulls intermittently returned
+        # "authentication required" on hosted runners; use the AWS-maintained
+        # mirror of the same Docker Official Image.
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_PASSWORD: runtime
           POSTGRES_DB: runtime

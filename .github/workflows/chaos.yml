@@ -41,9 +41,11 @@ jobs:
       # audit; it expects a dedicated container named keel-pg (KEEL_PG_CTR).
       - name: start dedicated postgres
         run: |
+          # Issue #444: same public.ecr.aws mirror as ci.yml; Docker Hub
+          # anonymous pull auth failed intermittently on hosted runners.
           docker run -d --name keel-pg \
             -e POSTGRES_PASSWORD=runtime -e POSTGRES_USER=postgres -e POSTGRES_DB=runtime \
-            -p 5432:5432 postgres:18
+            -p 5432:5432 public.ecr.aws/docker/library/postgres:18
           for i in $(seq 1 60); do
             if docker exec keel-pg pg_isready -U postgres -d runtime >/dev/null 2>&1; then
               exit 0

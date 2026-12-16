@@ -95,6 +95,13 @@ red-path evidence live in
   requires them. The docs-only `ci-ok` filter remains in the backlog (§6,
   `keel-ci-speed` task 3.7) because it needs a required-check design that
   cannot hide a citations failure on a docs change.
+- Docker Hub anonymous pulls failed intermittently on hosted runners
+  (`gates`/`race` could not pull `postgres:18`; three attempts at 20:20, 20:42
+  and 20:50 all stopped at Initialize containers). The `gates`/`race` services
+  and `chaos.yml` now use `public.ecr.aws/docker/library/postgres:18`, the
+  AWS-maintained mirror of the same Docker Official Image; no Dockerfile,
+  port, healthcheck or credential change. This is the first landing item for
+  #444.
 
 ---
 
