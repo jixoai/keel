@@ -165,8 +165,8 @@ Resolving the pre-#398 manifest against the rebased tree (the manifest this
 branch carried before the rebase) placed that file itself:
 
 ```
-auto: src/screens/approval-batch.tui.test.tsx -> c (sha256 2cc0949ec6be286d…, mod3=2)
-counts: a=58 b=55 c=52
+auto: src/screens/approval-batch.tui.test.tsx -> c (sha256 2cc0949ec6be286d…, equal-count slot = digest mod 3 = 2)
+counts: a=58 b=55 c=51 -> c=52
 reversed input identical: true
 errors: []
 ```
