@@ -373,6 +373,12 @@ permission-key，让「查看」「内部签核」「对外发布」能分别授
   更老的窗口合并跳过，审计 `status:"skipped"` 并记录 coalesced 数量。补跑使用与正常计划相同
   的稳定幂等键 `sched:<id>:<unix>`，所以即使补偿重复也不会二次提交。停机会话恢复不会
   产生风暴；上限内仍失败的窗口由审计可见。
+- **关闭排水**。`Close` / `CloseContext` 先停止接收新 fire 并关闭调度器，再在调用者的
+  teardown budget 内（无 deadline 时上限 5s）等待在飞 fire 及其 `saveCursor` 完成，之后才取消
+  引擎上下文（`saveCursor` 的 context 派生自它，先取消会丢掉已提交 fire 的游标窗口）。
+  预算内完成的 fire 其游标窗口落库，重启不重放；预算耗尽仍在运行的 fire/游标写被抛弃并
+  记录（`AbandonedJoins` 计数 + `trigger fires abandoned after the teardown budget` 告警），
+  不再无界等待。`saveCursor` 本身失败仍是 warn-only（fire 已提交，kernel requestId 保证幂等）。
 - **并发上限**。`maxConcurrent`（默认 1）限制同一触发器同时在飞的 fire。超限返回
   `ErrTriggerBusy` → HTTP 429 + `Retry-After: 1`，审计 `status:"throttled"`；不排队，
   因为无界队列会把过载隐藏成延迟。同幂等键的重试先等待该键的首次 fire，再走去重分支，

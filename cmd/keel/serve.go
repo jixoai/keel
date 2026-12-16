@@ -3070,7 +3070,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		func(ctx context.Context) { surface.projectRoot.Close(ctx) },
 		func(ctx context.Context) { surface.callback.Close(ctx) },
 		func(ctx context.Context) { plugins.Close(ctx) },
-		func(context.Context) { triggers.Close() },
+		func(ctx context.Context) { triggers.CloseContext(ctx) },
 		func(context.Context) { decisions.Close() },
 		func(context.Context) { hooks.Close() },
 		func(context.Context) { surface.stopBrowserPortSweep() },

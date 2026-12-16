@@ -512,9 +512,9 @@
       "175": "e7aa6ba5fa9709d698801b20bfa4cb57d1da94ec81063c4c66054faf882488c6"
     },
     "internal/harnessext/triggers.go": {
-      "30": "77c48775631716e86d94435529f82f90d83f08adfcc79f8992cbb395ca66a1c3",
-      "86": "09efa391646c3b9d908d0f8df554c0e3fddef2728897c26c4553b4427d86355a",
-      "356": "97844d75354f885e1135d3727fadf7333545cf88294bddd2a693c856e29ccfcd"
+      "31": "77c48775631716e86d94435529f82f90d83f08adfcc79f8992cbb395ca66a1c3",
+      "87": "09efa391646c3b9d908d0f8df554c0e3fddef2728897c26c4553b4427d86355a",
+      "364": "97844d75354f885e1135d3727fadf7333545cf88294bddd2a693c856e29ccfcd"
     },
     "internal/harnessext/turns.go": {
       "263": "0815dad1c1cc25c5e71dc970f0b3d580ee785ec5746350c9299f4487e84e98cf",
@@ -1281,7 +1281,7 @@
       "internal/harnessext/plugin_manager.go:45",
       "internal/harnessext/plugin_sidecar.go:25",
       "internal/harnessext/subagent.go:22",
-      "internal/harnessext/triggers.go:30",
+      "internal/harnessext/triggers.go:31",
       "internal/httpapi/partials.go:5",
       "internal/httpapi/server.go:1358",
       "internal/kernel/lease.go:16",
@@ -1433,7 +1433,7 @@
       "internal/harnessext/plugin.go:163",
       "internal/harnessext/plugin_manager_ops.go:504",
       "internal/harnessext/subagent.go:175",
-      "internal/harnessext/triggers.go:356",
+      "internal/harnessext/triggers.go:364",
       "internal/harnessext/turns.go:263",
       "internal/harnessext/turns.go:400",
       "internal/httpapi/server.go:268",
@@ -1563,7 +1563,7 @@
       "internal/harnessapi/plugins.go:256",
       "internal/harnessext/plugin_permissions.go:19",
       "internal/harnessext/plugin_sidecar.go:25",
-      "internal/harnessext/triggers.go:86",
+      "internal/harnessext/triggers.go:87",
       "internal/host/config.go:219",
       "internal/servicehost/models.go:575",
       "internal/store/schema.sql:613"
@@ -2107,7 +2107,7 @@
       "internal/harnessext/plugin_manager.go:45",
       "internal/harnessext/plugin_sidecar.go:25",
       "internal/harnessext/subagent.go:22",
-      "internal/harnessext/triggers.go:30",
+      "internal/harnessext/triggers.go:31",
       "internal/httpapi/partials.go:5",
       "internal/httpapi/server.go:1358",
       "internal/kernel/lease.go:16",
@@ -2258,7 +2258,7 @@
       "internal/harnessext/plugin.go:163",
       "internal/harnessext/plugin_manager_ops.go:504",
       "internal/harnessext/subagent.go:175",
-      "internal/harnessext/triggers.go:356",
+      "internal/harnessext/triggers.go:364",
       "internal/harnessext/turns.go:263",
       "internal/harnessext/turns.go:400",
       "internal/httpapi/server.go:268",
@@ -2391,7 +2391,7 @@
       "internal/harnessapi/plugins.go:256",
       "internal/harnessext/plugin_permissions.go:19",
       "internal/harnessext/plugin_sidecar.go:25",
-      "internal/harnessext/triggers.go:86",
+      "internal/harnessext/triggers.go:87",
       "internal/host/config.go:219",
       "internal/servicehost/models.go:575",
       "internal/store/schema.sql:613"

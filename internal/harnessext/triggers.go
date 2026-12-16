@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -350,6 +351,13 @@ const (
 	maxTriggerCatchUpLimit    = 100
 	maxFireHistory            = 4096
 	maxAuditPerTrigger        = 20
+	// triggerCloseWait is how long Close (a caller with no deadline) drains
+	// in-flight schedulers before cancelling the engine context. A normal
+	// in-flight fire and its cursor write finish well inside it; the bound
+	// only matters for a genuinely stuck one, and returning is what lets the
+	// host's own teardown budget enforce its final threshold instead of
+	// hanging inside the engine. CloseContext uses the caller's deadline.
+	triggerCloseWait = 5 * time.Second
 )
 
 // TriggerEngine owns interval/cron/webhook triggers and their audit trail.
@@ -380,7 +388,39 @@ type TriggerEngine struct {
 	rootCtx context.Context
 	cancel  context.CancelFunc
 	wg      sync.WaitGroup
+	// closeDone is closed when the first CloseContext completes its bounded
+	// drain, so a concurrent second caller waits for the same teardown instead
+	// of returning before in-flight work was drained.
+	closeDone chan struct{}
+	// activeGoroutines mirrors wg's count so CloseContext can tell a completed
+	// drain from an abandoned one once its bounded wait expires.
+	activeGoroutines atomic.Int64
+	// abandonedJoins counts teardown drains that expired with scheduler
+	// goroutines (an in-flight fire or its cursor write) still running. Such a
+	// goroutine is recorded here and in the warning log, then abandoned rather
+	// than waited on forever.
+	abandonedJoins atomic.Int64
 }
+
+// addGoroutine and doneGoroutine keep the wait group and the active count in
+// step. Callers add under e.mu after checking e.closed, so CloseContext cannot
+// miss a goroutine started concurrently.
+func (e *TriggerEngine) addGoroutine() {
+	e.wg.Add(1)
+	e.activeGoroutines.Add(1)
+}
+
+func (e *TriggerEngine) doneGoroutine() {
+	e.activeGoroutines.Add(-1)
+	e.wg.Done()
+}
+
+// AbandonedJoins reports how many teardown drains expired with trigger
+// scheduler goroutines (an in-flight fire or its cursor write) still running.
+// A context-aware goroutine stops when CloseContext cancels the engine context
+// after the budget; one that ignores cancellation is recorded here and in the
+// warning log, then left abandoned (the store close that follows may race it).
+func (e *TriggerEngine) AbandonedJoins() int64 { return e.abandonedJoins.Load() }
 
 type triggerRuntime struct {
 	spec     TriggerSpec
@@ -466,6 +506,7 @@ func NewTriggerEngine(opts TriggerEngineOptions) *TriggerEngine {
 		fired:              make(map[string]FireResult),
 		rootCtx:            ctx,
 		cancel:             cancel,
+		closeDone:          make(chan struct{}),
 	}
 }
 
@@ -608,9 +649,9 @@ func (e *TriggerEngine) prepareRuntime(ctx context.Context, spec TriggerSpec) (*
 }
 
 // insertRuntime commits one prepared runtime and starts its scheduler. The
-// scheduler is registered on the wait group while e.mu is held, so Close's
-// wg.Wait cannot miss a goroutine started concurrently (Add-after-Wait on a
-// zero counter would be a real race).
+// scheduler is registered on the wait group while e.mu is held, so
+// CloseContext's wg.Wait cannot miss a goroutine started concurrently
+// (Add-after-Wait on a zero counter would be a real race).
 func (e *TriggerEngine) insertRuntime(rt *triggerRuntime) error {
 	id := rt.spec.ID
 	var runnable bool
@@ -627,12 +668,12 @@ func (e *TriggerEngine) insertRuntime(rt *triggerRuntime) error {
 	e.triggers[id] = rt
 	if rt.spec.Enabled && rt.scheduled() {
 		runnable = true
-		e.wg.Add(1)
+		e.addGoroutine()
 	}
 	e.mu.Unlock()
 	if runnable {
 		go func() {
-			defer e.wg.Done()
+			defer e.doneGoroutine()
 			e.schedule(rt)
 		}()
 	}
@@ -791,13 +832,13 @@ func (e *TriggerEngine) swapRuntime(old, next *triggerRuntime) (bool, error) {
 	e.triggers[id] = next
 	running := next.spec.Enabled && next.scheduled()
 	if running {
-		e.wg.Add(1)
+		e.addGoroutine()
 	}
 	e.mu.Unlock()
 	old.stopOnce.Do(func() { close(old.stop) })
 	if running {
 		go func() {
-			defer e.wg.Done()
+			defer e.doneGoroutine()
 			e.schedule(next)
 		}()
 	}
@@ -1260,22 +1301,87 @@ func (e *TriggerEngine) UnregisterAll() {
 	}
 }
 
-// Close stops the schedulers and is idempotent.
+// Close stops the schedulers and is idempotent. Callers with a host teardown
+// deadline use CloseContext; Close uses triggerCloseWait as its bounded drain.
 func (e *TriggerEngine) Close() {
+	e.CloseContext(context.Background())
+}
+
+// CloseContext stops accepting new fires and stops the schedulers, then waits
+// for in-flight scheduled fires (including their saveCursor) within ctx's
+// deadline before cancelling the engine context. saveCursor derives its
+// context from the engine context, so cancelling first would abort a cursor
+// write for a fire that already committed. A fire or cursor write still
+// running when the budget expires is recorded as abandoned (AbandonedJoins plus
+// a warning) and its context is cancelled, so teardown never waits unbounded.
+// CloseContext is idempotent.
+func (e *TriggerEngine) CloseContext(ctx context.Context) {
 	e.mu.Lock()
 	if e.closed {
+		done := e.closeDone
 		e.mu.Unlock()
+		if done != nil {
+			select {
+			case <-done:
+			case <-ctx.Done():
+			}
+		}
 		return
 	}
 	e.closed = true
+	if e.closeDone == nil {
+		e.closeDone = make(chan struct{})
+	}
+	done := e.closeDone
 	runtimes := e.triggers
 	e.triggers = make(map[string]*triggerRuntime)
 	e.mu.Unlock()
 	for _, rt := range runtimes {
 		rt.stopOnce.Do(func() { close(rt.stop) })
 	}
+	// Stop accepting new fires first, then drain what is already running. Only
+	// after the drain joins (or the budget expires) is rootCtx cancelled.
+	e.drainSchedulers(ctx)
 	e.cancel()
-	e.wg.Wait()
+	close(done)
+}
+
+// drainSchedulers joins the scheduler goroutines for at most the caller's
+// teardown budget (triggerCloseWait when ctx has no deadline). A goroutine
+// still running at the deadline is counted and warned, then left running; the
+// caller cancels rootCtx afterwards so context-aware work unblocks.
+func (e *TriggerEngine) drainSchedulers(ctx context.Context) {
+	if e.activeGoroutines.Load() == 0 {
+		return
+	}
+	waitCtx := ctx
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		waitCtx, cancel = context.WithTimeout(ctx, triggerCloseWait)
+		defer cancel()
+	}
+	joined := make(chan struct{})
+	go func() {
+		e.wg.Wait()
+		close(joined)
+	}()
+	var budgetErr error
+	select {
+	case <-joined:
+	case <-waitCtx.Done():
+		budgetErr = waitCtx.Err()
+	}
+	if budgetErr != nil && e.activeGoroutines.Load() > 0 {
+		select {
+		case <-joined:
+		default:
+			e.abandonedJoins.Add(1)
+			if e.log != nil {
+				e.log.Warn("trigger fires abandoned after the teardown budget",
+					"err", budgetErr, "active", e.activeGoroutines.Load())
+			}
+		}
+	}
 }
 
 func (e *TriggerEngine) schedule(rt *triggerRuntime) {
@@ -1476,9 +1582,12 @@ func (e *TriggerEngine) catchUpPlan(rt *triggerRuntime, last, now time.Time) ([]
 	return nil, 0, time.Time{}
 }
 
-// saveCursor persists the last processed window. A persistence failure is a
-// warning, not a fire failure: the turn already committed and the kernel
-// requestId keeps the turn idempotent; only the catch-up optimization is lost.
+// saveCursor persists the last processed window. CloseContext keeps the
+// engine context alive until this write completes or the teardown budget
+// expires, so an in-flight fire that completed inside the budget gets its
+// cursor persisted. A persistence failure is still a warning, not a fire
+// failure: the turn already committed and the kernel requestId keeps the turn
+// idempotent; only the catch-up optimization is lost.
 func (e *TriggerEngine) saveCursor(rt *triggerRuntime, scheduledFor time.Time, status string) {
 	// A scheduled window processed by the replaced runtime still belongs to the
 	// surviving definition: applying it to the (chained) successor keeps restart

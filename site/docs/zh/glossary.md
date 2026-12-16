@@ -45,7 +45,7 @@ sidebar: false
 | **压缩（Compaction）** | 用一条已提交的摘要事件替换转录最旧的一段；历史绝不被编辑。 | `internal/compaction/compact.go` |
 | **Handoff** | 跨进程接替：新 runtime、排空旧的、新 epoch、从账本继续。 | `docs/HANDOFF.md` |
 | **Decision（审批/问句）** | 审批/问句原语：durable 行、幂等作答、有界超时。不是内核事件 kind。 | `internal/harnessext/decisions.go:666` |
-| **触发器（Trigger）** | 定时或 webhook 启动的回合（`interval`/`cron`/`webhook`），带幂等键与审计。 | `internal/harnessext/triggers.go:30` |
+| **触发器（Trigger）** | 定时或 webhook 启动的回合（`interval`/`cron`/`webhook`），带幂等键与审计。 | `internal/harnessext/triggers.go:31` |
 | **子代理（Sub-agent）** | 由工具或 API 派生的子会话，带预算与结构化结果。 | `internal/harnessext/subagent.go:22` |
 
 ## 装配词汇

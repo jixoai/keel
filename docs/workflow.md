@@ -47,7 +47,7 @@
 | 400 | shard 清单漂移（新包自动落组） | 写（已合） | PR #403 · main `740ab91c` | 路径哈希纯函数落组（79,600 对 sweep 位移 0）；`--check` 失败给再生命令；`Closes #400` | 已交付 |
 | 245 | Windows 打包去 POSIX shell | 写（已合） | PR #399 · main `0b18d537` | Go 驱动替代 bash 脚本；`rustup which` + 版本对照 + child-PATH；`Refs #245` | 已交付；tag-run 与真实 Windows 验收仍开 |
 | 106 | modelcfg 零值/嵌套 null clear | 写（已合） | PR #401 · main `8a9fe6a3` | map-only 回归修复 + M1–M5 变异；`Closes #106` | 已交付（#106 已关） |
-| 92/168 | board 同步日志 buffer race + trigger 墙钟赌注 | 测试（已合） | PR #402 · main `80f655d3` | 裸 buffer 6 次 DATA RACE → 0；注入 `Now` 缝 + 条件等待；`Refs #92/#168` | 已交付；#168 产品侧 cancel 顺序余项 |
+| 92/168 | board 同步日志 buffer race + trigger 墙钟赌注 | 测试（已合） | PR #402 · main `80f655d3` | 裸 buffer 6 次 DATA RACE → 0；注入 `Now` 缝 + 条件等待；`Refs #92/#168` | 已交付；#168 产品侧 cancel 顺序余项由 `keel-trigger-cursor-drain` 修复（有界排水 + 抛弃记录） |
 | — | shell 材质与一级导航（#381） | 写（已合） | PR #388 + #396 · main `e51ea5c1`/`b3481f53` | nsh 原生 glass/vibrancy/mica + 渐变回退；P1 修（漏传 version、文档缺口、启动帧证据） | 已交付；第 3 条设置页待 Owner 明确 |
 | 137 | tasklog commit→projection 崩溃窗口修复 | 写（在跑） | `task/keel-137-tasklog-repair` | 投影从账本重建（无第二账本）；kill -9 窗口测试 | 实现→CI→独立复核→合并（`Refs #137`） |
 | 113 | `keel update` 自建镜像 tag 解析 | 写（在跑） | 新 lane（见 issue） | manifest 优先 + 200 内联页严格域回退；302 路径保留 | 实现→CI→独立复核→合并（`Closes #113` 视结果） |
@@ -182,7 +182,7 @@ triage
 | 292 | Windows 三个时序测试连续超时 | #374 已合（`207cd429`），`Refs #292` 保留残余；剩余按“时钟 seam/预算”继续 Batch 4 |
 | 352 | commands.tui「单 text 属性」shard a 偶发 5s 超时 | #375 已合（`48ee5a5b`），`Refs #352` 保留 dropped-keys 机制未复现项 |
 | 245 | Windows 打包仍依赖 POSIX shell | #399 已合（`0b18d537`）：Go 驱动替代 bash，`rustup which` + 版本对照；tag-run 真实证明与 Windows 验收仍开 |
-| 168 | trigger catch-up 重放窗口 flaky | #402 已合（`80f655d3`）：注入 `Now` 缝 + 条件等待；产品侧 `e.cancel()` 先于 `wg.Wait` 的余项仍开 |
+| 168 | trigger catch-up 重放窗口 flaky | #402 已合（`80f655d3`）：注入 `Now` 缝 + 条件等待；产品侧 `e.cancel()` 先于 `wg.Wait` 的余项由 `keel-trigger-cursor-drain` 修复（预算内排水 in-flight saveCursor 后再 cancel；超时抛弃并记录） |
 | 92 | boardintegration 同步日志共享 buffer race | #402 已合（`80f655d3`）：裸 buffer → 锁 buffer（变异 6 次 DATA RACE vs 0） |
 | 90 | SQLite 内核深度绑定/拆分 | 架构项，Batch 5；不阻塞产品 |
 | 87 | 身份失效事件跨进程化 | 与 #299 去轮询同向，Batch 4 |
