@@ -39,7 +39,7 @@
 - [x] 6.2 打包 before（`origin/main`）与 after（本分支）；脚本 `evidence/capture.mjs` 生成 1280/390 × dark/light、五态（before/after）、zh-CN、per-file 覆盖与 HTML 报告；结果 **42/42 checks、87 shots、UNCOVERED=0、console errors 0/0、overflow 0**（含 390 gutter/chip、1280 状态栏忙碌 Send/收起按钮、英文状态栏/reasoning/错误面等断言；设置首页已回退仅作未改动对照；permission 重复为 out-of-scope）。
 - [x] 6.3 运行 `cd web && nsh check`（0）、kit lints（ui-alignment / kit-size / kit-icon / kit-imports 全 clean）、`openspec validate keel-ui-overhaul-v2 --strict`（valid）、`git diff --check`（clean）；回收本地 server/Chrome 进程。
 - [x] 6.4 提交（带 `🤖jixoai/keel@quarry49⌨️`）、push 分支、开 PR 并在 issue #228 写清证据、取舍（#371/#381）与需要主线程的 alpha 预览/独立 A/B/C 复核；不自行合并。
-- [ ] 6.5 主线程 alpha 预览部署（`alpha-keel-*.fde2e.com`）与独立 A/B/C 复核 MERGE 后合并；本 change 归档待合并/验收后处理。
+- [x] 6.5 主线程 alpha 预览部署（`alpha-keel-*.fde2e.com`）与独立 A/B/C 复核 MERGE 后合并；本 change 归档待合并/验收后处理。
 
 ## 已知后续（Slice 2/4，非本 PR 声称）
 - 对话正文/审批卡/工具组英文文案、忙碌输入工具条层级与审批板视觉（Slice 2）。
