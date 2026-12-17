@@ -37,6 +37,11 @@ const SHOTS = path.join(OUT, "screenshots");
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(SHOTS, { recursive: true });
 
+const SOURCE_DIRTY = execFileSync("git", [
+  "-C", ROOT, "status", "--porcelain", "--untracked-files=no", "--",
+  ".", ":(exclude)openspec/changes/feat-components-preview-p0-coverage/evidence",
+], { encoding: "utf8" }).trim().length > 0;
+
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const shaFile = (file) => sha256(fs.readFileSync(file));
 const git = (cmdArgs) => execFileSync("git", ["-C", ROOT, ...cmdArgs], { encoding: "utf8" }).trim();
@@ -120,7 +125,7 @@ const report = {
   runId: RUN_ID,
   generatedAt: new Date().toISOString(),
   sourceCommit: git(["rev-parse", "HEAD"]),
-  sourceDirty: git(["status", "--porcelain", "--untracked-files=no"]).length > 0,
+  sourceDirty: SOURCE_DIRTY,
   sourceHashes: Object.fromEntries(SOURCE_FILES.map((file) => [file, shaFile(path.join(ROOT, file))])),
   package: {
     path: DIST,
