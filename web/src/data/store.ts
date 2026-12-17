@@ -1242,7 +1242,7 @@ class KeelStore {
         if (!session) {
           this.mode.set("http");
           this.auth.set("required");
-          this.authNotice.set("会话已过期，请重新登录。");
+          this.authNotice.set(t("auth.notice.sessionExpired"));
           this.sessionsLoading.set(false);
           setDeploymentCapabilities(null);
           return;
@@ -1252,7 +1252,7 @@ class KeelStore {
           this.localMode.set(session.mode === "local-only" || session.mode === "off");
           this.localEntryAvailable.set(session.localEntryAvailable === true);
           this.auth.set("required");
-          this.authNotice.set("会话已过期，请重新登录。");
+          this.authNotice.set(t("auth.notice.sessionExpired"));
           this.sessionsLoading.set(false);
           setDeploymentCapabilities(null);
           this.identity.set(null);
@@ -1689,7 +1689,7 @@ class KeelStore {
       if (this.auth() === "unknown") return; // the boot probe owns that answer
       this.clearSessionState();
       this.auth.set("required");
-      this.authNotice.set("会话已过期，请重新登录。");
+      this.authNotice.set(t("auth.notice.sessionExpired"));
     });
   }
 
@@ -3716,7 +3716,7 @@ class KeelStore {
     if (this.auth() === "unknown") return;
     this.clearSessionState();
     this.auth.set("required");
-    this.authNotice.set("会话已过期，请重新登录。");
+    this.authNotice.set(t("auth.notice.sessionExpired"));
   }
 
   /** Test/host seam: answer the local self-update surface without a network.

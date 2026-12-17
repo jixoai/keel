@@ -699,7 +699,7 @@ function LlmConversation(props: {
               press (the clip box does the real work). */}
           <If
             when={
-              platform.idiom !== "terminal" && overflowing() && scroll().offset > 0 && !transcriptFocused()
+              platform.idiom !== "terminal" && overflowing() && scroll().offset > 0
             }
           >
             <ConversationTopCollar />

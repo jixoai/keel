@@ -154,13 +154,14 @@ export function render(context: PluginChunkContext): JSX.Element {
           backgroundColor: color.brand,
         }}
       />
-      <View style={{ minWidth: 0, flexDirection: "column", gap: 1 }}>
+      <View style={{ minWidth: 0, flex: 1, flexDirection: "column", gap: 1 }}>
         <Text
           style={{
             fontSize: typeScale.sm,
             fontWeight: weight.semibold,
             color: color.foreground,
             numberOfLines: 1,
+            textOverflow: "ellipsis",
           }}
         >
           {context.contribution.title ?? caption(context)}
@@ -171,6 +172,7 @@ export function render(context: PluginChunkContext): JSX.Element {
             fontSize: typeScale.xs,
             color: color.mutedForeground,
             numberOfLines: 1,
+            textOverflow: "ellipsis",
           }}
         >
           {detail(context)}

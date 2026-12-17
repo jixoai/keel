@@ -852,45 +852,61 @@ export function PagePermission(props: {
   accountName?: string;
   buttonSize?: ButtonSize;
 }) {
-  const account = () => props.accountName || store.identity()?.displayName || store.identity()?.username || "你的账号";
+  const account = () => props.accountName || store.identity()?.displayName || store.identity()?.username || t("permission.page.accountFallback");
   const request = () =>
     props.request ??
-    `我需要「${props.capability}」能力${props.capabilityKey ? `（${props.capabilityKey}）` : ""}，请把我的账号「${account()}」加入有该能力的权限组。`;
+    (props.capabilityKey
+      ? t("permission.page.requestWithKey", { capability: props.capability, key: props.capabilityKey, account: account() })
+      : t("permission.page.request", { capability: props.capability, account: account() }));
   const copy = () => {
     void copyText(request());
     props.onCopyRequest?.();
   };
-  const title = () => props.title ?? "你没有查看这个页面的权限";
+  const title = () => props.title ?? t("permission.page.title");
   return (
-    <Empty testID={props.testID ?? "page-permission"} accessibilityLabel={title()}>
+    <Empty
+      testID={props.testID ?? "page-permission"}
+      accessibilityLabel={title()}
+      style={{ width: "100%", maxWidth: "100%", alignSelf: "center" }}
+    >
       <EmptyMedia icon="lock" tone="danger" />
       <EmptyTitle label={title()} />
-      <EmptyDescription
-        label={
-          props.description ??
-          `需要「${props.capability}」能力。找这台部署的管理员，把你的账号「${account()}」加入有该能力的权限组。`
-        }
-      />
-      <EmptyContent>
+      <View style={{ width: "100%" }}>
+        <EmptyDescription
+          label={
+            props.description ??
+            t("permission.page.description", { capability: props.capability, account: account() })
+          }
+        />
+      </View>
+      <EmptyContent
+        style={{
+          width: "100%",
+          justifyContent: "center",
+          flexWrap: "wrap",
+        }}
+      >
         <Button
+          testID="page-permission-back"
           size={props.buttonSize}
-          label={props.backLabel ?? "返回工作区"}
-          accessibilityLabel={props.backLabel ?? "返回工作区"}
+          label={props.backLabel ?? t("permission.page.back")}
+          accessibilityLabel={props.backLabel ?? t("permission.page.back")}
           onPress={() => store.openChapter("workspace")}
           style={touchStyle()}
         />
         <Button
+          testID="page-permission-copy"
           variant="outline"
           size={props.buttonSize}
-          label={props.copyLabel ?? "复制申请说明"}
-          accessibilityLabel={props.copyLabel ?? "复制申请说明"}
+          label={props.copyLabel ?? t("permission.page.copy")}
+          accessibilityLabel={props.copyLabel ?? t("permission.page.copy")}
           onPress={copy}
           style={touchStyle()}
         />
       </EmptyContent>
       {props.capabilityKey ? (
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {props.technicalDetail ?? `技术详情：需要 ${props.capabilityKey}`}
+          {props.technicalDetail ?? t("permission.page.technical", { key: props.capabilityKey })}
         </Text>
       ) : null}
     </Empty>

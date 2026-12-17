@@ -2984,5 +2984,18 @@
   "settings.models.credential.saveFailed": "The service key was not saved: %{message}",
   "settings.models.credential.unknownReason": "unknown reason",
   "settings.capabilities.summaryUnknown": " · %{count} status unknown",
-  "common.serviceUnavailable": "The service is temporarily unavailable; retry."
+  "common.serviceUnavailable": "The service is temporarily unavailable; retry.",
+  "permission.page.title": "You do not have permission to view this page",
+  "permission.page.accountFallback": "your account",
+  "permission.page.description": "This page requires the \"%{capability}\" capability. Ask an administrator on this deployment to add your account \"%{account}\" to a role that has it.",
+  "permission.page.request": "I need the \"%{capability}\" capability. Please add my account \"%{account}\" to a role that has it.",
+  "permission.page.requestWithKey": "I need the \"%{capability}\" capability (%{key}). Please add my account \"%{account}\" to a role that has it.",
+  "permission.page.back": "Back to workspace",
+  "permission.page.copy": "Copy request",
+  "permission.page.technical": "Technical detail: requires %{key}",
+  "settings.save.noNewRevision": "The save did not take effect: the server returned no new revision; check the connection and retry.",
+  "settings.models.facts.unknownHint": "The server returned no capability facts; open Parameters to add them.",
+  "settings.models.probe.manualA11y": "Probe failed; enter models manually",
+  "settings.models.probe.manualNote": "The probe returned no usable model list; the list below is manual. Model IDs must match the provider catalog.",
+  "auth.notice.sessionExpired": "Your session has expired; sign in again."
 }

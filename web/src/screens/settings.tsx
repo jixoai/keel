@@ -568,7 +568,7 @@ const saveCandidate = async (document: Record<string, unknown>): Promise<boolean
     return true;
   }
   if (store.settingsIssues().length === 0 && store.settingsConflict() === null) {
-    saveFailure.set("保存没有生效：服务端没有返回新版本，请检查连接后重试。");
+    saveFailure.set(t("settings.save.noNewRevision"));
   }
   return false;
 };
@@ -1409,7 +1409,7 @@ function ModelFactsBlock(props: { facts: ModelFacts; testID?: string; hint?: boo
         </View>
       </If>
       <If when={props.hint === true && props.facts.unknown}>
-        <Text style={factStyle()}>服务端未返回能力信息，打开「参数」可补充。</Text>
+        <Text style={factStyle()}>{t("settings.models.facts.unknownHint")}</Text>
       </If>
     </View>
   );
@@ -3615,15 +3615,15 @@ const runProviderAddProbe = async () => {
     const probe = await store.probeProvider(id);
     if (!probe) {
       providerAddProbeFailed.set(true);
-      providerAddError.set(store.probeError()?.message ?? "探测没有返回结果。");
+      providerAddError.set(t("settings.models.probe.incomplete", { message: store.probeError()?.message ?? t("settings.models.probe.noAnswer") }));
       return;
     }
     if (!probe.ok) {
       providerAddProbeFailed.set(true);
       providerAddError.set(
         probe.error?.trim()
-          ? `探测未通过（${probeStatusLabel(probe.status)}）：${probe.error}`
-          : `探测未通过（${probeStatusLabel(probe.status)}）。`,
+          ? t("settings.models.probe.failedWith", { status: probeStatusLabel(probe.status), error: probe.error })
+          : t("settings.models.probe.failed", { status: probeStatusLabel(probe.status) }),
       );
       return;
     }
@@ -4739,9 +4739,9 @@ function ProviderAddModelsStep() {
     <View style={{ gap: space.lg }}>
       <ProviderAddSummary />
       <If when={providerAddProbeFailed()}>
-        <Notice tone="warning" accessibilityLabel="探测未通过，手动填写模型" testID="provider-add-manual-note">
+        <Notice tone="warning" accessibilityLabel={t("settings.models.probe.manualA11y")} testID="provider-add-manual-note">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-            探测没有返回可用的模型清单；下面是手动清单。模型 ID 必须与服务商的清单一致。
+            {t("settings.models.probe.manualNote")}
           </Text>
         </Notice>
       </If>

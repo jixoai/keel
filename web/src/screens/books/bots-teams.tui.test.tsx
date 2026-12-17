@@ -710,3 +710,36 @@ test("TUI: Teams English — index, table and detail are coherent English", asyn
   expect(detail).toContain("Start team");
   expect(detail).not.toContain("团队本身不拥有权限");
 }, 120_000);
+
+test("TUI: Bots/Teams permission faces are English and stay inside 390", async () => {
+  const enHarness = (params: Record<string, string>) =>
+    open("./bots.harness.tsx", {
+      width: 390,
+      height: 844,
+      locale: "en",
+      localeSettings: { languages: ["en"] },
+      host: { params },
+    });
+  const check = async (params: Record<string, string>, capability: string) => {
+    const denied = await enHarness(params);
+    await denied.waitFor("id:page-permission");
+    const text = denied.texts().join("\n");
+    expect(text).toContain("You do not have permission to view this page");
+    expect(text).toContain(capability);
+    expect(text).toContain("Copy request");
+    expect(text).toContain("Back to workspace");
+    expect(text).not.toContain("你没有");
+    expect(text).not.toContain("复制申请说明");
+    const page = denied.layout("id:page-permission");
+    const back = denied.layout("id:page-permission-back");
+    const copy = denied.layout("id:page-permission-copy");
+    for (const [label, box] of [["page", page], ["back", back], ["copy", copy]] as const) {
+      expect({ label, inside: !!box && box.x >= 0 && box.x + box.width <= 390 + 4 && box.y >= 0 }).toEqual({
+        label,
+        inside: true,
+      });
+    }
+  };
+  await check({ scenario: "bot-permission", chapter: "bots" }, "View Bots");
+  await check({ scenario: "team-permission", chapter: "teams" }, "View teams");
+}, 120_000);

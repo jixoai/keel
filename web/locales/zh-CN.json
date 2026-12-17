@@ -2984,5 +2984,18 @@
   "settings.models.credential.saveFailed": "服务密钥没有保存：%{message}",
   "settings.models.credential.unknownReason": "未知原因",
   "settings.capabilities.summaryUnknown": " · %{count} 项状态未知",
-  "common.serviceUnavailable": "服务暂时没有响应，请重试。"
+  "common.serviceUnavailable": "服务暂时没有响应，请重试。",
+  "permission.page.title": "你没有查看这个页面的权限",
+  "permission.page.accountFallback": "你的账号",
+  "permission.page.description": "需要「%{capability}」能力。找这台部署的管理员，把你的账号「%{account}」加入有该能力的权限组。",
+  "permission.page.request": "我需要「%{capability}」能力，请把我的账号「%{account}」加入有该能力的权限组。",
+  "permission.page.requestWithKey": "我需要「%{capability}」能力（%{key}），请把我的账号「%{account}」加入有该能力的权限组。",
+  "permission.page.back": "返回工作区",
+  "permission.page.copy": "复制申请说明",
+  "permission.page.technical": "技术详情：需要 %{key}",
+  "settings.save.noNewRevision": "保存没有生效：服务端没有返回新版本，请检查连接后重试。",
+  "settings.models.facts.unknownHint": "服务端未返回能力信息，打开「参数」可补充。",
+  "settings.models.probe.manualA11y": "探测未通过，手动填写模型",
+  "settings.models.probe.manualNote": "探测没有返回可用的模型清单；下面是手动清单。模型 ID 必须与服务商的清单一致。",
+  "auth.notice.sessionExpired": "会话已过期，请重新登录。"
 }

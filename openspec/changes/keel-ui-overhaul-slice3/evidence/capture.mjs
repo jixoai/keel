@@ -40,6 +40,10 @@ const LOCALES = [
 const STATE_VARIANTS = [
   { vp: VIEWPORTS[1], theme: "light", locale: "en" },
   { vp: VIEWPORTS[1], theme: "dark", locale: "en" },
+  { vp: VIEWPORTS[1], theme: "light", locale: "zh-CN" },
+  { vp: VIEWPORTS[1], theme: "dark", locale: "zh-CN" },
+  { vp: VIEWPORTS[0], theme: "light", locale: "en" },
+  { vp: VIEWPORTS[0], theme: "dark", locale: "en" },
   { vp: VIEWPORTS[0], theme: "light", locale: "zh-CN" },
   { vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN" },
 ];
@@ -331,12 +335,14 @@ class Chrome {
   }
 }
 
+const captureStartedAt = new Date().toISOString();
 const results = {
   change: "keel-ui-overhaul-slice3",
   slice: "Slice 3 · Board / Bots / Teams / settings content / plugins / login",
   issue: 228,
-  generatedAt: new Date().toISOString(),
+  captureStartedAt,
   outDir: path.relative(REPO, outDir),
+  baseCommit: execSync("git rev-parse origin/main", { cwd: REPO, encoding: "utf8" }).trim(),
   codeCommit: execSync("git rev-parse HEAD", { cwd: REPO, encoding: "utf8" }).trim(),
   codeCommitTime: execSync("git show -s --format=%cI HEAD", { cwd: REPO, encoding: "utf8" }).trim(),
   sourceDirtyAtCapture: execSync("git status --porcelain", { cwd: REPO, encoding: "utf8" })
@@ -407,7 +413,7 @@ async function captureSuccess(chrome, phase, base) {
         await shot(chrome, phase, `board-success-${suffix}`);
         const boardText = await text(chrome);
         observe(phase, `board-${suffix}`, { hasQueue: boardText.includes("任务队列") || boardText.includes("Task queue"), hasChinese: /[\u4e00-\u9fff]/.test(boardText) });
-        if (phase === "after" && locale.name === "en") check(`en board copy — ${suffix}`, !/任务队列|频道|新建任务/.test(boardText), boardText.slice(0, 160));
+        if (phase === "after" && locale.name === "en") check(`en board chrome — ${suffix}`, !/任务队列|频道与视图|新建任务|全部频道|等待依赖|全部打开/.test(boardText), boardText.slice(0, 160));
         if (vp.name === "390") {
           const rowHeight = await heightOf(chrome, "[data-testid=board-row-798]");
           const filterHeight = await heightOf(chrome, "[data-testid=board-filter-open]");
@@ -419,7 +425,7 @@ async function captureSuccess(chrome, phase, base) {
         await chrome.wait("document.querySelector('[data-testid^=bot-row-], [data-testid^=bot-card-]')", 20000);
         await shot(chrome, phase, `bots-success-${suffix}`);
         const botsText = await text(chrome);
-        if (phase === "after" && locale.name === "en") check(`en bots copy — ${suffix}`, !/最近活动|员工|模型类型/.test(botsText), botsText.slice(0, 160));
+        if (phase === "after" && locale.name === "en") check(`en bots chrome — ${suffix}`, !/最近活动|新建 Bot|全部模型类型|全部状态|模型类型/.test(botsText), botsText.slice(0, 160));
         if (phase === "after") check(`bots no empty activity explanation — ${suffix}`, !botsText.includes("最近活动还没有从服务端返回") && !botsText.includes("Last activity has not arrived"), botsText.slice(0, 120));
 
         await openChapter(chrome, base, "teams");
@@ -427,7 +433,7 @@ async function captureSuccess(chrome, phase, base) {
         await chrome.wait("document.querySelector('[data-testid^=team-row-], [data-testid^=team-card-]')", 20000);
         await shot(chrome, phase, `teams-success-${suffix}`);
         const teamsText = await text(chrome);
-        if (phase === "after" && locale.name === "en") check(`en teams copy — ${suffix}`, !teamsText.includes("新建团队") && !teamsText.includes("全部状态"), teamsText.slice(0, 160));
+        if (phase === "after" && locale.name === "en") check(`en teams chrome — ${suffix}`, !/新建团队|全部状态|队长|使命/.test(teamsText), teamsText.slice(0, 160));
         if (vp.name === "390") {
           const card = await chrome.evaluate("(() => { const el = document.querySelector('[data-testid^=team-card-]'); return el ? Math.round(el.getBoundingClientRect().height) : null; })()");
           check(`390 team card touch — ${suffix}`, card >= 44, card);
@@ -437,7 +443,7 @@ async function captureSuccess(chrome, phase, base) {
         await chrome.wait("document.querySelector('[data-testid=settings-default-model], [data-testid=settings-models-permission]')", 20000);
         await shot(chrome, phase, `settings-models-success-${suffix}`);
         const modelsText = await text(chrome);
-        if (phase === "after" && locale.name === "en") check(`en models copy — ${suffix}`, modelsText.includes("Model access") && !/当前默认模型|添加 Provider|一个服务商|上下文|输出上限|输入价|输出价/.test(modelsText), modelsText.slice(0, 160));
+        if (phase === "after" && locale.name === "en") check(`en models chrome — ${suffix}`, modelsText.includes("Model access") && !/当前默认模型|添加 Provider|一个服务商|部署默认|上下文|输出上限|输入价|输出价/.test(modelsText), modelsText.slice(0, 160));
 
         await openSettings(chrome, base, "secrets");
         await chrome.wait("document.querySelector('[data-testid=settings-secrets]')", 20000);
@@ -452,7 +458,7 @@ async function captureSuccess(chrome, phase, base) {
         await chrome.wait("document.querySelector('[data-testid=plugins-inventory]')", 20000);
         await shot(chrome, phase, `plugins-success-${suffix}`);
         const pluginsText = await text(chrome);
-        if (phase === "after" && locale.name === "en") check(`en plugins copy — ${suffix}`, pluginsText.includes("Plugins") && !/已装插件|插件清单/.test(pluginsText), pluginsText.slice(0, 160));
+        if (phase === "after" && locale.name === "en") check(`en plugins chrome — ${suffix}`, pluginsText.includes("Plugins") && !/已装插件|插件清单|触发器|安装与更新/.test(pluginsText), pluginsText.slice(0, 160));
 
         await chrome.navigate(`${base}/?fixture=1`);
         await chrome.wait("document.querySelector('[data-testid=session-row-demo-approval]')", 20000);
@@ -505,6 +511,31 @@ async function captureStates(chrome, phase, base, name, cases) {
       }
       const localeName = variant.locale.startsWith("zh") ? "zh" : "en";
       await shot(chrome, phase, `state-${name}-${entry.state}-${variant.vp.name}-${variant.theme}-${localeName}`);
+      if (entry.state === "permission") {
+        const body = await text(chrome);
+        if (variant.locale.startsWith("en")) {
+          check(
+            `en permission chrome — ${phase} ${name} ${variant.vp.name}-${variant.theme}`,
+            body.includes("You do not have permission to view this page") && body.includes("Copy request") && !body.includes("你没有"),
+            body.slice(0, 160),
+          );
+        }
+        const geometry = await chrome.evaluate(`(() => {
+          const vw = document.documentElement.clientWidth;
+          const els = ["page-permission", "page-permission-back", "page-permission-copy"].map((id) => {
+            const el = document.querySelector('[data-testid=' + id + ']');
+            if (!el) return { id, missing: true };
+            const r = el.getBoundingClientRect();
+            return { id, x: Math.round(r.x), right: Math.round(r.right), width: Math.round(r.width) };
+          });
+          return { vw, els };
+        })()`);
+        check(
+          `permission stays inside the viewport — ${phase} ${name} ${variant.vp.name}-${variant.theme}-${localeName}`,
+          geometry.els.every((el) => !el.missing && el.x >= 0 && el.right <= geometry.vw + 4 && el.width <= geometry.vw + 4),
+          geometry,
+        );
+      }
       if (entry.assertText) {
         const body = await text(chrome);
         check(`${phase} ${name} ${entry.state} copy — ${variant.vp.name}-${variant.theme}-${localeName}`, body.includes(entry.assertText), body.slice(0, 160));
@@ -718,6 +749,17 @@ async function runPhase(phase, builds, chrome, portBase) {
         await chrome.wait("document.querySelector('[data-testid=approval-answered-note]')", 20000);
         await shot(chrome, phase, `approval-answered-${variant.name}`);
       }
+      for (const variant of [
+        { vp: VIEWPORTS[1], theme: "light", locale: "en", name: "390-light-en" },
+        { vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", name: "1280-dark-zh" },
+      ]) {
+        await chrome.viewport(variant.vp.width, variant.vp.height);
+        await chrome.media(variant.theme);
+        await chrome.locale(variant.locale);
+        await chrome.navigate(`http://127.0.0.1:${portBase + 107}/?scenario=answered-no-facts`, variant.theme);
+        await chrome.wait("document.querySelector('[data-testid=approval-answered-note]')", 20000);
+        await shot(chrome, phase, `approval-answered-no-facts-${variant.name}`);
+      }
     }
   }
   results.consoleErrors[phase] = [...new Set(chrome.errors)];
@@ -761,12 +803,28 @@ async function runPhase(phase, builds, chrome, portBase) {
     for (const server of servers) { try { server.close(); } catch { /* closed */ } }
   }
   verifyThemeShots();
+  results.generatedAt = new Date().toISOString();
+  const shaCounts = new Map();
+  for (const shot of results.shots) shaCounts.set(shot.sha256, (shaCounts.get(shot.sha256) ?? 0) + 1);
+  results.uniqueSha256 = shaCounts.size;
+  results.identicalBeforeAfter = results.shots
+    .filter((shot) => shot.phase === "before")
+    .filter((before) => {
+      const after = results.shots.find((candidate) => candidate.phase === "after" && candidate.name === before.name);
+      return after && after.sha256 === before.sha256;
+    })
+    .map((shot) => shot.name);
+  check(
+    "generatedAt is after the code commit",
+    new Date(results.generatedAt).getTime() >= new Date(results.codeCommitTime).getTime(),
+    { generatedAt: results.generatedAt, codeCommitTime: results.codeCommitTime },
+  );
   buildFileAudit(new Set(results.shots.map((s) => s.path)));
   const failed = results.checks.filter((c) => !c.ok);
-  const report = { ...results, pass: failed.length === 0 && results.uncovered.length === 0 && results.overflow.length === 0 && (results.consoleErrors.before?.length ?? 0) === 0 && (results.consoleErrors.after?.length ?? 0) === 0 && results.sourceDirtyAtCapture.length === 0 && new Date(results.generatedAt).getTime() >= new Date(results.codeCommitTime).getTime() };
+  const report = { ...results, pass: failed.length === 0 && results.uncovered.length === 0 && results.overflow.length === 0 && (results.consoleErrors.before?.length ?? 0) === 0 && (results.consoleErrors.after?.length ?? 0) === 0 && results.sourceDirtyAtCapture.length === 0 };
   writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2) + "\n");
   writeFileSync(path.join(outDir, "report.html"), renderHtml(report));
-  const readme = `# Keel Studio · Slice 3 evidence\n\n- change: ${report.change} · issue #${report.issue} · ${report.slice}\n- base: ${baseRef}\n- code commit: ${report.codeCommit} (${report.codeCommitTime}) · capture started clean: ${report.sourceDirtyAtCapture.length === 0} · generated: ${report.generatedAt}\n- checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots: ${report.shots.length} · UNCOVERED: ${report.uncovered.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length} · overflow: ${report.overflow.length}\n- report: [report.html](./report.html) · JSON: [report.json](./report.json)\n\nSuccess routes are before/after pairs; the five states are harness captures for **both phases** (the before harnesses are the same committed fixtures built against the before product) at 390/1280 × light/dark. The light captures boot the real appearance (\`nsh:com.fde2e.keel:keel:appearance\`); the report asserts each light face's luma and each light/dark pair's gap. The static server injects \`#nsh-params\` from the page query for harness scenarios; the product app still reads \`?fixture=1\` from \`location.search\`.\n`;
+  const readme = `# Keel Studio · Slice 3 evidence\n\n- change: ${report.change} · issue #${report.issue} · ${report.slice}\n- base: ${baseRef} · base commit: ${report.baseCommit}\n- code commit: ${report.codeCommit} (${report.codeCommitTime})\n- capture started: ${report.captureStartedAt} · generated (files written): ${report.generatedAt} · capture started clean: ${report.sourceDirtyAtCapture.length === 0}\n- checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots: ${report.shots.length} total / ${report.uniqueSha256} unique by sha256 · UNCOVERED: ${report.uncovered.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length} · overflow: ${report.overflow.length}\n- report: [report.html](./report.html) · JSON: [report.json](./report.json)\n\nSuccess routes are before/after pairs while the five states are harness captures for **both phases** (the before harnesses are the same committed fixtures built against the before product) at 390/1280 × light/dark × en/zh. **${report.identicalBeforeAfter.length} before/after state pairs are byte-identical by design**: loading/empty/permission/storage-disabled faces were intentionally unchanged, so those files prove state preservation, not a visual delta; the report lists them in \`identicalBeforeAfter\`. The light captures boot the real appearance (\`nsh:com.fde2e.keel:keel:appearance\`); every light face's luma and every same-screen light/dark pair is asserted. The static server injects \`#nsh-params\` from the page query for harness scenarios; the product app still reads \`?fixture=1\` from \`location.search\`. English copy checks target product chrome labels; fixture data (plugin titles/descriptions, demo account names) may legitimately contain Chinese and is excluded.\n`;
   writeFileSync(path.join(outDir, "README.md"), readme);
   log(`checks ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots ${report.shots.length} · uncovered ${report.uncovered.length} · overflow ${report.overflow.length}`);
   if (!report.pass || failed.length || results.uncovered.length || results.overflow.length || (results.consoleErrors.before?.length ?? 0) || (results.consoleErrors.after?.length ?? 0)) {

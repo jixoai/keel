@@ -51,7 +51,7 @@ import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import { botAccess, type PreflightRow, type StartedRun } from "../../data/bots";
 import { canShareResource, openTeamBotShare, sharedBadgeOf } from "../../data/shares";
-import { capabilityOf } from "../../data/permission-catalog";
+import { capabilityLabel } from "../../data/permission-catalog";
 import type { BotView, RosterEntry, TeamBotView } from "../../data/identity";
 import { identityAccess } from "../../data/identity-access";
 import {
@@ -267,7 +267,7 @@ export function TeamsIndex() {
             testID="teams-index-error"
           />}>
             <PagePermission
-              capability={capabilityOf(error()?.requiredKey ?? "team_bot.read").displayName}
+              capability={capabilityLabel(error()?.requiredKey ?? "team_bot.read")}
               capabilityKey={error()?.requiredKey ?? "team_bot.read"}
             />
           </If>
@@ -595,7 +595,7 @@ export function TeamPage(props: { teamId: string }) {
                 testID="team-error"
               />}>
                 <PagePermission
-                  capability={capabilityOf(error()?.requiredKey ?? "team_bot.read").displayName}
+                  capability={capabilityLabel(error()?.requiredKey ?? "team_bot.read")}
                   capabilityKey={error()?.requiredKey ?? "team_bot.read"}
                 />
               </If>
