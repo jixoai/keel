@@ -2,9 +2,89 @@
   "change": "keel-ui-overhaul-v2",
   "slice": "Slice 1 · Studio shell & workspace",
   "issue": 228,
-  "generatedAt": "2026-12-17T05:11:55.814Z",
+  "generatedAt": "2026-12-17T06:14:22.008Z",
   "outDir": "openspec/changes/keel-ui-overhaul-v2/evidence/20261217-studio-shell",
   "checks": [
+    {
+      "name": "after: permission state is one face with no fake actions (1280/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "workNavCount": 2,
+          "newButtons": 2,
+          "searchFields": 2,
+          "modeTabs": 2,
+          "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\nBots\nProjects\nSessions\n暂无访问权限\n需要 session.read 权限才能查看工作区。"
+        },
+        "after": {
+          "workNavCount": 1,
+          "newButtons": 0,
+          "searchFields": 0,
+          "modeTabs": 0,
+          "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNo access yet\nThe session.read permission is required to view the workspace."
+        }
+      }
+    },
+    {
+      "name": "after: permission state is one face with no fake actions (1280/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "workNavCount": 2,
+          "newButtons": 2,
+          "searchFields": 2,
+          "modeTabs": 2,
+          "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\nBots\nProjects\nSessions\n暂无访问权限\n需要 session.read 权限才能查看工作区。"
+        },
+        "after": {
+          "workNavCount": 1,
+          "newButtons": 0,
+          "searchFields": 0,
+          "modeTabs": 0,
+          "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNo access yet\nThe session.read permission is required to view the workspace."
+        }
+      }
+    },
+    {
+      "name": "after: permission state is one face with no fake actions (390/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "workNavCount": 1,
+          "newButtons": 1,
+          "searchFields": 1,
+          "modeTabs": 1,
+          "text": "Work\n4\n工作\n新建\nBots\nProjects\nSessions\n暂无访问权限\n需要 session.read 权限才能查看工作区。\nWork\nBoard\nBots\nTeams\nMore"
+        },
+        "after": {
+          "workNavCount": 1,
+          "newButtons": 0,
+          "searchFields": 0,
+          "modeTabs": 0,
+          "text": "Work\n4\nWork\nNo access yet\nThe session.read permission is required to view the\nworkspace.\nWork\nBoard\nBots\nTeams\nMore"
+        }
+      }
+    },
+    {
+      "name": "after: permission state is one face with no fake actions (390/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "workNavCount": 1,
+          "newButtons": 1,
+          "searchFields": 1,
+          "modeTabs": 1,
+          "text": "Work\n4\n工作\n新建\nBots\nProjects\nSessions\n暂无访问权限\n需要 session.read 权限才能查看工作区。\nWork\nBoard\nBots\nTeams\nMore"
+        },
+        "after": {
+          "workNavCount": 1,
+          "newButtons": 0,
+          "searchFields": 0,
+          "modeTabs": 0,
+          "text": "Work\n4\nWork\nNo access yet\nThe session.read permission is required to view the\nworkspace.\nWork\nBoard\nBots\nTeams\nMore"
+        }
+      }
+    },
     {
       "name": "after: zero console/page errors",
       "ok": true,
@@ -162,7 +242,19 @@
           "sectionsRail": false,
           "groupsRail": false,
           "homeSectionEntries": 14,
-          "hasModelsEntry": true
+          "hasModelsEntry": true,
+          "homeRect": {
+            "x": 21,
+            "y": 101,
+            "w": 348,
+            "h": 1156,
+            "right": 369,
+            "bottom": 1257
+          },
+          "groupRects": [],
+          "groupColumns": 0,
+          "maxGroupBottom": 0,
+          "viewportHeight": 844
         }
       }
     },
@@ -188,15 +280,462 @@
       "actual": "工作台"
     },
     {
-      "name": "after: empty/error work states keep English copy",
+      "name": "after: empty work state keeps English copy",
       "ok": true,
       "actual": {
-        "emptyHasChinese": false,
-        "errorHasChinese": false
+        "emptyHasChinese": false
       }
     },
     {
-      "name": "after: English workspace copy is coherent (chrome + list + welcome + composer copy)",
+      "name": "after: 390 work list tabs/rows share the 20px gutter (dark)",
+      "ok": true,
+      "actual": {
+        "row": {
+          "x": 20,
+          "y": 521,
+          "w": 350,
+          "h": 96,
+          "right": 370,
+          "bottom": 617
+        },
+        "tabs": {
+          "x": 20,
+          "y": 112,
+          "w": 350,
+          "h": 50,
+          "right": 370,
+          "bottom": 162
+        }
+      }
+    },
+    {
+      "name": "after: 390 project chip meets the 44px touch floor (dark)",
+      "ok": true,
+      "actual": {
+        "chip": {
+          "x": 67,
+          "y": 285,
+          "w": 88,
+          "h": 44,
+          "right": 155,
+          "bottom": 329
+        }
+      }
+    },
+    {
+      "name": "after: 390 welcome suggestions use the same 20px gutter (dark)",
+      "ok": true,
+      "actual": {
+        "suggestion": {
+          "x": 21,
+          "y": 419,
+          "w": 348,
+          "h": 56,
+          "right": 369,
+          "bottom": 475
+        }
+      }
+    },
+    {
+      "name": "after: 390 welcome and conversation composer share the 20px gutter (dark)",
+      "ok": true,
+      "actual": {
+        "welcomeComposer": {
+          "x": 20,
+          "y": 667,
+          "w": 350,
+          "h": 112,
+          "right": 370,
+          "bottom": 779
+        },
+        "conversationComposer": {
+          "x": 20,
+          "y": 597,
+          "w": 350,
+          "h": 166
+        }
+      }
+    },
+    {
+      "name": "after: 390 work list tabs/rows share the 20px gutter (light)",
+      "ok": true,
+      "actual": {
+        "row": {
+          "x": 20,
+          "y": 521,
+          "w": 350,
+          "h": 96,
+          "right": 370,
+          "bottom": 617
+        },
+        "tabs": {
+          "x": 20,
+          "y": 112,
+          "w": 350,
+          "h": 50,
+          "right": 370,
+          "bottom": 162
+        }
+      }
+    },
+    {
+      "name": "after: 390 project chip meets the 44px touch floor (light)",
+      "ok": true,
+      "actual": {
+        "chip": {
+          "x": 67,
+          "y": 285,
+          "w": 88,
+          "h": 44,
+          "right": 155,
+          "bottom": 329
+        }
+      }
+    },
+    {
+      "name": "after: 390 welcome suggestions use the same 20px gutter (light)",
+      "ok": true,
+      "actual": {
+        "suggestion": {
+          "x": 21,
+          "y": 419,
+          "w": 348,
+          "h": 56,
+          "right": 369,
+          "bottom": 475
+        }
+      }
+    },
+    {
+      "name": "after: 390 welcome and conversation composer share the 20px gutter (light)",
+      "ok": true,
+      "actual": {
+        "welcomeComposer": {
+          "x": 20,
+          "y": 667,
+          "w": 350,
+          "h": 112,
+          "right": 370,
+          "bottom": 779
+        },
+        "conversationComposer": {
+          "x": 20,
+          "y": 597,
+          "w": 350,
+          "h": 166
+        }
+      }
+    },
+    {
+      "name": "after: status-pane open + busy keeps Send visible inside the composer (dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "paneToggle": {
+            "x": 983,
+            "y": 64,
+            "w": 28,
+            "h": 28,
+            "right": 1011,
+            "bottom": 92
+          },
+          "composer": {
+            "x": 521,
+            "y": 786,
+            "w": 288,
+            "h": 98,
+            "right": 809,
+            "bottom": 884
+          },
+          "send": {
+            "x": 795,
+            "y": 842,
+            "w": 28,
+            "h": 28,
+            "right": 823,
+            "bottom": 870
+          },
+          "stop": {
+            "x": 727,
+            "y": 844,
+            "w": 64,
+            "h": 24,
+            "right": 791,
+            "bottom": 868
+          },
+          "mode": {
+            "x": 565,
+            "y": 840,
+            "w": 154,
+            "h": 32,
+            "right": 719,
+            "bottom": 872
+          }
+        },
+        "after": {
+          "paneToggle": {
+            "x": 781,
+            "y": 64,
+            "w": 28,
+            "h": 28,
+            "right": 809,
+            "bottom": 92
+          },
+          "composer": {
+            "x": 521,
+            "y": 752,
+            "w": 288,
+            "h": 132,
+            "right": 809,
+            "bottom": 884
+          },
+          "send": {
+            "x": 768,
+            "y": 843,
+            "w": 28,
+            "h": 28,
+            "right": 796,
+            "bottom": 871
+          },
+          "stop": {
+            "x": 697,
+            "y": 845,
+            "w": 67,
+            "h": 24,
+            "right": 764,
+            "bottom": 869
+          },
+          "mode": {
+            "x": 591,
+            "y": 807,
+            "w": 181,
+            "h": 32,
+            "right": 772,
+            "bottom": 839
+          }
+        }
+      }
+    },
+    {
+      "name": "after: status-pane toggle stays reachable while the pane is open (dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "x": 983,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 1011,
+          "bottom": 92
+        },
+        "after": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        }
+      }
+    },
+    {
+      "name": "after: status-pane open + busy keeps Send visible inside the composer (light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "paneToggle": {
+            "x": 983,
+            "y": 64,
+            "w": 28,
+            "h": 28,
+            "right": 1011,
+            "bottom": 92
+          },
+          "composer": {
+            "x": 521,
+            "y": 786,
+            "w": 288,
+            "h": 98,
+            "right": 809,
+            "bottom": 884
+          },
+          "send": {
+            "x": 795,
+            "y": 842,
+            "w": 28,
+            "h": 28,
+            "right": 823,
+            "bottom": 870
+          },
+          "stop": {
+            "x": 727,
+            "y": 844,
+            "w": 64,
+            "h": 24,
+            "right": 791,
+            "bottom": 868
+          },
+          "mode": {
+            "x": 565,
+            "y": 840,
+            "w": 154,
+            "h": 32,
+            "right": 719,
+            "bottom": 872
+          }
+        },
+        "after": {
+          "paneToggle": {
+            "x": 781,
+            "y": 64,
+            "w": 28,
+            "h": 28,
+            "right": 809,
+            "bottom": 92
+          },
+          "composer": {
+            "x": 521,
+            "y": 752,
+            "w": 288,
+            "h": 132,
+            "right": 809,
+            "bottom": 884
+          },
+          "send": {
+            "x": 768,
+            "y": 843,
+            "w": 28,
+            "h": 28,
+            "right": 796,
+            "bottom": 871
+          },
+          "stop": {
+            "x": 697,
+            "y": 845,
+            "w": 67,
+            "h": 24,
+            "right": 764,
+            "bottom": 869
+          },
+          "mode": {
+            "x": 591,
+            "y": 807,
+            "w": 181,
+            "h": 32,
+            "right": 772,
+            "bottom": 839
+          }
+        }
+      }
+    },
+    {
+      "name": "after: status-pane toggle stays reachable while the pane is open (light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "x": 983,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 1011,
+          "bottom": 92
+        },
+        "after": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        }
+      }
+    },
+    {
+      "name": "after: error face copy is localized with no fixture wording (1280/dark)",
+      "ok": true,
+      "actual": {
+        "before": "项目加载失败 服务暂不可用：工作导航 fixture 暂时不 可用，请重试。 重试",
+        "after": "Could not load projects Service unavailable: The service is temporarily unavailable. Please try again. Retry"
+      }
+    },
+    {
+      "name": "after: error face copy is localized with no fixture wording (1280/light)",
+      "ok": true,
+      "actual": {
+        "before": "项目加载失败 服务暂不可用：工作导航 fixture 暂时不 可用，请重试。 重试",
+        "after": "Could not load projects Service unavailable: The service is temporarily unavailable. Please try again. Retry"
+      }
+    },
+    {
+      "name": "after: error face copy is localized with no fixture wording (390/dark)",
+      "ok": true,
+      "actual": {
+        "before": "项目加载失败 服务暂不可用：工作导航 fixture 暂时不可用，请重试。 重试",
+        "after": "Could not load projects Service unavailable: The service is temporarily unavailable. Please try again. Retry"
+      }
+    },
+    {
+      "name": "after: error face copy is localized with no fixture wording (390/light)",
+      "ok": true,
+      "actual": {
+        "before": "项目加载失败 服务暂不可用：工作导航 fixture 暂时不可用，请重试。 重试",
+        "after": "Could not load projects Service unavailable: The service is temporarily unavailable. Please try again. Retry"
+      }
+    },
+    {
+      "name": "after: 1280 settings home fits all groups and 14 entries in the first screen (dark)",
+      "ok": true,
+      "actual": {
+        "beforeMaxBottom": 573,
+        "maxGroupBottom": 648,
+        "groups": 6,
+        "entries": 14,
+        "columns": 2,
+        "viewportHeight": 900
+      }
+    },
+    {
+      "name": "after: 1280 settings home fits all groups and 14 entries in the first screen (light)",
+      "ok": true,
+      "actual": {
+        "beforeMaxBottom": 573,
+        "maxGroupBottom": 648,
+        "groups": 6,
+        "entries": 14,
+        "columns": 2,
+        "viewportHeight": 900
+      }
+    },
+    {
+      "name": "after: 390 settings content uses the shared 20px gutter (dark)",
+      "ok": true,
+      "actual": {
+        "homeRect": {
+          "x": 21,
+          "y": 101,
+          "w": 348,
+          "h": 1156,
+          "right": 369,
+          "bottom": 1257
+        }
+      }
+    },
+    {
+      "name": "after: 390 settings content uses the shared 20px gutter (light)",
+      "ok": true,
+      "actual": {
+        "homeRect": {
+          "x": 21,
+          "y": 101,
+          "w": 348,
+          "h": 1156,
+          "right": 369,
+          "bottom": 1257
+        }
+      }
+    },
+    {
+      "name": "after: English welcome/work-list copy is coherent (chrome + list + welcome + composer copy)",
       "ok": true,
       "actual": {
         "before": {
@@ -325,11 +864,120 @@
         },
         "composerBgAfterHover": "rgb(43, 54, 46)"
       },
+      "statusBusy1280-dark": {
+        "paneToggle": {
+          "x": 983,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 1011,
+          "bottom": 92
+        },
+        "composer": {
+          "x": 521,
+          "y": 786,
+          "w": 288,
+          "h": 98,
+          "right": 809,
+          "bottom": 884
+        },
+        "send": {
+          "x": 795,
+          "y": 842,
+          "w": 28,
+          "h": 28,
+          "right": 823,
+          "bottom": 870
+        },
+        "stop": {
+          "x": 727,
+          "y": 844,
+          "w": 64,
+          "h": 24,
+          "right": 791,
+          "bottom": 868
+        },
+        "mode": {
+          "x": 565,
+          "y": 840,
+          "w": 154,
+          "h": 32,
+          "right": 719,
+          "bottom": 872
+        }
+      },
       "settings1280-dark": {
         "sectionsRail": true,
         "groupsRail": true,
         "homeSectionEntries": 0,
-        "hasModelsEntry": false
+        "hasModelsEntry": false,
+        "homeRect": {
+          "x": 539,
+          "y": 101,
+          "w": 708,
+          "h": 472,
+          "right": 1247,
+          "bottom": 573
+        },
+        "groupRects": [
+          {
+            "id": "settings-home-group-account",
+            "x": 539,
+            "y": 101,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 173
+          },
+          {
+            "id": "settings-home-group-models",
+            "x": 539,
+            "y": 181,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 253
+          },
+          {
+            "id": "settings-home-group-skills",
+            "x": 539,
+            "y": 261,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 333
+          },
+          {
+            "id": "settings-home-group-team",
+            "x": 539,
+            "y": 341,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 413
+          },
+          {
+            "id": "settings-home-group-appearance",
+            "x": 539,
+            "y": 421,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 493
+          },
+          {
+            "id": "settings-home-group-deployment",
+            "x": 539,
+            "y": 501,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 573
+          }
+        ],
+        "groupColumns": 1,
+        "maxGroupBottom": 573,
+        "viewportHeight": 900
       },
       "conversation1280-light": {
         "breadcrumb": "Work\n发布审批",
@@ -344,15 +992,166 @@
         },
         "composerBgAfterHover": "rgb(232, 238, 230)"
       },
+      "statusBusy1280-light": {
+        "paneToggle": {
+          "x": 983,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 1011,
+          "bottom": 92
+        },
+        "composer": {
+          "x": 521,
+          "y": 786,
+          "w": 288,
+          "h": 98,
+          "right": 809,
+          "bottom": 884
+        },
+        "send": {
+          "x": 795,
+          "y": 842,
+          "w": 28,
+          "h": 28,
+          "right": 823,
+          "bottom": 870
+        },
+        "stop": {
+          "x": 727,
+          "y": 844,
+          "w": 64,
+          "h": 24,
+          "right": 791,
+          "bottom": 868
+        },
+        "mode": {
+          "x": 565,
+          "y": 840,
+          "w": 154,
+          "h": 32,
+          "right": 719,
+          "bottom": 872
+        }
+      },
       "settings1280-light": {
         "sectionsRail": true,
         "groupsRail": true,
         "homeSectionEntries": 0,
-        "hasModelsEntry": false
+        "hasModelsEntry": false,
+        "homeRect": {
+          "x": 539,
+          "y": 101,
+          "w": 708,
+          "h": 472,
+          "right": 1247,
+          "bottom": 573
+        },
+        "groupRects": [
+          {
+            "id": "settings-home-group-account",
+            "x": 539,
+            "y": 101,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 173
+          },
+          {
+            "id": "settings-home-group-models",
+            "x": 539,
+            "y": 181,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 253
+          },
+          {
+            "id": "settings-home-group-skills",
+            "x": 539,
+            "y": 261,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 333
+          },
+          {
+            "id": "settings-home-group-team",
+            "x": 539,
+            "y": 341,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 413
+          },
+          {
+            "id": "settings-home-group-appearance",
+            "x": 539,
+            "y": 421,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 493
+          },
+          {
+            "id": "settings-home-group-deployment",
+            "x": 539,
+            "y": 501,
+            "w": 708,
+            "h": 72,
+            "right": 1247,
+            "bottom": 573
+          }
+        ],
+        "groupColumns": 1,
+        "maxGroupBottom": 573,
+        "viewportHeight": 900
       },
-      "workspace390list": {
+      "workspace390list-dark": {
         "headerPresent": false,
-        "rowMenuOpacity": "1"
+        "rowMenuOpacity": "1",
+        "tabs": {
+          "x": 8,
+          "y": 112,
+          "w": 374,
+          "h": 50,
+          "right": 382,
+          "bottom": 162
+        },
+        "row": {
+          "x": 8,
+          "y": 501,
+          "w": 374,
+          "h": 84,
+          "right": 382,
+          "bottom": 585
+        },
+        "chip": {
+          "x": 55,
+          "y": 277,
+          "w": 80,
+          "h": 32,
+          "right": 135,
+          "bottom": 309
+        }
+      },
+      "workspace390welcome-dark": {
+        "composer": {
+          "x": 0,
+          "y": 669,
+          "w": 390,
+          "h": 110,
+          "right": 390,
+          "bottom": 779
+        },
+        "suggestion": {
+          "x": 16,
+          "y": 365,
+          "w": 358,
+          "h": 56,
+          "right": 374,
+          "bottom": 421
+        }
       },
       "conversation390-dark": {
         "breadcrumb": "Work\n发布审批",
@@ -370,7 +1169,65 @@
         "sectionsRail": false,
         "groupsRail": false,
         "homeSectionEntries": 14,
-        "hasModelsEntry": true
+        "hasModelsEntry": true,
+        "homeRect": {
+          "x": 25,
+          "y": 101,
+          "w": 340,
+          "h": 988,
+          "right": 365,
+          "bottom": 1089
+        },
+        "groupRects": [],
+        "groupColumns": 0,
+        "maxGroupBottom": 0,
+        "viewportHeight": 844
+      },
+      "workspace390list-light": {
+        "headerPresent": false,
+        "rowMenuOpacity": "1",
+        "tabs": {
+          "x": 8,
+          "y": 112,
+          "w": 374,
+          "h": 50,
+          "right": 382,
+          "bottom": 162
+        },
+        "row": {
+          "x": 8,
+          "y": 501,
+          "w": 374,
+          "h": 84,
+          "right": 382,
+          "bottom": 585
+        },
+        "chip": {
+          "x": 55,
+          "y": 277,
+          "w": 80,
+          "h": 32,
+          "right": 135,
+          "bottom": 309
+        }
+      },
+      "workspace390welcome-light": {
+        "composer": {
+          "x": 0,
+          "y": 669,
+          "w": 390,
+          "h": 110,
+          "right": 390,
+          "bottom": 779
+        },
+        "suggestion": {
+          "x": 16,
+          "y": 365,
+          "w": 358,
+          "h": 56,
+          "right": 374,
+          "bottom": 421
+        }
       },
       "conversation390-light": {
         "breadcrumb": "Work\n发布审批",
@@ -388,32 +1245,72 @@
         "sectionsRail": false,
         "groupsRail": false,
         "homeSectionEntries": 14,
-        "hasModelsEntry": true
+        "hasModelsEntry": true,
+        "homeRect": {
+          "x": 25,
+          "y": 101,
+          "w": 340,
+          "h": 988,
+          "right": 365,
+          "bottom": 1089
+        },
+        "groupRects": [],
+        "groupColumns": 0,
+        "maxGroupBottom": 0,
+        "viewportHeight": 844
       },
       "stateLoading-1280-dark": {
         "skeleton": true,
         "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\n新建项目\nBots\nProjects\nSessions\nKeel\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
       },
       "stateEmptyText-1280-dark": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n消息结果\n没有匹配的会话\n换个关键词再试试。\n清除搜索\nKeel\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…",
-      "stateErrorText-1280-dark": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试\nKeel\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…",
+      "stateErrorText-1280-dark": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试",
+      "statePermission-1280-dark": {
+        "workNavCount": 2,
+        "newButtons": 2,
+        "searchFields": 2,
+        "modeTabs": 2,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\nBots\nProjects\nSessions\n暂无访问权限\n需要 session.read 权限才能查看工作区。"
+      },
       "stateLoading-1280-light": {
         "skeleton": true,
         "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\n新建项目\nBots\nProjects\nSessions\nKeel\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
       },
       "stateEmptyText-1280-light": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n消息结果\n没有匹配的会话\n换个关键词再试试。\n清除搜索\nKeel\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…",
-      "stateErrorText-1280-light": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试\nKeel\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…",
+      "stateErrorText-1280-light": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\n重试",
+      "statePermission-1280-light": {
+        "workNavCount": 2,
+        "newButtons": 2,
+        "searchFields": 2,
+        "modeTabs": 2,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n工作\n新建\nBots\nProjects\nSessions\n暂无访问权限\n需要 session.read 权限才能查看工作区。"
+      },
       "stateLoading-390-dark": {
         "skeleton": true,
         "text": "Work\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\nWork\nBoard\nBots\nTeams\nMore"
       },
       "stateEmptyText-390-dark": "Work\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n消息结果\n没有匹配的会话\n换个关键词再试试。\n清除搜索\nWork\nBoard\nBots\nTeams\nMore",
-      "stateErrorText-390-dark": "Work\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n项目加载失败\n服务暂不可用：工作导航 fixture 暂时不可用，请重试。\n重试\nWork\nBoard\nBots\nTeams\nMore",
+      "stateErrorText-390-dark": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不可用，请重试。\n重试",
+      "statePermission-390-dark": {
+        "workNavCount": 1,
+        "newButtons": 1,
+        "searchFields": 1,
+        "modeTabs": 1,
+        "text": "Work\n4\n工作\n新建\nBots\nProjects\nSessions\n暂无访问权限\n需要 session.read 权限才能查看工作区。\nWork\nBoard\nBots\nTeams\nMore"
+      },
       "stateLoading-390-light": {
         "skeleton": true,
         "text": "Work\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\nWork\nBoard\nBots\nTeams\nMore"
       },
       "stateEmptyText-390-light": "Work\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n消息结果\n没有匹配的会话\n换个关键词再试试。\n清除搜索\nWork\nBoard\nBots\nTeams\nMore",
-      "stateErrorText-390-light": "Work\n4\n工作\n新建\n新建项目\nBots\nProjects\nSessions\n项目加载失败\n服务暂不可用：工作导航 fixture 暂时不可用，请重试。\n重试\nWork\nBoard\nBots\nTeams\nMore"
+      "stateErrorText-390-light": "项目加载失败\n服务暂不可用：工作导航 fixture 暂时不可用，请重试。\n重试",
+      "statePermission-390-light": {
+        "workNavCount": 1,
+        "newButtons": 1,
+        "searchFields": 1,
+        "modeTabs": 1,
+        "text": "Work\n4\n工作\n新建\nBots\nProjects\nSessions\n暂无访问权限\n需要 session.read 权限才能查看工作区。\nWork\nBoard\nBots\nTeams\nMore"
+      }
     },
     "after": {
       "workspace1280": {
@@ -481,11 +1378,120 @@
         },
         "composerBgAfterHover": "rgb(34, 41, 35)"
       },
+      "statusBusy1280-dark": {
+        "paneToggle": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        },
+        "composer": {
+          "x": 521,
+          "y": 752,
+          "w": 288,
+          "h": 132,
+          "right": 809,
+          "bottom": 884
+        },
+        "send": {
+          "x": 768,
+          "y": 843,
+          "w": 28,
+          "h": 28,
+          "right": 796,
+          "bottom": 871
+        },
+        "stop": {
+          "x": 697,
+          "y": 845,
+          "w": 67,
+          "h": 24,
+          "right": 764,
+          "bottom": 869
+        },
+        "mode": {
+          "x": 591,
+          "y": 807,
+          "w": 181,
+          "h": 32,
+          "right": 772,
+          "bottom": 839
+        }
+      },
       "settings1280-dark": {
         "sectionsRail": false,
         "groupsRail": true,
         "homeSectionEntries": 14,
-        "hasModelsEntry": true
+        "hasModelsEntry": true,
+        "homeRect": {
+          "x": 328,
+          "y": 101,
+          "w": 832,
+          "h": 547,
+          "right": 1160,
+          "bottom": 648
+        },
+        "groupRects": [
+          {
+            "id": "settings-home-group-account",
+            "x": 328,
+            "y": 101,
+            "w": 412,
+            "h": 131,
+            "right": 740,
+            "bottom": 232
+          },
+          {
+            "id": "settings-home-group-models",
+            "x": 748,
+            "y": 101,
+            "w": 412,
+            "h": 95,
+            "right": 1160,
+            "bottom": 196
+          },
+          {
+            "id": "settings-home-group-skills",
+            "x": 328,
+            "y": 240,
+            "w": 412,
+            "h": 146,
+            "right": 740,
+            "bottom": 386
+          },
+          {
+            "id": "settings-home-group-team",
+            "x": 748,
+            "y": 240,
+            "w": 412,
+            "h": 95,
+            "right": 1160,
+            "bottom": 335
+          },
+          {
+            "id": "settings-home-group-appearance",
+            "x": 328,
+            "y": 394,
+            "w": 412,
+            "h": 167,
+            "right": 740,
+            "bottom": 561
+          },
+          {
+            "id": "settings-home-group-deployment",
+            "x": 748,
+            "y": 394,
+            "w": 412,
+            "h": 254,
+            "right": 1160,
+            "bottom": 648
+          }
+        ],
+        "groupColumns": 2,
+        "maxGroupBottom": 648,
+        "viewportHeight": 900
       },
       "conversation1280-light": {
         "breadcrumb": "Work\n发布审批",
@@ -500,15 +1506,166 @@
         },
         "composerBgAfterHover": "rgb(255, 255, 255)"
       },
+      "statusBusy1280-light": {
+        "paneToggle": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        },
+        "composer": {
+          "x": 521,
+          "y": 752,
+          "w": 288,
+          "h": 132,
+          "right": 809,
+          "bottom": 884
+        },
+        "send": {
+          "x": 768,
+          "y": 843,
+          "w": 28,
+          "h": 28,
+          "right": 796,
+          "bottom": 871
+        },
+        "stop": {
+          "x": 697,
+          "y": 845,
+          "w": 67,
+          "h": 24,
+          "right": 764,
+          "bottom": 869
+        },
+        "mode": {
+          "x": 591,
+          "y": 807,
+          "w": 181,
+          "h": 32,
+          "right": 772,
+          "bottom": 839
+        }
+      },
       "settings1280-light": {
         "sectionsRail": false,
         "groupsRail": true,
         "homeSectionEntries": 14,
-        "hasModelsEntry": true
+        "hasModelsEntry": true,
+        "homeRect": {
+          "x": 328,
+          "y": 101,
+          "w": 832,
+          "h": 547,
+          "right": 1160,
+          "bottom": 648
+        },
+        "groupRects": [
+          {
+            "id": "settings-home-group-account",
+            "x": 328,
+            "y": 101,
+            "w": 412,
+            "h": 131,
+            "right": 740,
+            "bottom": 232
+          },
+          {
+            "id": "settings-home-group-models",
+            "x": 748,
+            "y": 101,
+            "w": 412,
+            "h": 95,
+            "right": 1160,
+            "bottom": 196
+          },
+          {
+            "id": "settings-home-group-skills",
+            "x": 328,
+            "y": 240,
+            "w": 412,
+            "h": 146,
+            "right": 740,
+            "bottom": 386
+          },
+          {
+            "id": "settings-home-group-team",
+            "x": 748,
+            "y": 240,
+            "w": 412,
+            "h": 95,
+            "right": 1160,
+            "bottom": 335
+          },
+          {
+            "id": "settings-home-group-appearance",
+            "x": 328,
+            "y": 394,
+            "w": 412,
+            "h": 167,
+            "right": 740,
+            "bottom": 561
+          },
+          {
+            "id": "settings-home-group-deployment",
+            "x": 748,
+            "y": 394,
+            "w": 412,
+            "h": 254,
+            "right": 1160,
+            "bottom": 648
+          }
+        ],
+        "groupColumns": 2,
+        "maxGroupBottom": 648,
+        "viewportHeight": 900
       },
-      "workspace390list": {
+      "workspace390list-dark": {
         "headerPresent": false,
-        "rowMenuOpacity": "1"
+        "rowMenuOpacity": "1",
+        "tabs": {
+          "x": 20,
+          "y": 112,
+          "w": 350,
+          "h": 50,
+          "right": 370,
+          "bottom": 162
+        },
+        "row": {
+          "x": 20,
+          "y": 521,
+          "w": 350,
+          "h": 96,
+          "right": 370,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 67,
+          "y": 285,
+          "w": 88,
+          "h": 44,
+          "right": 155,
+          "bottom": 329
+        }
+      },
+      "workspace390welcome-dark": {
+        "composer": {
+          "x": 20,
+          "y": 667,
+          "w": 350,
+          "h": 112,
+          "right": 370,
+          "bottom": 779
+        },
+        "suggestion": {
+          "x": 21,
+          "y": 419,
+          "w": 348,
+          "h": 56,
+          "right": 369,
+          "bottom": 475
+        }
       },
       "conversation390-dark": {
         "breadcrumb": "Work",
@@ -516,17 +1673,75 @@
         "composerBorder": "1px",
         "composerShadow": "rgba(231, 236, 231, 0.1) 0px 12px 32px 0px, rgba(231, 236, 231, 0.05) 0px 2px 6px 0px",
         "composerRect": {
-          "x": 16,
-          "y": 645,
-          "w": 358,
-          "h": 118
+          "x": 20,
+          "y": 597,
+          "w": 350,
+          "h": 166
         }
       },
       "settings390-dark": {
         "sectionsRail": false,
         "groupsRail": false,
         "homeSectionEntries": 14,
-        "hasModelsEntry": true
+        "hasModelsEntry": true,
+        "homeRect": {
+          "x": 21,
+          "y": 101,
+          "w": 348,
+          "h": 1156,
+          "right": 369,
+          "bottom": 1257
+        },
+        "groupRects": [],
+        "groupColumns": 0,
+        "maxGroupBottom": 0,
+        "viewportHeight": 844
+      },
+      "workspace390list-light": {
+        "headerPresent": false,
+        "rowMenuOpacity": "1",
+        "tabs": {
+          "x": 20,
+          "y": 112,
+          "w": 350,
+          "h": 50,
+          "right": 370,
+          "bottom": 162
+        },
+        "row": {
+          "x": 20,
+          "y": 521,
+          "w": 350,
+          "h": 96,
+          "right": 370,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 67,
+          "y": 285,
+          "w": 88,
+          "h": 44,
+          "right": 155,
+          "bottom": 329
+        }
+      },
+      "workspace390welcome-light": {
+        "composer": {
+          "x": 20,
+          "y": 667,
+          "w": 350,
+          "h": 112,
+          "right": 370,
+          "bottom": 779
+        },
+        "suggestion": {
+          "x": 21,
+          "y": 419,
+          "w": 348,
+          "h": 56,
+          "right": 369,
+          "bottom": 475
+        }
       },
       "conversation390-light": {
         "breadcrumb": "Work",
@@ -534,42 +1749,82 @@
         "composerBorder": "1px",
         "composerShadow": "rgba(36, 43, 39, 0.1) 0px 12px 32px 0px, rgba(36, 43, 39, 0.05) 0px 2px 6px 0px",
         "composerRect": {
-          "x": 16,
-          "y": 645,
-          "w": 358,
-          "h": 118
+          "x": 20,
+          "y": 597,
+          "w": 350,
+          "h": 166
         }
       },
       "settings390-light": {
         "sectionsRail": false,
         "groupsRail": false,
         "homeSectionEntries": 14,
-        "hasModelsEntry": true
+        "hasModelsEntry": true,
+        "homeRect": {
+          "x": 21,
+          "y": 101,
+          "w": 348,
+          "h": 1156,
+          "right": 369,
+          "bottom": 1257
+        },
+        "groupRects": [],
+        "groupColumns": 0,
+        "maxGroupBottom": 0,
+        "viewportHeight": 844
       },
       "stateLoading-1280-dark": {
         "skeleton": true,
-        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and\nkeeps the process and result here.\nAsk me a f"
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a f"
       },
-      "stateEmptyText-1280-dark": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and\nkeeps the process and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
-      "stateErrorText-1280-dark": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nCould not load projects\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\nRetry\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and\nkeeps the process and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
+      "stateEmptyText-1280-dark": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
+      "stateErrorText-1280-dark": "Could not load projects\nService unavailable: The service is\ntemporarily unavailable. Please try\nagain.\nRetry",
+      "statePermission-1280-dark": {
+        "workNavCount": 1,
+        "newButtons": 0,
+        "searchFields": 0,
+        "modeTabs": 0,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNo access yet\nThe session.read permission is required to view the workspace."
+      },
       "stateLoading-1280-light": {
         "skeleton": true,
-        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and\nkeeps the process and result here.\nAsk me a f"
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a f"
       },
-      "stateEmptyText-1280-light": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and\nkeeps the process and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
-      "stateErrorText-1280-light": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nCould not load projects\n服务暂不可用：工作导航 fixture 暂时不\n可用，请重试。\nRetry\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and\nkeeps the process and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
+      "stateEmptyText-1280-light": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
+      "stateErrorText-1280-light": "Could not load projects\nService unavailable: The service is\ntemporarily unavailable. Please try\nagain.\nRetry",
+      "statePermission-1280-light": {
+        "workNavCount": 1,
+        "newButtons": 0,
+        "searchFields": 0,
+        "modeTabs": 0,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNo access yet\nThe session.read permission is required to view the workspace."
+      },
       "stateLoading-390-dark": {
         "skeleton": true,
         "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nWork\nBoard\nBots\nTeams\nMore"
       },
       "stateEmptyText-390-dark": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nWork\nBoard\nBots\nTeams\nMore",
-      "stateErrorText-390-dark": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nCould not load projects\n服务暂不可用：工作导航 fixture 暂时不可用，请重试。\nRetry\nWork\nBoard\nBots\nTeams\nMore",
+      "stateErrorText-390-dark": "Could not load projects\nService unavailable: The service is temporarily\nunavailable. Please try again.\nRetry",
+      "statePermission-390-dark": {
+        "workNavCount": 1,
+        "newButtons": 0,
+        "searchFields": 0,
+        "modeTabs": 0,
+        "text": "Work\n4\nWork\nNo access yet\nThe session.read permission is required to view the\nworkspace.\nWork\nBoard\nBots\nTeams\nMore"
+      },
       "stateLoading-390-light": {
         "skeleton": true,
         "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nWork\nBoard\nBots\nTeams\nMore"
       },
       "stateEmptyText-390-light": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nWork\nBoard\nBots\nTeams\nMore",
-      "stateErrorText-390-light": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nCould not load projects\n服务暂不可用：工作导航 fixture 暂时不可用，请重试。\nRetry\nWork\nBoard\nBots\nTeams\nMore",
+      "stateErrorText-390-light": "Could not load projects\nService unavailable: The service is temporarily\nunavailable. Please try again.\nRetry",
+      "statePermission-390-light": {
+        "workNavCount": 1,
+        "newButtons": 0,
+        "searchFields": 0,
+        "modeTabs": 0,
+        "text": "Work\n4\nWork\nNo access yet\nThe session.read permission is required to view the\nworkspace.\nWork\nBoard\nBots\nTeams\nMore"
+      },
       "zhWelcome": {
         "hasTitle": true,
         "hasNewProject": true,
@@ -646,8 +1901,8 @@
       "phase": "before",
       "name": "conversation-1280-light",
       "path": "before/conversation-1280-light.png",
-      "bytes": 227718,
-      "sha256": "e812bfb35899753778c9e9f6089ce4d1e0eba0c504e9843b467e46acb0dca43e",
+      "bytes": 227724,
+      "sha256": "31540b86d3d575309edb83fd8fb6a6b579354804c6eaed0ac4a163e4d0437e9a",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -745,8 +2000,8 @@
       "phase": "before",
       "name": "conversation-390-light",
       "path": "before/conversation-390-light.png",
-      "bytes": 81761,
-      "sha256": "6dcd6a0e5a50e0105e4c0b58a158cb28406cc063efc1f664a4536f6d8af27707",
+      "bytes": 81759,
+      "sha256": "b82f47574a632619600cb18c2cd593a41ca34e4b38e294a5f3f8961bff0e36f3",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -952,8 +2207,8 @@
       "phase": "after",
       "name": "workspace-welcome-1280-dark",
       "path": "after/workspace-welcome-1280-dark.png",
-      "bytes": 178702,
-      "sha256": "f1dc9af48fef32733ec764d0a98fa3a8beba21d0d24a7ca42fdf846527c1d2e7",
+      "bytes": 183115,
+      "sha256": "f9d8b33599c4bfa3dc61619acdf35b4bcf9273767eed150fb98c4d2762c9d29c",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -961,8 +2216,8 @@
       "phase": "after",
       "name": "conversation-1280-dark",
       "path": "after/conversation-1280-dark.png",
-      "bytes": 227874,
-      "sha256": "ad9680a9ead970e613d5fb10a49b0f06e3b4dc939dd4cf9fedfd4c0bff7f09bb",
+      "bytes": 232522,
+      "sha256": "6edb0de4881dc779456953a29aead00b7eedae8cd83d461012edd6b18e95cb95",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -970,8 +2225,8 @@
       "phase": "after",
       "name": "conversation-status-1280-dark",
       "path": "after/conversation-status-1280-dark.png",
-      "bytes": 251621,
-      "sha256": "46ae2a7228bf130088d42ef57ddb24b898dcc239f9fb684d47f8e0e90c96b773",
+      "bytes": 256474,
+      "sha256": "abee86940e896a6a1a7ae9cb79006b0768c13da67cbc97d1a8d8e833e5e03e82",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -979,8 +2234,8 @@
       "phase": "after",
       "name": "settings-1280-dark",
       "path": "after/settings-1280-dark.png",
-      "bytes": 101220,
-      "sha256": "12d9b5c40bf2009665a3a7e5c5745828c7de271dac8e4801549f62a43f31850a",
+      "bytes": 99433,
+      "sha256": "c88d2f1506da8b173cbe447e4f649df6295d51b835e8770c2ad1fc1fe1d5997f",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -997,8 +2252,8 @@
       "phase": "after",
       "name": "workspace-welcome-1280-light",
       "path": "after/workspace-welcome-1280-light.png",
-      "bytes": 176755,
-      "sha256": "826b62924e1b696a10bd44b019b756cece0d01f0ca279746c0fdf2478fa476b1",
+      "bytes": 181519,
+      "sha256": "9c5a0f1abf9de187352f798364d94b291b0dcd669ff3525d98e7e3d095806e1c",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1006,8 +2261,8 @@
       "phase": "after",
       "name": "conversation-1280-light",
       "path": "after/conversation-1280-light.png",
-      "bytes": 226709,
-      "sha256": "6cf0a5bbc92c81ecfc54fff6a0545e7632a5dfd4b4ea6d19a51f0263a3481d33",
+      "bytes": 230669,
+      "sha256": "4510835ac30336067ac86b295e990f1c80e46ab96ebf26d8bc90a7b8715e92ab",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1015,8 +2270,8 @@
       "phase": "after",
       "name": "conversation-status-1280-light",
       "path": "after/conversation-status-1280-light.png",
-      "bytes": 250637,
-      "sha256": "7c56b2ec4a084b74fc9f124864a37d1c996985c9113886e95194227969d02282",
+      "bytes": 255209,
+      "sha256": "e8e73b64da0256e2f9ddef04c0e64b4e31ef2ba42721522877ed2bcc4262561b",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1024,8 +2279,8 @@
       "phase": "after",
       "name": "settings-1280-light",
       "path": "after/settings-1280-light.png",
-      "bytes": 101839,
-      "sha256": "ef36d40fcfb5a52fcf47a3826f781dfbad87781a6669bdf9dd220c55d7236a49",
+      "bytes": 99870,
+      "sha256": "e0827c1896c37658bc345cccfa9e77b23654dfcf6c1f61c160cdfafa4aa486b4",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1042,8 +2297,8 @@
       "phase": "after",
       "name": "workspace-list-390-dark",
       "path": "after/workspace-list-390-dark.png",
-      "bytes": 89498,
-      "sha256": "4ec15c4bec20415aa00b4e867fef78441aea34591915957b075bd9f65a3ef41c",
+      "bytes": 88447,
+      "sha256": "e67075f1788cfbdb053a0caa7669dbf645373a40ec295444977d1f88385964cb",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1051,8 +2306,8 @@
       "phase": "after",
       "name": "workspace-welcome-390-dark",
       "path": "after/workspace-welcome-390-dark.png",
-      "bytes": 58411,
-      "sha256": "e4843cb46add2bb0dd4464d7c2d46f4dfa08d3aae7e40d9a160f976d3bff1867",
+      "bytes": 63142,
+      "sha256": "6088fe36b0019a00073c8bdca4e0bf19ad3871b0782a0d215283f995b478dbac",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1060,8 +2315,8 @@
       "phase": "after",
       "name": "conversation-390-dark",
       "path": "after/conversation-390-dark.png",
-      "bytes": 82877,
-      "sha256": "ba4aa56e3117db77ada35f7500bce8c42c7e0cf2c037201c80c67a125f745234",
+      "bytes": 79386,
+      "sha256": "ff18b4032a93ae7a6c96c99c1ef054d6ec2bc5bce471a73d3f82098544b237b4",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1069,8 +2324,8 @@
       "phase": "after",
       "name": "settings-390-dark",
       "path": "after/settings-390-dark.png",
-      "bytes": 57664,
-      "sha256": "561e66094fdc5f52ca48ec0d2eddff241a8d360626906c0760fa8ea25ab8ec4b",
+      "bytes": 57810,
+      "sha256": "72ebc13a2efc2dc572c131351a9ff752a3313656695011e6bfbc673a15704008",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1087,8 +2342,8 @@
       "phase": "after",
       "name": "workspace-list-390-light",
       "path": "after/workspace-list-390-light.png",
-      "bytes": 89130,
-      "sha256": "0fff5a9819edb02aaa9b845449be36ec11a3f6c8f2053814d61bf86c2f4d67af",
+      "bytes": 88379,
+      "sha256": "a594eb6106976c7b1b4de77fe722f0fb87ee149c6595f9438332200def17ba37",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1096,8 +2351,8 @@
       "phase": "after",
       "name": "workspace-welcome-390-light",
       "path": "after/workspace-welcome-390-light.png",
-      "bytes": 57408,
-      "sha256": "a93df90534f4fa2f9053b6c7d0153e7c35504756b1a253b38c05476106371628",
+      "bytes": 62040,
+      "sha256": "c57c001cb49e45ae60f77ebefdeaa8f20a5e7c5848a9098e560e7b3e5257901c",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1105,8 +2360,8 @@
       "phase": "after",
       "name": "conversation-390-light",
       "path": "after/conversation-390-light.png",
-      "bytes": 82576,
-      "sha256": "941e9dce8aa43b604326ee63d9a599345485c1b67e18c4a82497f326f3e9edeb",
+      "bytes": 78627,
+      "sha256": "f2d1070bc9fd28a43013054cd17ace3c7247e25013b314c48db3d28b8d5fa624",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1114,8 +2369,8 @@
       "phase": "after",
       "name": "settings-390-light",
       "path": "after/settings-390-light.png",
-      "bytes": 58202,
-      "sha256": "6a7ec91bd695e2545e44de6b929a08ff7125746889377ce15c1a5010b039f0eb",
+      "bytes": 58274,
+      "sha256": "fa55c76703876ec74f705a01b293bd9b35fc9cfc12e9314e14110a6c625894d7",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1132,8 +2387,8 @@
       "phase": "after",
       "name": "state-success-1280-dark",
       "path": "after/state-success-1280-dark.png",
-      "bytes": 181520,
-      "sha256": "b8fec4727d57a2a65f417340de7dff938c3580f4587fd97638047983011a3e6c",
+      "bytes": 183531,
+      "sha256": "93523d535342deff71e3528f37a85476a29089ab88a44c9f5222e5731284e71d",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1141,8 +2396,8 @@
       "phase": "after",
       "name": "state-loading-1280-dark",
       "path": "after/state-loading-1280-dark.png",
-      "bytes": 92655,
-      "sha256": "10488a168a61484a6c3761c8f99ae446aabbc061aaf134d6228b23d474f4f883",
+      "bytes": 92457,
+      "sha256": "bc466b06df7e23a8ff63be03f8a318bc4f5740930bdce32d3cb90f8a6b2a6620",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1150,8 +2405,8 @@
       "phase": "after",
       "name": "state-empty-1280-dark",
       "path": "after/state-empty-1280-dark.png",
-      "bytes": 102442,
-      "sha256": "379e56ef72c895e9b0985f699d54f45bb03a87351c283f97655299736e06070a",
+      "bytes": 102342,
+      "sha256": "24c0ace4fece608e76d52037cb9f82dee4f96c8122f886c87c2c183a8d156af2",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1159,8 +2414,8 @@
       "phase": "after",
       "name": "state-error-1280-dark",
       "path": "after/state-error-1280-dark.png",
-      "bytes": 104351,
-      "sha256": "9b3048b6d9d1b7e97c2d82fb8c78e84c35fa08015d5ce86443716ce1ec8e3c7f",
+      "bytes": 105362,
+      "sha256": "dd7dde6a7e439d02e69672e6f39a4a88868c858f7cbe128178be1fe262e76202",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1168,8 +2423,8 @@
       "phase": "after",
       "name": "state-permission-1280-dark",
       "path": "after/state-permission-1280-dark.png",
-      "bytes": 63341,
-      "sha256": "1b7e4bb9ea4e9a2c7d5e501f53418836f480f974ca664deb05ecd8d5e4610982",
+      "bytes": 37589,
+      "sha256": "0dc21a1ea04fe9eb1ca06e006e7a6d43594c495758440326f405e3b17e3f1c1e",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1177,8 +2432,8 @@
       "phase": "after",
       "name": "state-success-1280-light",
       "path": "after/state-success-1280-light.png",
-      "bytes": 176755,
-      "sha256": "826b62924e1b696a10bd44b019b756cece0d01f0ca279746c0fdf2478fa476b1",
+      "bytes": 180914,
+      "sha256": "de6bbaaaa67e988ae7f6519e5d68fe75865dec495d0df9e8dc3b2d331156364f",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1186,8 +2441,8 @@
       "phase": "after",
       "name": "state-loading-1280-light",
       "path": "after/state-loading-1280-light.png",
-      "bytes": 89792,
-      "sha256": "10108f4f502c76df2919ecef83678da11ef738d7f50388564e0dedbc697962c9",
+      "bytes": 89630,
+      "sha256": "637f272bcc398552179e0ca323b90077bc7d4091fd33a29657779793f6589bb1",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1195,8 +2450,8 @@
       "phase": "after",
       "name": "state-empty-1280-light",
       "path": "after/state-empty-1280-light.png",
-      "bytes": 99859,
-      "sha256": "0347592f42cdb219374bdb74cfaf6a6299141d30a0ce9e4e438d86515c735ee2",
+      "bytes": 99705,
+      "sha256": "acab8193110a1982b0c2f62bfe5ab1838636f553fff1bf8d83f5e3b84de157fb",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1204,8 +2459,8 @@
       "phase": "after",
       "name": "state-error-1280-light",
       "path": "after/state-error-1280-light.png",
-      "bytes": 100873,
-      "sha256": "978142e7cc2f8357341e5eb54f4073084ffd86e3da2abb223f9fa4a832d39657",
+      "bytes": 101969,
+      "sha256": "7187fc75642345a37aba50ef568267b285513e5251d63f3ea70ad2a10c614a38",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1213,8 +2468,8 @@
       "phase": "after",
       "name": "state-permission-1280-light",
       "path": "after/state-permission-1280-light.png",
-      "bytes": 60837,
-      "sha256": "04eafffd9b09677e9529968c62add1635410bbb77c2dc69c2af22f9cf7ee18c5",
+      "bytes": 36178,
+      "sha256": "68b5a9268794973ddb09198c73260ad55b63e808cb8c294e0354a07742bbf752",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1222,8 +2477,8 @@
       "phase": "after",
       "name": "state-success-390-dark",
       "path": "after/state-success-390-dark.png",
-      "bytes": 89477,
-      "sha256": "f32a9861bd9a662fcc8fe5fd5223310b2f6fe52b052cda3d02dba902d583724d",
+      "bytes": 88447,
+      "sha256": "e67075f1788cfbdb053a0caa7669dbf645373a40ec295444977d1f88385964cb",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1231,8 +2486,8 @@
       "phase": "after",
       "name": "state-loading-390-dark",
       "path": "after/state-loading-390-dark.png",
-      "bytes": 25318,
-      "sha256": "eda77ba1e30ab9a2829e124cabb56ac00a7a4c21ddd6341ba681f88b0b68b616",
+      "bytes": 25313,
+      "sha256": "f18255a65df67756f364f50909d7560aa7f953a5e00d312437a8e828b4878bd0",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1240,8 +2495,8 @@
       "phase": "after",
       "name": "state-empty-390-dark",
       "path": "after/state-empty-390-dark.png",
-      "bytes": 34301,
-      "sha256": "c70ac54ff27e21b9984fb382322e5188fb8aebf03671877d391fee44fe748e19",
+      "bytes": 34319,
+      "sha256": "4986843fcda93d160b438002bccf8d1a45ef31daa39188954f8f6652d8eb4f1c",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1249,8 +2504,8 @@
       "phase": "after",
       "name": "state-error-390-dark",
       "path": "after/state-error-390-dark.png",
-      "bytes": 35273,
-      "sha256": "0f6734e014c6601097f6fc89ec192fd6719ea6fda6f3668ecd2436b4ee4ba9ed",
+      "bytes": 35945,
+      "sha256": "50a75f03e47cbb397e63ea03c55ba8c6c3866af0cf288633b1a63405d5ae30e2",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1258,8 +2513,8 @@
       "phase": "after",
       "name": "state-permission-390-dark",
       "path": "after/state-permission-390-dark.png",
-      "bytes": 30858,
-      "sha256": "0607b1f43c89e6bb3e7a5782fdd85fdcf0bf6852f308ee0645520c5589c77df5",
+      "bytes": 22927,
+      "sha256": "33dfb291f7abe46d459ff230be1b46ab450fb9009614e6023061754f29429fcd",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1267,8 +2522,8 @@
       "phase": "after",
       "name": "state-success-390-light",
       "path": "after/state-success-390-light.png",
-      "bytes": 89157,
-      "sha256": "bc224aeb73d4329585725456ea5bbe353215b1c44c47ab889ffefe2ad8e25e2a",
+      "bytes": 88360,
+      "sha256": "b4ecff41c2624eee708005c51ad42c8d839526bb23cb0c06bead29ec823d050b",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1276,8 +2531,8 @@
       "phase": "after",
       "name": "state-loading-390-light",
       "path": "after/state-loading-390-light.png",
-      "bytes": 24811,
-      "sha256": "cd444bc75d9e32a80b9ea48a797b76c5be293c9425b30d273b457fe2dcf9b5aa",
+      "bytes": 24802,
+      "sha256": "f9d18f1137a4f820f9f01f7d8e9a91061014d77cd4ae42d98465d07b20fff718",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1285,8 +2540,8 @@
       "phase": "after",
       "name": "state-empty-390-light",
       "path": "after/state-empty-390-light.png",
-      "bytes": 33952,
-      "sha256": "141a996082b84c58f417d651a8b1a1193861264d3200a24e238684a50b1bbf00",
+      "bytes": 33960,
+      "sha256": "e4783b207292b24da5d456ac925ca762d994a28f8ddeb4f8691b22f01d41eeec",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1294,8 +2549,8 @@
       "phase": "after",
       "name": "state-error-390-light",
       "path": "after/state-error-390-light.png",
-      "bytes": 34634,
-      "sha256": "81606bc01da731bc601464ca0df68fff65f325edaa0ab7c2d9e29a391e42cf3f",
+      "bytes": 35281,
+      "sha256": "b97833dfeed592840a0dc50e2bbd32e1e070880555af8358a3d755d7ba3f2f0e",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1303,8 +2558,8 @@
       "phase": "after",
       "name": "state-permission-390-light",
       "path": "after/state-permission-390-light.png",
-      "bytes": 30307,
-      "sha256": "1b234f217ed8e5527c40c4a181e7768d7abed6506b986dda8e6d5cd48af1b95d",
+      "bytes": 22671,
+      "sha256": "b852f526b76df2bb894a6f40c2c8f746687082670f50c2c3c4312949028e87f7",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1312,8 +2567,8 @@
       "phase": "after",
       "name": "zh-workspace-welcome-1280-dark",
       "path": "after/zh-workspace-welcome-1280-dark.png",
-      "bytes": 178133,
-      "sha256": "68af342dea6507e6c7f3e04727dee4cabc711cf59d36b119bfa338bf37370f26",
+      "bytes": 180572,
+      "sha256": "210900abc4a8b25e57cd16a49d27128b698ea726ac2280b72bffba9a12f2d64d",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1321,8 +2576,8 @@
       "phase": "after",
       "name": "zh-workspace-welcome-1280-light",
       "path": "after/zh-workspace-welcome-1280-light.png",
-      "bytes": 176034,
-      "sha256": "5536f31a88a04dbb9b43dfeb8d37df1b4caa000b9ebe4653dde36753e4d1b6b2",
+      "bytes": 178928,
+      "sha256": "58f1bceca810cd80cbe44eb2bcc869d6cafe8cdc0f8cdf5076757e041a75ef22",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1330,8 +2585,8 @@
       "phase": "after",
       "name": "zh-workspace-list-390-dark",
       "path": "after/zh-workspace-list-390-dark.png",
-      "bytes": 87421,
-      "sha256": "08d2d64159e682ddb0d1bddca7a2e02a377df3845a2c996f10913e58b468593a",
+      "bytes": 86970,
+      "sha256": "2553eabba16f6ee19f4b76c5ab8b93ee3a8b5a3965b61f28e80baf2923dfc95a",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1339,8 +2594,8 @@
       "phase": "after",
       "name": "zh-workspace-welcome-390-dark",
       "path": "after/zh-workspace-welcome-390-dark.png",
-      "bytes": 60905,
-      "sha256": "a0ac86d7c79e7e755a59afdf09a9a9dfe9e8df5cc3d152e16e226514a8716a7a",
+      "bytes": 61865,
+      "sha256": "9e8fe5ef20f34b1f2693275063d2c456a7a34b6cff6964b8dfcc6788a81a67e2",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1348,8 +2603,8 @@
       "phase": "after",
       "name": "zh-conversation-390-dark",
       "path": "after/zh-conversation-390-dark.png",
-      "bytes": 81875,
-      "sha256": "a6107cbb1336deab9415bfe8b0ab079c5202c017e6a7f98322a84f878b3bcab8",
+      "bytes": 78618,
+      "sha256": "84d95ad9d14a9619d8ef12a3ea2efc2ea0fe6639d56a89c756acd254588a8770",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -1357,8 +2612,8 @@
       "phase": "after",
       "name": "zh-settings-1280-dark",
       "path": "after/zh-settings-1280-dark.png",
-      "bytes": 94493,
-      "sha256": "e8744a2be46987fae3864e9fedf9c400335c0ec865ad7138b9ab66f342f2a9a7",
+      "bytes": 93169,
+      "sha256": "0f1e1deaa1b99eb0e2e099475db2ebbb4c180b5eff91b4c180bfda29d57a3638",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -1366,8 +2621,8 @@
       "phase": "after",
       "name": "zh-conversation-1280-dark",
       "path": "after/zh-conversation-1280-dark.png",
-      "bytes": 225865,
-      "sha256": "f26849114171d76b94ad3e36fd6d8b978a576cbfa49b236e9e0e479908137c62",
+      "bytes": 228422,
+      "sha256": "81aea1e5449998e6c06258ea344368c730cc20bf32a2ef7f84a5a53d2fd00ab4",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     }
@@ -1416,6 +2671,30 @@
         "after/zh-workspace-list-390-dark.png"
       ],
       "note": "Chinese copy preserved; zh launch screenshots."
+    },
+    {
+      "file": "web/src/data/fixture-identity.ts",
+      "kind": "visual",
+      "before": [
+        "before/state-error-1280-dark.png"
+      ],
+      "after": [
+        "after/state-error-1280-dark.png",
+        "after/state-error-390-light.png"
+      ],
+      "note": "Fixture navigation failure reason is localized via t() and contains no internal 'fixture' wording; mapped to the real error state."
+    },
+    {
+      "file": "web/src/data/http.ts",
+      "kind": "visual",
+      "before": [
+        "before/state-error-1280-dark.png"
+      ],
+      "after": [
+        "after/state-error-1280-dark.png",
+        "after/state-error-390-light.png"
+      ],
+      "note": "503 user-facing prefix follows the interface language; zh copy preserved; mapped to the error face."
     },
     {
       "file": "web/src/screens/books/shell.tsx",
@@ -1527,6 +2806,20 @@
       "note": "ComposerSurface: 1px border, soft shadow, no hover repaint, focus ring kept."
     },
     {
+      "file": "web/src/ui/kit/tokens.ts",
+      "kind": "visual",
+      "before": [
+        "before/workspace-welcome-1280-dark.png",
+        "before/workspace-list-390-dark.png"
+      ],
+      "after": [
+        "after/workspace-welcome-1280-dark.png",
+        "after/workspace-list-390-dark.png",
+        "after/workspace-welcome-390-dark.png"
+      ],
+      "note": "Adds workshop.mobileGutter=20 / mobileMaxWidth=767 and unifies welcomeMeasure/suggestionWidth=600 with UI-V3."
+    },
+    {
       "file": "web/src/ui/run-state.ts",
       "kind": "visual",
       "before": [
@@ -1540,13 +2833,15 @@
       "note": "Locale-backed run-state/queue text for rows and header (legacy literal table retained for existing tests)."
     }
   ],
-  "testFiles": [
+  "changedTestFiles": [
     "web/App.tui.test.tsx",
+    "web/src/embed/chat-view.tui.test.tsx",
     "web/src/plugins/open-intelligent-render.test.tsx",
     "web/src/screens/approval-answered-layout.test.tsx",
     "web/src/screens/approval-layout.test.tsx",
     "web/src/screens/approval-prompt.tui.test.tsx",
     "web/src/screens/approval-visibility.test.tsx",
+    "web/src/screens/commands-blocked.test.tsx",
     "web/src/screens/commands.tui.test.tsx",
     "web/src/screens/composer-queue-preview.tui.test.tsx",
     "web/src/screens/conversation-welcome.layout.test.tsx",
@@ -1555,6 +2850,7 @@
     "web/src/screens/oar-run.test.tsx",
     "web/src/screens/settings-ia.tui.test.tsx"
   ],
+  "testScope": "changedTestFiles lists only test files changed by this PR (locale pins + new regression assertions); full TUI shard files and CI run results are recorded in the PR body and tasks.md.",
   "uncovered": [],
   "packages": {
     "before": {
@@ -1564,13 +2860,13 @@
     },
     "after": {
       "path": "/tmp/keel-v2/after/Keel",
-      "sha256": "3123a69363b467de15ab0e0bb41f3d914b6492f5c86043f53cdb3e620cdb934e",
+      "sha256": "b4920a8d7428924c4705f5999ad1b97b66cb322fd552077d6cb49f578fc1d05f",
       "files": 81
     }
   },
   "baseRef": "origin/main",
   "baseCommit": "f72f4caa0a3be4aa26ffbbd394b5a1461aa92303",
-  "codeCommit": "ce1489f0d993b8daddf7d00329561d11791994f1",
+  "codeCommit": "c271b70b73714d84b7dc111f208ed113099e51ab",
   "sourceDirtyAtCapture": false,
   "before": {
     "dist": "/tmp/keel-v2/before/Keel",
@@ -1578,7 +2874,7 @@
   },
   "after": {
     "dist": "/tmp/keel-v2/after/Keel",
-    "sha256": "3123a69363b467de15ab0e0bb41f3d914b6492f5c86043f53cdb3e620cdb934e"
+    "sha256": "b4920a8d7428924c4705f5999ad1b97b66cb322fd552077d6cb49f578fc1d05f"
   },
   "pass": true
 }
