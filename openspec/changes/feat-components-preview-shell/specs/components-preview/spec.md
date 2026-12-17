@@ -23,6 +23,15 @@ Canvas mode MUST represent each canonical manifest id once as live, read-only, o
 - **AND** storage-affecting layout demos use public controlled/non-persisting APIs or show an explicit read-only limitation; an unsafe mount is BLOCKED/UNCOVERED, never faked
 - **AND** production appearance/settings/pane keys remain unchanged, without restoring or clearing storage to conceal writes
 
+### Requirement: Production edits MUST stay within the 12-file carve-out
+
+Production `web/src/**` edits MUST stay within the 12-file carve-out: 11 shared kit/theme files (`web/src/ui/kit/**`, `web/theme.json`) for 4px token alignment, controlled-open pass-through, and preview-only opt-out props, plus the 390 board state-chip touch-floor minimum in `web/src/screens/board/queue.tsx`. The five overlay-spacing files (dialog, popover, context-menu, dropdown-menu, tooltip) are split out to a separate change with real open-state evidence and are not part of this change.
+
+#### Scenario: A reviewer audits the production carve-out
+- **WHEN** the reviewer audits the production diff of this change
+- **THEN** only the 12 recorded files are changed and the five overlay-spacing files are absent
+- **AND** each changed file has before/after production regression evidence or an explicit opt-in exemption
+
 ### Requirement: Canvas navigation MUST use a bounded, measurable camera without stealing controls
 
 
