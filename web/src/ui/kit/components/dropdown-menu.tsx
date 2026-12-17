@@ -46,6 +46,8 @@ export function DropdownMenu(props: {
   placement?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
   offset?: number;
+  /** The popup's safe-area margin (default 8). */
+  margin?: number;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -63,7 +65,7 @@ export function DropdownMenu(props: {
         placement={props.placement ?? "bottom"}
         align={props.align ?? "start"}
         offset={props.offset ?? space.sm}
-        margin={space.sm}
+        margin={props.margin ?? space.sm}
         popupStyle={{ ...popupSurface(radius.md), minWidth: 200, flexDirection: "column" }}
       >
         {props.children}

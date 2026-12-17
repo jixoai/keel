@@ -201,6 +201,7 @@ export function IconButton(props: {
   variant?: ButtonVariant;
   size?: ControlSize;
   testID?: string;
+  tooltip?: JSX.Element;
   style?: StyleProp<ViewStyle>;
   focusStyle?: StyleProp<ViewStyle>;
 }) {
@@ -214,6 +215,7 @@ export function IconButton(props: {
       selected={props.selected}
       onPress={props.onPress}
       testID={props.testID}
+      tooltip={props.tooltip}
       style={props.style}
       focusStyle={props.focusStyle}
     />
