@@ -9,8 +9,9 @@
 // between. Every piece is a kit component (Button / Dialog / Badge / RadioGroup
 // / ScrollArea / Separator) and every size a token: no hand-drawn pill, no
 // scrim, no z-index and no breakpoint in this file.
-import { signal, Text, View, windowSize } from "nsh";
+import { signal, Text, View } from "nsh";
 import { t } from "nsh/i18n";
+import { isMobile } from "./books/common";
 import type { ModelSelection, ModelView } from "../data/contract";
 import { isFree, outputPriceSummary, priceSummary } from "../data/model-catalog";
 import { store } from "../data/store";
@@ -258,7 +259,7 @@ function PickerModelRow(props: { model: () => ModelView }) {
             accessibilityLabel={t("modelPicker.row.a11y", { name: displayNameOf(props.model().modelId) })}
             tooltip={<Tooltip label={`${props.model().providerId}/${props.model().modelId}`} />}
             selected={isCurrent()}
-            style={touchTargetStyle(windowSize().width <= 767)}
+            style={touchTargetStyle(isMobile())}
             onPress={() => selectModel(props.model())}
           />
         <If when={isCurrent()}>
@@ -303,7 +304,7 @@ function PickerModelRow(props: { model: () => ModelView }) {
             value={level()}
             onChange={(value) => selectModel(props.model(), value)}
             accessibilityLabel={t("modelPicker.row.reasoningA11y", { name: displayNameOf(props.model().modelId) })}
-            optionStyle={touchTargetStyle(windowSize().width <= 767)}
+            optionStyle={touchTargetStyle(isMobile())}
           />
         </View>
       </If>
@@ -542,7 +543,7 @@ export function SessionModelPicker() {
             accessibilityLabel={t("modelPicker.resetA11y")}
             tooltip={<Tooltip label={t("modelPicker.resetTooltip")} />}
             disabled={!session()}
-            style={touchTargetStyle(windowSize().width <= 767)}
+            style={touchTargetStyle(isMobile())}
             onPress={() => store.setSessionSelection(null)}
           />
         </View>
