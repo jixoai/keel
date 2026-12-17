@@ -169,6 +169,8 @@ function StateTabs(props: { query: BoardQuery }) {
       <Each of={BOARD_OPEN_SUB_TABS} key={(state) => state}>
         {(state) => {
           const selected = () => sub() === state();
+          // Phones give each chip an explicit 44×44 floor: a short label plus
+          // 4px padding can measure 42px under Linux font metrics.
           return (
             <Button
               testID={`board-state-chip-${state()}`}
@@ -178,7 +180,7 @@ function StateTabs(props: { query: BoardQuery }) {
               selected={selected()}
               accessibilityLabel={`${boardStateSubLabel(state())}${selected() ? t("board.view.currentSuffix") : ""}`}
               onPress={() => applyBoardQuery({ state: state() })}
-              style={[{ height: isMobile() ? touchTarget : rowHeight.compact, paddingHorizontal: space.sm }, touchStyle()]}
+              style={[{ height: isMobile() ? touchTarget : rowHeight.compact, paddingHorizontal: space.sm }, touchTargetStyle(isMobile())]}
             />
           );
         }}

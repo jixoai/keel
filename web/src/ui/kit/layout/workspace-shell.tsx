@@ -128,6 +128,10 @@ export interface WorkspaceShellProps {
   onLayoutChange?: (event: WorkspaceShellLayoutEvent) => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Preview-only: keep the shell interactive without reading/writing device storage. */
+  persist?: boolean;
+  /** Preview-only: disable the automatic collapse policy so the structure stays visible. */
+  autoCollapse?: boolean;
 }
 
 /** Sidebar + main (min 320px) + optional right pane, one draggable split. */
@@ -202,6 +206,10 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
   // left the conversation 565px. Alpha: this build's key only.
   const sidePaneWidthRestored = signal(false);
   effect(() => {
+    if (props.persist === false) {
+      sidePaneWidthRestored.set(true);
+      return;
+    }
     void (async () => {
       const stored = await Storage.getItem(PANE_WIDTH_STORAGE_KEYS.extensionRail).catch(() => null);
       if (stored !== null) {
@@ -236,6 +244,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
   // share is a guess.
   let mountPolicyRan = false;
   effect(() => {
+    if (props.autoCollapse === false) return;
     if (mountPolicyRan) return;
     if (!(shellWidthPx() > 0)) return;
     if (!sidePaneWidthRestored()) return;
@@ -248,6 +257,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
   // The last width is a plain closure variable for the same reason.
   let lastViewportWidthPx = -1;
   effect(() => {
+    if (props.autoCollapse === false) return;
     const viewportWidthPx = windowSize().width;
     const previousWidthPx = lastViewportWidthPx;
     lastViewportWidthPx = viewportWidthPx;
@@ -302,6 +312,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
                 onWidthChange={(widthPx) => sidebarWidthPx.set(widthPx)}
                 groupWidthPx={() => shellWidthPx()}
                 roomWidthPx={sidebarRoomPx}
+                persist={props.persist}
               >
                 {props.sidebar}
               </Sidebar>
@@ -317,6 +328,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
                 groupWidthPx={() => shellWidthPx()}
                 roomWidthPx={sidePaneRoomPx}
                 onWidthChange={(widthPx) => sidePaneWidthPx.set(widthPx)}
+                persist={props.persist}
               >
                 {props.sidePane}
               </SidePane>
@@ -471,6 +483,8 @@ export interface SidePaneProps {
   children?: JSX.Element;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Preview-only: keep the pane interactive without reading/writing device storage. */
+  persist?: boolean;
 }
 
 /** The right pane: 45% expanded, 0 collapsed, min 240px, max 65%/560px. */
@@ -505,13 +519,14 @@ export function SidePane(props: SidePaneProps) {
     const next = clampWidth(nextWidthPx);
     draggedWidthPx.set(next);
     props.onWidthChange?.(next);
-    if (options.persist) {
+    if (options.persist && props.persist !== false) {
       void Storage.setItem(PANE_WIDTH_STORAGE_KEYS.extensionRail, String(next));
     }
   };
 
   // Restore the reader's last width once (alpha: this build's key only).
   effect(() => {
+    if (props.persist === false) return;
     void (async () => {
       const stored = await Storage.getItem(PANE_WIDTH_STORAGE_KEYS.extensionRail);
       if (stored === null) return;

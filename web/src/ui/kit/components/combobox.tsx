@@ -28,7 +28,7 @@
 // disabled · invalid. TUI: the field is one row; rows are titles with `✓`.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
-import { Combobox as NativeCombobox, type SelectEntry, type SelectItem } from "nsh/base";
+import { Combobox as NativeCombobox, type OpenChangeReason, type SelectEntry, type SelectItem } from "nsh/base";
 import { Icon } from "../../icons";
 import { color, space, typeScale } from "../tokens";
 import { controlFieldHeight, controlIconSize, controlPadding, controlRadius, focusRing, glassField, invalidRing, menuRow, popupSurface, type ControlSize } from "./styles";
@@ -37,6 +37,12 @@ export function Combobox(props: {
   items?: SelectItem[];
   value?: string[];
   onChange?: (values: string[]) => void;
+  /** Controlled list visibility; omit to let the native combobox own it. */
+  open?: boolean | null;
+  /** Open at first while `open` is not set. */
+  defaultOpen?: boolean;
+  /** Reports every open/close; required when `open` is controlled. */
+  onOpenChange?: (event: { open: boolean; reason: OpenChangeReason }) => void;
   multiple?: boolean;
   query?: string;
   onQueryChange?: (query: string) => void;
@@ -70,6 +76,9 @@ export function Combobox(props: {
       items={props.items}
       multiple={props.multiple}
       value={props.value ?? null}
+      open={props.open ?? null}
+      defaultOpen={props.defaultOpen}
+      onOpenChange={(event) => props.onOpenChange?.(event)}
       query={props.query ?? null}
       onQueryChange={(event) => props.onQueryChange?.(event.query)}
       placeholder={props.placeholder ?? "搜索…"}

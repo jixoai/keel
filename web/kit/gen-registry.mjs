@@ -19,16 +19,29 @@
 // dumps and fails when a name is missing from the kit, absent from the page,
 // clipped, pushed outside the viewport horizontally, or missing its box.
 //
-// No dependencies; Node's own fs.
+// 使用工作区已有 TypeScript compiler API，按语义解析公开出口与 manifest。
 import fs from "node:fs";
+import os from "node:os";
+import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+// OpenSpec 的既有 pnpm 工具链提供 compiler API；普通 node_modules 安装优先。
+const ts = (() => {
+  try { return require("typescript"); } catch {
+    try { return createRequire(require.resolve("@fission-ai/openspec"))("typescript"); }
+    catch { throw new Error("gen-registry requires the workspace TypeScript parser (typescript or the installed OpenSpec toolchain)"); }
+  }
+})();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_KIT = path.resolve(HERE, "../src/ui/kit");
 const DEFAULT_MANIFEST = path.resolve(HERE, "kit-manifest.tsx");
 const DEFAULT_OUT = path.resolve(HERE, "kit-registry.generated.tsx");
+const DEFAULT_PREVIEW = path.resolve(HERE, "preview");
+const DEFAULT_PREVIEW_OUT = path.resolve(DEFAULT_PREVIEW, "preview-registry.generated.tsx");
 
 const SKIP_DIRS = new Set([".nsh", "node_modules", "dist", ".git", "__tests__", "test", "tests"]);
 const SKIP_FILE = /\.(test|spec)\.[jt]sx?$|\.d\.ts$/;
@@ -38,10 +51,14 @@ function parseArgs(argv) {
     kit: DEFAULT_KIT,
     manifest: DEFAULT_MANIFEST,
     out: DEFAULT_OUT,
+    preview: DEFAULT_PREVIEW,
+    previewOut: DEFAULT_PREVIEW_OUT,
     pages: [],
     emitEval: null,
     emitSections: null,
     emitSection: null,
+    check: false,
+    selfTestClassification: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -69,6 +86,10 @@ function parseArgs(argv) {
     } else if (arg === "--kit") args.kit = path.resolve(argv[++i]);
     else if (arg === "--manifest") args.manifest = path.resolve(argv[++i]);
     else if (arg === "--out") args.out = path.resolve(argv[++i]);
+    else if (arg === "--preview") args.preview = path.resolve(argv[++i]);
+    else if (arg === "--preview-out") args.previewOut = path.resolve(argv[++i]);
+    else if (arg === "--check") args.check = true;
+    else if (arg === "--self-test-classification") args.selfTestClassification = true;
     else throw new Error(`unknown argument: ${arg}`);
   }
   return args;
@@ -95,129 +116,135 @@ function walk(dir, files = []) {
   return files;
 }
 
-/** The value exports of one module: `{ found: name -> { definition, from }, stars: export * specs }`. */
-function exportsOf(text) {
-  const found = new Map();
-  const stars = [];
-  const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const trimmed = line.trim();
-    if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) continue;
-
-    // export function / class / const / let / var / enum / async function
-    const decl = trimmed.match(
-      /^export\s+(?:declare\s+)?(?:async\s+)?(?:function|class|const|let|var|enum)\s+([A-Za-z_$][\w$]*)/,
-    );
-    if (decl) {
-      if (!found.has(decl[1])) found.set(decl[1], { definition: true, from: null });
-      continue;
-    }
-
-    // export { A, B as C } / export { A } from "./x" / export * from "./x"
-    const clause = trimmed.match(/^export\s+(?:\*|\{([^}]*)\})\s*(?:from\s*["']([^"']+)["'])?/);
-    if (clause) {
-      const source = clause[2] ?? null;
-      if (clause[1] === undefined) {
-        // `export * from "./x"`: everything that module exports is re-exported.
-        if (source) stars.push(source);
-        continue;
-      }
-      const items = clause[1].split(",");
-      for (const raw of items) {
-        const item = raw.trim();
-        if (!item || /^type\s/.test(item)) continue;
-        const parts = item.split(/\s+as\s+/);
-        const name = (parts[1] ?? parts[0]).trim();
-        if (!/^[A-Za-z_$][\w$]*$/.test(name)) continue;
-        const entry = found.get(name);
-        if (!entry) found.set(name, { definition: false, from: source });
-        else if (entry.definition === false && entry.from === null && source !== null) entry.from = source;
-      }
-    }
-  }
-  return { found, stars };
+/** AST 只读解析；语法错误不可静默缩减 inventory。 */
+function sourceFile(file) {
+  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  if (source.parseDiagnostics.length) throw new Error(`${file}: ${ts.flattenDiagnosticMessageText(source.parseDiagnostics[0].messageText, " ")}`);
+  return source;
 }
 
+function unalias(checker, symbol) {
+  return symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+}
+
+function typeOnly(symbol) {
+  return symbol.declarations?.some((node) =>
+    ts.isExportSpecifier(node) && (node.isTypeOnly || node.parent.parent.isTypeOnly) ||
+    ts.isImportSpecifier(node) && (node.isTypeOnly || node.parent.parent.isTypeOnly));
+}
+
+/** 编译器遍历真实模块图：多行、local/import aliases、星号、循环与任意深度。 */
 function scanKit(root) {
-  const modules = new Map(); // absolute file -> { found, stars }
-  for (const file of walk(root)) modules.set(file, exportsOf(fs.readFileSync(file, "utf8")));
+  const files = walk(root);
+  const config = ts.findConfigFile(root, ts.sys.fileExists);
+  const options = config
+    ? ts.parseJsonConfigFileContent(ts.readConfigFile(config, ts.sys.readFile).config, ts.sys, path.dirname(config)).options
+    : { moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.Preserve };
+  const program = ts.createProgram(files, { ...options, noEmit: true });
+  const checker = program.getTypeChecker();
+  const modules = new Map();
+  for (const file of files) {
+    const source = program.getSourceFile(file);
+    if (source.parseDiagnostics.length) throw new Error(`invalid kit source: ${file}`);
+    const module = checker.getSymbolAtLocation(source);
+    const found = new Map();
+    const typeExports = new Map();
+    for (const symbol of module ? checker.getExportsOfModule(module) : []) {
+      const target = unalias(checker, symbol);
+      if (!(target.flags & ts.SymbolFlags.Value)) {
+        typeExports.set(symbol.name, { symbol: target, flags: target.flags, declarations: target.declarations ?? [] });
+        continue;
+      }
+      found.set(symbol.name, { symbol: target, definition: true, from: null });
+    }
+    modules.set(file, { found, typeExports, source });
+  }
+  modules.checker = checker;
   return modules;
 }
 
-/** The app's public exit: a root-level index/mod barrel, if the kit has one. */
 function findBarrel(root) {
   for (const name of ["index.ts", "index.tsx", "mod.ts", "mod.tsx"]) {
     const file = path.join(root, name);
     if (fs.existsSync(file)) return file;
   }
-  return null;
+  throw new Error(`public kit barrel missing: ${root}`);
 }
 
-/** Whether `barrel` (or what it re-exports) reaches a definition of `name`. */
-function barrelReaches(barrel, modules, name, depth = 0, seen = new Set()) {
-  if (depth > 4 || seen.has(barrel)) return false;
-  seen.add(barrel);
-  const exports = modules.get(barrel);
-  if (!exports) return false;
-  const own = exports.found.get(name);
-  if (own && own.definition) return true;
-  for (const [, entry] of exports.found) {
-    if (!entry.from || entry.definition) continue;
-    const target = resolveSpecifier(barrel, entry.from, modules);
-    if (target && barrelReaches(target, modules, name, depth + 1, seen)) return true;
+function variable(source, name) {
+  for (const statement of source.statements) if (ts.isVariableStatement(statement)) {
+    for (const declaration of statement.declarationList.declarations) if (declaration.name.getText(source) === name) {
+      let value = declaration.initializer;
+      while (value && (ts.isAsExpression(value) || ts.isSatisfiesExpression(value) || ts.isParenthesizedExpression(value))) value = value.expression;
+      return value;
+    }
   }
-  for (const star of exports.stars) {
-    const target = resolveSpecifier(barrel, star, modules);
-    if (target && barrelReaches(target, modules, name, depth + 1, seen)) return true;
-  }
-  return false;
+  throw new Error(`${source.fileName}: missing static ${name}`);
 }
 
-function resolveSpecifier(fromFile, spec, modules) {
-  if (!spec.startsWith(".")) return null;
-  const base = path.resolve(path.dirname(fromFile), spec);
-  for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")]) {
-    if (modules.has(candidate)) return candidate;
-  }
-  return null;
+function property(node, name) {
+  return node.properties?.find((item) => ts.isPropertyAssignment(item) && item.name.getText().replace(/^["']|["']$/g, "") === name)?.initializer;
+}
+function literal(node) {
+  if (!node || !ts.isStringLiteralLike(node)) throw new Error("inventory requires a static string literal");
+  return node.text;
+}
+function visit(node, callback) {
+  callback(node);
+  ts.forEachChild(node, (child) => visit(child, callback));
 }
 
-/** Manifest names, parsed from kit-manifest.tsx (the gate's coverage list). */
+/** Every need() child must render in a returned slot that the parent actually consumes. */
+function compositionChildren(compose) {
+  const children = [];
+  if (!compose) return children;
+  const parameter = compose.parameters?.[0]?.name.getText();
+  if (!parameter) {
+    // A zero-argument compose factory has no need() child resolver; only an
+    // unbound need() call is malformed.
+    visit(compose.body, (node) => {
+      if (ts.isCallExpression(node) && node.expression.getText() === "need") throw new Error("compose needs a named resolver parameter");
+    });
+    return children;
+  }
+  const returnedObjects = [];
+  visit(compose.body, (node) => {
+    if (ts.isReturnStatement(node) && node.expression && ts.isObjectLiteralExpression(node.expression)) returnedObjects.push(node.expression);
+  });
+  if (ts.isObjectLiteralExpression(compose.body)) returnedObjects.push(compose.body);
+  visit(compose.body, (node) => {
+    if (!ts.isVariableDeclaration(node) || !node.initializer || !ts.isCallExpression(node.initializer) || node.initializer.expression.getText() !== parameter) return;
+    const name = literal(node.initializer.arguments[0]);
+    const local = node.name.getText();
+    const slots = [];
+    for (const object of returnedObjects) for (const propertyNode of object.properties) {
+      if (!ts.isPropertyAssignment(propertyNode)) continue;
+      let used = false;
+      visit(propertyNode.initializer, (reference) => {
+        if ((ts.isJsxSelfClosingElement(reference) || ts.isJsxOpeningElement(reference)) && reference.tagName.getText() === local) used = true;
+        if (ts.isCallExpression(reference) && reference.expression.getText() === local) used = true;
+      });
+      if (used) slots.push(propertyNode.name.getText().replace(/^['\"]|['\"]$/g, ""));
+    }
+    if (slots.length !== 1) throw new Error(`composite dependency ${name} must render in exactly one returned prop slot; found ${slots.join(",") || "none"}`);
+    children.push({ name, slot: slots[0] });
+  });
+  return children;
+}
+
 function parseManifest(file) {
-  const text = fs.readFileSync(file, "utf8");
-  const lines = text.split("\n");
-  const subNames = new Set();
-  const entries = [];
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
-    if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) continue;
-    // A composite demo's sub-components: `need("CardHeader")` in compose().
-    for (const match of lines[i].matchAll(/need\("([A-Za-z_$][\w$]*)"\)/g)) subNames.add(match[1]);
-    const name = trimmed.match(/^name:\s*"([^"]+)"/);
-    if (!name) continue;
-    const entry = { name: name[1], aliases: [] };
-    for (let j = i + 1; j < Math.min(i + 14, lines.length); j++) {
-      const alias = lines[j].match(/^\s*aliases:\s*\[([^\]]*)\]/);
-      if (alias) {
-        entry.aliases = alias[1]
-          .split(",")
-          .map((item) => item.trim().replace(/^["']|["']$/g, ""))
-          .filter(Boolean);
-        break;
-      }
-      if (/^\s*name:\s*"/.test(lines[j])) break;
-    }
-    entries.push(entry);
-  }
-  const groups = [];
-  const groupBlock = /KIT_GROUPS[^=]*=\s*\[([\s\S]*?)\];/.exec(text);
-  if (groupBlock) {
-    for (const match of groupBlock[1].matchAll(/id:\s*"([a-z]+)",\s*label:\s*"([^"]+)"/g)) {
-      groups.push({ id: match[1], label: match[2] });
-    }
-  }
-  return { entries, subNames: [...subNames].sort((a, b) => a.localeCompare(b)), groups };
+  const source = sourceFile(file);
+  const list = variable(source, "KIT_MANIFEST");
+  if (!ts.isArrayLiteralExpression(list)) throw new Error("KIT_MANIFEST must be a static array");
+  const relations = [];
+  const entries = list.elements.map((node) => {
+    const name = literal(property(node, "name"));
+    const aliases = property(node, "aliases")?.elements.map(literal) ?? [];
+    for (const { name: child, slot } of compositionChildren(property(node, "compose"))) relations.push({ child, parent: name, slot, via: "compose" });
+    return { name, aliases };
+  });
+  const groups = variable(source, "KIT_GROUPS").elements.map((node) => ({ id: literal(property(node, "id")), label: literal(property(node, "label")) }));
+  return { entries, relations, subNames: [...new Set(relations.map(({ child }) => child))].sort(), groups };
 }
 
 /** The scroll snippet the gate runs before each per-group screenshot: it finds
@@ -244,7 +271,262 @@ function importSpecifier(modulePath) {
   return relative.replace(/\.tsx?$/, "");
 }
 
-function generate({ kit, manifest, out }) {
+function validRationale(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function parseExcludedExports(manifest) {
+  const source = sourceFile(manifest);
+  const manifestNode = variable(source, "COMPONENTS_PREVIEW_MANIFEST");
+  const entriesNode = property(manifestNode, "entries");
+  if (!ts.isIdentifier(entriesNode) || entriesNode.text !== "COMPONENTS_MANIFEST") throw new Error("COMPONENTS_PREVIEW_MANIFEST.entries must reference COMPONENTS_MANIFEST");
+  const componentEntries = variable(source, "COMPONENTS_MANIFEST");
+  if (!ts.isArrayLiteralExpression(componentEntries)) throw new Error("COMPONENTS_MANIFEST must be a static array expression");
+  const includesKitEntries = componentEntries.elements.some((entry) => ts.isSpreadElement(entry) && ts.isCallExpression(entry.expression) && ts.isPropertyAccessExpression(entry.expression.expression) && ts.isIdentifier(entry.expression.expression.expression) && entry.expression.expression.expression.text === "KIT_MANIFEST" && entry.expression.expression.name.text === "map");
+  const includesPreviewEntries = componentEntries.elements.some((entry) => ts.isSpreadElement(entry) && ts.isIdentifier(entry.expression) && entry.expression.text === "PREVIEW_MANIFEST");
+  if (!includesKitEntries || !includesPreviewEntries) throw new Error("COMPONENTS_MANIFEST must combine KIT_MANIFEST and PREVIEW_MANIFEST entries");
+  let excludedNode = property(manifestNode, "excludedExports");
+  if (ts.isIdentifier(excludedNode)) excludedNode = variable(source, excludedNode.text);
+  if (!ts.isObjectLiteralExpression(excludedNode)) throw new Error("COMPONENTS_PREVIEW_MANIFEST.excludedExports must be a static object");
+  const exclusions = new Map();
+  for (const node of excludedNode.properties) {
+    const name = node.name.getText().replace(/^["']|["']$/g, "");
+    if (exclusions.has(name)) throw new Error(`duplicate exclusion: ${name}`);
+    exclusions.set(name, literal(node.initializer));
+  }
+  // 显式 renderer 关系还必须通过真实运行时引用验证；平铺名称不能证明覆盖。
+  const childrenNode = variable(source, "KIT_COMPOSITE_CHILDREN");
+  if (!ts.isArrayLiteralExpression(childrenNode)) throw new Error("KIT_COMPOSITE_CHILDREN must be an array");
+  const children = childrenNode.elements.map((node) => ({ parent: literal(property(node, "parent")), child: literal(property(node, "child")), via: "renderer" }));
+  return { exclusions, children };
+}
+
+/** 只走运行时引用；类型注解、import 声明和说明文字不能证明 child 可达。 */
+function runtimeReferences(symbol, checker) {
+  const references = new Set();
+  for (const declaration of symbol?.declarations ?? []) {
+    const body = declaration.body ?? declaration.initializer;
+    if (!body) continue;
+    const walk = (node) => {
+      if (ts.isTypeNode(node)) return;
+      if (ts.isIdentifier(node) && !(node.parent.name === node && (ts.isPropertyAssignment(node.parent) || ts.isVariableDeclaration(node.parent)))) {
+        const target = unalias(checker, checker.getSymbolAtLocation(node));
+        if (target && target !== symbol) references.add(target);
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(body);
+  }
+  return references;
+}
+function consumesProp(symbol, propName) {
+  let consumed = false;
+  for (const declaration of symbol?.declarations ?? []) {
+    const body = declaration.body ?? declaration.initializer;
+    if (!body) continue;
+    visit(body, (node) => {
+      if (ts.isPropertyAccessExpression(node) && node.name.text === propName && ts.isIdentifier(node.expression) && node.expression.text === "props") consumed = true;
+      if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "props" && ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === propName) consumed = true;
+    });
+  }
+  return consumed;
+}
+
+function runtimeReaches(parent, child, checker, seen = new Set()) {
+  if (!parent || !child || seen.has(parent)) return false;
+  seen.add(parent);
+  for (const reference of runtimeReferences(parent, checker)) {
+    if (reference === child || runtimeReaches(reference, child, checker, seen)) return true;
+  }
+  return false;
+}
+
+function renderable(symbol, checker, seen = new Set()) {
+  if (!symbol || seen.has(symbol)) return false;
+  seen.add(symbol);
+  for (const declaration of symbol.declarations ?? []) {
+    const type = declaration.type?.getText() ?? "";
+    if (/\bJSX\.Element\b/.test(type)) return true;
+    let jsx = false;
+    const body = declaration.body ?? declaration.initializer;
+    if (body) visit(body, (node) => { if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) jsx = true; });
+    if (jsx) return true;
+  }
+  // 包装函数返回别的组件也不可伪装成 utility exclusion。
+  for (const reference of runtimeReferences(symbol, checker)) {
+    if (renderable(reference, checker, seen)) return true;
+  }
+  return false;
+}
+
+function inventory(modules, barrel, manifest, previewManifest) {
+  const publicExports = modules.get(barrel).found;
+  const { entries, relations, groups } = parseManifest(manifest);
+  const { exclusions, children } = parseExcludedExports(previewManifest);
+  const typeOnlyPublic = modules.get(barrel).typeExports;
+  const typeOnlyAudit = [...typeOnlyPublic].map(([name, info]) => ({ name, targetIsValue: Boolean(info.flags & ts.SymbolFlags.Value), targetFlags: info.flags, declarations: info.declarations.map((node) => ({ file: node.getSourceFile().fileName, text: node.getText() })) }));
+  console.log(`kit-type-only-audit: count=${typeOnlyPublic.size} names=${JSON.stringify(typeOnlyAudit)}`);
+  const entryNames = new Set();
+  const aliasNames = new Set();
+  for (const entry of entries) {
+    for (const name of [entry.name, ...entry.aliases]) {
+      // Resizable 是非公开逻辑名称；它的真实公开 alias 单独计数。
+      if (!publicExports.has(name)) {
+        if (name !== entry.name || !entry.aliases.some((alias) => publicExports.has(alias))) throw new Error(`manifest name is not public: ${name}`);
+        continue;
+      }
+      if (entryNames.has(name) || aliasNames.has(name)) throw new Error(`duplicate manifest name: ${name}`);
+      if (!renderable(publicExports.get(name).symbol, modules.checker)) throw new Error(`non-renderable public export cannot be a preview entry or alias: ${name}`);
+      (name === entry.name ? entryNames : aliasNames).add(name);
+    }
+  }
+  const manifestNames = new Set([...entryNames, ...aliasNames]);
+  const childNames = new Set();
+  const reachableRelations = [];
+  const pending = [...relations, ...children];
+  const reachable = new Set(manifestNames);
+  for (const entry of entries) if (entry.aliases.some((alias) => reachable.has(alias))) reachable.add(entry.name);
+  while (pending.length) {
+    const index = pending.findIndex(({ parent }) => reachable.has(parent));
+    if (index < 0) throw new Error(`unreachable composite parents: ${JSON.stringify(pending)}`);
+    const [relation] = pending.splice(index, 1);
+    const { child, parent, via } = relation;
+    if (!publicExports.has(child)) throw new Error(`composite child is not public: ${child}`);
+    if (!renderable(publicExports.get(child).symbol, modules.checker)) throw new Error(`non-renderable export cannot be a composite child: ${child}`);
+    if (via === "compose") {
+      const entry = entries.find((candidate) => candidate.name === parent);
+      const parentSymbol = publicExports.get(parent)?.symbol ?? entry?.aliases.map((alias) => publicExports.get(alias)?.symbol).find(Boolean);
+      if (!consumesProp(parentSymbol, relation.slot)) throw new Error(`composite child slot is not consumed by renderer: ${parent}.${relation.slot} -> ${child}`);
+    }
+    if (via === "renderer") {
+      const entry = entries.find((entry) => entry.name === parent);
+      const parentSymbol = publicExports.get(parent)?.symbol ?? entry?.aliases.map((alias) => publicExports.get(alias)?.symbol).find(Boolean);
+      if (!runtimeReaches(parentSymbol, publicExports.get(child).symbol, modules.checker)) throw new Error(`composite child not used by renderer: ${parent} -> ${child}`);
+    }
+    reachable.add(child);
+    reachableRelations.push(relation);
+    // entry 同时用作另一个 demo 的内容不是第二个分类。
+    if (!manifestNames.has(child)) childNames.add(child);
+  }
+  const publicExclusions = new Map();
+  const publicTypeOnly = new Map();
+  const rationalePathRoot = path.resolve(HERE, "../..");
+  for (const [name, rationale] of exclusions) {
+    if (typeOnlyPublic.has(name)) {
+      const info = typeOnlyPublic.get(name);
+      if (info.flags & ts.SymbolFlags.Value) throw new Error(`type-only exclusion resolves to a runtime value: ${name}`);
+      if (!validRationale(rationale)) throw new Error(`empty type-only exclusion rationale: ${name}`);
+      const declarations = info.declarations.map((node) => { const sourceFile = node.getSourceFile().fileName; const relative = path.relative(rationalePathRoot, sourceFile); return { file: relative.startsWith("..") ? path.basename(sourceFile) : relative.split(path.sep).join("/"), kind: ts.SyntaxKind[node.kind] }; });
+      const expectedKinds = new Set(declarations.map(({ kind }) => kind === "InterfaceDeclaration" ? "interface" : kind === "TypeAliasDeclaration" ? "type alias" : "unsupported"));
+      if (expectedKinds.size !== 1 || expectedKinds.has("unsupported")) throw new Error(`unsupported type-only declaration kind: ${name} (${[...expectedKinds].join(",")})`);
+      const kind = [...expectedKinds][0];
+      for (const declaration of declarations) if (!(rationale.toLowerCase().includes(kind) && rationale.includes(`declared by ${declaration.file}`))) throw new Error(`type-only exclusion rationale disagrees with declaration kind/file: ${name} expected ${kind} declared by ${declaration.file}`);
+      publicTypeOnly.set(name, { rationale, declarations });
+      continue;
+    }
+    if (!publicExports.has(name)) throw new Error(`stale or non-public exclusion: ${name}`);
+    if (renderable(publicExports.get(name).symbol, modules.checker)) throw new Error(`renderable export cannot be excluded: ${name}`);
+    publicExclusions.set(name, rationale);
+  }
+  for (const name of typeOnlyPublic.keys()) if (!publicTypeOnly.has(name)) throw new Error(`unclassified public type-only export: ${name}`);
+  console.log(`kit-classification-audit: public=${publicExports.size} entries=${entryNames.size} aliases=${aliasNames.size} children=${childNames.size} exclusions=${publicExclusions.size} relations=${reachableRelations.length}`);
+  const audit = { public: publicExports.size, publicNames: [...publicExports.keys()].sort(), entries: [...entryNames].sort(), aliases: [...aliasNames].sort(), children: [...childNames].sort(), exclusions: Object.fromEntries([...publicExclusions].sort()), relations: reachableRelations };
+  console.log(`kit-classification: ${JSON.stringify(audit)}`);
+  validateClassification([...publicExports.keys()], manifestNames, childNames, publicExclusions);
+  for (const name of aliasNames) if (!renderable(publicExports.get(name).symbol, modules.checker)) throw new Error(`public alias is not a renderer: ${name}`);
+  return { entries, manifestNames, subNames: [...new Set(relations.map(({ child }) => child))].sort(), groups, audit, typeOnlyAudit: Object.fromEntries([...publicTypeOnly].sort(([a], [b]) => a.localeCompare(b))) };
+}
+
+function validateClassification(publicNames, manifestNames, childNames, exclusions) {
+  const buckets = [manifestNames, childNames, new Set(exclusions.keys())];
+  const overlap = [];
+  for (let i = 0; i < buckets.length; i++) for (let j = i + 1; j < buckets.length; j++) {
+    for (const name of buckets[i]) if (buckets[j].has(name)) overlap.push(name);
+  }
+  if (overlap.length) throw new Error(`overlapping export classifications: ${[...new Set(overlap)].sort().join(", ")}`);
+  for (const [name, rationale] of exclusions) if (!validRationale(rationale)) throw new Error(`empty exclusion rationale: ${name}`);
+  const classified = new Set([...manifestNames, ...childNames, ...exclusions.keys()]);
+  const unclassified = unclassifiedExports(publicNames, classified);
+  if (unclassified.length) throw new Error(`unclassified public kit exports (${unclassified.length}): ${unclassified.join(", ")}`);
+  return classified;
+}
+
+function unclassifiedExports(publicNames, classified) {
+  return publicNames.filter((name) => !classified.has(name));
+}
+
+function classificationSelfTest() {
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "kit-classification-"));
+  try {
+    const write = (name, value) => fs.writeFileSync(path.join(fixture, name), value);
+    write("parts.tsx", 'export const Child = () => <span />; export const Parent = (props: { children?: JSX.Element; menu?: JSX.Element }) => <section>{props.children}{props.menu}</section>; export const InlineParent = () => <RendererChild />; export const RendererChild = () => <small />; export const ContextMenu = (props: { menu?: JSX.Element }) => <div>{props.menu}</div>; export const DropdownMenu = (props: { children?: JSX.Element }) => <div>{props.children}</div>; export const token = 1; export const color = {}; export const WORKSPACE_SIDEBAR_MAX_RATIO = 0.5; export const clampWorkspaceSidebarWidth = (value: number) => value; export type OnlyType = { value: string };');
+    write("private.tsx", 'export const PrivateLocal = () => <aside />;');
+    write("star.ts", 'export * from "./parts";');
+    write("index.ts", 'export * from "./star"; import { Parent as Local } from "./parts"; export { Local as Alias }; export {\n Child as Multiline\n} from "./parts"; export type { OnlyType } from "./parts";');
+    const manifest = path.join(fixture, "manifest.tsx");
+    const preview = path.join(fixture, "inventory.ts");
+    const base = 'export const KIT_GROUPS = []; export const KIT_MANIFEST = [{ name: "Parent", aliases: ["Alias", "Multiline"], compose: (need) => { const Child = need("Child"); return { children: <Child /> }; } }, { name: "InlineParent" }, { name: "ContextMenu", compose: (need) => { const Child = need("Child"); return { menu: <Child /> }; } }, { name: "DropdownMenu", compose: (need) => { const Child = need("Child"); return { children: <Child /> }; } }];';
+    const componentManifest = 'export const COMPONENTS_MANIFEST = [...KIT_MANIFEST.map((entry) => entry), ...PREVIEW_MANIFEST]; export const COMPONENTS_PREVIEW_MANIFEST = { entries: COMPONENTS_MANIFEST, excludedExports: EXCLUDED_KIT_EXPORTS };';
+    const typeRationale = "Type alias declared by parts.tsx; no runtime value or renderer.";
+    const exclusions = (reason = "Static numeric token.", children = [{ parent: "InlineParent", child: "RendererChild" }], onlyTypeReason = typeRationale) => `export const KIT_COMPOSITE_CHILDREN = ${JSON.stringify(children)}; export const EXCLUDED_KIT_EXPORTS = { token: ${JSON.stringify(reason)}, color: "design token map", WORKSPACE_SIDEBAR_MAX_RATIO: "layout ratio constant", clampWorkspaceSidebarWidth: "layout helper function", OnlyType: ${JSON.stringify(onlyTypeReason)} }; ${componentManifest}`;
+    write("manifest.tsx", base);
+    write("inventory.ts", exclusions());
+    const run = () => { const modules = scanKit(fixture); return inventory(modules, findBarrel(fixture), manifest, preview); };
+    const result = run();
+    if (JSON.stringify(result.audit.publicNames) !== JSON.stringify(["Alias", "Child", "ContextMenu", "DropdownMenu", "InlineParent", "Multiline", "Parent", "RendererChild", "WORKSPACE_SIDEBAR_MAX_RATIO", "clampWorkspaceSidebarWidth", "color", "token"])) throw new Error("compiler fixture public graph mismatch");
+    const relationResult = run();
+    if (!relationResult.audit.relations.some(({ parent, child, slot }) => parent === "Parent" && child === "Child" && slot === "children")) throw new Error("composition slot fixture failed to accept a consumed child");
+    write("inventory.ts", exclusions("Static numeric token.", [{ parent: "InlineParent", child: "RendererChild" }]));
+    const rendererRelationResult = run();
+    if (!rendererRelationResult.audit.relations.some(({ parent, child }) => parent === "InlineParent" && child === "RendererChild")) throw new Error("renderer relation fixture failed to accept a used child");
+    const rejects = (label, expected, mutate, restore) => {
+      mutate();
+      try {
+        let error;
+        try { run(); } catch (caught) { error = caught; }
+        if (!error || !expected.test(error.message)) throw new Error(`${label}: wrong failure: ${error?.message ?? "accepted"}`);
+        console.log(`compiler-fixture: PASS ${label} (${error.message})`);
+      } finally { restore(); }
+    };
+    rejects("ContextMenu menu slot removed", /composite child slot is not consumed by renderer: ContextMenu.menu/, () => write("parts.tsx", fs.readFileSync(path.join(fixture, "parts.tsx"), "utf8").replace("export const ContextMenu = (props: { menu?: JSX.Element }) => <div>{props.menu}</div>", "export const ContextMenu = (_props: { menu?: JSX.Element }) => <div />")), () => write("parts.tsx", 'export const Child = () => <span />; export const Parent = (props: { children?: JSX.Element; menu?: JSX.Element }) => <section>{props.children}{props.menu}</section>; export const InlineParent = () => <RendererChild />; export const RendererChild = () => <small />; export const ContextMenu = (props: { menu?: JSX.Element }) => <div>{props.menu}</div>; export const DropdownMenu = (props: { children?: JSX.Element }) => <div>{props.children}</div>; export const token = 1; export const color = {}; export const WORKSPACE_SIDEBAR_MAX_RATIO = 0.5; export const clampWorkspaceSidebarWidth = (value: number) => value; export type OnlyType = { value: string };'));
+    rejects("DropdownMenu children slot removed", /composite child slot is not consumed by renderer: DropdownMenu.children/, () => write("parts.tsx", fs.readFileSync(path.join(fixture, "parts.tsx"), "utf8").replace("export const DropdownMenu = (props: { children?: JSX.Element }) => <div>{props.children}</div>", "export const DropdownMenu = (_props: { children?: JSX.Element }) => <div />")), () => write("parts.tsx", 'export const Child = () => <span />; export const Parent = (props: { children?: JSX.Element; menu?: JSX.Element }) => <section>{props.children}{props.menu}</section>; export const InlineParent = () => <RendererChild />; export const RendererChild = () => <small />; export const ContextMenu = (props: { menu?: JSX.Element }) => <div>{props.menu}</div>; export const DropdownMenu = (props: { children?: JSX.Element }) => <div>{props.children}</div>; export const token = 1; export const color = {}; export const WORKSPACE_SIDEBAR_MAX_RATIO = 0.5; export const clampWorkspaceSidebarWidth = (value: number) => value; export type OnlyType = { value: string };'));
+    for (const name of ["color", "WORKSPACE_SIDEBAR_MAX_RATIO", "clampWorkspaceSidebarWidth"]) {
+      rejects(`non-renderable entry ${name}`, new RegExp(`non-renderable public export cannot be a preview entry or alias: ${name}`), () => write("manifest.tsx", base.replace('{ name: "InlineParent" }', `{ name: "${name}" }`)), () => write("manifest.tsx", base));
+      rejects(`non-renderable composite child ${name}`, new RegExp(`non-renderable export cannot be a composite child: ${name}`), () => write("inventory.ts", exclusions("Static numeric token.", [{ parent: "InlineParent", child: name }])), () => write("inventory.ts", exclusions()));
+    }
+    write("manifest.tsx", base);
+    write("inventory.ts", exclusions());
+    rejects("new renderable", /unclassified.*Added/, () => write("parts.tsx", fs.readFileSync(path.join(fixture, "parts.tsx"), "utf8") + ' export const Added = () => <div />;'), () => write("parts.tsx", 'export const Child = () => <span />; export const Parent = (props: { children?: JSX.Element; menu?: JSX.Element }) => <section>{props.children}{props.menu}</section>; export const InlineParent = () => <RendererChild />; export const RendererChild = () => <small />; export const ContextMenu = (props: { menu?: JSX.Element }) => <div>{props.menu}</div>; export const DropdownMenu = (props: { children?: JSX.Element }) => <div>{props.children}</div>; export const token = 1; export const color = {}; export const WORKSPACE_SIDEBAR_MAX_RATIO = 0.5; export const clampWorkspaceSidebarWidth = (value: number) => value; export type OnlyType = { value: string };'));
+    rejects("missing child relation", /unclassified.*Child/, () => write("manifest.tsx", 'export const KIT_GROUPS = []; export const KIT_MANIFEST = [{ name: "Parent", aliases: ["Alias", "Multiline"] }, { name: "InlineParent" }];'), () => write("manifest.tsx", base));
+    rejects("type-only rationale kind mismatch", /rationale disagrees with declaration kind\/file.*OnlyType/, () => write("inventory.ts", exclusions("Static numeric token.", [], typeRationale.replace("Type alias declared by", "Interface declared by"))), () => write("inventory.ts", exclusions()));
+    rejects("type-only rationale source mismatch", /rationale disagrees with declaration kind\/file.*OnlyType/, () => write("inventory.ts", exclusions("Static numeric token.", [], typeRationale.replace("parts.tsx", "other.tsx"))), () => write("inventory.ts", exclusions()));
+    rejects("empty exclusion", /empty exclusion/, () => write("inventory.ts", exclusions(" ")), () => write("inventory.ts", exclusions()));
+    rejects("overlap", /duplicate manifest name|overlapping/, () => write("manifest.tsx", base.replace('{ name: "InlineParent" }', '{ name: "InlineParent", aliases: ["Parent"] }')), () => write("manifest.tsx", base));
+    rejects("renderable exclusion", /renderable export cannot be excluded/, () => write("inventory.ts", exclusions().replace('token:', 'Child: "not allowed", token:')), () => write("inventory.ts", exclusions()));
+    rejects("manifest entries not canonical", /entries must reference COMPONENTS_MANIFEST/, () => write("inventory.ts", exclusions().replace('entries: COMPONENTS_MANIFEST', 'entries: []')), () => write("inventory.ts", exclusions()));
+    console.log("compiler-fixture: PASS export-star, local alias, multiline re-export, type-only ignored, nonpublic local ignored");
+  } finally { fs.rmSync(fixture, { recursive: true, force: true }); }
+  const publicNames = ["Button", "CardHeader", "color"];
+  validateClassification(publicNames, new Set(["Button"]), new Set(["CardHeader"]), new Map([["color", "Design token map; not a renderable component."]]));
+  for (const [label, run] of [
+    ["unclassified public renderable", () => validateClassification([...publicNames, "AddedPublicExport"], new Set(["Button"]), new Set(["CardHeader"]), new Map([["color", "Design token map; not a renderable component."]]))],
+    ["overlapping classifications", () => validateClassification(publicNames, new Set(["Button"]), new Set(["Button", "CardHeader"]), new Map([["color", "Design token map; not a renderable component."]]))],
+    ["empty exclusion rationale", () => validateClassification(publicNames, new Set(["Button"]), new Set(["CardHeader"]), new Map([["color", " "]]))],
+  ]) {
+    let failed = false;
+    try { run(); } catch { failed = true; }
+    if (!failed) throw new Error(`${label} negative control failed`);
+  }
+  console.log("kit-classification-self-test: PASS (generation gate accepts exact partition and rejects unknown, overlap, empty rationale)");
+}
+
+function generate({ kit, manifest, out, preview = DEFAULT_PREVIEW }) {
+  // The preview manifest is an input to the kit inventory too (exclusions and
+  // composite children are declared there). Name the missing file here rather
+  // than letting an ENOENT surface from deep inside the parser.
+  if (!fs.existsSync(path.join(preview, "preview-manifest.tsx"))) {
+    throw new Error(`preview manifest is missing: ${path.relative(HERE, path.join(preview, "preview-manifest.tsx"))}`);
+  }
   const modules = scanKit(kit);
   const barrel = findBarrel(kit);
   const resolution = new Map(); // name -> { file, via, ambiguous: string[] }
@@ -258,34 +540,14 @@ function generate({ kit, manifest, out }) {
   }
 
   for (const [name, files] of all) {
-    const definitions = files.filter((file) => modules.get(file).found.get(name)?.definition);
-    const candidates = definitions.length > 0 ? definitions : files;
-    const sorted = [...candidates].sort((a, b) => a.length - b.length || a.localeCompare(b));
-    const viaBarrel = barrel && barrelReaches(barrel, modules, name);
-    const file = viaBarrel ? barrel : sorted[0];
-    resolution.set(name, {
-      file,
-      via: viaBarrel ? "barrel" : "direct",
-      ambiguous: sorted.filter((candidate) => candidate !== file),
-    });
+    const viaBarrel = modules.get(barrel).found.has(name);
+    const sorted = [...files].sort((a, b) => a.length - b.length || a.localeCompare(b));
+    resolution.set(name, { file: viaBarrel ? barrel : sorted[0], via: viaBarrel ? "barrel" : "direct", ambiguous: [] });
   }
-
   const names = [...resolution.keys()].sort((a, b) => a.localeCompare(b));
+  const { entries: manifestEntries, manifestNames, subNames, groups, audit, typeOnlyAudit } = inventory(modules, barrel, manifest, path.join(preview, "preview-manifest.tsx"));
 
-  const { entries: manifestEntries, subNames, groups } = parseManifest(manifest);
-  if (manifestEntries.length < 20) {
-    throw new Error(
-      `the manifest parsed to only ${manifestEntries.length} entries (${manifest}); ` +
-        "expected >= 20 — keep one `name: \"<Name>\"` line per entry",
-    );
-  }
-  const manifestNames = new Set();
-  for (const entry of manifestEntries) {
-    if (manifestNames.has(entry.name)) throw new Error(`duplicate manifest name: ${entry.name}`);
-    manifestNames.add(entry.name);
-    for (const alias of entry.aliases) manifestNames.add(alias);
-  }
-  // Only what the manifest (an alias, or a composite's `need("...")`) can
+  // Only what the manifest (an alias, or a composite's `need("..."))
   // render is imported: a kit module nothing here needs must not be able to
   // break the gallery's build.
   const needed = new Set([...manifestNames, ...subNames]);
@@ -302,9 +564,9 @@ function generate({ kit, manifest, out }) {
   body.push("// is the kit's door, not a gallery bug: land the component, re-run the gate.");
   body.push("// Every other export the kit has is only listed (kitUnlisted), not imported:");
   body.push("// a module no manifest entry needs cannot break the gallery's build.");
-  body.push(`// kit:      ${path.relative(process.cwd(), kit) || kit}`);
+  body.push(`// kit:      ${path.relative(HERE, kit).split(path.sep).join("/")}`);
   body.push(`// barrel:   ${barrel ? `${importSpecifier(barrel)} (public exit)` : "none (no index.ts)"}`);
-  body.push(`// exported: ${names.length} (imported ${imported.length}, unlisted ${unlisted.length})`);
+  body.push(`// public runtime exports: ${audit.public}; scanned module value names: ${names.length} (imported ${imported.length}, unlisted ${unlisted.length})`);
   if (subNames.length > 0) body.push(`// composite sub-components: ${subNames.length}${missingSubs.length ? ` (missing ${missingSubs.join(", ")})` : ""}`);
   const ambiguous = imported.filter((name) => resolution.get(name).ambiguous.length > 0);
   if (ambiguous.length > 0) {
@@ -330,6 +592,9 @@ function generate({ kit, manifest, out }) {
   body.push("export const kitComponentSources: Record<string, string> = {");
   for (const name of imported) body.push(`  ${JSON.stringify(name)}: ${JSON.stringify(importSpecifier(resolution.get(name).file))},`);
   body.push("};");
+  body.push("");
+  body.push("/** Exact public-barrel inventory: runtime values and compiler-only type exports. */");
+  body.push(`export const kitPublicInventory = ${JSON.stringify({ runtime: audit.public, typeOnly: typeOnlyAudit })} as const;`);
   body.push("");
   body.push("/** name -> whether it came from the public exit or a module directly. */");
   body.push("export const kitComponentVia: Record<string, string> = {");
@@ -363,6 +628,7 @@ function generate({ kit, manifest, out }) {
     .map((entry) => entry.name);
 
   return {
+    audit,
     resolution,
     groups,
     names,
@@ -516,8 +782,81 @@ function assertPages(files, manifest, subNames = []) {
 
 // ---------------------------------------------------------------------------
 
+function generatePreview({ preview, manifest, previewOut }) {
+  const previewManifest = path.join(preview, "preview-manifest.tsx");
+  // No fallback to the kit manifest: `PREVIEW_MANIFEST` lives only in the
+  // preview manifest, so reading the kit file here would parse it as the preview
+  // inventory and emit a registry of the wrong entries (and hide the real
+  // problem). A missing preview manifest is a hard error naming the path.
+  if (!fs.existsSync(previewManifest)) throw new Error(`preview manifest is missing: ${path.relative(HERE, previewManifest)}`);
+  const declaration = variable(sourceFile(previewManifest), "PREVIEW_MANIFEST");
+  const names = [];
+  visit(declaration, (node) => { if (ts.isPropertyAssignment(node) && node.name.getText() === "name") names.push(literal(node.initializer)); });
+  const modules = scanKit(preview);
+  const lines = ["// GENERATED by web/kit/gen-registry.mjs — do not edit by hand."];
+  const resolved = [];
+  const missing = [];
+  for (const name of names) {
+    const candidates = [...modules].filter(([, value]) => value.found.has(name));
+    if (candidates.length !== 1) {
+      // A preview name with no single renderer export is a missing registry
+      // entry, not a silent omission: the summary reports it and the exit is
+      // non-zero.
+      missing.push(name);
+      continue;
+    }
+    const [file] = candidates[0];
+    const specifier = `./${path.relative(preview, file).replace(/\.tsx?$/, "").split(path.sep).join("/")}`;
+    const symbol = `preview${resolved.length}`;
+    lines.push(`import { ${name} as ${symbol} } from ${JSON.stringify(specifier)};`);
+    resolved.push({ name, symbol, specifier });
+  }
+  lines.push("export const previewComponents: Record<string, unknown> = {");
+  for (const item of resolved) lines.push(`  ${JSON.stringify(item.name)}: ${item.symbol},`);
+  lines.push("};", "export const previewComponentSources: Record<string, string> = {");
+  for (const item of resolved) lines.push(`  ${JSON.stringify(item.name)}: ${JSON.stringify(item.specifier)},`);
+  lines.push("};");
+  fs.mkdirSync(path.dirname(previewOut), { recursive: true });
+  fs.writeFileSync(previewOut, `${lines.join("\n")}\n`);
+  return { names, resolved, missing, out: previewOut };
+}
+
+// ---------------------------------------------------------------------------
+// The machine-readable summary. `--check` and a plain generate print the same
+// field names, so a gate reads one contract instead of two dialects; only
+// freshness differs (a generate writes the files, a check compares them).
+
+/** Kit registry summary lines, identical in check and generate mode. */
+function kitSummary(generated) {
+  const { names, imported, manifestEntries, missing, missingSubs, subNames, unlisted, barrel, kitPresent } = generated;
+  return [
+    `kit-registry: kit=${kitPresent ? "present" : "absent"} barrel=${barrel ? "yes" : "no"} exported=${names.length} imported=${imported.length}`,
+    `kit-registry: manifest=${manifestEntries.length} missing=${missing.length} unlisted=${unlisted.length} sub=${subNames.length} sub-missing=${missingSubs.length}`,
+  ];
+}
+
+/** Preview registry summary lines, identical in check and generate mode. */
+function previewSummary(figures) {
+  return `preview-registry: manifest=${figures.names.length} resolved=${figures.resolved.length} missing=${figures.missing.length}`;
+}
+
+/**
+ * One freshness line naming BOTH generated registries. `stale` is the NUMBER of
+ * stale registries (0/1/2), not a boolean collapsed to 1: the previous
+ * `kitFresh && previewFresh ? 0 : 1` printed the same `stale=1` when both were
+ * stale, so a gate reading the count could not tell one from two.
+ */
+function freshnessSummary(kitFresh, previewFresh) {
+  const stale = (kitFresh ? 0 : 1) + (previewFresh ? 0 : 1);
+  return `registry-freshness: kit=${kitFresh ? "PASS" : "STALE"} preview=${previewFresh ? "PASS" : "STALE"} stale=${stale} check=isolated-temp`;
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.selfTestClassification) {
+    classificationSelfTest();
+    return 0;
+  }
 
   if (args.emitSection) {
     fs.writeFileSync(args.emitSection.file, `${scrollScript(args.emitSection.label)}\n`);
@@ -525,7 +864,38 @@ function main() {
     return 0;
   }
 
+  if (args.check) {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "kit-registry-check-"));
+    try {
+      const tempKit = path.join(temp, "kit-registry.generated.tsx");
+      const tempPreview = path.join(temp, "preview-registry.generated.tsx");
+      const generated = generate({ ...args, out: tempKit });
+      const previewGenerated = generatePreview({ preview: args.preview, manifest: args.manifest, previewOut: tempPreview });
+      // 摘要先行：即使文件陈旧，门禁也先拿到同一份机器读数。
+      for (const line of kitSummary(generated)) console.log(line);
+      console.log(previewSummary(previewGenerated));
+      const comparisons = [
+        { label: "kit", actual: args.out, expected: tempKit },
+        { label: "preview", actual: args.previewOut, expected: tempPreview },
+      ];
+      const stale = comparisons
+        .map((comparison) => ({ ...comparison, fresh: fs.existsSync(comparison.actual) && fs.readFileSync(comparison.actual).equals(fs.readFileSync(comparison.expected)) }))
+        .filter((comparison) => !comparison.fresh);
+      console.log(freshnessSummary(!stale.some(({ label }) => label === "kit"), !stale.some(({ label }) => label === "preview")));
+      // 两类失败分开报：缺少 kit/preview 条目与生成文件陈旧都不是“新鲜”。
+      const missing = previewGenerated.missing.length;
+      if (missing) console.error(`preview-registry: missing renderers (${missing}): ${previewGenerated.missing.join(", ")}`);
+      if (generated.missing.length) console.error(`kit-registry: manifest entries with no kit export (${generated.missing.length}): ${generated.missing.join(", ")}`);
+      if (stale.length) console.error(`registry stale: ${stale.map(({ label, actual }) => `${label} (${path.relative(HERE, actual)})`).join(", ")}`);
+      if (missing || generated.missing.length || stale.length) return 1;
+      console.log("registry freshness: PASS (kit + preview byte-identical; check generated in isolated temporary files)");
+      return 0;
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  }
   const generated = generate(args);
+  const previewGenerated = generatePreview({ preview: args.preview, manifest: args.manifest, previewOut: args.previewOut });
 
   if (args.emitSections) {
     fs.writeFileSync(args.emitSections, `${JSON.stringify(generated.groups, null, 2)}\n`);
@@ -556,12 +926,15 @@ function main() {
   }
 
   const { names, imported, manifestEntries, missing, missingSubs, subNames, unlisted, barrel, kitPresent } = generated;
-  console.log(`kit-registry: kit=${kitPresent ? "present" : "absent"} barrel=${barrel ? "yes" : "no"} exported=${names.length} imported=${imported.length}`);
-  console.log(`kit-registry: manifest=${manifestEntries.length} missing=${missing.length} unlisted=${unlisted.length} sub=${subNames.length} sub-missing=${missingSubs.length}`);
+  // 与 --check 共用同一套字段：门禁只读一种契约。
+  for (const line of kitSummary(generated)) console.log(line);
+  console.log(previewSummary(previewGenerated));
+  console.log(freshnessSummary(true, true).replace("check=isolated-temp", "check=written"));
   if (missing.length) console.log(`missing: ${missing.join(", ")}`);
+  if (previewGenerated.missing.length) console.log(`preview missing: ${previewGenerated.missing.join(", ")}`);
   if (missingSubs.length) console.log(`missing sub-components: ${missingSubs.join(", ")}`);
   if (unlisted.length) console.log(`unlisted: ${unlisted.join(", ")}`);
-  return 0;
+  return missing.length > 0 || previewGenerated.missing.length > 0 ? 1 : 0;
 }
 
 process.exit(main());

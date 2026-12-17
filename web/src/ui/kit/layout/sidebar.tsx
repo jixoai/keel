@@ -83,6 +83,8 @@ export interface SidebarProps {
   children?: JSX.Element;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Preview-only: keep the layout interactive without reading/writing device storage. */
+  persist?: boolean;
 }
 
 /** The left column: a fixed panel of the shell's split, 264px by default. */
@@ -103,6 +105,7 @@ export function Sidebar(props: SidebarProps) {
   // Restore the persisted width once. Alpha is zero-compat: only this build's
   // key is read; the old `zcode:` keys are not migrated (issue #147 review).
   effect(() => {
+    if (props.persist === false) return;
     void (async () => {
       const stored = await Storage.getItem(PANE_WIDTH_STORAGE_KEYS.secondaryNav);
       if (stored === null) return;
@@ -120,7 +123,7 @@ export function Sidebar(props: SidebarProps) {
     const resolvedWidthPx = untracked(() => Math.min(ratioClamped, maxWidthPx()));
     widthPx.set(resolvedWidthPx);
     props.onWidthChange?.(resolvedWidthPx);
-    if (options.persist) {
+    if (options.persist && props.persist !== false) {
       void Storage.setItem(PANE_WIDTH_STORAGE_KEYS.secondaryNav, String(resolvedWidthPx));
     }
   };

@@ -14,15 +14,15 @@
 // from `─`/`│` cells; the label renders as text in the middle row.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
-import { color, space, typeScale, weight } from "../tokens";
+import { alpha, color, space, typeScale, weight } from "../tokens";
 
 function Rule(props: { vertical: boolean }) {
   return (
     <View
       style={
         props.vertical
-          ? { width: 1, alignSelf: "stretch", backgroundColor: color.border }
-          : { height: 1, flex: 1, backgroundColor: color.border }
+          ? { width: 1, alignSelf: "stretch", backgroundColor: alpha(color.mutedForeground, 0.35) }
+          : { height: 1, flex: 1, backgroundColor: alpha(color.mutedForeground, 0.35) }
       }
     />
   );

@@ -9,7 +9,8 @@ import { expect, open, test } from "nsh/test";
 import { KIT_MANIFEST } from "./kit-manifest";
 
 test("TUI: gallery renders the grid and every manifest entry is accounted for", async () => {
-  const app = await open("./App.tsx");
+  // No mode defaults to the ComponentsPreview single-item surface; `?mode=kit` is the historical gallery contract.
+  const app = await open("./KitGalleryHarness.tsx");
   const page = app.texts().join("\n");
   expect(page).toContain("Keel UI Kit Gallery");
   for (const entry of KIT_MANIFEST) {

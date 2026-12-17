@@ -32,6 +32,7 @@ export function KbdCap(props: { label: string; style?: StyleProp<ViewStyle> }) {
           borderRadius: radius.xs,
           borderCurve: "continuous",
           ...glassControl(),
+          borderColor: color.fieldEdge,
         },
         props.style ?? null,
       ]}
