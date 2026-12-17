@@ -410,7 +410,7 @@ async function captureStates(chrome, base, name, cases) {
     } else {
       await chrome.wait(`document.querySelector(${JSON.stringify(entry.wait)})`, 25000);
     }
-    await shot(chrome, "after", `${name}-${entry.state}-${vp.name}-${theme}-${locale}`);
+    await shot(chrome, "after", `state-${name}-${entry.state}-${vp.name}-${theme}-${locale}`);
     if (entry.assertText) {
       const body = await text(chrome);
       check(`${name} ${entry.state} copy`, body.includes(entry.assertText), body.slice(0, 160));
