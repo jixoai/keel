@@ -349,7 +349,7 @@ async function captureSuccess(chrome, phase, base) {
         await chrome.wait("document.querySelector('[data-testid=settings-default-model], [data-testid=settings-models-permission]')", 20000);
         await shot(chrome, phase, `settings-models-success-${suffix}`);
         const modelsText = await text(chrome);
-        if (phase === "after" && locale.name === "en") check(`en models copy — ${suffix}`, modelsText.includes("Model access") && !/当前默认模型|添加 Provider/.test(modelsText), modelsText.slice(0, 160));
+        if (phase === "after" && locale.name === "en") check(`en models copy — ${suffix}`, modelsText.includes("Model access") && !/当前默认模型|添加 Provider|一个服务商|上下文|输出上限|输入价|输出价/.test(modelsText), modelsText.slice(0, 160));
 
         await openSettings(chrome, base, "secrets");
         await chrome.wait("document.querySelector('[data-testid=settings-secrets]')", 20000);
