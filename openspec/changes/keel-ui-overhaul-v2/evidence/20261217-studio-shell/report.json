@@ -2,7 +2,7 @@
   "change": "keel-ui-overhaul-v2",
   "slice": "Slice 1 · Studio shell & workspace",
   "issue": 228,
-  "generatedAt": "2026-12-17T06:14:22.008Z",
+  "generatedAt": "2026-12-17T06:41:27.564Z",
   "outDir": "openspec/changes/keel-ui-overhaul-v2/evidence/20261217-studio-shell",
   "checks": [
     {
@@ -1901,8 +1901,8 @@
       "phase": "before",
       "name": "conversation-1280-light",
       "path": "before/conversation-1280-light.png",
-      "bytes": 227724,
-      "sha256": "31540b86d3d575309edb83fd8fb6a6b579354804c6eaed0ac4a163e4d0437e9a",
+      "bytes": 227718,
+      "sha256": "e812bfb35899753778c9e9f6089ce4d1e0eba0c504e9843b467e46acb0dca43e",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -2216,8 +2216,8 @@
       "phase": "after",
       "name": "conversation-1280-dark",
       "path": "after/conversation-1280-dark.png",
-      "bytes": 232522,
-      "sha256": "6edb0de4881dc779456953a29aead00b7eedae8cd83d461012edd6b18e95cb95",
+      "bytes": 232101,
+      "sha256": "a56ec15a3441235ea31363530795c69ee7044390ba280dc3d8a874f23c356c94",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -2225,8 +2225,8 @@
       "phase": "after",
       "name": "conversation-status-1280-dark",
       "path": "after/conversation-status-1280-dark.png",
-      "bytes": 256474,
-      "sha256": "abee86940e896a6a1a7ae9cb79006b0768c13da67cbc97d1a8d8e833e5e03e82",
+      "bytes": 255987,
+      "sha256": "97108586e561f8111a5409d45a63dd09bb918ea950b353b572be319b47002530",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -2297,8 +2297,8 @@
       "phase": "after",
       "name": "workspace-list-390-dark",
       "path": "after/workspace-list-390-dark.png",
-      "bytes": 88447,
-      "sha256": "e67075f1788cfbdb053a0caa7669dbf645373a40ec295444977d1f88385964cb",
+      "bytes": 88465,
+      "sha256": "37d015e3aa2194be465ebccc5b481738188c92b488ba9c9b7c401a9c3f360c0d",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -2432,8 +2432,8 @@
       "phase": "after",
       "name": "state-success-1280-light",
       "path": "after/state-success-1280-light.png",
-      "bytes": 180914,
-      "sha256": "de6bbaaaa67e988ae7f6519e5d68fe75865dec495d0df9e8dc3b2d331156364f",
+      "bytes": 181519,
+      "sha256": "9c5a0f1abf9de187352f798364d94b291b0dcd669ff3525d98e7e3d095806e1c",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -2450,8 +2450,8 @@
       "phase": "after",
       "name": "state-empty-1280-light",
       "path": "after/state-empty-1280-light.png",
-      "bytes": 99705,
-      "sha256": "acab8193110a1982b0c2f62bfe5ab1838636f553fff1bf8d83f5e3b84de157fb",
+      "bytes": 99714,
+      "sha256": "1667f10d2686ca77a5289231762433fee9b46f1e64f7197741a93f53b5d3ee47",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -2477,8 +2477,8 @@
       "phase": "after",
       "name": "state-success-390-dark",
       "path": "after/state-success-390-dark.png",
-      "bytes": 88447,
-      "sha256": "e67075f1788cfbdb053a0caa7669dbf645373a40ec295444977d1f88385964cb",
+      "bytes": 88465,
+      "sha256": "37d015e3aa2194be465ebccc5b481738188c92b488ba9c9b7c401a9c3f360c0d",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -2603,8 +2603,8 @@
       "phase": "after",
       "name": "zh-conversation-390-dark",
       "path": "after/zh-conversation-390-dark.png",
-      "bytes": 78618,
-      "sha256": "84d95ad9d14a9619d8ef12a3ea2efc2ea0fe6639d56a89c756acd254588a8770",
+      "bytes": 78328,
+      "sha256": "693325f25d958093102d2a4373914b742070478c9b114e45f610cd4b8ef0891a",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -2860,13 +2860,13 @@
     },
     "after": {
       "path": "/tmp/keel-v2/after/Keel",
-      "sha256": "b4920a8d7428924c4705f5999ad1b97b66cb322fd552077d6cb49f578fc1d05f",
+      "sha256": "2e9d1dd661d9ba885edf1766f8d8866baee7bb7a5403f3a06e5b7d1e14cd52e1",
       "files": 81
     }
   },
   "baseRef": "origin/main",
   "baseCommit": "f72f4caa0a3be4aa26ffbbd394b5a1461aa92303",
-  "codeCommit": "c271b70b73714d84b7dc111f208ed113099e51ab",
+  "codeCommit": "b2dfa8ed0dced3717aed73981d26e51fd7060282",
   "sourceDirtyAtCapture": false,
   "before": {
     "dist": "/tmp/keel-v2/before/Keel",
@@ -2874,7 +2874,7 @@
   },
   "after": {
     "dist": "/tmp/keel-v2/after/Keel",
-    "sha256": "b4920a8d7428924c4705f5999ad1b97b66cb322fd552077d6cb49f578fc1d05f"
+    "sha256": "2e9d1dd661d9ba885edf1766f8d8866baee7bb7a5403f3a06e5b7d1e14cd52e1"
   },
   "pass": true
 }

@@ -1,9 +1,9 @@
 # Keel Studio · Slice 1 evidence (2026-12-17)
 
 - change: `keel-ui-overhaul-v2` · issue #228 · Slice 1 · Studio shell & workspace
-- base: `origin/main` @ `f72f4caa0a3be4aa26ffbbd394b5a1461aa92303` · code: `c271b70b73714d84b7dc111f208ed113099e51ab` · sourceDirtyAtCapture: `false`
+- base: `origin/main` @ `f72f4caa0a3be4aa26ffbbd394b5a1461aa92303` · code: `b2dfa8ed0dced3717aed73981d26e51fd7060282` · sourceDirtyAtCapture: `false`
 - before package: `c2db5ababd0993562e705a6b760144753abe2f26415d72592c21810f5a262d53` (81 files)
-- after package: `b4920a8d7428924c4705f5999ad1b97b66cb322fd552077d6cb49f578fc1d05f` (81 files)
+- after package: `2e9d1dd661d9ba885edf1766f8d8866baee7bb7a5403f3a06e5b7d1e14cd52e1` (81 files)
 - checks: **49/49** · shots: **87** · UNCOVERED: **0** · console errors: before 0 / after 0 · overflow: 0
 - report: [report.html](./report.html) · machine JSON: [report.json](./report.json)
 
