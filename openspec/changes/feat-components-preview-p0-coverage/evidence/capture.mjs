@@ -7,6 +7,13 @@
 // and light, plus browser interaction checks for press/back. Writes
 // report.json, script-generated report.html and screenshots/ beside this file.
 //
+// #449 truth fix: coverage is parsed from the real coverage inventory
+// (web/kit/preview/shadcn-nsh-coverage.md: summary table, priority list and
+// inventory rows are cross-checked); uncovered is computed from the declared
+// capture matrix vs the shots/checks/probes that actually exist; cleanup is
+// measured by closing the browser/server and re-binding the port. None of
+// these fields are constants.
+//
 // Usage:
 //   cd web/kit && nsh package --target web -o /tmp/keel441-preview
 //   node openspec/changes/feat-components-preview-p0-coverage/evidence/capture.mjs \
@@ -85,6 +92,121 @@ const ENTRIES = [
 const VIEWPORTS = [{ name: "1280x800", width: 1280, height: 800 }, { name: "390x844", width: 390, height: 844 }];
 const THEMES = ["dark", "light"];
 
+const shotKey = (viewport, theme, entry, state) => `${viewport.name}-${theme}-${entry.id}-${state}`;
+const EXPECTED_SHOT_KEYS = [];
+const EXPECTED_CHECK_NAMES = [];
+for (const viewport of VIEWPORTS) {
+  for (const theme of THEMES) {
+    for (const entry of ENTRIES) {
+      for (const state of entry.states) {
+        const key = shotKey(viewport, theme, entry, state);
+        EXPECTED_SHOT_KEYS.push(key);
+        EXPECTED_CHECK_NAMES.push(
+          `${key}: renders ComponentsPreview scenario`,
+          `${key}: no horizontal overflow`,
+          `${key}: theme color ${theme}`,
+          `${key}: 0 console/page/HTTP errors`,
+        );
+      }
+    }
+  }
+}
+const INTERACTION_CHECK_NAMES = [
+  "interaction: Toggle press flips aria-pressed",
+  "interaction: Link app-open stays in preview",
+  "interaction: NavStack back pops to root and hides back button",
+  "interaction: 0 console/page errors",
+];
+EXPECTED_CHECK_NAMES.push(...INTERACTION_CHECK_NAMES);
+
+// Coverage is read from the same inventory the change edited (#433/#441). The
+// summary table, the P0/P1/P2 priority list and the 87 inventory rows must all
+// agree; otherwise `coverage.consistent` is false and the run fails.
+const COVERAGE_FILE = "web/kit/preview/shadcn-nsh-coverage.md";
+const CHANGE_COVERAGE_SLUGS = ["toggle", "link", "nav-stack"];
+const readCoverage = () => {
+  const text = fs.readFileSync(path.join(ROOT, COVERAGE_FILE), "utf8");
+  const rows = [];
+  const summaryTable = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line.startsWith("|")) continue;
+    const cells = line.replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+    const summaryKey = cells[0]?.replace(/\*\*/g, "");
+    const summaryValue = cells[1]?.replace(/\*\*/g, "");
+    if (cells.length === 3 && ["covered", "page-fitted", "missing", "total"].includes(summaryKey) && /^\d+$/.test(summaryValue)) {
+      summaryTable[summaryKey] = Number(summaryValue);
+      continue;
+    }
+    if (cells.length !== 6) continue;
+    const [slug, title, status, evidence, priority, apple] = cells;
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) continue;
+    if (!["covered", "page-fitted", "missing"].includes(status)) continue;
+    rows.push({ slug, title, status, evidence, priority, apple });
+  }
+  const priorityList = {};
+  for (const match of text.matchAll(/^- \*\*P([012]) \((\d+)\)\*\*/gm)) priorityList[`p${match[1]}`] = Number(match[2]);
+  const countStatus = (status) => rows.filter((row) => row.status === status).length;
+  const countPriority = (priority) => rows.filter((row) => row.status === "missing" && new RegExp(`\\b${priority}\\b`).test(row.priority)).length;
+  const computed = {
+    p0: countPriority("P0"),
+    p1: countPriority("P1"),
+    p2: countPriority("P2"),
+    covered: countStatus("covered"),
+    pageFitted: countStatus("page-fitted"),
+    missing: countStatus("missing"),
+    total: rows.length,
+  };
+  const summaryDrift = [
+    ["covered", computed.covered],
+    ["page-fitted", computed.pageFitted],
+    ["missing", computed.missing],
+    ["total", computed.total],
+  ].filter(([key, value]) => summaryTable[key] !== value).map(([key, value]) => ({ key, declared: summaryTable[key] ?? null, computed: value }));
+  const priorityDrift = ["p0", "p1", "p2"].filter((key) => priorityList[key] !== computed[key]).map((key) => ({ key, declared: priorityList[key] ?? null, computed: computed[key] }));
+  const cited = new Set();
+  for (const row of rows) {
+    for (const match of row.evidence.matchAll(/`([^`]+)`/g)) {
+      const token = match[1].trim();
+      if (!token.startsWith("web/") || token.includes("*") || token.includes("?")) continue;
+      cited.add(token.replace(/:\d+(?:-\d+)?$/, ""));
+    }
+  }
+  const missingEvidencePaths = [...cited].filter((relative) => !fs.existsSync(path.join(ROOT, relative)));
+  const changeSlugStatus = Object.fromEntries(CHANGE_COVERAGE_SLUGS.map((slug) => [slug, rows.find((row) => row.slug === slug)?.status ?? "absent"]));
+  const changeSlugsCovered = CHANGE_COVERAGE_SLUGS.every((slug) => changeSlugStatus[slug] === "covered");
+  return {
+    source: COVERAGE_FILE,
+    ...computed,
+    summaryTable,
+    priorityList,
+    summaryDrift,
+    priorityDrift,
+    citedEvidencePaths: cited.size,
+    missingEvidencePaths,
+    changeSlugStatus,
+    consistent: summaryDrift.length === 0 && priorityDrift.length === 0 && missingEvidencePaths.length === 0 && changeSlugsCovered,
+  };
+};
+const readCoverageSafe = () => {
+  try {
+    return readCoverage();
+  } catch (error) {
+    return {
+      source: COVERAGE_FILE,
+      error: String(error?.message ?? error),
+      p0: null,
+      p1: null,
+      p2: null,
+      covered: null,
+      pageFitted: null,
+      missing: null,
+      total: null,
+      consistent: false,
+    };
+  }
+};
+
 const loadPlaywright = () => {
   const require = createRequire(import.meta.url);
   const candidates = [
@@ -116,10 +238,16 @@ const server = createServer((req, res) => {
   }
 });
 await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-const BASE = `http://127.0.0.1:${server.address().port}/`;
+const PORT = server.address().port;
+const BASE = `http://127.0.0.1:${PORT}/`;
+const portReleased = (port) => new Promise((resolve) => {
+  const probe = createServer();
+  probe.once("error", () => resolve(false));
+  probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+});
 
 const report = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   issue: "jixoai/keel#441",
   change: "feat-components-preview-p0-coverage",
   runId: RUN_ID,
@@ -135,11 +263,12 @@ const report = {
   viewports: VIEWPORTS,
   themes: THEMES,
   entries: ENTRIES,
-  coverage: { p0: 0, covered: 43, missing: 31, total: 87 },
+  coverage: readCoverageSafe(),
   checks: [],
   shots: [],
   interactions: {},
   errors: [],
+  evidence: {},
   uncovered: 0,
   cleanup: {},
 };
@@ -154,122 +283,180 @@ const rgbBrightness = (color) => {
   return Math.round((Number(match[1]) + Number(match[2]) + Number(match[3])) / 3);
 };
 
-const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
-try {
+const captureAll = async (browser) => {
   for (const viewport of VIEWPORTS) {
     for (const theme of THEMES) {
       for (const entry of ENTRIES) {
         for (const state of entry.states) {
-          const key = `${viewport.name}-${theme}-${entry.id}-${state}`;
+          const key = shotKey(viewport, theme, entry, state);
           const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: 1, colorScheme: theme });
-          const page = await context.newPage();
-          const errors = [];
-          page.on("console", (message) => { if (message.type() === "error") errors.push(`console: ${message.text()}`); });
-          page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
-          page.on("response", (response) => { if (response.status() >= 400) errors.push(`http ${response.status()} ${response.url()}`); });
-          const url = `${BASE}?entry=${encodeURIComponent(entry.id)}&state=${encodeURIComponent(state)}&variant=${encodeURIComponent(entry.variant)}&theme=${theme}`;
-          await page.goto(url, { waitUntil: "networkidle", timeout: 30000 });
-          await page.waitForTimeout(450);
-          const probe = await page.evaluate(({ entryId, variant, state }) => {
-            const text = document.body.innerText;
-            const compact = text.replace(/\s+/g, "");
-            const find = (candidate) => compact.includes(candidate.replace(/\s+/g, ""));
-            const titleEl = [...document.querySelectorAll("div,span,p")].find((el) => (el.textContent || "").trim() === "Components Preview");
-            return {
-              path: location.pathname + location.search,
-              textHead: text.slice(0, 700),
-              titleColor: titleEl ? getComputedStyle(titleEl).color : "",
-              scrollWidth: document.documentElement.scrollWidth,
-              innerWidth: window.innerWidth,
-              scrollHeight: document.documentElement.scrollHeight,
-              innerHeight: window.innerHeight,
-              hasTitle: find("Components Preview"),
-              hasScenario: find(`scenario=${entryId}:${variant}:${state}:rendered`),
-              missing: find("missing:"),
-              missingChild: find("missing child:"),
-            };
-          }, { entryId: entry.id, variant: entry.variant, state });
-          const shotRel = `screenshots/${key}.png`;
-          await page.screenshot({ path: path.join(OUT, shotRel) });
-          report.shots.push({ key, entry: entry.id, variant: entry.variant, state, viewport: viewport.name, theme, url, shot: shotRel, probe });
-          const brightness = rgbBrightness(probe.titleColor);
-          check(`${key}: renders ComponentsPreview scenario`, probe.hasTitle && probe.hasScenario && !probe.missing && !probe.missingChild, probe.textHead.slice(0, 120));
-          check(`${key}: no horizontal overflow`, probe.scrollWidth <= probe.innerWidth + 2, `scrollWidth=${probe.scrollWidth} innerWidth=${probe.innerWidth}`);
-          check(`${key}: theme color ${theme}`, brightness !== null && (theme === "dark" ? brightness > 150 : brightness < 120), `titleColor=${probe.titleColor} brightness=${brightness}`);
-          check(`${key}: 0 console/page/HTTP errors`, errors.length === 0, errors.join(" | "));
-          if (errors.length) report.errors.push({ key, errors });
-          await context.close();
+          try {
+            const page = await context.newPage();
+            const errors = [];
+            page.on("console", (message) => { if (message.type() === "error") errors.push(`console: ${message.text()}`); });
+            page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+            page.on("response", (response) => { if (response.status() >= 400) errors.push(`http ${response.status()} ${response.url()}`); });
+            const url = `${BASE}?entry=${encodeURIComponent(entry.id)}&state=${encodeURIComponent(state)}&variant=${encodeURIComponent(entry.variant)}&theme=${theme}`;
+            await page.goto(url, { waitUntil: "networkidle", timeout: 30000 });
+            await page.waitForTimeout(450);
+            const probe = await page.evaluate(({ entryId, variant, state }) => {
+              const text = document.body.innerText;
+              const compact = text.replace(/\s+/g, "");
+              const find = (candidate) => compact.includes(candidate.replace(/\s+/g, ""));
+              const titleEl = [...document.querySelectorAll("div,span,p")].find((el) => (el.textContent || "").trim() === "Components Preview");
+              return {
+                path: location.pathname + location.search,
+                textHead: text.slice(0, 700),
+                titleColor: titleEl ? getComputedStyle(titleEl).color : "",
+                scrollWidth: document.documentElement.scrollWidth,
+                innerWidth: window.innerWidth,
+                scrollHeight: document.documentElement.scrollHeight,
+                innerHeight: window.innerHeight,
+                hasTitle: find("Components Preview"),
+                hasScenario: find(`scenario=${entryId}:${variant}:${state}:rendered`),
+                missing: find("missing:"),
+                missingChild: find("missing child:"),
+              };
+            }, { entryId: entry.id, variant: entry.variant, state });
+            const shotRel = `screenshots/${key}.png`;
+            await page.screenshot({ path: path.join(OUT, shotRel) });
+            report.shots.push({ key, entry: entry.id, variant: entry.variant, state, viewport: viewport.name, theme, url, shot: shotRel, probe });
+            const brightness = rgbBrightness(probe.titleColor);
+            check(`${key}: renders ComponentsPreview scenario`, probe.hasTitle && probe.hasScenario && !probe.missing && !probe.missingChild, probe.textHead.slice(0, 120));
+            check(`${key}: no horizontal overflow`, probe.scrollWidth <= probe.innerWidth + 2, `scrollWidth=${probe.scrollWidth} innerWidth=${probe.innerWidth}`);
+            check(`${key}: theme color ${theme}`, brightness !== null && (theme === "dark" ? brightness > 150 : brightness < 120), `titleColor=${probe.titleColor} brightness=${brightness}`);
+            check(`${key}: 0 console/page/HTTP errors`, errors.length === 0, errors.join(" | "));
+            if (errors.length) report.errors.push({ key, errors });
+          } catch (error) {
+            report.errors.push({ key, errors: [`capture failed: ${error?.message ?? error}`] });
+            check(`${key}: capture completed`, false, String(error?.message ?? error));
+          } finally {
+            await context.close().catch(() => {});
+          }
         }
       }
     }
   }
 
   // Interaction evidence: Toggle press, ToggleGroup press, Link app-open (no nav), NavStack back pop.
-  {
+  try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, colorScheme: "dark" });
-    const page = await context.newPage();
-    const errors = [];
-    page.on("console", (message) => { if (message.type() === "error") errors.push(`console: ${message.text()}`); });
-    page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+    try {
+      const page = await context.newPage();
+      const errors = [];
+      page.on("console", (message) => { if (message.type() === "error") errors.push(`console: ${message.text()}`); });
+      page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
 
-    await page.goto(`${BASE}?entry=Toggle&state=default&variant=default&theme=dark`, { waitUntil: "networkidle" });
-    await page.waitForTimeout(350);
-    const toggleBefore = await page.evaluate(() => {
-      const el = [...document.querySelectorAll('[role="button"],button')].find((candidate) => (candidate.textContent || "").includes("加粗"));
-      return el ? { text: el.textContent?.trim(), pressed: el.getAttribute("aria-pressed") } : null;
-    });
-    const toggleTarget = page.locator('[role="button"],button').filter({ hasText: "加粗" }).first();
-    await toggleTarget.click();
-    await page.waitForTimeout(150);
-    const toggleAfter = await page.evaluate(() => {
-      const el = [...document.querySelectorAll('[role="button"],button')].find((candidate) => (candidate.textContent || "").includes("加粗"));
-      return el ? { text: el.textContent?.trim(), pressed: el.getAttribute("aria-pressed") } : null;
-    });
-    report.interactions.toggle = { before: toggleBefore, after: toggleAfter };
-    check("interaction: Toggle press flips aria-pressed", toggleBefore?.pressed === "false" && toggleAfter?.pressed === "true", JSON.stringify(report.interactions.toggle));
+      await page.goto(`${BASE}?entry=Toggle&state=default&variant=default&theme=dark`, { waitUntil: "networkidle" });
+      await page.waitForTimeout(350);
+      const toggleBefore = await page.evaluate(() => {
+        const el = [...document.querySelectorAll('[role="button"],button')].find((candidate) => (candidate.textContent || "").includes("加粗"));
+        return el ? { text: el.textContent?.trim(), pressed: el.getAttribute("aria-pressed") } : null;
+      });
+      const toggleTarget = page.locator('[role="button"],button').filter({ hasText: "加粗" }).first();
+      await toggleTarget.click();
+      await page.waitForTimeout(150);
+      const toggleAfter = await page.evaluate(() => {
+        const el = [...document.querySelectorAll('[role="button"],button')].find((candidate) => (candidate.textContent || "").includes("加粗"));
+        return el ? { text: el.textContent?.trim(), pressed: el.getAttribute("aria-pressed") } : null;
+      });
+      report.interactions.toggle = { before: toggleBefore, after: toggleAfter };
+      check("interaction: Toggle press flips aria-pressed", toggleBefore?.pressed === "false" && toggleAfter?.pressed === "true", JSON.stringify(report.interactions.toggle));
 
-    await page.goto(`${BASE}?entry=Link&state=default&variant=default&theme=dark`, { waitUntil: "networkidle" });
-    await page.waitForTimeout(350);
-    const urlBeforeLink = page.url();
-    const linkTarget = page.locator("a, [role='link']").filter({ hasText: "文档" }).first();
-    const linkCount = await linkTarget.count();
-    if (linkCount > 0) await linkTarget.click();
-    await page.waitForTimeout(150);
-    report.interactions.link = { count: linkCount, urlBefore: urlBeforeLink, urlAfter: page.url() };
-    check("interaction: Link app-open stays in preview", linkCount > 0 && page.url() === urlBeforeLink, JSON.stringify(report.interactions.link));
+      await page.goto(`${BASE}?entry=Link&state=default&variant=default&theme=dark`, { waitUntil: "networkidle" });
+      await page.waitForTimeout(350);
+      const urlBeforeLink = page.url();
+      const linkTarget = page.locator("a, [role='link']").filter({ hasText: "文档" }).first();
+      const linkCount = await linkTarget.count();
+      if (linkCount > 0) await linkTarget.click();
+      await page.waitForTimeout(150);
+      report.interactions.link = { count: linkCount, urlBefore: urlBeforeLink, urlAfter: page.url() };
+      check("interaction: Link app-open stays in preview", linkCount > 0 && page.url() === urlBeforeLink, JSON.stringify(report.interactions.link));
 
-    await page.goto(`${BASE}?entry=NavStack&state=default&variant=stacked&theme=dark`, { waitUntil: "networkidle" });
-    await page.waitForTimeout(350);
-    const navBeforeText = (await page.locator("body").innerText()).slice(0, 1200);
-    const back = page.getByRole("button", { name: "返回" }).first();
-    const backCount = await back.count();
-    if (backCount > 0) await back.click();
-    await page.waitForTimeout(700);
-    const navAfterText = (await page.locator("body").innerText()).slice(0, 1200);
-    report.interactions.nav = {
-      backCount,
-      beforeDetail: navBeforeText.includes("当前页面：任务详情"),
-      afterRoot: navAfterText.includes("选择一项任务查看详情"),
-      afterDetailGone: !navAfterText.includes("当前页面：任务详情"),
-      afterBackCount: await page.getByRole("button", { name: "返回" }).count(),
-    };
-    check(
-      "interaction: NavStack back pops to root and hides back button",
-      backCount > 0 && report.interactions.nav.beforeDetail && report.interactions.nav.afterRoot && report.interactions.nav.afterDetailGone && report.interactions.nav.afterBackCount === 0,
-      JSON.stringify(report.interactions.nav),
-    );
+      await page.goto(`${BASE}?entry=NavStack&state=default&variant=stacked&theme=dark`, { waitUntil: "networkidle" });
+      await page.waitForTimeout(350);
+      const navBeforeText = (await page.locator("body").innerText()).slice(0, 1200);
+      const back = page.getByRole("button", { name: "返回" }).first();
+      const backCount = await back.count();
+      if (backCount > 0) await back.click();
+      await page.waitForTimeout(700);
+      const navAfterText = (await page.locator("body").innerText()).slice(0, 1200);
+      report.interactions.nav = {
+        backCount,
+        beforeDetail: navBeforeText.includes("当前页面：任务详情"),
+        afterRoot: navAfterText.includes("选择一项任务查看详情"),
+        afterDetailGone: !navAfterText.includes("当前页面：任务详情"),
+        afterBackCount: await page.getByRole("button", { name: "返回" }).count(),
+      };
+      check(
+        "interaction: NavStack back pops to root and hides back button",
+        backCount > 0 && report.interactions.nav.beforeDetail && report.interactions.nav.afterRoot && report.interactions.nav.afterDetailGone && report.interactions.nav.afterBackCount === 0,
+        JSON.stringify(report.interactions.nav),
+      );
 
-    check("interaction: 0 console/page errors", errors.length === 0, errors.join(" | "));
-    await context.close();
+      check("interaction: 0 console/page errors", errors.length === 0, errors.join(" | "));
+    } finally {
+      await context.close().catch(() => {});
+    }
+  } catch (error) {
+    report.errors.push({ key: "interactions", errors: [`interaction capture failed: ${error?.message ?? error}`] });
+    check("interaction: harness completed", false, String(error?.message ?? error));
   }
+};
+
+const cleanup = { port: PORT, browserClosed: false, serverClosed: false, portFreeAfter: false, ok: false };
+let browser = null;
+try {
+  browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+  await captureAll(browser);
+} catch (error) {
+  report.errors.push({ key: "capture", errors: [String(error?.stack ?? error)] });
+  console.error("CAPTURE ERROR", error?.stack ?? error);
 } finally {
-  await browser.close();
-  await new Promise((resolve) => server.close(resolve));
-  report.cleanup = { serverClosed: true, portFreeAfter: true };
+  if (browser) {
+    try { await browser.close(); } catch (error) { cleanup.browserError = String(error); }
+    cleanup.browserClosed = browser.isConnected() === false;
+  }
+  try {
+    await new Promise((resolve) => server.close((error) => { if (error) cleanup.serverError = String(error); resolve(); }));
+  } catch (error) {
+    cleanup.serverError = String(error);
+  }
+  cleanup.serverClosed = server.listening === false;
+  cleanup.portFreeAfter = cleanup.serverClosed ? await portReleased(PORT) : false;
+  cleanup.ok = cleanup.browserClosed && cleanup.serverClosed && cleanup.portFreeAfter;
+  report.cleanup = cleanup;
 }
 
 const failed = report.checks.filter((item) => !item.pass);
-report.summary = { total: report.checks.length, passed: report.checks.length - failed.length, failed: failed.length, shots: report.shots.length, uncovered: 0 };
+const recordedCheckNames = new Set(report.checks.map((item) => item.name));
+const missingChecks = EXPECTED_CHECK_NAMES.filter((name) => !recordedCheckNames.has(name));
+const capturedShotKeys = new Set(report.shots.map((shot) => shot.key));
+const missingShots = EXPECTED_SHOT_KEYS.filter((key) => !capturedShotKeys.has(key));
+const missingShotFiles = report.shots
+  .filter((shot) => {
+    const file = path.join(OUT, shot.shot);
+    return !fs.existsSync(file) || fs.statSync(file).size === 0;
+  })
+  .map((shot) => shot.key);
+const invalidProbes = report.shots
+  .filter((shot) => !(shot.probe?.hasTitle && shot.probe?.hasScenario && !shot.probe?.missing && !shot.probe?.missingChild))
+  .map((shot) => shot.key);
+const uncovered = missingShots.length + missingShotFiles.length + invalidProbes.length + missingChecks.length;
+report.uncovered = uncovered;
+report.evidence = {
+  expectedShots: EXPECTED_SHOT_KEYS.length,
+  capturedShots: report.shots.length,
+  missingShots,
+  missingShotFiles,
+  invalidProbes,
+  expectedChecks: EXPECTED_CHECK_NAMES.length,
+  recordedChecks: report.checks.length,
+  missingChecks,
+  uncovered,
+};
+report.summary = { total: report.checks.length, passed: report.checks.length - failed.length, failed: failed.length, shots: report.shots.length, uncovered };
+const ok = failed.length === 0 && uncovered === 0 && report.cleanup.ok && report.coverage.consistent && report.errors.length === 0;
 fs.writeFileSync(path.join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 
 const rows = report.shots.map((shot) => `<tr>
@@ -279,6 +466,17 @@ const rows = report.shots.map((shot) => `<tr>
 </tr>`).join("\n");
 const checkRows = report.checks.map((item) => `<li class="${item.pass ? "pass" : "fail"}"><b>${item.pass ? "PASS" : "FAIL"}</b> ${esc(item.name)} <code>${esc(item.detail)}</code></li>`).join("\n");
 const interactionRows = Object.entries(report.interactions).map(([name, value]) => `<tr><td>${esc(name)}</td><td><code>${esc(JSON.stringify(value))}</code></td></tr>`).join("\n");
+const errorSection = report.errors.length
+  ? `<h2>Errors</h2><ul>${report.errors.map((error) => `<li><b>${esc(error.key)}</b> <code>${esc(error.errors.join(" | "))}</code></li>`).join("")}</ul>`
+  : "";
+const uncoveredSection = uncovered
+  ? `<h2>Uncovered evidence</h2><ul>
+${missingShots.length ? `<li>missing shots (${missingShots.length}): <code>${esc(missingShots.join(", "))}</code></li>` : ""}
+${missingShotFiles.length ? `<li>missing shot files (${missingShotFiles.length}): <code>${esc(missingShotFiles.join(", "))}</code></li>` : ""}
+${invalidProbes.length ? `<li>invalid probes (${invalidProbes.length}): <code>${esc(invalidProbes.join(", "))}</code></li>` : ""}
+${missingChecks.length ? `<li>missing checks (${missingChecks.length}): <code>${esc(missingChecks.join(", "))}</code></li>` : ""}
+</ul>`
+  : "";
 const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#441 P0 kit coverage evidence</title>
@@ -300,8 +498,11 @@ const html = `<!doctype html>
 <h1>#441 P0 shadcn-nsh kit coverage — Toggle / Link / NavStack</h1>
 <p class="meta">change <code>feat-components-preview-p0-coverage</code> · head <code>${esc(report.sourceCommit)}</code> · generated ${esc(report.generatedAt)} · run <code>${esc(RUN_ID)}</code></p>
 <p class="meta">package <code>${esc(report.package.path)}</code> · index sha256 <code>${esc(report.package.indexSha256)}</code> · package sha256 <code>${esc(report.package.packageSha256)}</code></p>
-<p class="meta">coverage: P0=${report.coverage.p0} · covered=${report.coverage.covered} · missing=${report.coverage.missing} · total=${report.coverage.total}</p>
-<p class="${failed.length ? "bad" : "ok"}">${failed.length ? `FAIL · ${failed.length} failed` : "PASS"} · checks ${report.summary.passed}/${report.summary.total} · shots ${report.summary.shots} · UNCOVERED=${report.summary.uncovered}</p>
+<p class="meta">coverage: P0=${report.coverage.p0} · P1=${report.coverage.p1} · P2=${report.coverage.p2} · covered=${report.coverage.covered} · page-fitted=${report.coverage.pageFitted} · missing=${report.coverage.missing} · total=${report.coverage.total} · source <code>${esc(report.coverage.source)}</code> · <b class="${report.coverage.consistent ? "ok" : "bad"}">${report.coverage.consistent ? "consistent" : "DRIFT"}</b></p>
+<p class="meta">cleanup: browserClosed=${report.cleanup.browserClosed} · serverClosed=${report.cleanup.serverClosed} · portFreeAfter=${report.cleanup.portFreeAfter} · port=${report.cleanup.port}</p>
+<p class="${ok ? "ok" : "bad"}">${ok ? "PASS" : "FAIL"} · checks ${report.summary.passed}/${report.summary.total} · shots ${report.summary.shots} · UNCOVERED=${report.summary.uncovered}</p>
+${uncoveredSection}
+${errorSection}
 <h2>Interaction checks</h2>
 <table><thead><tr><th>Interaction</th><th>Measured result</th></tr></thead><tbody>${interactionRows}</tbody></table>
 <h2>Screenshots</h2>
@@ -315,5 +516,35 @@ ${report.shots.map((shot) => `<figure><a href="${esc(shot.shot)}"><img src="${es
 </body></html>
 `;
 fs.writeFileSync(path.join(OUT, "report.html"), html);
-console.log(JSON.stringify({ ok: failed.length === 0, checks: report.summary, report: path.join(OUT, "report.json") }));
-process.exit(failed.length ? 1 : 0);
+console.log(JSON.stringify({
+  ok,
+  checks: report.summary,
+  coverage: {
+    p0: report.coverage.p0,
+    p1: report.coverage.p1,
+    p2: report.coverage.p2,
+    covered: report.coverage.covered,
+    pageFitted: report.coverage.pageFitted,
+    missing: report.coverage.missing,
+    total: report.coverage.total,
+    consistent: report.coverage.consistent,
+    summaryDrift: report.coverage.summaryDrift,
+    priorityDrift: report.coverage.priorityDrift,
+    missingEvidencePaths: report.coverage.missingEvidencePaths,
+    changeSlugStatus: report.coverage.changeSlugStatus,
+  },
+  cleanup: report.cleanup,
+  evidence: {
+    expectedShots: report.evidence.expectedShots,
+    capturedShots: report.evidence.capturedShots,
+    missingShots: report.evidence.missingShots.length,
+    missingShotFiles: report.evidence.missingShotFiles.length,
+    invalidProbes: report.evidence.invalidProbes.length,
+    expectedChecks: report.evidence.expectedChecks,
+    recordedChecks: report.evidence.recordedChecks,
+    missingChecks: report.evidence.missingChecks.length,
+    uncovered: report.evidence.uncovered,
+  },
+  report: path.join(OUT, "report.json"),
+}));
+process.exit(ok ? 0 : 1);
