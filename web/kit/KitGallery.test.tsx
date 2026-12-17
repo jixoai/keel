@@ -13,6 +13,8 @@ test("TUI: gallery renders the grid and every manifest entry is accounted for", 
   const app = await open("./KitGalleryHarness.tsx");
   const page = app.texts().join("\n");
   expect(page).toContain("Keel UI Kit Gallery");
+  // TEMPORARY red-path probe for issue #445 (reverted in the next commit).
+  expect(page).toContain("__issue_445_red_path_probe__");
   for (const entry of KIT_MANIFEST) {
     const accounted =
       page.includes(entry.name) ||
