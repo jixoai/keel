@@ -81,14 +81,18 @@ import { BotMark } from "./bot-mark";
 
 // ---- labels ---------------------------------------------------------------
 
-const MODEL_KIND_LABEL: Record<string, string> = {
-  text: t("identity.modelKind.text"),
-  image: t("identity.modelKind.image"),
-  decision: t("identity.modelKind.decision"),
-  realtime: t("identity.modelKind.realtime"),
+const MODEL_KIND_KEY: Record<string, string> = {
+  text: "identity.modelKind.text",
+  image: "identity.modelKind.image",
+  decision: "identity.modelKind.decision",
+  realtime: "identity.modelKind.realtime",
 };
 
-const modelKindLabel = (kind: string | undefined): string => (kind ? MODEL_KIND_LABEL[kind] ?? kind : t("identity.modelKind.unset"));
+const modelKindLabel = (kind: string | undefined): string => {
+  if (!kind) return t("identity.modelKind.unset");
+  const key = MODEL_KIND_KEY[kind];
+  return key ? t(key as Parameters<typeof t>[0]) : kind;
+};
 
 const captainSeat = (roster: RosterEntry[]): RosterEntry | undefined => roster.find((seat) => seat.role === "captain");
 
@@ -106,11 +110,11 @@ const invocationOf = (bot: BotView | undefined): { label: string; variant: "succ
 
 export type TeamSection = "mission" | "roster" | "runs" | "records";
 
-const TEAM_SECTIONS: Array<{ id: TeamSection; num: string; label: string }> = [
-  { id: "mission", num: "01", label: t("teams.section.mission") },
-  { id: "roster", num: "02", label: t("teams.section.roster") },
-  { id: "runs", num: "03", label: t("teams.section.runs") },
-  { id: "records", num: "04", label: t("teams.section.records") },
+const TEAM_SECTIONS: Array<{ id: TeamSection; num: string; labelKey: string }> = [
+  { id: "mission", num: "01", labelKey: "teams.section.mission" },
+  { id: "roster", num: "02", labelKey: "teams.section.roster" },
+  { id: "runs", num: "03", labelKey: "teams.section.runs" },
+  { id: "records", num: "04", labelKey: "teams.section.records" },
 ];
 
 const teamSection = signal<TeamSection>("roster");
@@ -133,7 +137,10 @@ const teamActionErrorSurfaceOpen = () => teamCreateOpen();
 const teamSaveErrorSurfaceOpen = () => teamLedgerOpen();
 const lastTeamId = signal<string | null>(null);
 
-const sectionLabel = (section: TeamSection): string => TEAM_SECTIONS.find((item) => item.id === section)?.label ?? t("teams.section.roster");
+const sectionLabel = (section: TeamSection): string => {
+  const item = TEAM_SECTIONS.find((entry) => entry.id === section);
+  return item ? t(item.labelKey as Parameters<typeof t>[0]) : t("teams.section.roster");
+};
 const sectionNum = (section: TeamSection): string => TEAM_SECTIONS.find((item) => item.id === section)?.num ?? "02";
 
 /** The run page's spine sections point back at the team page; this setter lets
@@ -492,7 +499,9 @@ export function TeamPage(props: { teamId: string }) {
               : []
           }
           items={TEAM_SECTIONS.map((item) => ({
-            ...item,
+            id: item.id,
+            num: item.num,
+            label: t(item.labelKey as Parameters<typeof t>[0]),
             count: item.id === "roster" ? String(team()?.roster.length ?? 0) : undefined,
           }))}
           section={teamSection()}
@@ -692,7 +701,7 @@ function TeamSummary() {
         fullWidth
         items={TEAM_SECTIONS.map((item) => ({
           id: item.id,
-          label: item.label,
+          label: t(item.labelKey as Parameters<typeof t>[0]),
           count: item.id === "roster" ? String(team()?.roster.length ?? 0) : undefined,
         }))}
         value={teamSection()}
