@@ -7,9 +7,9 @@
 - checks: **94/94** · shots: **125** · UNCOVERED: **0** · console errors: before 0 / after 0 · overflow: 0
 - report: [report.html](./report.html) · machine JSON: [report.json](./report.json)
 - **head vs code**: `code` above (`55b71771`) is the source snapshot both packages were
-  built from. This report is committed in the following docs-only commit on the same
-  branch; the PR head may be that evidence commit. CI results for the code head are in
-  the PR body, not in this file.
+  built from. This report is committed in a following docs-only commit; any later commit
+  on the branch is test/docs-only. The final head, its CI run and shard results are in the
+  PR body, not in this file.
 
 ## Regenerate
 
