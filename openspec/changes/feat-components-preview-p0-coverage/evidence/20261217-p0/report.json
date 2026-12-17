@@ -1,10 +1,10 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "issue": "jixoai/keel#441",
   "change": "feat-components-preview-p0-coverage",
   "runId": "20261217-p0",
-  "generatedAt": "2026-12-17T02:54:36.628Z",
-  "sourceCommit": "b65baaae7938e54a0d321ddd73cbc468feb18e30",
+  "generatedAt": "2026-12-17T06:12:15.685Z",
+  "sourceCommit": "10cccf5e8ed29619b3a5d2bc60dc3572e3e37579",
   "sourceDirty": false,
   "sourceHashes": {
     "web/src/ui/kit/components/toggle.tsx": "e1fdd2f57d7f333545b1cf39412c06cebbaf2f027ecf008bfdc7fde9c732670d",
@@ -19,7 +19,7 @@
     "web/kit/preview/preview-registry.generated.tsx": "63ea388827ebb1c695868fb907385957ce4dbf09779a190526aa89a4bf2d035d"
   },
   "package": {
-    "path": "/tmp/keel441-preview/KitGallery",
+    "path": "/tmp/keel449-preview/KitGallery",
     "indexSha256": "33c7786afd13c7d675a2590a9bbebdc99a90187071d07dcd5edc678c1bc541e5",
     "packageSha256": "32ed26af9816512b3356ea75338b47d3ede009cdd716d227198f751dafc8ac76"
   },
@@ -78,10 +78,35 @@
     }
   ],
   "coverage": {
+    "source": "web/kit/preview/shadcn-nsh-coverage.md",
     "p0": 0,
+    "p1": 16,
+    "p2": 15,
     "covered": 43,
+    "pageFitted": 13,
     "missing": 31,
-    "total": 87
+    "total": 87,
+    "summaryTable": {
+      "covered": 43,
+      "page-fitted": 13,
+      "missing": 31,
+      "total": 87
+    },
+    "priorityList": {
+      "p0": 0,
+      "p1": 16,
+      "p2": 15
+    },
+    "summaryDrift": [],
+    "priorityDrift": [],
+    "citedEvidencePaths": 59,
+    "missingEvidencePaths": [],
+    "changeSlugStatus": {
+      "toggle": "covered",
+      "link": "covered",
+      "nav-stack": "covered"
+    },
+    "consistent": true
   },
   "checks": [
     {
@@ -1052,7 +1077,7 @@
     {
       "name": "interaction: Link app-open stays in preview",
       "pass": true,
-      "detail": "{\"count\":1,\"urlBefore\":\"http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark\",\"urlAfter\":\"http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark\"}"
+      "detail": "{\"count\":1,\"urlBefore\":\"http://127.0.0.1:59639/?entry=Link&state=default&variant=default&theme=dark\",\"urlAfter\":\"http://127.0.0.1:59639/?entry=Link&state=default&variant=default&theme=dark\"}"
     },
     {
       "name": "interaction: NavStack back pops to root and hides back button",
@@ -1073,7 +1098,7 @@
       "state": "default",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=default&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=default&variant=default&theme=dark",
       "shot": "screenshots/1280x800-dark-Toggle-default.png",
       "probe": {
         "path": "/?entry=Toggle&state=default&variant=default&theme=dark",
@@ -1096,7 +1121,7 @@
       "state": "press",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=press&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=press&variant=default&theme=dark",
       "shot": "screenshots/1280x800-dark-Toggle-press.png",
       "probe": {
         "path": "/?entry=Toggle&state=press&variant=default&theme=dark",
@@ -1119,7 +1144,7 @@
       "state": "disabled",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=disabled&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=disabled&variant=default&theme=dark",
       "shot": "screenshots/1280x800-dark-Toggle-disabled.png",
       "probe": {
         "path": "/?entry=Toggle&state=disabled&variant=default&theme=dark",
@@ -1142,7 +1167,7 @@
       "state": "empty",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=empty&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=empty&variant=default&theme=dark",
       "shot": "screenshots/1280x800-dark-Toggle-empty.png",
       "probe": {
         "path": "/?entry=Toggle&state=empty&variant=default&theme=dark",
@@ -1165,7 +1190,7 @@
       "state": "default",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
       "shot": "screenshots/1280x800-dark-ToggleGroup-default.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
@@ -1188,7 +1213,7 @@
       "state": "disabled",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
       "shot": "screenshots/1280x800-dark-ToggleGroup-disabled.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
@@ -1211,7 +1236,7 @@
       "state": "empty",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
       "shot": "screenshots/1280x800-dark-ToggleGroup-empty.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
@@ -1234,7 +1259,7 @@
       "state": "default",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=default&variant=default&theme=dark",
       "shot": "screenshots/1280x800-dark-Link-default.png",
       "probe": {
         "path": "/?entry=Link&state=default&variant=default&theme=dark",
@@ -1257,7 +1282,7 @@
       "state": "disabled",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=disabled&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=disabled&variant=default&theme=dark",
       "shot": "screenshots/1280x800-dark-Link-disabled.png",
       "probe": {
         "path": "/?entry=Link&state=disabled&variant=default&theme=dark",
@@ -1280,7 +1305,7 @@
       "state": "empty",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=empty&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=empty&variant=default&theme=dark",
       "shot": "screenshots/1280x800-dark-Link-empty.png",
       "probe": {
         "path": "/?entry=Link&state=empty&variant=default&theme=dark",
@@ -1303,7 +1328,7 @@
       "state": "default",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=NavStack&state=default&variant=stacked&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=NavStack&state=default&variant=stacked&theme=dark",
       "shot": "screenshots/1280x800-dark-NavStack-default.png",
       "probe": {
         "path": "/?entry=NavStack&state=default&variant=stacked&theme=dark",
@@ -1326,7 +1351,7 @@
       "state": "empty",
       "viewport": "1280x800",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=NavStack&state=empty&variant=stacked&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=NavStack&state=empty&variant=stacked&theme=dark",
       "shot": "screenshots/1280x800-dark-NavStack-empty.png",
       "probe": {
         "path": "/?entry=NavStack&state=empty&variant=stacked&theme=dark",
@@ -1349,7 +1374,7 @@
       "state": "default",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=default&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=default&variant=default&theme=light",
       "shot": "screenshots/1280x800-light-Toggle-default.png",
       "probe": {
         "path": "/?entry=Toggle&state=default&variant=default&theme=light",
@@ -1372,7 +1397,7 @@
       "state": "press",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=press&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=press&variant=default&theme=light",
       "shot": "screenshots/1280x800-light-Toggle-press.png",
       "probe": {
         "path": "/?entry=Toggle&state=press&variant=default&theme=light",
@@ -1395,7 +1420,7 @@
       "state": "disabled",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=disabled&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=disabled&variant=default&theme=light",
       "shot": "screenshots/1280x800-light-Toggle-disabled.png",
       "probe": {
         "path": "/?entry=Toggle&state=disabled&variant=default&theme=light",
@@ -1418,7 +1443,7 @@
       "state": "empty",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=empty&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=empty&variant=default&theme=light",
       "shot": "screenshots/1280x800-light-Toggle-empty.png",
       "probe": {
         "path": "/?entry=Toggle&state=empty&variant=default&theme=light",
@@ -1441,7 +1466,7 @@
       "state": "default",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
       "shot": "screenshots/1280x800-light-ToggleGroup-default.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
@@ -1464,7 +1489,7 @@
       "state": "disabled",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
       "shot": "screenshots/1280x800-light-ToggleGroup-disabled.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
@@ -1487,7 +1512,7 @@
       "state": "empty",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
       "shot": "screenshots/1280x800-light-ToggleGroup-empty.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
@@ -1510,7 +1535,7 @@
       "state": "default",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=default&variant=default&theme=light",
       "shot": "screenshots/1280x800-light-Link-default.png",
       "probe": {
         "path": "/?entry=Link&state=default&variant=default&theme=light",
@@ -1533,7 +1558,7 @@
       "state": "disabled",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=disabled&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=disabled&variant=default&theme=light",
       "shot": "screenshots/1280x800-light-Link-disabled.png",
       "probe": {
         "path": "/?entry=Link&state=disabled&variant=default&theme=light",
@@ -1556,7 +1581,7 @@
       "state": "empty",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=empty&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=empty&variant=default&theme=light",
       "shot": "screenshots/1280x800-light-Link-empty.png",
       "probe": {
         "path": "/?entry=Link&state=empty&variant=default&theme=light",
@@ -1579,7 +1604,7 @@
       "state": "default",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=NavStack&state=default&variant=stacked&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=NavStack&state=default&variant=stacked&theme=light",
       "shot": "screenshots/1280x800-light-NavStack-default.png",
       "probe": {
         "path": "/?entry=NavStack&state=default&variant=stacked&theme=light",
@@ -1602,7 +1627,7 @@
       "state": "empty",
       "viewport": "1280x800",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=NavStack&state=empty&variant=stacked&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=NavStack&state=empty&variant=stacked&theme=light",
       "shot": "screenshots/1280x800-light-NavStack-empty.png",
       "probe": {
         "path": "/?entry=NavStack&state=empty&variant=stacked&theme=light",
@@ -1625,7 +1650,7 @@
       "state": "default",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=default&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=default&variant=default&theme=dark",
       "shot": "screenshots/390x844-dark-Toggle-default.png",
       "probe": {
         "path": "/?entry=Toggle&state=default&variant=default&theme=dark",
@@ -1648,7 +1673,7 @@
       "state": "press",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=press&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=press&variant=default&theme=dark",
       "shot": "screenshots/390x844-dark-Toggle-press.png",
       "probe": {
         "path": "/?entry=Toggle&state=press&variant=default&theme=dark",
@@ -1671,7 +1696,7 @@
       "state": "disabled",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=disabled&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=disabled&variant=default&theme=dark",
       "shot": "screenshots/390x844-dark-Toggle-disabled.png",
       "probe": {
         "path": "/?entry=Toggle&state=disabled&variant=default&theme=dark",
@@ -1694,7 +1719,7 @@
       "state": "empty",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=empty&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=empty&variant=default&theme=dark",
       "shot": "screenshots/390x844-dark-Toggle-empty.png",
       "probe": {
         "path": "/?entry=Toggle&state=empty&variant=default&theme=dark",
@@ -1717,7 +1742,7 @@
       "state": "default",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
       "shot": "screenshots/390x844-dark-ToggleGroup-default.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
@@ -1740,7 +1765,7 @@
       "state": "disabled",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
       "shot": "screenshots/390x844-dark-ToggleGroup-disabled.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
@@ -1763,7 +1788,7 @@
       "state": "empty",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
       "shot": "screenshots/390x844-dark-ToggleGroup-empty.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
@@ -1786,7 +1811,7 @@
       "state": "default",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=default&variant=default&theme=dark",
       "shot": "screenshots/390x844-dark-Link-default.png",
       "probe": {
         "path": "/?entry=Link&state=default&variant=default&theme=dark",
@@ -1809,7 +1834,7 @@
       "state": "disabled",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=disabled&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=disabled&variant=default&theme=dark",
       "shot": "screenshots/390x844-dark-Link-disabled.png",
       "probe": {
         "path": "/?entry=Link&state=disabled&variant=default&theme=dark",
@@ -1832,7 +1857,7 @@
       "state": "empty",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=empty&variant=default&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=empty&variant=default&theme=dark",
       "shot": "screenshots/390x844-dark-Link-empty.png",
       "probe": {
         "path": "/?entry=Link&state=empty&variant=default&theme=dark",
@@ -1855,7 +1880,7 @@
       "state": "default",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=NavStack&state=default&variant=stacked&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=NavStack&state=default&variant=stacked&theme=dark",
       "shot": "screenshots/390x844-dark-NavStack-default.png",
       "probe": {
         "path": "/?entry=NavStack&state=default&variant=stacked&theme=dark",
@@ -1878,7 +1903,7 @@
       "state": "empty",
       "viewport": "390x844",
       "theme": "dark",
-      "url": "http://127.0.0.1:56814/?entry=NavStack&state=empty&variant=stacked&theme=dark",
+      "url": "http://127.0.0.1:59639/?entry=NavStack&state=empty&variant=stacked&theme=dark",
       "shot": "screenshots/390x844-dark-NavStack-empty.png",
       "probe": {
         "path": "/?entry=NavStack&state=empty&variant=stacked&theme=dark",
@@ -1901,7 +1926,7 @@
       "state": "default",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=default&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=default&variant=default&theme=light",
       "shot": "screenshots/390x844-light-Toggle-default.png",
       "probe": {
         "path": "/?entry=Toggle&state=default&variant=default&theme=light",
@@ -1924,7 +1949,7 @@
       "state": "press",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=press&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=press&variant=default&theme=light",
       "shot": "screenshots/390x844-light-Toggle-press.png",
       "probe": {
         "path": "/?entry=Toggle&state=press&variant=default&theme=light",
@@ -1947,7 +1972,7 @@
       "state": "disabled",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=disabled&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=disabled&variant=default&theme=light",
       "shot": "screenshots/390x844-light-Toggle-disabled.png",
       "probe": {
         "path": "/?entry=Toggle&state=disabled&variant=default&theme=light",
@@ -1970,7 +1995,7 @@
       "state": "empty",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Toggle&state=empty&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Toggle&state=empty&variant=default&theme=light",
       "shot": "screenshots/390x844-light-Toggle-empty.png",
       "probe": {
         "path": "/?entry=Toggle&state=empty&variant=default&theme=light",
@@ -1993,7 +2018,7 @@
       "state": "default",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
       "shot": "screenshots/390x844-light-ToggleGroup-default.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
@@ -2016,7 +2041,7 @@
       "state": "disabled",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
       "shot": "screenshots/390x844-light-ToggleGroup-disabled.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
@@ -2039,7 +2064,7 @@
       "state": "empty",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
       "shot": "screenshots/390x844-light-ToggleGroup-empty.png",
       "probe": {
         "path": "/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
@@ -2062,7 +2087,7 @@
       "state": "default",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=default&variant=default&theme=light",
       "shot": "screenshots/390x844-light-Link-default.png",
       "probe": {
         "path": "/?entry=Link&state=default&variant=default&theme=light",
@@ -2085,7 +2110,7 @@
       "state": "disabled",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=disabled&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=disabled&variant=default&theme=light",
       "shot": "screenshots/390x844-light-Link-disabled.png",
       "probe": {
         "path": "/?entry=Link&state=disabled&variant=default&theme=light",
@@ -2108,7 +2133,7 @@
       "state": "empty",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=Link&state=empty&variant=default&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=Link&state=empty&variant=default&theme=light",
       "shot": "screenshots/390x844-light-Link-empty.png",
       "probe": {
         "path": "/?entry=Link&state=empty&variant=default&theme=light",
@@ -2131,7 +2156,7 @@
       "state": "default",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=NavStack&state=default&variant=stacked&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=NavStack&state=default&variant=stacked&theme=light",
       "shot": "screenshots/390x844-light-NavStack-default.png",
       "probe": {
         "path": "/?entry=NavStack&state=default&variant=stacked&theme=light",
@@ -2154,7 +2179,7 @@
       "state": "empty",
       "viewport": "390x844",
       "theme": "light",
-      "url": "http://127.0.0.1:56814/?entry=NavStack&state=empty&variant=stacked&theme=light",
+      "url": "http://127.0.0.1:59639/?entry=NavStack&state=empty&variant=stacked&theme=light",
       "shot": "screenshots/390x844-light-NavStack-empty.png",
       "probe": {
         "path": "/?entry=NavStack&state=empty&variant=stacked&theme=light",
@@ -2184,8 +2209,8 @@
     },
     "link": {
       "count": 1,
-      "urlBefore": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark",
-      "urlAfter": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark"
+      "urlBefore": "http://127.0.0.1:59639/?entry=Link&state=default&variant=default&theme=dark",
+      "urlAfter": "http://127.0.0.1:59639/?entry=Link&state=default&variant=default&theme=dark"
     },
     "nav": {
       "backCount": 1,
@@ -2196,10 +2221,24 @@
     }
   },
   "errors": [],
+  "evidence": {
+    "expectedShots": 48,
+    "capturedShots": 48,
+    "missingShots": [],
+    "missingShotFiles": [],
+    "invalidProbes": [],
+    "expectedChecks": 196,
+    "recordedChecks": 196,
+    "missingChecks": [],
+    "uncovered": 0
+  },
   "uncovered": 0,
   "cleanup": {
+    "port": 59639,
+    "browserClosed": true,
     "serverClosed": true,
-    "portFreeAfter": true
+    "portFreeAfter": true,
+    "ok": true
   },
   "summary": {
     "total": 196,
