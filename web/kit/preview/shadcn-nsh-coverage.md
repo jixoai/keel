@@ -11,15 +11,15 @@ or `web/src/embed/**` instead of a reusable kit export. Vendored non-kit code un
 
 | Status | Count | Meaning |
 |---|---:|---|
-| covered | 48 | reusable Keel kit export (exact or documented near-equivalent) |
+| covered | 49 | reusable Keel kit export (exact or documented near-equivalent) |
 | page-fitted | 13 | implemented in production screens but not extracted to the kit |
-| missing | 26 | no reusable kit export and no clear production implementation |
+| missing | 25 | no reusable kit export and no clear production implementation |
 | **total** | **87** | all v0.20.0 docs component slugs, each listed once |
 
 **Apple Theme catalog (`web/kit/preview/canvas/apple/App.tsx`)**: 16 cards render **21 real
-shadcn-nsh modules** with `selectTheme(apple)`: 7 `missing` slugs + 7 slugs now covered in the
-Keel kit (`toggle`, `link`, `number-input`, `password-input`, `status`, `toolbar`, `item`) + 7
-`page-fitted` slugs.
+shadcn-nsh modules** with `selectTheme(apple)`: 6 `missing` slugs + 8 slugs now covered in the
+Keel kit (`toggle`, `link`, `number-input`, `password-input`, `status`, `toolbar`, `item`,
+`listbox`) + 7 `page-fitted` slugs.
 The catalog does not claim to render the remaining 19 missing slugs (Slider is among them, below).
 
 **UNCOVERED — Slider**: shadcn-nsh v0.20.0 `packages/ui/slider.tsx:152` fails `nsh check`
@@ -35,8 +35,8 @@ falling back to `en-US.ui.*` keys.
 ## Priority of missing components
 
 - **P0 (0)**: none — `toggle`, `link`, `nav-stack` extracted into the Keel kit (#441).
-- **P1 (11)**: `slider` (blocked upstream), `calendar`, `date-picker`, `time-field`,
-  `system-date-time-picker`, `listbox`, `data-table`, `collapsing-header`, `diff-view`,
+- **P1 (10)**: `slider` (blocked upstream), `calendar`, `date-picker`, `time-field`,
+  `system-date-time-picker`, `data-table`, `collapsing-header`, `diff-view`,
   `editor`, `image-viewer`.
 - **P2 (15)**: `otp-input`, `rating`, `hover-card`, `carousel`, `color-picker`,
   `emoji-picker`, `plot`, `terminal`, `dock-area`, `menubar`, `system-switch`,
@@ -89,7 +89,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | kbd | Kbd | covered | `Kbd` — `web/src/ui/kit/components/kbd.tsx:54` | — | No |
 | label | Label | covered | `Label` — `web/src/ui/kit/components/label.tsx:19` | — | No |
 | link | Link | covered | `Link` — `web/src/ui/kit/components/link.tsx:38` | — | Yes |
-| listbox | Listbox | missing | No listbox export; session rows are `role="button"` — `web/src/screens/session-list.tsx:242` | P1 | Yes |
+| listbox | Listbox | covered | `Listbox` / `ListboxItem` / `ListboxItemIndicator` / `ListboxGroup` / `ListboxGroupLabel` / `ListboxSeparator` — `web/src/ui/kit/components/listbox.tsx:196`, `:374`, `:440`, `:458`, `:502`, `:520` | — | Yes |
 | marker | CompactionRow | page-fitted | Conversation marker — `web/src/screens/messages.tsx:903` | Extract to kit | No |
 | menu | DropdownMenu | covered | `DropdownMenu` — `web/src/ui/kit/components/dropdown-menu.tsx:41`; items/separators only, no submenu | — | No |
 | menubar | Menubar | missing | `TitleBar` only — `web/src/screens/system-bar.tsx:139` | P2 | No |

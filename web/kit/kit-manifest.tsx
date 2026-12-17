@@ -439,6 +439,79 @@ export const KIT_MANIFEST: KitEntry[] = [
     },
     states: TRIO,
   },
+  {
+    name: "Listbox",
+    group: "form",
+    base: { testID: "listbox-demo", accessibilityLabel: "排序方式" },
+    compose: (need) => {
+      const Group = need("ListboxGroup");
+      const Label = need("ListboxGroupLabel");
+      const Separator = need("ListboxSeparator");
+      const Item = need("ListboxItem");
+      const Indicator = need("ListboxItemIndicator");
+      const Content = need("ItemContent");
+      const Title = need("ItemTitle");
+      return {
+        // Deferred: the list's and each section's providers mount before these
+        // children resolve, so every composed part sees its context.
+        children: () => (
+          <>
+            <Group testID="listbox-group-sort">
+              {() => (
+                <>
+                  <Label>排序</Label>
+                  <Item value="recent" testID="listbox-item-recent">
+                    {() => (
+                      <>
+                        <Content>
+                          <Title>最近</Title>
+                        </Content>
+                        <Indicator testID="listbox-indicator-recent" />
+                      </>
+                    )}
+                  </Item>
+                  <Item value="unread" testID="listbox-item-unread">
+                    {() => (
+                      <>
+                        <Content>
+                          <Title>未读</Title>
+                        </Content>
+                        <Indicator testID="listbox-indicator-unread" />
+                      </>
+                    )}
+                  </Item>
+                </>
+              )}
+            </Group>
+            <Separator testID="listbox-group-separator" />
+            <Group testID="listbox-group-filter">
+              {() => (
+                <>
+                  <Label>筛选</Label>
+                  <Item value="archive" testID="listbox-item-archive">
+                    {() => (
+                      <>
+                        <Content>
+                          <Title>归档</Title>
+                        </Content>
+                        <Indicator testID="listbox-indicator-archive" />
+                      </>
+                    )}
+                  </Item>
+                </>
+              )}
+            </Group>
+          </>
+        ),
+      };
+    },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { children: null } },
+    ],
+    note: "列表选择：ListboxGroup/Label/Separator 分区；单一/多选、automatic/manual、横向与纵向。",
+  },
 
   // C3 · 容器件
   {
