@@ -127,7 +127,7 @@ if (typeof target.idiom !== "string") {
 const rendererVisibleTest = target.idiom === "terminal" ? test.skip : test;
 
 rendererVisibleTest("HEADLESS: a plugin-rendered tool is visible inside its group without a second press", async () => {
-  const app = await open("../../App.tsx", {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, plugins: true } },
   });
   await app.waitFor("label:打开会话 插件渲染", { timeout: 30_000 });

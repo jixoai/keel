@@ -218,7 +218,10 @@ export function systemBarConnectionNotice(
  * English has no Chinese fallback (the board/identity acceptance suites scan the
  * whole rendered screen, breadcrumb included). */
 function SystemBreadcrumb() {
-  const workspaceSession = () => store.route() === "workspace" && !!store.activeId();
+  // A phone's system bar carries the chapter only: the workspace header
+  // right below already names the open session, and squeezing it between the
+  // brand and the action icons truncated it to a single character ("Work > 发").
+  const workspaceSession = () => store.route() === "workspace" && !!store.activeId() && !isMobile();
   const activeTitle = () => {
     const id = store.activeId();
     const row = id ? store.sessions().find((item) => item.sessionId === id) : undefined;

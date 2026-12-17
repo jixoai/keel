@@ -2,6 +2,7 @@
 // (`GET /v1/sessions/{id}/events`) or JSON strings (SSE `data:` lines).
 // These helpers read the shapes `internal/agentcore` writes without trusting
 // optional fields, so a partial/older payload never breaks projection.
+import { t } from "nsh/i18n";
 import type { AttachmentRef, Delivery, ModelSelection, RunSummary, ToolCallView, WireEvent } from "./contract";
 
 export interface ContentBlock {
@@ -289,7 +290,24 @@ export const reasoningLevelLabels: Record<string, string> = {
 
 export function reasoningLabel(level: string | undefined): string {
   if (!level) return "";
-  return reasoningLevelLabels[level] ?? level;
+  switch (level) {
+    case "off":
+      return t("reasoning.off");
+    case "minimal":
+      return t("reasoning.minimal");
+    case "low":
+      return t("reasoning.low");
+    case "medium":
+      return t("reasoning.medium");
+    case "high":
+      return t("reasoning.high");
+    case "xhigh":
+      return t("reasoning.xhigh");
+    case "max":
+      return t("reasoning.max");
+    default:
+      return reasoningLevelLabels[level] ?? level;
+  }
 }
 
 /** `s2api/deepseek-v4.1-flash · 高` — the wire identity. Screens show it as a

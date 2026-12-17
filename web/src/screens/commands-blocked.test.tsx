@@ -6,7 +6,11 @@ import { expect, open, test } from "nsh/test";
 
 const HARNESS = "./commands-blocked.harness.tsx";
 const openBlocked = (scenario: string) =>
-  open(HARNESS, { host: { params: { fixture: true, scenario } } });
+  open(HARNESS, {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true, scenario } },
+  });
 
 test("TUI: 目录加载中，输入 /compact 空格不发送普通消息", async () => {
   const app = await openBlocked("loading");

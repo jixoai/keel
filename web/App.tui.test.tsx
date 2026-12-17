@@ -21,7 +21,7 @@ const TITLE = (name: string) => `label:打开会话 ${name}`;
 /** Open the flat Sessions projection so the existing conversation journeys keep
  * exercising the same shared session fixture after the IA change. */
 const openApp = async (manualClock = false) => {
-  const app = await open("./App.tsx", {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     ...(manualClock ? { clock: {} } : {}),
     host: { params: { fixture: true } },
   });
@@ -34,7 +34,7 @@ const openApp = async (manualClock = false) => {
 /** The wide workspace (sidebar + conversation + right pane): the status pane's
  * deliverables/export entry only fits at ≥1024. */
 const openWideApp = async () => {
-  const app = await open("./App.tsx", { width: 1440, host: { params: { fixture: true } } });
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true } } });
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
@@ -60,7 +60,7 @@ const openPhoneSettings = async (app: Awaited<ReturnType<typeof open>>) => {
 };
 
 test("TUI: shared session stays in Sessions; mode bar replaces the source filters", async () => {
-  const app = await open("./App.tsx", { host: { params: { fixture: true } } });
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-bots");
   expect(app.texts()).not.toContain("发布准备周报");
@@ -94,7 +94,7 @@ test("TUI: Project chip locates its older session and one press collapses the gr
 });
 
 test("TUI: project creation explains that this host cannot render the icon", async () => {
-  const app = await open("./App.tsx", { host: { params: { fixture: true } } });
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
   const botId = fixtureBotId("support");
   await app.waitFor("id:work-new-project");
   await app.press("id:work-new-project");
@@ -386,7 +386,7 @@ test("TUI: 本会话模型选择器——选择/恢复默认与租户默认分�
 });
 
 test("TUI: 宽屏 header——chip 显示完整模型名，标题下不重复第二行", async () => {
-  const app = await open("./App.tsx", { width: 1200, host: { params: { fixture: true } } });
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1200, host: { params: { fixture: true } } });
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
@@ -401,7 +401,7 @@ test("TUI: 宽屏 header——chip 显示完整模型名，标题下不重复第
 });
 
 test("TUI: 390px 单列——模型 chip 与标题下模型行都在，状态词让位", async () => {
-  const app = await open("./App.tsx", { width: 390, host: { params: { fixture: true } } });
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 390, host: { params: { fixture: true } } });
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-sessions");
   await app.waitFor("id:session-list");
@@ -509,7 +509,7 @@ test("TUI: 命令面板——Mod+K 打开、焦点在搜索框、选中设置", 
 });
 
 test("TUI: delayed navigation projection renders its real loading state", async () => {
-  const app = await open("./App.tsx", { host: { params: { fixture: true, fixtureNavigationDelayMs: 800 } } });
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true, fixtureNavigationDelayMs: 800 } } });
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-projects");
   await app.waitFor("id:work-navigation-loading");
@@ -517,7 +517,7 @@ test("TUI: delayed navigation projection renders its real loading state", async 
 });
 
 test("TUI: Projects fixture navigation failure retries successfully", async () => {
-  const app = await open("./App.tsx", { host: { params: { fixture: true, fixtureNavigationFailOnce: true } } });
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true, fixtureNavigationFailOnce: true } } });
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-projects");
   await app.waitFor("id:projects-error");
@@ -528,7 +528,7 @@ test("TUI: Projects fixture navigation failure retries successfully", async () =
 });
 
 test("TUI: Projects capability denial explains missing project.read", async () => {
-  const app = await open("./App.tsx", {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, fixtureNavigationDeniedPermissions: ["project.read", "project.manage"] } },
   });
   await app.waitFor("id:work-mode-tabs");
@@ -541,7 +541,7 @@ test("TUI: a wide window without session.read shows the list's permission face, 
   // The narrow layout already gated the main area; a wide window must apply the
   // same rule instead of relying only on the identity stream closing the
   // session. Launch denied so no session can be opened on this transport.
-  const app = await open("./App.tsx", {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width: 1280,
     host: {
       params: {
@@ -710,7 +710,7 @@ test("TUI: 一级导航按图 2/3 展开与收起，并把选择持久化", asyn
 });
 
 test("TUI: 手机一级导航是 4 项 + 更多，更多是完整长列表", async () => {
-  const app = await open("./App.tsx", { width: 390, host: { params: { fixture: true } } });
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 390, host: { params: { fixture: true } } });
   await app.waitFor("id:books-tabbar");
   for (const id of ["workspace", "board", "bots", "teams"]) {
     expect(app.shows(`id:books-tab-${id}`)).toBe(true);
@@ -728,5 +728,5 @@ test("TUI: 手机一级导航是 4 项 + 更多，更多是完整长列表", asy
   await app.waitUntil(() => !app.shows("id:books-more-list"));
   // The phone keeps its bar; the board route is what the sheet selected.
   expect(app.shows("id:books-tab-board")).toBe(true);
-  await app.waitFor("text:Task queue", { timeout: 15_000 });
+  await app.waitFor("text:任务队列", { timeout: 15_000 });
 });

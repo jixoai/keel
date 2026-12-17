@@ -22,6 +22,7 @@
 // NSH components run once: every reactive read sits in a getter the JSX calls
 // (or in an `<If>`), never in a body-level local.
 import { Clipboard, cleanup, effect, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import { store } from "../data/store";
 import { formatTokens, reasoningLabel, selectionDisplay } from "../data/wire";
 import {
@@ -45,8 +46,8 @@ import {
 } from "../ui/kit";
 import {
   conversationState,
-  queueDetail,
-  runStateLabel,
+  queueDetailText,
+  runStateText,
   runStateTone,
   type RunState,
   type RunTone,
@@ -73,20 +74,20 @@ const stateBadge: Record<RunTone, BadgeVariant> = {
 const headerState = (): RunState => (store.activeQueue() ? "queued" : conversationState(store.conversation()));
 const headerStateLabel = (): string => {
   const queue = store.activeQueue();
-  return queue ? queueDetail(queue) : runStateLabel[headerState()];
+  return queue ? queueDetailText(queue) : runStateText(headerState());
 };
 
 /** The connection in the reader's words. */
 const connectionLabel = (status: string): string => {
   switch (status) {
     case "open":
-      return "服务已连接";
+      return t("status.conn.open");
     case "connecting":
-      return "正在连接";
+      return t("status.conn.connecting");
     case "reconnecting":
-      return "连接中断，正在续接";
+      return t("status.conn.reconnecting");
     default:
-      return "未连接";
+      return t("status.conn.closed");
   }
 };
 
@@ -153,7 +154,7 @@ function DeliverableRow(props: { row: DeliverableView; onOpen: () => void }) {
       role="button"
       focusable
       onPress={props.onOpen}
-      accessibilityLabel={`预览交付物 ${row().path}`}
+      accessibilityLabel={t("deliverable.previewA11y", { path: row().path })}
       hoverStyle={{ backgroundColor: color.hover }}
       style={{
         flexDirection: "row",
@@ -191,7 +192,11 @@ function DeliverableRow(props: { row: DeliverableView; onOpen: () => void }) {
 function DeliverablePreviewCard(props: { preview: DeliverablePreview; onClose: () => void }) {
   const preview = () => props.preview;
   const matchLabel = () =>
-    preview().matches === null ? "未能核对引用" : preview().matches ? "与引用一致" : "文件已变更，显示当前内容";
+    preview().matches === null
+      ? t("deliverable.match.unknown")
+      : preview().matches
+        ? t("deliverable.match.same")
+        : t("deliverable.match.changed");
   return (
     <View
       testID="deliverable-preview"
@@ -209,7 +214,7 @@ function DeliverablePreviewCard(props: { preview: DeliverablePreview; onClose: (
         <Text style={{ flex: 1, minWidth: 0, fontFamily: font.mono, fontSize: typeScale.key, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
           {preview().row.path}
         </Text>
-        <Button variant="ghost" size="sm" label="关闭" accessibilityLabel="关闭交付物预览" onPress={props.onClose} />
+        <Button variant="ghost" size="sm" label={t("deliverable.close")} accessibilityLabel={t("deliverable.closeA11y")} onPress={props.onClose} />
       </View>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
         {deliverableSize(preview().view.size)} · {shortDeliverableHash(preview().view.hash)} · {matchLabel()}
@@ -234,11 +239,11 @@ function DeliverablePreviewCard(props: { preview: DeliverablePreview; onClose: (
           variant="outline"
           size="sm"
           icon="copy"
-          label="复制链接"
+          label={t("deliverable.copyLink")}
           onPress={() => {
             void Clipboard.writeText(preview().row.previewUrl).then(
-              () => store.flash({ tone: "success", text: "已复制交付物链接。" }),
-              () => store.flash({ tone: "danger", text: "这个平台不能写入剪贴板。" }),
+              () => store.flash({ tone: "success", text: t("deliverable.copied") }),
+              () => store.flash({ tone: "danger", text: t("deliverable.clipboardUnavailable") }),
             );
           }}
         />
@@ -259,11 +264,11 @@ function DeliverablesSection() {
     <View testID="deliverables-section" style={{ flexDirection: "column", gap: space.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Text style={{ flex: 1, fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-          交付物 · 工作区变更
+          {t("deliverable.section")}
         </Text>
         <If when={rows().length > 0}>
           <Text testID="deliverables-count" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-            {rows().length} 个文件
+            {t("deliverable.count", { count: rows().length })}
           </Text>
         </If>
         <Button
@@ -271,8 +276,8 @@ function DeliverablesSection() {
           variant="ghost"
           size="sm"
           icon="refresh"
-          label="重新读取交付物"
-          accessibilityLabel="重新读取交付物"
+          label={t("deliverable.refresh")}
+          accessibilityLabel={t("deliverable.refresh")}
           onPress={() => {
             const sessionId = store.activeId();
             if (sessionId) void deliverablesAccess.refresh(sessionId);
@@ -280,17 +285,17 @@ function DeliverablesSection() {
         />
       </View>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-        这些是会话文件清单里的写入；路径、大小与哈希都来自清单本身。
+        {t("deliverable.note")}
       </Text>
       <If when={phase() === "loading"}>
-        <Skeleton testID="deliverables-loading" lines={3} accessibilityLabel="正在加载交付物" />
+        <Skeleton testID="deliverables-loading" lines={3} accessibilityLabel={t("deliverable.loading")} />
       </If>
       <If when={phase() === "permission"}>
         <Alert
           testID="deliverables-permission"
           variant="destructive"
           icon="lock"
-          title="权限不足"
+          title={t("deliverable.permissionTitle")}
           description={deliverablesAccess.error()?.message ?? ""}
         />
       </If>
@@ -299,13 +304,13 @@ function DeliverablesSection() {
           testID="deliverables-error"
           variant="destructive"
           icon="alert"
-          title="交付物读取失败"
+          title={t("deliverable.errorTitle")}
           description={deliverablesAccess.error()?.message ?? ""}
           action={
             <Button
               variant="outline"
               size="sm"
-              label="重试"
+              label={t("deliverable.retry")}
               onPress={() => {
                 const sessionId = store.activeId();
                 if (sessionId) void deliverablesAccess.refresh(sessionId);
@@ -316,7 +321,7 @@ function DeliverablesSection() {
       </If>
       <If when={phase() === "empty"}>
         <Text testID="deliverables-empty" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          这个会话还没有交付物。
+          {t("deliverable.empty")}
         </Text>
       </If>
       <If when={phase() === "success"}>
@@ -331,13 +336,13 @@ function DeliverablesSection() {
           testID="deliverables-more"
           variant="outline"
           size="sm"
-          label="继续加载"
+          label={t("deliverable.more")}
           onPress={() => void deliverablesAccess.more()}
         />
       </If>
       <If when={deliverablesAccess.previewLoading() !== null}>
         <Text testID="deliverable-preview-loading" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-          正在读取文件预览…
+          {t("deliverable.previewLoading")}
         </Text>
       </If>
       <If when={deliverablesAccess.previewError() !== null}>
@@ -345,7 +350,7 @@ function DeliverablesSection() {
           testID="deliverable-preview-error"
           variant="destructive"
           icon="alert"
-          title="预览失败"
+          title={t("deliverable.previewErrorTitle")}
           description={deliverablesAccess.previewError()?.message ?? ""}
         />
       </If>
@@ -402,13 +407,13 @@ export function SessionStatusPane() {
               color: color.foreground,
             }}
           >
-            会话状态
+            {t("status.title")}
           </Text>
           <If when={!!store.activeId() && exportAvailable()}>
             <IconButton
               testID="session-export"
               icon="download"
-              label="导出会话"
+              label={t("status.export")}
               onPress={async () => {
                 const sessionId = store.activeId();
                 if (!sessionId) return;
@@ -418,7 +423,7 @@ export function SessionStatusPane() {
                   store.flash({ tone: view.messages?.length ? "success" : "info", text: exportSummary(view) });
                 } catch (error) {
                   const message = error instanceof Error ? error.message : String(error);
-                  store.flash({ tone: "danger", text: `导出失败：${message}` });
+                  store.flash({ tone: "danger", text: t("status.exportFailed", { message }) });
                 }
               }}
             />
@@ -432,21 +437,21 @@ export function SessionStatusPane() {
           </If>
         </View>
         <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-          这些事实来自当前会话的运行记录。
+          {t("status.subtitle")}
         </Text>
       </View>
 
       <ScrollArea
         style={{ flex: 1, minHeight: 0 }}
         contentStyle={{ flexDirection: "column", padding: space.xl, gap: space.xl }}
-        accessibilityLabel="会话状态详情"
+        accessibilityLabel={t("status.detailA11y")}
       >
         <If
           when={!!store.activeId()}
           else={
             <View style={{ gap: space.xs }}>
               <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-                还没有打开会话
+                {t("status.empty.title")}
               </Text>
               <Text
                 style={{
@@ -455,37 +460,38 @@ export function SessionStatusPane() {
                   color: color.mutedForeground,
                 }}
               >
-                打开一个会话后，这里显示它的模型、用量与工具调用。
+                {t("status.empty.description")}
               </Text>
             </View>
           }
         >
           <If when={!!effectiveSelection()}>
-            <StatusFact label="模型" value={selectionDisplay(effectiveSelection())} />
+            <StatusFact label={t("status.fact.model")} value={selectionDisplay(effectiveSelection())} />
           </If>
           <If when={!!effectiveSelection()?.reasoningLevel}>
             <StatusFact
-              label="思考档"
+              label={t("status.fact.reasoning")}
               value={reasoningLabel(effectiveSelection()?.reasoningLevel)}
             />
           </If>
           <StatusFact
-            label="连接"
+            label={t("status.fact.connection")}
             value={connectionLabel(store.connection().status)}
           />
           <If when={usageTotals() !== null}>
             <StatusFact
-              label="用量"
-              value={`输入 ${formatTokens(usageTotals()?.tokensIn ?? 0)} · 输出 ${formatTokens(
-                usageTotals()?.tokensOut ?? 0,
-              )}`}
+              label={t("status.fact.usage")}
+              value={t("status.usage.value", {
+                input: formatTokens(usageTotals()?.tokensIn ?? 0),
+                output: formatTokens(usageTotals()?.tokensOut ?? 0),
+              })}
             />
           </If>
           <If when={toolCallCount() > 0}>
-            <StatusFact label="工具调用" value={`${toolCallCount()} 次`} />
+            <StatusFact label={t("status.fact.tools")} value={t("status.tools.value", { count: toolCallCount() })} />
           </If>
           <If when={store.pluginsLoading() && !store.plugins()}>
-            <Skeleton testID="session-status-plugins-loading" lines={2} accessibilityLabel="正在读取插件事实" />
+            <Skeleton testID="session-status-plugins-loading" lines={2} accessibilityLabel={t("status.plugins.loading")} />
           </If>
           {/* The error owns the row whenever the last read failed, even if an
               earlier read left a cache: a stale count would suppress the 403
@@ -496,11 +502,11 @@ export function SessionStatusPane() {
               testID="session-status-plugins-error"
               variant={store.pluginsErrorStatus() === 403 ? "destructive" : "default"}
               icon={store.pluginsErrorStatus() === 403 ? "lock" : "alert"}
-              title={store.pluginsErrorStatus() === 403 ? "权限不足" : "插件信息暂不可用"}
+              title={store.pluginsErrorStatus() === 403 ? t("status.plugins.deniedTitle") : t("status.plugins.errorTitle")}
               description={
                 store.pluginsErrorStatus() === 403
-                  ? "当前账号没有读取插件清单的权限。"
-                  : "当前无法读取插件事实；连接恢复后可以重试。"
+                  ? t("status.plugins.deniedDescription")
+                  : t("status.plugins.errorDescription")
               }
               action={
                 store.pluginsErrorStatus() === 403 ? undefined : (
@@ -508,7 +514,7 @@ export function SessionStatusPane() {
                     testID="session-status-plugins-retry"
                     variant="outline"
                     size="sm"
-                    label="重试"
+                    label={t("status.plugins.retry")}
                     onPress={() => void store.loadPlugins()}
                   />
                 )
@@ -517,10 +523,11 @@ export function SessionStatusPane() {
           </If>
           <If when={!store.pluginsError() && !!store.plugins()}>
             <StatusFact
-              label="插件"
-              value={`${(store.plugins()?.plugins ?? []).length} 个插件 · ${
-                (store.plugins()?.tools ?? []).length
-              } 个工具`}
+              label={t("status.fact.plugins")}
+              value={t("status.plugins.value", {
+                plugins: (store.plugins()?.plugins ?? []).length,
+                tools: (store.plugins()?.tools ?? []).length,
+              })}
             />
           </If>
         </If>

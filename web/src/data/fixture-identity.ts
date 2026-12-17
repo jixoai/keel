@@ -9,6 +9,7 @@
 // fallback: nothing selects it unless the launch asked for it (`fixture=true`),
 // and a real `keel serve` is always `KeelHttp`.
 import { KeelApiError } from "./http";
+import { t } from "nsh/i18n";
 import { CAPABILITIES } from "./permission-catalog";
 import { FIXTURE_OAR_SESSION_ID, FIXTURE_OAR_TASK_ID } from "./fixture-oar";
 import { iconSvgDataUrl } from "./icon-image";
@@ -557,7 +558,7 @@ export class FixtureIdentity implements IdentityApi {
     if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
     if (this.navigationFailurePending) {
       this.navigationFailurePending = false;
-      throw new KeelApiError(503, "工作导航 fixture 暂时不可用，请重试。", [], undefined, "fixture_navigation_unavailable");
+      throw new KeelApiError(503, t("work.projects.errorReason"), [], undefined, "fixture_navigation_unavailable");
     }
   }
 

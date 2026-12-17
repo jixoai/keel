@@ -14,6 +14,7 @@
 // Input. Both paths are chrome-less (the shell's p-3 is the box) and auto-grow,
 // and everything either draws with is a token.
 import { cleanup, effect, host, Picker, platform, signal, Text, type InputRef, untracked, View } from "nsh";
+import { t } from "nsh/i18n";
 import { createRichEditor, Input, markdown, RichEditor, type RichEditorSession, starterKit } from "nsh/base";
 import type { CommandRunOutcome, CommandView, ConversationView, Delivery, QueueItemView } from "../data/contract";
 import type { CommandValues } from "../data/commands";
@@ -157,7 +158,7 @@ function QueueCard(props: { queue: QueueItemView[] }) {
       <Card
         size="sm"
         testID="composer-queue"
-        accessibilityLabel="发送队列"
+        accessibilityLabel={t("composer.queueA11y")}
         style={{
           gap: space.md,
           padding: space.none,
@@ -168,13 +169,13 @@ function QueueCard(props: { queue: QueueItemView[] }) {
         }}
       >
         <CardHeader
-          title="待发送"
-          description="当前任务结束后按顺序发送"
+          title={t("composer.queueTitle")}
+          description={t("composer.queueDescription")}
           action={
             <Badge
               variant="secondary"
-              label={`${items().length} 条`}
-              accessibilityLabel={`待发送 ${items().length} 条`}
+              label={t("composer.queueCount", { count: items().length })}
+              accessibilityLabel={t("composer.queueCountA11y", { count: items().length })}
               testID="composer-queue-count"
             />
           }
@@ -214,7 +215,7 @@ function QueueCard(props: { queue: QueueItemView[] }) {
                 {item.text}
               </Text>
               <If when={!!item.immediate}>
-                <Badge variant="info" label="立即" accessibilityLabel="立即发送" />
+                <Badge variant="info" label={t("composer.queueImmediate")} accessibilityLabel={t("composer.queueImmediateA11y")} />
               </If>
             </View>
           ))}
@@ -229,12 +230,12 @@ function QueueCard(props: { queue: QueueItemView[] }) {
  * keycaps show on hover/focus, and on a phone (where Return is a newline) there
  * is nothing to show. */
 const sendHint = () => (
-  <Tooltip accessibilityLabel="Enter 发送，Shift+Enter 换行">
+  <Tooltip accessibilityLabel={t("composer.sendHint.a11y")}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
       <Kbd keys={["Enter"]} />
-      <Text style={{ fontSize: typeScale.sm, color: color.popoverForeground }}>发送</Text>
+      <Text style={{ fontSize: typeScale.sm, color: color.popoverForeground }}>{t("composer.sendHint.send")}</Text>
       <Kbd keys={["Shift", "Enter"]} />
-      <Text style={{ fontSize: typeScale.sm, color: color.popoverForeground }}>换行</Text>
+      <Text style={{ fontSize: typeScale.sm, color: color.popoverForeground }}>{t("composer.sendHint.newline")}</Text>
     </View>
   </Tooltip>
 );
@@ -308,6 +309,10 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   // column can also be narrow while the window is not (the right status pane
   // is open), so the measured width drops the hint too.
   const showHint = () => !props.compact && (composerWidth() === 0 || composerWidth() >= 460);
+  /** A narrow composer (the right status pane open at 1280, or a phone while
+   * a run is active) stacks the toolbar into two rows so Stop and Send stay
+   * inside the writing surface instead of pushing Send past its edge. */
+  const stackedToolbar = () => busy() && composerWidth() > 0 && composerWidth() < 420;
   const fieldHeight = () => Math.min(Math.max(inputHeight(), oneLine()), fieldCeiling());
   const touchLayout = () => props.compact === true || platform.idiom === "phone";
 
@@ -689,20 +694,20 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   const placeholder = () =>
     options().placeholder ??
     (stopping()
-      ? "停止中，等待任务结束…"
+      ? t("composer.placeholder.stopping")
       : busy()
         ? mode() === "guide"
-          ? "输入引导，注入当前任务…"
-          : "输入消息，当前任务后发送…"
-        : "说说你想完成什么…");
+          ? t("composer.placeholder.guide")
+          : t("composer.placeholder.queue")
+        : t("composer.placeholder.idle"));
   const hint = () =>
     stopping()
-      ? "停止中，引导将转为队列"
+      ? t("composer.hint.stopping")
       : busy()
         ? mode() === "guide"
-          ? "引导在工具轮边界注入，无法注入时转队列"
-          : "当前任务结束后按顺序发送"
-        : "空闲发送直接开始";
+          ? t("composer.hint.guide")
+          : t("composer.hint.queue")
+        : t("composer.hint.idle");
 
   return (
     <View
@@ -719,7 +724,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
       <If when={options().attachments && attachments().length > 0}>
         <View
           style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}
-          accessibilityLabel="已添加附件"
+          accessibilityLabel={t("composer.attachmentsA11y")}
         >
           {attachments().map((item, index) => (
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.xxs }}>
@@ -731,7 +736,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               />
               <IconButton
                 icon="x"
-                label={`移除附件 ${item.name}`}
+                label={t("composer.removeAttachmentA11y", { name: item.name })}
                 onPress={() => removeAttachment(index)}
               />
             </View>
@@ -793,7 +798,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                 input = node;
               }}
               testID="composer-input"
-              accessibilityLabel="输入消息"
+              accessibilityLabel={t("composer.inputA11y")}
               value={draft()}
               onChange={({ value }) => draft.set(value)}
               multiline
@@ -825,7 +830,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
             <RichEditor
               editor={rich!}
               testID="composer-input"
-              accessibilityLabel="输入消息"
+              accessibilityLabel={t("composer.inputA11y")}
               placeholder={null}
             onChange={syncRichDraft}
             onContentSizeChange={({ contentSize }) => inputHeight.set(contentSize.height)}
@@ -917,7 +922,8 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
             </If>
           </View>
         </If>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+        <View style={{ flexDirection: stackedToolbar() ? "column" : "row", alignItems: "center", gap: space.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", flexShrink: 0 }}>
           <If when={options().attachments}>
             {/* A terminal draws no icon-only action: the same attach action
                 becomes a short text button there. */}
@@ -927,7 +933,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                 <IconButton
                   testID="composer-attach"
                   icon="paperclip"
-                  label="添加附件"
+                  label={t("composer.attach")}
                   style={touchTargetStyle(touchLayout())}
                   onPress={() => void addPicked()}
                 />
@@ -937,19 +943,19 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                 testID="composer-attach"
                 variant="ghost"
                 size="sm"
-                label="添加附件"
-                accessibilityLabel="添加附件"
+                label={t("composer.attach")}
+                accessibilityLabel={t("composer.attach")}
                 style={touchTargetStyle(touchLayout())}
                 onPress={() => void addPicked()}
               />
             </If>
           </If>
           <If when={busy() && (options().queue || options().guide)}>
-            <Tabs accessibilityLabel="投递方式" testID="composer-mode">
+            <Tabs accessibilityLabel={t("composer.deliveryMode")} testID="composer-mode">
               <If when={options().queue}>
                 <Tab
                   testID="composer-mode-queue"
-                  label="队列"
+                  label={t("composer.mode.queue")}
                   icon="clock"
                   selected={effectiveMode() === "queue"}
                   style={touchTargetStyle(touchLayout())}
@@ -959,7 +965,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               <If when={options().guide}>
                 <Tab
                   testID="composer-mode-guide"
-                  label="引导"
+                  label={t("composer.mode.guide")}
                   icon="external"
                   selected={effectiveMode() === "guide"}
                   disabled={!busy()}
@@ -969,7 +975,8 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               </If>
             </Tabs>
           </If>
-          <View style={{ flex: 1 }} />
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "flex-end", ...(stackedToolbar() ? { alignSelf: "stretch" } : { flex: 1, minWidth: 0 }) }}>
           <If when={showHint() && busy()}>
             <Text
               testID="composer-hint"
@@ -984,10 +991,10 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               variant="destructive"
               size="sm"
               icon="stop"
-              label={stopping() ? "停止中" : "停止"}
+              label={stopping() ? t("composer.stopping") : t("composer.stop")}
               loading={stopping()}
               disabled={stopping()}
-              accessibilityLabel={stopping() ? "正在停止" : "停止当前任务"}
+              accessibilityLabel={stopping() ? t("composer.stoppingA11y") : t("composer.stopA11y")}
               style={touchTargetStyle(touchLayout())}
               onPress={() => void stop()}
             />
@@ -1003,7 +1010,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                   icon="arrow-up"
                   loading={sending()}
                   disabled={!canSend() || stopping() || sending() || commandSubmitting()}
-                  accessibilityLabel="发送"
+                  accessibilityLabel={t("composer.send")}
                   style={touchTargetStyle(touchLayout())}
                   onPress={() => void send()}
                   tooltip={submitOnEnter() ? sendHint() : undefined}
@@ -1014,15 +1021,16 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                 testID="composer-send"
                 variant="default"
                 size="sm"
-                label={sending() ? "发送中" : "发送"}
+                label={sending() ? t("composer.sending") : t("composer.send")}
                 loading={sending()}
                 disabled={!canSend() || stopping() || sending() || commandSubmitting()}
-                accessibilityLabel="发送"
+                accessibilityLabel={t("composer.send")}
                 style={touchTargetStyle(touchLayout())}
                 onPress={() => void send()}
               />
             </If>
           </If>
+          </View>
         </View>
       </ComposerSurface>
     </View>

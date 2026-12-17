@@ -18,7 +18,7 @@ const right = (box: { x: number; width: number }) => box.x + box.width;
 const bottom = (box: { y: number; height: number }) => box.y + box.height;
 
 async function checkApprovalLayout(width: number, height: number) {
-  const app = await open("../../App.tsx", {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width,
     height,
     host: { params: { fixture: true } },

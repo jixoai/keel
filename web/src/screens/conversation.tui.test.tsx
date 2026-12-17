@@ -16,7 +16,7 @@ const openApp = (
   width = 1200,
   fixtureParams: Record<string, boolean | number> = {},
 ) =>
-  open("../../App.tsx", {
+  open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width,
     host: { params: { fixture: true, ...(stress > 0 ? { stress } : {}), ...fixtureParams } },
   });
@@ -56,7 +56,7 @@ test("TUI: 全量 shell 打开 1000 条消息——首帧只挂载视口附近�
   // 142,783 items on its first frame (13–20s locally, 36.9s on CI). The
   // ledger keeps all 1,000 messages; the native tree must hold a window
   // around the viewport, and the opening step must fit a CI budget.
-  const app = await open("../../App.tsx", {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width: 1200,
     host: { params: { fixture: true, stress: 1000 } },
   });
@@ -146,7 +146,7 @@ test("TUI: 工具工作默认收束，展开后仍能读到结果与失败细节
 });
 
 test("TUI: 审批到期后显示不可作答状态", async () => {
-  const app = await open("../../App.tsx", {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     clock: {},
     host: { params: { fixture: true } },
   });
@@ -163,7 +163,7 @@ test("TUI: 审批到期后显示不可作答状态", async () => {
 });
 
 test("TUI: 开放审批显示真实剩余时间并按秒走表", async () => {
-  const app = await open("../../App.tsx", {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     clock: {},
     host: { params: { fixture: true } },
   });
@@ -187,7 +187,7 @@ test("TUI: 开放审批显示真实剩余时间并按秒走表", async () => {
 });
 
 test("TUI: 暂停倒计时冻结可见剩余时间，继续后重新按秒走表", async () => {
-  const app = await open("../../App.tsx", {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     clock: {},
     host: { params: { fixture: true } },
   });
@@ -449,7 +449,7 @@ test("TUI: 长历史可聚焦翻页，Home/End 跳转且编辑器保留自身按
 }, 60_000);
 
 test("TUI: 模型服务端注册表不可用时给出明确恢复说明，不展示假模型列表", async () => {
-  const app = await open("../../App.tsx", {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, fixtureRegistryUnavailable: true } },
   });
   await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
@@ -494,7 +494,7 @@ test("TUI: 跨面板模型先要求确认，多员工租户按既有规则转到
   await app.press("label:选择模型 Fixture Realtime");
   await app.waitFor("id:surface-switch-confirm");
   await app.press("label:新建会话并应用");
-  await app.waitFor("text:Employees", { timeout: 30_000 });
+  await app.waitFor("text:AI 员工", { timeout: 30_000 });
 });
 
 test("TUI: store 的 deadline map 为空时，卡片回退 projection 自己的 deadline", () => {

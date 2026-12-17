@@ -6,7 +6,7 @@
 import { expect, open, test } from "nsh/test";
 
 test("HEADLESS: 应用进入后台恢复 typing pause 的倒计时", async () => {
-  const app = await open("../../App.tsx", { host: { params: { fixture: true } } });
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
   await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批输入");
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });

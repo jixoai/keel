@@ -43,7 +43,7 @@
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { View, windowSize } from "nsh";
 import { Icon } from "../../icons";
-import { alpha, color, motion, zIndex } from "../tokens";
+import { alpha, color, motion, workshop, zIndex } from "../tokens";
 import { focusRing } from "../components/styles";
 import {
   conversationColumnInsetPx,
@@ -141,8 +141,13 @@ export function ComposerDock(props: ComposerDockProps) {
             translate: [conversationColumnOffsetPx(geometry()), 0],
             // `px-4` inside the column (the reference's `px-4 pb-4` on the same
             // element as the width class): the shell sits 16px in from the
-            // column's edges, never another column inset on top of it.
-            paddingHorizontal: props.draft || props.floating ? 0 : COMPOSER_DOCK_INSET_PX,
+            // column's edges, never another column inset on top of it. On a
+            // phone the draft/welcome and the conversation share one 20px gutter.
+            paddingHorizontal: windowSize().width <= workshop.mobileMaxWidth
+              ? workshop.mobileGutter
+              : props.draft || props.floating
+                ? 0
+                : COMPOSER_DOCK_INSET_PX,
           }}
         >
           <If when={props.backToBottomVisible}>
@@ -218,22 +223,22 @@ export function ComposerSurface(props: ComposerSurfaceProps) {
           padding: COMPOSER_SHELL_PADDING_PX,
           borderRadius: COMPOSER_SHELL_RADIUS_PX,
           borderCurve: "continuous",
-          borderWidth: 0,
+          borderWidth: 1,
+          borderColor: color.border,
           backgroundColor: color.card,
-          boxShadow: `0 14px 40px ${alpha(color.foreground, 0.08)}, 0 3px 10px ${alpha(color.foreground, 0.045)}`,
-          transitionProperty: "background-color, box-shadow",
+          boxShadow: `0 12px 32px ${alpha(color.foreground, 0.10)}, 0 2px 6px ${alpha(color.foreground, 0.05)}`,
+          transitionProperty: "border-color, box-shadow",
           transitionDuration: motion.base,
           transitionTimingFunction: "ease-out",
           opacity: props.disabled ? 0.5 : 1,
         },
         props.style ?? null,
       ]}
-      // `focus-within:border-brand ring-1 ring-brand/30`: the shell lights up
-      // while anything inside it has the focus, drawn as an outline so the
-      // ring never shifts the layout.
-      hoverStyle={{ backgroundColor: color.hover }}
+      // A writing surface keeps its card colour under the pointer (hover must
+      // not repaint the whole composer); only the keyboard/focus ring changes.
       focusWithinStyle={{
-        boxShadow: `0 0 0 2px ${alpha(props.error ? color.danger : color.brand, 0.35)}, 0 14px 40px ${alpha(color.foreground, 0.08)}, 0 3px 10px ${alpha(color.foreground, 0.045)}`,
+        borderColor: alpha(props.error ? color.danger : color.brand, 0.55),
+        boxShadow: `0 0 0 2px ${alpha(props.error ? color.danger : color.brand, 0.22)}, 0 12px 32px ${alpha(color.foreground, 0.10)}, 0 2px 6px ${alpha(color.foreground, 0.05)}`,
       }}
     >
       {props.children}
