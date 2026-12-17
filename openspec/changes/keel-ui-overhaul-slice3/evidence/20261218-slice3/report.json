@@ -1,0 +1,2062 @@
+{
+  "change": "keel-ui-overhaul-slice3",
+  "slice": "Slice 3 · Board / Bots / Teams / settings content / plugins / login",
+  "issue": 228,
+  "generatedAt": "2026-12-17T18:08:52.751Z",
+  "outDir": "openspec/changes/keel-ui-overhaul-slice3/evidence/20261218-slice3",
+  "checks": [
+    {
+      "name": "390 board touch — 390-dark-zh",
+      "ok": true,
+      "actual": {
+        "rowHeight": 92,
+        "filterHeight": 44
+      }
+    },
+    {
+      "name": "390 team card touch — 390-dark-zh",
+      "ok": true,
+      "actual": 104
+    },
+    {
+      "name": "390 secret save touch — 390-dark-zh",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "390 board touch — 390-dark-en",
+      "ok": true,
+      "actual": {
+        "rowHeight": 111,
+        "filterHeight": 44
+      }
+    },
+    {
+      "name": "390 team card touch — 390-dark-en",
+      "ok": true,
+      "actual": 104
+    },
+    {
+      "name": "390 secret save touch — 390-dark-en",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "390 board touch — 390-light-zh",
+      "ok": true,
+      "actual": {
+        "rowHeight": 92,
+        "filterHeight": 44
+      }
+    },
+    {
+      "name": "390 team card touch — 390-light-zh",
+      "ok": true,
+      "actual": 104
+    },
+    {
+      "name": "390 secret save touch — 390-light-zh",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "390 board touch — 390-light-en",
+      "ok": true,
+      "actual": {
+        "rowHeight": 111,
+        "filterHeight": 44
+      }
+    },
+    {
+      "name": "390 team card touch — 390-light-en",
+      "ok": true,
+      "actual": 104
+    },
+    {
+      "name": "390 secret save touch — 390-light-en",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "bots no empty activity explanation — 1280-dark-zh",
+      "ok": true,
+      "actual": "KEEL\nAI 员工\n4\n导航\n工作\n任务\n员工\n团队\n设置\n02 / 员工 · Bot\n员工\n7 个 Bot\n6 个可用\n1 个已归档\n新建精灵账号\n新建 Bot\n我的 AI 员工有哪些、各自能干什么、现在能不能用。\n全部模型类型\n全部状"
+    },
+    {
+      "name": "en board copy — 1280-dark-en",
+      "ok": true,
+      "actual": "KEEL\nTask board\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n02 / Tasks · Queue\nTask queue\nLive\nWaiting for events\nNew task\nShortcuts\nOldest first: who can take "
+    },
+    {
+      "name": "en bots copy — 1280-dark-en",
+      "ok": true,
+      "actual": "KEEL\nAI employees\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n02 / Employees · Bots\nEmployees\n7 Bots\n6 available\n1 archived\nNew Sprite account\nNew Bot\nWhich AI "
+    },
+    {
+      "name": "bots no empty activity explanation — 1280-dark-en",
+      "ok": true,
+      "actual": "KEEL\nAI employees\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n02 / Employees · Bots\nEmployees\n7 Bots\n6 available\n1 archi"
+    },
+    {
+      "name": "en teams copy — 1280-dark-en",
+      "ok": true,
+      "actual": "KEEL\nTeams\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n03 / Teams · TeamBot\nTeams\n3 teams\n3 ready to start\n1 need attention\nNew team\nGive a team a mission, then"
+    },
+    {
+      "name": "en models copy — 1280-dark-en",
+      "ok": true,
+      "actual": "KEEL\nSettings\n4\nBack to workspace\nAccount & security\nModels & providers\nSkills & plugins\nTeam & access\nAppearance & motion\nDeployment & diagnostics\nModels & pro"
+    },
+    {
+      "name": "en plugins copy — 1280-dark-en",
+      "ok": true,
+      "actual": "KEEL\nPlugins\nW12 插件条\n由 chunk 贡献渲染 · 同宿主 VM\n4\nBack to workspace\nPlugins\n/plugins/\nOpen Intelligent component library\nBuilt-in UI component library · native NSH T"
+    },
+    {
+      "name": "bots no empty activity explanation — 1280-light-zh",
+      "ok": true,
+      "actual": "KEEL\nAI 员工\n4\n导航\n工作\n任务\n员工\n团队\n设置\n02 / 员工 · Bot\n员工\n7 个 Bot\n6 个可用\n1 个已归档\n新建精灵账号\n新建 Bot\n我的 AI 员工有哪些、各自能干什么、现在能不能用。\n全部模型类型\n全部状"
+    },
+    {
+      "name": "en board copy — 1280-light-en",
+      "ok": true,
+      "actual": "KEEL\nTask board\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n02 / Tasks · Queue\nTask queue\nLive\nWaiting for events\nNew task\nShortcuts\nOldest first: who can take "
+    },
+    {
+      "name": "en bots copy — 1280-light-en",
+      "ok": true,
+      "actual": "KEEL\nAI employees\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n02 / Employees · Bots\nEmployees\n7 Bots\n6 available\n1 archived\nNew Sprite account\nNew Bot\nWhich AI "
+    },
+    {
+      "name": "bots no empty activity explanation — 1280-light-en",
+      "ok": true,
+      "actual": "KEEL\nAI employees\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n02 / Employees · Bots\nEmployees\n7 Bots\n6 available\n1 archi"
+    },
+    {
+      "name": "en teams copy — 1280-light-en",
+      "ok": true,
+      "actual": "KEEL\nTeams\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n03 / Teams · TeamBot\nTeams\n3 teams\n3 ready to start\n1 need attention\nNew team\nGive a team a mission, then"
+    },
+    {
+      "name": "en models copy — 1280-light-en",
+      "ok": true,
+      "actual": "KEEL\nSettings\n4\nBack to workspace\nAccount & security\nModels & providers\nSkills & plugins\nTeam & access\nAppearance & motion\nDeployment & diagnostics\nModels & pro"
+    },
+    {
+      "name": "en plugins copy — 1280-light-en",
+      "ok": true,
+      "actual": "KEEL\nPlugins\nW12 插件条\n由 chunk 贡献渲染 · 同宿主 VM\n4\nBack to workspace\nPlugins\n/plugins/\nOpen Intelligent component library\nBuilt-in UI component library · native NSH T"
+    },
+    {
+      "name": "390 board touch — 390-dark-zh",
+      "ok": true,
+      "actual": {
+        "rowHeight": 93,
+        "filterHeight": 44
+      }
+    },
+    {
+      "name": "bots no empty activity explanation — 390-dark-zh",
+      "ok": true,
+      "actual": "AI 员工\n4\n02 / 员工 · Bot\n员工\n7 个 Bot\n6 个可用\n1 个已归档\n新建精灵账号\n新建 Bot\n我的 AI 员工有哪些、各自能干什么、现在能不能用。\n全部模型类型\n全部状态\n管\n管家\n管家 · 文本\n可用\n默认模型 "
+    },
+    {
+      "name": "390 team card touch — 390-dark-zh",
+      "ok": true,
+      "actual": 85
+    },
+    {
+      "name": "390 secret save touch — 390-dark-zh",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "390 approval pause touch — 390-dark-zh",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "390 palette placeholder fits — dark-zh",
+      "ok": true,
+      "actual": "搜索…"
+    },
+    {
+      "name": "en board copy — 390-dark-en",
+      "ok": true,
+      "actual": "Task board\n4\n02 / Tasks · Queue\nTask queue\nLive\nNew task\nQueue\nSync\nAutomation\nOpen\nCompleted\nFailed\nCanceled\nAll\nAll open\nWaiting\nReady\nClaimed\nNeeds reply\nFil"
+    },
+    {
+      "name": "390 board touch — 390-dark-en",
+      "ok": true,
+      "actual": {
+        "rowHeight": 93,
+        "filterHeight": 44
+      }
+    },
+    {
+      "name": "en bots copy — 390-dark-en",
+      "ok": true,
+      "actual": "AI employees\n4\n02 / Employees · Bots\nEmployees\n7 Bots\n6 available\n1 archived\nNew Sprite account\nNew Bot\nWhich AI employees exist, what each can do, and whether "
+    },
+    {
+      "name": "bots no empty activity explanation — 390-dark-en",
+      "ok": true,
+      "actual": "AI employees\n4\n02 / Employees · Bots\nEmployees\n7 Bots\n6 available\n1 archived\nNew Sprite account\nNew Bot\nWhich AI employe"
+    },
+    {
+      "name": "en teams copy — 390-dark-en",
+      "ok": true,
+      "actual": "Teams\n4\n03 / Teams · TeamBot\nTeams\n3 teams\n3 ready to start\n1 need attention\nNew team\nGive a team a mission, then add a few Bots. A team owns no\npermission and "
+    },
+    {
+      "name": "390 team card touch — 390-dark-en",
+      "ok": true,
+      "actual": 85
+    },
+    {
+      "name": "en models copy — 390-dark-en",
+      "ok": true,
+      "actual": "Settings\n4\nSettings\nModels & providers\nModel access\nModel access\nModel access\nThis decides which model each session can use and how it\nis billed; saved changes "
+    },
+    {
+      "name": "390 secret save touch — 390-dark-en",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "en plugins copy — 390-dark-en",
+      "ok": true,
+      "actual": "Plugins\nW12 插件条\n由 chunk 贡献渲染 · 同宿主 VM\n4\nBack to workspace\nPlugins\n/plugins/\nOpen Intelligent\ncomponent library\nBuilt-in UI component\nlibrary · native NSH TSX\n· "
+    },
+    {
+      "name": "390 approval pause touch — 390-dark-en",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "390 palette placeholder fits — dark-en",
+      "ok": true,
+      "actual": "Search…"
+    },
+    {
+      "name": "390 board touch — 390-light-zh",
+      "ok": true,
+      "actual": {
+        "rowHeight": 93,
+        "filterHeight": 44
+      }
+    },
+    {
+      "name": "bots no empty activity explanation — 390-light-zh",
+      "ok": true,
+      "actual": "AI 员工\n4\n02 / 员工 · Bot\n员工\n7 个 Bot\n6 个可用\n1 个已归档\n新建精灵账号\n新建 Bot\n我的 AI 员工有哪些、各自能干什么、现在能不能用。\n全部模型类型\n全部状态\n管\n管家\n管家 · 文本\n可用\n默认模型 "
+    },
+    {
+      "name": "390 team card touch — 390-light-zh",
+      "ok": true,
+      "actual": 85
+    },
+    {
+      "name": "390 secret save touch — 390-light-zh",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "390 approval pause touch — 390-light-zh",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "390 palette placeholder fits — light-zh",
+      "ok": true,
+      "actual": "搜索…"
+    },
+    {
+      "name": "en board copy — 390-light-en",
+      "ok": true,
+      "actual": "Task board\n4\n02 / Tasks · Queue\nTask queue\nLive\nNew task\nQueue\nSync\nAutomation\nOpen\nCompleted\nFailed\nCanceled\nAll\nAll open\nWaiting\nReady\nClaimed\nNeeds reply\nFil"
+    },
+    {
+      "name": "390 board touch — 390-light-en",
+      "ok": true,
+      "actual": {
+        "rowHeight": 93,
+        "filterHeight": 44
+      }
+    },
+    {
+      "name": "en bots copy — 390-light-en",
+      "ok": true,
+      "actual": "AI employees\n4\n02 / Employees · Bots\nEmployees\n7 Bots\n6 available\n1 archived\nNew Sprite account\nNew Bot\nWhich AI employees exist, what each can do, and whether "
+    },
+    {
+      "name": "bots no empty activity explanation — 390-light-en",
+      "ok": true,
+      "actual": "AI employees\n4\n02 / Employees · Bots\nEmployees\n7 Bots\n6 available\n1 archived\nNew Sprite account\nNew Bot\nWhich AI employe"
+    },
+    {
+      "name": "en teams copy — 390-light-en",
+      "ok": true,
+      "actual": "Teams\n4\n03 / Teams · TeamBot\nTeams\n3 teams\n3 ready to start\n1 need attention\nNew team\nGive a team a mission, then add a few Bots. A team owns no\npermission and "
+    },
+    {
+      "name": "390 team card touch — 390-light-en",
+      "ok": true,
+      "actual": 85
+    },
+    {
+      "name": "en models copy — 390-light-en",
+      "ok": true,
+      "actual": "Settings\n4\nSettings\nModels & providers\nModel access\nModel access\nModel access\nThis decides which model each session can use and how it\nis billed; saved changes "
+    },
+    {
+      "name": "390 secret save touch — 390-light-en",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "en plugins copy — 390-light-en",
+      "ok": true,
+      "actual": "Plugins\nW12 插件条\n由 chunk 贡献渲染 · 同宿主 VM\n4\nBack to workspace\nPlugins\n/plugins/\nOpen Intelligent\ncomponent library\nBuilt-in UI component\nlibrary · native NSH TSX\n· "
+    },
+    {
+      "name": "390 approval pause touch — 390-light-en",
+      "ok": true,
+      "actual": 44
+    },
+    {
+      "name": "390 palette placeholder fits — light-en",
+      "ok": true,
+      "actual": "Search…"
+    }
+  ],
+  "observations": {
+    "before": {
+      "board-1280-dark-zh": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-1280-dark-en": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-1280-light-zh": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-1280-light-en": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-390-dark-zh": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-390-dark-en": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-390-light-zh": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-390-light-en": {
+        "hasQueue": true,
+        "hasChinese": true
+      }
+    },
+    "after": {
+      "board-1280-dark-zh": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-1280-dark-en": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-1280-light-zh": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-1280-light-en": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-390-dark-zh": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-390-dark-en": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-390-light-zh": {
+        "hasQueue": true,
+        "hasChinese": true
+      },
+      "board-390-light-en": {
+        "hasQueue": true,
+        "hasChinese": true
+      }
+    }
+  },
+  "shots": [
+    {
+      "phase": "before",
+      "name": "board-success-1280-dark-zh",
+      "path": "before/board-success-1280-dark-zh.png",
+      "bytes": 161749,
+      "sha256": "1b7da76c847feffff68fbbe7ec2d85a66cfcad7d9169a52882ea3d5d7f56d9c7",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "bots-success-1280-dark-zh",
+      "path": "before/bots-success-1280-dark-zh.png",
+      "bytes": 148355,
+      "sha256": "bd490d54cb12bb1e8f88ecc61dde90d290435f540be341981e7f7b331498248f",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "teams-success-1280-dark-zh",
+      "path": "before/teams-success-1280-dark-zh.png",
+      "bytes": 102061,
+      "sha256": "149712e3fbbfda8dc4bdc0e7bd2abe828be68a40252d8cf9db75cfa77f895499",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "settings-models-success-1280-dark-zh",
+      "path": "before/settings-models-success-1280-dark-zh.png",
+      "bytes": 151746,
+      "sha256": "7b1ce2808b017551ff4a3f9edb0c98f0b83743169c2e55e9173b7df0a150965f",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "settings-secrets-success-1280-dark-zh",
+      "path": "before/settings-secrets-success-1280-dark-zh.png",
+      "bytes": 108006,
+      "sha256": "4ddde81b107224b4222c37821e43dd4b79aaaf95de0af55527b50f9116a97da3",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "plugins-success-1280-dark-zh",
+      "path": "before/plugins-success-1280-dark-zh.png",
+      "bytes": 112548,
+      "sha256": "2151735b75460b80b36c0e3abfced3230af4aeaf75e7abe3cede2361ca170f6d",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "approval-open-1280-dark-zh",
+      "path": "before/approval-open-1280-dark-zh.png",
+      "bytes": 214862,
+      "sha256": "cec8982713f416e48c9ef8edfda23c01d4c111344f68417b28bbc30311ce004a",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "board-success-1280-dark-en",
+      "path": "before/board-success-1280-dark-en.png",
+      "bytes": 154528,
+      "sha256": "018b4bdda781d7aa1ac1d2cef88e5c91e556b0892c886f6b713e2eac08099418",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "bots-success-1280-dark-en",
+      "path": "before/bots-success-1280-dark-en.png",
+      "bytes": 150755,
+      "sha256": "2d3f8f01285032d7167071b2daf5fd7246beb00b3d3350db7a8ef82ee48056c5",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "teams-success-1280-dark-en",
+      "path": "before/teams-success-1280-dark-en.png",
+      "bytes": 103872,
+      "sha256": "37e90afb4cbdf9cadf784702a6fa7b3b96f65af96bb8b6db3f5164dc636bb66d",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "settings-models-success-1280-dark-en",
+      "path": "before/settings-models-success-1280-dark-en.png",
+      "bytes": 156013,
+      "sha256": "ef54318b55df3b2c258280d00e8b5b4b35de3c7c0ede7f4a257965e99666f2ff",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "settings-secrets-success-1280-dark-en",
+      "path": "before/settings-secrets-success-1280-dark-en.png",
+      "bytes": 112142,
+      "sha256": "2debaee3c4efde35a228d595ad0ddc8e5c19d257917e36975ff609898c4b28cd",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "plugins-success-1280-dark-en",
+      "path": "before/plugins-success-1280-dark-en.png",
+      "bytes": 112632,
+      "sha256": "0d23291f20a644a3184f1c7b722118c55adf0b1d7b2902e7b280be4e90f6705f",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "approval-open-1280-dark-en",
+      "path": "before/approval-open-1280-dark-en.png",
+      "bytes": 222646,
+      "sha256": "0b6df31ed66dfa454c1931f3eec5cb0463855e08bd3d9749ba58ed0d24fd2762",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "board-success-1280-light-zh",
+      "path": "before/board-success-1280-light-zh.png",
+      "bytes": 161749,
+      "sha256": "a92751e6424a579aa55607e738183c17a8cc9b97a47142cd6637a2b722a1057c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "bots-success-1280-light-zh",
+      "path": "before/bots-success-1280-light-zh.png",
+      "bytes": 148355,
+      "sha256": "58e56b9347187b599f41fc304e833f3b51b06e8621cf6bab5a53ea9fdb9be338",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "teams-success-1280-light-zh",
+      "path": "before/teams-success-1280-light-zh.png",
+      "bytes": 102061,
+      "sha256": "0d63cb5f2f4f20048e9f731a0aa1b9a359fe415ec0f768559446306d3216c639",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "settings-models-success-1280-light-zh",
+      "path": "before/settings-models-success-1280-light-zh.png",
+      "bytes": 151746,
+      "sha256": "7b1ce2808b017551ff4a3f9edb0c98f0b83743169c2e55e9173b7df0a150965f",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "settings-secrets-success-1280-light-zh",
+      "path": "before/settings-secrets-success-1280-light-zh.png",
+      "bytes": 107716,
+      "sha256": "7dcd262fab833b64127bd3b1e0d4075b0d579e6977015737414ef4d5fd2720be",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "plugins-success-1280-light-zh",
+      "path": "before/plugins-success-1280-light-zh.png",
+      "bytes": 112529,
+      "sha256": "039296556dbcbba7e584fbef2295cde0184a6e628148fc976ab43c99d9236949",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "approval-open-1280-light-zh",
+      "path": "before/approval-open-1280-light-zh.png",
+      "bytes": 214860,
+      "sha256": "0e33f5fc4722ba39a2334d3e087573669d7a3fe8e077c8844e6503c4b01ee6c5",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "board-success-1280-light-en",
+      "path": "before/board-success-1280-light-en.png",
+      "bytes": 154528,
+      "sha256": "018b4bdda781d7aa1ac1d2cef88e5c91e556b0892c886f6b713e2eac08099418",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "bots-success-1280-light-en",
+      "path": "before/bots-success-1280-light-en.png",
+      "bytes": 150755,
+      "sha256": "2d3f8f01285032d7167071b2daf5fd7246beb00b3d3350db7a8ef82ee48056c5",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "teams-success-1280-light-en",
+      "path": "before/teams-success-1280-light-en.png",
+      "bytes": 103872,
+      "sha256": "37e90afb4cbdf9cadf784702a6fa7b3b96f65af96bb8b6db3f5164dc636bb66d",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "settings-models-success-1280-light-en",
+      "path": "before/settings-models-success-1280-light-en.png",
+      "bytes": 156013,
+      "sha256": "ef54318b55df3b2c258280d00e8b5b4b35de3c7c0ede7f4a257965e99666f2ff",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "settings-secrets-success-1280-light-en",
+      "path": "before/settings-secrets-success-1280-light-en.png",
+      "bytes": 112136,
+      "sha256": "a49c3c0beee5a67034ff2066c231205d6c9b722658b5eb53a03517434b4c1e8c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "plugins-success-1280-light-en",
+      "path": "before/plugins-success-1280-light-en.png",
+      "bytes": 112624,
+      "sha256": "9dd0fc54eef3f70863b701f4cfa4fbcb0945977d1a9d751cdd99085b2c8b7eca",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "approval-open-1280-light-en",
+      "path": "before/approval-open-1280-light-en.png",
+      "bytes": 222646,
+      "sha256": "0b6df31ed66dfa454c1931f3eec5cb0463855e08bd3d9749ba58ed0d24fd2762",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "board-success-390-dark-zh",
+      "path": "before/board-success-390-dark-zh.png",
+      "bytes": 85397,
+      "sha256": "a5a7295063af16ae24cca4a31fdc66b3f99cfb77706de9b0bb4aec7ad49cfa0d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "bots-success-390-dark-zh",
+      "path": "before/bots-success-390-dark-zh.png",
+      "bytes": 102159,
+      "sha256": "17418b2cb2e400b520ecd2b9c071e62ab3105c0cca75393659c2069cccdded0c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "teams-success-390-dark-zh",
+      "path": "before/teams-success-390-dark-zh.png",
+      "bytes": 97406,
+      "sha256": "1576f290d6a659f32ffea0621e70cb08a9c8a0037cc1e5aa4027f0c89a49ccd4",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "settings-models-success-390-dark-zh",
+      "path": "before/settings-models-success-390-dark-zh.png",
+      "bytes": 80966,
+      "sha256": "d1169a6d63ad363b183e549491a7b2c40cafa403c9abb63891e9eb9dcc44bdf5",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "settings-secrets-success-390-dark-zh",
+      "path": "before/settings-secrets-success-390-dark-zh.png",
+      "bytes": 74721,
+      "sha256": "9957181ce5d9ccfd1ef513d907c4ae1c6a5f3c8f3a774c95b7c5ae32edd4d233",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "plugins-success-390-dark-zh",
+      "path": "before/plugins-success-390-dark-zh.png",
+      "bytes": 90870,
+      "sha256": "7936975e74b2decde72a16a6e3e8ac51eb3844f6d9000b3ae5337d97b8ff2c4c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "approval-open-390-dark-zh",
+      "path": "before/approval-open-390-dark-zh.png",
+      "bytes": 79898,
+      "sha256": "ae4efaffdcce2ed9acbd2711f5584ee653fbe4b16dcfd70d99e5232f48df5f60",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "palette-390-dark-zh",
+      "path": "before/palette-390-dark-zh.png",
+      "bytes": 66698,
+      "sha256": "5f04b3c19af5af4b2df6720d4de3534f2326c9226c405b9ccb4cfc027eae696d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "board-success-390-dark-en",
+      "path": "before/board-success-390-dark-en.png",
+      "bytes": 79368,
+      "sha256": "161ebc476ad085d08f1f10f88845093b2aeca020a2aeec424a9a3d5c7ef5177b",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "bots-success-390-dark-en",
+      "path": "before/bots-success-390-dark-en.png",
+      "bytes": 102821,
+      "sha256": "95421bb624721dce60df64f162b36790f6668e24b24e19cddeb36484578f5c8c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "teams-success-390-dark-en",
+      "path": "before/teams-success-390-dark-en.png",
+      "bytes": 97382,
+      "sha256": "f7a16c20ba97d0ed739cc9412ca372365a1de1c77d3d6b560ed3916206bc05ae",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "settings-models-success-390-dark-en",
+      "path": "before/settings-models-success-390-dark-en.png",
+      "bytes": 81644,
+      "sha256": "027ed28a2eac567a80600d81acb087065429937b5a84f520d924ee0afd6608b9",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "settings-secrets-success-390-dark-en",
+      "path": "before/settings-secrets-success-390-dark-en.png",
+      "bytes": 75369,
+      "sha256": "7c0936ec55fae0b6bbbe0196a3d1ae0bd5b59c73789aa0e42f159485f1970cf4",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "plugins-success-390-dark-en",
+      "path": "before/plugins-success-390-dark-en.png",
+      "bytes": 90953,
+      "sha256": "c716c202e1db19e68a2d41bcb3fb88a716c3ff7b62b1f48e087f817b10856ab5",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "approval-open-390-dark-en",
+      "path": "before/approval-open-390-dark-en.png",
+      "bytes": 80383,
+      "sha256": "f8d16fc61f4ade3e61697495c549d3d6ea34edf41c255bfe5573f452d68212ce",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "palette-390-dark-en",
+      "path": "before/palette-390-dark-en.png",
+      "bytes": 66601,
+      "sha256": "f8b33ca207b57102bd7e389b244dcc4fe2f58921b03fec16f7a6854fa16a9946",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "board-success-390-light-zh",
+      "path": "before/board-success-390-light-zh.png",
+      "bytes": 85397,
+      "sha256": "a5a7295063af16ae24cca4a31fdc66b3f99cfb77706de9b0bb4aec7ad49cfa0d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "bots-success-390-light-zh",
+      "path": "before/bots-success-390-light-zh.png",
+      "bytes": 102159,
+      "sha256": "17418b2cb2e400b520ecd2b9c071e62ab3105c0cca75393659c2069cccdded0c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "teams-success-390-light-zh",
+      "path": "before/teams-success-390-light-zh.png",
+      "bytes": 97406,
+      "sha256": "1576f290d6a659f32ffea0621e70cb08a9c8a0037cc1e5aa4027f0c89a49ccd4",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "settings-models-success-390-light-zh",
+      "path": "before/settings-models-success-390-light-zh.png",
+      "bytes": 80966,
+      "sha256": "d1169a6d63ad363b183e549491a7b2c40cafa403c9abb63891e9eb9dcc44bdf5",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "settings-secrets-success-390-light-zh",
+      "path": "before/settings-secrets-success-390-light-zh.png",
+      "bytes": 74721,
+      "sha256": "9957181ce5d9ccfd1ef513d907c4ae1c6a5f3c8f3a774c95b7c5ae32edd4d233",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "plugins-success-390-light-zh",
+      "path": "before/plugins-success-390-light-zh.png",
+      "bytes": 90870,
+      "sha256": "7936975e74b2decde72a16a6e3e8ac51eb3844f6d9000b3ae5337d97b8ff2c4c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "approval-open-390-light-zh",
+      "path": "before/approval-open-390-light-zh.png",
+      "bytes": 79898,
+      "sha256": "ae4efaffdcce2ed9acbd2711f5584ee653fbe4b16dcfd70d99e5232f48df5f60",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "palette-390-light-zh",
+      "path": "before/palette-390-light-zh.png",
+      "bytes": 66698,
+      "sha256": "5f04b3c19af5af4b2df6720d4de3534f2326c9226c405b9ccb4cfc027eae696d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "board-success-390-light-en",
+      "path": "before/board-success-390-light-en.png",
+      "bytes": 79368,
+      "sha256": "161ebc476ad085d08f1f10f88845093b2aeca020a2aeec424a9a3d5c7ef5177b",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "bots-success-390-light-en",
+      "path": "before/bots-success-390-light-en.png",
+      "bytes": 102821,
+      "sha256": "95421bb624721dce60df64f162b36790f6668e24b24e19cddeb36484578f5c8c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "teams-success-390-light-en",
+      "path": "before/teams-success-390-light-en.png",
+      "bytes": 97382,
+      "sha256": "f7a16c20ba97d0ed739cc9412ca372365a1de1c77d3d6b560ed3916206bc05ae",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "settings-models-success-390-light-en",
+      "path": "before/settings-models-success-390-light-en.png",
+      "bytes": 81644,
+      "sha256": "027ed28a2eac567a80600d81acb087065429937b5a84f520d924ee0afd6608b9",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "settings-secrets-success-390-light-en",
+      "path": "before/settings-secrets-success-390-light-en.png",
+      "bytes": 75369,
+      "sha256": "7c0936ec55fae0b6bbbe0196a3d1ae0bd5b59c73789aa0e42f159485f1970cf4",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "plugins-success-390-light-en",
+      "path": "before/plugins-success-390-light-en.png",
+      "bytes": 90953,
+      "sha256": "c716c202e1db19e68a2d41bcb3fb88a716c3ff7b62b1f48e087f817b10856ab5",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "approval-open-390-light-en",
+      "path": "before/approval-open-390-light-en.png",
+      "bytes": 80383,
+      "sha256": "f8d16fc61f4ade3e61697495c549d3d6ea34edf41c255bfe5573f452d68212ce",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "palette-390-light-en",
+      "path": "before/palette-390-light-en.png",
+      "bytes": 66601,
+      "sha256": "f8b33ca207b57102bd7e389b244dcc4fe2f58921b03fec16f7a6854fa16a9946",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-success-1280-dark-zh",
+      "path": "after/board-success-1280-dark-zh.png",
+      "bytes": 161749,
+      "sha256": "a92751e6424a579aa55607e738183c17a8cc9b97a47142cd6637a2b722a1057c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "bots-success-1280-dark-zh",
+      "path": "after/bots-success-1280-dark-zh.png",
+      "bytes": 118028,
+      "sha256": "997930c43f15c3b5849343260cc655dc042011c1c64a34a59026f4a761b0c857",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "teams-success-1280-dark-zh",
+      "path": "after/teams-success-1280-dark-zh.png",
+      "bytes": 84271,
+      "sha256": "b6a2aefa5813df910240adc0e08b7ec3f5bbf86589366f08ee72fc2af8899a13",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-success-1280-dark-zh",
+      "path": "after/settings-models-success-1280-dark-zh.png",
+      "bytes": 151746,
+      "sha256": "7b1ce2808b017551ff4a3f9edb0c98f0b83743169c2e55e9173b7df0a150965f",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-success-1280-dark-zh",
+      "path": "after/settings-secrets-success-1280-dark-zh.png",
+      "bytes": 107716,
+      "sha256": "7dcd262fab833b64127bd3b1e0d4075b0d579e6977015737414ef4d5fd2720be",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "plugins-success-1280-dark-zh",
+      "path": "after/plugins-success-1280-dark-zh.png",
+      "bytes": 112529,
+      "sha256": "039296556dbcbba7e584fbef2295cde0184a6e628148fc976ab43c99d9236949",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "approval-open-1280-dark-zh",
+      "path": "after/approval-open-1280-dark-zh.png",
+      "bytes": 214860,
+      "sha256": "0e33f5fc4722ba39a2334d3e087573669d7a3fe8e077c8844e6503c4b01ee6c5",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "board-success-1280-dark-en",
+      "path": "after/board-success-1280-dark-en.png",
+      "bytes": 154528,
+      "sha256": "018b4bdda781d7aa1ac1d2cef88e5c91e556b0892c886f6b713e2eac08099418",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "bots-success-1280-dark-en",
+      "path": "after/bots-success-1280-dark-en.png",
+      "bytes": 123767,
+      "sha256": "fb006d7949421d57c8c3ecc05ba1325f650f98cc345eb059743b3c51cd4cf416",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "teams-success-1280-dark-en",
+      "path": "after/teams-success-1280-dark-en.png",
+      "bytes": 85216,
+      "sha256": "72a4f65f29900134e4849520f47313ec0e1bc1a793df313a94c3dbde4ead41ef",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-success-1280-dark-en",
+      "path": "after/settings-models-success-1280-dark-en.png",
+      "bytes": 155391,
+      "sha256": "d2a437d5acae64ce5f120df8f24697762f184030197829d012688885dd3bc297",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-success-1280-dark-en",
+      "path": "after/settings-secrets-success-1280-dark-en.png",
+      "bytes": 112681,
+      "sha256": "c28027b1e702390859c86d219f04f42c7c7a4a9d166ec2df30e6e88d1c5e3b73",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "plugins-success-1280-dark-en",
+      "path": "after/plugins-success-1280-dark-en.png",
+      "bytes": 111825,
+      "sha256": "18ff0570ff62264ff9a4829640277127bc26613d7b559ce04557aea34f95ba74",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "approval-open-1280-dark-en",
+      "path": "after/approval-open-1280-dark-en.png",
+      "bytes": 222646,
+      "sha256": "0b6df31ed66dfa454c1931f3eec5cb0463855e08bd3d9749ba58ed0d24fd2762",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "board-success-1280-light-zh",
+      "path": "after/board-success-1280-light-zh.png",
+      "bytes": 161749,
+      "sha256": "a92751e6424a579aa55607e738183c17a8cc9b97a47142cd6637a2b722a1057c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "bots-success-1280-light-zh",
+      "path": "after/bots-success-1280-light-zh.png",
+      "bytes": 118028,
+      "sha256": "997930c43f15c3b5849343260cc655dc042011c1c64a34a59026f4a761b0c857",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "teams-success-1280-light-zh",
+      "path": "after/teams-success-1280-light-zh.png",
+      "bytes": 84271,
+      "sha256": "b6a2aefa5813df910240adc0e08b7ec3f5bbf86589366f08ee72fc2af8899a13",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-success-1280-light-zh",
+      "path": "after/settings-models-success-1280-light-zh.png",
+      "bytes": 151746,
+      "sha256": "7b1ce2808b017551ff4a3f9edb0c98f0b83743169c2e55e9173b7df0a150965f",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-success-1280-light-zh",
+      "path": "after/settings-secrets-success-1280-light-zh.png",
+      "bytes": 107716,
+      "sha256": "7dcd262fab833b64127bd3b1e0d4075b0d579e6977015737414ef4d5fd2720be",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "plugins-success-1280-light-zh",
+      "path": "after/plugins-success-1280-light-zh.png",
+      "bytes": 112529,
+      "sha256": "039296556dbcbba7e584fbef2295cde0184a6e628148fc976ab43c99d9236949",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "approval-open-1280-light-zh",
+      "path": "after/approval-open-1280-light-zh.png",
+      "bytes": 214860,
+      "sha256": "0e33f5fc4722ba39a2334d3e087573669d7a3fe8e077c8844e6503c4b01ee6c5",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "board-success-1280-light-en",
+      "path": "after/board-success-1280-light-en.png",
+      "bytes": 154528,
+      "sha256": "018b4bdda781d7aa1ac1d2cef88e5c91e556b0892c886f6b713e2eac08099418",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "bots-success-1280-light-en",
+      "path": "after/bots-success-1280-light-en.png",
+      "bytes": 123767,
+      "sha256": "fb006d7949421d57c8c3ecc05ba1325f650f98cc345eb059743b3c51cd4cf416",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "teams-success-1280-light-en",
+      "path": "after/teams-success-1280-light-en.png",
+      "bytes": 85216,
+      "sha256": "72a4f65f29900134e4849520f47313ec0e1bc1a793df313a94c3dbde4ead41ef",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-success-1280-light-en",
+      "path": "after/settings-models-success-1280-light-en.png",
+      "bytes": 155391,
+      "sha256": "d2a437d5acae64ce5f120df8f24697762f184030197829d012688885dd3bc297",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-success-1280-light-en",
+      "path": "after/settings-secrets-success-1280-light-en.png",
+      "bytes": 112681,
+      "sha256": "c28027b1e702390859c86d219f04f42c7c7a4a9d166ec2df30e6e88d1c5e3b73",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "plugins-success-1280-light-en",
+      "path": "after/plugins-success-1280-light-en.png",
+      "bytes": 111825,
+      "sha256": "18ff0570ff62264ff9a4829640277127bc26613d7b559ce04557aea34f95ba74",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "approval-open-1280-light-en",
+      "path": "after/approval-open-1280-light-en.png",
+      "bytes": 222646,
+      "sha256": "0b6df31ed66dfa454c1931f3eec5cb0463855e08bd3d9749ba58ed0d24fd2762",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "board-success-390-dark-zh",
+      "path": "after/board-success-390-dark-zh.png",
+      "bytes": 93608,
+      "sha256": "9efb555f3c4b5f596cff7457555310c797c296eb4afbab8d093f9572390696d3",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "bots-success-390-dark-zh",
+      "path": "after/bots-success-390-dark-zh.png",
+      "bytes": 98987,
+      "sha256": "77a157b9d14eb30d56004c56d8eaa62aacee4c2566264f82c8587a4e2b902711",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "teams-success-390-dark-zh",
+      "path": "after/teams-success-390-dark-zh.png",
+      "bytes": 82951,
+      "sha256": "959f51ff4e173c01765b9d008f829f62bace08d4b11c0708be1fb0d9de66c49a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-success-390-dark-zh",
+      "path": "after/settings-models-success-390-dark-zh.png",
+      "bytes": 80966,
+      "sha256": "d1169a6d63ad363b183e549491a7b2c40cafa403c9abb63891e9eb9dcc44bdf5",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-success-390-dark-zh",
+      "path": "after/settings-secrets-success-390-dark-zh.png",
+      "bytes": 74721,
+      "sha256": "9957181ce5d9ccfd1ef513d907c4ae1c6a5f3c8f3a774c95b7c5ae32edd4d233",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "plugins-success-390-dark-zh",
+      "path": "after/plugins-success-390-dark-zh.png",
+      "bytes": 90870,
+      "sha256": "7936975e74b2decde72a16a6e3e8ac51eb3844f6d9000b3ae5337d97b8ff2c4c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "approval-open-390-dark-zh",
+      "path": "after/approval-open-390-dark-zh.png",
+      "bytes": 78238,
+      "sha256": "9bdb3b47429b55a45d4e7693b69c593c732e799f694093cc5cc8d9a8c3b56b0a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "palette-390-dark-zh",
+      "path": "after/palette-390-dark-zh.png",
+      "bytes": 62011,
+      "sha256": "73fcc5cb1410c27b00d7139c1f497d655257420848e3b0f1522208ea068daf9f",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-success-390-dark-en",
+      "path": "after/board-success-390-dark-en.png",
+      "bytes": 87292,
+      "sha256": "dd412cd48268c40c97da85a280bd2bba03ff5306edc3b70cce745b6694d48bfc",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "bots-success-390-dark-en",
+      "path": "after/bots-success-390-dark-en.png",
+      "bytes": 94617,
+      "sha256": "a86f558410a287342cc064f289133ac286fb5d242ea4e2124d28f33d82cfa7d3",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "teams-success-390-dark-en",
+      "path": "after/teams-success-390-dark-en.png",
+      "bytes": 82392,
+      "sha256": "7614e566c9d7f398b5cdf286ce573233a2f8d942c4f7fdf45d9840ba2c40910a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-success-390-dark-en",
+      "path": "after/settings-models-success-390-dark-en.png",
+      "bytes": 79406,
+      "sha256": "194a1f3192530888073325329c984d09e9208fa61ce7199965c7f61d470c00d1",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-success-390-dark-en",
+      "path": "after/settings-secrets-success-390-dark-en.png",
+      "bytes": 72683,
+      "sha256": "f24985158369a1c3355b860d30c737e8e2efe112bdde177a510bbec5b00965ac",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "plugins-success-390-dark-en",
+      "path": "after/plugins-success-390-dark-en.png",
+      "bytes": 80191,
+      "sha256": "7824a5e2739aa88f0b7286bfd673b81f1580f8db7e9aa80ea38fb8715c93bd7f",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "approval-open-390-dark-en",
+      "path": "after/approval-open-390-dark-en.png",
+      "bytes": 78887,
+      "sha256": "c11b5de5d80bf11d19a2b94ce4266f67668b82ed06f7c77cb73475790e0ec38a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "palette-390-dark-en",
+      "path": "after/palette-390-dark-en.png",
+      "bytes": 62750,
+      "sha256": "40cf58707bcdbfab9cabe7ef48f93f3157b056f0e26c90b3dffbf665dda44e3a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-success-390-light-zh",
+      "path": "after/board-success-390-light-zh.png",
+      "bytes": 93608,
+      "sha256": "9efb555f3c4b5f596cff7457555310c797c296eb4afbab8d093f9572390696d3",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "bots-success-390-light-zh",
+      "path": "after/bots-success-390-light-zh.png",
+      "bytes": 98987,
+      "sha256": "77a157b9d14eb30d56004c56d8eaa62aacee4c2566264f82c8587a4e2b902711",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "teams-success-390-light-zh",
+      "path": "after/teams-success-390-light-zh.png",
+      "bytes": 82951,
+      "sha256": "959f51ff4e173c01765b9d008f829f62bace08d4b11c0708be1fb0d9de66c49a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-success-390-light-zh",
+      "path": "after/settings-models-success-390-light-zh.png",
+      "bytes": 80966,
+      "sha256": "d1169a6d63ad363b183e549491a7b2c40cafa403c9abb63891e9eb9dcc44bdf5",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-success-390-light-zh",
+      "path": "after/settings-secrets-success-390-light-zh.png",
+      "bytes": 74721,
+      "sha256": "9957181ce5d9ccfd1ef513d907c4ae1c6a5f3c8f3a774c95b7c5ae32edd4d233",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "plugins-success-390-light-zh",
+      "path": "after/plugins-success-390-light-zh.png",
+      "bytes": 90870,
+      "sha256": "7936975e74b2decde72a16a6e3e8ac51eb3844f6d9000b3ae5337d97b8ff2c4c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "approval-open-390-light-zh",
+      "path": "after/approval-open-390-light-zh.png",
+      "bytes": 78238,
+      "sha256": "9bdb3b47429b55a45d4e7693b69c593c732e799f694093cc5cc8d9a8c3b56b0a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "palette-390-light-zh",
+      "path": "after/palette-390-light-zh.png",
+      "bytes": 62011,
+      "sha256": "73fcc5cb1410c27b00d7139c1f497d655257420848e3b0f1522208ea068daf9f",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-success-390-light-en",
+      "path": "after/board-success-390-light-en.png",
+      "bytes": 87292,
+      "sha256": "dd412cd48268c40c97da85a280bd2bba03ff5306edc3b70cce745b6694d48bfc",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "bots-success-390-light-en",
+      "path": "after/bots-success-390-light-en.png",
+      "bytes": 94617,
+      "sha256": "a86f558410a287342cc064f289133ac286fb5d242ea4e2124d28f33d82cfa7d3",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "teams-success-390-light-en",
+      "path": "after/teams-success-390-light-en.png",
+      "bytes": 82392,
+      "sha256": "7614e566c9d7f398b5cdf286ce573233a2f8d942c4f7fdf45d9840ba2c40910a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-success-390-light-en",
+      "path": "after/settings-models-success-390-light-en.png",
+      "bytes": 79406,
+      "sha256": "194a1f3192530888073325329c984d09e9208fa61ce7199965c7f61d470c00d1",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-success-390-light-en",
+      "path": "after/settings-secrets-success-390-light-en.png",
+      "bytes": 72683,
+      "sha256": "f24985158369a1c3355b860d30c737e8e2efe112bdde177a510bbec5b00965ac",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "plugins-success-390-light-en",
+      "path": "after/plugins-success-390-light-en.png",
+      "bytes": 80191,
+      "sha256": "7824a5e2739aa88f0b7286bfd673b81f1580f8db7e9aa80ea38fb8715c93bd7f",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "approval-open-390-light-en",
+      "path": "after/approval-open-390-light-en.png",
+      "bytes": 78887,
+      "sha256": "c11b5de5d80bf11d19a2b94ce4266f67668b82ed06f7c77cb73475790e0ec38a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "palette-390-light-en",
+      "path": "after/palette-390-light-en.png",
+      "bytes": 62750,
+      "sha256": "40cf58707bcdbfab9cabe7ef48f93f3157b056f0e26c90b3dffbf665dda44e3a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-loading-390-light-en",
+      "path": "after/board-loading-390-light-en.png",
+      "bytes": 40815,
+      "sha256": "24e30801eb562e34be3da118629fb3d03872c7c4ba3763580fd5107b981dd293",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-empty-390-light-en",
+      "path": "after/board-empty-390-light-en.png",
+      "bytes": 47672,
+      "sha256": "c2e705de1e9f02cb9d8b84903b2c02883f0d48a87528c88f9a3e5f7ae2270513",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-error-390-light-en",
+      "path": "after/board-error-390-light-en.png",
+      "bytes": 50775,
+      "sha256": "831ba46ce41833e815739ef1dbeaa821f88ee3bc7a14663b15421be54e4a917b",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-permission-390-light-en",
+      "path": "after/board-permission-390-light-en.png",
+      "bytes": 35220,
+      "sha256": "03749a2c3eca5fc8cc0fd481b03a2e1731d4fac888a01015f999f796aa5ae098",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-success-390-light-en",
+      "path": "after/board-success-390-light-en.png",
+      "bytes": 87221,
+      "sha256": "6b68fa60784f1b0a68f4e79e56792592bb8a541a1a4475da67060a4b1cf7c633",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "board-loading-1280-dark-zh-CN",
+      "path": "after/board-loading-1280-dark-zh-CN.png",
+      "bytes": 74752,
+      "sha256": "26e513fd828a5ec4d05e3101328d74aebf2ae88272723b48eeb238509a7b70fc",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "board-empty-1280-dark-zh-CN",
+      "path": "after/board-empty-1280-dark-zh-CN.png",
+      "bytes": 82605,
+      "sha256": "1097b5b5000ccd144e227e06c7cc8a5ba712f27d1b8364beb8d129d916e7c8c7",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "board-error-1280-dark-zh-CN",
+      "path": "after/board-error-1280-dark-zh-CN.png",
+      "bytes": 86155,
+      "sha256": "ec9066ef4d56099f4844d3ba9d067f069c2a8e4e5a757328ee04b6d3e0a9f1cd",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "board-permission-1280-dark-zh-CN",
+      "path": "after/board-permission-1280-dark-zh-CN.png",
+      "bytes": 46417,
+      "sha256": "3f977cf70149a8f6dafafedc0523036a6e484ad24517c1f96be87595acec1129",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "board-success-1280-dark-zh-CN",
+      "path": "after/board-success-1280-dark-zh-CN.png",
+      "bytes": 157076,
+      "sha256": "875f65ecdbaddfb7914ec43cfe7c944fa2b3a686ec1283eda92e5d4a37bf3e13",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "bots-loading-390-light-en",
+      "path": "after/bots-loading-390-light-en.png",
+      "bytes": 40598,
+      "sha256": "57c0fe7518a438be04cd9b9cc0334149f31588f3ce6e05427805cf3af7b69e57",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "bots-empty-390-light-en",
+      "path": "after/bots-empty-390-light-en.png",
+      "bytes": 49626,
+      "sha256": "856fa42acb56ce70b98aecc55b7dd211062c3588945bea09284ea6d42a115c36",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "bots-error-390-light-en",
+      "path": "after/bots-error-390-light-en.png",
+      "bytes": 46100,
+      "sha256": "d96b1e5e5956ed38d37bbcc5bac3f218d6d681b08aba396583e3baba48a921de",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "bots-permission-390-light-en",
+      "path": "after/bots-permission-390-light-en.png",
+      "bytes": 30418,
+      "sha256": "985405e8c278e687fa9ea412f92c9439fdfc5d9000acce7de21bf1a9206c6e29",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "bots-loading-1280-dark-zh-CN",
+      "path": "after/bots-loading-1280-dark-zh-CN.png",
+      "bytes": 50027,
+      "sha256": "adbec08513e049af2b6fdb6024b93e5af59e0919e550f0f87cd6a13ff934ece4",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "bots-empty-1280-dark-zh-CN",
+      "path": "after/bots-empty-1280-dark-zh-CN.png",
+      "bytes": 57857,
+      "sha256": "4719a87a3317733fe179125a14a0100718642b788026e5dc076b451be260e9fb",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "bots-error-1280-dark-zh-CN",
+      "path": "after/bots-error-1280-dark-zh-CN.png",
+      "bytes": 55727,
+      "sha256": "025846654fb2e7aadf121fe9fd8d26dedce3aba3348027dcdbbf7bd67e789bd7",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "bots-permission-1280-dark-zh-CN",
+      "path": "after/bots-permission-1280-dark-zh-CN.png",
+      "bytes": 41851,
+      "sha256": "43baef3c480e8738e14f80f54d1282d6f412c9737c021bc94ff6844890d75a10",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "teams-loading-390-light-en",
+      "path": "after/teams-loading-390-light-en.png",
+      "bytes": 34347,
+      "sha256": "ac065d2ccda366b7e81678ee8e17882c0daa101f78a4c1fdbe265c30c96a33ca",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "teams-empty-390-light-en",
+      "path": "after/teams-empty-390-light-en.png",
+      "bytes": 41585,
+      "sha256": "f40847a8b950c8575cfc66159699d59c0a9692dc4d2829ce1d5314f41c8c57ad",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "teams-error-390-light-en",
+      "path": "after/teams-error-390-light-en.png",
+      "bytes": 40157,
+      "sha256": "2aae7eecd65aa70479fc22103123a922b7433b59bff5917b4d939424e4129b42",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "teams-permission-390-light-en",
+      "path": "after/teams-permission-390-light-en.png",
+      "bytes": 29496,
+      "sha256": "5188db0c5e8a6ff155725886a054b1ff98b79b92a1a0164b873165ecd427b983",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "teams-loading-1280-dark-zh-CN",
+      "path": "after/teams-loading-1280-dark-zh-CN.png",
+      "bytes": 48206,
+      "sha256": "2cecaec650d5dc071114984d97103865ca7da3ff6d7910281dedf72f8fdf0748",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "teams-empty-1280-dark-zh-CN",
+      "path": "after/teams-empty-1280-dark-zh-CN.png",
+      "bytes": 56134,
+      "sha256": "6166287a65091e07077bf49c6870ba9491971674e191a08257187b6be1ef535f",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "teams-error-1280-dark-zh-CN",
+      "path": "after/teams-error-1280-dark-zh-CN.png",
+      "bytes": 54231,
+      "sha256": "83cd5980523985d0bd531b65ede38c66ec962af6fb468c1e2c73848a60f60f2a",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "teams-permission-1280-dark-zh-CN",
+      "path": "after/teams-permission-1280-dark-zh-CN.png",
+      "bytes": 43312,
+      "sha256": "45a5715e542b8974b9b54a5df7d34eb6664562c9d7d1e985efd8084d19b3acd2",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-loading-390-light-en",
+      "path": "after/settings-models-loading-390-light-en.png",
+      "bytes": 38973,
+      "sha256": "a18ed2ccb075c5a6b33c75e5723c705ecc2452b6daef12d98db34a8dc8420b18",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-empty-390-light-en",
+      "path": "after/settings-models-empty-390-light-en.png",
+      "bytes": 66993,
+      "sha256": "dcdefa6aa87d33191f1d57ead63204d164c3a16c788e0d1ae3aa3d2c9df49abb",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-error-390-light-en",
+      "path": "after/settings-models-error-390-light-en.png",
+      "bytes": 78381,
+      "sha256": "6e816313fd763f0660b1071d130bc43be1d38d69c093abe286525215a00b646e",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-permission-390-light-en",
+      "path": "after/settings-models-permission-390-light-en.png",
+      "bytes": 18707,
+      "sha256": "855bfa3645dd14ea44c71ef44d4891bf5e78d2a9bd8845f92a671eefd76f4f5a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-models-success-390-light-en",
+      "path": "after/settings-models-success-390-light-en.png",
+      "bytes": 75274,
+      "sha256": "d745c36f8fabbc601fb98e0c654167ca70151d4c2dac13515fef0d4cdddb4f0d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-loading-390-light-en",
+      "path": "after/settings-secrets-loading-390-light-en.png",
+      "bytes": 39953,
+      "sha256": "9195c342d67a22f34eec3da6cb774fcdd6f9d68bf722d4bef4f9d81a845b3caa",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-empty-390-light-en",
+      "path": "after/settings-secrets-empty-390-light-en.png",
+      "bytes": 44734,
+      "sha256": "a568d20894d0bacd0c044604b843da89bf6d35ad872b1299c39872516fdd025b",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-error-390-light-en",
+      "path": "after/settings-secrets-error-390-light-en.png",
+      "bytes": 69976,
+      "sha256": "2087ac27c135b9ad9278335111c378a20f878de92d885eec485966315552e171",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-permission-390-light-en",
+      "path": "after/settings-secrets-permission-390-light-en.png",
+      "bytes": 76308,
+      "sha256": "da4adfc8b073c35bd1b715e65bd1bbd6210733cbc0fa199f75720d618a177517",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "settings-secrets-success-390-light-en",
+      "path": "after/settings-secrets-success-390-light-en.png",
+      "bytes": 65292,
+      "sha256": "3dc41e91fe6ef898d9a1a026144adbe2b94ef7de6992070b18ce874b91d721e5",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "login-loading-390-light-en",
+      "path": "after/login-loading-390-light-en.png",
+      "bytes": 15568,
+      "sha256": "f45601bbdbc32702b94d0e7ace8d146959585a91eccb3de8d8479dbaa78f8a7f",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "login-empty-390-light-en",
+      "path": "after/login-empty-390-light-en.png",
+      "bytes": 49182,
+      "sha256": "a8c72545e97a4e541122bb7ab0ee01eba2196907e560b2ddb73fc6fa74d51654",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "login-error-390-light-en",
+      "path": "after/login-error-390-light-en.png",
+      "bytes": 29836,
+      "sha256": "381a9686a4100c03bf4d48b5244531b96dff6864575e958219120234243ec762",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "login-success-390-light-en",
+      "path": "after/login-success-390-light-en.png",
+      "bytes": 29169,
+      "sha256": "7db5dfa28fd14d3c5ec4c3800421f5f0fd489b00794202482f10722e67724a50",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "login-permission-390-light-en",
+      "path": "after/login-permission-390-light-en.png",
+      "bytes": 30710,
+      "sha256": "a7d47f8e9b38eb074058ddfdd25c5fe5e107f433739ccbd0f5161f2eaa4a59b4",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "plugins-permission-390-light-en",
+      "path": "after/plugins-permission-390-light-en.png",
+      "bytes": 83407,
+      "sha256": "19a17a25139f8cfea747857952d6efb190351b1ca960d33dbe135c8b61cd522c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    }
+  ],
+  "overflow": [],
+  "consoleErrors": {
+    "before": [],
+    "after": []
+  },
+  "fileAudit": [
+    {
+      "file": "web/src/screens/board/page.tsx",
+      "shots": [
+        "after/board-success-1280-dark-zh.png",
+        "after/board-success-1280-dark-en.png",
+        "after/board-success-1280-light-zh.png",
+        "after/board-success-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/board/queue.tsx",
+      "shots": [
+        "after/board-success-1280-dark-zh.png",
+        "after/board-success-1280-dark-en.png",
+        "after/board-success-1280-light-zh.png",
+        "after/board-success-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/board/task.tsx",
+      "shots": [
+        "after/board-success-1280-dark-zh.png",
+        "after/board-success-1280-dark-en.png",
+        "after/board-success-1280-light-zh.png",
+        "after/board-success-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/books/bots.tsx",
+      "shots": [
+        "after/bots-success-1280-dark-zh.png",
+        "after/bots-success-1280-dark-en.png",
+        "after/bots-success-1280-light-zh.png",
+        "after/bots-success-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/books/teams.tsx",
+      "shots": [
+        "after/teams-success-1280-dark-zh.png",
+        "after/teams-success-1280-dark-en.png",
+        "after/teams-success-1280-light-zh.png",
+        "after/teams-success-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/plugins.tsx",
+      "shots": [
+        "after/plugins-success-1280-dark-zh.png",
+        "after/plugins-success-1280-dark-en.png",
+        "after/plugins-success-1280-light-zh.png",
+        "after/plugins-success-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/login.tsx",
+      "shots": [
+        "after/login-loading-390-light-en.png",
+        "after/login-empty-390-light-en.png",
+        "after/login-error-390-light-en.png",
+        "after/login-success-390-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/settings.tsx",
+      "shots": [
+        "after/settings-models-success-1280-dark-zh.png",
+        "after/settings-secrets-success-1280-dark-zh.png",
+        "after/settings-models-success-1280-dark-en.png",
+        "after/settings-secrets-success-1280-dark-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/settings-credential.tsx",
+      "shots": [
+        "after/settings-models-success-1280-dark-zh.png",
+        "after/settings-models-success-1280-dark-en.png",
+        "after/settings-models-success-1280-light-zh.png",
+        "after/settings-models-success-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/messages.tsx",
+      "shots": [
+        "after/approval-open-1280-dark-zh.png",
+        "after/approval-open-1280-dark-en.png",
+        "after/approval-open-1280-light-zh.png",
+        "after/approval-open-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/screens/command-palette.tsx",
+      "shots": [
+        "after/palette-390-dark-zh.png",
+        "after/palette-390-dark-en.png",
+        "after/palette-390-light-zh.png",
+        "after/palette-390-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/data/store.ts",
+      "shots": [
+        "after/login-loading-390-light-en.png",
+        "after/login-empty-390-light-en.png",
+        "after/login-error-390-light-en.png",
+        "after/login-success-390-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/data/fixture.ts",
+      "shots": [
+        "after/approval-open-1280-dark-zh.png",
+        "after/approval-open-1280-dark-en.png",
+        "after/approval-open-1280-light-zh.png",
+        "after/approval-open-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/data/http.ts",
+      "shots": [
+        "after/approval-open-1280-dark-zh.png",
+        "after/approval-open-1280-dark-en.png",
+        "after/approval-open-1280-light-zh.png",
+        "after/approval-open-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/data/wire.ts",
+      "shots": [
+        "after/plugins-success-1280-dark-zh.png",
+        "after/plugins-success-1280-dark-en.png",
+        "after/plugins-success-1280-light-zh.png",
+        "after/plugins-success-1280-light-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/src/data/model-catalog.ts",
+      "shots": [
+        "after/settings-models-success-1280-dark-zh.png",
+        "after/settings-secrets-success-1280-dark-zh.png",
+        "after/settings-models-success-1280-dark-en.png",
+        "after/settings-secrets-success-1280-dark-en.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/locales/en.json",
+      "shots": [
+        "after/board-success-1280-dark-zh.png",
+        "after/bots-success-1280-dark-zh.png",
+        "after/teams-success-1280-dark-zh.png",
+        "after/settings-models-success-1280-dark-zh.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "web/locales/zh-CN.json",
+      "shots": [
+        "after/board-success-1280-dark-zh.png",
+        "after/bots-success-1280-dark-zh.png",
+        "after/teams-success-1280-dark-zh.png",
+        "after/settings-models-success-1280-dark-zh.png"
+      ],
+      "covered": true
+    },
+    {
+      "file": "packages/chat-surface/src/types.ts",
+      "shots": [
+        "after/approval-open-1280-dark-zh.png",
+        "after/approval-open-1280-dark-en.png",
+        "after/approval-open-1280-light-zh.png",
+        "after/approval-open-1280-light-en.png"
+      ],
+      "covered": true
+    }
+  ],
+  "uncovered": [],
+  "pass": true
+}

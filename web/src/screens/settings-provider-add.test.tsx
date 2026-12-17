@@ -10,12 +10,12 @@ import { expect, open, test } from "nsh/test";
 
 const HARNESS = "./settings-models.harness.tsx";
 
-const openModels = () => open(HARNESS, { host: { params: { fixture: true } } });
+const openModels = () => open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
 const openModelsWithoutSecrets = () =>
-  open(HARNESS, { host: { params: { fixture: true, secretsUnavailable: true } } });
+  open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true, secretsUnavailable: true } } });
 /** The fresh-deployment shape of issue #55: providers but no default selection. */
 const openModelsNoSelection = () =>
-  open(HARNESS, { host: { params: { fixture: true, fixtureNoSelection: true } } });
+  open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true, fixtureNoSelection: true } } });
 
 /** Write a providerId-only selection through the advanced raw editor (the one
  * reader-facing path that can spell it) and pin the refusal. The minimal
@@ -329,6 +329,8 @@ test("TUI: 添加 Provider——服务密钥模式不会保存隐藏的引用草
 
 test("TUI: 添加 Provider——配置读取被拒时显示无权限状态与重试", async () => {
   const app = await open(HARNESS, {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: {
       params: {
         fixture: true,
@@ -348,7 +350,7 @@ test("TUI: 添加 Provider——配置读取被拒时显示无权限状态与重
 // ---- independent review fixes (head b2df4c6f) -----------------------------
 
 const openModelsWithSecrets = (extra: Record<string, unknown> = {}) =>
-  open(HARNESS, { host: { params: { fixture: true, secretsHarness: true, ...extra } } });
+  open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true, secretsHarness: true, ...extra } } });
 
 const saveAddServiceKey = async (app: Awaited<ReturnType<typeof openModels>>, key: string) => {
   await app.type("id:provider-add-credential-service-key", key);
@@ -847,6 +849,8 @@ test("TUI: 添加 Provider——没有文件选择权限时可见报错，粘贴
     return;
   }
   const app = await open(HARNESS, {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true } },
     modules: {
       nsh: {
@@ -888,6 +892,8 @@ test("TUI: 添加 Provider——原生拖放只有路径时给出可见指引，
   // headless macOS app is the platform that behaves that way. The step must
   // name the action that does work, never do nothing.
   const app = await open(HARNESS, {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true } },
     platform: "macos",
   });
