@@ -16,6 +16,7 @@
 // the counts the summary line says them with live in that pure module.
 import { Clipboard, cleanup, effect, type JSX, keymap, lifecycle, platform, signal, Text, View, windowSize } from "nsh";
 import { TextView } from "nsh/base";
+import { t } from "nsh/i18n";
 import type {
   AttachmentRef,
   DecisionView,
@@ -2341,55 +2342,142 @@ export function QueuePanel(props: { queue: QueueItemView[]; onRemove?: (requestI
 }
 
 export function EmptyConversation(props: { onSuggestion: (text: string) => void; suggestions?: boolean }) {
-  const suggestions = [
-    "先问我几句，再帮我梳理今天的优先事项",
-    "把这段材料整理成清晰的行动项",
-    "帮我检查一项工作，并说明结果依据",
+  // Kept reactive: a language switch re-reads the four keys without a reload
+  // (the component body runs once; every read sits in the JSX getter).
+  const suggestionTexts = (): string[] => [
+    t("welcome.suggestion1"),
+    t("welcome.suggestion2"),
+    t("welcome.suggestion3"),
   ];
   return (
     <Empty
       testID="conversation-welcome"
-      accessibilityLabel="Keel 工作台欢迎区"
-      // v2 (DESIGN-LANGUAGE-V2 §3.4): a left-aligned editorial opening, no
-      // giant centered mark; the type scale carries the hierarchy. The mark
-      // stays in the shell's BrandMark (accessibilityLabel "Keel"), so the
-      // welcome intentionally no longer owns a second "Joined Keel 品牌标记"
-      // label; this is the clause's replacement, not an a11y loss.
-      style={{ flex: 1, minHeight: 0, justifyContent: "center", alignItems: "flex-start",
-        paddingHorizontal: space.xl, paddingVertical: space["2xl"], gap: space["3xl"] }}
+      accessibilityLabel={t("welcome.a11y")}
+      style={{
+        flex: 1,
+        minHeight: 0,
+        justifyContent: "center",
+        alignItems: "center",
+        paddingHorizontal: space.xl,
+        paddingVertical: space["2xl"],
+        gap: space["3xl"],
+      }}
     >
-      <View style={{ width: "100%", maxWidth: workshop.welcomeMeasure, alignItems: "flex-start", gap: space.md }}>
-        <Text style={{ fontSize: typeScale["3xl"], fontWeight: weight.semibold, color: color.foreground, textAlign: "left" }}>
-          从一件事开始
+      {/* A composed opening: a small jade kicker, one display sentence and a
+          plain explanation, bounded by the reading measure. The mark stays in
+          the shell's BrandMark, so this surface has one identity. */}
+      <View
+        style={{
+          width: "100%",
+          maxWidth: workshop.welcomeMeasure,
+          flexDirection: "column",
+          alignItems: "flex-start",
+          gap: space.md,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <View
+            accessibilityElementsHidden
+            style={{
+              width: box.dot,
+              height: box.dot,
+              borderRadius: radius.pill,
+              backgroundColor: color.brand,
+            }}
+          />
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.brand }}>
+            {t("welcome.kicker")}
+          </Text>
+        </View>
+        <Text
+          style={{
+            fontSize: typeScale["3xl"],
+            lineHeight: Math.round(typeScale["3xl"] * lineHeight.tight),
+            fontWeight: weight.semibold,
+            color: color.foreground,
+            textAlign: "left",
+          }}
+        >
+          {t("welcome.title")}
         </Text>
-        <Text style={{ fontSize: typeScale.prose, lineHeight: Math.round(typeScale.prose * lineHeight.prose),
-          color: color.mutedForeground, textAlign: "left" }}>
-          说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。
+        <Text
+          style={{
+            fontSize: typeScale.prose,
+            lineHeight: Math.round(typeScale.prose * lineHeight.prose),
+            color: color.mutedForeground,
+            textAlign: "left",
+          }}
+        >
+          {t("welcome.description")}
         </Text>
       </View>
-      {/* Suggestions only prefill the real composer; they never submit a turn. */}
+      {/* Suggestions only prefill the real composer; they never submit a turn.
+          One bordered group with hairline dividers keeps the three starts
+          together instead of three unowned rows floating on the canvas. */}
       <If when={props.suggestions !== false}>
-        <EmptyContent style={{ width: "100%", maxWidth: workshop.welcomeMeasure,
-          flexDirection: "column", alignItems: "stretch", gap: space.sm }}>
-          {suggestions.map((text, index) => (
+        <EmptyContent
+          style={{
+            width: "100%",
+            maxWidth: workshop.welcomeMeasure,
+            flexDirection: "column",
+            alignItems: "stretch",
+            gap: space.none,
+            borderRadius: radius.xl,
+            ...corners(),
+            borderWidth: 1,
+            borderColor: color.border,
+            backgroundColor: color.card,
+            overflow: "hidden",
+          }}
+        >
+          {suggestionTexts().map((text, index, list) => (
             <Button
               testID={`conversation-welcome-suggestion-${index + 1}`}
               variant="ghost"
-              icon="message"
-              iconTrailing="chevron-right"
-              label={text}
-              accessibilityLabel={`填入建议，不会发送：${text}`}
+              accessibilityLabel={t("welcome.suggestionA11y", { text })}
               focusStyle={focusRingInset()}
               style={{
                 height: rowHeight.band,
                 minHeight: rowHeight.band,
                 alignSelf: "stretch",
-                justifyContent: "space-between",
+                justifyContent: "flex-start",
                 paddingHorizontal: space.lg,
-                borderRadius: radius.none, ...corners(),
+                borderRadius: radius.none,
+                ...corners(),
+                borderBottomWidth: index < list.length - 1 ? 1 : 0,
+                borderBottomColor: color.border,
               }}
               onPress={() => props.onSuggestion(text)}
-            />
+            >
+              <View
+                accessibilityElementsHidden
+                style={{
+                  width: box.tile,
+                  height: box.tile,
+                  marginRight: space.md,
+                  borderRadius: radius.sm,
+                  ...corners(),
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: color.brandTint,
+                }}
+              >
+                <Icon name="message" size={14} tint={color.brand} />
+              </View>
+              <Text
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontSize: typeScale.base,
+                  color: color.foreground,
+                  numberOfLines: 1,
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {text}
+              </Text>
+              <Icon name="chevron-right" size={14} tint={color.mutedForeground} />
+            </Button>
           ))}
         </EmptyContent>
       </If>

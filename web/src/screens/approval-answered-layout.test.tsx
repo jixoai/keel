@@ -33,7 +33,7 @@ const bottom = (box: { y: number; height: number }) => box.y + box.height;
 /** Opens the free-text approval fixture, submits the long answer and returns
  * the app parked on the answered card. */
 async function answerWithLongText(width: number, height: number) {
-  const app = await open("../../App.tsx", {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width,
     height,
     host: { params: { fixture: true } },

@@ -10,7 +10,7 @@
 import { expect, open, test } from "nsh/test";
 
 test("TUI: the running-session queue preview presents the pending cards", async () => {
-  const app = await open("../../App.tsx", {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width: 1200,
     host: { params: { fixture: true } },
   });

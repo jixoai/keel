@@ -8,7 +8,7 @@
 // with its reason instead of being hidden.
 import { expect, open, test } from "nsh/test";
 
-const app = (width = 1440) => open("../../App.tsx", { width, host: { params: { fixture: true } } });
+const app = (width = 1440) => open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width, host: { params: { fixture: true } } });
 
 const joined = (view: { texts(): string[] }): string => view.texts().join("\n");
 

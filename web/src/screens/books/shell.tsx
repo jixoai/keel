@@ -9,7 +9,7 @@ import type { JSX } from "nsh";
 import { effect, platform, safeAreaInsets, signal, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import {
-  Button, color, currentShellHost, glassState, iconSize, paneWidth, radius,
+  Button, box, color, currentShellHost, iconSize, paneWidth, radius,
   resolveShellMaterial, rowHeight, ScrollArea, Sheet, shellWindowSurface, shellSurfaceStyle, space,
   typeScale, weight, column, corners, workshop, touchTarget, overlayHeight, font, tracking,
 } from "../../ui/kit";
@@ -68,10 +68,10 @@ function PrimaryNavRow(props: {
       accessibilityLabel={entryAccessibilityLabel(props.entry)}
       selected={active()}
       onPress={props.onSelect}
-      hoverStyle={{ backgroundColor: color.hover }}
-      activeStyle={{ backgroundColor: color.glassStateArmed }}
+      hoverStyle={{ backgroundColor: active() ? color.sidebarAccent : color.hover }}
+      activeStyle={{ backgroundColor: active() ? color.sidebarAccent : color.sidebarAccent }}
       style={{
-        height: props.mobile ? touchTarget : rowHeight.line,
+        height: props.mobile ? touchTarget : rowHeight.head,
         flexDirection: "row",
         justifyContent: "flex-start",
         alignItems: "center",
@@ -79,13 +79,26 @@ function PrimaryNavRow(props: {
         paddingHorizontal: space.md,
         borderRadius: radius.md,
         ...corners(),
-        ...(active() ? glassState() : {}),
+        backgroundColor: active() ? color.sidebarAccent : "transparent",
       }}
     >
+      {/* The persisted position marker: a 3px jade rail, the same selected
+          language the session rows use, kept in layout even when idle so the
+          icon and label never shift. */}
+      <View
+        accessibilityElementsHidden
+        style={{
+          width: box.selectionRail,
+          height: space.xl,
+          flexShrink: 0,
+          borderRadius: radius.pill,
+          backgroundColor: active() ? color.brand : "transparent",
+        }}
+      />
       <Icon
         name={props.entry.icon}
         size={props.mobile ? iconSize.lg : iconSize.md}
-        tint={active() ? color.foreground : color.shellMaterialMuted}
+        tint={active() ? color.brand : color.shellMaterialMuted}
       />
       <Text
         style={{
@@ -93,7 +106,7 @@ function PrimaryNavRow(props: {
           minWidth: 0,
           fontSize: typeScale.base,
           fontWeight: active() ? weight.semibold : weight.regular,
-          color: active() ? color.foreground : color.shellMaterialMuted,
+          color: active() ? color.sidebarAccentForeground : color.shellMaterialMuted,
           numberOfLines: 1,
           textOverflow: "ellipsis",
         }}
@@ -231,6 +244,8 @@ function BottomBar() {
                 borderRadius: radius.lg,
                 ...corners(),
                 backgroundColor: store.route() === entry().id ? color.sidebarAccent : "transparent",
+                borderWidth: store.route() === entry().id ? 1 : 0,
+                borderColor: color.sidebarAccent,
                 flexDirection: "column",
                 gap: space.sm,
               }}

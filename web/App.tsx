@@ -87,7 +87,7 @@ import {
   WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
   WorkspaceShell,
 } from "./src/ui/kit";
-import { conversationState, runStateLabel, runStateTone, type RunTone } from "./src/ui/run-state";
+import { conversationState, runStateText, runStateTone, type RunTone } from "./src/ui/run-state";
 import { sessionTitle } from "./src/ui/session-title";
 
 // This build's own capability facts (not the deployment's): the terminal host
@@ -367,11 +367,14 @@ function WorkspaceHeader() {
       {/* The state word is the row's first concession: at the single column it
           goes (the run state still rides the pane and each row), so the title
           and the model control keep their room. */}
-      <If when={!!store.activeId() && !singleColumn()}>
+      {/* With the right status pane open the conversation column drops to
+          its 320px floor: the pane already carries the run state and model,
+          so those two facts step aside and the pane toggle stays reachable. */}
+      <If when={!!store.activeId() && !singleColumn() && !paneOpen()}>
         <Badge
           testID="workspace-header-state"
           variant={stateBadge[runStateTone[conversationState(store.conversation())]]}
-          label={runStateLabel[conversationState(store.conversation())]}
+          label={runStateText(conversationState(store.conversation()))}
         />
       </If>
       {/* The model chip: the model this session's next input runs. The single
@@ -379,7 +382,7 @@ function WorkspaceHeader() {
           one row: an icon on a drawn platform, short text on a terminal (an
           icon-only view has no characters there, and the TUI acceptance reads
           the same labels). */}
-      <If when={!!store.activeId()}>
+      <If when={!!store.activeId() && !paneOpen()}>
         <If when={singleColumn() && platform.idiom !== "terminal"} else={<SessionModelChip />}>
           <SessionModelChip iconOnly />
         </If>
@@ -465,8 +468,10 @@ function Workspace() {
       header={
         // A wide window without session.read has no conversation to head, so
         // the header (title, model chip, share/side-pane actions) is the list's
-        // own — the same rule the single column applies.
-        (singleColumn() && screen() === "list") || !can("session.read") ? undefined : <WorkspaceHeader />
+        // own — the same rule the single column applies. With no open session
+        // there is nothing to head either: the welcome owns the column instead
+        // of a redundant "Keel" title and an empty-pane toggle.
+        (singleColumn() && screen() === "list") || !can("session.read") || !store.activeId() ? undefined : <WorkspaceHeader />
       }
       sidebar={
         singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />

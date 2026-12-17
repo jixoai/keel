@@ -15,7 +15,7 @@
 import { expect, open, test } from "nsh/test";
 
 const app = (width: number) =>
-  open("../../App.tsx", {
+  open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width,
     height: width <= 390 ? 844 : 900,
     host: { params: { fixture: true, stress: 1000 } },

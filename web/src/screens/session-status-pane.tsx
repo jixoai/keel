@@ -45,8 +45,8 @@ import {
 } from "../ui/kit";
 import {
   conversationState,
-  queueDetail,
-  runStateLabel,
+  queueDetailText,
+  runStateText,
   runStateTone,
   type RunState,
   type RunTone,
@@ -73,7 +73,7 @@ const stateBadge: Record<RunTone, BadgeVariant> = {
 const headerState = (): RunState => (store.activeQueue() ? "queued" : conversationState(store.conversation()));
 const headerStateLabel = (): string => {
   const queue = store.activeQueue();
-  return queue ? queueDetail(queue) : runStateLabel[headerState()];
+  return queue ? queueDetailText(queue) : runStateText(headerState());
 };
 
 /** The connection in the reader's words. */

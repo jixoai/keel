@@ -22,7 +22,15 @@ const suggestions = [
 ];
 
 pixelTest("HEADLESS: welcome suggestions are 56px rows and only prefill the composer", async () => {
-  const app = await open("./conversation-welcome.harness.tsx", { width: 390, height: 844 });
+  // Pin the interface language: the suggestions and their prefill labels are
+  // keyed (`welcome.suggestion*`), so the machine locale must not change the
+  // expected copy. The English copy is exercised by the layout/evidence run.
+  const app = await open("./conversation-welcome.harness.tsx", {
+    width: 390,
+    height: 844,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+  });
   await app.waitFor("id:conversation-welcome");
 
   for (let index = 0; index < suggestions.length; index += 1) {

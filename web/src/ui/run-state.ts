@@ -10,6 +10,7 @@
 //
 // `waiting` is not a kind of running: the run is parked on a question the
 // human has to answer, so no loading motion belongs on it (C2).
+import { t } from "nsh/i18n";
 import type { ConversationView, QueueFacts, TurnStatus } from "../data/contract";
 
 export type { QueueFacts };
@@ -26,6 +27,30 @@ export const runStateLabel: Record<RunState, string> = {
   failed: "失败",
   reconnecting: "重连中",
 };
+
+/** The locale-backed word for a run state. Screens read this so an English
+ * launch never shows the hard-coded Chinese vocabulary; `runStateLabel` stays
+ * the stable literal table older tests and exports pin. */
+export function runStateText(state: RunState): string {
+  switch (state) {
+    case "ready":
+      return t("runState.ready");
+    case "queued":
+      return t("runState.queued");
+    case "waiting":
+      return t("runState.waiting");
+    case "running":
+      return t("runState.running");
+    case "stopping":
+      return t("runState.stopping");
+    case "stopped":
+      return t("runState.stopped");
+    case "failed":
+      return t("runState.failed");
+    case "reconnecting":
+      return t("runState.reconnecting");
+  }
+}
 
 export type RunTone = "neutral" | "brand" | "warning" | "danger";
 
@@ -52,6 +77,18 @@ export function queueDetail(queue: QueueFacts | undefined): string {
   }
   const seconds = Math.max(1, Math.ceil(queue.etaSeconds));
   return `${label} · ${position} · 约 ${seconds} 秒`;
+}
+
+/** The localized queued wording: same facts and thresholds as `queueDetail`,
+ * read through `t()` so the product vocabulary follows the interface language. */
+export function queueDetailText(queue: QueueFacts | undefined): string {
+  if (!queue || !Number.isFinite(queue.position) || queue.position <= 0) return t("runState.queued");
+  const position = Math.round(queue.position);
+  if (!queue.etaKnown || queue.etaSeconds == null || !Number.isFinite(queue.etaSeconds)) {
+    return t("runState.queuePosition", { position });
+  }
+  const seconds = Math.max(1, Math.ceil(queue.etaSeconds));
+  return t("runState.queuePositionEta", { position, seconds });
 }
 
 /** `settling` is still the run that is wrapping up: one word, 运行中. */
