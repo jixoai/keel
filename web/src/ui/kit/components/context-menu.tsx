@@ -23,7 +23,7 @@
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { View } from "nsh";
 import { ContextMenu as NativeContextMenu, type OpenChangeReason } from "nsh/base";
-import { radius } from "../tokens";
+import { radius, space } from "../tokens";
 import { popupSurface } from "./styles";
 
 export { DropdownMenuItem as ContextMenuItem, DropdownMenuSeparator as ContextMenuSeparator } from "./dropdown-menu";
@@ -49,8 +49,8 @@ export function ContextMenu(props: {
         onOpenChange={(event) => props.onOpenChange?.(event)}
         disabled={props.disabled}
         trigger={props.trigger}
-        offset={6}
-        margin={8}
+        offset={space.sm}
+        margin={space.sm}
         popupStyle={{ ...popupSurface(radius.md), minWidth: 200, flexDirection: "column" }}
       >
         {props.menu}
