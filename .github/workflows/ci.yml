@@ -647,9 +647,8 @@ jobs:
     # suite and a browser phase — neither belongs in CI. This job carries the
     # CI-stable half of that gate, independently and fail-closed:
     #
-    #   · `web/kit` type check, registry freshness and the kit test suite
-    #     (gallery, preview manifest contract, canvas, InputGroup, shell
-    #     layers);
+    #   · `web/kit` type check and the kit test suite (gallery, preview
+    #     manifest contract, canvas, InputGroup, shell layers);
     #   · the standalone Apple preview player's own `nsh check` (its
     #     shadcn-nsh dependency is pinned by apple/nsh.lock);
     #   · a real `nsh package --target web` product package, then
@@ -757,10 +756,6 @@ jobs:
         # `nsh check` generates the kit's typings and type-checks the app; it is
         # the same invocation kit-gate.sh runs for the kit.
         run: cd web/kit && nsh check
-      - name: kit registry freshness
-        # The committed generated registries must match their manifest inputs;
-        # kit-gate.sh runs the same `--check` before the suite.
-        run: node web/kit/gen-registry.mjs --check
       - name: kit test suite
         # The kit's own suite: gallery grid, preview manifest contract, canvas,
         # InputGroup, shell layers. No path, no --filter, no retry.
