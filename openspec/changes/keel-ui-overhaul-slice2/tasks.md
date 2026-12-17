@@ -51,7 +51,7 @@
 - 基线豁免：1280 无 `session.read` 时双 WorkNavigation 是 `fbb9dc1a` 既有问题，本 slice 不修、不作为通过证据；permission 证据统一先展开侧栏并记录 `sidebarExpanded`。
 - 未覆盖：真实后端/DB、原生窗口材质、真机触控；Board/Bots/Teams/Settings 内容页与 Projects 深层留待 Slice 3–5。
 
-## 9. 复核轮修正（2026-12-17，head `5b8164bd` 起）
+## 9. 复核轮修正（2026-12-17，head `55b71771` 起）
 
 - [x] 9.1 CI locale 红：`commands-local-error`、`commands-states`、`oar-run`、`session-freeze` 统一 pin `locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }`；未回退本地化、未改产品行为。session-freeze 冻结态探针确认屏幕上无 Retry（`messages.tsx` 的 `retryable()` 已由 `sessionFreeze().frozen` 门控），失败仅是英文默认下 `Retry this turn` 与中文 label 不匹配。
 - [x] 9.2 `conversation.web.test.tsx`：P11-01 去掉 `-1` 容差与恒真字段；只读截图改写到被忽略的 `.nsh/readonly-390.png`，干净 worktree 10/10（不再依赖未跟踪目录）。
@@ -62,7 +62,7 @@
 - [x] 9.7 P2：已答态不可撤销说明；开放态风险说明；模型选择器高亮生效模型（session/tenant 徽标）、底部 fade/inset、390 事实行改为带 chevron 的按钮；390 忙碌条单行（Stop 图标化、模式标签在放得下时保留）；侧栏标题/状态间距 8px；顶部字透加强为 58px 强区；中文 tabs 智能体/项目/会话；附件状态/下载/投递原因与 a11y 全量双语；工作区/项目权限文案去掉裸 key 并给管理员下一步；Retry/关闭/重置/单选触控 44px。
 - [ ] 9.8 已答态审批人/时间：`DecisionView` 无 actor/answeredAt 字段，需后端投影；本 PR 只显示“不可撤销”，不改 API。
 - [ ] 9.9 `settings-checkpoints.tsx` 仍打印 `session.read/session.write`：设置分区不在本 slice 证据面，保持基线；已在 #458 登记。
-- [x] 9.10 证据重跑：`evidence/20261217-review-r2/`，**94/94 checks、125 shots、UNCOVERED=0、console 0/0、overflow 0**，code `5b8164bd`、`sourceDirtyAtCapture=false`；README 写明 head↔codeCommit、权限证据取舍、对话面五态映射。
+- [x] 9.10 证据重跑：`evidence/20261217-review-r2/`，**94/94 checks、125 shots、UNCOVERED=0、console 0/0、overflow 0**，code `55b71771`、`sourceDirtyAtCapture=false`；README 写明 head↔codeCommit、权限证据取舍、对话面五态映射。
 - [x] 9.11 规范/代码对齐：活动脊统一为 2px 装饰轨（无节点）；capture 宁缺勿滥：欢迎标题改为按 Range 行顶计数的真实几何断言，不再只查 `hasWelcome`。
 - [ ] 9.12 CI/PR 正文：`gh pr checks` 全绿后把 run 链接/结论写入 PR 正文与 #228（report.json 的 testScope 指向 PR 正文）。
 - [ ] 9.13 基线失败（`fbb9dc1a` 复现，非本 PR 引入）：`conversation.tui` 4 例（64/93 行高、键盘提示、approval 光标）与 `attachment-row.tui` 4 例需要 TUI target；`settings-models` 2 例（provider logo、scroll 0）；`App.tui` 1 例（项目图标提示）。CI 为最终判据。

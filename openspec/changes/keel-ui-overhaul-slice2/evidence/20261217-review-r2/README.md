@@ -1,12 +1,12 @@
 # Keel Studio · Slice 2 evidence (2026-12-17)
 
 - change: `keel-ui-overhaul-slice2` · issue #228 · Slice 2 · Conversation, approval board and busy composer
-- base: `fbb9dc1a` @ `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · before build: `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · code: `5b8164bd4a08ba3fe065d2449f6f7b453d34e948` · sourceDirtyAtCapture: `false`
+- base: `fbb9dc1a` @ `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · before build: `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · code: `55b7177178eb6159a2ac83da95c35302a278dfa0` · sourceDirtyAtCapture: `false`
 - before package: `2a76b8804ad11713d1d1901ee8ae9ef537d8fa5c6d03e5fb3b578c175980933f` (82 files)
-- after package: `8f6bc6bf4bf568fdd9dcce783f4853f812248dca6e6b67ef3a2d40f879f3c605` (82 files)
+- after package: `5ee5801c8d34ede811b73b6aa28f3932fbda7969d8958fc5973e51b9b1c01dc2` (82 files)
 - checks: **94/94** · shots: **125** · UNCOVERED: **0** · console errors: before 0 / after 0 · overflow: 0
 - report: [report.html](./report.html) · machine JSON: [report.json](./report.json)
-- **head vs code**: `code` above (`5b8164bd`) is the source snapshot both packages were
+- **head vs code**: `code` above (`55b71771`) is the source snapshot both packages were
   built from. This report is committed in the following docs-only commit on the same
   branch; the PR head may be that evidence commit. CI results for the code head are in
   the PR body, not in this file.

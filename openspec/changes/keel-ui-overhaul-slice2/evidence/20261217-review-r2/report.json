@@ -2,7 +2,7 @@
   "change": "keel-ui-overhaul-slice2",
   "slice": "Slice 2 · Conversation, approval board and busy composer",
   "issue": 228,
-  "generatedAt": "2026-12-17T14:23:19.303Z",
+  "generatedAt": "2026-12-17T14:42:17.192Z",
   "outDir": "openspec/changes/keel-ui-overhaul-slice2/evidence/20261217-review-r2",
   "checks": [
     {
@@ -3649,8 +3649,8 @@
       "phase": "before",
       "name": "approval-answered-1280-dark",
       "path": "before/approval-answered-1280-dark.png",
-      "bytes": 224257,
-      "sha256": "288d5869578719d9ccf6dd69feffe4bdb100126474521ba13b6417c3cd60db63",
+      "bytes": 224253,
+      "sha256": "0064bd94b9e57df1092312dfb3b22a061cd91c7ec4de8acdbbdc714bc011df14",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3730,8 +3730,8 @@
       "phase": "before",
       "name": "approval-answered-1280-light",
       "path": "before/approval-answered-1280-light.png",
-      "bytes": 223243,
-      "sha256": "b95f6fc9d79c6bfa7da34f812b697ecdacb7c223f2c4bc321b279aa44ebe1e58",
+      "bytes": 223206,
+      "sha256": "8120271812bf1b27d3fe49eadc41c399f6f47a80f22b406bb087bd66b1838739",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3739,8 +3739,8 @@
       "phase": "before",
       "name": "conversation-tools-1280-light",
       "path": "before/conversation-tools-1280-light.png",
-      "bytes": 188810,
-      "sha256": "70dd88ad0386e1dbd6e3ed2f36636fb8bba41545190d3e083670342e687f079e",
+      "bytes": 188811,
+      "sha256": "ad1d8db0c1e8fd6332e34e318860bdd54c5e1c4d53939f2fbc8f84c8846b59ea",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3856,8 +3856,8 @@
       "phase": "before",
       "name": "workspace-list-390-light",
       "path": "before/workspace-list-390-light.png",
-      "bytes": 88360,
-      "sha256": "b4ecff41c2624eee708005c51ad42c8d839526bb23cb0c06bead29ec823d050b",
+      "bytes": 88379,
+      "sha256": "a594eb6106976c7b1b4de77fe722f0fb87ee149c6595f9438332200def17ba37",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3919,8 +3919,8 @@
       "phase": "before",
       "name": "conversation-tools-390-light",
       "path": "before/conversation-tools-390-light.png",
-      "bytes": 65044,
-      "sha256": "defeaaa8938b0fd26a92281e0d1aa069f62017d727fcef051805eee5bd16d753",
+      "bytes": 59293,
+      "sha256": "e5408e433fac7920542d257895218142a67577cbd2239a65b1e1477a1f0fb78d",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4081,8 +4081,8 @@
       "phase": "before",
       "name": "state-success-390-light",
       "path": "before/state-success-390-light.png",
-      "bytes": 88360,
-      "sha256": "b4ecff41c2624eee708005c51ad42c8d839526bb23cb0c06bead29ec823d050b",
+      "bytes": 88379,
+      "sha256": "a594eb6106976c7b1b4de77fe722f0fb87ee149c6595f9438332200def17ba37",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4135,8 +4135,8 @@
       "phase": "after",
       "name": "workspace-welcome-1280-dark",
       "path": "after/workspace-welcome-1280-dark.png",
-      "bytes": 185745,
-      "sha256": "5e54b4ac9f3fb1da84594bb78e023d652a3dcdff7326c750391134cb41566846",
+      "bytes": 184263,
+      "sha256": "0ab3de6b80f9f6279b3b490fdc2166158aa9441b3e21d5ae722c30dee163abf8",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4144,8 +4144,8 @@
       "phase": "after",
       "name": "command-palette-1280-dark",
       "path": "after/command-palette-1280-dark.png",
-      "bytes": 198244,
-      "sha256": "13424aad05564b2e574da2fbf0647be1ea50b9891532085f727a39eaaa663716",
+      "bytes": 201644,
+      "sha256": "d02f8296d61a86392b8c484a4238f9f0049d62ca74a0dc611e53e0333fe5d5b2",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4153,8 +4153,8 @@
       "phase": "after",
       "name": "conversation-approval-1280-dark",
       "path": "after/conversation-approval-1280-dark.png",
-      "bytes": 230833,
-      "sha256": "cf0a53605a19359db8fe1456b2feaf193fbdf6fa5afa6f0e084cf30e4c33b9d1",
+      "bytes": 233421,
+      "sha256": "34ece2ea464bbc56dfe28b110ff3e6f679b00f581ca2fd99edc868bf0fcbf0f9",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4162,8 +4162,8 @@
       "phase": "after",
       "name": "model-picker-1280-dark",
       "path": "after/model-picker-1280-dark.png",
-      "bytes": 273973,
-      "sha256": "50bb4f79b75f117127d244b15692ba11e2bc86c7c95697c74eb9b26757780e1e",
+      "bytes": 272456,
+      "sha256": "f74a68a81720a354a09c91996f5c3660bae0cc5486eed47c484159612b377fe1",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4171,8 +4171,8 @@
       "phase": "after",
       "name": "approval-answered-1280-dark",
       "path": "after/approval-answered-1280-dark.png",
-      "bytes": 222698,
-      "sha256": "4f3a61f6ccd0e8b0c30afc6f6ede2273fcc0d41d9ab2fe8e6dc62e72e09e7f69",
+      "bytes": 225065,
+      "sha256": "3d4eadd347b55de5e30f7a9e06f62c03b69462acdd3a6e497360d15c0012f9eb",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4180,8 +4180,8 @@
       "phase": "after",
       "name": "conversation-tools-1280-dark",
       "path": "after/conversation-tools-1280-dark.png",
-      "bytes": 223503,
-      "sha256": "9d95b289109b0a5daf4a47eaac98c96cd70a849c982fb0c36070d45d4cec6811",
+      "bytes": 223502,
+      "sha256": "19a508fbeb2845c9d620a4500e43a82a9b86f9aa07a836c7d9532539f7a4da59",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4603,8 +4603,8 @@
       "phase": "after",
       "name": "state-success-390-light",
       "path": "after/state-success-390-light.png",
-      "bytes": 88857,
-      "sha256": "2b166503409b44ad60531db8a1df6b17ea52919a84d0f29277b8917cddc1ad51",
+      "bytes": 88871,
+      "sha256": "f68672258644668c26e108a8bad29d78673f6bcff85772cc54b1c8e23c3dc7ac",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4729,8 +4729,8 @@
       "phase": "after",
       "name": "zh-conversation-tools-1280-dark",
       "path": "after/zh-conversation-tools-1280-dark.png",
-      "bytes": 219760,
-      "sha256": "f4b962fbb7d3f8afa512f3287e53f68908df0eb0bd6ed3d79c5854b0be33243b",
+      "bytes": 220048,
+      "sha256": "e12d4991eb71ead1024345a797e6d6c97321209aa11dea3638b18320d5d21c07",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     }
@@ -5088,14 +5088,14 @@
     },
     "after": {
       "path": "/tmp/keel-slice2-r2/after/Keel",
-      "sha256": "8f6bc6bf4bf568fdd9dcce783f4853f812248dca6e6b67ef3a2d40f879f3c605",
+      "sha256": "5ee5801c8d34ede811b73b6aa28f3932fbda7969d8958fc5973e51b9b1c01dc2",
       "files": 82
     }
   },
   "baseRef": "fbb9dc1a",
   "baseCommit": "fbb9dc1a84ae472292e3a35a72b024efe7dd0075",
   "beforeBuildCommit": "fbb9dc1a84ae472292e3a35a72b024efe7dd0075",
-  "codeCommit": "5b8164bd4a08ba3fe065d2449f6f7b453d34e948",
+  "codeCommit": "55b7177178eb6159a2ac83da95c35302a278dfa0",
   "sourceDirtyAtCapture": false,
   "before": {
     "dist": "/tmp/keel-slice2-r2/before/Keel",
@@ -5103,7 +5103,7 @@
   },
   "after": {
     "dist": "/tmp/keel-slice2-r2/after/Keel",
-    "sha256": "8f6bc6bf4bf568fdd9dcce783f4853f812248dca6e6b67ef3a2d40f879f3c605"
+    "sha256": "5ee5801c8d34ede811b73b6aa28f3932fbda7969d8958fc5973e51b9b1c01dc2"
   },
   "pass": true
 }
