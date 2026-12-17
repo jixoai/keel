@@ -129,6 +129,7 @@ export function render(context: PluginChunkContext): JSX.Element {
       </View>
     );
   }
+  const topBand = slot.endsWith(".top-band");
   return (
     <View
       testID={`plugin-chunk-${context.contribution.id}`}
@@ -166,17 +167,19 @@ export function render(context: PluginChunkContext): JSX.Element {
         >
           {context.contribution.title ?? caption(context)}
         </Text>
-        <Text
-          style={{
-            fontFamily: font.mono,
-            fontSize: typeScale.xs,
-            color: color.mutedForeground,
-            numberOfLines: 1,
-            textOverflow: "ellipsis",
-          }}
-        >
-          {detail(context)}
-        </Text>
+        {topBand ? null : (
+          <Text
+            style={{
+              fontFamily: font.mono,
+              fontSize: typeScale.xs,
+              color: color.mutedForeground,
+              numberOfLines: 1,
+              textOverflow: "ellipsis",
+            }}
+          >
+            {detail(context)}
+          </Text>
+        )}
       </View>
     </View>
   );
