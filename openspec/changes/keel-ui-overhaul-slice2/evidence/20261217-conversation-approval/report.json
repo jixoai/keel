@@ -2,7 +2,7 @@
   "change": "keel-ui-overhaul-slice2",
   "slice": "Slice 2 · Conversation, approval board and busy composer",
   "issue": 228,
-  "generatedAt": "2026-12-17T12:30:57.523Z",
+  "generatedAt": "2026-12-17T12:57:27.614Z",
   "outDir": "openspec/changes/keel-ui-overhaul-slice2/evidence/20261217-conversation-approval",
   "checks": [
     {
@@ -546,7 +546,8 @@
           "hasReset": false,
           "hasReasoning": false,
           "hasZhCurrent": true,
-          "emptyAction": false
+          "emptyAction": false,
+          "factsInside": true
         },
         "after": {
           "hasThisSession": true,
@@ -554,8 +555,22 @@
           "hasReset": true,
           "hasReasoning": true,
           "hasZhCurrent": false,
-          "emptyAction": false
+          "emptyAction": false,
+          "factsInside": true
         }
+      }
+    },
+    {
+      "name": "after: model picker facts stay inside the dialog (1280/dark)",
+      "ok": true,
+      "actual": {
+        "hasThisSession": true,
+        "hasTenant": true,
+        "hasReset": true,
+        "hasReasoning": true,
+        "hasZhCurrent": false,
+        "emptyAction": false,
+        "factsInside": true
       }
     },
     {
@@ -568,7 +583,8 @@
           "hasReset": false,
           "hasReasoning": false,
           "hasZhCurrent": true,
-          "emptyAction": false
+          "emptyAction": false,
+          "factsInside": true
         },
         "after": {
           "hasThisSession": true,
@@ -576,8 +592,22 @@
           "hasReset": true,
           "hasReasoning": true,
           "hasZhCurrent": false,
-          "emptyAction": false
+          "emptyAction": false,
+          "factsInside": true
         }
+      }
+    },
+    {
+      "name": "after: model picker facts stay inside the dialog (1280/light)",
+      "ok": true,
+      "actual": {
+        "hasThisSession": true,
+        "hasTenant": true,
+        "hasReset": true,
+        "hasReasoning": true,
+        "hasZhCurrent": false,
+        "emptyAction": false,
+        "factsInside": true
       }
     },
     {
@@ -590,7 +620,8 @@
           "hasReset": false,
           "hasReasoning": false,
           "hasZhCurrent": true,
-          "emptyAction": false
+          "emptyAction": false,
+          "factsInside": true
         },
         "after": {
           "hasThisSession": true,
@@ -598,8 +629,22 @@
           "hasReset": true,
           "hasReasoning": true,
           "hasZhCurrent": false,
-          "emptyAction": false
+          "emptyAction": false,
+          "factsInside": true
         }
+      }
+    },
+    {
+      "name": "after: model picker facts stay inside the dialog (390/dark)",
+      "ok": true,
+      "actual": {
+        "hasThisSession": true,
+        "hasTenant": true,
+        "hasReset": true,
+        "hasReasoning": true,
+        "hasZhCurrent": false,
+        "emptyAction": false,
+        "factsInside": true
       }
     },
     {
@@ -612,7 +657,8 @@
           "hasReset": false,
           "hasReasoning": false,
           "hasZhCurrent": true,
-          "emptyAction": false
+          "emptyAction": false,
+          "factsInside": true
         },
         "after": {
           "hasThisSession": true,
@@ -620,8 +666,22 @@
           "hasReset": true,
           "hasReasoning": true,
           "hasZhCurrent": false,
-          "emptyAction": false
+          "emptyAction": false,
+          "factsInside": true
         }
+      }
+    },
+    {
+      "name": "after: model picker facts stay inside the dialog (390/light)",
+      "ok": true,
+      "actual": {
+        "hasThisSession": true,
+        "hasTenant": true,
+        "hasReset": true,
+        "hasReasoning": true,
+        "hasZhCurrent": false,
+        "emptyAction": false,
+        "factsInside": true
       }
     },
     {
@@ -1103,6 +1163,70 @@
       }
     },
     {
+      "name": "after: command palette rows are English (1280/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "hasOpenSettings": false,
+          "hasZhOpenSettings": true,
+          "hasEmptyHint": false
+        },
+        "after": {
+          "hasOpenSettings": true,
+          "hasZhOpenSettings": false,
+          "hasEmptyHint": false
+        }
+      }
+    },
+    {
+      "name": "after: command palette rows are English (1280/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "hasOpenSettings": false,
+          "hasZhOpenSettings": true,
+          "hasEmptyHint": false
+        },
+        "after": {
+          "hasOpenSettings": true,
+          "hasZhOpenSettings": false,
+          "hasEmptyHint": false
+        }
+      }
+    },
+    {
+      "name": "after: command palette rows are English (390/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "hasOpenSettings": false,
+          "hasZhOpenSettings": true,
+          "hasEmptyHint": false
+        },
+        "after": {
+          "hasOpenSettings": true,
+          "hasZhOpenSettings": false,
+          "hasEmptyHint": false
+        }
+      }
+    },
+    {
+      "name": "after: command palette rows are English (390/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "hasOpenSettings": false,
+          "hasZhOpenSettings": true,
+          "hasEmptyHint": false
+        },
+        "after": {
+          "hasOpenSettings": true,
+          "hasZhOpenSettings": false,
+          "hasEmptyHint": false
+        }
+      }
+    },
+    {
       "name": "after: English welcome title is one phrase (no orphan token assert)",
       "ok": true,
       "actual": {
@@ -1215,6 +1339,11 @@
           "hasNoMessages": true
         }
       },
+      "palette1280-dark": {
+        "hasOpenSettings": false,
+        "hasZhOpenSettings": true,
+        "hasEmptyHint": false
+      },
       "approval1280-dark": {
         "card": null,
         "borderWidth": null,
@@ -1253,7 +1382,8 @@
         "hasReset": false,
         "hasReasoning": false,
         "hasZhCurrent": true,
-        "emptyAction": false
+        "emptyAction": false,
+        "factsInside": true
       },
       "tools1280-dark": {
         "summary": false,
@@ -1326,6 +1456,11 @@
         "oneCall": true,
         "oneCalls": true
       },
+      "palette1280-light": {
+        "hasOpenSettings": false,
+        "hasZhOpenSettings": true,
+        "hasEmptyHint": false
+      },
       "approval1280-light": {
         "card": null,
         "borderWidth": null,
@@ -1364,7 +1499,8 @@
         "hasReset": false,
         "hasReasoning": false,
         "hasZhCurrent": true,
-        "emptyAction": false
+        "emptyAction": false,
+        "factsInside": true
       },
       "tools1280-light": {
         "summary": false,
@@ -1500,6 +1636,11 @@
           "bottom": 779
         }
       },
+      "palette390-dark": {
+        "hasOpenSettings": false,
+        "hasZhOpenSettings": true,
+        "hasEmptyHint": false
+      },
       "approval390-dark": {
         "card": null,
         "borderWidth": null,
@@ -1538,7 +1679,8 @@
         "hasReset": false,
         "hasReasoning": false,
         "hasZhCurrent": true,
-        "emptyAction": false
+        "emptyAction": false,
+        "factsInside": true
       },
       "tools390-dark": {
         "summary": false,
@@ -1651,6 +1793,11 @@
           "bottom": 779
         }
       },
+      "palette390-light": {
+        "hasOpenSettings": false,
+        "hasZhOpenSettings": true,
+        "hasEmptyHint": false
+      },
       "approval390-light": {
         "card": null,
         "borderWidth": null,
@@ -1689,7 +1836,8 @@
         "hasReset": false,
         "hasReasoning": false,
         "hasZhCurrent": true,
-        "emptyAction": false
+        "emptyAction": false,
+        "factsInside": true
       },
       "tools390-light": {
         "summary": false,
@@ -1853,6 +2001,11 @@
           "hasNoMessages": true
         }
       },
+      "palette1280-dark": {
+        "hasOpenSettings": true,
+        "hasZhOpenSettings": false,
+        "hasEmptyHint": false
+      },
       "approval1280-dark": {
         "card": {
           "x": 521,
@@ -1866,7 +2019,7 @@
         "borderRadius": "16px",
         "title": "Needs your confirmation",
         "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
-        "deadline": "1:59 left",
+        "deadline": "2:00 left",
         "options": [
           {
             "id": "approval-option-approve-row",
@@ -1902,7 +2055,8 @@
         "hasReset": true,
         "hasReasoning": true,
         "hasZhCurrent": false,
-        "emptyAction": false
+        "emptyAction": false,
+        "factsInside": true
       },
       "tools1280-dark": {
         "summary": true,
@@ -1975,6 +2129,11 @@
         "oneCall": true,
         "oneCalls": false
       },
+      "palette1280-light": {
+        "hasOpenSettings": true,
+        "hasZhOpenSettings": false,
+        "hasEmptyHint": false
+      },
       "approval1280-light": {
         "card": {
           "x": 521,
@@ -2024,7 +2183,8 @@
         "hasReset": true,
         "hasReasoning": true,
         "hasZhCurrent": false,
-        "emptyAction": false
+        "emptyAction": false,
+        "factsInside": true
       },
       "tools1280-light": {
         "summary": true,
@@ -2160,6 +2320,11 @@
           "bottom": 779
         }
       },
+      "palette390-dark": {
+        "hasOpenSettings": true,
+        "hasZhOpenSettings": false,
+        "hasEmptyHint": false
+      },
       "approval390-dark": {
         "card": {
           "x": 16,
@@ -2209,7 +2374,8 @@
         "hasReset": true,
         "hasReasoning": true,
         "hasZhCurrent": false,
-        "emptyAction": false
+        "emptyAction": false,
+        "factsInside": true
       },
       "tools390-dark": {
         "summary": true,
@@ -2297,7 +2463,7 @@
           "right": 155,
           "bottom": 329
         },
-        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nPinned\n1\n发布准备周报\nShared\n帮我总结一下这周的发布准备情…\nJust now\n发布准备\nShared by 陈墨\n新会话 · Just now\nNo messages yet\nJust now\nU\n审批不可输入\nWaiting for you\nNo messages yet\nJust now\nU\n审批输入\nWaiting for you\nNo messages yet\nJust now\n发布审批\nWaiting for you\n是否在 22:00–23:00 窗口发布…\nJust now\n发布准备\n部署卡在确认\nWaiting for you\n预发包已就绪：继续推生产，还…\nJust now\n发布准备\n会议纪要整理\nWorking\n另外，把行动项按负责人分组。\nJust now\nU\n仅压缩记录\nWorking\n上一轮 68 条消息已压缩：只剩…\nJust now\n重构方案续传\n继续上一轮的重构方案，先做第…\nJust now\nU\n生成发布说明\nFailed\n调用模型生成发布说明。\nJust now\n天气面板\n用天气面板看看上海今天的天气。\nJust now\n并行工具检查\n检查 api、worker、web 三个服…\nJust now\n发布准备\nWork\nBoard\nBots\nTeams\nMore",
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nPinned\n1\n发布准备周报\nShared\n帮我总结一下这周的发布准备情…\nJust now\n发布准备\nShared by 陈墨\n新会话 · Just now\nNo messages yet\nJust now\nU\n审批不可输入\nWaiting for you\nNo messages yet\nJust now\nU\n审批输入\nWaiting for you\nNo messages yet\nJust now\n发布审批\nWaiting for you\n是否在 22:00–23:00 窗口发布…\nJust now\n发布准备\n部署卡在确认\nWaiting for you\n预发包已就绪：继续推生产，还…\nJust now\n发布准备\n天气面板\n用天气面板看看上海今天的天气。\nJust now\n会议纪要整理\nWorking\n另外，把行动项按负责人分组。\nJust now\nU\n仅压缩记录\nWorking\n上一轮 68 条消息已压缩：只剩…\nJust now\n并行工具检查\n检查 api、worker、web 三个服…\nJust now\n发布准备\n重构方案续传\n继续上一轮的重构方案，先做第…\nJust now\nU\n生成发布说明\nFailed\n调用模型生成发布说明。\nJust now\nWork\nBoard\nBots\nTeams\nMore",
         "botCounts": []
       },
       "workspace390bots-light": {
@@ -2332,6 +2498,11 @@
           "right": 390,
           "bottom": 779
         }
+      },
+      "palette390-light": {
+        "hasOpenSettings": true,
+        "hasZhOpenSettings": false,
+        "hasEmptyHint": false
       },
       "approval390-light": {
         "card": {
@@ -2382,7 +2553,8 @@
         "hasReset": true,
         "hasReasoning": true,
         "hasZhCurrent": false,
-        "emptyAction": false
+        "emptyAction": false,
+        "factsInside": true
       },
       "tools390-light": {
         "summary": true,
@@ -2545,6 +2717,15 @@
     },
     {
       "phase": "before",
+      "name": "command-palette-1280-dark",
+      "path": "before/command-palette-1280-dark.png",
+      "bytes": 199150,
+      "sha256": "a4b67a7b5e789bf9761013dc0fe925bcd3dd9b0e11740cfd95d4d76ea3107c9e",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
       "name": "conversation-approval-1280-dark",
       "path": "before/conversation-approval-1280-dark.png",
       "bytes": 232306,
@@ -2565,8 +2746,8 @@
       "phase": "before",
       "name": "approval-answered-1280-dark",
       "path": "before/approval-answered-1280-dark.png",
-      "bytes": 224257,
-      "sha256": "288d5869578719d9ccf6dd69feffe4bdb100126474521ba13b6417c3cd60db63",
+      "bytes": 224246,
+      "sha256": "f8dbe77567611e83c6369029e2f8260e51116a62c4707fe6843ff3cc0de04d82",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -2583,8 +2764,8 @@
       "phase": "before",
       "name": "conversation-failed-1280-dark",
       "path": "before/conversation-failed-1280-dark.png",
-      "bytes": 183927,
-      "sha256": "946d35f104e57636c82c82783a5ccb20ea69ef49749dc837f401af91e764b562",
+      "bytes": 183709,
+      "sha256": "df4e8a99bc3f2154449fdb8330a77a6cb40d92b8544d9504867f6c68b113984f",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -2603,6 +2784,15 @@
       "path": "before/workspace-welcome-1280-light.png",
       "bytes": 181519,
       "sha256": "9c5a0f1abf9de187352f798364d94b291b0dcd669ff3525d98e7e3d095806e1c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "command-palette-1280-light",
+      "path": "before/command-palette-1280-light.png",
+      "bytes": 194144,
+      "sha256": "d5ecc95a87142f8b303f1db31881000ea832dea2b024143a783b364e3823c59a",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -2689,6 +2879,15 @@
     },
     {
       "phase": "before",
+      "name": "command-palette-390-dark",
+      "path": "before/command-palette-390-dark.png",
+      "bytes": 65677,
+      "sha256": "a717f364e95f0de987251a349a8827d52736040ac9d3b39e1ad17e668d99e03c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
       "name": "conversation-approval-390-dark",
       "path": "before/conversation-approval-390-dark.png",
       "bytes": 79509,
@@ -2727,8 +2926,8 @@
       "phase": "before",
       "name": "conversation-failed-390-dark",
       "path": "before/conversation-failed-390-dark.png",
-      "bytes": 53607,
-      "sha256": "1215266e1b055c44a8571ea568f9e32124e53f20744b8d34514e0f1fb61985c0",
+      "bytes": 53147,
+      "sha256": "49020395681ea577120f523fdb9415bc6d9d1f4f386ab0ce482c8a7506a9be0b",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -2736,8 +2935,8 @@
       "phase": "before",
       "name": "workspace-list-390-light",
       "path": "before/workspace-list-390-light.png",
-      "bytes": 88379,
-      "sha256": "a594eb6106976c7b1b4de77fe722f0fb87ee149c6595f9438332200def17ba37",
+      "bytes": 88360,
+      "sha256": "b4ecff41c2624eee708005c51ad42c8d839526bb23cb0c06bead29ec823d050b",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -2756,6 +2955,15 @@
       "path": "before/workspace-welcome-390-light.png",
       "bytes": 62168,
       "sha256": "28644b8eca7f08eb2e1d7e771394f2a2aa04e1424b196a4262b24428d2b9ea74",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "command-palette-390-light",
+      "path": "before/command-palette-390-light.png",
+      "bytes": 63599,
+      "sha256": "1435d564f96d4c8971ba27664397dffb9aa6703c53eb89dcd402d670cc43e7f9",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -2943,8 +3151,8 @@
       "phase": "before",
       "name": "state-success-390-light",
       "path": "before/state-success-390-light.png",
-      "bytes": 88360,
-      "sha256": "b4ecff41c2624eee708005c51ad42c8d839526bb23cb0c06bead29ec823d050b",
+      "bytes": 88379,
+      "sha256": "a594eb6106976c7b1b4de77fe722f0fb87ee149c6595f9438332200def17ba37",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -2995,6 +3203,15 @@
     },
     {
       "phase": "after",
+      "name": "command-palette-1280-dark",
+      "path": "after/command-palette-1280-dark.png",
+      "bytes": 201644,
+      "sha256": "d02f8296d61a86392b8c484a4238f9f0049d62ca74a0dc611e53e0333fe5d5b2",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
       "name": "conversation-approval-1280-dark",
       "path": "after/conversation-approval-1280-dark.png",
       "bytes": 237106,
@@ -3006,8 +3223,8 @@
       "phase": "after",
       "name": "model-picker-1280-dark",
       "path": "after/model-picker-1280-dark.png",
-      "bytes": 282924,
-      "sha256": "67f5981779078fbefd30fbcd1022f265b501a9bfebd8baa34f3135242c4fe114",
+      "bytes": 282935,
+      "sha256": "af1eb3e14f1bac353629f211d2fed7dbadfa87191d0bfce8198e8040e29ed897",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3015,8 +3232,8 @@
       "phase": "after",
       "name": "approval-answered-1280-dark",
       "path": "after/approval-answered-1280-dark.png",
-      "bytes": 225885,
-      "sha256": "139c904add318abd82d2774e1fb8b45e1d6b80b3c5732df9fdd73ec7d57ab386",
+      "bytes": 225891,
+      "sha256": "accfbf1e465e581522a58cfa2665b0207441482e80ffcc28369531da1eae2b69",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3058,6 +3275,15 @@
     },
     {
       "phase": "after",
+      "name": "command-palette-1280-light",
+      "path": "after/command-palette-1280-light.png",
+      "bytes": 195798,
+      "sha256": "a8d1e1be24a627c4a2d8790b6f59648af352ff6bd058b325d3829c24dd91b3b9",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
       "name": "conversation-approval-1280-light",
       "path": "after/conversation-approval-1280-light.png",
       "bytes": 235873,
@@ -3079,7 +3305,7 @@
       "name": "approval-answered-1280-light",
       "path": "after/approval-answered-1280-light.png",
       "bytes": 224823,
-      "sha256": "ef0dbfa9db12cbcf01c7dbc016c50a2bebc7e5a97e171d7f9c6587d55bc66069",
+      "sha256": "9678f6387e3d29a1e4a0a64021e8ce483da876b743843a4deff20e85e6aec594",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3139,6 +3365,15 @@
     },
     {
       "phase": "after",
+      "name": "command-palette-390-dark",
+      "path": "after/command-palette-390-dark.png",
+      "bytes": 66076,
+      "sha256": "a318b252c2e02877ce4cec9f681d14b7010cd4df84a6a1cfe276089f67a3f019",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
       "name": "conversation-approval-390-dark",
       "path": "after/conversation-approval-390-dark.png",
       "bytes": 82612,
@@ -3150,8 +3385,8 @@
       "phase": "after",
       "name": "model-picker-390-dark",
       "path": "after/model-picker-390-dark.png",
-      "bytes": 97037,
-      "sha256": "d8e67fabc8628b8f83fc476487299d0138a61327b72ea5572d17b0584b00011d",
+      "bytes": 93658,
+      "sha256": "26bd340dc6dc6a9dacaa7f35ea2d2d3ecde512cbb39a44b290d887953680ba39",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3186,8 +3421,8 @@
       "phase": "after",
       "name": "workspace-list-390-light",
       "path": "after/workspace-list-390-light.png",
-      "bytes": 92039,
-      "sha256": "e16818f14ab75ee6dc6ec1c23a0800a96d96a7d98089454b89697199244577e7",
+      "bytes": 88857,
+      "sha256": "2b166503409b44ad60531db8a1df6b17ea52919a84d0f29277b8917cddc1ad51",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3195,8 +3430,8 @@
       "phase": "after",
       "name": "workspace-bots-390-light",
       "path": "after/workspace-bots-390-light.png",
-      "bytes": 81833,
-      "sha256": "3ddb9405d3abc9e9c819ebb06c64fb81511147a1bd0e7a243f2a45e0e6e6035b",
+      "bytes": 81842,
+      "sha256": "8617034a7a64cf1da8b8acbde4a905a75ec3f3461069a44825a4f640334f1afe",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3206,6 +3441,15 @@
       "path": "after/workspace-welcome-390-light.png",
       "bytes": 61009,
       "sha256": "5523e7a344b5211a467f3f7c0a91bb4bd58def5726622f94029c04d1a9df860d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "command-palette-390-light",
+      "path": "after/command-palette-390-light.png",
+      "bytes": 63781,
+      "sha256": "987504670a0b401d11ed7e15890bb4fa27f73b6ed99fa47d4e0b7b427523027c",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3222,8 +3466,8 @@
       "phase": "after",
       "name": "model-picker-390-light",
       "path": "after/model-picker-390-light.png",
-      "bytes": 94662,
-      "sha256": "326dbb4df80e6df4eed4a21f5ed5b3ae545ee9d1594790a3465dba3e2bca1cd1",
+      "bytes": 91283,
+      "sha256": "14d877b10f248b292504c5b24501b67b55c5b7da9eecd7cdc3427b226db6a96f",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3348,8 +3592,8 @@
       "phase": "after",
       "name": "state-success-390-dark",
       "path": "after/state-success-390-dark.png",
-      "bytes": 88821,
-      "sha256": "72eea4d5692c071d1fc843b13479451776b7c02f66ad54240a130fbbe3fd9cab",
+      "bytes": 88843,
+      "sha256": "835d0f33f474514849833d2049180a1d715d1c526a5181c342a5efa889e30446",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3511,7 +3755,7 @@
       "name": "zh-conversation-tools-1280-dark",
       "path": "after/zh-conversation-tools-1280-dark.png",
       "bytes": 220145,
-      "sha256": "996d04ff61747d7a27d41cf9274b76c94c00568d3d17cedf2d57746a5adc971b",
+      "sha256": "3779be67c55ad49b0043c170e5bdec70947d438bfdbe2a6a5764258574a224e3",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     }
@@ -3535,34 +3779,6 @@
         "after/zh-conversation-1280-dark.png"
       ],
       "note": "Header back/share/right-pane labels and link/delete copy follow the interface language; the welcome column keeps its single identity."
-    },
-    {
-      "file": "web/kit/kit-manifest.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
-    },
-    {
-      "file": "web/kit/kit-registry.generated.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
-    },
-    {
-      "file": "web/kit/preview/preview-manifest.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
-    },
-    {
-      "file": "web/kit/preview/shadcn-nsh-coverage.md",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
     },
     {
       "file": "web/locales/en.json",
@@ -3642,10 +3858,16 @@
     },
     {
       "file": "web/src/screens/books/shell.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
+      "kind": "visual",
+      "before": [
+        "before/workspace-list-390-dark.png",
+        "before/workspace-welcome-390-dark.png"
+      ],
+      "after": [
+        "after/workspace-list-390-dark.png",
+        "after/workspace-welcome-390-dark.png"
+      ],
+      "note": "The phone tab bar's More trigger rests on muted ink like every unselected chapter while its sheet is closed (#458); selected chapters keep the brand ink."
     },
     {
       "file": "web/src/screens/command-invocation.tsx",
@@ -3660,10 +3882,16 @@
     },
     {
       "file": "web/src/screens/command-palette.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
+      "kind": "visual",
+      "before": [
+        "before/command-palette-1280-dark.png",
+        "before/command-palette-390-light.png"
+      ],
+      "after": [
+        "after/command-palette-1280-dark.png",
+        "after/command-palette-390-light.png"
+      ],
+      "note": "Palette groups, rows, search placeholder, loading and empty copy follow the interface language; the English capture has no hard-coded Chinese row labels."
     },
     {
       "file": "web/src/screens/composer.tsx",
@@ -3773,48 +4001,6 @@
       "note": "Surface labels/facts and cross-surface switch reasons follow the interface language while the stable Chinese descriptor table stays for existing tests."
     },
     {
-      "file": "web/src/ui/kit/components/harness-p1-batch3-boundary.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
-    },
-    {
-      "file": "web/src/ui/kit/components/harness-p1-batch3-dynamic.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
-    },
-    {
-      "file": "web/src/ui/kit/components/harness-p1-batch3-nav.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
-    },
-    {
-      "file": "web/src/ui/kit/components/harness-p1-batch3.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
-    },
-    {
-      "file": "web/src/ui/kit/components/index.ts",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
-    },
-    {
-      "file": "web/src/ui/kit/components/listbox.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [],
-      "note": "No audit mapping"
-    },
-    {
       "file": "web/src/ui/kit/layout/composer-dock.tsx",
       "kind": "visual",
       "before": [
@@ -3871,49 +4057,35 @@
     "web/src/screens/tool-families.test.ts",
     "web/src/screens/work-navigation.test.tsx",
     "web/src/surfaces/registry.test.ts",
-    "web/src/ui/kit/components/p1-batch3.test.tsx",
     "web/src/ui/locale.test.ts",
     "web/src/ui/turn-error.test.ts"
   ],
   "testScope": "changedTestFiles lists only test files changed by this PR (locale pins + new regression assertions); full TUI shard files and CI run results are recorded in the PR body and tasks.md.",
-  "uncovered": [
-    "web/kit/kit-manifest.tsx",
-    "web/kit/kit-registry.generated.tsx",
-    "web/kit/preview/preview-manifest.tsx",
-    "web/kit/preview/shadcn-nsh-coverage.md",
-    "web/src/screens/books/shell.tsx",
-    "web/src/screens/command-palette.tsx",
-    "web/src/ui/kit/components/harness-p1-batch3-boundary.tsx",
-    "web/src/ui/kit/components/harness-p1-batch3-dynamic.tsx",
-    "web/src/ui/kit/components/harness-p1-batch3-nav.tsx",
-    "web/src/ui/kit/components/harness-p1-batch3.tsx",
-    "web/src/ui/kit/components/index.ts",
-    "web/src/ui/kit/components/listbox.tsx"
-  ],
+  "uncovered": [],
   "packages": {
     "before": {
       "path": "/tmp/keel-slice2/before/Keel",
-      "sha256": "8664c2612432b99af018da3a317924bb1fbd37782a5a6e7197f6122294548a99",
+      "sha256": "2a76b8804ad11713d1d1901ee8ae9ef537d8fa5c6d03e5fb3b578c175980933f",
       "files": 82
     },
     "after": {
       "path": "/tmp/keel-slice2/after/Keel",
-      "sha256": "96b537646c7d06723ed1fb87600381cc5a7e07e566b6617a55a4576b3ccc142e",
+      "sha256": "7f6e02954576248d1f58c8038fbc5f351e30dc5bc5b6a884e7e4828e828f0206",
       "files": 82
     }
   },
-  "baseRef": "origin/main",
+  "baseRef": "fbb9dc1a",
   "baseCommit": "fbb9dc1a84ae472292e3a35a72b024efe7dd0075",
-  "beforeBuildCommit": "d37550e5",
-  "codeCommit": "0699d966a3587454c21d21db41839ff120ebd3db",
-  "sourceDirtyAtCapture": true,
+  "beforeBuildCommit": "fbb9dc1a",
+  "codeCommit": "a66aed8b037bd36bb134515d494a2e05c5cc934c",
+  "sourceDirtyAtCapture": false,
   "before": {
     "dist": "/tmp/keel-slice2/before/Keel",
-    "sha256": "8664c2612432b99af018da3a317924bb1fbd37782a5a6e7197f6122294548a99"
+    "sha256": "2a76b8804ad11713d1d1901ee8ae9ef537d8fa5c6d03e5fb3b578c175980933f"
   },
   "after": {
     "dist": "/tmp/keel-slice2/after/Keel",
-    "sha256": "96b537646c7d06723ed1fb87600381cc5a7e07e566b6617a55a4576b3ccc142e"
+    "sha256": "7f6e02954576248d1f58c8038fbc5f351e30dc5bc5b6a884e7e4828e828f0206"
   },
-  "pass": false
+  "pass": true
 }

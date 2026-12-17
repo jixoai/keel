@@ -47,6 +47,6 @@
 
 - 代码：对话正文/工具活动脊/审批决策板五态/忙碌输入条/模型选择器/命令面板双语；#228 P2（英文单复数、503 去重、390 英文欢迎主句、欢迎 composer 底部 inset、行形加载骨架、证据 base/before 元数据）；#457 窄 composer 占位不再被 Queue/Guide 遮挡；#458 残余中文（http 4xx/wire formatTime/App 删除与 a11y/命令面板）已覆盖。
 - 测试（本地实跑）：`nsh check` 0；`web/kit nsh check` + 48/48；kit lints（ui-alignment/kit-size/kit-icon/kit-imports）clean；`conversation.tui` 18/18、`App.tui` 28/28、`conversation.web` 10/10、`conversation-i18n.tui` 5/5、`approval-batch.tui` 6/6、`approval-prompt.tui` 15/15、`message-markdown` 10/10、`approval-layout` 2/2、`approval-answered-layout` 2/2、`work-navigation` 12/12、`conversation-welcome.layout` 1/1、`command-palette.tui` 3/3、`settings-models` 29/29、tool-families/wire/commands/model-catalog/registry/turn-error/http/locale unit suites green。
-- 证据：`evidence/20261217-conversation-approval/`，**66/66 checks、117 shots、UNCOVERED=0、console 0/0、overflow 0**；1280/390 × dark/light，审批开放/已答、工具展开、失败横幅、模型选择器、命令面板、work 五态、zh/en。审批 loading/permission/timeout 由 `approval-batch` harness 三态用例覆盖（截图不易稳定注入，报告已注明）。
+- 证据：`evidence/20261217-conversation-approval/`，**66/66 checks、117 shots、UNCOVERED=0、console 0/0、overflow 0**（code `a66aed8b`，`sourceDirtyAtCapture=false`）；1280/390 × dark/light，审批开放/已答、工具展开、失败横幅、模型选择器、命令面板、work 五态、zh/en。审批 loading/permission/timeout 由 `approval-batch` harness 三态用例覆盖（截图不易稳定注入，报告已注明）。
 - 基线豁免：1280 无 `session.read` 时双 WorkNavigation 是 `fbb9dc1a` 既有问题，本 slice 不修、不作为通过证据；permission 证据统一先展开侧栏并记录 `sidebarExpanded`。
 - 未覆盖：真实后端/DB、原生窗口材质、真机触控；Board/Bots/Teams/Settings 内容页与 Projects 深层留待 Slice 3–5。

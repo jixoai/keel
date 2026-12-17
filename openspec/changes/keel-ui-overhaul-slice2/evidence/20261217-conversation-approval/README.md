@@ -1,10 +1,10 @@
 # Keel Studio · Slice 2 evidence (2026-12-17)
 
 - change: `keel-ui-overhaul-slice2` · issue #228 · Slice 2 · Conversation, approval board and busy composer
-- base: `origin/main` @ `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · before build: `d37550e5` · code: `0699d966a3587454c21d21db41839ff120ebd3db` · sourceDirtyAtCapture: `true`
-- before package: `8664c2612432b99af018da3a317924bb1fbd37782a5a6e7197f6122294548a99` (82 files)
-- after package: `96b537646c7d06723ed1fb87600381cc5a7e07e566b6617a55a4576b3ccc142e` (82 files)
-- checks: **58/58** · shots: **109** · UNCOVERED: **12** · console errors: before 0 / after 0 · overflow: 0
+- base: `fbb9dc1a` @ `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · before build: `fbb9dc1a` · code: `a66aed8b037bd36bb134515d494a2e05c5cc934c` · sourceDirtyAtCapture: `false`
+- before package: `2a76b8804ad11713d1d1901ee8ae9ef537d8fa5c6d03e5fb3b578c175980933f` (82 files)
+- after package: `7f6e02954576248d1f58c8038fbc5f351e30dc5bc5b6a884e7e4828e828f0206` (82 files)
+- checks: **66/66** · shots: **117** · UNCOVERED: **0** · console errors: before 0 / after 0 · overflow: 0
 - report: [report.html](./report.html) · machine JSON: [report.json](./report.json)
 
 ## Regenerate
