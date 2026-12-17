@@ -234,7 +234,7 @@ jobs:
           # the host toolchain/ld versions, not a second dependency). Raising
           # the increment to 8 MiB keeps 2280-4096 KiB of headroom per target
           # while staying a real gate: any other new parser or engine still
-          # lands here before it ships. The release.yml MAX_KEEL_MB=60 absolute
+          # lands here before it ships. The release.yml MAX_KEEL_MB=64 absolute
           # artifact ceiling remains the outer bound (the stripped linux/amd64
           # binary measured 46.5 MB here; the packaged archive is larger than
           # the binary, and release.yml is where that is checked). Do not

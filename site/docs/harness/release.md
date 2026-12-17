@@ -60,7 +60,7 @@ under `$KEEL_HOME/runtime/<version>/web`.
 
 The single binary is larger than the old thin artifact because it links SQLite;
 the retired `keel-lite` archive (51.4 MB on macOS arm64) is the closest
-historical reference. The release fails when a `keel-*` archive exceeds 60 MB
+historical reference. The release fails when a `keel-*` archive exceeds 64 MiB
 (`.github/workflows/release.yml`).
 
 **v0.9.2 and earlier are multi-variant releases.** Their `keel-full`,

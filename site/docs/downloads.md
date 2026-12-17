@@ -27,7 +27,7 @@ The current release is on [GitHub Releases](https://github.com/jixoai/keel/relea
 
 The build is tag-free: SQLite, the board SQLite adapter and the SQLite
 kernel/placement graph are compiled into every binary. The release workflow
-enforces a 60 MB ceiling on the
+enforces a 64 MiB ceiling on the
 `keel-*` archives. The single archive is larger than the old thin asset because
 it links SQLite; the retired `keel-lite` archive (51.4 MB on macOS arm64) is the
 closest historical reference.

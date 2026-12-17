@@ -697,11 +697,13 @@ jobs:
 
       - name: size report and guardrails
         env:
-          # One product archive per platform. The previous thin archive measured
-          # 49.4 MB and the SQLite lite archive 51.4 MB on macOS arm64; the
-          # single keel binary combines them, so 60 MB keeps the old ceiling with
-          # room for the SQLite engine. The web-only zip is smaller.
-          MAX_KEEL_MB: "60"
+          # One product archive per platform. The 60 MiB ceiling (since v0.11.0)
+          # predates NSH 0.10: the Windows native client now bundles
+          # dxcompiler.dll (client zip 23.0 MB -> 35.8 MB), so the v0.23.0
+          # Windows archive measured 63,142,287 B. 64 MiB keeps a real
+          # regression guard with ~3.8 MiB headroom; Linux/macOS and the web zip
+          # stay far below.
+          MAX_KEEL_MB: "64"
         run: |
           set -euo pipefail
           cd dist
