@@ -1,0 +1,5151 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-17T06:30:28.106Z",
+  "issue": "jixoai/keel#446 (split from #438; Refs #446, Refs #433)",
+  "baselineCommit": "f72f4caa0a3be4aa26ffbbd394b5a1461aa92303",
+  "evidenceHeadCommit": "60222a0cb34a40c601de312501a9d4f62319263f",
+  "evidenceHeadDirty": false,
+  "note": "The report is generated from the code head before the evidence commit; the evidence commit is its branch child and changes no production code.",
+  "portals": {
+    "beforeSrc": "/tmp/keel-overlay-before-src",
+    "afterSrc": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-overlay-spacing",
+    "previewDist": {
+      "before": "/tmp/keel-overlay-before-dist",
+      "after": "/tmp/keel-overlay-after-dist"
+    },
+    "production": {
+      "before": "/tmp/keel-overlay-prod-before/Keel",
+      "after": "/tmp/keel-overlay-prod-after/Keel"
+    }
+  },
+  "viewports": [
+    {
+      "name": "1280",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "390",
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "components": [
+    "Dialog",
+    "Popover",
+    "ContextMenu",
+    "DropdownMenu",
+    "Tooltip"
+  ],
+  "captureScript": {
+    "path": "openspec/changes/feat-overlay-spacing-open-evidence/evidence/capture.mjs",
+    "sha256": "f696e557003bb6683aa9d4790605b2a6d1f66c2e642749c5400cd7a8ecced125"
+  },
+  "files": [
+    "web/src/ui/kit/components/dialog.tsx",
+    "web/src/ui/kit/components/popover.tsx",
+    "web/src/ui/kit/components/context-menu.tsx",
+    "web/src/ui/kit/components/dropdown-menu.tsx",
+    "web/src/ui/kit/components/tooltip.tsx"
+  ],
+  "sourceHashes": {
+    "before": {
+      "web/src/ui/kit/components/dialog.tsx": "2699ce44fff6e7b2f3a8526080c7818ae5e571215de309623dbdc4dc0f98c673",
+      "web/src/ui/kit/components/popover.tsx": "6254db866cce7c76e5a197ad1658fe15e98f7cecd9eee6f83d16b5bf51ce3c2b",
+      "web/src/ui/kit/components/context-menu.tsx": "500e9dc15e31baa65cd42409265f62844f266be63cf88d44941b3e01133dedb1",
+      "web/src/ui/kit/components/dropdown-menu.tsx": "64d1ecf73a5da873fa77b700fd086326851de28dcc8c6f8891e87baafe7e5f7d",
+      "web/src/ui/kit/components/tooltip.tsx": "bd337c8cd568ee0292fc1cc7e35491382ccdd23873f40c8f88a3b51e0b849f2b"
+    },
+    "after": {
+      "web/src/ui/kit/components/dialog.tsx": "4e7173da8d35d97b10d22bd5923690d2139d86049ad92223b704af6a9152af23",
+      "web/src/ui/kit/components/popover.tsx": "f31e34140e5e6607fb6c031931a123ab06bb22910c3348ee11a80fde4e30fde7",
+      "web/src/ui/kit/components/context-menu.tsx": "1ffe58ef535007d44ac2f4af2848cd20f11b2ad37a24167afedc93358e4fe035",
+      "web/src/ui/kit/components/dropdown-menu.tsx": "84263b7be721ab63d42820505b274cffa8ba2ba37696f44776f5b91e96ba4933",
+      "web/src/ui/kit/components/tooltip.tsx": "d136096d76849d79f42b9297faeadcd7205043688075e8c58963324adb32881e"
+    }
+  },
+  "packages": {
+    "before": {
+      "preview": {
+        "path": "/tmp/keel-overlay-before-dist",
+        "hash": "ae24c5535db997239c82010879b27a9c9de0394646ba3ee80de4930ca454688f",
+        "fileCount": 576,
+        "indexSha256": "e4bc86130c00612f7ed9ad4f70ea9e0b8b8bc1e6af59bd9964204555d69f0fbd"
+      },
+      "production": {
+        "path": "/tmp/keel-overlay-prod-before/Keel",
+        "hash": "babca18e5c88be6c3e02cd16b128b3c10d2536d282841f0ff20a017b28bd2a0d",
+        "fileCount": 199,
+        "indexSha256": "68ba64e8c407d4a5257df21ddd522059b9db2d9ab8899b12ba1084262d349f72"
+      },
+      "popoverGapHarness": {
+        "path": "/tmp/keel-overlay-gap-before-77193/KitGallery",
+        "indexSha256": "f9798156a418ccc2ba31925440466c25778c1ce2d36826e2871575db3bc13c7e"
+      }
+    },
+    "after": {
+      "preview": {
+        "path": "/tmp/keel-overlay-after-dist",
+        "hash": "f7b5fa019c6a19435d09f004b8b806424cd03fc460d79b6a4f3ccc1045c8ac04",
+        "fileCount": 576,
+        "indexSha256": "e4bc86130c00612f7ed9ad4f70ea9e0b8b8bc1e6af59bd9964204555d69f0fbd"
+      },
+      "production": {
+        "path": "/tmp/keel-overlay-prod-after/Keel",
+        "hash": "e029c34ffc9f182d5a12c7b040c032f4177aa05d9c09af4c71d45eea022f5d7d",
+        "fileCount": 199,
+        "indexSha256": "fcf68b99ad46bced8eb1521aaf3ea95e8809033bc8f3151a7ef440caefd48c54"
+      },
+      "popoverGapHarness": {
+        "path": "/tmp/keel-overlay-gap-after-77193/KitGallery",
+        "indexSha256": "e949d1eb986eb6bcea9c992b125ca7836afd768c9bfb13ddbcb3116bcc447c15"
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before: Popover inner gap harness renders two 20px children",
+      "pass": true,
+      "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
+    },
+    {
+      "name": "before: Popover inner content gap == 8",
+      "pass": true,
+      "detail": "{\"gap\":8}"
+    },
+    {
+      "name": "before 1280-dark Dialog: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-dark Popover: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-dark Tooltip: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-light Dialog: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-light Popover: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-light DropdownMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-light Tooltip: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-dark Dialog: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-dark Popover: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-dark Tooltip: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-light Dialog: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-light Popover: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-light DropdownMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-light Tooltip: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-dark ContextMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-dark ContextMenu: real session-row menu opens with items",
+      "pass": true,
+      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+    },
+    {
+      "name": "before 1280-light ContextMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 1280-light ContextMenu: real session-row menu opens with items",
+      "pass": true,
+      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+    },
+    {
+      "name": "before 390-dark ContextMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-dark ContextMenu: real session-row menu opens with items",
+      "pass": true,
+      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+    },
+    {
+      "name": "before 390-light ContextMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "before 390-light ContextMenu: real session-row menu opens with items",
+      "pass": true,
+      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+    },
+    {
+      "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after: Popover inner gap harness renders two 20px children",
+      "pass": true,
+      "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
+    },
+    {
+      "name": "after: Popover inner content gap == 12",
+      "pass": true,
+      "detail": "{\"gap\":12}"
+    },
+    {
+      "name": "after 1280-dark Dialog: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-dark Popover: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-dark Tooltip: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-light Dialog: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-light Popover: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-light DropdownMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-light Tooltip: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-dark Dialog: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-dark Popover: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-dark Tooltip: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-light Dialog: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-light Popover: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-light DropdownMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-light Tooltip: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-dark ContextMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-dark ContextMenu: real session-row menu opens with items",
+      "pass": true,
+      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+    },
+    {
+      "name": "after 1280-light ContextMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 1280-light ContextMenu: real session-row menu opens with items",
+      "pass": true,
+      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+    },
+    {
+      "name": "after 390-dark ContextMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-dark ContextMenu: real session-row menu opens with items",
+      "pass": true,
+      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+    },
+    {
+      "name": "after 390-light ContextMenu: open-state flow has 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after 390-light ContextMenu: real session-row menu opens with items",
+      "pass": true,
+      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+    },
+    {
+      "name": "before 1280-dark Dialog: section gap == 16px",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 1280-dark Dialog: card padding stays 16px + 1px glass border",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 1280-dark Dialog: header title/description stack stays 4px",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 1280-dark Popover: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 1280-dark Popover: outer padding == 12px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 1280-dark DropdownMenu: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger",
+      "pass": true,
+      "detail": "{\"offset\":6,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 1280-dark Tooltip: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 1280-dark Tooltip: inline padding == 8px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 1280-dark Tooltip: block padding stays 4px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 1280-dark ContextMenu: pointer offset == 6px",
+      "pass": true,
+      "detail": "{\"offsetY\":6,\"marginRight\":605,\"marginBottom\":283}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "before 1280-light Dialog: section gap == 16px",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 1280-light Dialog: card padding stays 16px + 1px glass border",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 1280-light Dialog: header title/description stack stays 4px",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 1280-light Popover: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 1280-light Popover: outer padding == 12px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 1280-light DropdownMenu: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 1280-light DropdownMenu: start-aligned popup keeps x at the trigger",
+      "pass": true,
+      "detail": "{\"offset\":6,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 1280-light Tooltip: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 1280-light Tooltip: inline padding == 8px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 1280-light Tooltip: block padding stays 4px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 1280-light ContextMenu: pointer offset == 6px",
+      "pass": true,
+      "detail": "{\"offsetY\":6,\"marginRight\":605,\"marginBottom\":283}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "before 390-dark Dialog: section gap == 16px",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 390-dark Dialog: card padding stays 16px + 1px glass border",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 390-dark Dialog: header title/description stack stays 4px",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 390-dark Popover: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 390-dark Popover: outer padding == 12px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 390-dark Popover: safe-area margin == 8px",
+      "pass": true,
+      "detail": "{\"marginRight\":8,\"offsetRight\":-157}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 390-dark DropdownMenu: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 390-dark DropdownMenu: start-aligned popup keeps x at the trigger",
+      "pass": true,
+      "detail": "{\"offset\":6,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 390-dark DropdownMenu: safe-area margin == 8px",
+      "pass": true,
+      "detail": "{\"marginRight\":8,\"offsetRight\":-104}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 390-dark Tooltip: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 390-dark Tooltip: inline padding == 8px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 390-dark Tooltip: block padding stays 4px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 390-dark ContextMenu: pointer offset == 6px",
+      "pass": true,
+      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "before 390-dark ContextMenu: safe-area margin == 8px",
+      "pass": true,
+      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "before 390-light Dialog: section gap == 16px",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 390-light Dialog: card padding stays 16px + 1px glass border",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 390-light Dialog: header title/description stack stays 4px",
+      "pass": true,
+      "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "before 390-light Popover: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 390-light Popover: outer padding == 12px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 390-light Popover: safe-area margin == 8px",
+      "pass": true,
+      "detail": "{\"marginRight\":8,\"offsetRight\":-157}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "before 390-light DropdownMenu: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 390-light DropdownMenu: start-aligned popup keeps x at the trigger",
+      "pass": true,
+      "detail": "{\"offset\":6,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 390-light DropdownMenu: safe-area margin == 8px",
+      "pass": true,
+      "detail": "{\"marginRight\":8,\"offsetRight\":-104}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "before 390-light Tooltip: anchor offset == 6px",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 390-light Tooltip: inline padding == 8px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 390-light Tooltip: block padding stays 4px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "before 390-light ContextMenu: pointer offset == 6px",
+      "pass": true,
+      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "before 390-light ContextMenu: safe-area margin == 8px",
+      "pass": true,
+      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "after 1280-dark Dialog: section gap == 12px",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 1280-dark Dialog: card padding stays 16px + 1px glass border",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 1280-dark Dialog: header title/description stack stays 4px",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 1280-dark Popover: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 1280-dark Popover: outer padding == 16px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 1280-dark DropdownMenu: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger",
+      "pass": true,
+      "detail": "{\"offset\":4,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 1280-dark Tooltip: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 1280-dark Tooltip: inline padding == 12px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 1280-dark Tooltip: block padding stays 4px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 1280-dark ContextMenu: pointer offset == 4px",
+      "pass": true,
+      "detail": "{\"offsetY\":4,\"marginRight\":605,\"marginBottom\":285}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "after 1280-light Dialog: section gap == 12px",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 1280-light Dialog: card padding stays 16px + 1px glass border",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 1280-light Dialog: header title/description stack stays 4px",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 1280-light Popover: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 1280-light Popover: outer padding == 16px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 1280-light DropdownMenu: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 1280-light DropdownMenu: start-aligned popup keeps x at the trigger",
+      "pass": true,
+      "detail": "{\"offset\":4,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 1280-light Tooltip: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 1280-light Tooltip: inline padding == 12px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 1280-light Tooltip: block padding stays 4px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 1280-light ContextMenu: pointer offset == 4px",
+      "pass": true,
+      "detail": "{\"offsetY\":4,\"marginRight\":605,\"marginBottom\":285}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "after 390-dark Dialog: section gap == 12px",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 390-dark Dialog: card padding stays 16px + 1px glass border",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 390-dark Dialog: header title/description stack stays 4px",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 390-dark Popover: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 390-dark Popover: outer padding == 16px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 390-dark Popover: safe-area margin == 4px",
+      "pass": true,
+      "detail": "{\"marginRight\":4,\"offsetRight\":-153}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 390-dark DropdownMenu: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 390-dark DropdownMenu: start-aligned popup keeps x at the trigger",
+      "pass": true,
+      "detail": "{\"offset\":4,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 390-dark DropdownMenu: safe-area margin == 4px",
+      "pass": true,
+      "detail": "{\"marginRight\":4,\"offsetRight\":-100}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 390-dark Tooltip: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 390-dark Tooltip: inline padding == 12px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 390-dark Tooltip: block padding stays 4px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 390-dark ContextMenu: pointer offset == 4px",
+      "pass": true,
+      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "after 390-dark ContextMenu: safe-area margin == 4px",
+      "pass": true,
+      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "after 390-light Dialog: section gap == 12px",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 390-light Dialog: card padding stays 16px + 1px glass border",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 390-light Dialog: header title/description stack stays 4px",
+      "pass": true,
+      "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+      "file": "web/src/ui/kit/components/dialog.tsx"
+    },
+    {
+      "name": "after 390-light Popover: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 390-light Popover: outer padding == 16px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 390-light Popover: safe-area margin == 4px",
+      "pass": true,
+      "detail": "{\"marginRight\":4,\"offsetRight\":-153}",
+      "file": "web/src/ui/kit/components/popover.tsx"
+    },
+    {
+      "name": "after 390-light DropdownMenu: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 390-light DropdownMenu: start-aligned popup keeps x at the trigger",
+      "pass": true,
+      "detail": "{\"offset\":4,\"alignX\":0}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 390-light DropdownMenu: safe-area margin == 4px",
+      "pass": true,
+      "detail": "{\"marginRight\":4,\"offsetRight\":-100}",
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+    },
+    {
+      "name": "after 390-light Tooltip: anchor offset == 4px",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 390-light Tooltip: inline padding == 12px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 390-light Tooltip: block padding stays 4px token (+1px border)",
+      "pass": true,
+      "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+      "file": "web/src/ui/kit/components/tooltip.tsx"
+    },
+    {
+      "name": "after 390-light ContextMenu: pointer offset == 4px",
+      "pass": true,
+      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "after 390-light ContextMenu: safe-area margin == 4px",
+      "pass": true,
+      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+      "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "production kit-fixture-1280-dark: route marker is true in before and after",
+      "pass": true,
+      "detail": "{\"before\":{\"kitFixture\":true,\"kitProdFallback\":false,\"loginGate\":false},\"after\":{\"kitFixture\":true,\"kitProdFallback\":false,\"loginGate\":false}}"
+    },
+    {
+      "name": "production kit-fixture-1280-dark: 0 console/page/HTTP errors after",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "production kit-fixture-1280-dark: no horizontal overflow after",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false}"
+    },
+    {
+      "name": "production kit-fixture-1280-dark: no horizontal-overflow regression",
+      "pass": true,
+      "detail": "{\"before\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false},\"after\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false}}"
+    },
+    {
+      "name": "production kit-fixture-1280-dark: storage key set unchanged before/after",
+      "pass": true,
+      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+    },
+    {
+      "name": "production kit-prod-1280-dark: route marker is true in before and after",
+      "pass": true,
+      "detail": "{\"before\":{\"kitFixture\":false,\"kitProdFallback\":true,\"loginGate\":true},\"after\":{\"kitFixture\":false,\"kitProdFallback\":true,\"loginGate\":true}}"
+    },
+    {
+      "name": "production kit-prod-1280-dark: 0 console/page/HTTP errors after",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "production kit-prod-1280-dark: no horizontal overflow after",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false}"
+    },
+    {
+      "name": "production kit-prod-1280-dark: no horizontal-overflow regression",
+      "pass": true,
+      "detail": "{\"before\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false},\"after\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false}}"
+    },
+    {
+      "name": "production kit-prod-1280-dark: storage key set unchanged before/after",
+      "pass": true,
+      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+    },
+    {
+      "name": "production kit-prod-1280-dark: /kit without fixture still resolves away from KitGallery",
+      "pass": true,
+      "detail": "{\"before\":\"KEEL\\nWork\\n登录 Keel\\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\\n无法连接 Keel 服务\\n无法连接 Keel 服务：\",\"after\":\"KEEL\\nWork\\n登录 Keel\\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\\n无法连接 Keel 服务\\n无法连接 Keel 服务：\"}"
+    },
+    {
+      "name": "production kit-fixture-1280-light: route marker is true in before and after",
+      "pass": true,
+      "detail": "{\"before\":{\"kitFixture\":true,\"kitProdFallback\":false,\"loginGate\":false},\"after\":{\"kitFixture\":true,\"kitProdFallback\":false,\"loginGate\":false}}"
+    },
+    {
+      "name": "production kit-fixture-1280-light: 0 console/page/HTTP errors after",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "production kit-fixture-1280-light: no horizontal overflow after",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false}"
+    },
+    {
+      "name": "production kit-fixture-1280-light: no horizontal-overflow regression",
+      "pass": true,
+      "detail": "{\"before\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false},\"after\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false}}"
+    },
+    {
+      "name": "production kit-fixture-1280-light: storage key set unchanged before/after",
+      "pass": true,
+      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+    },
+    {
+      "name": "production kit-prod-1280-light: route marker is true in before and after",
+      "pass": true,
+      "detail": "{\"before\":{\"kitFixture\":false,\"kitProdFallback\":true,\"loginGate\":true},\"after\":{\"kitFixture\":false,\"kitProdFallback\":true,\"loginGate\":true}}"
+    },
+    {
+      "name": "production kit-prod-1280-light: 0 console/page/HTTP errors after",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "production kit-prod-1280-light: no horizontal overflow after",
+      "pass": true,
+      "detail": "{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false}"
+    },
+    {
+      "name": "production kit-prod-1280-light: no horizontal-overflow regression",
+      "pass": true,
+      "detail": "{\"before\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false},\"after\":{\"scrollWidth\":1280,\"scrollHeight\":800,\"innerWidth\":1280,\"innerHeight\":800,\"overflowX\":false}}"
+    },
+    {
+      "name": "production kit-prod-1280-light: storage key set unchanged before/after",
+      "pass": true,
+      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+    },
+    {
+      "name": "production kit-prod-1280-light: /kit without fixture still resolves away from KitGallery",
+      "pass": true,
+      "detail": "{\"before\":\"KEEL\\nWork\\n登录 Keel\\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\\n无法连接 Keel 服务\\n无法连接 Keel 服务：\",\"after\":\"KEEL\\nWork\\n登录 Keel\\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\\n无法连接 Keel 服务\\n无法连接 Keel 服务：\"}"
+    },
+    {
+      "name": "production kit-fixture-390-dark: route marker is true in before and after",
+      "pass": true,
+      "detail": "{\"before\":{\"kitFixture\":true,\"kitProdFallback\":false,\"loginGate\":false},\"after\":{\"kitFixture\":true,\"kitProdFallback\":false,\"loginGate\":false}}"
+    },
+    {
+      "name": "production kit-fixture-390-dark: 0 console/page/HTTP errors after",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "production kit-fixture-390-dark: no horizontal overflow after",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false}"
+    },
+    {
+      "name": "production kit-fixture-390-dark: no horizontal-overflow regression",
+      "pass": true,
+      "detail": "{\"before\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false},\"after\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false}}"
+    },
+    {
+      "name": "production kit-fixture-390-dark: storage key set unchanged before/after",
+      "pass": true,
+      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+    },
+    {
+      "name": "production kit-prod-390-dark: route marker is true in before and after",
+      "pass": true,
+      "detail": "{\"before\":{\"kitFixture\":false,\"kitProdFallback\":true,\"loginGate\":true},\"after\":{\"kitFixture\":false,\"kitProdFallback\":true,\"loginGate\":true}}"
+    },
+    {
+      "name": "production kit-prod-390-dark: 0 console/page/HTTP errors after",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "production kit-prod-390-dark: no horizontal overflow after",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false}"
+    },
+    {
+      "name": "production kit-prod-390-dark: no horizontal-overflow regression",
+      "pass": true,
+      "detail": "{\"before\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false},\"after\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false}}"
+    },
+    {
+      "name": "production kit-prod-390-dark: storage key set unchanged before/after",
+      "pass": true,
+      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+    },
+    {
+      "name": "production kit-prod-390-dark: /kit without fixture still resolves away from KitGallery",
+      "pass": true,
+      "detail": "{\"before\":\"Work\\n登录 Keel\\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\\n登录。\\n无法连接 Keel 服务\\n无法连接 Keel 服务：Unex\",\"after\":\"Work\\n登录 Keel\\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\\n登录。\\n无法连接 Keel 服务\\n无法连接 Keel 服务：Unex\"}"
+    },
+    {
+      "name": "production kit-fixture-390-light: route marker is true in before and after",
+      "pass": true,
+      "detail": "{\"before\":{\"kitFixture\":true,\"kitProdFallback\":false,\"loginGate\":false},\"after\":{\"kitFixture\":true,\"kitProdFallback\":false,\"loginGate\":false}}"
+    },
+    {
+      "name": "production kit-fixture-390-light: 0 console/page/HTTP errors after",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "production kit-fixture-390-light: no horizontal overflow after",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false}"
+    },
+    {
+      "name": "production kit-fixture-390-light: no horizontal-overflow regression",
+      "pass": true,
+      "detail": "{\"before\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false},\"after\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false}}"
+    },
+    {
+      "name": "production kit-fixture-390-light: storage key set unchanged before/after",
+      "pass": true,
+      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+    },
+    {
+      "name": "production kit-prod-390-light: route marker is true in before and after",
+      "pass": true,
+      "detail": "{\"before\":{\"kitFixture\":false,\"kitProdFallback\":true,\"loginGate\":true},\"after\":{\"kitFixture\":false,\"kitProdFallback\":true,\"loginGate\":true}}"
+    },
+    {
+      "name": "production kit-prod-390-light: 0 console/page/HTTP errors after",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "production kit-prod-390-light: no horizontal overflow after",
+      "pass": true,
+      "detail": "{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false}"
+    },
+    {
+      "name": "production kit-prod-390-light: no horizontal-overflow regression",
+      "pass": true,
+      "detail": "{\"before\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false},\"after\":{\"scrollWidth\":390,\"scrollHeight\":844,\"innerWidth\":390,\"innerHeight\":844,\"overflowX\":false}}"
+    },
+    {
+      "name": "production kit-prod-390-light: storage key set unchanged before/after",
+      "pass": true,
+      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+    },
+    {
+      "name": "production kit-prod-390-light: /kit without fixture still resolves away from KitGallery",
+      "pass": true,
+      "detail": "{\"before\":\"Work\\n登录 Keel\\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\\n登录。\\n无法连接 Keel 服务\\n无法连接 Keel 服务：Unex\",\"after\":\"Work\\n登录 Keel\\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\\n登录。\\n无法连接 Keel 服务\\n无法连接 Keel 服务：Unex\"}"
+    }
+  ],
+  "shots": {
+    "before": [
+      {
+        "file": "screenshots/before/Dialog-1280-dark.png",
+        "phase": "before",
+        "component": "Dialog",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Popover-1280-dark.png",
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/DropdownMenu-1280-dark.png",
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Tooltip-1280-dark.png",
+        "phase": "before",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Dialog-1280-light.png",
+        "phase": "before",
+        "component": "Dialog",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Popover-1280-light.png",
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/DropdownMenu-1280-light.png",
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Tooltip-1280-light.png",
+        "phase": "before",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Dialog-390-dark.png",
+        "phase": "before",
+        "component": "Dialog",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Popover-390-dark.png",
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Popover-margin-390-dark.png",
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true
+      },
+      {
+        "file": "screenshots/before/DropdownMenu-390-dark.png",
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/DropdownMenu-margin-390-dark.png",
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true
+      },
+      {
+        "file": "screenshots/before/Tooltip-390-dark.png",
+        "phase": "before",
+        "component": "Tooltip",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Dialog-390-light.png",
+        "phase": "before",
+        "component": "Dialog",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Popover-390-light.png",
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/Popover-margin-390-light.png",
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true
+      },
+      {
+        "file": "screenshots/before/DropdownMenu-390-light.png",
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/DropdownMenu-margin-390-light.png",
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true
+      },
+      {
+        "file": "screenshots/before/Tooltip-390-light.png",
+        "phase": "before",
+        "component": "Tooltip",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/before/ContextMenu-1280-dark.png",
+        "phase": "before",
+        "component": "ContextMenu",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "production-workspace-contextmenu"
+      },
+      {
+        "file": "screenshots/before/ContextMenu-1280-light.png",
+        "phase": "before",
+        "component": "ContextMenu",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "production-workspace-contextmenu"
+      },
+      {
+        "file": "screenshots/before/ContextMenu-390-dark.png",
+        "phase": "before",
+        "component": "ContextMenu",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "production-workspace-contextmenu"
+      },
+      {
+        "file": "screenshots/before/ContextMenu-390-light.png",
+        "phase": "before",
+        "component": "ContextMenu",
+        "viewport": "390",
+        "theme": "light",
+        "source": "production-workspace-contextmenu"
+      }
+    ],
+    "after": [
+      {
+        "file": "screenshots/after/Dialog-1280-dark.png",
+        "phase": "after",
+        "component": "Dialog",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Popover-1280-dark.png",
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/DropdownMenu-1280-dark.png",
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Tooltip-1280-dark.png",
+        "phase": "after",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Dialog-1280-light.png",
+        "phase": "after",
+        "component": "Dialog",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Popover-1280-light.png",
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/DropdownMenu-1280-light.png",
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Tooltip-1280-light.png",
+        "phase": "after",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Dialog-390-dark.png",
+        "phase": "after",
+        "component": "Dialog",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Popover-390-dark.png",
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Popover-margin-390-dark.png",
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true
+      },
+      {
+        "file": "screenshots/after/DropdownMenu-390-dark.png",
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/DropdownMenu-margin-390-dark.png",
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true
+      },
+      {
+        "file": "screenshots/after/Tooltip-390-dark.png",
+        "phase": "after",
+        "component": "Tooltip",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Dialog-390-light.png",
+        "phase": "after",
+        "component": "Dialog",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Popover-390-light.png",
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/Popover-margin-390-light.png",
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true
+      },
+      {
+        "file": "screenshots/after/DropdownMenu-390-light.png",
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/DropdownMenu-margin-390-light.png",
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true
+      },
+      {
+        "file": "screenshots/after/Tooltip-390-light.png",
+        "phase": "after",
+        "component": "Tooltip",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas"
+      },
+      {
+        "file": "screenshots/after/ContextMenu-1280-dark.png",
+        "phase": "after",
+        "component": "ContextMenu",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "production-workspace-contextmenu"
+      },
+      {
+        "file": "screenshots/after/ContextMenu-1280-light.png",
+        "phase": "after",
+        "component": "ContextMenu",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "production-workspace-contextmenu"
+      },
+      {
+        "file": "screenshots/after/ContextMenu-390-dark.png",
+        "phase": "after",
+        "component": "ContextMenu",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "production-workspace-contextmenu"
+      },
+      {
+        "file": "screenshots/after/ContextMenu-390-light.png",
+        "phase": "after",
+        "component": "ContextMenu",
+        "viewport": "390",
+        "theme": "light",
+        "source": "production-workspace-contextmenu"
+      }
+    ]
+  },
+  "measurements": {
+    "before": {
+      "popoverInnerGap": {
+        "a": {
+          "x": 193,
+          "y": 76,
+          "w": 120,
+          "h": 20,
+          "bottom": 96
+        },
+        "b": {
+          "x": 193,
+          "y": 104,
+          "w": 120,
+          "h": 20,
+          "bottom": 124
+        },
+        "gap": 8,
+        "errors": []
+      },
+      "preview": {
+        "1280-dark": {
+          "Dialog": {
+            "errors": [],
+            "panel": {
+              "x": 460,
+              "y": 323,
+              "w": 360,
+              "h": 107,
+              "right": 820,
+              "bottom": 430
+            },
+            "title": {
+              "x": 477,
+              "y": 340,
+              "w": 54,
+              "h": 21,
+              "right": 531,
+              "bottom": 361
+            },
+            "desc": {
+              "x": 477,
+              "y": 365,
+              "w": 48,
+              "h": 15,
+              "right": 525,
+              "bottom": 380
+            },
+            "body": {
+              "x": 477,
+              "y": 396,
+              "w": 73.8,
+              "h": 17,
+              "right": 550.8,
+              "bottom": 413
+            },
+            "kids": [
+              {
+                "cls": "nsh-v",
+                "x": 477,
+                "y": 340,
+                "w": 326,
+                "h": 40,
+                "right": 803,
+                "bottom": 380
+              },
+              {
+                "cls": "nsh-v",
+                "x": 477,
+                "y": 396,
+                "w": 326,
+                "h": 17,
+                "right": 803,
+                "bottom": 413
+              }
+            ],
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "sectionGap": 16,
+              "paddingLeft": 17,
+              "headerGap": 4
+            }
+          },
+          "Popover": {
+            "errors": [],
+            "popup": {
+              "x": 500,
+              "y": 501,
+              "w": 280,
+              "h": 43,
+              "right": 780,
+              "bottom": 544
+            },
+            "leaf": {
+              "x": 513,
+              "y": 514,
+              "w": 59.8,
+              "h": 17,
+              "right": 572.8,
+              "bottom": 531
+            },
+            "trigger": {
+              "x": 585,
+              "y": 471,
+              "w": 110,
+              "h": 24,
+              "right": 695,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 6,
+              "paddingLeft": 13,
+              "paddingTop": 13
+            }
+          },
+          "DropdownMenu": {
+            "errors": [],
+            "popup": {
+              "x": 558,
+              "y": 501,
+              "w": 200,
+              "h": 90,
+              "right": 758,
+              "bottom": 591
+            },
+            "trigger": {
+              "x": 558,
+              "y": 471,
+              "w": 164,
+              "h": 24,
+              "right": 722,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 6,
+              "alignX": 0
+            }
+          },
+          "Tooltip": {
+            "errors": [],
+            "popup": {
+              "x": 602,
+              "y": 440,
+              "w": 78,
+              "h": 25,
+              "right": 680,
+              "bottom": 465
+            },
+            "leaf": {
+              "x": 611,
+              "y": 445,
+              "w": 60,
+              "h": 15,
+              "right": 671,
+              "bottom": 460
+            },
+            "trigger": {
+              "x": 564,
+              "y": 471,
+              "w": 153,
+              "h": 24,
+              "right": 717,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 6,
+              "paddingLeft": 9,
+              "paddingTop": 5
+            }
+          }
+        },
+        "1280-light": {
+          "Dialog": {
+            "errors": [],
+            "panel": {
+              "x": 460,
+              "y": 323,
+              "w": 360,
+              "h": 107,
+              "right": 820,
+              "bottom": 430
+            },
+            "title": {
+              "x": 477,
+              "y": 340,
+              "w": 54,
+              "h": 21,
+              "right": 531,
+              "bottom": 361
+            },
+            "desc": {
+              "x": 477,
+              "y": 365,
+              "w": 48,
+              "h": 15,
+              "right": 525,
+              "bottom": 380
+            },
+            "body": {
+              "x": 477,
+              "y": 396,
+              "w": 73.8,
+              "h": 17,
+              "right": 550.8,
+              "bottom": 413
+            },
+            "kids": [
+              {
+                "cls": "nsh-v",
+                "x": 477,
+                "y": 340,
+                "w": 326,
+                "h": 40,
+                "right": 803,
+                "bottom": 380
+              },
+              {
+                "cls": "nsh-v",
+                "x": 477,
+                "y": 396,
+                "w": 326,
+                "h": 17,
+                "right": 803,
+                "bottom": 413
+              }
+            ],
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "sectionGap": 16,
+              "paddingLeft": 17,
+              "headerGap": 4
+            }
+          },
+          "Popover": {
+            "errors": [],
+            "popup": {
+              "x": 500,
+              "y": 501,
+              "w": 280,
+              "h": 43,
+              "right": 780,
+              "bottom": 544
+            },
+            "leaf": {
+              "x": 513,
+              "y": 514,
+              "w": 59.8,
+              "h": 17,
+              "right": 572.8,
+              "bottom": 531
+            },
+            "trigger": {
+              "x": 585,
+              "y": 471,
+              "w": 110,
+              "h": 24,
+              "right": 695,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 6,
+              "paddingLeft": 13,
+              "paddingTop": 13
+            }
+          },
+          "DropdownMenu": {
+            "errors": [],
+            "popup": {
+              "x": 558,
+              "y": 501,
+              "w": 200,
+              "h": 90,
+              "right": 758,
+              "bottom": 591
+            },
+            "trigger": {
+              "x": 558,
+              "y": 471,
+              "w": 164,
+              "h": 24,
+              "right": 722,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 6,
+              "alignX": 0
+            }
+          },
+          "Tooltip": {
+            "errors": [],
+            "popup": {
+              "x": 602,
+              "y": 440,
+              "w": 78,
+              "h": 25,
+              "right": 680,
+              "bottom": 465
+            },
+            "leaf": {
+              "x": 611,
+              "y": 445,
+              "w": 60,
+              "h": 15,
+              "right": 671,
+              "bottom": 460
+            },
+            "trigger": {
+              "x": 564,
+              "y": 471,
+              "w": 153,
+              "h": 24,
+              "right": 717,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 6,
+              "paddingLeft": 9,
+              "paddingTop": 5
+            }
+          }
+        },
+        "390-dark": {
+          "Dialog": {
+            "errors": [],
+            "panel": {
+              "x": 15,
+              "y": 361,
+              "w": 360,
+              "h": 107,
+              "right": 375,
+              "bottom": 468
+            },
+            "title": {
+              "x": 32,
+              "y": 378,
+              "w": 54,
+              "h": 21,
+              "right": 86,
+              "bottom": 399
+            },
+            "desc": {
+              "x": 32,
+              "y": 403,
+              "w": 48,
+              "h": 15,
+              "right": 80,
+              "bottom": 418
+            },
+            "body": {
+              "x": 32,
+              "y": 434,
+              "w": 73.8,
+              "h": 17,
+              "right": 105.8,
+              "bottom": 451
+            },
+            "kids": [
+              {
+                "cls": "nsh-v",
+                "x": 32,
+                "y": 378,
+                "w": 326,
+                "h": 40,
+                "right": 358,
+                "bottom": 418
+              },
+              {
+                "cls": "nsh-v",
+                "x": 32,
+                "y": 434,
+                "w": 326,
+                "h": 17,
+                "right": 358,
+                "bottom": 451
+              }
+            ],
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "sectionGap": 16,
+              "paddingLeft": 17,
+              "headerGap": 4
+            }
+          },
+          "Popover": {
+            "errors": [],
+            "popup": {
+              "x": 55,
+              "y": 459,
+              "w": 280,
+              "h": 43,
+              "right": 335,
+              "bottom": 502
+            },
+            "leaf": {
+              "x": 68,
+              "y": 472,
+              "w": 59.8,
+              "h": 17,
+              "right": 127.8,
+              "bottom": 489
+            },
+            "trigger": {
+              "x": 140,
+              "y": 429,
+              "w": 110,
+              "h": 24,
+              "right": 250,
+              "bottom": 453
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 6,
+              "paddingLeft": 13,
+              "paddingTop": 13
+            },
+            "margin": {
+              "popup": {
+                "x": 93,
+                "y": 420,
+                "w": 280,
+                "h": 43,
+                "right": 373,
+                "bottom": 463
+              },
+              "trigger": {
+                "x": 140,
+                "y": 429,
+                "w": 110,
+                "h": 24,
+                "right": 250,
+                "bottom": 453
+              },
+              "root": {
+                "x": 9,
+                "y": 8,
+                "w": 372,
+                "h": 828,
+                "right": 381,
+                "bottom": 836
+              },
+              "derived": {
+                "marginRight": 8,
+                "offsetRight": -157
+              }
+            }
+          },
+          "DropdownMenu": {
+            "errors": [],
+            "popup": {
+              "x": 113,
+              "y": 478,
+              "w": 200,
+              "h": 90,
+              "right": 313,
+              "bottom": 568
+            },
+            "trigger": {
+              "x": 113,
+              "y": 448,
+              "w": 164,
+              "h": 24,
+              "right": 277,
+              "bottom": 472
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 6,
+              "alignX": 0
+            },
+            "margin": {
+              "popup": {
+                "x": 173,
+                "y": 448,
+                "w": 200,
+                "h": 90,
+                "right": 373,
+                "bottom": 538
+              },
+              "trigger": {
+                "x": 113,
+                "y": 448,
+                "w": 164,
+                "h": 24,
+                "right": 277,
+                "bottom": 472
+              },
+              "root": {
+                "x": 9,
+                "y": 8,
+                "w": 372,
+                "h": 828,
+                "right": 381,
+                "bottom": 836
+              },
+              "derived": {
+                "marginRight": 8,
+                "offsetRight": -104
+              }
+            }
+          },
+          "Tooltip": {
+            "errors": [],
+            "popup": {
+              "x": 157,
+              "y": 398,
+              "w": 78,
+              "h": 25,
+              "right": 235,
+              "bottom": 423
+            },
+            "leaf": {
+              "x": 166,
+              "y": 403,
+              "w": 60,
+              "h": 15,
+              "right": 226,
+              "bottom": 418
+            },
+            "trigger": {
+              "x": 119,
+              "y": 429,
+              "w": 153,
+              "h": 24,
+              "right": 272,
+              "bottom": 453
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 6,
+              "paddingLeft": 9,
+              "paddingTop": 5
+            }
+          }
+        },
+        "390-light": {
+          "Dialog": {
+            "errors": [],
+            "panel": {
+              "x": 15,
+              "y": 361,
+              "w": 360,
+              "h": 107,
+              "right": 375,
+              "bottom": 468
+            },
+            "title": {
+              "x": 32,
+              "y": 378,
+              "w": 54,
+              "h": 21,
+              "right": 86,
+              "bottom": 399
+            },
+            "desc": {
+              "x": 32,
+              "y": 403,
+              "w": 48,
+              "h": 15,
+              "right": 80,
+              "bottom": 418
+            },
+            "body": {
+              "x": 32,
+              "y": 434,
+              "w": 73.8,
+              "h": 17,
+              "right": 105.8,
+              "bottom": 451
+            },
+            "kids": [
+              {
+                "cls": "nsh-v",
+                "x": 32,
+                "y": 378,
+                "w": 326,
+                "h": 40,
+                "right": 358,
+                "bottom": 418
+              },
+              {
+                "cls": "nsh-v",
+                "x": 32,
+                "y": 434,
+                "w": 326,
+                "h": 17,
+                "right": 358,
+                "bottom": 451
+              }
+            ],
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "sectionGap": 16,
+              "paddingLeft": 17,
+              "headerGap": 4
+            }
+          },
+          "Popover": {
+            "errors": [],
+            "popup": {
+              "x": 55,
+              "y": 459,
+              "w": 280,
+              "h": 43,
+              "right": 335,
+              "bottom": 502
+            },
+            "leaf": {
+              "x": 68,
+              "y": 472,
+              "w": 59.8,
+              "h": 17,
+              "right": 127.8,
+              "bottom": 489
+            },
+            "trigger": {
+              "x": 140,
+              "y": 429,
+              "w": 110,
+              "h": 24,
+              "right": 250,
+              "bottom": 453
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 6,
+              "paddingLeft": 13,
+              "paddingTop": 13
+            },
+            "margin": {
+              "popup": {
+                "x": 93,
+                "y": 420,
+                "w": 280,
+                "h": 43,
+                "right": 373,
+                "bottom": 463
+              },
+              "trigger": {
+                "x": 140,
+                "y": 429,
+                "w": 110,
+                "h": 24,
+                "right": 250,
+                "bottom": 453
+              },
+              "root": {
+                "x": 9,
+                "y": 8,
+                "w": 372,
+                "h": 828,
+                "right": 381,
+                "bottom": 836
+              },
+              "derived": {
+                "marginRight": 8,
+                "offsetRight": -157
+              }
+            }
+          },
+          "DropdownMenu": {
+            "errors": [],
+            "popup": {
+              "x": 113,
+              "y": 478,
+              "w": 200,
+              "h": 90,
+              "right": 313,
+              "bottom": 568
+            },
+            "trigger": {
+              "x": 113,
+              "y": 448,
+              "w": 164,
+              "h": 24,
+              "right": 277,
+              "bottom": 472
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 6,
+              "alignX": 0
+            },
+            "margin": {
+              "popup": {
+                "x": 173,
+                "y": 448,
+                "w": 200,
+                "h": 90,
+                "right": 373,
+                "bottom": 538
+              },
+              "trigger": {
+                "x": 113,
+                "y": 448,
+                "w": 164,
+                "h": 24,
+                "right": 277,
+                "bottom": 472
+              },
+              "root": {
+                "x": 9,
+                "y": 8,
+                "w": 372,
+                "h": 828,
+                "right": 381,
+                "bottom": 836
+              },
+              "derived": {
+                "marginRight": 8,
+                "offsetRight": -104
+              }
+            }
+          },
+          "Tooltip": {
+            "errors": [],
+            "popup": {
+              "x": 157,
+              "y": 398,
+              "w": 78,
+              "h": 25,
+              "right": 235,
+              "bottom": 423
+            },
+            "leaf": {
+              "x": 166,
+              "y": 403,
+              "w": 60,
+              "h": 15,
+              "right": 226,
+              "bottom": 418
+            },
+            "trigger": {
+              "x": 119,
+              "y": 429,
+              "w": 153,
+              "h": 24,
+              "right": 272,
+              "bottom": 453
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 6,
+              "paddingLeft": 9,
+              "paddingTop": 5
+            }
+          }
+        }
+      },
+      "contextMenu": {
+        "1280-dark": {
+          "errors": [],
+          "menu": {
+            "x": 475,
+            "y": 339,
+            "w": 200,
+            "h": 178,
+            "right": 675,
+            "bottom": 517
+          },
+          "pointer": {
+            "x": 475,
+            "y": 333
+          },
+          "window": {
+            "width": 1280,
+            "height": 800
+          },
+          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "derived": {
+            "offsetY": 6,
+            "marginRight": 605,
+            "marginBottom": 283
+          }
+        },
+        "1280-light": {
+          "errors": [],
+          "menu": {
+            "x": 475,
+            "y": 339,
+            "w": 200,
+            "h": 178,
+            "right": 675,
+            "bottom": 517
+          },
+          "pointer": {
+            "x": 475,
+            "y": 333
+          },
+          "window": {
+            "width": 1280,
+            "height": 800
+          },
+          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "derived": {
+            "offsetY": 6,
+            "marginRight": 605,
+            "marginBottom": 283
+          }
+        },
+        "390-dark": {
+          "errors": [],
+          "menu": {
+            "x": 182,
+            "y": 366,
+            "w": 200,
+            "h": 178,
+            "right": 382,
+            "bottom": 544
+          },
+          "pointer": {
+            "x": 362,
+            "y": 360
+          },
+          "window": {
+            "width": 390,
+            "height": 844
+          },
+          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "derived": {
+            "offsetY": 6,
+            "marginRight": 8,
+            "marginBottom": 300
+          }
+        },
+        "390-light": {
+          "errors": [],
+          "menu": {
+            "x": 182,
+            "y": 366,
+            "w": 200,
+            "h": 178,
+            "right": 382,
+            "bottom": 544
+          },
+          "pointer": {
+            "x": 362,
+            "y": 360
+          },
+          "window": {
+            "width": 390,
+            "height": 844
+          },
+          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "derived": {
+            "offsetY": 6,
+            "marginRight": 8,
+            "marginBottom": 300
+          }
+        }
+      }
+    },
+    "after": {
+      "popoverInnerGap": {
+        "a": {
+          "x": 197,
+          "y": 78,
+          "w": 120,
+          "h": 20,
+          "bottom": 98
+        },
+        "b": {
+          "x": 197,
+          "y": 110,
+          "w": 120,
+          "h": 20,
+          "bottom": 130
+        },
+        "gap": 12,
+        "errors": []
+      },
+      "preview": {
+        "1280-dark": {
+          "Dialog": {
+            "errors": [],
+            "panel": {
+              "x": 460,
+              "y": 325,
+              "w": 360,
+              "h": 103,
+              "right": 820,
+              "bottom": 428
+            },
+            "title": {
+              "x": 477,
+              "y": 342,
+              "w": 54,
+              "h": 21,
+              "right": 531,
+              "bottom": 363
+            },
+            "desc": {
+              "x": 477,
+              "y": 367,
+              "w": 48,
+              "h": 15,
+              "right": 525,
+              "bottom": 382
+            },
+            "body": {
+              "x": 477,
+              "y": 394,
+              "w": 73.8,
+              "h": 17,
+              "right": 550.8,
+              "bottom": 411
+            },
+            "kids": [
+              {
+                "cls": "nsh-v",
+                "x": 477,
+                "y": 342,
+                "w": 326,
+                "h": 40,
+                "right": 803,
+                "bottom": 382
+              },
+              {
+                "cls": "nsh-v",
+                "x": 477,
+                "y": 394,
+                "w": 326,
+                "h": 17,
+                "right": 803,
+                "bottom": 411
+              }
+            ],
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "sectionGap": 12,
+              "paddingLeft": 17,
+              "headerGap": 4
+            }
+          },
+          "Popover": {
+            "errors": [],
+            "popup": {
+              "x": 500,
+              "y": 499,
+              "w": 280,
+              "h": 51,
+              "right": 780,
+              "bottom": 550
+            },
+            "leaf": {
+              "x": 517,
+              "y": 516,
+              "w": 59.8,
+              "h": 17,
+              "right": 576.8,
+              "bottom": 533
+            },
+            "trigger": {
+              "x": 585,
+              "y": 471,
+              "w": 110,
+              "h": 24,
+              "right": 695,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 4,
+              "paddingLeft": 17,
+              "paddingTop": 17
+            }
+          },
+          "DropdownMenu": {
+            "errors": [],
+            "popup": {
+              "x": 558,
+              "y": 499,
+              "w": 200,
+              "h": 90,
+              "right": 758,
+              "bottom": 589
+            },
+            "trigger": {
+              "x": 558,
+              "y": 471,
+              "w": 164,
+              "h": 24,
+              "right": 722,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 4,
+              "alignX": 0
+            }
+          },
+          "Tooltip": {
+            "errors": [],
+            "popup": {
+              "x": 598,
+              "y": 442,
+              "w": 86,
+              "h": 25,
+              "right": 684,
+              "bottom": 467
+            },
+            "leaf": {
+              "x": 611,
+              "y": 447,
+              "w": 60,
+              "h": 15,
+              "right": 671,
+              "bottom": 462
+            },
+            "trigger": {
+              "x": 564,
+              "y": 471,
+              "w": 153,
+              "h": 24,
+              "right": 717,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 4,
+              "paddingLeft": 13,
+              "paddingTop": 5
+            }
+          }
+        },
+        "1280-light": {
+          "Dialog": {
+            "errors": [],
+            "panel": {
+              "x": 460,
+              "y": 325,
+              "w": 360,
+              "h": 103,
+              "right": 820,
+              "bottom": 428
+            },
+            "title": {
+              "x": 477,
+              "y": 342,
+              "w": 54,
+              "h": 21,
+              "right": 531,
+              "bottom": 363
+            },
+            "desc": {
+              "x": 477,
+              "y": 367,
+              "w": 48,
+              "h": 15,
+              "right": 525,
+              "bottom": 382
+            },
+            "body": {
+              "x": 477,
+              "y": 394,
+              "w": 73.8,
+              "h": 17,
+              "right": 550.8,
+              "bottom": 411
+            },
+            "kids": [
+              {
+                "cls": "nsh-v",
+                "x": 477,
+                "y": 342,
+                "w": 326,
+                "h": 40,
+                "right": 803,
+                "bottom": 382
+              },
+              {
+                "cls": "nsh-v",
+                "x": 477,
+                "y": 394,
+                "w": 326,
+                "h": 17,
+                "right": 803,
+                "bottom": 411
+              }
+            ],
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "sectionGap": 12,
+              "paddingLeft": 17,
+              "headerGap": 4
+            }
+          },
+          "Popover": {
+            "errors": [],
+            "popup": {
+              "x": 500,
+              "y": 499,
+              "w": 280,
+              "h": 51,
+              "right": 780,
+              "bottom": 550
+            },
+            "leaf": {
+              "x": 517,
+              "y": 516,
+              "w": 59.8,
+              "h": 17,
+              "right": 576.8,
+              "bottom": 533
+            },
+            "trigger": {
+              "x": 585,
+              "y": 471,
+              "w": 110,
+              "h": 24,
+              "right": 695,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 4,
+              "paddingLeft": 17,
+              "paddingTop": 17
+            }
+          },
+          "DropdownMenu": {
+            "errors": [],
+            "popup": {
+              "x": 558,
+              "y": 499,
+              "w": 200,
+              "h": 90,
+              "right": 758,
+              "bottom": 589
+            },
+            "trigger": {
+              "x": 558,
+              "y": 471,
+              "w": 164,
+              "h": 24,
+              "right": 722,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 4,
+              "alignX": 0
+            }
+          },
+          "Tooltip": {
+            "errors": [],
+            "popup": {
+              "x": 598,
+              "y": 442,
+              "w": 86,
+              "h": 25,
+              "right": 684,
+              "bottom": 467
+            },
+            "leaf": {
+              "x": 611,
+              "y": 447,
+              "w": 60,
+              "h": 15,
+              "right": 671,
+              "bottom": 462
+            },
+            "trigger": {
+              "x": 564,
+              "y": 471,
+              "w": 153,
+              "h": 24,
+              "right": 717,
+              "bottom": 495
+            },
+            "root": {
+              "x": 40,
+              "y": 24,
+              "w": 1200,
+              "h": 752,
+              "right": 1240,
+              "bottom": 776
+            },
+            "derived": {
+              "offset": 4,
+              "paddingLeft": 13,
+              "paddingTop": 5
+            }
+          }
+        },
+        "390-dark": {
+          "Dialog": {
+            "errors": [],
+            "panel": {
+              "x": 15,
+              "y": 363,
+              "w": 360,
+              "h": 103,
+              "right": 375,
+              "bottom": 466
+            },
+            "title": {
+              "x": 32,
+              "y": 380,
+              "w": 54,
+              "h": 21,
+              "right": 86,
+              "bottom": 401
+            },
+            "desc": {
+              "x": 32,
+              "y": 405,
+              "w": 48,
+              "h": 15,
+              "right": 80,
+              "bottom": 420
+            },
+            "body": {
+              "x": 32,
+              "y": 432,
+              "w": 73.8,
+              "h": 17,
+              "right": 105.8,
+              "bottom": 449
+            },
+            "kids": [
+              {
+                "cls": "nsh-v",
+                "x": 32,
+                "y": 380,
+                "w": 326,
+                "h": 40,
+                "right": 358,
+                "bottom": 420
+              },
+              {
+                "cls": "nsh-v",
+                "x": 32,
+                "y": 432,
+                "w": 326,
+                "h": 17,
+                "right": 358,
+                "bottom": 449
+              }
+            ],
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "sectionGap": 12,
+              "paddingLeft": 17,
+              "headerGap": 4
+            }
+          },
+          "Popover": {
+            "errors": [],
+            "popup": {
+              "x": 55,
+              "y": 457,
+              "w": 280,
+              "h": 51,
+              "right": 335,
+              "bottom": 508
+            },
+            "leaf": {
+              "x": 72,
+              "y": 474,
+              "w": 59.8,
+              "h": 17,
+              "right": 131.8,
+              "bottom": 491
+            },
+            "trigger": {
+              "x": 140,
+              "y": 429,
+              "w": 110,
+              "h": 24,
+              "right": 250,
+              "bottom": 453
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 4,
+              "paddingLeft": 17,
+              "paddingTop": 17
+            },
+            "margin": {
+              "popup": {
+                "x": 97,
+                "y": 416,
+                "w": 280,
+                "h": 51,
+                "right": 377,
+                "bottom": 467
+              },
+              "trigger": {
+                "x": 140,
+                "y": 429,
+                "w": 110,
+                "h": 24,
+                "right": 250,
+                "bottom": 453
+              },
+              "root": {
+                "x": 9,
+                "y": 8,
+                "w": 372,
+                "h": 828,
+                "right": 381,
+                "bottom": 836
+              },
+              "derived": {
+                "marginRight": 4,
+                "offsetRight": -153
+              }
+            }
+          },
+          "DropdownMenu": {
+            "errors": [],
+            "popup": {
+              "x": 113,
+              "y": 476,
+              "w": 200,
+              "h": 90,
+              "right": 313,
+              "bottom": 566
+            },
+            "trigger": {
+              "x": 113,
+              "y": 448,
+              "w": 164,
+              "h": 24,
+              "right": 277,
+              "bottom": 472
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 4,
+              "alignX": 0
+            },
+            "margin": {
+              "popup": {
+                "x": 177,
+                "y": 448,
+                "w": 200,
+                "h": 90,
+                "right": 377,
+                "bottom": 538
+              },
+              "trigger": {
+                "x": 113,
+                "y": 448,
+                "w": 164,
+                "h": 24,
+                "right": 277,
+                "bottom": 472
+              },
+              "root": {
+                "x": 9,
+                "y": 8,
+                "w": 372,
+                "h": 828,
+                "right": 381,
+                "bottom": 836
+              },
+              "derived": {
+                "marginRight": 4,
+                "offsetRight": -100
+              }
+            }
+          },
+          "Tooltip": {
+            "errors": [],
+            "popup": {
+              "x": 153,
+              "y": 400,
+              "w": 86,
+              "h": 25,
+              "right": 239,
+              "bottom": 425
+            },
+            "leaf": {
+              "x": 166,
+              "y": 405,
+              "w": 60,
+              "h": 15,
+              "right": 226,
+              "bottom": 420
+            },
+            "trigger": {
+              "x": 119,
+              "y": 429,
+              "w": 153,
+              "h": 24,
+              "right": 272,
+              "bottom": 453
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 4,
+              "paddingLeft": 13,
+              "paddingTop": 5
+            }
+          }
+        },
+        "390-light": {
+          "Dialog": {
+            "errors": [],
+            "panel": {
+              "x": 15,
+              "y": 363,
+              "w": 360,
+              "h": 103,
+              "right": 375,
+              "bottom": 466
+            },
+            "title": {
+              "x": 32,
+              "y": 380,
+              "w": 54,
+              "h": 21,
+              "right": 86,
+              "bottom": 401
+            },
+            "desc": {
+              "x": 32,
+              "y": 405,
+              "w": 48,
+              "h": 15,
+              "right": 80,
+              "bottom": 420
+            },
+            "body": {
+              "x": 32,
+              "y": 432,
+              "w": 73.8,
+              "h": 17,
+              "right": 105.8,
+              "bottom": 449
+            },
+            "kids": [
+              {
+                "cls": "nsh-v",
+                "x": 32,
+                "y": 380,
+                "w": 326,
+                "h": 40,
+                "right": 358,
+                "bottom": 420
+              },
+              {
+                "cls": "nsh-v",
+                "x": 32,
+                "y": 432,
+                "w": 326,
+                "h": 17,
+                "right": 358,
+                "bottom": 449
+              }
+            ],
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "sectionGap": 12,
+              "paddingLeft": 17,
+              "headerGap": 4
+            }
+          },
+          "Popover": {
+            "errors": [],
+            "popup": {
+              "x": 55,
+              "y": 457,
+              "w": 280,
+              "h": 51,
+              "right": 335,
+              "bottom": 508
+            },
+            "leaf": {
+              "x": 72,
+              "y": 474,
+              "w": 59.8,
+              "h": 17,
+              "right": 131.8,
+              "bottom": 491
+            },
+            "trigger": {
+              "x": 140,
+              "y": 429,
+              "w": 110,
+              "h": 24,
+              "right": 250,
+              "bottom": 453
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 4,
+              "paddingLeft": 17,
+              "paddingTop": 17
+            },
+            "margin": {
+              "popup": {
+                "x": 97,
+                "y": 416,
+                "w": 280,
+                "h": 51,
+                "right": 377,
+                "bottom": 467
+              },
+              "trigger": {
+                "x": 140,
+                "y": 429,
+                "w": 110,
+                "h": 24,
+                "right": 250,
+                "bottom": 453
+              },
+              "root": {
+                "x": 9,
+                "y": 8,
+                "w": 372,
+                "h": 828,
+                "right": 381,
+                "bottom": 836
+              },
+              "derived": {
+                "marginRight": 4,
+                "offsetRight": -153
+              }
+            }
+          },
+          "DropdownMenu": {
+            "errors": [],
+            "popup": {
+              "x": 113,
+              "y": 476,
+              "w": 200,
+              "h": 90,
+              "right": 313,
+              "bottom": 566
+            },
+            "trigger": {
+              "x": 113,
+              "y": 448,
+              "w": 164,
+              "h": 24,
+              "right": 277,
+              "bottom": 472
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 4,
+              "alignX": 0
+            },
+            "margin": {
+              "popup": {
+                "x": 177,
+                "y": 448,
+                "w": 200,
+                "h": 90,
+                "right": 377,
+                "bottom": 538
+              },
+              "trigger": {
+                "x": 113,
+                "y": 448,
+                "w": 164,
+                "h": 24,
+                "right": 277,
+                "bottom": 472
+              },
+              "root": {
+                "x": 9,
+                "y": 8,
+                "w": 372,
+                "h": 828,
+                "right": 381,
+                "bottom": 836
+              },
+              "derived": {
+                "marginRight": 4,
+                "offsetRight": -100
+              }
+            }
+          },
+          "Tooltip": {
+            "errors": [],
+            "popup": {
+              "x": 153,
+              "y": 400,
+              "w": 86,
+              "h": 25,
+              "right": 239,
+              "bottom": 425
+            },
+            "leaf": {
+              "x": 166,
+              "y": 405,
+              "w": 60,
+              "h": 15,
+              "right": 226,
+              "bottom": 420
+            },
+            "trigger": {
+              "x": 119,
+              "y": 429,
+              "w": 153,
+              "h": 24,
+              "right": 272,
+              "bottom": 453
+            },
+            "root": {
+              "x": 9,
+              "y": 8,
+              "w": 372,
+              "h": 828,
+              "right": 381,
+              "bottom": 836
+            },
+            "derived": {
+              "offset": 4,
+              "paddingLeft": 13,
+              "paddingTop": 5
+            }
+          }
+        }
+      },
+      "contextMenu": {
+        "1280-dark": {
+          "errors": [],
+          "menu": {
+            "x": 475,
+            "y": 337,
+            "w": 200,
+            "h": 178,
+            "right": 675,
+            "bottom": 515
+          },
+          "pointer": {
+            "x": 475,
+            "y": 333
+          },
+          "window": {
+            "width": 1280,
+            "height": 800
+          },
+          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "derived": {
+            "offsetY": 4,
+            "marginRight": 605,
+            "marginBottom": 285
+          }
+        },
+        "1280-light": {
+          "errors": [],
+          "menu": {
+            "x": 475,
+            "y": 337,
+            "w": 200,
+            "h": 178,
+            "right": 675,
+            "bottom": 515
+          },
+          "pointer": {
+            "x": 475,
+            "y": 333
+          },
+          "window": {
+            "width": 1280,
+            "height": 800
+          },
+          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "derived": {
+            "offsetY": 4,
+            "marginRight": 605,
+            "marginBottom": 285
+          }
+        },
+        "390-dark": {
+          "errors": [],
+          "menu": {
+            "x": 186,
+            "y": 364,
+            "w": 200,
+            "h": 178,
+            "right": 386,
+            "bottom": 542
+          },
+          "pointer": {
+            "x": 362,
+            "y": 360
+          },
+          "window": {
+            "width": 390,
+            "height": 844
+          },
+          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "derived": {
+            "offsetY": 4,
+            "marginRight": 4,
+            "marginBottom": 302
+          }
+        },
+        "390-light": {
+          "errors": [],
+          "menu": {
+            "x": 186,
+            "y": 364,
+            "w": 200,
+            "h": 178,
+            "right": 386,
+            "bottom": 542
+          },
+          "pointer": {
+            "x": 362,
+            "y": 360
+          },
+          "window": {
+            "width": 390,
+            "height": 844
+          },
+          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "derived": {
+            "offsetY": 4,
+            "marginRight": 4,
+            "marginBottom": 302
+          }
+        }
+      }
+    }
+  },
+  "production": {
+    "before": {
+      "screenshots": [
+        "production/before/kit-fixture-1280-dark.png",
+        "production/before/kit-prod-1280-dark.png",
+        "production/before/kit-fixture-1280-light.png",
+        "production/before/kit-prod-1280-light.png",
+        "production/before/kit-fixture-390-dark.png",
+        "production/before/kit-prod-390-dark.png",
+        "production/before/kit-fixture-390-light.png",
+        "production/before/kit-prod-390-light.png"
+      ],
+      "snapshots": {
+        "kit-fixture-1280-dark": {
+          "errors": [],
+          "url": "/kit?fixture=1",
+          "markers": {
+            "kitFixture": true,
+            "kitProdFallback": false,
+            "loginGate": false
+          },
+          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用 101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n10 件",
+          "overflow": {
+            "scrollWidth": 1280,
+            "scrollHeight": 800,
+            "innerWidth": 1280,
+            "innerHeight": 800,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "dark"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": null
+          }
+        },
+        "kit-prod-1280-dark": {
+          "errors": [],
+          "url": "/kit",
+          "markers": {
+            "kitFixture": false,
+            "kitProdFallback": true,
+            "loginGate": true
+          },
+          "textHead": "KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unexpected token '<',\n\"<!doctype \"... is not valid JSON。确认服务已启动后重\n试。\n重试",
+          "overflow": {
+            "scrollWidth": 1280,
+            "scrollHeight": 800,
+            "innerWidth": 1280,
+            "innerHeight": 800,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "dark"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": {
+              "x": 440,
+              "y": 287,
+              "width": 400,
+              "height": 278
+            }
+          }
+        },
+        "kit-fixture-1280-light": {
+          "errors": [],
+          "url": "/kit?fixture=1",
+          "markers": {
+            "kitFixture": true,
+            "kitProdFallback": false,
+            "loginGate": false
+          },
+          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用 101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n10 件",
+          "overflow": {
+            "scrollWidth": 1280,
+            "scrollHeight": 800,
+            "innerWidth": 1280,
+            "innerHeight": 800,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "light"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": null
+          }
+        },
+        "kit-prod-1280-light": {
+          "errors": [],
+          "url": "/kit",
+          "markers": {
+            "kitFixture": false,
+            "kitProdFallback": true,
+            "loginGate": true
+          },
+          "textHead": "KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unexpected token '<',\n\"<!doctype \"... is not valid JSON。确认服务已启动后重\n试。\n重试",
+          "overflow": {
+            "scrollWidth": 1280,
+            "scrollHeight": 800,
+            "innerWidth": 1280,
+            "innerHeight": 800,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "light"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": {
+              "x": 440,
+              "y": 287,
+              "width": 400,
+              "height": 278
+            }
+          }
+        },
+        "kit-fixture-390-dark": {
+          "errors": [],
+          "url": "/kit?fixture=1",
+          "markers": {
+            "kitFixture": true,
+            "kitProdFallback": false,
+            "loginGate": false
+          },
+          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime\n出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用\n101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n10 件\nButt",
+          "overflow": {
+            "scrollWidth": 390,
+            "scrollHeight": 844,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "dark"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": null
+          }
+        },
+        "kit-prod-390-dark": {
+          "errors": [],
+          "url": "/kit",
+          "markers": {
+            "kitFixture": false,
+            "kitProdFallback": true,
+            "loginGate": true
+          },
+          "textHead": "Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unexpected token '<',\n\"<!doctype \"... is not valid JSON。确认服务\n已启动后重试。\n重试",
+          "overflow": {
+            "scrollWidth": 390,
+            "scrollHeight": 844,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "dark"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": {
+              "x": 24,
+              "y": 300,
+              "width": 342,
+              "height": 297
+            }
+          }
+        },
+        "kit-fixture-390-light": {
+          "errors": [],
+          "url": "/kit?fixture=1",
+          "markers": {
+            "kitFixture": true,
+            "kitProdFallback": false,
+            "loginGate": false
+          },
+          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime\n出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用\n101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n10 件\nButt",
+          "overflow": {
+            "scrollWidth": 390,
+            "scrollHeight": 844,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "light"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": null
+          }
+        },
+        "kit-prod-390-light": {
+          "errors": [],
+          "url": "/kit",
+          "markers": {
+            "kitFixture": false,
+            "kitProdFallback": true,
+            "loginGate": true
+          },
+          "textHead": "Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unexpected token '<',\n\"<!doctype \"... is not valid JSON。确认服务\n已启动后重试。\n重试",
+          "overflow": {
+            "scrollWidth": 390,
+            "scrollHeight": 844,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "light"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": {
+              "x": 24,
+              "y": 300,
+              "width": 342,
+              "height": 297
+            }
+          }
+        }
+      },
+      "errors": []
+    },
+    "after": {
+      "screenshots": [
+        "production/after/kit-fixture-1280-dark.png",
+        "production/after/kit-prod-1280-dark.png",
+        "production/after/kit-fixture-1280-light.png",
+        "production/after/kit-prod-1280-light.png",
+        "production/after/kit-fixture-390-dark.png",
+        "production/after/kit-prod-390-dark.png",
+        "production/after/kit-fixture-390-light.png",
+        "production/after/kit-prod-390-light.png"
+      ],
+      "snapshots": {
+        "kit-fixture-1280-dark": {
+          "errors": [],
+          "url": "/kit?fixture=1",
+          "markers": {
+            "kitFixture": true,
+            "kitProdFallback": false,
+            "loginGate": false
+          },
+          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用 101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n10 件",
+          "overflow": {
+            "scrollWidth": 1280,
+            "scrollHeight": 800,
+            "innerWidth": 1280,
+            "innerHeight": 800,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "dark"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": null
+          }
+        },
+        "kit-prod-1280-dark": {
+          "errors": [],
+          "url": "/kit",
+          "markers": {
+            "kitFixture": false,
+            "kitProdFallback": true,
+            "loginGate": true
+          },
+          "textHead": "KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unexpected token '<',\n\"<!doctype \"... is not valid JSON。确认服务已启动后重\n试。\n重试",
+          "overflow": {
+            "scrollWidth": 1280,
+            "scrollHeight": 800,
+            "innerWidth": 1280,
+            "innerHeight": 800,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "dark"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": {
+              "x": 440,
+              "y": 287,
+              "width": 400,
+              "height": 278
+            }
+          }
+        },
+        "kit-fixture-1280-light": {
+          "errors": [],
+          "url": "/kit?fixture=1",
+          "markers": {
+            "kitFixture": true,
+            "kitProdFallback": false,
+            "loginGate": false
+          },
+          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用 101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n10 件",
+          "overflow": {
+            "scrollWidth": 1280,
+            "scrollHeight": 800,
+            "innerWidth": 1280,
+            "innerHeight": 800,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "light"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": null
+          }
+        },
+        "kit-prod-1280-light": {
+          "errors": [],
+          "url": "/kit",
+          "markers": {
+            "kitFixture": false,
+            "kitProdFallback": true,
+            "loginGate": true
+          },
+          "textHead": "KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unexpected token '<',\n\"<!doctype \"... is not valid JSON。确认服务已启动后重\n试。\n重试",
+          "overflow": {
+            "scrollWidth": 1280,
+            "scrollHeight": 800,
+            "innerWidth": 1280,
+            "innerHeight": 800,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "light"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": {
+              "x": 440,
+              "y": 287,
+              "width": 400,
+              "height": 278
+            }
+          }
+        },
+        "kit-fixture-390-dark": {
+          "errors": [],
+          "url": "/kit?fixture=1",
+          "markers": {
+            "kitFixture": true,
+            "kitProdFallback": false,
+            "loginGate": false
+          },
+          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime\n出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用\n101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n10 件\nButt",
+          "overflow": {
+            "scrollWidth": 390,
+            "scrollHeight": 844,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "dark"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": null
+          }
+        },
+        "kit-prod-390-dark": {
+          "errors": [],
+          "url": "/kit",
+          "markers": {
+            "kitFixture": false,
+            "kitProdFallback": true,
+            "loginGate": true
+          },
+          "textHead": "Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unexpected token '<',\n\"<!doctype \"... is not valid JSON。确认服务\n已启动后重试。\n重试",
+          "overflow": {
+            "scrollWidth": 390,
+            "scrollHeight": 844,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "dark"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": {
+              "x": 24,
+              "y": 300,
+              "width": 342,
+              "height": 297
+            }
+          }
+        },
+        "kit-fixture-390-light": {
+          "errors": [],
+          "url": "/kit?fixture=1",
+          "markers": {
+            "kitFixture": true,
+            "kitProdFallback": false,
+            "loginGate": false
+          },
+          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime\n出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用\n101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n10 件\nButt",
+          "overflow": {
+            "scrollWidth": 390,
+            "scrollHeight": 844,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "light"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": null
+          }
+        },
+        "kit-prod-390-light": {
+          "errors": [],
+          "url": "/kit",
+          "markers": {
+            "kitFixture": false,
+            "kitProdFallback": true,
+            "loginGate": true
+          },
+          "textHead": "Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unexpected token '<',\n\"<!doctype \"... is not valid JSON。确认服务\n已启动后重试。\n重试",
+          "overflow": {
+            "scrollWidth": 390,
+            "scrollHeight": 844,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowX": false
+          },
+          "storageKeys": [
+            "keel:appearance"
+          ],
+          "storage": {
+            "keel:appearance": "light"
+          },
+          "geometry": {
+            "kitPage": null,
+            "loginGate": {
+              "x": 24,
+              "y": 300,
+              "width": 342,
+              "height": 297
+            }
+          }
+        }
+      },
+      "errors": []
+    }
+  },
+  "fileAudit": [
+    {
+      "file": "web/src/ui/kit/components/dialog.tsx",
+      "component": "Dialog",
+      "status": "COVERED",
+      "screenshots": {
+        "before": [
+          {
+            "file": "screenshots/before/Dialog-1280-dark.png",
+            "exists": true,
+            "sha256": "c1b8032a0c73c003ef938cce9a304bcf2551052fd7e376702325f02a4017b488"
+          },
+          {
+            "file": "screenshots/before/Dialog-1280-light.png",
+            "exists": true,
+            "sha256": "0c39483b806e59512a25f0c38fa6865d9caf6cb3c1097a54be047f6c1c399e1e"
+          },
+          {
+            "file": "screenshots/before/Dialog-390-dark.png",
+            "exists": true,
+            "sha256": "f1fa237e28c4ee8519fe0881f3551c212c5b609fa71e53ca80b93454e89fa598"
+          },
+          {
+            "file": "screenshots/before/Dialog-390-light.png",
+            "exists": true,
+            "sha256": "15331ccc3298bc1c4ce21421374229d41f56f7e08ada9f80f2b26e7c0b766c12"
+          }
+        ],
+        "after": [
+          {
+            "file": "screenshots/after/Dialog-1280-dark.png",
+            "exists": true,
+            "sha256": "82d045674cbee55ddce763ee1c05b8bf64ca66486e63105ec4fa8b63a7d9b14b"
+          },
+          {
+            "file": "screenshots/after/Dialog-1280-light.png",
+            "exists": true,
+            "sha256": "29c031a1dd603148d29bc8d8ed6687f24114278af4b9f21a21736565d2e7da6e"
+          },
+          {
+            "file": "screenshots/after/Dialog-390-dark.png",
+            "exists": true,
+            "sha256": "82e0d7c152904a2d363241d33f5c521ebb4b0a8954dfedee2bdeb5a6df4d5c8b"
+          },
+          {
+            "file": "screenshots/after/Dialog-390-light.png",
+            "exists": true,
+            "sha256": "cfa394487e462d0cbe1c4aa073d35687cabc2208b2a5cff63f9bf7483165f446"
+          }
+        ]
+      },
+      "assertions": [
+        {
+          "name": "before 1280-dark Dialog: section gap == 16px",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 1280-dark Dialog: card padding stays 16px + 1px glass border",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 1280-dark Dialog: header title/description stack stays 4px",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 1280-light Dialog: section gap == 16px",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 1280-light Dialog: card padding stays 16px + 1px glass border",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 1280-light Dialog: header title/description stack stays 4px",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 390-dark Dialog: section gap == 16px",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 390-dark Dialog: card padding stays 16px + 1px glass border",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 390-dark Dialog: header title/description stack stays 4px",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 390-light Dialog: section gap == 16px",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 390-light Dialog: card padding stays 16px + 1px glass border",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before 390-light Dialog: header title/description stack stays 4px",
+          "pass": true,
+          "detail": "{\"sectionGap\":16,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 1280-dark Dialog: section gap == 12px",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 1280-dark Dialog: card padding stays 16px + 1px glass border",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 1280-dark Dialog: header title/description stack stays 4px",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 1280-light Dialog: section gap == 12px",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 1280-light Dialog: card padding stays 16px + 1px glass border",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 1280-light Dialog: header title/description stack stays 4px",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 390-dark Dialog: section gap == 12px",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 390-dark Dialog: card padding stays 16px + 1px glass border",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 390-dark Dialog: header title/description stack stays 4px",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 390-light Dialog: section gap == 12px",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 390-light Dialog: card padding stays 16px + 1px glass border",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "after 390-light Dialog: header title/description stack stays 4px",
+          "pass": true,
+          "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
+          "file": "web/src/ui/kit/components/dialog.tsx"
+        },
+        {
+          "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "before: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
+        },
+        {
+          "name": "before: Popover inner content gap == 8",
+          "pass": true,
+          "detail": "{\"gap\":8}"
+        },
+        {
+          "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "after: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
+        },
+        {
+          "name": "after: Popover inner content gap == 12",
+          "pass": true,
+          "detail": "{\"gap\":12}"
+        }
+      ],
+      "changedProperties": [
+        "card section gap 16→12",
+        "padding 16 (unchanged)",
+        "header stack 4 (unchanged)"
+      ],
+      "allAssertionsPass": true,
+      "allScreenshotsExist": true
+    },
+    {
+      "file": "web/src/ui/kit/components/popover.tsx",
+      "component": "Popover",
+      "status": "COVERED",
+      "screenshots": {
+        "before": [
+          {
+            "file": "screenshots/before/Popover-1280-dark.png",
+            "exists": true,
+            "sha256": "d3826ca4d76c934a7d0d4084442a6c554b0f170608e6fc674b4279a19c2971b7"
+          },
+          {
+            "file": "screenshots/before/Popover-1280-light.png",
+            "exists": true,
+            "sha256": "588100cbd7bec814534cf5c38e8536c606de3e80083b6923e6a033f5a40d36c3"
+          },
+          {
+            "file": "screenshots/before/Popover-390-dark.png",
+            "exists": true,
+            "sha256": "0e8c68e4830ae74401be1ea4c331a7123927ff9f5c96d0d4945fd1fe60319435"
+          },
+          {
+            "file": "screenshots/before/Popover-390-light.png",
+            "exists": true,
+            "sha256": "8f8483275153bbf42e973fcfa3817ec8e5b0dc0e9ea8f3336d62e4a19ee81b41"
+          },
+          {
+            "file": "screenshots/before/Popover-margin-390-dark.png",
+            "exists": true,
+            "sha256": "e562de865500dea825a4bbec4d859c74ce0d362050cd37fd77b8878b8f1da4ef"
+          },
+          {
+            "file": "screenshots/before/Popover-margin-390-light.png",
+            "exists": true,
+            "sha256": "b2fbbf630cea13f3937f2006c86fef2f9a0b4d7b7cd4af8afafd139d4ce68a45"
+          }
+        ],
+        "after": [
+          {
+            "file": "screenshots/after/Popover-1280-dark.png",
+            "exists": true,
+            "sha256": "90bc9eb67b749d052c3a392c71ca02ad62cb5325154ba1833716deedab00f1a0"
+          },
+          {
+            "file": "screenshots/after/Popover-1280-light.png",
+            "exists": true,
+            "sha256": "c3033479c88420e88331f3a26b1ace585bdda6b9812d194bd1db703aa2afa721"
+          },
+          {
+            "file": "screenshots/after/Popover-390-dark.png",
+            "exists": true,
+            "sha256": "d057e756f1fa24dcc774eaf1af7082b4f931d155b95b286534cf832182ad6169"
+          },
+          {
+            "file": "screenshots/after/Popover-390-light.png",
+            "exists": true,
+            "sha256": "568b81c84d8fb5d6ac1ca3fba5bcf61330355316f3307bc516ce577ca1b7f028"
+          },
+          {
+            "file": "screenshots/after/Popover-margin-390-dark.png",
+            "exists": true,
+            "sha256": "87bd0ff2b824dcd7840e4a8198d021c36ed1cf8358b28453b36fe9e99c9ffebb"
+          },
+          {
+            "file": "screenshots/after/Popover-margin-390-light.png",
+            "exists": true,
+            "sha256": "b791e860a66993e69e957abea34378a8d11805d0d297b81ead56e93c3d7dc327"
+          }
+        ]
+      },
+      "assertions": [
+        {
+          "name": "before 1280-dark Popover: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before 1280-dark Popover: outer padding == 12px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before 1280-light Popover: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before 1280-light Popover: outer padding == 12px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before 390-dark Popover: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before 390-dark Popover: outer padding == 12px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before 390-dark Popover: safe-area margin == 8px",
+          "pass": true,
+          "detail": "{\"marginRight\":8,\"offsetRight\":-157}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before 390-light Popover: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before 390-light Popover: outer padding == 12px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":13,\"paddingTop\":13}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before 390-light Popover: safe-area margin == 8px",
+          "pass": true,
+          "detail": "{\"marginRight\":8,\"offsetRight\":-157}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 1280-dark Popover: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 1280-dark Popover: outer padding == 16px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 1280-light Popover: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 1280-light Popover: outer padding == 16px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 390-dark Popover: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 390-dark Popover: outer padding == 16px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 390-dark Popover: safe-area margin == 4px",
+          "pass": true,
+          "detail": "{\"marginRight\":4,\"offsetRight\":-153}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 390-light Popover: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 390-light Popover: outer padding == 16px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":17,\"paddingTop\":17}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "after 390-light Popover: safe-area margin == 4px",
+          "pass": true,
+          "detail": "{\"marginRight\":4,\"offsetRight\":-153}",
+          "file": "web/src/ui/kit/components/popover.tsx"
+        },
+        {
+          "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "before: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
+        },
+        {
+          "name": "before: Popover inner content gap == 8",
+          "pass": true,
+          "detail": "{\"gap\":8}"
+        },
+        {
+          "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "after: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
+        },
+        {
+          "name": "after: Popover inner content gap == 12",
+          "pass": true,
+          "detail": "{\"gap\":12}"
+        }
+      ],
+      "changedProperties": [
+        "offset 6→4",
+        "margin 8→4",
+        "outer padding 12→16",
+        "inner gap 8→12"
+      ],
+      "allAssertionsPass": true,
+      "allScreenshotsExist": true
+    },
+    {
+      "file": "web/src/ui/kit/components/context-menu.tsx",
+      "component": "ContextMenu",
+      "status": "COVERED",
+      "screenshots": {
+        "before": [
+          {
+            "file": "screenshots/before/ContextMenu-1280-dark.png",
+            "exists": true,
+            "sha256": "6311e833a5a44f30abb6a0e2e26134737b3c6b751e139dc8a6cc3b6451ca0629"
+          },
+          {
+            "file": "screenshots/before/ContextMenu-1280-light.png",
+            "exists": true,
+            "sha256": "6311e833a5a44f30abb6a0e2e26134737b3c6b751e139dc8a6cc3b6451ca0629"
+          },
+          {
+            "file": "screenshots/before/ContextMenu-390-dark.png",
+            "exists": true,
+            "sha256": "6c3a53336f5fda00aa19f1e2c237f87aa62b3b07480b10c651bf6d84208c8f1f"
+          },
+          {
+            "file": "screenshots/before/ContextMenu-390-light.png",
+            "exists": true,
+            "sha256": "6c3a53336f5fda00aa19f1e2c237f87aa62b3b07480b10c651bf6d84208c8f1f"
+          }
+        ],
+        "after": [
+          {
+            "file": "screenshots/after/ContextMenu-1280-dark.png",
+            "exists": true,
+            "sha256": "5537f10a9bd20820cf2f7e3ff1dc50be192e5a685c00a6e20a2735b9efc0dac1"
+          },
+          {
+            "file": "screenshots/after/ContextMenu-1280-light.png",
+            "exists": true,
+            "sha256": "5537f10a9bd20820cf2f7e3ff1dc50be192e5a685c00a6e20a2735b9efc0dac1"
+          },
+          {
+            "file": "screenshots/after/ContextMenu-390-dark.png",
+            "exists": true,
+            "sha256": "05c61b1d1602f3153cc35a7389e23ebaa9afcd18561f6f7c8a5f52c69566e8f2"
+          },
+          {
+            "file": "screenshots/after/ContextMenu-390-light.png",
+            "exists": true,
+            "sha256": "05c61b1d1602f3153cc35a7389e23ebaa9afcd18561f6f7c8a5f52c69566e8f2"
+          }
+        ]
+      },
+      "assertions": [
+        {
+          "name": "before 1280-dark ContextMenu: pointer offset == 6px",
+          "pass": true,
+          "detail": "{\"offsetY\":6,\"marginRight\":605,\"marginBottom\":283}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "before 1280-light ContextMenu: pointer offset == 6px",
+          "pass": true,
+          "detail": "{\"offsetY\":6,\"marginRight\":605,\"marginBottom\":283}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "before 390-dark ContextMenu: pointer offset == 6px",
+          "pass": true,
+          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "before 390-dark ContextMenu: safe-area margin == 8px",
+          "pass": true,
+          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "before 390-light ContextMenu: pointer offset == 6px",
+          "pass": true,
+          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "before 390-light ContextMenu: safe-area margin == 8px",
+          "pass": true,
+          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "after 1280-dark ContextMenu: pointer offset == 4px",
+          "pass": true,
+          "detail": "{\"offsetY\":4,\"marginRight\":605,\"marginBottom\":285}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "after 1280-light ContextMenu: pointer offset == 4px",
+          "pass": true,
+          "detail": "{\"offsetY\":4,\"marginRight\":605,\"marginBottom\":285}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "after 390-dark ContextMenu: pointer offset == 4px",
+          "pass": true,
+          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "after 390-dark ContextMenu: safe-area margin == 4px",
+          "pass": true,
+          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "after 390-light ContextMenu: pointer offset == 4px",
+          "pass": true,
+          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "after 390-light ContextMenu: safe-area margin == 4px",
+          "pass": true,
+          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+          "file": "web/src/ui/kit/components/context-menu.tsx"
+        },
+        {
+          "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "before: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
+        },
+        {
+          "name": "before: Popover inner content gap == 8",
+          "pass": true,
+          "detail": "{\"gap\":8}"
+        },
+        {
+          "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "after: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
+        },
+        {
+          "name": "after: Popover inner content gap == 12",
+          "pass": true,
+          "detail": "{\"gap\":12}"
+        }
+      ],
+      "changedProperties": [
+        "offset 6→4",
+        "margin 8→4"
+      ],
+      "allAssertionsPass": true,
+      "allScreenshotsExist": true
+    },
+    {
+      "file": "web/src/ui/kit/components/dropdown-menu.tsx",
+      "component": "DropdownMenu",
+      "status": "COVERED",
+      "screenshots": {
+        "before": [
+          {
+            "file": "screenshots/before/DropdownMenu-1280-dark.png",
+            "exists": true,
+            "sha256": "06645773c65e799afd33fd2bc08d3422cf03b182936b27b508ff76c44949bdb8"
+          },
+          {
+            "file": "screenshots/before/DropdownMenu-1280-light.png",
+            "exists": true,
+            "sha256": "d6a1b30ff0cbe5f102e0c37747037390808d3faed25cae260d2f452eebe2ab4e"
+          },
+          {
+            "file": "screenshots/before/DropdownMenu-390-dark.png",
+            "exists": true,
+            "sha256": "f6ef27a99bac83c1357d7e886f6e463efd7bb409617a2a6ff8cda0a64b7222b7"
+          },
+          {
+            "file": "screenshots/before/DropdownMenu-390-light.png",
+            "exists": true,
+            "sha256": "84b52647e20707250008278bccbd0daf1b203d84523454a026c81b616a441c8b"
+          },
+          {
+            "file": "screenshots/before/DropdownMenu-margin-390-dark.png",
+            "exists": true,
+            "sha256": "cc1f5b00a461fe5e502b0bcfa5d9f95ee57e7bc73f9123f12570b9ef94cf04cd"
+          },
+          {
+            "file": "screenshots/before/DropdownMenu-margin-390-light.png",
+            "exists": true,
+            "sha256": "77049ddadc8fa0f12ed67c2065f317a59448f2df24f3f31463c554bcf835bf61"
+          }
+        ],
+        "after": [
+          {
+            "file": "screenshots/after/DropdownMenu-1280-dark.png",
+            "exists": true,
+            "sha256": "7d799a3cddaeb60ce3273703ba82e049e2195419e1206b177bff0a39b18d70bd"
+          },
+          {
+            "file": "screenshots/after/DropdownMenu-1280-light.png",
+            "exists": true,
+            "sha256": "a9f429a439709db334c8b0cb887c43923628f59f8f599f28157e087452c8b498"
+          },
+          {
+            "file": "screenshots/after/DropdownMenu-390-dark.png",
+            "exists": true,
+            "sha256": "fec2d64ae7a162c76115f7f91f5c84717715e429fe9ca31f7ff8bcbb58fb6b39"
+          },
+          {
+            "file": "screenshots/after/DropdownMenu-390-light.png",
+            "exists": true,
+            "sha256": "a06bd93cb2788c76b27e0bf81bff44a09149b695ddcca40ac8aa3113a822ad5b"
+          },
+          {
+            "file": "screenshots/after/DropdownMenu-margin-390-dark.png",
+            "exists": true,
+            "sha256": "e5c6bbb9f3ef84d163526cd591a7598c5bfdaaacf68039751ae1501560869f87"
+          },
+          {
+            "file": "screenshots/after/DropdownMenu-margin-390-light.png",
+            "exists": true,
+            "sha256": "3e5b584b7be04400267ab523642f68510b0ec879ef129faa258f7069c5eaa8af"
+          }
+        ]
+      },
+      "assertions": [
+        {
+          "name": "before 1280-dark DropdownMenu: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger",
+          "pass": true,
+          "detail": "{\"offset\":6,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before 1280-light DropdownMenu: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before 1280-light DropdownMenu: start-aligned popup keeps x at the trigger",
+          "pass": true,
+          "detail": "{\"offset\":6,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before 390-dark DropdownMenu: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before 390-dark DropdownMenu: start-aligned popup keeps x at the trigger",
+          "pass": true,
+          "detail": "{\"offset\":6,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before 390-dark DropdownMenu: safe-area margin == 8px",
+          "pass": true,
+          "detail": "{\"marginRight\":8,\"offsetRight\":-104}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before 390-light DropdownMenu: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before 390-light DropdownMenu: start-aligned popup keeps x at the trigger",
+          "pass": true,
+          "detail": "{\"offset\":6,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before 390-light DropdownMenu: safe-area margin == 8px",
+          "pass": true,
+          "detail": "{\"marginRight\":8,\"offsetRight\":-104}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 1280-dark DropdownMenu: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger",
+          "pass": true,
+          "detail": "{\"offset\":4,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 1280-light DropdownMenu: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 1280-light DropdownMenu: start-aligned popup keeps x at the trigger",
+          "pass": true,
+          "detail": "{\"offset\":4,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 390-dark DropdownMenu: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 390-dark DropdownMenu: start-aligned popup keeps x at the trigger",
+          "pass": true,
+          "detail": "{\"offset\":4,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 390-dark DropdownMenu: safe-area margin == 4px",
+          "pass": true,
+          "detail": "{\"marginRight\":4,\"offsetRight\":-100}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 390-light DropdownMenu: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 390-light DropdownMenu: start-aligned popup keeps x at the trigger",
+          "pass": true,
+          "detail": "{\"offset\":4,\"alignX\":0}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "after 390-light DropdownMenu: safe-area margin == 4px",
+          "pass": true,
+          "detail": "{\"marginRight\":4,\"offsetRight\":-100}",
+          "file": "web/src/ui/kit/components/dropdown-menu.tsx"
+        },
+        {
+          "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "before: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
+        },
+        {
+          "name": "before: Popover inner content gap == 8",
+          "pass": true,
+          "detail": "{\"gap\":8}"
+        },
+        {
+          "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "after: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
+        },
+        {
+          "name": "after: Popover inner content gap == 12",
+          "pass": true,
+          "detail": "{\"gap\":12}"
+        }
+      ],
+      "changedProperties": [
+        "offset 6→4",
+        "margin 8→4"
+      ],
+      "allAssertionsPass": true,
+      "allScreenshotsExist": true
+    },
+    {
+      "file": "web/src/ui/kit/components/tooltip.tsx",
+      "component": "Tooltip",
+      "status": "COVERED",
+      "screenshots": {
+        "before": [
+          {
+            "file": "screenshots/before/Tooltip-1280-dark.png",
+            "exists": true,
+            "sha256": "b4d59d501adeb84dd59487f104ddde3e4d3e3f0907ea5e011079e0fa74b4ed6f"
+          },
+          {
+            "file": "screenshots/before/Tooltip-1280-light.png",
+            "exists": true,
+            "sha256": "1d8e8e5379b37900fc1554171992e1b6c4a53ab1a2f43dcc384de75fafbb16bd"
+          },
+          {
+            "file": "screenshots/before/Tooltip-390-dark.png",
+            "exists": true,
+            "sha256": "14396a5805c34e841d513d667a60e57737ed1ec3a0b431372f5cbc3ebe6312e6"
+          },
+          {
+            "file": "screenshots/before/Tooltip-390-light.png",
+            "exists": true,
+            "sha256": "032b85f2468dd73570e99ba37f151b211755b93bd57e76d3d52266e246a2c90e"
+          }
+        ],
+        "after": [
+          {
+            "file": "screenshots/after/Tooltip-1280-dark.png",
+            "exists": true,
+            "sha256": "26a3d6fd502a8321efa5d5c839e6d88a6e727005a2edb08a7a95eb6a9ee2d54c"
+          },
+          {
+            "file": "screenshots/after/Tooltip-1280-light.png",
+            "exists": true,
+            "sha256": "9ccf0295975e926fc0670549fa5ce66e5ac58b140a620ea2429e0a78cc3835c0"
+          },
+          {
+            "file": "screenshots/after/Tooltip-390-dark.png",
+            "exists": true,
+            "sha256": "048b440ef7a8fb0d4cd71c835fea227f1336978a3b934881f0d1389bdf7086a8"
+          },
+          {
+            "file": "screenshots/after/Tooltip-390-light.png",
+            "exists": true,
+            "sha256": "3a8083309a8eefae701ed75d219438cab819a96e15f7a1a70c2a71411ebf95ff"
+          }
+        ]
+      },
+      "assertions": [
+        {
+          "name": "before 1280-dark Tooltip: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 1280-dark Tooltip: inline padding == 8px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 1280-dark Tooltip: block padding stays 4px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 1280-light Tooltip: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 1280-light Tooltip: inline padding == 8px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 1280-light Tooltip: block padding stays 4px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 390-dark Tooltip: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 390-dark Tooltip: inline padding == 8px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 390-dark Tooltip: block padding stays 4px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 390-light Tooltip: anchor offset == 6px",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 390-light Tooltip: inline padding == 8px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before 390-light Tooltip: block padding stays 4px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":6,\"paddingLeft\":9,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 1280-dark Tooltip: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 1280-dark Tooltip: inline padding == 12px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 1280-dark Tooltip: block padding stays 4px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 1280-light Tooltip: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 1280-light Tooltip: inline padding == 12px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 1280-light Tooltip: block padding stays 4px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 390-dark Tooltip: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 390-dark Tooltip: inline padding == 12px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 390-dark Tooltip: block padding stays 4px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 390-light Tooltip: anchor offset == 4px",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 390-light Tooltip: inline padding == 12px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "after 390-light Tooltip: block padding stays 4px token (+1px border)",
+          "pass": true,
+          "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
+          "file": "web/src/ui/kit/components/tooltip.tsx"
+        },
+        {
+          "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "before: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
+        },
+        {
+          "name": "before: Popover inner content gap == 8",
+          "pass": true,
+          "detail": "{\"gap\":8}"
+        },
+        {
+          "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "after: Popover inner gap harness renders two 20px children",
+          "pass": true,
+          "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
+        },
+        {
+          "name": "after: Popover inner content gap == 12",
+          "pass": true,
+          "detail": "{\"gap\":12}"
+        }
+      ],
+      "changedProperties": [
+        "offset 6→4",
+        "inline padding 8→12",
+        "block padding 4 (unchanged)"
+      ],
+      "allAssertionsPass": true,
+      "allScreenshotsExist": true
+    }
+  ],
+  "uncovered": [],
+  "residuals": [
+    "ContextMenu open state is captured from the packaged production workspace (/?fixture=1, real secondary click on a session row) because the standalone preview's ContextMenu trigger is not drawn when a non-null menu is mounted; this is a real open state with real menu rows.",
+    "The Popover inner content gap is measured in a generated two-child web harness (the canonical preview Popover scenario has one child); the harness uses the real packaged kit Popover and is removed after capture.",
+    "The click-to-open performance path (feedback latency) is out of scope; this change only verifies spacing geometry."
+  ],
+  "cleanup": {
+    "serversClosed": true,
+    "tempHarnessRemoved": true,
+    "browserClosed": true
+  },
+  "summary": {
+    "totalChecks": 198,
+    "passed": 198,
+    "failed": 0,
+    "uncovered": [],
+    "openStateScreenshots": 48,
+    "productionScreenshots": 16
+  }
+}

@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Overlay spacing evidence — #446</title>
+<style>
+  :root { color-scheme: dark; --bg:#161a18; --card:#1e2421; --line:#303a34; --ink:#e7ece7; --muted:#a0ada2; --ok:#79c98c; --bad:#e0716a; }
+  body { margin:0; padding:32px; background:var(--bg); color:var(--ink); font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { font-size:24px; margin:0 0 6px; } h2 { font-size:17px; margin:0 0 8px; } code { color:#c9d7cb; }
+  .meta { color:var(--muted); margin-bottom:20px; }
+  .summary { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0 28px; }
+  .pill { padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); }
+  .pill.ok { border-color:#3f6b4a; } .pill.bad { border-color:#7b3a37; }
+  section.file { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin:0 0 22px; }
+  section.file.uncovered { border-color:#7b3a37; }
+  table { width:100%; border-collapse:collapse; } th,td { text-align:left; vertical-align:top; padding:8px; border-top:1px solid var(--line); }
+  table.shots figure { margin:0 0 8px; } table.shots img { width:100%; max-width:520px; display:block; border-radius:8px; border:1px solid var(--line); }
+  figcaption { color:var(--muted); font-size:12px; } .missing { color:var(--bad); }
+  tr.pass td:first-child { color:var(--ok); } tr.fail td:first-child { color:var(--bad); }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#121614; padding:12px; border-radius:8px; max-height:420px; overflow:auto; }
+  details summary { cursor:pointer; color:var(--muted); margin-top:8px; }
+</style></head><body>
+<h1>Overlay spacing open-state evidence — jixoai/keel#446</h1>
+<div class="meta">Baseline <code>f72f4caa0a3be4aa26ffbbd394b5a1461aa92303</code> → evidence head <code>60222a0cb34a40c601de312501a9d4f62319263f</code> · generated 2026-12-17T06:30:28.106Z · script <code>f696e557003bb6683aa9d4790605b2a6d1f66c2e642749c5400cd7a8ecced125</code></div>
+<div class="summary">
+  <span class="pill ok">checks 198/198</span>
+  <span class="pill ok">file audit COVERED 5/5</span>
+  <span class="pill">open-state shots 48</span>
+  <span class="pill">production shots 16</span>
+  <span class="pill ok">UNCOVERED 0</span>
+</div>
+<section class="file covered">
+  <h2>Dialog · <code>web/src/ui/kit/components/dialog.tsx</code> · COVERED</h2>
+  <p>Changed: card section gap 16→12 · padding 16 (unchanged) · header stack 4 (unchanged)</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/Dialog-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Dialog-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Dialog-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Dialog-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/Dialog-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Dialog-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Dialog-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Dialog-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (30)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Dialog: section gap == 16px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Dialog: section gap == 16px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Dialog: section gap == 16px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Dialog: section gap == 16px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Dialog: section gap == 12px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Dialog: section gap == 12px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Dialog: section gap == 12px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Dialog: section gap == 12px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:76,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:96},\&quot;b\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:104,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:124}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner content gap == 8&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:8}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:78,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:98},\&quot;b\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:110,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:130}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner content gap == 12&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:12}&quot;
+  }
+]</pre></details>
+</section><section class="file covered">
+  <h2>Popover · <code>web/src/ui/kit/components/popover.tsx</code> · COVERED</h2>
+  <p>Changed: offset 6→4 · margin 8→4 · outer padding 12→16 · inner gap 8→12</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/Popover-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Popover-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Popover-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Popover-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/Popover-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Popover-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Popover-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Popover-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (26)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Popover: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Popover: outer padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Popover: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Popover: outer padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Popover: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Popover: outer padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Popover: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:8,\&quot;offsetRight\&quot;:-157}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Popover: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Popover: outer padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Popover: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:8,\&quot;offsetRight\&quot;:-157}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Popover: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Popover: outer padding == 16px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Popover: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Popover: outer padding == 16px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Popover: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Popover: outer padding == 16px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Popover: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:4,\&quot;offsetRight\&quot;:-153}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Popover: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Popover: outer padding == 16px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Popover: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:4,\&quot;offsetRight\&quot;:-153}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:76,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:96},\&quot;b\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:104,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:124}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner content gap == 8&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:8}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:78,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:98},\&quot;b\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:110,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:130}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner content gap == 12&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:12}&quot;
+  }
+]</pre></details>
+</section><section class="file covered">
+  <h2>ContextMenu · <code>web/src/ui/kit/components/context-menu.tsx</code> · COVERED</h2>
+  <p>Changed: offset 6→4 · margin 8→4</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/ContextMenu-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/ContextMenu-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/ContextMenu-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/ContextMenu-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/ContextMenu-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/ContextMenu-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/ContextMenu-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/ContextMenu-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (18)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark ContextMenu: pointer offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:605,\&quot;marginBottom\&quot;:283}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light ContextMenu: pointer offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:605,\&quot;marginBottom\&quot;:283}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark ContextMenu: pointer offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:8,\&quot;marginBottom\&quot;:300}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark ContextMenu: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:8,\&quot;marginBottom\&quot;:300}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light ContextMenu: pointer offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:8,\&quot;marginBottom\&quot;:300}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light ContextMenu: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:8,\&quot;marginBottom\&quot;:300}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark ContextMenu: pointer offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:605,\&quot;marginBottom\&quot;:285}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light ContextMenu: pointer offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:605,\&quot;marginBottom\&quot;:285}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark ContextMenu: pointer offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:4,\&quot;marginBottom\&quot;:302}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark ContextMenu: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:4,\&quot;marginBottom\&quot;:302}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light ContextMenu: pointer offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:4,\&quot;marginBottom\&quot;:302}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light ContextMenu: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:4,\&quot;marginBottom\&quot;:302}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:76,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:96},\&quot;b\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:104,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:124}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner content gap == 8&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:8}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:78,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:98},\&quot;b\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:110,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:130}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner content gap == 12&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:12}&quot;
+  }
+]</pre></details>
+</section><section class="file covered">
+  <h2>DropdownMenu · <code>web/src/ui/kit/components/dropdown-menu.tsx</code> · COVERED</h2>
+  <p>Changed: offset 6→4 · margin 8→4</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/DropdownMenu-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/DropdownMenu-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/DropdownMenu-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/DropdownMenu-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (26)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark DropdownMenu: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light DropdownMenu: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark DropdownMenu: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark DropdownMenu: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:8,\&quot;offsetRight\&quot;:-104}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light DropdownMenu: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light DropdownMenu: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:8,\&quot;offsetRight\&quot;:-104}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark DropdownMenu: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light DropdownMenu: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark DropdownMenu: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark DropdownMenu: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:4,\&quot;offsetRight\&quot;:-100}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light DropdownMenu: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light DropdownMenu: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:4,\&quot;offsetRight\&quot;:-100}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:76,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:96},\&quot;b\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:104,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:124}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner content gap == 8&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:8}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:78,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:98},\&quot;b\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:110,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:130}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner content gap == 12&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:12}&quot;
+  }
+]</pre></details>
+</section><section class="file covered">
+  <h2>Tooltip · <code>web/src/ui/kit/components/tooltip.tsx</code> · COVERED</h2>
+  <p>Changed: offset 6→4 · inline padding 8→12 · block padding 4 (unchanged)</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/Tooltip-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Tooltip-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Tooltip-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Tooltip-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/Tooltip-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Tooltip-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Tooltip-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Tooltip-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (30)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Tooltip: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Tooltip: inline padding == 8px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Tooltip: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Tooltip: inline padding == 8px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Tooltip: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Tooltip: inline padding == 8px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Tooltip: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Tooltip: inline padding == 8px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Tooltip: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Tooltip: inline padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Tooltip: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Tooltip: inline padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Tooltip: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Tooltip: inline padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Tooltip: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Tooltip: inline padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:76,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:96},\&quot;b\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:104,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:124}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner content gap == 8&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:8}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:78,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:98},\&quot;b\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:110,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:130}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner content gap == 12&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:12}&quot;
+  }
+]</pre></details>
+</section>
+<section class="file"><h2>Production regression — /kit?fixture=1 and /kit</h2>
+<table><thead><tr><th>key</th><th>before</th><th>after</th></tr></thead><tbody><tr><td>kit-fixture-1280-dark</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-prod-1280-dark</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-fixture-1280-light</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-prod-1280-light</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-fixture-390-dark</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-prod-390-dark</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-fixture-390-light</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-prod-390-light</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr></tbody></table></section>
+<section class="file"><h2>All checks (198)</h2>
+<table><thead><tr><th>status</th><th>name</th><th>detail</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>before: Popover inner gap harness has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before: Popover inner gap harness renders two 20px children</td><td><code>{&amp;quot;a&amp;quot;:{&amp;quot;x&amp;quot;:193,&amp;quot;y&amp;quot;:76,&amp;quot;w&amp;quot;:120,&amp;quot;h&amp;quot;:20,&amp;quot;bottom&amp;quot;:96},&amp;quot;b&amp;quot;:{&amp;quot;x&amp;quot;:193,&amp;quot;y&amp;quot;:104,&amp;quot;w&amp;quot;:120,&amp;quot;h&amp;quot;:20,&amp;quot;bottom&amp;quot;:124}}</code></td></tr><tr class="pass"><td>PASS</td><td>before: Popover inner content gap == 8</td><td><code>{&amp;quot;gap&amp;quot;:8}</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark ContextMenu: real session-row menu opens with items</td><td><code>置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light ContextMenu: real session-row menu opens with items</td><td><code>置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark ContextMenu: real session-row menu opens with items</td><td><code>置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light ContextMenu: real session-row menu opens with items</td><td><code>置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话</code></td></tr><tr class="pass"><td>PASS</td><td>after: Popover inner gap harness has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after: Popover inner gap harness renders two 20px children</td><td><code>{&amp;quot;a&amp;quot;:{&amp;quot;x&amp;quot;:197,&amp;quot;y&amp;quot;:78,&amp;quot;w&amp;quot;:120,&amp;quot;h&amp;quot;:20,&amp;quot;bottom&amp;quot;:98},&amp;quot;b&amp;quot;:{&amp;quot;x&amp;quot;:197,&amp;quot;y&amp;quot;:110,&amp;quot;w&amp;quot;:120,&amp;quot;h&amp;quot;:20,&amp;quot;bottom&amp;quot;:130}}</code></td></tr><tr class="pass"><td>PASS</td><td>after: Popover inner content gap == 12</td><td><code>{&amp;quot;gap&amp;quot;:12}</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark ContextMenu: real session-row menu opens with items</td><td><code>置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light ContextMenu: real session-row menu opens with items</td><td><code>置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark ContextMenu: real session-row menu opens with items</td><td><code>置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light ContextMenu: real session-row menu opens with items</td><td><code>置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Dialog: section gap == 16px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Popover: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Popover: outer padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark DropdownMenu: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Tooltip: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Tooltip: inline padding == 8px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark ContextMenu: pointer offset == 6px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:605,&amp;quot;marginBottom&amp;quot;:283}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Dialog: section gap == 16px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Popover: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Popover: outer padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light DropdownMenu: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Tooltip: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Tooltip: inline padding == 8px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light ContextMenu: pointer offset == 6px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:605,&amp;quot;marginBottom&amp;quot;:283}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Dialog: section gap == 16px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Popover: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Popover: outer padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Popover: safe-area margin == 8px</td><td><code>{&amp;quot;marginRight&amp;quot;:8,&amp;quot;offsetRight&amp;quot;:-157}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark DropdownMenu: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark DropdownMenu: safe-area margin == 8px</td><td><code>{&amp;quot;marginRight&amp;quot;:8,&amp;quot;offsetRight&amp;quot;:-104}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Tooltip: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Tooltip: inline padding == 8px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark ContextMenu: pointer offset == 6px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:8,&amp;quot;marginBottom&amp;quot;:300}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark ContextMenu: safe-area margin == 8px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:8,&amp;quot;marginBottom&amp;quot;:300}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Dialog: section gap == 16px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Popover: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Popover: outer padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Popover: safe-area margin == 8px</td><td><code>{&amp;quot;marginRight&amp;quot;:8,&amp;quot;offsetRight&amp;quot;:-157}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light DropdownMenu: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light DropdownMenu: safe-area margin == 8px</td><td><code>{&amp;quot;marginRight&amp;quot;:8,&amp;quot;offsetRight&amp;quot;:-104}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Tooltip: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Tooltip: inline padding == 8px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light ContextMenu: pointer offset == 6px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:8,&amp;quot;marginBottom&amp;quot;:300}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light ContextMenu: safe-area margin == 8px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:8,&amp;quot;marginBottom&amp;quot;:300}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Dialog: section gap == 12px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Popover: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Popover: outer padding == 16px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark DropdownMenu: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Tooltip: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Tooltip: inline padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark ContextMenu: pointer offset == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:605,&amp;quot;marginBottom&amp;quot;:285}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Dialog: section gap == 12px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Popover: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Popover: outer padding == 16px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light DropdownMenu: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Tooltip: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Tooltip: inline padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light ContextMenu: pointer offset == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:605,&amp;quot;marginBottom&amp;quot;:285}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Dialog: section gap == 12px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Popover: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Popover: outer padding == 16px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Popover: safe-area margin == 4px</td><td><code>{&amp;quot;marginRight&amp;quot;:4,&amp;quot;offsetRight&amp;quot;:-153}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark DropdownMenu: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark DropdownMenu: safe-area margin == 4px</td><td><code>{&amp;quot;marginRight&amp;quot;:4,&amp;quot;offsetRight&amp;quot;:-100}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Tooltip: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Tooltip: inline padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark ContextMenu: pointer offset == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:4,&amp;quot;marginBottom&amp;quot;:302}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark ContextMenu: safe-area margin == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:4,&amp;quot;marginBottom&amp;quot;:302}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Dialog: section gap == 12px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Popover: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Popover: outer padding == 16px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Popover: safe-area margin == 4px</td><td><code>{&amp;quot;marginRight&amp;quot;:4,&amp;quot;offsetRight&amp;quot;:-153}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light DropdownMenu: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light DropdownMenu: safe-area margin == 4px</td><td><code>{&amp;quot;marginRight&amp;quot;:4,&amp;quot;offsetRight&amp;quot;:-100}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Tooltip: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Tooltip: inline padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light ContextMenu: pointer offset == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:4,&amp;quot;marginBottom&amp;quot;:302}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light ContextMenu: safe-area margin == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:4,&amp;quot;marginBottom&amp;quot;:302}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: /kit without fixture still resolves away from KitGallery</td><td><code>{&amp;quot;before&amp;quot;:&amp;quot;KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：&amp;quot;,&amp;quot;after&amp;quot;:&amp;quot;KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: /kit without fixture still resolves away from KitGallery</td><td><code>{&amp;quot;before&amp;quot;:&amp;quot;KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：&amp;quot;,&amp;quot;after&amp;quot;:&amp;quot;KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: /kit without fixture still resolves away from KitGallery</td><td><code>{&amp;quot;before&amp;quot;:&amp;quot;Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unex&amp;quot;,&amp;quot;after&amp;quot;:&amp;quot;Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unex&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: /kit without fixture still resolves away from KitGallery</td><td><code>{&amp;quot;before&amp;quot;:&amp;quot;Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unex&amp;quot;,&amp;quot;after&amp;quot;:&amp;quot;Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unex&amp;quot;}</code></td></tr></tbody></table></section>
+<section class="file"><h2>Packages / hashes</h2><pre>{
+  &quot;baselineCommit&quot;: &quot;f72f4caa0a3be4aa26ffbbd394b5a1461aa92303&quot;,
+  &quot;evidenceHeadCommit&quot;: &quot;60222a0cb34a40c601de312501a9d4f62319263f&quot;,
+  &quot;packages&quot;: {
+    &quot;before&quot;: {
+      &quot;preview&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-before-dist&quot;,
+        &quot;hash&quot;: &quot;ae24c5535db997239c82010879b27a9c9de0394646ba3ee80de4930ca454688f&quot;,
+        &quot;fileCount&quot;: 576,
+        &quot;indexSha256&quot;: &quot;e4bc86130c00612f7ed9ad4f70ea9e0b8b8bc1e6af59bd9964204555d69f0fbd&quot;
+      },
+      &quot;production&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-prod-before/Keel&quot;,
+        &quot;hash&quot;: &quot;babca18e5c88be6c3e02cd16b128b3c10d2536d282841f0ff20a017b28bd2a0d&quot;,
+        &quot;fileCount&quot;: 199,
+        &quot;indexSha256&quot;: &quot;68ba64e8c407d4a5257df21ddd522059b9db2d9ab8899b12ba1084262d349f72&quot;
+      },
+      &quot;popoverGapHarness&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-gap-before-77193/KitGallery&quot;,
+        &quot;indexSha256&quot;: &quot;f9798156a418ccc2ba31925440466c25778c1ce2d36826e2871575db3bc13c7e&quot;
+      }
+    },
+    &quot;after&quot;: {
+      &quot;preview&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-after-dist&quot;,
+        &quot;hash&quot;: &quot;f7b5fa019c6a19435d09f004b8b806424cd03fc460d79b6a4f3ccc1045c8ac04&quot;,
+        &quot;fileCount&quot;: 576,
+        &quot;indexSha256&quot;: &quot;e4bc86130c00612f7ed9ad4f70ea9e0b8b8bc1e6af59bd9964204555d69f0fbd&quot;
+      },
+      &quot;production&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-prod-after/Keel&quot;,
+        &quot;hash&quot;: &quot;e029c34ffc9f182d5a12c7b040c032f4177aa05d9c09af4c71d45eea022f5d7d&quot;,
+        &quot;fileCount&quot;: 199,
+        &quot;indexSha256&quot;: &quot;fcf68b99ad46bced8eb1521aaf3ea95e8809033bc8f3151a7ef440caefd48c54&quot;
+      },
+      &quot;popoverGapHarness&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-gap-after-77193/KitGallery&quot;,
+        &quot;indexSha256&quot;: &quot;e949d1eb986eb6bcea9c992b125ca7836afd768c9bfb13ddbcb3116bcc447c15&quot;
+      }
+    }
+  },
+  &quot;sourceHashes&quot;: {
+    &quot;before&quot;: {
+      &quot;web/src/ui/kit/components/dialog.tsx&quot;: &quot;2699ce44fff6e7b2f3a8526080c7818ae5e571215de309623dbdc4dc0f98c673&quot;,
+      &quot;web/src/ui/kit/components/popover.tsx&quot;: &quot;6254db866cce7c76e5a197ad1658fe15e98f7cecd9eee6f83d16b5bf51ce3c2b&quot;,
+      &quot;web/src/ui/kit/components/context-menu.tsx&quot;: &quot;500e9dc15e31baa65cd42409265f62844f266be63cf88d44941b3e01133dedb1&quot;,
+      &quot;web/src/ui/kit/components/dropdown-menu.tsx&quot;: &quot;64d1ecf73a5da873fa77b700fd086326851de28dcc8c6f8891e87baafe7e5f7d&quot;,
+      &quot;web/src/ui/kit/components/tooltip.tsx&quot;: &quot;bd337c8cd568ee0292fc1cc7e35491382ccdd23873f40c8f88a3b51e0b849f2b&quot;
+    },
+    &quot;after&quot;: {
+      &quot;web/src/ui/kit/components/dialog.tsx&quot;: &quot;4e7173da8d35d97b10d22bd5923690d2139d86049ad92223b704af6a9152af23&quot;,
+      &quot;web/src/ui/kit/components/popover.tsx&quot;: &quot;f31e34140e5e6607fb6c031931a123ab06bb22910c3348ee11a80fde4e30fde7&quot;,
+      &quot;web/src/ui/kit/components/context-menu.tsx&quot;: &quot;1ffe58ef535007d44ac2f4af2848cd20f11b2ad37a24167afedc93358e4fe035&quot;,
+      &quot;web/src/ui/kit/components/dropdown-menu.tsx&quot;: &quot;84263b7be721ab63d42820505b274cffa8ba2ba37696f44776f5b91e96ba4933&quot;,
+      &quot;web/src/ui/kit/components/tooltip.tsx&quot;: &quot;d136096d76849d79f42b9297faeadcd7205043688075e8c58963324adb32881e&quot;
+    }
+  },
+  &quot;cleanup&quot;: {
+    &quot;serversClosed&quot;: true,
+    &quot;tempHarnessRemoved&quot;: true,
+    &quot;browserClosed&quot;: true
+  },
+  &quot;residuals&quot;: [
+    &quot;ContextMenu open state is captured from the packaged production workspace (/?fixture=1, real secondary click on a session row) because the standalone preview's ContextMenu trigger is not drawn when a non-null menu is mounted; this is a real open state with real menu rows.&quot;,
+    &quot;The Popover inner content gap is measured in a generated two-child web harness (the canonical preview Popover scenario has one child); the harness uses the real packaged kit Popover and is removed after capture.&quot;,
+    &quot;The click-to-open performance path (feedback latency) is out of scope; this change only verifies spacing geometry.&quot;
+  ]
+}</pre></section>
+</body></html>
