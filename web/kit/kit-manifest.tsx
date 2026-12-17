@@ -593,23 +593,29 @@ export const KIT_MANIFEST: KitEntry[] = [
         children: () => (
           <>
             <Group accessibilityLabel="文本样式" priority={2}>
-              <Item priority={2} menu={<MenuItem label="加粗" />}>
-                <Toggle label="加粗" />
+              <Item priority={2} testID="toolbar-bold-item" menu={<MenuItem label="加粗" />}>
+                <Toggle testID="toolbar-bold" label="加粗" />
               </Item>
-              <Item priority={2} menu={<MenuItem label="斜体" />}>
-                <Toggle label="斜体" />
+              <Item priority={2} testID="toolbar-italic-item" menu={<MenuItem label="斜体" />}>
+                <Toggle testID="toolbar-italic" label="斜体" />
               </Item>
             </Group>
             <Separator />
             <Group accessibilityLabel="历史" priority={1}>
-              <Item priority={1} menu={<MenuItem label="撤销" />}>
-                <Button label="撤销" size="sm" />
+              <Item priority={1} testID="toolbar-undo-item" menu={<MenuItem label="撤销" />}>
+                <Button testID="toolbar-undo" label="撤销" size="sm" />
               </Item>
-              <Item priority={0} menu={<MenuItem label="重做" />}>
-                <Button label="重做" size="sm" />
+              <Item priority={0} testID="toolbar-redo-item" menu={<MenuItem label="重做" />}>
+                <Button testID="toolbar-redo" label="重做" size="sm" />
               </Item>
             </Group>
-            <Overflow accessibilityLabel="更多操作" label="更多工具">
+            {/* No `menu`: folding it would drop the action, so the bar keeps
+                it visible however narrow it gets (#466). Priority 0 makes it
+                the first fold candidate the bar must refuse. */}
+            <Item priority={0} testID="toolbar-ruler-item">
+              <Toggle testID="toolbar-ruler" label="标尺" />
+            </Item>
+            <Overflow testID="toolbar-overflow" accessibilityLabel="更多操作" label="更多工具">
               <MenuItem label="清空格式" />
             </Overflow>
           </>

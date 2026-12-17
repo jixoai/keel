@@ -35,8 +35,10 @@
 // | testID | string? | – | `id:` selector for tests |
 //
 // States: off · on (solid primary or tint wash) · outline/tint · disabled
-// (dimmed, rejects presses). TUI: the native toggle exposes its pressed
-// accessibility state; a group is one tab stop with arrow movement.
+// (dimmed, rejects presses). On a phone a toggle inside a `ToolbarItem` grows
+// to the 44px touch floor (its own press target). TUI: the native toggle
+// exposes its pressed accessibility state; a group is one tab stop with arrow
+// movement.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { context, signal, Text } from "nsh";
 import { Toggle as NativeToggle, ToggleGroup as NativeToggleGroup } from "nsh/base";
@@ -52,6 +54,8 @@ import {
   glassPrimary,
   glassStateFill,
   glassTabsTray,
+  TouchTargetContext,
+  touchTargetStyle,
 } from "./styles";
 
 export type ToggleSize = "sm" | "default" | "lg";
@@ -87,6 +91,9 @@ export function Toggle(props: {
 }) {
   const internal = signal(props.defaultPressed ?? false);
   const group = ToggleGroupContext();
+  // A tool inside a `ToolbarItem` grows to the 44px touch floor on a phone;
+  // the press target is the toggle itself, not the box around it.
+  const toolTouch = TouchTargetContext();
   const variant = () => props.variant ?? "default";
   const size = () => props.size ?? "default";
   const on = () => (group && props.value != null ? group.value().includes(props.value) : props.pressed ?? internal());
@@ -153,6 +160,7 @@ export function Toggle(props: {
         },
         face(),
         props.style ?? null,
+        touchTargetStyle(toolTouch()),
       ]}
     >
       {props.icon ? <Icon name={props.icon} size={controlIconSize(size())} tint={ink()} /> : null}

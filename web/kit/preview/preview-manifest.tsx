@@ -394,6 +394,7 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   ToolbarItemProps: "Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.",
   ToolbarOverflowProps: "Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.",
   toolbarRule: "Toolbar separator style helper; not a renderable component.",
+  TouchTargetContext: "Kit style context (the 44px touch-floor signal a Button/Toggle inside a ToolbarItem reads); not a renderable component.",
   ItemVariant: "Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.",
   ItemSize: "Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.",
   ItemMediaVariant: "Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.",

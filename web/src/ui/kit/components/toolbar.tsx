@@ -30,9 +30,9 @@
 // Props — ToolbarItem
 // | prop | type | default | notes |
 // |---|---|---|---|
-// | menu | JSX.Element? | – | the tool's row in `ToolbarOverflow` while folded |
+// | menu | JSX.Element? | – | the tool's row in `ToolbarOverflow` while folded; a tool without one never folds (the bar keeps it visible) |
 // | priority | number? | group's | higher values stay visible longer |
-// | foldable | boolean? | true | whether the tool may fold |
+// | foldable | boolean? | Boolean(menu) | whether the tool may fold; folding also needs a `menu` row |
 // | children | JSX.Element? | – | the tool (Button, Toggle, Link, a menu trigger) |
 // | testID / style / …view props | – | – | every `View` prop passes through its box |
 //
@@ -50,18 +50,27 @@
 //
 // States: default · disabled (bar/group/item) · folded (low-priority tools
 // move into the overflow menu as the bar narrows) · vertical (a column; no
-// folding) · empty (no tools). TUI: the bar is one toolbar, its buttons and
+// folding) · empty (no tools). A phone layout (window under 768 points) puts
+// the overflow trigger, each tool box and the `Button`/`Toggle` a tool wraps on
+// the kit's 44px touch floor. TUI: the bar is one toolbar, its buttons and
 // toggles are its items, and folding is off (the terminal is a fixed grid).
 import type { Bounds, JSX, StyleProp, ViewProps, ViewStyle } from "nsh";
-import { cleanup, computed, context, platform, signal, split, View } from "nsh";
+import { cleanup, computed, context, platform, signal, split, View, windowSize } from "nsh";
 import {
   Toolbar as BaseToolbar,
   ToolbarGroup as BaseToolbarGroup,
   ToolbarSeparator as BaseToolbarSeparator,
   type OpenChangeReason,
 } from "nsh/base";
-import { color, space } from "../tokens";
-import { controlHeight, controlRadius, corners, glassTabsTray } from "./styles";
+import { color, space, touchTarget } from "../tokens";
+import {
+  controlHeight,
+  controlRadius,
+  corners,
+  glassTabsTray,
+  TouchTargetContext,
+  touchTargetStyle,
+} from "./styles";
 import { DropdownMenu, DropdownMenuLabel, DropdownMenuSeparator } from "./dropdown-menu";
 import { IconButton } from "./button";
 
@@ -117,12 +126,16 @@ export type ToolbarSeparatorProps = {
 /** A tool the bar can measure and fold, plus every view prop on its box. */
 export type ToolbarItemProps = Omit<ViewProps, "children"> & {
   /** How this tool appears in `ToolbarOverflow` when folded (a
-   * `DropdownMenuItem`, a menu checkbox/item, …). */
+   * `DropdownMenuItem`, a menu checkbox/item, …). A tool without a `menu`
+   * row never folds: it has nothing to draw in the overflow menu, so the bar
+   * keeps it visible instead of dropping the action. */
   menu?: JSX.Element;
   /** Higher values stay visible on the bar longer; defaults to the enclosing
    * `ToolbarGroup`'s priority (0 outside a group). */
   priority?: number;
-  /** Whether this tool may fold into `ToolbarOverflow` (default true). */
+  /** Whether this tool may fold into `ToolbarOverflow` (default true when a
+   * `menu` row is provided, false otherwise). A tool with no `menu` row
+   * cannot fold even when this is `true`. */
   foldable?: boolean;
   /** The tool itself (a `Button`, `Toggle`, `Link`, or a menu trigger). */
   children?: JSX.Element;
@@ -163,6 +176,12 @@ export type ToolbarOverflowProps = {
 
 /** Whether the app runs on the terminal's fixed character grid. */
 const isTerminal = (): boolean => platform.idiom === "terminal";
+
+/** The phone band the kit reads for its touch floor: below 768 points the
+ * toolbar's boxes and controls take the 44px target (`Command` uses the same
+ * breakpoint). */
+const PHONE_MAX_WIDTH = 768;
+const compactLayout = (): boolean => !isTerminal() && windowSize().width < PHONE_MAX_WIDTH;
 
 /** The track's inset and inner gaps, matching the kit's 4px ladder. */
 const TRACK_PAD = 3;
@@ -400,7 +419,10 @@ export function ToolbarItem(props: ToolbarItemProps) {
   const item = bar.trackItem({
     unitId: ownUnitId,
     priority: () => own.priority ?? group?.priority() ?? 0,
-    foldable: () => own.foldable ?? true,
+    // Folding is only possible when there is a row to draw in the overflow:
+    // an item without `menu` stays on the bar even when the budget runs out
+    // (folding it would silently drop the action).
+    foldable: () => (own.foldable ?? true) && drawsMenu(own.menu),
     renderMenu: () => own.menu,
   });
   cleanup(() => item.dispose());
@@ -411,18 +433,21 @@ export function ToolbarItem(props: ToolbarItemProps) {
         <BarRule />
       </If>
       <If when={!item.isFolded()}>
-        <View
-          {...rest}
-          class={own.class}
-          classList={own.classList}
-          style={[
-            { flexDirection: bar.vertical() ? "column" : "row", alignItems: "center" },
-            own.style ?? null,
-          ]}
-          onLayout={({ bounds }) => item.measure(bounds.size.width)}
-        >
-          {own.children}
-        </View>
+        <TouchTargetContext.Provider value={compactLayout}>
+          <View
+            {...rest}
+            class={own.class}
+            classList={own.classList}
+            style={[
+              { flexDirection: bar.vertical() ? "column" : "row", alignItems: "center" },
+              own.style ?? null,
+              touchTargetStyle(compactLayout()),
+            ]}
+            onLayout={({ bounds }) => item.measure(bounds.size.width)}
+          >
+            {own.children}
+          </View>
+        </TouchTargetContext.Provider>
       </If>
     </>
   );
@@ -459,7 +484,7 @@ export function ToolbarOverflow(props: ToolbarOverflowProps) {
             disabled={disabled()}
             testID={props.testID}
             tooltip={props.tooltip}
-            style={props.style}
+            style={[touchTargetStyle(compactLayout()), props.style ?? null]}
           />
         }
         placement={props.side ?? "bottom"}
@@ -518,13 +543,23 @@ function drawsExtra(kids: JSX.Element): boolean {
   return kids !== null && kids !== undefined && kids !== false;
 }
 
+/** Whether a tool has an overflow row to draw when folded: `null`,
+ * `undefined`, `false` and an empty list draw nothing, so such a tool can
+ * never fold. */
+function drawsMenu(kids: JSX.Element | undefined): boolean {
+  if (kids === null || kids === undefined || kids === false) return false;
+  if (Array.isArray(kids)) return kids.some(drawsMenu);
+  return true;
+}
+
 /** Horizontal space a `toolbarRule` and its two gaps add between adjacent
  * visible units, over a single gap. */
 const TRACK_PAD_TOTAL = TRACK_PAD * 2;
 const RULE_EXTRA = RULE_WIDTH + RULE_MARGIN_HORIZONTAL * 2 + TRACK_GAP;
-/** The width the folding budget reserves for the "⋯" trigger: the kit's
- * default icon button is square at the 28px control height. */
-const OVERFLOW_TRIGGER_WIDTH = controlHeight("default");
+/** The width the folding budget reserves for the "⋯" trigger: the icon
+ * button's 28px box on a pointer layout, its 44px touch floor on a phone. */
+const overflowTriggerWidth = (): number =>
+  compactLayout() ? touchTarget : controlHeight("default");
 /** One frame's grace before a tool that never lays out stops hiding the bar. */
 const SETTLE_TIMEOUT_MS = 32;
 
@@ -610,7 +645,7 @@ function createToolbarState(
         total += visible.reduce((sum, entry) => sum + entry.width, 0) + Math.max(0, visible.length - 1) * TRACK_GAP;
       }
       if (visibleUnitCount > 1) total += (visibleUnitCount - 1) * (TRACK_GAP + RULE_EXTRA);
-      if (set.size > 0 || alwaysOverflow) total += (visibleUnitCount > 0 ? TRACK_GAP : 0) + OVERFLOW_TRIGGER_WIDTH;
+      if (set.size > 0 || alwaysOverflow) total += (visibleUnitCount > 0 ? TRACK_GAP : 0) + overflowTriggerWidth();
       return total <= budget;
     };
 

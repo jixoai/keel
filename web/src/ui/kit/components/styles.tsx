@@ -5,7 +5,7 @@
 // Every value here is read *inside* a function: kit style fragments never
 // snapshot a token at module load, so an appearance switch re-renders them.
 import type { OS, StyleProp, ViewStyle } from "nsh";
-import { platform } from "nsh";
+import { context, platform } from "nsh";
 import { alpha, color, radius, space, touchTarget } from "../tokens";
 
 /** Rounded surfaces ease their corners into the edges (iOS's continuous
@@ -33,6 +33,12 @@ export const touchStyle = (compact: boolean): StyleProp<ViewStyle> =>
  * floor without being capped at it. */
 export const touchTargetStyle = (compact: boolean): StyleProp<ViewStyle> =>
   compact ? { minWidth: touchTarget, minHeight: touchTarget } : null;
+
+/** Whether an interactive child sits in a container that holds the 44px
+ * touch floor on a phone (`ToolbarItem`). A `Button` / `Toggle` inside one
+ * grows to the floor itself, so the finger hits the control, not just the
+ * box around it; outside one this reads `false` and nothing changes. */
+export const TouchTargetContext = context<() => boolean>(() => false);
 
 /** The touch floor for a control that takes an explicit height (Input,
  * Select, Combobox, InputGroup, Segmented): `undefined` leaves the size
