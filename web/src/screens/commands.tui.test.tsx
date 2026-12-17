@@ -144,6 +144,16 @@ test("TUI: 未解析的前缀名——发送被拒绝，屏幕写明不在目录
   await view.waitFor("id:composer-commands-pick-demo.workflow:note");
   expect(view.value("id:composer-input")).toBe("/demo.workflow:");
   await view.type("id:composer-input", " 今天先发布");
+  // The send resolves the Composer's draft, so the draft is the readiness
+  // condition: the field holds the whole line (native text) and the menu is
+  // gone (the draft's first token has whitespace). Issue #459 saw the CI
+  // send lose the trailing colon between the field check above and here;
+  // this waits on both states instead of pressing while either is in flight,
+  // and stays a failure-real assertion: a draft that really lost the colon
+  // fails on the value, and one that never saw the space fails on the menu.
+  await view.waitUntil(() => view.value("id:composer-input") === "/demo.workflow: 今天先发布");
+  expect(view.value("id:composer-input")).toBe("/demo.workflow: 今天先发布");
+  await view.waitFor("id:composer-commands", { state: "gone" });
   await view.press("label:发送");
   await view.waitFor("text:/命令 \\/demo\\.workflow: 不在当前目录中。/");
   expect(joined(view)).toContain("命令 /demo.workflow: 不在当前目录中。");
