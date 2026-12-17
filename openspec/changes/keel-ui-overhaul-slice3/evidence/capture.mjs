@@ -560,6 +560,8 @@ function buildFileAudit(shotIndex) {
   add("web/src/screens/board/queue.tsx", "board-");
   add("web/src/screens/board/task.tsx", "board-");
   add("web/src/screens/board/harness.tsx", "state-board-");
+  add("web/src/screens/books/chapters.tsx", "state-bots-");
+  add("web/src/plugins/fixtures/hello-chunk.tsx", "plugins-");
   add("web/src/screens/books/bots.tsx", "bots-");
   add("web/src/screens/books/teams.tsx", "teams-");
   add("web/src/screens/plugins.tsx", "plugins-");
