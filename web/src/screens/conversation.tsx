@@ -347,7 +347,7 @@ const TRANSCRIPT_MAX_LINE_BOX = 34;
 /** The strong section covers a large heading plus one prose line: the header
  * is a hard edge, so a cut paragraph below the first line must not show
  * through the taper either. */
-const TOP_VEIL_STRONG_STEPS = Math.ceil((TRANSCRIPT_MAX_LINE_BOX + 24) / 2);
+const TOP_VEIL_STRONG_STEPS = Math.ceil((TRANSCRIPT_MAX_LINE_BOX + 48) / 2);
 /** 29 steps = 58px at 1.0: the strong section is the theme background, not a
  * translucent scrim. A tall approval card can pull a previous line close to
  * the hard header edge, and alpha alone still let its glyphs read through on
