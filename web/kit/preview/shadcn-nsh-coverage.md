@@ -11,14 +11,15 @@ or `web/src/embed/**` instead of a reusable kit export. Vendored non-kit code un
 
 | Status | Count | Meaning |
 |---|---:|---|
-| covered | 46 | reusable Keel kit export (exact or documented near-equivalent) |
+| covered | 48 | reusable Keel kit export (exact or documented near-equivalent) |
 | page-fitted | 13 | implemented in production screens but not extracted to the kit |
-| missing | 28 | no reusable kit export and no clear production implementation |
+| missing | 26 | no reusable kit export and no clear production implementation |
 | **total** | **87** | all v0.20.0 docs component slugs, each listed once |
 
 **Apple Theme catalog (`web/kit/preview/canvas/apple/App.tsx`)**: 16 cards render **21 real
-shadcn-nsh modules** with `selectTheme(apple)`: 9 `missing` slugs + 5 slugs now covered in the
-Keel kit (`toggle`, `link`, `number-input`, `password-input`, `status`) + 7 `page-fitted` slugs.
+shadcn-nsh modules** with `selectTheme(apple)`: 7 `missing` slugs + 7 slugs now covered in the
+Keel kit (`toggle`, `link`, `number-input`, `password-input`, `status`, `toolbar`, `item`) + 7
+`page-fitted` slugs.
 The catalog does not claim to render the remaining 19 missing slugs (Slider is among them, below).
 
 **UNCOVERED — Slider**: shadcn-nsh v0.20.0 `packages/ui/slider.tsx:152` fails `nsh check`
@@ -34,9 +35,9 @@ falling back to `en-US.ui.*` keys.
 ## Priority of missing components
 
 - **P0 (0)**: none — `toggle`, `link`, `nav-stack` extracted into the Keel kit (#441).
-- **P1 (13)**: `slider` (blocked upstream), `calendar`, `date-picker`, `time-field`,
-  `system-date-time-picker`, `toolbar`, `listbox`, `item`, `data-table`,
-  `collapsing-header`, `diff-view`, `editor`, `image-viewer`.
+- **P1 (11)**: `slider` (blocked upstream), `calendar`, `date-picker`, `time-field`,
+  `system-date-time-picker`, `listbox`, `data-table`, `collapsing-header`, `diff-view`,
+  `editor`, `image-viewer`.
 - **P2 (15)**: `otp-input`, `rating`, `hover-card`, `carousel`, `color-picker`,
   `emoji-picker`, `plot`, `terminal`, `dock-area`, `menubar`, `system-switch`,
   `system-segmented-control`, `pressable`, `refresh-indicator`, `swipe-actions`.
@@ -84,7 +85,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | image-viewer | ImageViewer | missing | Thumbnails only — `web/src/screens/attachment-row.tsx:349` | P1 | No |
 | input | Input | covered | `Input` — `web/src/ui/kit/components/input.tsx:32` | — | No |
 | input-group | InputGroup | covered | `InputGroup` — `web/src/ui/kit/components/input-group.tsx:117` | — | No |
-| item | Item | missing | No generic Item; ad hoc rows such as `PluginRow` — `web/src/screens/settings.tsx:6363` | P1 | Yes |
+| item | Item | covered | `Item` / `ItemGroup` / `ItemMedia` — `web/src/ui/kit/components/item.tsx:222`, `:188`, `:240` | — | Yes |
 | kbd | Kbd | covered | `Kbd` — `web/src/ui/kit/components/kbd.tsx:54` | — | No |
 | label | Label | covered | `Label` — `web/src/ui/kit/components/label.tsx:19` | — | No |
 | link | Link | covered | `Link` — `web/src/ui/kit/components/link.tsx:38` | — | Yes |
@@ -132,7 +133,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | title-bar | TitleBar | page-fitted | `TitleBar` — `web/src/screens/system-bar.tsx:139` | Extract to kit | No |
 | toast | Toast | covered | `Toast` / `ToastViewport` — `web/src/ui/kit/components/toast.tsx:61`, `:147` | — | No |
 | toggle | Toggle | covered | `Toggle` / `ToggleGroup` — `web/src/ui/kit/components/toggle.tsx:68`, `:180` | — | Yes |
-| toolbar | Toolbar | missing | Composer action row only — `web/src/screens/composer.tsx:920` | P1 | Yes |
+| toolbar | Toolbar | covered | `Toolbar` / `ToolbarGroup` / `ToolbarOverflow` — `web/src/ui/kit/components/toolbar.tsx:299`, `:328`, `:433` | — | Yes |
 | tooltip | Tooltip | covered | `Tooltip` — `web/src/ui/kit/components/tooltip.tsx:28` | — | No |
 | trace | ToolRow | page-fitted | Agent step rows — `web/src/screens/messages.tsx:400`; `ReasoningBlock` at `:256` | Extract to kit | No |
 | tree | SandboxRow | page-fitted | Tree rows — `web/src/screens/sandbox-tree.tsx:187`; `web/src/screens/books/task-panel.tsx:257` | Extract to kit | Yes |

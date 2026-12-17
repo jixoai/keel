@@ -503,6 +503,143 @@ export const KIT_MANIFEST: KitEntry[] = [
     ],
   },
   {
+    name: "Toolbar",
+    group: "container",
+    base: { accessibilityLabel: "编辑器工具栏" },
+    compose: (need) => {
+      const Group = need("ToolbarGroup");
+      const Item = need("ToolbarItem");
+      const Separator = need("ToolbarSeparator");
+      const Overflow = need("ToolbarOverflow");
+      const Toggle = need("Toggle");
+      const Button = need("Button");
+      const MenuItem = need("DropdownMenuItem");
+      return {
+        // A function child defers the groups until the bar's provider is
+        // mounted; the gallery's compose runs before any component mounts.
+        children: () => (
+          <>
+            <Group accessibilityLabel="文本样式" priority={2}>
+              <Item priority={2} menu={<MenuItem label="加粗" />}>
+                <Toggle label="加粗" />
+              </Item>
+              <Item priority={2} menu={<MenuItem label="斜体" />}>
+                <Toggle label="斜体" />
+              </Item>
+            </Group>
+            <Separator />
+            <Group accessibilityLabel="历史" priority={1}>
+              <Item priority={1} menu={<MenuItem label="撤销" />}>
+                <Button label="撤销" size="sm" />
+              </Item>
+              <Item priority={0} menu={<MenuItem label="重做" />}>
+                <Button label="重做" size="sm" />
+              </Item>
+            </Group>
+            <Overflow accessibilityLabel="更多操作" label="更多工具">
+              <MenuItem label="清空格式" />
+            </Overflow>
+          </>
+        ),
+      };
+    },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { children: null } },
+    ],
+    note: "工具条：native Toolbar + 分组/分隔线 + ToolbarItem 折叠 + ToolbarOverflow。",
+  },
+  {
+    name: "Item",
+    group: "container",
+    compose: (need) => {
+      const Media = need("ItemMedia");
+      const Content = need("ItemContent");
+      const Title = need("ItemTitle");
+      const Description = need("ItemDescription");
+      const Actions = need("ItemActions");
+      const Header = need("ItemHeader");
+      const Footer = need("ItemFooter");
+      const Toggle = need("Toggle");
+      const Badge = need("Badge");
+      return {
+        children: (
+          <>
+            <Header>
+              {text("今日")}
+              {text("2 项")}
+            </Header>
+            <Media variant="icon">{text("K")}</Media>
+            <Content>
+              <Title>龙骨运行时</Title>
+              <Description>本地推理已启用 · 2 个任务运行中</Description>
+            </Content>
+            <Actions>
+              <Badge label="运行中" variant="success" />
+              <Toggle label="关注" />
+            </Actions>
+            <Footer>{text("更新于 09:41")}</Footer>
+          </>
+        ),
+      };
+    },
+    states: [
+      { id: "default" },
+      { id: "empty", props: { children: null } },
+    ],
+    note: "条目行：媒体、标题/描述与末尾操作；variant 与 size 由预览变体切换。",
+  },
+  {
+    name: "ItemGroup",
+    group: "container",
+    compose: (need) => {
+      const Group = need("ItemGroup");
+      const Item = need("Item");
+      const Separator = need("ItemSeparator");
+      const Media = need("ItemMedia");
+      const Content = need("ItemContent");
+      const Title = need("ItemTitle");
+      const Description = need("ItemDescription");
+      const Actions = need("ItemActions");
+      const Toggle = need("Toggle");
+      const Badge = need("Badge");
+      return {
+        children: (
+          <Group>
+            <Item variant="outline">
+              <Media variant="icon">{text("K")}</Media>
+              <Content>
+                <Title>龙骨运行时</Title>
+                <Description>本地推理已启用 · 2 个任务运行中</Description>
+              </Content>
+              <Actions>
+                <Badge label="运行中" variant="success" />
+                <Toggle label="关注" testID="item-group-toggle" />
+              </Actions>
+            </Item>
+            <Separator />
+            <Item size="sm">
+              <Media variant="icon">{text("W")}</Media>
+              <Content>
+                <Title>工作区同步</Title>
+                <Description>事件日志已追平</Description>
+              </Content>
+              <Actions>
+                <Badge label="空闲" variant="outline" />
+              </Actions>
+            </Item>
+          </Group>
+        ),
+      };
+    },
+    states: [
+      { id: "default" },
+      { id: "empty", props: { children: null } },
+    ],
+    note: "条目列表：ItemGroup + Item + ItemSeparator，列表语义 role=list。",
+  },
+  {
     name: "ScrollArea",
     group: "container",
     base: { maxHeight: 96, children: text("滚动内容") },
