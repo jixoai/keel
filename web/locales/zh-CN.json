@@ -2914,5 +2914,11 @@
   "auth.error.logoutFailed": "退出登录没有完成：%{message}。请重试。",
   "settings.models.protocol.openaiCompat": "OpenAI 兼容",
   "settings.models.protocol.openaiResponses": "OpenAI Responses",
-  "settings.models.protocol.anthropicMessages": "Anthropic Messages"
+  "settings.models.protocol.anthropicMessages": "Anthropic Messages",
+  "model.catalog.inputLabel": "输入价",
+  "model.catalog.outputLabel": "输出价",
+  "model.catalog.sideFree": "%{side}免费",
+  "model.catalog.unit": "每 1M tokens",
+  "model.catalog.contextPrefix": "上下文 %{tokens}",
+  "model.catalog.outputUndeclaredLimit": "输出上限未声明"
 }

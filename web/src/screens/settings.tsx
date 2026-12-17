@@ -2464,7 +2464,7 @@ function ProvidersSection() {
               color: color.mutedForeground,
             }}
           >
-            一个服务商一张卡片；点「配置」只编辑这一个，保存后立即生效。
+            {t("settings.models.providers.description")}
           </Text>
         </View>
         <Button

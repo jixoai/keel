@@ -504,8 +504,12 @@ export function modelFactsOf(input: ModelFactsInput): ModelFacts {
   const context = tokenCountOf(input.contextWindow);
   const maxOutput = tokenCountOf(input.maxOutputTokens);
   const capability = [
-    context === undefined ? "上下文未声明" : `上下文 ${formatTokens(context)}`,
-    maxOutput === undefined ? "输出上限未声明" : `输出上限 ${formatTokens(maxOutput)}`,
+    context === undefined
+      ? t("model.catalog.contextUndeclared")
+      : t("model.catalog.contextPrefix", { tokens: formatTokens(context) }),
+    maxOutput === undefined
+      ? t("model.catalog.outputUndeclaredLimit")
+      : t("model.catalog.outputLimit", { tokens: formatTokens(maxOutput) }),
   ].join(" · ");
   const free = isFree(input.pricing);
   const inputPrice = input.pricing?.input;
@@ -514,22 +518,22 @@ export function modelFactsOf(input: ModelFactsInput): ModelFacts {
   const notes = input.pricing?.notes?.trim() || "";
   // A notes-only block still explains why no number is shown (the old
   // `priceSummary` did the same); it never becomes a fabricated rate.
-  let price = notes ? `价格未声明（${notes}）` : "价格未声明";
+  let price = notes ? t("model.catalog.priceWithNotes", { notes }) : t("model.catalog.priceUndeclared");
   let unit = "";
   if (free) {
-    price = "免费";
+    price = t("model.catalog.free");
   } else if (inputPrice !== undefined || outputPrice !== undefined) {
     // A declared zero side is free, not "USD 0": the reader compares the
     // sides, and a zero currency amount reads like a misconfigured price.
     const side = (label: string, value: number) =>
-      value === 0 ? `${label}免费` : `${label} ${formatPrice(value, currency)}`;
+      value === 0 ? t("model.catalog.sideFree", { side: label }) : `${label} ${formatPrice(value, currency)}`;
     const parts: string[] = [];
-    if (inputPrice !== undefined) parts.push(side("输入价", inputPrice));
-    if (outputPrice !== undefined) parts.push(side("输出价", outputPrice));
+    if (inputPrice !== undefined) parts.push(side(t("model.catalog.inputLabel"), inputPrice));
+    if (outputPrice !== undefined) parts.push(side(t("model.catalog.outputLabel"), outputPrice));
     price = parts.join(" · ");
     // Only a positive side has a per-token unit; an all-zero declaration is
     // already answered by the free wording.
-    unit = (inputPrice ?? 0) > 0 || (outputPrice ?? 0) > 0 ? "每 1M tokens" : "";
+    unit = (inputPrice ?? 0) > 0 || (outputPrice ?? 0) > 0 ? t("model.catalog.unit") : "";
   }
   return {
     capability,

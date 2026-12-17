@@ -2914,5 +2914,11 @@
   "auth.error.logoutFailed": "Sign-out did not complete: %{message}. Retry.",
   "settings.models.protocol.openaiCompat": "OpenAI compatible",
   "settings.models.protocol.openaiResponses": "OpenAI Responses",
-  "settings.models.protocol.anthropicMessages": "Anthropic Messages"
+  "settings.models.protocol.anthropicMessages": "Anthropic Messages",
+  "model.catalog.inputLabel": "Input",
+  "model.catalog.outputLabel": "Output",
+  "model.catalog.sideFree": "%{side} free",
+  "model.catalog.unit": "/ 1M tokens",
+  "model.catalog.contextPrefix": "Context %{tokens}",
+  "model.catalog.outputUndeclaredLimit": "Output limit not declared"
 }
