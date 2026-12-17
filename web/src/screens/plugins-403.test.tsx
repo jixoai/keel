@@ -6,7 +6,7 @@
 import { expect, open, test } from "nsh/test";
 
 test("TUI: 插件 403 的「重新读取」真的重读并渲染清单", async () => {
-  const app = await open("./plugins-403.harness.tsx");
+  const app = await open("./plugins-403.harness.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
   await app.waitFor("id:plugins-page", { timeout: 30_000 });
   // `plugins-no-permission` is shared by the install/create faces too, so the
   // read-refusal copy is the specific selector for this scenario.
@@ -23,4 +23,22 @@ test("TUI: 插件 403 的「重新读取」真的重读并渲染清单", async (
   const probesAfter = app.texts().find((text) => text.startsWith("probes="));
   expect(probesBefore).toBe("probes=1");
   expect(probesAfter).toBe("probes=2");
+}, 120_000);
+test("TUI: plugins English — permission, reload and inventory labels are English", async () => {
+  const app = await open("./plugins-403.harness.tsx", {
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+  });
+  await app.waitFor("id:plugins-page", { timeout: 30_000 });
+  await app.waitFor("text:/No permission to read plugins/", { timeout: 30_000 });
+  const page = app.texts().join("\n");
+  expect(page).toContain("Plugins");
+  expect(page).toContain("Installed plugins");
+  expect(page).toContain("Reload");
+  expect(page).not.toContain("没有权限");
+  await app.host.send("plugins-harness:serve-inventory");
+  await app.wait(120);
+  await app.press("label:Reload the plugin inventory");
+  await app.waitFor("id:plugin-demo.plugin", { timeout: 10_000 });
+  expect(app.texts().join("\n")).not.toContain("No permission to read plugins");
 }, 120_000);

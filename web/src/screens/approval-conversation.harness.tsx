@@ -17,6 +17,23 @@ const scenario = (): string => String(host.params.scenario ?? "timeout");
 const SESSION = "s-approval-states";
 
 const decision = (): DecisionView => {
+  if (scenario() === "answered" || scenario() === "answered-no-facts") {
+    const at = "2026-12-17T10:02:00Z";
+    return {
+      decisionId: "dec-answered",
+      seq: 2,
+      kind: "confirm",
+      question: "Release Keel 0.1.0 to production?",
+      options: [{ optionId: "approve", label: "Approve release" }],
+      status: "answered",
+      ...(scenario() === "answered"
+        ? {
+            answeredAt: Date.parse(at),
+            answer: { optionId: "approve", at, answeredBy: "李娜" },
+          }
+        : { answer: { optionId: "approve" } }),
+    };
+  }
   if (scenario() === "timeout") {
     return {
       decisionId: "dec-timeout",

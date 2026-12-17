@@ -651,8 +651,25 @@ const providerNameOf = (provider: DraftProvider): string =>
 
 interface ProviderStatus {
   variant: "success" | "warning" | "destructive";
-  label: "已配置" | "未配置" | "不可用";
+  label: string;
 }
+
+const availabilityLabel = (label: string): string => {
+  switch (label) {
+    case "已配置":
+      return t("settings.models.availability.configured");
+    case "不可用":
+      return t("settings.models.availability.unavailable");
+    case "可执行":
+      return t("settings.models.availability.executable");
+    case "不可执行":
+      return t("settings.models.availability.notExecutable");
+    case "未验证":
+      return t("settings.models.availability.unverified");
+    default:
+      return label;
+  }
+};
 
 /** The badge's state. 已配置 = the process can resolve the credential (or the
  * provider declares `access.type: "none"`), the provider declares models, and
@@ -662,14 +679,14 @@ interface ProviderStatus {
  * the issue — not the flag — is what makes this 不可用. */
 const providerStatusOf = (provider: DraftProvider): ProviderStatus => {
   if (provider.modelIds.length === 0) {
-    return { variant: "warning", label: "未配置" };
+    return { variant: "warning", label: t("settings.models.availability.unconfigured") };
   }
   if (!provider.noKey && !provider.credential.trim()) {
-    return { variant: "warning", label: "未配置" };
+    return { variant: "warning", label: t("settings.models.availability.unconfigured") };
   }
   const resolved = store.providers().find((row) => row.providerId === provider.id);
   const status = providerAvailability(resolved);
-  return { variant: status.variant, label: status.label };
+  return { variant: status.variant, label: availabilityLabel(status.label) };
 };
 
 /** The protocol templates the document validator knows, each under the name a
@@ -730,7 +747,7 @@ function IssueLine(props: { issue: () => SettingsIssue; availability?: boolean; 
               color: color.foreground,
             }}
           >
-            {`不可用：${human()}`}
+            {t("settings.common.unavailable", { reason: human() })}
           </Text>
           <If when={human() !== props.issue().message || !!props.issue().field}>
             {/* The raw server sentence and its field path stay readable below
@@ -803,7 +820,7 @@ function Notice(props: {
 
 function ErrorBlock(props: { text: string; onRetry?: () => void }) {
   return (
-    <Notice tone="danger" accessibilityLabel="加载失败">
+    <Notice tone="danger" accessibilityLabel={t("settings.common.loadFailed")}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         <Icon name="alert" size={iconSize.sm} tint={color.danger} />
         <Text
@@ -817,7 +834,7 @@ function ErrorBlock(props: { text: string; onRetry?: () => void }) {
           {props.text}
         </Text>
         <If when={!!props.onRetry}>
-          <Button variant="outline" size="sm" label="重试" onPress={props.onRetry} />
+          <Button variant="outline" size="sm" label={t("common.retry")} onPress={props.onRetry} />
         </If>
       </View>
     </Notice>
@@ -1423,7 +1440,7 @@ function CurrentModelCard() {
     if (draft) return providerNameOf(draft);
     const resolved = store.providers().find((provider) => provider.providerId === current.providerId);
     if (resolved) return providerDisplayName(resolved);
-    return current.providerId ? displayNameOf(current.providerId) : "未指定服务商";
+    return current.providerId ? displayNameOf(current.providerId) : t("settings.models.providerUnspecified");
   };
   const actions = () => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
@@ -1431,8 +1448,8 @@ function CurrentModelCard() {
         testID="settings-change-default"
         variant="default"
         size="sm"
-        label="更换"
-        accessibilityLabel="更换默认模型"
+        label={t("settings.models.change")}
+        accessibilityLabel={t("settings.models.changeA11y")}
         onPress={openReplaceDialog}
         style={touchStyle()}
       />
@@ -1444,8 +1461,8 @@ function CurrentModelCard() {
           variant="ghost"
           size="sm"
           icon="refresh"
-          label="重新读取"
-          accessibilityLabel="重新读取模型配置"
+          label={t("settings.models.reload")}
+          accessibilityLabel={t("settings.models.reloadA11y")}
           onPress={() => void store.loadModelsPanel()}
           style={touchStyle()}
         />
@@ -1455,8 +1472,8 @@ function CurrentModelCard() {
   return (
     <Card testID="settings-current">
       <CardHeader
-        title="当前默认模型"
-        description="配置保存后立即生效，无需重启；在飞的任务继续用旧配置跑完。"
+        title={t("settings.models.current.title")}
+        description={t("settings.models.current.description")}
         // 390: the action moves below the heading so the purpose sentence keeps
         // the card's full width (it used to split 在飞 across lines).
         action={windowSize().width < MODELS_COMPACT_MAX_WINDOW_PX ? undefined : actions()}
@@ -1466,7 +1483,7 @@ function CurrentModelCard() {
       </If>
       <CardContent>
         <If when={store.settingsLoading() && !store.settings()}>
-          <Skeleton lines={2} accessibilityLabel="正在读取模型配置" testID="settings-models-loading" />
+          <Skeleton lines={2} accessibilityLabel={t("settings.models.loading")} testID="settings-models-loading" />
         </If>
         <If when={!!store.settingsError()}>
           <ErrorBlock
@@ -1524,7 +1541,7 @@ function CurrentModelCard() {
                     testID="settings-default-facts"
                   />
                   <If when={isFree(defaultModel()?.pricing)}>
-                    <Badge variant="success" label="免费" style={{ alignSelf: "flex-start" }} />
+                    <Badge variant="success" label={t("settings.models.free")} style={{ alignSelf: "flex-start" }} />
                   </If>
                 </View>
               </If>
@@ -1534,10 +1551,10 @@ function CurrentModelCard() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
             <Badge
               variant={store.settings()?.source === "stored" ? "info" : "secondary"}
-              label={store.settings()?.source === "stored" ? "已保存覆盖" : "部署默认"}
+              label={store.settings()?.source === "stored" ? t("settings.models.source.stored") : t("settings.models.source.deployment")}
             />
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              第 {store.settings()?.revision ?? 0} 版
+              {t("settings.models.revision", { revision: store.settings()?.revision ?? 0 })}
             </Text>
           </View>
         </If>
@@ -1552,17 +1569,17 @@ function SaveFeedback() {
   return (
     <>
       <If when={saveAttempted() && store.settingsIssues().length > 0}>
-        <Notice tone="danger" accessibilityLabel="保存被拒绝" testID="settings-save-issues">
+        <Notice tone="danger" accessibilityLabel={t("settings.models.save.rejected")} testID="settings-save-issues">
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.danger }}>
-            保存被拒绝（{store.settingsIssues().length} 项）
+            {t("settings.models.save.rejectedCount", { count: store.settingsIssues().length })}
           </Text>
           <IssueList issues={() => store.settingsIssues()} />
         </Notice>
       </If>
       <If when={saveAttempted() && store.settingsConflict() !== null}>
-        <Notice tone="warning" accessibilityLabel="文档冲突" testID="settings-save-conflict">
+        <Notice tone="warning" accessibilityLabel={t("settings.models.save.conflict")} testID="settings-save-conflict">
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
-            配置已被其它写入更新
+            {t("settings.models.save.conflictTitle")}
           </Text>
           <Text
             style={{
@@ -1571,13 +1588,13 @@ function SaveFeedback() {
               color: color.foreground,
             }}
           >
-            刷新以载入最新文档，再重新保存你的改动；本次修改没有被写入。
+            {t("settings.models.save.conflictBody")}
           </Text>
           <View style={{ flexDirection: "row" }}>
             <Button
               variant="outline"
               size="sm"
-              label="刷新最新文档"
+              label={t("settings.models.save.conflictRefresh")}
               onPress={() => {
                 rawDirty.set(false);
                 void store.loadModelsPanel();
@@ -1587,7 +1604,7 @@ function SaveFeedback() {
         </Notice>
       </If>
       <If when={saveAttempted() && !!saveFailure()}>
-        <Notice tone="danger" accessibilityLabel="保存失败" testID="settings-save-failure">
+        <Notice tone="danger" accessibilityLabel={t("settings.models.save.failed")} testID="settings-save-failure">
           <Text
             style={{
               fontSize: typeScale.sm,
@@ -2187,7 +2204,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
     store.providers().find((provider) => provider.providerId === props.provider().id);
   const wire = () => {
     const provider = props.provider();
-    const protocol = protocolLabel(provider.apiType) || "协议未设置";
+    const protocol = protocolLabel(provider.apiType) || t("settings.models.protocol.unset");
     return provider.baseUrl
       ? `${protocol} · ${provider.baseUrl}`
       : `${protocol} · 服务地址未设置`;
@@ -2229,7 +2246,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
               before the model list (a per-row repeat would drown the facts). */}
           <IssueList issues={() => resolved()?.issues ?? []} availability />
           <If when={props.provider().modelIds.length === 0}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>还没有模型</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("settings.models.noModels")}</Text>
           </If>
           <Each of={props.provider().modelIds} key={(modelId) => modelId}>
             {(modelId) => (
@@ -2272,10 +2289,10 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                     variant={
                       modelAvailability(resolvedModel(modelId()), resolved()).variant
                     }
-                    label={modelAvailability(resolvedModel(modelId()), resolved()).label}
+                    label={availabilityLabel(modelAvailability(resolvedModel(modelId()), resolved()).label)}
                     accessibilityLabel={
                       modelAvailability(resolvedModel(modelId()), resolved()).reason ??
-                      modelAvailability(resolvedModel(modelId()), resolved()).label
+                      availabilityLabel(modelAvailability(resolvedModel(modelId()), resolved()).label)
                     }
                     style={{ flexShrink: 0 }}
                   />
@@ -2283,7 +2300,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                     <Badge
                       testID={`provider-model-free-${props.provider().id}-${modelId()}`}
                       variant="success"
-                      label="免费"
+                      label={t("settings.models.free")}
                       style={{ flexShrink: 0 }}
                     />
                   </If>
@@ -2293,7 +2310,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                       variant="ghost"
                       size="icon"
                       icon="tool"
-                      accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
+                      accessibilityLabel={t("settings.models.editModelA11y", { name: displayNameOf(modelId()) })}
                       onPress={() => openModelEditor(props.provider().id, modelId())}
                       style={touchSquare()}
                     />
@@ -2318,8 +2335,8 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                     variant="ghost"
                     size="sm"
                     icon="tool"
-                    label="参数"
-                    accessibilityLabel={`编辑模型 ${displayNameOf(modelId())} 的参数`}
+                    label={t("settings.models.parameters")}
+                    accessibilityLabel={t("settings.models.editModelA11y", { name: displayNameOf(modelId()) })}
                     onPress={() => openModelEditor(props.provider().id, modelId())}
                     style={touchStyle()}
                   />
@@ -2338,10 +2355,10 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                 style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}
               >
                 {props.provider().noKey
-                  ? "无需密钥"
+                  ? t("settings.models.credential.none")
                   : props.provider().credential
                     ? credentialReferenceDisplay(props.provider().credential)
-                    : "凭据未设置"}
+                    : t("settings.models.credential.unset")}
               </Text>
               <If when={!!store.providerCredentialPreview(props.provider().id)}>
                 <Text
@@ -2358,7 +2375,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                 variant="ghost"
                 size="sm"
                 icon="copy"
-                label="复制"
+                label={t("settings.models.copy")}
                 accessibilityLabel={`复制 ${providerNameOf(props.provider())}`}
                 onPress={() => openAddProvider("copy", props.provider().id)}
                 style={touchStyle()}
@@ -2367,7 +2384,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
                 testID={`provider-configure-${props.provider().id}`}
                 variant="outline"
                 size="sm"
-                label="配置"
+                label={t("settings.models.configure")}
                 accessibilityLabel={`配置 ${providerNameOf(props.provider())}`}
                 onPress={() => openProviderEditor(props.provider().id)}
                 style={touchStyle()}
@@ -2386,10 +2403,10 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
               style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}
             >
               {props.provider().noKey
-                ? "无需密钥"
+                ? t("settings.models.credential.none")
                 : props.provider().credential
                   ? credentialReferenceDisplay(props.provider().credential)
-                  : "凭据未设置"}
+                  : t("settings.models.credential.unset")}
             </Text>
             <If when={!!store.providerCredentialPreview(props.provider().id)}>
               <Text
@@ -2414,7 +2431,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
               testID={`provider-configure-${props.provider().id}`}
               variant="outline"
               size="sm"
-              label="配置"
+              label={t("settings.models.configure")}
               accessibilityLabel={`配置 ${providerNameOf(props.provider())}`}
               onPress={() => openProviderEditor(props.provider().id)}
               style={touchStyle()}
@@ -2436,7 +2453,7 @@ function ProvidersSection() {
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space.md, flexWrap: "wrap" }}>
         <View style={{ flex: 1, minWidth: column.prose, gap: space.xxs }}>
           <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
-            Provider
+            {t("settings.models.providers.label")}
           </Text>
           <Text
             style={{
@@ -2453,22 +2470,22 @@ function ProvidersSection() {
           variant="outline"
           size="sm"
           icon="plus"
-          label="添加 Provider"
-          accessibilityLabel="添加 Provider"
+          label={t("settings.models.provider.add")}
+          accessibilityLabel={t("settings.models.provider.add")}
           onPress={() => openAddProvider("preset")}
           style={touchStyle()}
         />
       </View>
       <If when={!!providerAddCleanup()}>
-        <Notice tone="warning" accessibilityLabel="草稿清理未完成" testID="provider-add-cleanup-notice">
+        <Notice tone="warning" accessibilityLabel={t("settings.models.cleanup.title")} testID="provider-add-cleanup-notice">
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
             上次添加留下了临时草稿
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-            {`${providerAddCleanup()?.reason ?? ""}。重试只会清理仍未保存的草稿：若该草稿已被保存或修改为正式 Provider，清理会停止且不删除任何内容。`}
+            {t("settings.models.cleanup.body", { reason: providerAddCleanup()?.reason ?? "" })}
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            {`草稿 ${providerAddCleanup()?.draftId || "（无）"} · 临时密钥 ${providerAddCleanup()?.secrets.join("、") || "（无）"}`}
+            {t("settings.models.cleanup.facts", { draft: providerAddCleanup()?.draftId || t("settings.common.none"), secrets: providerAddCleanup()?.secrets.join("、") || t("settings.common.none") })}
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
             <Button
@@ -2476,8 +2493,8 @@ function ProvidersSection() {
               variant="outline"
               size="sm"
               icon="refresh"
-              label={providerAddCleanupBusy() ? "清理中…" : "重试清理"}
-              accessibilityLabel="重试清理临时草稿"
+              label={providerAddCleanupBusy() ? t("settings.models.cleanup.busy") : t("settings.models.cleanup.retry")}
+              accessibilityLabel={t("settings.models.cleanup.retryA11y")}
               loading={providerAddCleanupBusy()}
               disabled={providerAddCleanupBusy()}
               onPress={() => void retryProviderAddCleanup()}
@@ -2486,19 +2503,19 @@ function ProvidersSection() {
         </Notice>
       </If>
       <If when={loading()}>
-        <Skeleton lines={3} accessibilityLabel="正在读取服务商" testID="providers-loading" />
+        <Skeleton lines={3} accessibilityLabel={t("settings.models.providers.loading")} testID="providers-loading" />
       </If>
       <If when={!loading() && providers().length === 0 && !!store.settings()}>
         <Card testID="providers-empty">
-          <Empty accessibilityLabel="还没有 Provider">
+          <Empty accessibilityLabel={t("settings.models.providers.emptyTitle")}>
             <EmptyMedia icon="plus" tone="brand" />
-            <EmptyTitle label="还没有 Provider" />
-            <EmptyDescription label="添加一个 Provider 需要两项：接口地址（例如 https://api.example.com/v1）与凭据引用（env:NAME 或 secret:NAME）。" />
+            <EmptyTitle label={t("settings.models.providers.emptyTitle")} />
+            <EmptyDescription label={t("settings.models.providers.emptyBody")} />
             <EmptyContent>
               <Button
                 icon="plus"
-                label="添加 Provider"
-                accessibilityLabel="添加 Provider"
+                label={t("settings.models.provider.add")}
+                accessibilityLabel={t("settings.models.provider.add")}
                 onPress={() => openAddProvider("preset")}
               />
             </EmptyContent>
@@ -2659,7 +2676,7 @@ function ProviderConfigDialog() {
   const isNew = () => mode() === "new";
   const title = () =>
     isNew()
-      ? "添加 Provider"
+      ? t("settings.models.provider.add")
       : `配置 ${editorName().trim() || displayNameOf(editingProviderId())}`;
   return (
     <>
@@ -3116,7 +3133,7 @@ const providerAddIdConflict = (): DraftProvider | null => {
 const providerAddTitle = (): string => {
   switch (providerAddStep()) {
     case "browse":
-      return "添加 Provider";
+      return t("settings.models.provider.add");
     case "endpoint":
       return providerAddPreset() ? `添加 ${providerAddPreset()?.name ?? ""}` : "自定义 Provider";
     case "credential":
@@ -4255,7 +4272,7 @@ function ProviderAddBrowseStep() {
         />
       </View>
       <If when={providerAddLoading()}>
-        <Skeleton lines={4} accessibilityLabel="正在读取模型配置" testID="provider-add-loading" />
+        <Skeleton lines={4} accessibilityLabel={t("settings.models.loading")} testID="provider-add-loading" />
       </If>
       <If when={!providerAddLoading() && !!store.settingsError()}>
         <Notice tone="danger" accessibilityLabel="模型配置不可用" testID="provider-add-settings-error">
@@ -4270,8 +4287,8 @@ function ProviderAddBrowseStep() {
               variant="outline"
               size="sm"
               icon="refresh"
-              label="重试"
-              accessibilityLabel="重试读取模型配置"
+              label={t("common.retry")}
+              accessibilityLabel={t("settings.models.permission.retryA11y")}
               onPress={() => void store.loadModelsPanel()}
             />
           </View>
@@ -4482,7 +4499,7 @@ function ProviderAddEndpointStep() {
 function ProviderAddSummary() {
   const preset = () => providerAddPreset();
   const credential = () => {
-    if (providerAddNoKey()) return "无需密钥";
+    if (providerAddNoKey()) return t("settings.models.credential.none");
     if (providerAddActiveCredentialMode() === "service-key") {
       return providerAddCredentialPreview()
         ? `服务密钥 · ${providerAddCredentialPreview() ?? ""}`
@@ -4835,7 +4852,7 @@ function ProviderAddModelsStep() {
                       variant="link"
                       size="sm"
                       label={row() ? "参数…" : "填写参数…"}
-                      accessibilityLabel={`编辑模型 ${modelId()} 的参数`}
+                      accessibilityLabel={t("settings.models.editModelA11y", { name: modelId() })}
                       onPress={() => {
                         providerAddCapabilityOpen.set(modelId());
                         providerAddError.set(null);
@@ -4967,11 +4984,11 @@ function ProviderAddCapabilityPanel() {
                 </Field>
               </View>
             </View>
-            <Field label="能力">
+            <Field label={t("settings.models.enforcement.capability")}>
               <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
                 <FlagRow
                   testID="provider-add-capability-tools"
-                  label="工具调用"
+                  label={t("settings.models.enforcement.tools")}
                   checked={draft().supportsTools}
                   onChange={(checked) => update({ supportsTools: checked })}
                 />
@@ -5267,7 +5284,7 @@ function ProviderAddStateNotices() {
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{store.settingsError() ?? ""}</Text>
           <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-            <Button variant="outline" size="sm" icon="refresh" label="重试" accessibilityLabel="重试读取模型配置" onPress={() => void store.loadModelsPanel()} />
+            <Button variant="outline" size="sm" icon="refresh" label={t("common.retry")} accessibilityLabel={t("settings.models.permission.retryA11y")} onPress={() => void store.loadModelsPanel()} />
           </View>
         </Notice>
       </If>
@@ -5696,11 +5713,11 @@ function ModelMetadataDialog() {
             </Each>
           </View>
         </Field>
-        <Field label="能力" hint="运行时按这些声明执行能力门。">
+        <Field label={t("settings.models.enforcement.capability")} hint="运行时按这些声明执行能力门。">
           <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
             <FlagRow
               testID="model-capability-tool"
-              label="工具调用"
+              label={t("settings.models.enforcement.tools")}
               checked={modelEditorToolCall()}
               onChange={(checked) => modelEditorToolCall.set(checked)}
             />
@@ -5723,7 +5740,7 @@ function ModelMetadataDialog() {
         >
           <CollapsibleTrigger
             testID="model-advanced"
-            label="高级"
+            label={t("settings.models.advanced")}
             icon="settings"
             expanded={modelAdvancedOpen()}
             onPress={() => modelAdvancedOpen.set(!modelAdvancedOpen())}
@@ -5778,7 +5795,7 @@ function ChangeDefaultDialog() {
       open={replaceOpen()}
       style={{ margin: "auto" }}
       maxHeight={overlay.dialog}
-      title="更换默认模型"
+      title={t("settings.models.changeA11y")}
       description="保存后新的默认选择立即生效；在飞的任务继续用旧配置跑完。"
       onOpenChange={(event) => {
         if (!event.open) replaceOpen.set(false);
@@ -5809,7 +5826,7 @@ function ChangeDefaultDialog() {
     >
       <SaveFeedback />
       <If when={providers().length === 0}>
-        <Notice tone="warning" accessibilityLabel="还没有 Provider">
+        <Notice tone="warning" accessibilityLabel={t("settings.models.providers.emptyTitle")}>
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
             还没有 Provider；先在列表里添加一个，再选默认模型。
           </Text>
@@ -5896,7 +5913,7 @@ function AdvancedCard() {
     <Card testID="settings-advanced-card">
       <Collapsible
         open={rawOpen()}
-        accessibilityLabel="高级"
+        accessibilityLabel={t("settings.models.advanced")}
         content={
           <View style={{ gap: space.md }}>
             <Text
@@ -5910,7 +5927,7 @@ function AdvancedCard() {
             </Text>
             <Textarea
               testID="settings-raw-document"
-              accessibilityLabel="原始 models 文档"
+              accessibilityLabel={t("settings.models.advanced.rawA11y")}
               value={rawDocument()}
               onChange={(value) => {
                 rawDocument.set(value);
@@ -5930,13 +5947,13 @@ function AdvancedCard() {
                   color: color.foreground,
                 }}
               >
-                原始文档不是合法 JSON：{rawParseError() ?? ""}
+                {t("settings.models.advanced.invalidJson", { message: rawParseError() ?? "" })}
               </Text>
             </If>
             <SaveFeedback />
             <If when={diagnostics().length > 0}>
               <View style={{ gap: space.sm }}>
-                <Label label="配置诊断" />
+                <Label label={t("settings.models.advanced.diagnostics")} />
                 <IssueList issues={diagnostics} />
               </View>
             </If>
@@ -5944,8 +5961,8 @@ function AdvancedCard() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
               <Button
                 icon="check"
-                label="保存配置"
-                accessibilityLabel="保存配置"
+                label={t("settings.models.advanced.save")}
+                accessibilityLabel={t("settings.models.advanced.save")}
                 loading={store.settingsSaving()}
                 disabled={store.settingsSaving() || !!rawParseError() || !rawDocument().trim()}
                 onPress={saveRawDocument}
@@ -5953,14 +5970,14 @@ function AdvancedCard() {
               <Button
                 variant="outline"
                 icon="refresh"
-                label="重置为部署默认"
-                accessibilityLabel="重置为部署默认"
+                label={t("settings.models.advanced.reset")}
+                accessibilityLabel={t("settings.models.advanced.reset")}
                 disabled={store.settingsSaving()}
                 onPress={() => confirmReset.set(true)}
               />
               <View style={{ flex: 1 }} />
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {rawDirty() ? "有未保存的修改" : "编辑区与当前生效配置一致"}
+                {rawDirty() ? t("settings.models.advanced.dirty") : t("settings.models.advanced.clean")}
               </Text>
             </View>
           </View>
@@ -5968,7 +5985,7 @@ function AdvancedCard() {
       >
         <CollapsibleTrigger
           testID="settings-advanced"
-          label="高级"
+          label={t("settings.models.advanced")}
           icon="file"
           expanded={rawOpen()}
           onPress={() => rawOpen.set(!rawOpen())}
@@ -5978,9 +5995,9 @@ function AdvancedCard() {
       <AlertDialog
         testID="settings-reset"
         open={confirmReset()}
-        title="重置为部署默认"
-        description="重置会删除已保存的覆盖，回到部署默认；确定吗？"
-        confirmLabel="确认重置"
+        title={t("settings.models.advanced.reset")}
+        description={t("settings.models.advanced.resetBody")}
+        confirmLabel={t("settings.models.advanced.resetConfirm")}
         cancelLabel="取消"
         destructive
         onConfirm={() => {
@@ -6001,39 +6018,39 @@ function ModelsDiagnostics() {
     <If when={!!enforcement()}>
       <Collapsible
         open={modelsDiagnosticsOpen()}
-        accessibilityLabel="模型诊断"
+        accessibilityLabel={t("settings.models.diagnostics")}
         content={
           <View style={{ gap: space.md }}>
-            <Label label="能力执行门" />
-            <Table bare accessibilityLabel="能力执行门">
+            <Label label={t("settings.models.enforcement")} />
+            <Table bare accessibilityLabel={t("settings.models.enforcement")}>
               <TableHeaderRow>
                 <Th>
-                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>能力</Text>
+                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("settings.models.enforcement.capability")}</Text>
                 </Th>
                 <Th>
-                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>执行</Text>
+                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("settings.models.enforcement.enforcement")}</Text>
                 </Th>
               </TableHeaderRow>
               <TableBody>
                 <TableBodyRow>
                   <Td>
-                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>工具调用</Text>
+                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("settings.models.enforcement.tools")}</Text>
                   </Td>
                   <Td>
                     <Badge
                       variant={enforcement()?.toolCall ? "success" : "warning"}
-                      label={enforcement()?.toolCall ? "强制" : "未强制"}
+                      label={enforcement()?.toolCall ? t("settings.models.enforcement.enforced") : t("settings.models.enforcement.notEnforced")}
                     />
                   </Td>
                 </TableBodyRow>
                 <TableBodyRow>
                   <Td>
-                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>媒体</Text>
+                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("settings.models.enforcement.media")}</Text>
                   </Td>
                   <Td>
                     <Badge
                       variant={enforcement()?.media ? "success" : "warning"}
-                      label={enforcement()?.media ? "强制" : "记录但未强制"}
+                      label={enforcement()?.media ? t("settings.models.enforcement.enforced") : t("settings.models.enforcement.recorded")}
                     />
                   </Td>
                 </TableBodyRow>
@@ -6044,7 +6061,7 @@ function ModelsDiagnostics() {
       >
         <CollapsibleTrigger
           testID="settings-models-diagnostics"
-          label="诊断"
+          label={t("settings.models.diagnostics.trigger")}
           icon="tool"
           expanded={modelsDiagnosticsOpen()}
           onPress={() => modelsDiagnosticsOpen.set(!modelsDiagnosticsOpen())}
@@ -6090,17 +6107,17 @@ export function ModelsSection() {
     // first thing a reader sees, then the default card and the providers.
     <If when={denied()} else={<ModelsBody />}>
       <Card testID="settings-models-permission">
-        <Empty accessibilityLabel="没有查看模型配置的权限">
+        <Empty accessibilityLabel={t("settings.models.permission.title")}>
           <EmptyMedia icon="key" />
-          <EmptyTitle label="没有查看模型配置的权限" />
-          <EmptyDescription label="需要 model.read 权限；请联系租户管理员授予，或换一个有权限的账号。" />
+          <EmptyTitle label={t("settings.models.permission.title")} />
+          <EmptyDescription label={t("settings.models.permission.body")} />
           <EmptyContent>
             <Button
               testID="settings-models-permission-retry"
               variant="outline"
               icon="refresh"
-              label="重试"
-              accessibilityLabel="重试读取模型配置"
+              label={t("common.retry")}
+              accessibilityLabel={t("settings.models.permission.retryA11y")}
               onPress={() => void store.loadModelsPanel()}
               style={touchStyle()}
             />
@@ -6116,7 +6133,7 @@ function ModelsBody() {
     <View style={{ gap: space["3xl"] }}>
       <View style={{ gap: space.xs }}>
         <Text style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>
-          模型接入
+          {t("settings.models.title")}
         </Text>
         <Text
           style={{
@@ -6125,7 +6142,7 @@ function ModelsBody() {
             color: color.mutedForeground,
           }}
         >
-          这里决定每个会话能用哪个模型、按什么计费；保存后新会话立即生效，在飞的任务继续用旧配置跑完。
+          {t("settings.models.body")}
         </Text>
       </View>
       <CurrentModelCard />
@@ -6179,14 +6196,14 @@ function SecretRow(props: { secret: () => SecretMeta }) {
       />
       <View style={{ flex: 1 }} />
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-        创建 {formatTime(props.secret().createdAt)} · 更新 {formatTime(props.secret().updatedAt)}
+        {t("settings.secrets.rowTimes", { created: formatTime(props.secret().createdAt), updated: formatTime(props.secret().updatedAt) })}
       </Text>
       <Button
         variant="ghost"
         size="sm"
         icon="trash"
-        label="删除"
-        accessibilityLabel={`删除密钥 ${props.secret().name}`}
+        label={t("settings.secrets.delete")}
+        accessibilityLabel={t("settings.secrets.deleteA11y", { name: props.secret().name })}
         disabled={store.secretsBusy()}
         onPress={() => confirmingSecret.set(props.secret().name)}
       />
@@ -6202,7 +6219,7 @@ export function SecretsSection() {
    * configuration key, and that name is not the reader's business. */
   const reasonText = () => {
     const raw = store.secretsReason();
-    if (!raw || /KEEL_SECRET_KEY/.test(raw)) return "服务端尚未启用密钥存储。";
+    if (!raw || /KEEL_SECRET_KEY/.test(raw)) return t("settings.secrets.unavailable.reason");
     return raw;
   };
   const isOverwrite = () =>
@@ -6211,7 +6228,7 @@ export function SecretsSection() {
     const name = secretName().trim();
     const value = secretValue();
     if (!name || !value) {
-      store.flash({ tone: "warn", text: "密钥的名字和值都不能为空" });
+      store.flash({ tone: "warn", text: t("settings.secrets.error.empty") });
       return;
     }
     void store.saveSecret(name, value).then((ok) => {
@@ -6225,14 +6242,14 @@ export function SecretsSection() {
     <View style={{ gap: space["3xl"] }}>
       <Card testID="settings-secrets">
         <CardHeader
-          title="密钥"
-          description="按名字写入/覆盖/删除；值只写不回读（响应、日志、列表都不含它）。模型配置里按名字引用这里保存的密钥。"
+          title={t("settings.secrets.title")}
+          description={t("settings.secrets.description")}
         />
         <CardContent>
           <If when={!available()}>
-            <Notice tone="warning" accessibilityLabel="密钥存储未启用">
+            <Notice tone="warning" accessibilityLabel={t("settings.secrets.unavailable.title")}>
               <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
-                密钥存储未启用
+                {t("settings.secrets.unavailable.title")}
               </Text>
               <Text
                 style={{
@@ -6244,20 +6261,20 @@ export function SecretsSection() {
                 {reasonText()}
               </Text>
               <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                不会回退为明文存储；配置密钥盒后这里即可写入。
+                {t("settings.secrets.unavailable.note")}
               </Text>
             </Notice>
           </If>
           <If when={store.secretsLoading()}>
-            <LoadingRow text="正在读取密钥…" />
+            <LoadingRow text={t("settings.secrets.loading")} />
           </If>
           <If when={!!store.secretsError()}>
             <ErrorBlock text={store.secretsError() ?? ""} onRetry={() => void store.loadSecrets()} />
           </If>
           <If when={!store.secretsError() && !store.secretsLoading() && store.secrets().length === 0}>
-            <Empty accessibilityLabel="还没有密钥">
-              <EmptyTitle label="还没有密钥" />
-              <EmptyDescription label="写入一个名字和值；之后这里只显示名字与时间。" />
+            <Empty accessibilityLabel={t("settings.secrets.empty.title")}>
+              <EmptyTitle label={t("settings.secrets.empty.title")} />
+              <EmptyDescription label={t("settings.secrets.empty.body")} />
             </Empty>
           </If>
           <Each of={store.secrets()} key={(secret) => secret.name}>
@@ -6265,28 +6282,28 @@ export function SecretsSection() {
           </Each>
           <Separator />
           <View style={{ gap: space.md }}>
-            <Label label={available() ? "写入 / 覆盖" : "写入（不可用）"} />
+            <Label label={available() ? t("settings.secrets.form.write") : t("settings.secrets.form.writeUnavailable")} />
             <FieldGroup>
-              <Field label="名字" hint="写入同名名字即覆盖；模型配置里用 secret:名字 引用它。">
+              <Field label={t("settings.secrets.form.name")} hint={t("settings.secrets.form.nameHint")}>
                 <Input
                   testID="secret-name"
-                  accessibilityLabel="密钥名字"
+                  accessibilityLabel={t("settings.secrets.form.nameA11y")}
                   value={secretName()}
                   onChange={(value) => secretName.set(value)}
-                  placeholder="名字，例如 s2api"
+                  placeholder={t("settings.secrets.form.namePlaceholder")}
                   maxLength={128}
                   disabled={!available()}
                   size="field"
                   height={fieldHeightProp()}
                 />
               </Field>
-              <Field label="值" hint="保存后输入框清空；之后的界面只显示名字与时间。">
+              <Field label={t("settings.secrets.form.value")} hint={t("settings.secrets.form.valueHint")}>
                 <Input
                   testID="secret-value"
-                  accessibilityLabel="密钥值"
+                  accessibilityLabel={t("settings.secrets.form.valueA11y")}
                   value={secretValue()}
                   onChange={(value) => secretValue.set(value)}
-                  placeholder="值（保存后不再显示）"
+                  placeholder={t("settings.secrets.form.valuePlaceholder")}
                   masked
                   maxLength={4096}
                   disabled={!available()}
@@ -6299,8 +6316,8 @@ export function SecretsSection() {
               <Button
                 testID="settings-secret-save"
                 icon="check"
-                label={isOverwrite() ? "覆盖保存" : "保存密钥"}
-                accessibilityLabel="保存密钥"
+                label={isOverwrite() ? t("settings.secrets.form.overwrite") : t("settings.secrets.form.save")}
+                accessibilityLabel={t("settings.secrets.form.save")}
                 loading={store.secretsBusy()}
                 disabled={!available() || store.secretsBusy() || !secretName().trim() || !secretValue()}
                 onPress={submit}
@@ -6318,10 +6335,10 @@ export function SecretsSection() {
       <AlertDialog
         testID="settings-secret-delete"
         open={!!confirmingSecret()}
-        title={`删除密钥 ${confirmingSecret() ?? ""}？`}
-        description="删除后引用它的服务商会解析不到凭据，相关模型不可执行；此操作不可撤销。"
-        confirmLabel={`确认删除密钥 ${confirmingSecret() ?? ""}`}
-        cancelLabel={`取消删除密钥 ${confirmingSecret() ?? ""}`}
+        title={t("settings.secrets.delete.title", { name: confirmingSecret() ?? "" })}
+        description={t("settings.secrets.delete.body")}
+        confirmLabel={t("settings.secrets.delete.confirm", { name: confirmingSecret() ?? "" })}
+        cancelLabel={t("settings.secrets.delete.cancel", { name: confirmingSecret() ?? "" })}
         destructive
         onConfirm={() => {
           const name = confirmingSecret();
@@ -6384,8 +6401,8 @@ function PluginRow(props: { plugin: () => PluginStatusView }) {
         />
         <View style={{ flex: 1 }} />
         <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-          {props.plugin().startedAt ? `启动 ${formatTime(props.plugin().startedAt)}` : ""}
-          {props.plugin().stoppedAt ? ` · 停止 ${formatTime(props.plugin().stoppedAt)}` : ""}
+          {props.plugin().startedAt ? t("settings.plugins.row.started", { when: formatTime(props.plugin().startedAt) }) : ""}
+          {props.plugin().stoppedAt ? ` · ${t("settings.plugins.row.stopped", { when: formatTime(props.plugin().stoppedAt) })}` : ""}
         </Text>
       </View>
       <If
@@ -6396,26 +6413,26 @@ function PluginRow(props: { plugin: () => PluginStatusView }) {
         }
       >
         <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-          提供 {(props.plugin().provides?.tools ?? []).join("/") || "—"} · 依赖{" "}
-          {(props.plugin().requires ?? []).join("/") || "无"}
-          {(props.plugin().provides?.cli ?? []).length > 0
-            ? ` · CLI ${(props.plugin().provides?.cli ?? []).length} 条`
-            : ""}
+          {t("settings.plugins.row.facts", {
+            provides: (props.plugin().provides?.tools ?? []).join("/") || "—",
+            requires: (props.plugin().requires ?? []).join("/") || t("settings.plugins.row.none"),
+            cli: (props.plugin().provides?.cli ?? []).length > 0 ? t("settings.plugins.row.cli", { count: (props.plugin().provides?.cli ?? []).length }) : "",
+          })}
         </Text>
       </If>
       <If when={(props.plugin().tools ?? []).length > 0}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
-          工具：{(props.plugin().tools ?? []).join(" · ")}
+          {t("settings.plugins.row.tools", { tools: (props.plugin().tools ?? []).join(" · ") })}
         </Text>
       </If>
       <If when={(props.plugin().hooks ?? []).length > 0}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
-          hook：{(props.plugin().hooks ?? []).join(" · ")}
+          {t("settings.plugins.row.hooks", { hooks: (props.plugin().hooks ?? []).join(" · ") })}
         </Text>
       </If>
       <If when={(props.plugin().triggers ?? []).length > 0}>
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
-          触发器：{(props.plugin().triggers ?? []).map((trigger) => trigger.id).join(" · ")}
+          {t("settings.plugins.row.triggers", { triggers: (props.plugin().triggers ?? []).map((trigger) => trigger.id).join(" · ") })}
         </Text>
       </If>
       <Each of={props.plugin().diagnostics ?? []} key="index">
@@ -6462,19 +6479,19 @@ function TriggerRow(props: { trigger: () => TriggerStatusView }) {
         </Text>
         <Badge variant="secondary" label={props.trigger().kind ?? "trigger"} />
         <If when={props.trigger().enabled === false}>
-          <Badge variant="warning" label="已禁用" />
+          <Badge variant="warning" label={t("settings.plugins.trigger.disabledBadge")} />
         </If>
         <View style={{ flex: 1 }} />
         <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}>
-          {props.trigger().fires ?? 0} 次触发 · {props.trigger().failures ?? 0} 失败
+          {t("settings.plugins.trigger.counts", { fires: props.trigger().fires ?? 0, failures: props.trigger().failures ?? 0 })}
         </Text>
         <Button
           testID={`trigger-fire-${props.trigger().id}`}
           variant="outline"
           size="sm"
           icon="play"
-          label={firing() ? "触发中…" : "触发"}
-          accessibilityLabel={`手动触发 ${props.trigger().id}`}
+          label={firing() ? t("settings.plugins.trigger.firing") : t("settings.plugins.trigger.fire")}
+          accessibilityLabel={t("settings.plugins.trigger.fireA11y", { id: props.trigger().id })}
           loading={firing()}
           disabled={!canFire() || firing()}
           onPress={() => void store.fireTrigger(props.trigger().id)}
@@ -6487,11 +6504,13 @@ function TriggerRow(props: { trigger: () => TriggerStatusView }) {
           color: color.mutedForeground,
         }}
       >
-        {props.trigger().schedule ? `计划 ${props.trigger().schedule} · ` : ""}
-        {props.trigger().prompt ? `提示「${props.trigger().prompt}」 · ` : ""}
-        上次 {formatTime(props.trigger().lastFireAt) || "未触发"}
-        {props.trigger().lastStatus ? `（${props.trigger().lastStatus}）` : ""}
-        {props.trigger().nextFireAt ? ` · 下次 ${formatTime(props.trigger().nextFireAt)}` : ""}
+        {t("settings.plugins.trigger.detail", {
+          schedule: props.trigger().schedule ? t("settings.plugins.trigger.schedule", { schedule: props.trigger().schedule ?? "" }) : "",
+          prompt: props.trigger().prompt ? t("settings.plugins.trigger.prompt", { prompt: props.trigger().prompt ?? "" }) : "",
+          last: formatTime(props.trigger().lastFireAt) ?? t("settings.plugins.trigger.never"),
+          status: props.trigger().lastStatus ? ` (${props.trigger().lastStatus})` : "",
+          next: props.trigger().nextFireAt ? t("settings.plugins.trigger.next", { when: formatTime(props.trigger().nextFireAt) ?? "" }) : "",
+        })}
       </Text>
       <If when={!!outcome()}>
         <Text
@@ -6502,7 +6521,7 @@ function TriggerRow(props: { trigger: () => TriggerStatusView }) {
             color: outcome()?.ok ? color.success : color.danger,
           }}
         >
-          {outcome()?.ok ? "触发结果：" : "触发失败："}
+          {outcome()?.ok ? t("settings.plugins.trigger.result") : t("settings.plugins.trigger.failed")}
           {outcome()?.text ?? ""}
         </Text>
       </If>
@@ -6519,29 +6538,29 @@ function PluginDiagnostics() {
     <If when={!!hooks()}>
       <Collapsible
         open={pluginDiagnosticsOpen()}
-        accessibilityLabel="插件诊断"
+        accessibilityLabel={t("settings.plugins.diagnostics")}
         content={
           <View style={{ gap: space.md }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
-              <Label label="hook 管道" />
+              <Label label={t("settings.plugins.hook.pipeline")} />
               <Badge
                 variant={degraded() ? "destructive" : "success"}
-                label={degraded() ? "有丢弃或失败" : "正常"}
+                label={degraded() ? t("settings.plugins.hook.degraded") : t("settings.plugins.hook.healthy")}
               />
             </View>
-            <Table bare accessibilityLabel="hook 诊断">
+            <Table bare accessibilityLabel={t("settings.plugins.hook.diagnostics")}>
               <TableHeaderRow>
                 <Th>
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>指标</Text>
+                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("settings.plugins.hook.metric")}</Text>
                 </Th>
                 <Th>
-                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>数值</Text>
+                  <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("settings.plugins.hook.value")}</Text>
                 </Th>
               </TableHeaderRow>
               <TableBody>
                 <TableBodyRow>
                   <Td>
-                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>订阅</Text>
+                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("settings.plugins.hook.subscriptions")}</Text>
                   </Td>
                   <Td>
                     <Text style={{ fontSize: typeScale.sm, color: color.foreground, fontVariant: ["tabular-nums"] }}>
@@ -6551,7 +6570,7 @@ function PluginDiagnostics() {
                 </TableBodyRow>
                 <TableBodyRow>
                   <Td>
-                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>发出</Text>
+                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("settings.plugins.hook.emitted")}</Text>
                   </Td>
                   <Td>
                     <Text style={{ fontSize: typeScale.sm, color: color.foreground, fontVariant: ["tabular-nums"] }}>
@@ -6561,7 +6580,7 @@ function PluginDiagnostics() {
                 </TableBodyRow>
                 <TableBodyRow>
                   <Td>
-                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>投递</Text>
+                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("settings.plugins.hook.delivered")}</Text>
                   </Td>
                   <Td>
                     <Text style={{ fontSize: typeScale.sm, color: color.foreground, fontVariant: ["tabular-nums"] }}>
@@ -6571,7 +6590,7 @@ function PluginDiagnostics() {
                 </TableBodyRow>
                 <TableBodyRow>
                   <Td>
-                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>丢弃</Text>
+                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("settings.plugins.hook.dropped")}</Text>
                   </Td>
                   <Td>
                     <Badge
@@ -6582,7 +6601,7 @@ function PluginDiagnostics() {
                 </TableBodyRow>
                 <TableBodyRow>
                   <Td>
-                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>失败</Text>
+                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("settings.plugins.hook.failed")}</Text>
                   </Td>
                   <Td>
                     <Badge
@@ -6593,7 +6612,7 @@ function PluginDiagnostics() {
                 </TableBodyRow>
                 <TableBodyRow>
                   <Td>
-                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>队列</Text>
+                    <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("settings.plugins.hook.queue")}</Text>
                   </Td>
                   <Td>
                     <Text style={{ fontSize: typeScale.sm, color: color.foreground, fontVariant: ["tabular-nums"] }}>
@@ -6608,7 +6627,7 @@ function PluginDiagnostics() {
       >
         <CollapsibleTrigger
           testID="settings-plugin-diagnostics"
-          label="诊断"
+          label={t("settings.models.diagnostics.trigger")}
           icon="tool"
           expanded={pluginDiagnosticsOpen()}
           onPress={() => pluginDiagnosticsOpen.set(!pluginDiagnosticsOpen())}
@@ -6632,18 +6651,18 @@ function PluginsSection() {
       },
       openUrl: (url) => {
         void openUrl(url).catch(() => {
-          store.flash({ tone: "danger", text: `无法打开插件链接：${url}` });
+          store.flash({ tone: "danger", text: t("settings.plugins.action.openFailed", { url }) });
         });
       },
       callTool: (action, tool, args) => {
         void pluginSlots
           .bridgeFor(action.declaration.pluginId)
           .callTool(tool, args)
-          .then(() => store.flash({ tone: "info", text: `插件动作完成：${tool}` }))
+          .then(() => store.flash({ tone: "info", text: t("settings.plugins.action.done", { tool }) }))
           .catch((error) => {
             store.flash({
               tone: "danger",
-              text: `插件动作失败：${error instanceof Error ? error.message : String(error)}`,
+              text: t("settings.plugins.action.failed", { message: error instanceof Error ? error.message : String(error) }),
             });
           });
       },
@@ -6655,8 +6674,8 @@ function PluginsSection() {
     <View style={{ gap: space["3xl"] }}>
       <Card testID="settings-plugins">
         <CardHeader
-          title="插件清单"
-          description="插件在进程启动时装载并与依赖一起装配；这里看状态与控制触发，不做代码级配置。"
+          title={t("settings.plugins.title")}
+          description={t("settings.plugins.description")}
         />
         <CardContent>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
@@ -6672,13 +6691,13 @@ function PluginsSection() {
               variant="outline"
               size="sm"
               icon="external"
-              label="打开插件页"
-              accessibilityLabel="打开插件页"
+              label={t("settings.plugins.openPage")}
+              accessibilityLabel={t("settings.plugins.openPage")}
               onPress={openPluginPage}
             />
           </View>
           <If when={store.pluginsLoading()}>
-            <LoadingRow text="正在读取插件清单…" />
+            <LoadingRow text={t("settings.plugins.loading")} />
           </If>
           <If when={!!store.pluginsError()}>
             <ErrorBlock text={store.pluginsError() ?? ""} onRetry={() => void store.loadPlugins()} />
@@ -6686,7 +6705,7 @@ function PluginsSection() {
           <If when={!store.pluginsError() && !store.pluginsLoading()}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
               <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                {(store.plugins()?.tools ?? []).length} 个工具 · {plugins().length} 个插件
+                {t("settings.plugins.count", { tools: (store.plugins()?.tools ?? []).length, plugins: plugins().length })}
               </Text>
             </View>
             <If when={(store.plugins()?.tools ?? []).length > 0}>
@@ -6698,13 +6717,13 @@ function PluginsSection() {
                   color: color.mutedForeground,
                 }}
               >
-                工具：{(store.plugins()?.tools ?? []).join(" · ")}
+                {t("settings.plugins.toolsList", { tools: (store.plugins()?.tools ?? []).join(" · ") })}
               </Text>
             </If>
             <If when={plugins().length === 0}>
-              <Empty accessibilityLabel="没有已装载的插件">
-                <EmptyTitle label="没有已装载的插件" />
-                <EmptyDescription label="插件装载后会出现在这里。" />
+              <Empty accessibilityLabel={t("settings.plugins.empty.title")}>
+                <EmptyTitle label={t("settings.plugins.empty.title")} />
+                <EmptyDescription label={t("settings.plugins.empty.body")} />
               </Empty>
             </If>
           </If>
@@ -6717,14 +6736,14 @@ function PluginsSection() {
 
       <Card testID="settings-triggers">
         <CardHeader
-          title="触发器"
-          description="来自服务端清单：手动触发会记入审计；被停用的触发器无法触发。"
+          title={t("settings.plugins.triggers.title")}
+          description={t("settings.plugins.triggers.description")}
         />
         <CardContent>
           <If
             when={!store.pluginsError() && !store.pluginsLoading() && store.triggers().length === 0}
           >
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>没有注册的触发器。</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("settings.plugins.triggers.empty")}</Text>
           </If>
           <Each of={store.triggers()} key={(trigger) => trigger.id}>
             {(trigger) => <TriggerRow trigger={trigger} />}
@@ -7097,13 +7116,13 @@ export function CapabilitiesSection() {
   return (
     <Card testID="settings-capabilities">
       <CardHeader
-        title="能力"
+        title={t("settings.models.enforcement.capability")}
         description="当前部署实际可用的模型能力（只读）。配置来自服务端进程的环境变量，这里只显示变量名，不显示端点或密钥。"
         action={
           <Button
             variant="outline"
             size="sm"
-            label="重新读取"
+            label={t("settings.models.reload")}
             accessibilityLabel="重新读取能力状态"
             onPress={() => void loadDeploymentCapabilities()}
           />

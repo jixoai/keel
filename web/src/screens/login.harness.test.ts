@@ -8,7 +8,7 @@
 import { expect, open, test } from "nsh/test";
 
 const openGate = (scenario: string) =>
-  open("./login.harness.tsx", { host: { params: { scenario } } });
+  open("./login.harness.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { scenario } } });
 
 const signIn = async (app: Awaited<ReturnType<typeof openGate>>, password = "correct-password-123") => {
   await app.waitFor("id:login-username");
@@ -126,3 +126,22 @@ test("本机模式：退出后登录门提供「以本机管理员继续」，�
   await app.waitFor("id:harness-signed-in");
   expect(app.shows("id:login-username")).toBe(false);
 });
+test("登录页：English — the gate and its refusal are English, no Chinese labels", async () => {
+  const app = await open("./login.harness.tsx", {
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    host: { params: { scenario: "login" } },
+  });
+  await app.waitFor("id:login-username");
+  const page = app.texts().join("\n");
+  expect(page).toContain("Sign in to Keel");
+  expect(page).toContain("Username");
+  expect(page).toContain("Password");
+  expect(page).toContain("Enter");
+  expect(page).not.toContain("用户名");
+  await app.type("id:login-username", "admin");
+  await app.type("id:login-password", "wrong-password");
+  await app.press("id:login-submit");
+  await app.waitFor("text:/Incorrect username or password/");
+  expect(app.texts().join("\n")).not.toContain("用户名或密码不正确");
+}, 120_000);

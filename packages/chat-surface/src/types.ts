@@ -135,6 +135,12 @@ export interface DecisionAnswerView {
   text?: string;
   skipped?: boolean;
   questionId?: string;
+  /** When the answer was recorded (RFC3339 on the wire). */
+  at?: string;
+  /** Who answered, as the server's credential context names them. The client
+   * shows it verbatim; it never infers an identity from the question. */
+  answeredBy?: string;
+  answeredByKind?: string;
 }
 
 export interface DecisionView {
@@ -178,6 +184,8 @@ export interface DecisionView {
   lockedQuestionId?: string;
   /** Durable answer as recorded by the decision journal. */
   answer?: DecisionAnswerView | string;
+  /** When the decision reached a terminal answered state (epoch ms). */
+  answeredAt?: number;
 }
 
 export interface QueueItemView {

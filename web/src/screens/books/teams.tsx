@@ -10,6 +10,7 @@
 // a real session id; history beyond it is named as a gap, never filled with a
 // sample row.
 import { effect, signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import {
   AlertDialog,
   Badge,
@@ -81,24 +82,24 @@ import { BotMark } from "./bot-mark";
 // ---- labels ---------------------------------------------------------------
 
 const MODEL_KIND_LABEL: Record<string, string> = {
-  text: "文本",
-  image: "图像",
-  decision: "决策",
-  realtime: "实时",
+  text: t("identity.modelKind.text"),
+  image: t("identity.modelKind.image"),
+  decision: t("identity.modelKind.decision"),
+  realtime: t("identity.modelKind.realtime"),
 };
 
-const modelKindLabel = (kind: string | undefined): string => (kind ? MODEL_KIND_LABEL[kind] ?? kind : "未设置");
+const modelKindLabel = (kind: string | undefined): string => (kind ? MODEL_KIND_LABEL[kind] ?? kind : t("identity.modelKind.unset"));
 
 const captainSeat = (roster: RosterEntry[]): RosterEntry | undefined => roster.find((seat) => seat.role === "captain");
 
 const accountLabelOf = (bot: BotView | undefined): string =>
-  bot ? botAccess.accountNameOf(bot.accountId) || "账号名未读取" : "不在可见 Bot 里";
+  bot ? botAccess.accountNameOf(bot.accountId) || t("identity.bots.accountNameUnread") : t("teams.accountNotVisible");
 
-const invocationOf = (bot: BotView | undefined): { label: string; variant: "success" | "destructive" | "secondary" } => {
-  if (!bot) return { label: "不可调用", variant: "destructive" };
-  if (bot.archived) return { label: "已归档", variant: "secondary" };
-  if (!can("bot.invoke")) return { label: "不可调用", variant: "destructive" };
-  return { label: "可调用", variant: "success" };
+const invocationOf = (bot: BotView | undefined): { label: string; variant: "success" | "destructive" | "secondary"; invokable: boolean } => {
+  if (!bot) return { label: t("teams.invocation.denied"), variant: "destructive", invokable: false };
+  if (bot.archived) return { label: t("identity.bots.status.archived"), variant: "secondary", invokable: false };
+  if (!can("bot.invoke")) return { label: t("teams.invocation.denied"), variant: "destructive", invokable: false };
+  return { label: t("teams.invocation.allowed"), variant: "success", invokable: true };
 };
 
 // ---- the page state -------------------------------------------------------
@@ -106,10 +107,10 @@ const invocationOf = (bot: BotView | undefined): { label: string; variant: "succ
 export type TeamSection = "mission" | "roster" | "runs" | "records";
 
 const TEAM_SECTIONS: Array<{ id: TeamSection; num: string; label: string }> = [
-  { id: "mission", num: "01", label: "使命" },
-  { id: "roster", num: "02", label: "成员" },
-  { id: "runs", num: "03", label: "运行" },
-  { id: "records", num: "04", label: "记录" },
+  { id: "mission", num: "01", label: t("teams.section.mission") },
+  { id: "roster", num: "02", label: t("teams.section.roster") },
+  { id: "runs", num: "03", label: t("teams.section.runs") },
+  { id: "records", num: "04", label: t("teams.section.records") },
 ];
 
 const teamSection = signal<TeamSection>("roster");
@@ -132,7 +133,7 @@ const teamActionErrorSurfaceOpen = () => teamCreateOpen();
 const teamSaveErrorSurfaceOpen = () => teamLedgerOpen();
 const lastTeamId = signal<string | null>(null);
 
-const sectionLabel = (section: TeamSection): string => TEAM_SECTIONS.find((item) => item.id === section)?.label ?? "成员";
+const sectionLabel = (section: TeamSection): string => TEAM_SECTIONS.find((item) => item.id === section)?.label ?? t("teams.section.roster");
 const sectionNum = (section: TeamSection): string => TEAM_SECTIONS.find((item) => item.id === section)?.num ?? "02";
 
 /** The run page's spine sections point back at the team page; this setter lets
@@ -183,30 +184,30 @@ export function TeamsIndex() {
   const active = () => botAccess.teams().filter((team) => !team.archived).length;
   const todo = () => botAccess.todoItems().length;
   return (
-    <ScrollArea testID="teams-index" accessibilityLabel="团队索引" style={{ flex: 1, minHeight: 0 }}>
+    <ScrollArea testID="teams-index" accessibilityLabel={t("teams.indexLabel")} style={{ flex: 1, minHeight: 0 }}>
       <PaperBody testID="teams-paper">
         <SheetHead
           testID="teams-head"
-          kicker={{ icon: "users", text: "03 / 团队 · TeamBot" }}
-          title="团队"
+          kicker={{ icon: "users", text: t("teams.kicker") }}
+          title={t("teams.title")}
           badges={
             <>
-              <Badge variant="secondary" label={`${botAccess.teams().length} 个团队`} />
-              <Badge variant="secondary" label={`${active()} 个待启动`} />
+              <Badge variant="secondary" label={t("teams.count", { count: botAccess.teams().length })} />
+              <Badge variant="secondary" label={t("teams.pendingCount", { count: active() })} />
               <If when={todo() > 0}>
-                <Badge variant="warning" icon="alert" label={`${todo()} 项待处理`} />
+                <Badge variant="warning" icon="alert" label={t("teams.todoCount", { count: todo() })} />
               </If>
             </>
           }
-          description="给团队一句使命，再选几个 Bot 加入。团队本身不拥有权限，也不拥有会话。"
+          description={t("teams.description")}
           actions={
             <If when={can("team_bot.manage")}>
               <Button
                 testID="teams-create"
                 size="field"
                 icon="plus"
-                label="新建团队"
-                accessibilityLabel="新建团队"
+                label={t("teams.create")}
+                accessibilityLabel={t("teams.create")}
                 onPress={() => {
                   teamCreateName.set("");
                   teamCreateMission.set("");
@@ -223,8 +224,8 @@ export function TeamsIndex() {
             testID="teams-search"
             value={botAccess.teamsQuery()}
             onChange={(value) => botAccess.teamsQuery.set(value)}
-            placeholder="搜索团队或使命"
-            accessibilityLabel="搜索团队"
+            placeholder={t("teams.searchPlaceholder")}
+            accessibilityLabel={t("teams.searchLabel")}
             size="field"
             height={fieldHeightProp()}
             style={{ width: isMobile() ? "100%" : column.index }}
@@ -233,13 +234,13 @@ export function TeamsIndex() {
             testID="teams-status-filter"
             size="field"
             items={[
-              { value: "all", title: "全部状态" },
-              { value: "active", title: "未归档" },
-              { value: "archived", title: "已归档" },
+              { value: "all", title: t("teams.filter.all") },
+              { value: "active", title: t("teams.filter.active") },
+              { value: "archived", title: t("identity.bots.status.archived") },
             ]}
             value={botAccess.teamsStatus()}
             onChange={(value) => botAccess.teamsStatus.set((value ?? "all") as "all" | "active" | "archived")}
-            accessibilityLabel="按状态筛选"
+            accessibilityLabel={t("teams.filter.statusLabel")}
             height={fieldHeightProp()}
             style={{ width: isMobile() ? "100%" : column.scopeWide }}
           />
@@ -250,8 +251,8 @@ export function TeamsIndex() {
         </If>
         <If when={failed() && !loading()}>
           <If when={error()?.status === 403} else={<PageError
-            title="没能读到团队列表"
-            message={error()?.unavailable ? "这个部署还没有接入团队索引。" : error()?.message ?? ""}
+            title={t("teams.error.title")}
+            message={error()?.unavailable ? t("teams.error.unavailable") : error()?.message ?? ""}
             requestId={error()?.requestId}
             onRetry={() => void botAccess.loadTeams()}
             retrying={botAccess.teamsLoading()}
@@ -267,25 +268,25 @@ export function TeamsIndex() {
           <PageEmpty
             testID="teams-index-empty"
             icon="users"
-            title="还没有团队"
-            description="给团队一句使命，再选几个 Bot 加入。团队本身不拥有权限。"
-            primaryLabel={can("team_bot.manage") ? "新建团队" : undefined}
+            title={t("teams.empty.title")}
+            description={t("teams.empty.body")}
+            primaryLabel={can("team_bot.manage") ? t("teams.create") : undefined}
             onPrimary={() => {
               teamCreateName.set("");
               teamCreateMission.set("");
               teamCreateCaptain.set("");
               teamCreateOpen.set(true);
             }}
-            secondaryLabel="去员工"
+            secondaryLabel={t("teams.empty.secondary")}
             onSecondary={() => store.openChapter("bots")}
           />
         </If>
         <If when={!loading() && !failed() && botAccess.teams().length > 0 && visible().length === 0}>
           <PageEmpty
             icon="search"
-            title="没有匹配的团队"
-            description="换个名字或清空筛选。"
-            primaryLabel="清空筛选"
+            title={t("teams.noMatch.title")}
+            description={t("teams.noMatch.body")}
+            primaryLabel={t("teams.noMatch.clear")}
             onPrimary={() => {
               botAccess.teamsQuery.set("");
               botAccess.teamsStatus.set("all");
@@ -298,24 +299,21 @@ export function TeamsIndex() {
           </If>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.xs }}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              显示 {visible().length} / {botAccess.teams().length} 个团队
+              {t("teams.shown", { visible: visible().length, total: botAccess.teams().length })}
             </Text>
             <If when={botAccess.teamsHasMore()}>
               <Button
                 testID="teams-load-more"
                 variant="ghost"
                 size="sm"
-                label="加载更多"
-                accessibilityLabel="加载更多团队"
+                label={t("teams.loadMore")}
+                accessibilityLabel={t("teams.loadMoreLabel")}
                 loading={botAccess.teamsLoading()}
                 onPress={() => void botAccess.loadMoreTeams()}
                 style={touchStyle()}
               />
             </If>
           </View>
-          <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}>
-            运行历史还没有从服务端返回；列表里的「最近运行」只显示本次打开期间启动的运行，不显示推测值。
-          </Text>
         </If>
       </PaperBody>
     </ScrollArea>
@@ -323,17 +321,21 @@ export function TeamsIndex() {
 }
 
 function teamStatus(team: TeamBotView): { label: string; variant: "success" | "warning" | "secondary" | "outline" } {
-  if (team.archived) return { label: "已归档", variant: "secondary" };
-  if (botAccess.botsLoading() && botAccess.bots().length === 0) return { label: "载入中", variant: "outline" };
-  if (botAccess.botsError() !== null) return { label: "成员状态未知", variant: "outline" };
+  if (team.archived) return { label: t("identity.bots.status.archived"), variant: "secondary" };
+  if (botAccess.botsLoading() && botAccess.bots().length === 0) return { label: t("teams.status.loading"), variant: "outline" };
+  if (botAccess.botsError() !== null) return { label: t("teams.status.unknown"), variant: "outline" };
   const seat = captainSeat(team.roster);
-  if (!seat || !team.mission.trim()) return { label: "草稿", variant: "outline" };
+  if (!seat || !team.mission.trim()) return { label: t("teams.status.draft"), variant: "outline" };
   const problems = team.roster.filter((entry) => {
     const bot = botAccess.bots().find((candidate) => candidate.botId === entry.botId);
     return !bot || bot.archived || !can("bot.invoke");
   });
-  if (problems.length > 0) return { label: "有成员需处理", variant: "warning" };
-  return { label: "待启动", variant: "success" };
+  if (problems.length > 0) return { label: t("teams.status.needsAttention"), variant: "warning" };
+  return { label: t("teams.status.ready"), variant: "success" };
+}
+
+function teamStatusLabel(team: TeamBotView): string {
+  return teamStatus(team).label;
 }
 
 function teamStatusBadge(team: TeamBotView) {
@@ -347,25 +349,22 @@ function latestRun(teamId: string): StartedRun | undefined {
 
 function TeamsTable(props: { rows: TeamBotView[] }) {
   return (
-    <Table testID="teams-table" bare columns="minmax(0, 1fr) 140px 220px 86px 110px 110px" accessibilityLabel="团队列表">
+    <Table testID="teams-table" bare columns="minmax(0, 1fr) 140px 220px 96px 120px" accessibilityLabel={t("teams.listLabel")}>
       <TableHeaderRow testID="teams-table-head">
         <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>团队</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.title")}</Text>
         </Th>
         <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>队长</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.column.captain")}</Text>
         </Th>
         <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>使命</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.section.mission")}</Text>
         </Th>
         <Th align="end">
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>成员</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.section.roster")}</Text>
         </Th>
         <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>状态</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>最近运行</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.column.status")}</Text>
         </Th>
       </TableHeaderRow>
       <Each of={props.rows} key={(team) => team.teamBotId}>
@@ -373,7 +372,7 @@ function TeamsTable(props: { rows: TeamBotView[] }) {
           <TableBodyRow testID={`team-row-${team().teamBotId}`}>
             <Td>
               <PressRow
-                accessibilityLabel={`打开团队 ${team().name}`}
+                accessibilityLabel={t("teams.openA11y", { name: team().name })}
                 onPress={() => store.openTeam(team().teamBotId)}
                 style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, ...touchStyle() }}
               >
@@ -382,15 +381,12 @@ function TeamsTable(props: { rows: TeamBotView[] }) {
                   <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
                     {team().name}
                   </Text>
-                  <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                    {team().teamBotId}
-                  </Text>
                 </View>
               </PressRow>
             </Td>
             <Td>
               <Text style={{ fontSize: typeScale.sm, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                {botAccess.botNameOf(captainSeat(team().roster)?.botId ?? "") || "未设队长"}
+                {botAccess.botNameOf(captainSeat(team().roster)?.botId ?? "") || t("teams.captain.unset")}
               </Text>
             </Td>
             <Td>
@@ -402,11 +398,6 @@ function TeamsTable(props: { rows: TeamBotView[] }) {
               <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{team().roster.length}</Text>
             </Td>
             <Td>{teamStatusBadge(team())}</Td>
-            <Td>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                {latestRun(team().teamBotId) ? formatWhen(latestRun(team().teamBotId)?.startedAt) : "—"}
-              </Text>
-            </Td>
           </TableBodyRow>
         )}
       </Each>
@@ -421,7 +412,7 @@ function TeamsCards(props: { rows: TeamBotView[] }) {
         {(team) => (
           <PressRow
             testID={`team-card-${team().teamBotId}`}
-            accessibilityLabel={`打开团队 ${team().name}`}
+            accessibilityLabel={t("teams.openA11y", { name: team().name })}
             onPress={() => store.openTeam(team().teamBotId)}
             style={{
               flexDirection: "column",
@@ -442,16 +433,13 @@ function TeamsCards(props: { rows: TeamBotView[] }) {
                   {team().name}
                 </Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                  队长 {botAccess.botNameOf(captainSeat(team().roster)?.botId ?? "") || "未设"} · {team().roster.length} 名成员
+                  {t("teams.captainLine", { captain: botAccess.botNameOf(captainSeat(team().roster)?.botId ?? "") || t("teams.captain.unsetShort"), count: team().roster.length })}
                 </Text>
               </View>
               {teamStatusBadge(team())}
             </View>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2 }}>
               {team().mission}
-            </Text>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              最近运行 {latestRun(team().teamBotId) ? formatWhen(latestRun(team().teamBotId)?.startedAt) : "未记录"}
             </Text>
           </PressRow>
         )}
@@ -477,7 +465,7 @@ export function TeamPage(props: { teamId: string }) {
   const loading = () => botAccess.teamDetailLoading() && team() === null;
   const failed = () => botAccess.teamDetailError() !== null;
   const error = () => botAccess.teamDetailError();
-  const name = () => team()?.name ?? botAccess.teams().find((row) => row.teamBotId === id())?.name ?? "团队";
+  const name = () => team()?.name ?? botAccess.teams().find((row) => row.teamBotId === id())?.name ?? t("teams.title");
   const dirty = () => botAccess.teamChanges().length > 0;
   const canManage = () => can("team_bot.manage", { archived: team()?.archived === true });
   const captain = () => captainSeat(team()?.roster ?? []);
@@ -488,18 +476,18 @@ export function TeamPage(props: { teamId: string }) {
         <ObjectSpine
           testID="team-spine"
           testIDPrefix="team-section"
-          kicker={{ icon: "users", text: "团队 / TeamBot" }}
+          kicker={{ icon: "users", text: t("teams.page.kicker") }}
           title={name()}
-          subtitle={team() ? `${captainBot()?.name ?? "未设队长"} · ${team()!.roster.length} 名成员` : ""}
+          subtitle={team() ? t("teams.captainLine", { captain: captainBot()?.name ?? t("teams.captain.unset"), count: team()!.roster.length }) : ""}
           description={team()?.mission || undefined}
           facts={
             team()
               ? [
-                  { label: "队长", value: captainBot()?.name ?? "未设队长" },
-                  { label: "成员", value: `${team()!.roster.length} 名` },
-                  { label: "最近运行", value: latestRun(team()!.teamBotId) ? formatWhen(latestRun(team()!.teamBotId)?.startedAt) : "未记录" },
-                  { label: "共享", value: sharedBadgeOf(team()!.sharedCount) ?? "未共享" },
-                  { label: "状态", value: team()!.archived ? "已归档" : teamStatus(team()!).label },
+                  { label: t("teams.column.captain"), value: captainBot()?.name ?? t("teams.captain.unset") },
+                  { label: t("teams.section.roster"), value: t("teams.memberCount", { count: team()!.roster.length }) },
+                  { label: t("teams.fact.lastRun"), value: latestRun(team()!.teamBotId) ? formatWhen(latestRun(team()!.teamBotId)?.startedAt) : t("teams.value.unrecorded") },
+                  { label: t("teams.fact.shared"), value: sharedBadgeOf(team()!.sharedCount) ?? t("teams.value.unshared") },
+                  { label: t("teams.column.status"), value: team()!.archived ? t("identity.bots.status.archived") : teamStatusLabel(team()!) },
                 ]
               : []
           }
@@ -518,8 +506,8 @@ export function TeamPage(props: { teamId: string }) {
                 variant="outline"
                 size="sm"
                 icon={dirty() ? "check" : "play"}
-                label={dirty() ? "去登记" : "去启动前检查"}
-                accessibilityLabel={dirty() ? "去登记" : "去启动前检查"}
+                label={dirty() ? t("teams.action.register") : t("teams.action.preflight")}
+                accessibilityLabel={dirty() ? t("teams.action.register") : t("teams.action.preflight")}
                 onPress={() => {
                   if (dirty()) {
                     teamConfirmHigh.set({});
@@ -532,18 +520,18 @@ export function TeamPage(props: { teamId: string }) {
               />
               <DropdownMenu
                 testID="team-more"
-                accessibilityLabel="更多团队操作"
+                accessibilityLabel={t("teams.action.moreLabel")}
                 align="start"
-                trigger={<Button variant="ghost" size="sm" icon="dots" label="更多" accessibilityLabel="更多团队操作" style={{ width: "100%" }} />}
+                trigger={<Button variant="ghost" size="sm" icon="dots" label={t("teams.action.more")} accessibilityLabel={t("teams.action.moreLabel")} style={{ width: "100%" }} />}
               >
                 <DropdownMenuItem
-                  label="共享团队"
+                  label={t("teams.action.share")}
                   icon="users"
                   disabled={!canShareResource("team_bot", team()?.ownerAccountId)}
                   onSelect={() => openTeamBotShare(id(), name())}
                 />
                 <DropdownMenuItem
-                  label="归档团队"
+                  label={t("teams.action.archive")}
                   icon="trash"
                   danger
                   disabled={!canManage() || team()?.archived === true}
@@ -551,7 +539,7 @@ export function TeamPage(props: { teamId: string }) {
                 />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  label="复制团队"
+                  label={t("teams.action.copy")}
                   icon="copy"
                   disabled
                   onSelect={() => {
@@ -560,14 +548,14 @@ export function TeamPage(props: { teamId: string }) {
                 />
               </DropdownMenu>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, lineHeight: Math.round(typeScale.sm * lineHeight.normal) }}>
-                {dirty() ? "有未保存的变更；登记后影响下一次启动。" : "登记后写入记录 05。"}
+                {dirty() ? t("teams.dirtyNote") : t("teams.registerNote")}
               </Text>
             </>
           }
         />
       </If>
       <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
-        <ScrollArea testID="team-page-scroll" accessibilityLabel={`团队 ${name()}`} style={{ flex: 1, minHeight: 0 }}>
+        <ScrollArea testID="team-page-scroll" accessibilityLabel={t("teams.pageLabel", { name: name() })} style={{ flex: 1, minHeight: 0 }}>
           <View
             style={{
               width: "100%",
@@ -581,7 +569,7 @@ export function TeamPage(props: { teamId: string }) {
             }}
           >
             <If when={isNarrow()}>
-              <BackToIndex label="团队" onPress={() => store.closeTeam()} />
+              <BackToIndex label={t("teams.title")} onPress={() => store.closeTeam()} />
               <TeamSummary />
             </If>
             <If when={loading()}>
@@ -589,7 +577,7 @@ export function TeamPage(props: { teamId: string }) {
             </If>
             <If when={failed() && !loading()}>
               <If when={error()?.status === 403} else={<PageError
-                title="没能读到这个团队"
+                title={t("teams.detail.error")}
                 message={error()?.message ?? ""}
                 requestId={error()?.requestId}
                 onRetry={() => void botAccess.loadTeam(id())}
@@ -608,19 +596,19 @@ export function TeamPage(props: { teamId: string }) {
               </If>
               <If when={botAccess.teamStale()}>
                 <View testID="team-stale" style={{ flexDirection: "column", gap: space.sm }}>
-                  <StateNote tone="warning" icon="alert" text="数据已更新 · 你的未保存修改仍在" />
+                  <StateNote tone="warning" icon="alert" text={t("teams.stale")} />
                   <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
                     <Button
                       variant="outline"
-                      label="应用服务端"
-                      accessibilityLabel="应用服务端最新数据"
+                      label={t("teams.stale.apply")}
+                      accessibilityLabel={t("teams.stale.applyA11y")}
                       onPress={() => void botAccess.applyStaleTeam()}
                       style={touchStyle()}
                     />
                     <Button
                       variant="ghost"
-                      label="保留我的修改"
-                      accessibilityLabel="保留我的修改"
+                      label={t("teams.stale.keep")}
+                      accessibilityLabel={t("teams.stale.keep")}
                       onPress={() => botAccess.keepStaleTeamDraft()}
                       style={touchStyle()}
                     />
@@ -634,7 +622,7 @@ export function TeamPage(props: { teamId: string }) {
                 <StateNote tone="danger" icon="alert" text={botAccess.teamSaveError() ?? ""} testID="team-save-error" />
               </If>
               <If when={team()?.archived === true}>
-                <StateNote tone="warning" icon="lock" text="这个团队已归档：不能启动或修改；历史运行仍然保留。" />
+                <StateNote tone="warning" icon="lock" text={t("teams.archivedNote")} />
               </If>
               <BandHead
                 testID="team-band-head"
@@ -642,7 +630,7 @@ export function TeamPage(props: { teamId: string }) {
                 title={sectionLabel(teamSection())}
                 right={
                   <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                    {teamSection() === "roster" ? `${team()?.roster.length ?? 0} 名成员` : ""}
+                    {teamSection() === "roster" ? t("teams.memberCount", { count: team()?.roster.length ?? 0 }) : ""}
                   </Text>
                 }
               />
@@ -684,22 +672,21 @@ function TeamSummary() {
           backgroundColor: color.hoverFaint,
         }}
       >
-        <Kicker icon="users" text="团队 · TeamBot" />
+        <Kicker icon="users" text={t("teams.detail.kicker")} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-            {team()?.name ?? "团队"}
+            {team()?.name ?? t("teams.title")}
           </Text>
           <Badge variant={status().variant} label={status().label} style={{ alignSelf: "flex-start" }} />
         </View>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-          队长 {captain()?.name ?? "未设"} · {team()?.roster.length ?? 0} 名成员 · 最近运行{" "}
-          {latestRun(team()?.teamBotId ?? "") ? formatWhen(latestRun(team()?.teamBotId ?? "")?.startedAt) : "未记录"}
+          {t("teams.summaryLine", { captain: captain()?.name ?? t("teams.captain.unsetShort"), count: team()?.roster.length ?? 0, run: latestRun(team()?.teamBotId ?? "") ? formatWhen(latestRun(team()?.teamBotId ?? "")?.startedAt) : t("teams.value.unrecorded") })}
         </Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2 }}>{team()?.mission}</Text>
       </View>
       <Segmented
         testID="team-segment"
-        accessibilityLabel="团队章节"
+        accessibilityLabel={t("teams.sectionsLabel")}
         size="field"
         height={fieldHeight()}
         fullWidth
@@ -727,8 +714,8 @@ function TeamMobileBar(props: { canManage: boolean }) {
         variant="outline"
         size="lg"
         icon={dirty() ? "users" : "play"}
-        label={dirty() ? "启动前检查" : "去启动前检查"}
-        accessibilityLabel="去启动前检查"
+        label={dirty() ? t("teams.preflight.title") : t("teams.action.preflight")}
+        accessibilityLabel={t("teams.action.preflight")}
         onPress={() => teamSection.set("roster")}
         style={[touchStyle(), { flex: 1 }]}
       />
@@ -736,8 +723,8 @@ function TeamMobileBar(props: { canManage: boolean }) {
         <Button
           size="lg"
           icon="check"
-          label="检查并登记"
-          accessibilityLabel="检查并登记"
+          label={t("teams.action.checkRegister")}
+          accessibilityLabel={t("teams.action.checkRegister")}
           disabled={!props.canManage || team()?.archived === true}
           onPress={() => {
             teamConfirmHigh.set({});
@@ -761,9 +748,9 @@ function TeamMissionSection() {
       <StateNote
         tone="info"
         icon="info"
-        text="团队本身不拥有权限，也不拥有会话。每个成员 Bot 按自己的账号与工作范围执行。"
+        text={t("teams.mission.note")}
       />
-      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>使命</Text>
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.section.mission")}</Text>
       <Textarea
         testID="team-mission-input"
         value={draft()?.mission ?? ""}
@@ -771,17 +758,17 @@ function TeamMissionSection() {
         rows={8}
         maxLength={4000}
         disabled={!canManage()}
-        placeholder="在 24 小时内解决客户问题；无法解决时升级给人工，并附上订单号与已尝试的步骤。"
-        accessibilityLabel="团队使命"
+        placeholder={t("teams.mission.placeholder")}
+        accessibilityLabel={t("teams.mission.label")}
       />
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        {draft()?.mission.length ?? 0} / 4000 · 每次成员会话都会带上这句使命。写清楚目标、边界、升级条件。
+        {t("teams.mission.counterHint", { count: draft()?.mission.length ?? 0 })}
       </Text>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        登记后影响下一次启动，不影响正在运行的会话。
+        {t("teams.mission.saveHint")}
       </Text>
       <If when={!canManage()}>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>只读：需要「管理团队」能力才能修改使命。</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.mission.readOnly")}</Text>
       </If>
     </View>
   );
@@ -802,11 +789,11 @@ function TeamRosterSection() {
       <StateNote
         tone="info"
         icon="info"
-        text="团队本身不拥有权限，也不拥有会话。每个成员 Bot 按自己的账号与工作范围执行；能不能调用某个 Bot，取决于你是否持有它的「调用 Bot」能力。"
+        text={t("teams.roster.note")}
       />
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>
-          成员 {roster().length}
+          {t("teams.memberCount", { count: roster().length })}
         </Text>
         <View style={{ marginLeft: "auto", flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
           <Button
@@ -814,8 +801,8 @@ function TeamRosterSection() {
             variant="outline"
             size={isMobile() ? "lg" : "sm"}
             icon="plus"
-            label="添加成员"
-            accessibilityLabel="添加成员"
+            label={t("teams.roster.add")}
+            accessibilityLabel={t("teams.roster.add")}
             disabled={!manageDraft()}
             onPress={() => {
               teamMemberQuery.set("");
@@ -827,8 +814,8 @@ function TeamRosterSection() {
             testID="team-change-captain"
             variant="ghost"
             size={isMobile() ? "lg" : "sm"}
-            label="更换队长"
-            accessibilityLabel="更换队长"
+            label={t("teams.roster.captain")}
+            accessibilityLabel={t("teams.roster.captain")}
             disabled={!manageDraft() || members().length === 0}
             onPress={() => {
               teamCaptainChoice.set("");
@@ -845,9 +832,9 @@ function TeamRosterSection() {
             else={
               <PageEmpty
                 icon="users"
-                title="还没有成员"
-                description="先加一个队长；队长负责拆分任务和调用成员。"
-                primaryLabel={manageDraft() ? "添加成员" : undefined}
+                title={t("teams.roster.emptyTitle")}
+                description={t("teams.roster.emptyBody")}
+                primaryLabel={manageDraft() ? t("teams.roster.add") : undefined}
                 onPrimary={() => {
                   teamMemberQuery.set("");
                   teamAddMemberOpen.set(true);
@@ -879,12 +866,12 @@ function TeamRosterSection() {
               }}
             >
               <Icon name="plus" size={14} tint={color.mutedForeground} />
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>从你能调用的 Bot 里选</Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.roster.pickHint")}</Text>
               <Button
                 variant="ghost"
                 size="sm"
-                label="添加成员"
-                accessibilityLabel="添加成员"
+                label={t("teams.roster.add")}
+                accessibilityLabel={t("teams.roster.add")}
                 disabled={!manageDraft()}
                 onPress={() => {
                   teamMemberQuery.set("");
@@ -943,30 +930,30 @@ function RosterRow(props: { seat: RosterEntry; captain: boolean; canManage: bool
         <View style={{ flexDirection: "column", minWidth: 0 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
             <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-              {bot()?.name ?? "未载入的 Bot"}
+              {bot()?.name ?? t("teams.roster.botUnloaded")}
             </Text>
             <If when={props.captain}>
-              <Badge variant="info" label="队长" />
+              <Badge variant="info" label={t("teams.column.captain")} />
             </If>
           </View>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
             {account()} · {modelKindLabel(bot()?.modelKind)}
-            {crossAccount() ? " · 其他账号" : ""}
+            {crossAccount() ? ` · ${t("teams.roster.crossAccount")}` : ""}
           </Text>
         </View>
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 0 }}>
         <Badge variant={availability().variant} label={availability().label} />
-        <If when={availability().label !== "可调用" && !props.captain}>
+        <If when={!availability().invokable && !props.captain}>
           <Button
             variant="outline"
             size="sm"
             icon="copy"
-            label="复制申请"
-            accessibilityLabel="复制调用权限申请"
+            label={t("teams.roster.requestCopy")}
+            accessibilityLabel={t("teams.roster.requestCopyA11y")}
             onPress={() => {
               void copyText(
-                `我需要「调用 Bot」能力（bot.invoke）来使用团队的成员「${bot()?.name ?? props.seat.botId}」。请把「${account()}」的授权开放给我。`,
+                t("teams.roster.requestText", { name: bot()?.name ?? props.seat.botId, account: account() }),
               );
             }}
             style={touchStyle()}
@@ -978,14 +965,14 @@ function RosterRow(props: { seat: RosterEntry; captain: boolean; canManage: bool
             variant="ghost"
             size="sm"
             icon="x"
-            label="移除"
-            accessibilityLabel={`移除成员 ${bot()?.name ?? props.seat.botId}`}
+            label={t("teams.roster.remove")}
+            accessibilityLabel={t("teams.roster.removeA11y", { name: bot()?.name ?? props.seat.botId })}
             onPress={props.onRemove}
             style={touchStyle()}
           />
         </If>
         <If when={props.captain}>
-          <Badge variant="outline" label="名单固定第一行" />
+          <Badge variant="outline" label={t("teams.roster.pinned")} />
         </If>
       </View>
     </View>
@@ -998,7 +985,7 @@ function Preflight() {
   return (
     <View testID="team-preflight" style={{ flexDirection: "column", gap: space.sm, maxWidth: column.panel }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground }}>启动前检查</Text>
+        <Text style={{ fontSize: typeScale.section, fontWeight: weight.semibold, color: color.foreground }}>{t("teams.preflight.title")}</Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {rows().filter((row) => row.ok).length} / {rows().length}
         </Text>
@@ -1009,7 +996,7 @@ function Preflight() {
         </Each>
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, lineHeight: Math.round(typeScale.sm * lineHeight.normal) }}>
-        {pass() ? "检查全部通过。启动后队长会收到使命，并可以创建、分叉、调用成员会话。" : "先把未通过的检查处理掉，启动按钮才会可用。"}
+        {pass() ? t("teams.preflight.pass") : t("teams.preflight.fail")}
       </Text>
     </View>
   );
@@ -1040,8 +1027,8 @@ function PreflightRowView(props: { row: PreflightRow }) {
         <Button
           variant="ghost"
           size="sm"
-          label="去处理"
-          accessibilityLabel={`去处理：${row().title}`}
+          label={t("teams.preflight.fix")}
+          accessibilityLabel={t("teams.preflight.fixA11y", { title: row().title })}
           onPress={() => {
             if (row().id === "mission") teamSection.set("mission");
             else teamSection.set("roster");
@@ -1058,9 +1045,9 @@ function TeamStartPanel() {
   const pass = () => botAccess.preflightPass();
   const canManage = () => can("team_bot.manage", { archived: team()?.archived === true });
   const reason = () => {
-    if (team()?.archived) return "这个团队已归档，不能启动。";
-    if (!canManage()) return "启动需要「管理团队」能力。";
-    if (botAccess.teamChanges().length > 0) return "有未保存的名单或使命；先保存并登记，再启动。";
+    if (team()?.archived) return t("teams.start.archived");
+    if (!canManage()) return t("teams.start.permission");
+    if (botAccess.teamChanges().length > 0) return t("teams.start.dirty");
     if (!pass()) return botAccess.blockingReason();
     return "";
   };
@@ -1070,8 +1057,8 @@ function TeamStartPanel() {
         testID="team-start"
         size={isMobile() ? "lg" : "default"}
         icon="play"
-        label={botAccess.teamStarting() ? "启动中…" : "启动团队"}
-        accessibilityLabel="启动团队"
+        label={botAccess.teamStarting() ? t("teams.start.starting") : t("teams.start.action")}
+        accessibilityLabel={t("teams.start.action")}
         loading={botAccess.teamStarting()}
         disabled={reason() !== "" || botAccess.teamStarting()}
         onPress={() => {
@@ -1086,10 +1073,10 @@ function TeamStartPanel() {
         </Text>
       </If>
       <View style={{ flexDirection: "column", gap: space.xs }}>
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>启动后会发生什么</Text>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>· 队长收到使命，可以创建、分叉、调用成员会话。</Text>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>· 会产生模型用量；运行页可以随时停止。</Text>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>· 成员各自以自己的账号与工作范围执行。</Text>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("teams.start.what")}</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.start.bullet1")}</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.start.bullet2")}</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.start.bullet3")}</Text>
       </View>
     </View>
   );
@@ -1107,23 +1094,23 @@ function TeamSignoff() {
     >
       <View style={{ flexDirection: "column", minWidth: 0 }}>
         <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-          本次登记人：{me()?.displayName || me()?.username || "你的账号"}
+          {t("teams.ledger.actorLine", { name: me()?.displayName || me()?.username || t("teams.ledger.yourAccount") })}
         </Text>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>登记后写入记录 05 · 影响下一次启动</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.ledger.footer")}</Text>
       </View>
       <If when={dirty()}>
-        <Badge variant="warning" label={`${changes().length} 项未保存`} />
+        <Badge variant="warning" label={t("teams.ledger.pending", { count: changes().length })} />
       </If>
       <If when={high().length > 0}>
-        <Badge variant="destructive" label={`${high().length} 项高危 · 需确认`} />
+        <Badge variant="destructive" label={t("teams.ledger.high", { count: high().length })} />
       </If>
       <View style={{ marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <Button
           testID="team-discard"
           variant="ghost"
           size="sm"
-          label="放弃"
-          accessibilityLabel="放弃修改"
+          label={t("teams.ledger.discard")}
+          accessibilityLabel={t("teams.ledger.discardA11y")}
           disabled={!dirty()}
           onPress={() => botAccess.discardTeamDraft()}
           style={touchStyle()}
@@ -1132,8 +1119,8 @@ function TeamSignoff() {
           testID="team-save"
           size="field"
           icon="check"
-          label="检查并登记"
-          accessibilityLabel="检查并登记"
+          label={t("teams.action.checkRegister")}
+          accessibilityLabel={t("teams.action.checkRegister")}
           disabled={!dirty() || !can("team_bot.manage", { archived: false })}
           onPress={() => {
             teamConfirmHigh.set({});
@@ -1158,9 +1145,9 @@ function TeamRunsSection() {
         else={
           <PageEmpty
             icon="play"
-            title="这个团队还没有跑过"
-            description="启动一次，运行记录会展开成一条时间账。"
-            primaryLabel="去启动前检查"
+            title={t("teams.runs.emptyTitle")}
+            description={t("teams.runs.emptyBody")}
+            primaryLabel={t("teams.action.preflight")}
             onPrimary={() => teamSection.set("roster")}
             testID="team-runs-empty"
           />
@@ -1171,16 +1158,16 @@ function TeamRunsSection() {
             {(run) => (
               <PressRow
                 testID={`team-run-${run().start.sessionId}`}
-                accessibilityLabel={`打开运行 ${run().start.sessionId}`}
+                accessibilityLabel={t("teams.runs.openA11y", { id: run().start.sessionId })}
                 onPress={() => store.openTeamRun(team()?.teamBotId ?? "", run().start.sessionId)}
               >
                 <Icon name="activity" size={14} tint={color.mutedForeground} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontSize: typeScale.base, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                    运行 · {run().start.sessionId.slice(0, 8)}
+                    {t("teams.runs.title", { id: run().start.sessionId.slice(0, 8) })}
                   </Text>
                   <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                    启动于 {formatWhen(run().startedAt)} · 队长会话
+                    {t("teams.runs.started", { when: formatWhen(run().startedAt) })}
                   </Text>
                 </View>
                 <Icon name="chevron-right" size={12} tint={color.mutedForeground} />
@@ -1192,10 +1179,10 @@ function TeamRunsSection() {
       <StateNote
         tone="info"
         icon="info"
-        text="这次浏览器打开期间启动的运行会列在这里。服务端还没有团队运行历史接口，所以旧的运行不会出现在列表里；运行本身仍然可以通过它的会话打开。"
+        text={t("teams.runs.boundary")}
       />
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, lineHeight: Math.round(typeScale.sm * lineHeight.normal) }}>
-        技术详情：需要 GET /v1/team-bots/{team()?.teamBotId || "{id}"}/runs（运行 id、队长会话、状态、开始/结束、用量、失败摘要）。
+        {t("teams.runs.tech", { id: team()?.teamBotId || "{id}" })}
       </Text>
     </View>
   );
@@ -1207,13 +1194,13 @@ function TeamRecordsSection() {
     <View testID="team-records" style={{ flexDirection: "column", gap: space.md, maxWidth: column.prosePanel }}>
       <PageUnavailable
         icon="activity"
-        title="这个团队的操作记录在记录 05 里"
-        description="启动、停止、名单变更都会写入同一本账。这里不复制一份，避免出现第二个真源。"
+        title={t("teams.records.title")}
+        description={t("teams.records.body")}
       >
         <Button
           testID="team-records-open"
-          label="去记录里搜索这个团队"
-          accessibilityLabel="去记录里搜索这个团队"
+          label={t("teams.records.action")}
+          accessibilityLabel={t("teams.records.action")}
           onPress={() => {
             identityAccess.recordsQuery.set(team()?.name ?? "");
             store.openChapter("records");
@@ -1222,7 +1209,7 @@ function TeamRecordsSection() {
         />
       </PageUnavailable>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        记录支持按自由文本搜索操作者、对象与事件；搜索结果只覆盖已读取的时间范围。
+        {t("teams.records.hint")}
       </Text>
     </View>
   );
@@ -1262,18 +1249,18 @@ function TeamLedgerSheet() {
       open={teamLedgerOpen()}
       side={isMobile() ? "bottom" : "right"}
       style={isMobile() ? { height: overlayHeight.create, maxHeight: "88%" } : undefined}
-      title={`确认 ${changes().length} 项变更`}
-      description="登记前核对：这次变更会影响这个团队的下一次启动。"
+      title={t("teams.ledger.confirmTitle", { count: changes().length })}
+      description={t("teams.ledger.confirmBody")}
       onOpenChange={(event) => {
         if (!event.open) close();
       }}
       footer={
         <>
-          <Button variant="outline" label="取消" accessibilityLabel="取消登记" onPress={close} style={touchStyle()} />
+          <Button variant="outline" label={t("common.cancel")} accessibilityLabel={t("teams.ledger.cancelA11y")} onPress={close} style={touchStyle()} />
           <Button
             testID="team-ledger-confirm"
-            label={botAccess.teamSaving() ? "登记中…" : "确认并登记"}
-            accessibilityLabel="确认并登记"
+            label={botAccess.teamSaving() ? t("teams.ledger.saving") : t("teams.ledger.confirm")}
+            accessibilityLabel={t("teams.ledger.confirm")}
             loading={botAccess.teamSaving()}
             disabled={!allTicked() || botAccess.teamSaving()}
             onPress={() => void submit()}
@@ -1285,12 +1272,12 @@ function TeamLedgerSheet() {
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flexDirection: "column", gap: space.md }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-            <If when={high().length > 0} else={<Badge variant="outline" label="无高危" />}>
-              <Badge variant="destructive" label={`${high().length} 项高危 · 需确认`} />
+            <If when={high().length > 0} else={<Badge variant="outline" label={t("teams.ledger.noHigh")} />}>
+              <Badge variant="destructive" label={t("teams.ledger.high", { count: high().length })} />
             </If>
           </View>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            本次登记人：{me()?.displayName || me()?.username || "你的账号"}
+            {t("teams.ledger.actorLine", { name: me()?.displayName || me()?.username || t("teams.ledger.yourAccount") })}
           </Text>
           <Each of={changes()} key={(change) => `${change.kind}-${change.memberId ?? ""}`}>
             {(change) => (
@@ -1305,12 +1292,12 @@ function TeamLedgerSheet() {
                   </Text>
                 </View>
                 <If when={change().highRisk}>
-                  <Badge variant="destructive" label="高危" />
+                  <Badge variant="destructive" label={t("teams.ledger.highBadge")} />
                 </If>
               </View>
             )}
           </Each>
-          <StateNote tone="info" icon="info" text="影响下一次启动 · 正在运行的会话不受影响 · 写入记录 05。" />
+          <StateNote tone="info" icon="info" text={t("teams.ledger.note")} />
           <Each of={high()} key={(change) => `${change.kind}-${change.memberId ?? ""}`}>
             {(change) => (
               <Checkbox
@@ -1319,13 +1306,13 @@ function TeamLedgerSheet() {
                 onChange={(checked) =>
                   teamConfirmHigh.update((map) => ({ ...map, [`${change().kind}-${change().memberId ?? ""}`]: checked }))
                 }
-                label={`我确认更换队长为「${change().to}」（高危）`}
+                label={t("teams.ledger.confirmCaptain", { name: change().to })}
                 style={touchStyle()}
               />
             )}
           </Each>
           <If when={high().length > 0 && !allTicked()}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>勾选后才能登记。</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.ledger.confirmHint")}</Text>
           </If>
           <If when={botAccess.teamSaveError() !== null}>
             <StateNote tone="danger" icon="alert" text={botAccess.teamSaveError() ?? ""} />
@@ -1341,10 +1328,10 @@ function TeamArchiveDialog() {
     <AlertDialog
       testID="team-archive-dialog"
       open={teamArchiveOpen()}
-      title="归档这个团队？"
-      description="归档后不能再启动或修改名单；历史运行仍然保留。归档不能在这个页面撤销。"
-      confirmLabel="归档"
-      cancelLabel="取消"
+      title={t("teams.archive.title")}
+      description={t("teams.archive.body")}
+      confirmLabel={t("teams.archive.confirm")}
+      cancelLabel={t("common.cancel")}
       destructive
       onConfirm={() => {
         void botAccess.archiveTeam(botAccess.teamDetail()?.teamBotId ?? "").then((ok) => {
@@ -1363,10 +1350,10 @@ function TeamStartDialog() {
     <AlertDialog
       testID="team-start-dialog"
       open={teamStartOpen()}
-      title="启动这个团队？"
-      description={`队长 ${captain()?.name ?? "未设"} 会收到这句使命，并可以创建、分叉、调用成员会话。会产生模型用量；运行页可以随时停止。`}
-      confirmLabel="启动"
-      cancelLabel="取消"
+      title={t("teams.start.confirmTitle")}
+      description={t("teams.start.confirmBody", { name: captain()?.name ?? t("teams.captain.unsetShort") })}
+      confirmLabel={t("teams.start.confirm")}
+      cancelLabel={t("common.cancel")}
       onConfirm={() => {
         teamStartOpen.set(false);
         void botAccess.startTeam(team()?.teamBotId ?? "").then((result) => {
@@ -1393,20 +1380,20 @@ function TeamAddMemberDialog() {
       open={teamAddMemberOpen()}
       side={isMobile() ? "bottom" : "right"}
       style={isMobile() ? { height: overlayHeight.create, maxHeight: "88%" } : undefined}
-      title="添加成员"
-      description="从你能调用的 Bot 里选。团队不会因此获得它们的权限。"
+      title={t("teams.roster.add")}
+      description={t("teams.addMember.description")}
       onOpenChange={(event) => {
         if (!event.open) teamAddMemberOpen.set(false);
       }}
-      footer={<Button variant="outline" label="完成" accessibilityLabel="完成添加成员" onPress={() => teamAddMemberOpen.set(false)} style={touchStyle()} />}
+      footer={<Button variant="outline" label={t("common.done")} accessibilityLabel={t("teams.addMember.doneA11y")} onPress={() => teamAddMemberOpen.set(false)} style={touchStyle()} />}
     >
       <View style={{ flexDirection: "column", gap: space.md, flex: 1, minHeight: 0 }}>
         <Input
           testID="team-member-search"
           value={teamMemberQuery()}
           onChange={teamMemberQuery.set}
-          placeholder="搜索 Bot 或账号"
-          accessibilityLabel="搜索可加入的 Bot"
+          placeholder={t("teams.addMember.search")}
+          accessibilityLabel={t("teams.addMember.searchA11y")}
           size="field"
           height={fieldHeightProp()}
         />
@@ -1414,13 +1401,13 @@ function TeamAddMemberDialog() {
           <StateNote
             tone="warning"
             icon="lock"
-            text="你没有「调用 Bot」能力，不能把成员加入团队。让 Bot 的归属者授予你「调用 Bot」后再试。"
+            text={t("teams.addMember.denied")}
           />
         </If>
         <ScrollArea style={{ flex: 1, minHeight: 0 }}>
           <If
             when={candidates().length > 0}
-            else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>没有可加入的 Bot：换个名字，或先到「员工」创建。</Text>}
+            else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.addMember.empty")}</Text>}
           >
             <View style={{ flexDirection: "column" }}>
               <Each of={candidates()} key={(bot) => bot.botId}>
@@ -1443,8 +1430,8 @@ function TeamAddMemberDialog() {
                       <Button
                         testID={`team-candidate-add-${bot().botId}`}
                         size={isMobile() ? "lg" : "sm"}
-                        label="加入"
-                        accessibilityLabel={`加入 ${bot().name}`}
+                        label={t("teams.addMember.join")}
+                        accessibilityLabel={t("teams.addMember.joinA11y", { name: bot().name })}
                         disabled={disabled()}
                         onPress={() => {
                           botAccess.addRosterMember(bot().botId);
@@ -1461,7 +1448,7 @@ function TeamAddMemberDialog() {
         </ScrollArea>
         <If when={!can("bot.invoke")}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            服务端会在加入与启动时各核对一次「调用 Bot」；这里只是提前说明。
+            {t("teams.addMember.note")}
           </Text>
         </If>
       </View>
@@ -1477,18 +1464,18 @@ function TeamCaptainDialog() {
     <Dialog
       testID="team-captain-dialog"
       open={teamCaptainOpen()}
-      title="更换队长"
-      description="队长负责拆分任务、调用成员；它仍以自己的权限执行。"
+      title={t("teams.roster.captain")}
+      description={t("teams.captain.body")}
       onOpenChange={(event) => {
         if (!event.open) teamCaptainOpen.set(false);
       }}
       footer={
         <>
-          <Button variant="outline" label="取消" accessibilityLabel="取消更换队长" onPress={() => teamCaptainOpen.set(false)} style={touchStyle()} />
+          <Button variant="outline" label={t("common.cancel")} accessibilityLabel={t("teams.captain.cancelA11y")} onPress={() => teamCaptainOpen.set(false)} style={touchStyle()} />
           <Button
             testID="team-captain-confirm"
-            label="更换"
-            accessibilityLabel="确认更换队长"
+            label={t("teams.captain.confirm")}
+            accessibilityLabel={t("teams.captain.confirmA11y")}
             disabled={teamCaptainChoice() === ""}
             onPress={() => {
               botAccess.setCaptain(teamCaptainChoice());
@@ -1509,11 +1496,11 @@ function TeamCaptainDialog() {
           }))}
           value={teamCaptainChoice()}
           onChange={(value) => teamCaptainChoice.set(value ?? "")}
-          accessibilityLabel="新队长"
+          accessibilityLabel={t("teams.captain.pick")}
           height={fieldHeightProp()}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          更换队长会改变下一次启动时谁负责拆分任务；原来的队长留在名单里，变成普通成员。
+          {t("teams.captain.note")}
         </Text>
       </View>
     </Dialog>
@@ -1530,8 +1517,8 @@ function TeamCreateDialog() {
     <Dialog
       testID="team-create-dialog"
       open={teamCreateOpen()}
-      title="新建团队"
-      description="一句使命 + 一名队长；其他成员可以在创建后加入。"
+      title={t("teams.create")}
+      description={t("teams.create.description")}
       size="lg"
       maxHeight={isMobile() ? overlay.sheet : overlay.dialog}
       onOpenChange={(event) => {
@@ -1539,11 +1526,11 @@ function TeamCreateDialog() {
       }}
       footer={
         <>
-          <Button variant="outline" label="取消" accessibilityLabel="取消新建团队" onPress={() => teamCreateOpen.set(false)} style={touchStyle()} />
+          <Button variant="outline" label={t("common.cancel")} accessibilityLabel={t("teams.create.cancelA11y")} onPress={() => teamCreateOpen.set(false)} style={touchStyle()} />
           <Button
             testID="team-create-confirm"
-            label="创建团队"
-            accessibilityLabel="创建团队"
+            label={t("teams.create.confirm")}
+            accessibilityLabel={t("teams.create.confirm")}
             disabled={teamCreateName().trim() === "" || teamCreateMission().trim() === "" || teamCreateCaptain() === "" || !can("bot.invoke")}
             onPress={() => {
               void botAccess.createTeam({
@@ -1562,28 +1549,28 @@ function TeamCreateDialog() {
       }
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
-        <Field label="团队名">
+        <Field label={t("teams.create.name")}>
           <Input
             testID="team-create-name"
             value={teamCreateName()}
             onChange={teamCreateName.set}
-            placeholder="客服团队"
-            accessibilityLabel="团队名"
+            placeholder={t("teams.create.namePlaceholder")}
+            accessibilityLabel={t("teams.create.name")}
             size="field"
             height={fieldHeightProp()}
           />
         </Field>
-        <Field label="使命">
+        <Field label={t("teams.section.mission")}>
           <Textarea
             testID="team-create-mission"
             value={teamCreateMission()}
             onChange={teamCreateMission.set}
             rows={5}
-            placeholder="在 24 小时内解决客户问题；无法解决时升级给人工。"
-            accessibilityLabel="团队使命"
+            placeholder={t("teams.create.missionPlaceholder")}
+            accessibilityLabel={t("teams.mission.label")}
           />
         </Field>
-        <Field label="队长">
+        <Field label={t("teams.column.captain")}>
           <Select
             testID="team-create-captain"
             size="field"
@@ -1591,12 +1578,12 @@ function TeamCreateDialog() {
             value={teamCreateCaptain()}
             searchable
             onChange={(value) => teamCreateCaptain.set(value ?? "")}
-            accessibilityLabel="团队队长"
+            accessibilityLabel={t("teams.create.captainA11y")}
             height={fieldHeightProp()}
           />
         </Field>
         <If when={!can("bot.invoke")}>
-          <StateNote tone="warning" icon="lock" text="创建团队需要你能调用队长：先获得「调用 Bot」能力。" />
+          <StateNote tone="warning" icon="lock" text={t("teams.create.captainDenied")} />
         </If>
         <If when={botAccess.teamActionError() !== null}>
           <StateNote tone="danger" icon="alert" text={botAccess.teamActionError() ?? ""} />

@@ -682,3 +682,31 @@ test("TUI: 内联 Bot 创建四键门控；新建精灵同样需要 bot.create",
   await spriteCreator.waitFor("id:account-create-dialog");
   expect(spriteCreator.texts().join("\n")).toContain("从 Bot 页打开：类型固定为精灵。");
 });
+test("TUI: Teams English — index, table and detail are coherent English", async () => {
+  const view = await open("../../../App.tsx", {
+    width: 1280,
+    height: 900,
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    host: { params: { fixture: true } },
+  });
+  await view.press("id:books-chapter-teams");
+  await view.waitFor("id:teams-head", { timeout: 20_000 });
+  const index = view.texts().join("\n");
+  expect(index).toContain("Teams");
+  expect(index).toContain("New team");
+  expect(index).toContain("All statuses");
+  expect(index).toContain("Captain");
+  expect(index).toContain("Mission");
+  expect(index).toContain("Status");
+  expect(index).not.toContain("给团队一句使命");
+  await view.press("label:Open team 客服团队");
+  await view.waitFor("id:team-page", { timeout: 20_000 });
+  await view.waitFor("id:team-roster", { timeout: 20_000 });
+  const detail = view.texts().join("\n");
+  expect(detail).toContain("Mission");
+  expect(detail).toContain("Members");
+  expect(detail).toContain("Preflight");
+  expect(detail).toContain("Start team");
+  expect(detail).not.toContain("团队本身不拥有权限");
+}, 120_000);

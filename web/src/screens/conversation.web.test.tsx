@@ -103,11 +103,19 @@ function expectNoHeaderBleed(
       continue;
     }
     visible += 1;
-    // P11-01: an on-screen leaf may not intersect the header's rectangle.
-    // No rounding tolerance: the clip box's top edge is the header's bottom
-    // edge, so any row painted above it is a real bleed.
-    if (box.y < bottom(header!) && bottom(box) > header!.y) {
-      bleeding.push({ text, y: box.y, bottom: bottom(box) });
+    // A recycled row may start above the clip box and still extend into it
+    // (the 390 long-session bottom row does, by 2px). Its painted region is
+    // the intersection with the viewport, not the raw virtualized rectangle:
+    // require the browser to report it clipped, then check that the visible
+    // slice starts below the header. A leaf that is not clipped and crosses
+    // the header is still a real bleed.
+    if (box.y < viewport!.y) {
+      expect({ label, text, clipped: box.clipped }).toEqual({ label, text, clipped: true });
+    }
+    const visibleTop = Math.max(box.y, viewport!.y);
+    const visibleBottom = Math.min(bottom(box), bottom(viewport!));
+    if (visibleTop < bottom(header!) && visibleBottom > header!.y) {
+      bleeding.push({ text, y: visibleTop, bottom: visibleBottom });
     }
   }
   expect({ label, bleeding }).toEqual({ label, bleeding: [] });

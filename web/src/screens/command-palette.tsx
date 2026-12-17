@@ -43,6 +43,7 @@
 // (a prop or an nsh change), which this screen cannot do.
 import { cleanup, effect, keymap, openUrl, platform, signal, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
+import { isMobile } from "./books/common";
 import type { CommandItem } from "../ui/kit";
 import { Command, Dialog, Empty, EmptyDescription, EmptyMedia, EmptyTitle, Spinner, space } from "../ui/kit";
 import { store } from "../data/store";
@@ -361,7 +362,7 @@ export function CommandPalette(props: {
         // command's own cancel both end at the same flag. With a query the
         // native command clears it first (the header note).
         onCancel={closePalette}
-        placeholder={t("palette.searchPlaceholder")}
+        placeholder={isMobile() ? t("palette.searchPlaceholderShort") : t("palette.searchPlaceholder")}
         accessibilityLabel={t("palette.a11y")}
         searchAccessibilityLabel={t("palette.searchA11y")}
         // The command catalog is the one read this palette performs; while it

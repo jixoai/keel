@@ -22,10 +22,12 @@
 // from the rest of the app. A refused credential is the field's own error; a
 // submit in flight is the Button's loading state.
 import { signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import { Button, Card, CardContent, CardHeader, Empty, EmptyContent, EmptyDescription, EmptyTitle, Field, Input, Spinner, color, space, typeScale, radius,
   corners,
   overlay,} from "../ui/kit";
 import { store } from "../data/store";
+import { fieldHeightProp, touchStyle } from "./books/common";
 
 /** One quiet strip above the form: a success/notice or a refusal that belongs
  * to the whole gate rather than one field. */
@@ -83,7 +85,7 @@ export function LoginScreen() {
     if (submitting()) return;
     reset();
     if (!username().trim() || !password()) {
-      formError.set("请输入用户名和密码。");
+      formError.set(t("login.error.credentialsRequired"));
       return;
     }
     submitting.set(true);
@@ -107,11 +109,11 @@ export function LoginScreen() {
     if (submitting()) return;
     reset();
     if (!setupToken().trim() || !setupUsername().trim() || !setupPassword()) {
-      formError.set("请填写设置令牌、用户名和密码。");
+      formError.set(t("login.error.bootstrapRequired"));
       return;
     }
     if (setupPassword() !== setupConfirm()) {
-      formError.set("两次输入的密码不一致。");
+      formError.set(t("login.error.passwordMismatch"));
       return;
     }
     submitting.set(true);
@@ -128,15 +130,15 @@ export function LoginScreen() {
     if (submitting()) return;
     reset();
     if (!currentPassword() || !newPassword() || !confirmPassword()) {
-      formError.set("请填写当前密码、新密码和确认密码。");
+      formError.set(t("login.error.changeRequired"));
       return;
     }
     if (newPassword() !== confirmPassword()) {
-      formError.set("两次输入的新密码不一致。");
+      formError.set(t("login.error.newPasswordMismatch"));
       return;
     }
     if (newPassword() === currentPassword()) {
-      formError.set("新密码不能和当前密码相同。");
+      formError.set(t("login.error.passwordSame"));
       return;
     }
     submitting.set(true);
@@ -152,20 +154,20 @@ export function LoginScreen() {
   const localEntry = () => stage() === "required" && store.localEntryAvailable();
   const title = () =>
     stage() === "bootstrap"
-      ? "初始化部署"
+      ? t("login.title.bootstrap")
       : stage() === "must-change"
-        ? "设置新密码"
+        ? t("login.title.mustChange")
         : localEntry()
-          ? "进入 Keel（本机模式）"
-          : "登录 Keel";
+          ? t("login.title.local")
+          : t("login.title.required");
   const description = () =>
     stage() === "bootstrap"
-      ? "这个部署还没有管理员。用一次性设置令牌创建第一个超级管理员，设置完成即可进入。"
+      ? t("login.description.bootstrap")
       : stage() === "must-change"
-        ? "这个账号收到的是临时密码，先设置自己的新密码再进入。"
+        ? t("login.description.mustChange")
         : localEntry()
-          ? "这台机器是本机模式：以本机管理员进入不需要密码；也可以输入账号密码切换账号。"
-          : "用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。";
+          ? t("login.description.local")
+          : t("login.description.required");
 
   return (
     <View
@@ -179,7 +181,7 @@ export function LoginScreen() {
     >
       <Card
         testID="login-gate"
-        accessibilityLabel="登录 Keel"
+        accessibilityLabel={t("login.title.required")}
         // shadcn's login column (`max-w-sm`, 24rem): the form never widens
         // into a page-wide panel on a large window.
         style={{ width: "100%", maxWidth: overlay.list }}
@@ -196,7 +198,7 @@ export function LoginScreen() {
             <If when={store.authDenied()}>
               <GateCallout
                 tone="danger"
-                text="权限不足：这个账号不能使用网页登录，请联系超级管理员。"
+                text={t("login.denied")}
                 testID="auth-denied"
               />
             </If>
@@ -205,26 +207,27 @@ export function LoginScreen() {
             <If when={checking()}>
               <View
                 testID="auth-loading"
-                accessibilityLabel="正在连接 Keel 服务"
+                accessibilityLabel={t("login.checkingA11y")}
                 style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.lg }}
               >
-                <Spinner accessibilityLabel="正在连接 Keel 服务" />
-                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>正在连接 Keel 服务…</Text>
+                <Spinner accessibilityLabel={t("login.checkingA11y")} />
+                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("login.checking")}</Text>
               </View>
             </If>
 
             {/* error/empty: no live service — an honest face with a retry,
                 never a form whose submit cannot reach anyone */}
             <If when={offline()}>
-              <Empty testID="auth-offline" accessibilityLabel="无法连接 Keel 服务">
-                <EmptyTitle label="无法连接 Keel 服务" />
-                <EmptyDescription label={store.sessionsError() ?? "确认服务已启动，然后重试。"} />
+              <Empty testID="auth-offline" accessibilityLabel={t("login.offline.title")}>
+                <EmptyTitle label={t("login.offline.title")} />
+                <EmptyDescription label={store.sessionsError() ?? t("login.offline.retryHint")} />
                 <EmptyContent>
                   <Button
                     testID="auth-retry"
+                style={touchStyle()}
                     variant="outline"
-                    label="重试"
-                    accessibilityLabel="重新连接 Keel 服务"
+                    label={t("login.retry")}
+                    accessibilityLabel={t("login.retryA11y")}
                     onPress={() => void store.reconnect()}
                   />
                 </EmptyContent>
@@ -237,13 +240,14 @@ export function LoginScreen() {
             <If when={localEntry() && !offline() && !checking()}>
               <View style={{ flexDirection: "column", gap: space.sm }}>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  本机管理员（无需密码）
+                  {t("login.local.label")}
                 </Text>
                 <Button
                   testID="login-local-admin"
+                style={touchStyle()}
                   variant="default"
-                  label={submitting() ? "进入中…" : "以本机管理员继续"}
-                  accessibilityLabel="以本机管理员继续"
+                  label={submitting() ? t("login.local.entering") : t("login.local.continue")}
+                  accessibilityLabel={t("login.local.continue")}
                   onPress={() => void enterLocal()}
                 />
               </View>
@@ -251,36 +255,41 @@ export function LoginScreen() {
 
             {/* the login form */}
             <If when={stage() === "required" && !offline() && !checking()}>
-              <Field label="用户名" error={fieldError() ?? undefined}>
+              <Field label={t("login.field.username")} error={fieldError() ?? undefined}>
                 <Input
                   testID="login-username"
+                  size="field"
+                  height={fieldHeightProp()}
                   value={username()}
                   onChange={(value) => username.set(value)}
                   invalid={fieldError() !== null}
-                  placeholder="账号用户名"
-                  accessibilityLabel="用户名"
+                  placeholder={t("login.field.usernamePlaceholder")}
+                  accessibilityLabel={t("login.field.username")}
                 />
               </Field>
-              <Field label="密码" hint="密码区分大小写；账号不存在和密码错误不会分别提示。">
+              <Field label={t("login.field.password")} hint={t("login.field.passwordHint")}>
                 <Input
                   testID="login-password"
+                  size="field"
+                  height={fieldHeightProp()}
                   value={password()}
                   onChange={(value) => password.set(value)}
                   masked
                   invalid={fieldError() !== null}
-                  placeholder="账号密码"
+                  placeholder={t("login.field.passwordPlaceholder")}
                   submitBehavior="submit"
                   onSubmit={() => void login()}
-                  accessibilityLabel="密码"
+                  accessibilityLabel={t("login.field.password")}
                 />
               </Field>
               <Button
                 testID="login-submit"
+                style={touchStyle()}
                 variant="default"
-                label={submitting() ? "登录中…" : "进入"}
+                label={submitting() ? t("login.submit.pending") : t("login.submit.label")}
                 loading={submitting()}
                 disabled={submitting() || busy() || !username().trim() || !password()}
-                accessibilityLabel={submitting() ? "正在登录" : "进入 Keel"}
+                accessibilityLabel={submitting() ? t("login.submit.pendingA11y") : t("login.submit.a11y")}
                 onPress={() => void login()}
               />
             </If>
@@ -289,57 +298,66 @@ export function LoginScreen() {
             <If when={stage() === "bootstrap" && !offline()}>
               <GateCallout
                 tone="warning"
-                text="设置令牌由部署方在本机运行 keel admin bootstrap 生成，只能使用一次，且有有效期。"
+                text={t("login.bootstrap.hint")}
                 testID="bootstrap-hint"
               />
-              <Field label="设置令牌" error={fieldError() ?? undefined}>
+              <Field label={t("login.bootstrap.token")} error={fieldError() ?? undefined}>
                 <Input
                   testID="bootstrap-token"
+                  size="field"
+                  height={fieldHeightProp()}
                   value={setupToken()}
                   onChange={(value) => setupToken.set(value)}
                   invalid={fieldError() !== null}
-                  placeholder="一次性设置令牌"
-                  accessibilityLabel="设置令牌"
+                  placeholder={t("login.bootstrap.tokenPlaceholder")}
+                  accessibilityLabel={t("login.bootstrap.token")}
                 />
               </Field>
-              <Field label="管理员用户名">
+              <Field label={t("login.bootstrap.username")}>
                 <Input
                   testID="bootstrap-username"
+                  size="field"
+                  height={fieldHeightProp()}
                   value={setupUsername()}
                   onChange={(value) => setupUsername.set(value)}
-                  placeholder="例如 admin"
-                  accessibilityLabel="管理员用户名"
+                  placeholder={t("login.bootstrap.usernamePlaceholder")}
+                  accessibilityLabel={t("login.bootstrap.username")}
                 />
               </Field>
-              <Field label="密码" hint="至少 8 个字符；这个密码就是管理员密码，设置后直接进入应用。">
+              <Field label={t("login.field.password")} hint={t("login.bootstrap.passwordHint")}>
                 <Input
                   testID="bootstrap-password"
+                  size="field"
+                  height={fieldHeightProp()}
                   value={setupPassword()}
                   onChange={(value) => setupPassword.set(value)}
                   masked
-                  placeholder="设置密码"
-                  accessibilityLabel="管理员密码"
+                  placeholder={t("login.bootstrap.passwordPlaceholder")}
+                  accessibilityLabel={t("login.bootstrap.passwordA11y")}
                 />
               </Field>
-              <Field label="确认密码">
+              <Field label={t("login.bootstrap.confirm")}>
                 <Input
                   testID="bootstrap-confirm"
+                  size="field"
+                  height={fieldHeightProp()}
                   value={setupConfirm()}
                   onChange={(value) => setupConfirm.set(value)}
                   masked
-                  placeholder="再输入一次"
+                  placeholder={t("login.bootstrap.confirmPlaceholder")}
                   submitBehavior="submit"
                   onSubmit={() => void bootstrap()}
-                  accessibilityLabel="确认管理员密码"
+                  accessibilityLabel={t("login.bootstrap.confirmA11y")}
                 />
               </Field>
               <Button
                 testID="bootstrap-submit"
+                style={touchStyle()}
                 variant="default"
-                label={submitting() ? "创建中…" : "创建管理员"}
+                label={submitting() ? t("login.bootstrap.pending") : t("login.bootstrap.submit")}
                 loading={submitting()}
                 disabled={submitting() || !setupToken().trim() || !setupUsername().trim() || !setupPassword()}
-                accessibilityLabel={submitting() ? "正在创建管理员" : "创建超级管理员"}
+                accessibilityLabel={submitting() ? t("login.bootstrap.pendingA11y") : t("login.bootstrap.submitA11y")}
                 onPress={() => void bootstrap()}
               />
             </If>
@@ -348,49 +366,56 @@ export function LoginScreen() {
             <If when={stage() === "must-change"}>
               <GateCallout
                 tone="warning"
-                text="这个账号收到的是临时密码。新密码生效后，其他已登录的会话会全部失效。"
+                text={t("login.change.hint")}
                 testID="must-change-hint"
               />
-              <Field label="当前密码" error={fieldError() ?? undefined}>
+              <Field label={t("login.change.current")} error={fieldError() ?? undefined}>
                 <Input
                   testID="change-current"
+                  size="field"
+                  height={fieldHeightProp()}
                   value={currentPassword()}
                   onChange={(value) => currentPassword.set(value)}
                   masked
                   invalid={fieldError() !== null}
-                  placeholder="现在的密码"
-                  accessibilityLabel="当前密码"
+                  placeholder={t("login.change.currentPlaceholder")}
+                  accessibilityLabel={t("login.change.current")}
                 />
               </Field>
-              <Field label="新密码" hint="至少 8 个字符，且不能与当前密码相同。">
+              <Field label={t("login.change.new")} hint={t("login.change.newHint")}>
                 <Input
                   testID="change-new"
+                  size="field"
+                  height={fieldHeightProp()}
                   value={newPassword()}
                   onChange={(value) => newPassword.set(value)}
                   masked
-                  placeholder="新密码"
-                  accessibilityLabel="新密码"
+                  placeholder={t("login.change.new")}
+                  accessibilityLabel={t("login.change.new")}
                 />
               </Field>
-              <Field label="确认新密码">
+              <Field label={t("login.change.confirm")}>
                 <Input
                   testID="change-confirm"
+                  size="field"
+                  height={fieldHeightProp()}
                   value={confirmPassword()}
                   onChange={(value) => confirmPassword.set(value)}
                   masked
-                  placeholder="再输入一次新密码"
+                  placeholder={t("login.change.confirmPlaceholder")}
                   submitBehavior="submit"
                   onSubmit={() => void changePassword()}
-                  accessibilityLabel="确认新密码"
+                  accessibilityLabel={t("login.change.confirm")}
                 />
               </Field>
               <Button
                 testID="change-submit"
+                style={touchStyle()}
                 variant="default"
-                label={submitting() ? "保存中…" : "保存并进入"}
+                label={submitting() ? t("login.change.pending") : t("login.change.submit")}
                 loading={submitting()}
                 disabled={submitting() || busy() || !currentPassword() || !newPassword() || !confirmPassword()}
-                accessibilityLabel={submitting() ? "正在保存新密码" : "保存新密码并进入"}
+                accessibilityLabel={submitting() ? t("login.change.pendingA11y") : t("login.change.submitA11y")}
                 onPress={() => void changePassword()}
               />
             </If>

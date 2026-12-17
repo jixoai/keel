@@ -26,6 +26,7 @@ import {
   radius,
   space,
   typeScale,
+  weight,
   type BadgeVariant,
   corners,
   rowHeight,
@@ -107,7 +108,7 @@ function StateBadge(props: { state: string; testID?: string }) {
   );
 }
 
-function StateTabs(props: { query: BoardQuery }) {
+function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filterCount?: number }) {
   // A primary tab is selected when the state belongs to it: waiting / ready /
   // claimed / blocked all sit under 打开. The URL keeps the concrete state, so
   // an old deep link still lands on the same list and shows which chip is on.
@@ -185,6 +186,18 @@ function StateTabs(props: { query: BoardQuery }) {
           );
         }}
       </Each>
+      <If when={isMobile() && props.onOpenFilters !== undefined}>
+        <Button
+          testID="board-filter-open"
+          variant="outline"
+          size="field"
+          icon="search"
+          label={(props.filterCount ?? 0) > 0 ? t("board.filter.buttonWithCount", { count: props.filterCount ?? 0 }) : t("board.filter.button")}
+          accessibilityLabel={t("board.filter.openA11y")}
+          onPress={() => props.onOpenFilters?.()}
+          style={[{ height: touchTarget, paddingHorizontal: space.sm }, touchTargetStyle(true)]}
+        />
+      </If>
     </View>
   );
   return (
@@ -479,63 +492,136 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
     const remaining = until - now();
     return remaining <= 0 ? color.destructive : remaining < 60_000 ? color.warning : color.foreground;
   };
+  const labels = () => boardVisibleLabels(props.row.labels).slice(0, 2);
   return (
     <PressRow
       testID={`board-row-${props.row.id}`}
       accessibilityLabel={t("board.queue.openA11y", { id: props.row.id, title: firstLine() })}
       selected={props.selected}
       onPress={props.onPress}
-      style={{ minHeight: isMobile() ? rowHeight.board : rowHeight.task, paddingVertical: isMobile() ? space.sm : space.xs, gap: space.md }}
+      style={
+        isMobile()
+          ? { flexDirection: "column", alignItems: "stretch", minHeight: rowHeight.board, paddingVertical: space.sm, gap: space.xs }
+          : { minHeight: rowHeight.task, paddingVertical: space.xs, gap: space.md }
+      }
     >
-      <View style={{ width: column.boardId, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
-        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>#{props.row.id}</Text>
-        <StateBadge state={state()} testID={`board-row-state-${props.row.id}`} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
+      <If
+        when={isMobile()}
+        else={
+          <>
+            <View style={{ width: column.boardId, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
+              <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>#{props.row.id}</Text>
+              <StateBadge state={state()} testID={`board-row-state-${props.row.id}`} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
+              <Text
+                style={{
+                  fontSize: typeScale.base,
+                  lineHeight: Math.round(typeScale.base * lineHeight.relaxed),
+                  color: color.foreground,
+                  numberOfLines: 1,
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {firstLine()}
+              </Text>
+              <RowMeta row={props.row} />
+            </View>
+            <View style={{ width: column.wide, flexShrink: 0, alignItems: "flex-end", gap: space.xxs }}>
+              <Text
+                style={{
+                  fontFamily: font.mono,
+                  fontSize: typeScale.sm,
+                  color: deadlineInk(),
+                  numberOfLines: 1,
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {deadline()}
+              </Text>
+              <If when={props.row.replies > 0}>
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{props.row.replies === 1 ? t("board.queue.replyOne") : t("board.queue.replies", { count: props.row.replies })}</Text>
+              </If>
+              <If when={(props.row.task.result ?? "") !== ""}>
+                <Text
+                  style={{
+                    fontSize: typeScale.xs,
+                    color: color.mutedForeground,
+                    numberOfLines: 1,
+                    textOverflow: "ellipsis",
+                    maxWidth: "100%",
+                  }}
+                >
+                  {props.row.task.result}
+                </Text>
+              </If>
+            </View>
+          </>
+        }
+      >
+        {/* 390: title first, then one compact fact row. The id is a quiet
+            prefix on the state line, not a left rail that squeezes the title
+            into three lines. */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}>
+          <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>#{props.row.id}</Text>
+          <StateBadge state={state()} testID={`board-row-state-${props.row.id}`} />
+          <View style={{ flex: 1 }} />
+          <Text
+            style={{
+              fontFamily: font.mono,
+              fontSize: typeScale.sm,
+              color: deadlineInk(),
+              numberOfLines: 1,
+              textOverflow: "ellipsis",
+            }}
+          >
+            {deadline()}
+          </Text>
+        </View>
         <Text
           style={{
             fontSize: typeScale.base,
             lineHeight: Math.round(typeScale.base * lineHeight.relaxed),
+            fontWeight: weight.medium,
             color: color.foreground,
-            numberOfLines: isMobile() ? 2 : 1,
+            numberOfLines: 2,
             textOverflow: "ellipsis",
           }}
         >
           {firstLine()}
         </Text>
-        <RowMeta row={props.row} />
-      </View>
-      <View style={{ width: isMobile() ? column.time : column.wide, flexShrink: 0, alignItems: "flex-end", gap: space.xxs }}>
-        <Text
-          style={{
-            fontFamily: font.mono,
-            fontSize: typeScale.sm,
-            color: deadlineInk(),
-            numberOfLines: 1,
-            textOverflow: "ellipsis",
-          }}
-        >
-          {deadline()}
-        </Text>
-        <If when={props.row.replies > 0}>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{props.row.replies === 1 ? t("board.queue.replyOne") : t("board.queue.replies", { count: props.row.replies })}</Text>
-        </If>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.sm, rowGap: space.xxs, minWidth: 0 }}>
+          <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>{props.row.channel}</Text>
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {t("board.query.owner", { name: boardActorName(boardStore.cache(), props.row.task.owner) })}
+          </Text>
+          <If when={props.row.task.for !== null && props.row.task.for !== undefined}>
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              {t("board.query.assignee", { name: boardActorName(boardStore.cache(), props.row.task.for) })}
+            </Text>
+          </If>
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {boardNeedsText(boardStore.cache(), props.row.task)}
+          </Text>
+          <If when={props.row.replies > 0}>
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              {props.row.replies === 1 ? t("board.queue.replyOne") : t("board.queue.replies", { count: props.row.replies })}
+            </Text>
+          </If>
+          <If when={labels().length > 0}>
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+              {labels().map((label) => label.text).join(" · ")}
+            </Text>
+          </If>
+        </View>
         <If when={(props.row.task.result ?? "") !== ""}>
-          <Text
-            style={{
-              fontSize: typeScale.xs,
-              color: color.mutedForeground,
-              numberOfLines: 1,
-              textOverflow: "ellipsis",
-              maxWidth: "100%",
-            }}
-          >
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
             {props.row.task.result}
           </Text>
         </If>
-      </View>
-    </PressRow>
-  );
+      </If>
+      </PressRow>
+    );
 }
 
 function QueueSkeleton() {
@@ -847,7 +933,7 @@ export function BoardQueue(props: {
   keymap.bind("/", () => guard() && filterSheetOpen.set(true), { when: "notEditing" });
   return (
     <View testID="board-queue" style={{ flexDirection: "column", flex: 1, minHeight: 0 }}>
-      <StateTabs query={query()} />
+      <StateTabs query={query()} onOpenFilters={() => filterSheetOpen.set(true)} filterCount={activeFilterCount(query())} />
       <ProjectFilterNote />
       <If
         when={isMobile()}
@@ -858,18 +944,6 @@ export function BoardQueue(props: {
           </View>
         }
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.sm, paddingBottom: space.sm }}>
-          <Button
-            testID="board-filter-open"
-            variant="outline"
-            size="field"
-            icon="search"
-            label={activeFilterCount(query()) > 0 ? t("board.filter.buttonWithCount", { count: activeFilterCount(query()) }) : t("board.filter.button")}
-            accessibilityLabel={t("board.filter.openA11y")}
-            onPress={() => filterSheetOpen.set(true)}
-            style={touchStyle()}
-          />
-        </View>
         <ActiveFilterChips query={query()} />
       </If>
       <Sheet

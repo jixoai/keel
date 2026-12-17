@@ -407,6 +407,7 @@ const decisionRowOf = (raw: unknown): DecisionView | null => {
     ...(typeof row.skipAllowed === "boolean" ? { skipAllowed: row.skipAllowed } : {}),
     status: asStatus(row.status),
     ...(answerOfDecision(row.answer) !== undefined ? { answer: answerOfDecision(row.answer) } : {}),
+    ...(instantOf(row.answeredAt) !== undefined ? { answeredAt: instantOf(row.answeredAt) } : {}),
     ...(typeof row.recommendation === "string" ? { recommendation: row.recommendation } : {}),
   };
 };
@@ -430,6 +431,9 @@ const parseDecisionAnswerValue = (value: unknown): DecisionAnswerView | undefine
     ...(typeof entry.text === "string" ? { text: entry.text } : {}),
     ...(entry.skipped === true ? { skipped: true } : {}),
     ...(typeof entry.questionId === "string" ? { questionId: entry.questionId } : {}),
+    ...(typeof entry.at === "string" ? { at: entry.at } : {}),
+    ...(typeof entry.answeredBy === "string" ? { answeredBy: entry.answeredBy } : {}),
+    ...(typeof entry.answeredByKind === "string" ? { answeredByKind: entry.answeredByKind } : {}),
   };
   return Object.keys(answer).length > 0 ? answer : undefined;
 };

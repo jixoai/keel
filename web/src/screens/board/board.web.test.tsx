@@ -120,9 +120,9 @@ test("WEB: board 主区占据首屏，频道说明默认收纳，展开后让位
   // explicit drop when the channel panel is expanded, so moving the panel out
   // of the disclosure (or leaving it always visible) cannot pass silently.
   // The drop is in points on both widths (host metrics vary).
-  for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop] of [
-    [1280, 900, 0.65, 0.58, 4],
-    [390, 844, 0.58, 0.5, 8],
+  for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop, hasContext] of [
+    [1280, 900, 0.65, 0.58, 4, true],
+    [390, 844, 0.58, 0.5, 8, false],
   ] as const) {
     const view = await openBoard(width, height);
     if (!(await browserTarget(view))) return;
@@ -130,9 +130,6 @@ test("WEB: board 主区占据首屏，频道说明默认收纳，展开后让位
     const queue = view.layout("id:board-queue");
     expect(page).toBeDefined();
     expect(queue).toBeDefined();
-    expect(view.shows("id:board-context-content")).toBe(false);
-    expect(view.shows("id:board-channel-select")).toBe(false);
-    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
     expect(page!.clipped).toBe(false);
     expect(queue!.clipped).toBe(false);
     expect(page!.x).toBeGreaterThanOrEqual(0);
@@ -140,23 +137,38 @@ test("WEB: board 主区占据首屏，频道说明默认收纳，展开后让位
     expect(right(queue!)).toBeLessThanOrEqual(width + 1);
     const collapsedShare = queue!.height / page!.height;
     expect(collapsedShare).toBeGreaterThanOrEqual(queueShareFloor);
-    await view.press("id:board-context-toggle");
-    await view.waitFor("id:board-context-content", { timeout: 20_000 });
-    expect(view.shows("id:board-channel-select")).toBe(true);
-    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
-    const expandedPage = view.layout("id:board-page");
-    const expandedQueue = view.layout("id:board-queue");
-    expect(expandedPage).toBeDefined();
-    expect(expandedQueue).toBeDefined();
-    const expandedShare = expandedQueue!.height / expandedPage!.height;
-    // The panel is mounted and visible above; it must also consume space.
-    expect(expandedShare).toBeLessThan(collapsedShare);
-    expect(expandedQueue!.height).toBeLessThanOrEqual(queue!.height - minHeightDrop);
-    expect(expandedShare).toBeGreaterThanOrEqual(expandedShareFloor);
-    await view.press("id:board-context-toggle");
-    await view.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
-    expect(view.shows("id:board-channel-select")).toBe(false);
-    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+    if (hasContext) {
+      expect(view.shows("id:board-context-content")).toBe(false);
+      expect(view.shows("id:board-channel-select")).toBe(false);
+      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+      await view.press("id:board-context-toggle");
+      await view.waitFor("id:board-context-content", { timeout: 20_000 });
+      expect(view.shows("id:board-channel-select")).toBe(true);
+      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
+      const expandedPage = view.layout("id:board-page");
+      const expandedQueue = view.layout("id:board-queue");
+      expect(expandedPage).toBeDefined();
+      expect(expandedQueue).toBeDefined();
+      const expandedShare = expandedQueue!.height / expandedPage!.height;
+      // The panel is mounted and visible above; it must also consume space.
+      expect(expandedShare).toBeLessThan(collapsedShare);
+      expect(expandedQueue!.height).toBeLessThanOrEqual(queue!.height - minHeightDrop);
+      expect(expandedShare).toBeGreaterThanOrEqual(expandedShareFloor);
+      await view.press("id:board-context-toggle");
+      await view.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
+      expect(view.shows("id:board-channel-select")).toBe(false);
+      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+    } else {
+      // 390: the channel control lives in the filter sheet; the header keeps
+      // one less permanent band.
+      expect(view.shows("id:board-context-disclosure")).toBe(false);
+      expect(view.shows("id:board-channel-select")).toBe(false);
+      await view.press("id:board-filter-open");
+      await view.waitFor("id:board-filter-channel", { timeout: 20_000 });
+      expect(view.shows("id:board-filter-channel")).toBe(true);
+      await view.press("text:完成");
+      await view.waitFor("id:board-filter-channel", { state: "gone", timeout: 20_000 });
+    }
   }
 }, 120_000);
 

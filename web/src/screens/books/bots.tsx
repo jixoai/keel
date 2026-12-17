@@ -431,9 +431,6 @@ export function BotsIndex() {
               />
             </If>
           </View>
-          <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}>
-            {t("identity.bots.activityPending")}
-          </Text>
         </If>
       </PaperBody>
     </ScrollArea>
@@ -447,7 +444,7 @@ function BotsTable(props: { rows: BotView[] }) {
     <Table
       testID="bots-table"
       bare
-      columns="minmax(0, 1fr) 150px 86px 170px 136px 110px"
+      columns="minmax(0, 1fr) 150px 86px 170px 136px"
       accessibilityLabel={t("identity.bots.listLabel")}
     >
       <TableHeaderRow testID="bots-table-head">
@@ -466,9 +463,6 @@ function BotsTable(props: { rows: BotView[] }) {
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.status")}</Text>
         </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.lastActivity")}</Text>
-        </Th>
       </TableHeaderRow>
       <Each of={props.rows} key={(bot) => bot.botId}>
         {(bot) => (
@@ -483,9 +477,6 @@ function BotsTable(props: { rows: BotView[] }) {
                 <View style={{ flexDirection: "column", minWidth: 0 }}>
                   <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
                     {bot().name}
-                  </Text>
-                  <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                    {bot().botId}
                   </Text>
                 </View>
               </PressRow>
@@ -518,9 +509,6 @@ function BotsTable(props: { rows: BotView[] }) {
                   <Badge variant="outline" label={sharedBadgeOf(bot().sharedCount)} />
                 </If>
               </View>
-            </Td>
-            <Td>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>—</Text>
             </Td>
           </TableBodyRow>
         )}
@@ -568,7 +556,7 @@ function BotsCards(props: { rows: BotView[] }) {
               </View>
             </View>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-              {t("identity.bots.cardActivity", { model: modelLabel(bot().defaultModel) })}
+              {t("identity.bots.cardModel", { model: modelLabel(bot().defaultModel) })}
             </Text>
           </PressRow>
         )}

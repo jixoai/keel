@@ -994,6 +994,8 @@ export class FixtureClient implements SettingsApi, BoardApi {
         ...(typeof entry.text === "string" ? { text: entry.text } : {}),
         ...(entry.skipped === true ? { skipped: true } : {}),
         ...(typeof entry.questionId === "string" ? { questionId: entry.questionId } : {}),
+        ...(typeof entry.at === "string" ? { at: entry.at } : {}),
+        ...(typeof entry.answeredBy === "string" ? { answeredBy: entry.answeredBy } : {}),
       };
       return out;
     }, {});
@@ -1022,6 +1024,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
       ...(typeof payload.answer === "string" ||
       (payload.answer !== null && typeof payload.answer === "object")
         ? { answer: payload.answer as { optionId?: string; text?: string } | string }
+        : {}),
+      ...(this.decisionDeadlineMs({ deadline: payload.answeredAt }) > 0
+        ? { answeredAt: this.decisionDeadlineMs({ deadline: payload.answeredAt }) }
         : {}),
     };
   }
@@ -3928,12 +3933,18 @@ export class FixtureClient implements SettingsApi, BoardApi {
           throw new KeelApiError(400, "skip is not allowed for this question");
         }
         answers[extra.questionId] = extra.skip
-          ? { questionId: extra.questionId, skipped: true, at: new Date().toISOString() }
+          ? {
+              questionId: extra.questionId,
+              skipped: true,
+              at: new Date().toISOString(),
+              answeredBy: fixtureCurrentAccountId,
+            }
           : {
               questionId: extra.questionId,
               ...(answer ? { optionId: answer } : {}),
               ...(text ? { text } : {}),
               at: new Date().toISOString(),
+              answeredBy: fixtureCurrentAccountId,
             };
         const remaining = Math.max(0, questions.length - Object.keys(answers).length);
         this.append(peer, "decision", {
@@ -3948,10 +3959,14 @@ export class FixtureClient implements SettingsApi, BoardApi {
         return;
       }
     }
+    const answeredAt = new Date().toISOString();
     this.append(peer, "decision", {
       decisionId,
       status: "answered",
-      answer: extra?.skip ? { skipped: true } : text ? { text } : answer,
+      answeredAt,
+      answer: extra?.skip
+        ? { skipped: true, at: answeredAt, answeredBy: fixtureCurrentAccountId }
+        : { ...(text ? { text } : { optionId: answer }), at: answeredAt, answeredBy: fixtureCurrentAccountId },
       timestamp: Date.now(),
     });
     // A command's approval question is answered by finishing the invocation —

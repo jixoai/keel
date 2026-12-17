@@ -634,5 +634,5 @@ export function maskedPreview(value: string): string {
 /** The preview a stored secret row shows: the server's masked form, or
  * 「已保存」 for a row that predates the preview column. Never a value. */
 export function secretPreviewLabel(preview: string | undefined): string {
-  return preview && preview.trim() ? preview : "已保存";
+  return preview && preview.trim() ? preview : t("settings.secrets.saved");
 }

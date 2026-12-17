@@ -8,6 +8,7 @@
 // with no KEEL_SECRET_KEY the service-key option is disabled and explained
 // before the reader types.
 import type { JSX } from "nsh";
+import { t } from "nsh/i18n";
 import { signal, Text, View } from "nsh";
 import {
   Badge,
@@ -72,12 +73,12 @@ export const SECRET_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 /** Why a reference cannot be saved, or null when it is a valid name. */
 export function credentialReferenceError(raw: string): string | null {
   const parsed = parseCredentialReference(raw);
-  if (!parsed) return "凭据引用不能为空：选择 env 或 secret，并填写名称。";
+  if (!parsed) return t("settings.credential.error.empty");
   if (parsed.kind === "env" && !ENV_NAME_PATTERN.test(parsed.name)) {
-    return "环境变量名只能包含字母、数字和下划线，且不能以数字开头；不要把密钥值粘贴到这里。";
+    return t("settings.credential.error.envName");
   }
   if (parsed.kind === "secret" && !SECRET_NAME_PATTERN.test(parsed.name)) {
-    return "密钥名只能包含字母、数字和下划线（最长 64），且不能以数字开头；不要把密钥值粘贴到这里。";
+    return t("settings.credential.error.secretName");
   }
   return null;
 }
@@ -97,7 +98,7 @@ export function credentialReferenceDisplay(raw: string): string {
 export function secretStorageUnavailableText(reason: string | null | undefined): string {
   const raw = (reason ?? "").trim();
   if (!raw || /KEEL_SECRET_KEY/.test(raw)) {
-    return "服务端尚未启用密钥存储，请联系管理员启用后重启；当前可使用「凭据引用」。";
+    return t("settings.credential.unavailable");
   }
   return raw;
 }
@@ -154,7 +155,7 @@ export function CredentialField(props: {
         ...envNames.map((envName) => ({
           value: `env:${envName}`,
           title: envName,
-          group: "环境变量",
+          group: t("settings.credential.group.env"),
         })),
       );
     }
@@ -163,7 +164,7 @@ export function CredentialField(props: {
         ...secretNames.map((secretName) => ({
           value: `secret:${secretName}`,
           title: secretName,
-          group: "密钥",
+          group: t("settings.credential.group.secret"),
         })),
       );
     }
@@ -174,8 +175,8 @@ export function CredentialField(props: {
       const typedLabel = ENV_NAME_PATTERN.test(typed) ? typed : FIXED_SECRET_MASK;
       items.push({
         value: `env:${typed}`,
-        title: `使用环境变量 “${typedLabel}”`,
-        group: "输入",
+        title: t("settings.credential.useEnv", { name: typedLabel }),
+        group: t("settings.credential.group.typed"),
       });
     }
     return items;
@@ -199,25 +200,25 @@ export function CredentialField(props: {
 
   return (
     <Field
-      label="凭据"
+      label={t("settings.credential.label")}
       required
       hint={
         serviceKeyActive()
-          ? "把密钥粘贴一次，Keel 写入服务端加密的租户密钥库；配置里只保留 secret:provider_<id> 引用。"
-          : "凭据引用写作 env:NAME 或 secret:NAME；这里永远不存凭据的值。内置 Provider 的 env:NAME 在环境变量未设置时会自动改用同名密钥。"
+          ? t("settings.credential.serviceKeyHint")
+          : t("settings.credential.referenceHint")
       }
       error={humanizeCredentialError(props.error) ?? undefined}
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
         <Segmented<CredentialMode>
           testID={`${testID()}-mode`}
-          accessibilityLabel="凭据模式"
+          accessibilityLabel={t("settings.credential.modeA11y")}
           size="field"
           height={fieldHeight()}
           fullWidth
           items={[
-            { id: "service-key", label: "服务密钥", disabled: unavailable() || props.disabled },
-            { id: "reference", label: "凭据引用", disabled: props.disabled },
+            { id: "service-key", label: t("settings.credential.mode.serviceKey"), disabled: unavailable() || props.disabled },
+            { id: "reference", label: t("settings.credential.mode.reference"), disabled: props.disabled },
           ]}
           value={props.mode}
           onSelect={(mode) => props.onModeChange(mode)}
@@ -248,9 +249,9 @@ export function CredentialField(props: {
             >
               <InputGroupInput
                 testID={`${testID()}-service-key`}
-                accessibilityLabel="服务密钥"
+                accessibilityLabel={t("settings.credential.mode.serviceKey")}
                 value={props.keyValue}
-                placeholder={unavailable() ? "服务端未启用密钥存储" : "sk-…（只保存一次，不回显）"}
+                placeholder={unavailable() ? t("settings.credential.serviceKeyPlaceholderUnavailable") : t("settings.credential.serviceKeyPlaceholder")}
                 masked
                 maxLength={4096}
                 onChange={(value) => props.onKeyValueChange(value)}
@@ -261,8 +262,8 @@ export function CredentialField(props: {
                   variant="outline"
                   size="sm"
                   icon="key"
-                  label={props.keySaving ? "保存中…" : "保存密钥"}
-                  accessibilityLabel="保存服务密钥"
+                  label={props.keySaving ? t("settings.credential.saving") : t("settings.credential.save")}
+                  accessibilityLabel={t("settings.credential.saveA11y")}
                   loading={props.keySaving}
                   disabled={!canSaveKey()}
                   onPress={() => props.onSaveKey?.()}
@@ -271,21 +272,21 @@ export function CredentialField(props: {
             </InputGroup>
             {props.preview ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>当前凭据</Text>
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("settings.credential.current")}</Text>
                 <Text
                   testID={`${testID()}-preview`}
                   style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}
                 >
                   {secretPreviewLabel(props.preview)}
                 </Text>
-                <Badge variant="success" label="已保存" />
+                <Badge variant="success" label={t("settings.credential.saved")} />
               </View>
             ) : null}
           </View>
         ) : (
           <Combobox
             testID={`${testID()}-reference`}
-            accessibilityLabel="凭据引用"
+            accessibilityLabel={t("settings.credential.mode.reference")}
             size="field"
             height={fieldHeightProp()}
             items={referenceItems()}
@@ -299,14 +300,14 @@ export function CredentialField(props: {
               if (parsed) props.onKindChange(parsed.kind);
               query.set("");
             }}
-            placeholder="选择或输入名称"
+            placeholder={t("settings.credential.referencePlaceholder")}
             disabled={props.disabled}
             invalid={props.invalid}
             cleanable={false}
             prefix={
               <Select
                 testID={`${testID()}-kind`}
-                accessibilityLabel="凭据类型"
+                accessibilityLabel={t("settings.credential.kindA11y")}
                 items={[
                   { value: "env", title: "env" },
                   { value: "secret", title: "secret" },
@@ -330,7 +331,7 @@ export function CredentialField(props: {
         ) : null}
         {!serviceKeyActive() && name() ? (
           <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-            将保存为 <Text style={{ fontFamily: font.mono, color: color.foreground }}>{credentialReferenceDisplay(props.reference)}</Text>
+            {t("settings.credential.willSaveAs")} <Text style={{ fontFamily: font.mono, color: color.foreground }}>{credentialReferenceDisplay(props.reference)}</Text>
           </Text>
         ) : null}
       </View>

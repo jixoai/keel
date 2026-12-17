@@ -42,6 +42,7 @@ import { withAuth } from "../data/http";
 import { requestCredentials } from "../data/native-origin";
 import { can, permissionHint } from "../data/permissions";
 import { store } from "../data/store";
+import { t } from "nsh/i18n";
 import { displayNameOf, formatTime, pluginStateLabel } from "../data/wire";
 import { Icon } from "../ui/icons";
 import {
@@ -147,7 +148,7 @@ const pluginUrl = (id: string): string => `${pageOrigin()}${pluginPath(id)}`;
  * can say; server plugin ids stay raw until their manifest gains a display
  * name. */
 const pluginTitle = (id: string): string =>
-  id === OPEN_INTELLIGENT_PLUGIN_ID ? "Open Intelligent 组件库" : id;
+  id === OPEN_INTELLIGENT_PLUGIN_ID ? t("plugins.openIntelligent.title") : id;
 
 /** Only a runnable chunk/iframe route is a native in-app route. A `data` route
  * is a navigation payload (not a page), and an unavailable/failed contribution
@@ -179,21 +180,21 @@ const builtinRouteState = (): BuiltinRouteState => {
       return {
         state: "registration-failed",
         code: issue?.code,
-        reason: issue?.message ?? "内置路由注册被拒绝。",
+        reason: issue?.message ?? t("plugins.builtin.registrationDenied"),
       };
     }
-    return { state: "missing", reason: "内置路由贡献未注册。" };
+    return { state: "missing", reason: t("plugins.builtin.notRegistered") };
   }
   const failed = entries.find((entry) => entry.status === "failed");
   if (failed) {
-    return { state: "route-failed", code: failed.code, reason: failed.reason ?? "内置路由装载失败。" };
+    return { state: "route-failed", code: failed.code, reason: failed.reason ?? t("plugins.builtin.routeFailed") };
   }
   const unavailable = entries.find((entry) => entry.status === "unavailable");
   if (unavailable) {
     return {
       state: "unavailable",
       code: unavailable.code,
-      reason: unavailable.reason ?? "内置路由在当前目标不可用。",
+      reason: unavailable.reason ?? t("plugins.builtin.unavailable"),
     };
   }
   return { state: "ready" };
@@ -228,7 +229,7 @@ const webviewError = signal<string | null>(null);
 const browserOutcome = signal<{ id: string; ok: boolean; text: string } | null>(null);
 
 const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : typeof error === "string" ? error : "未知错误";
+  error instanceof Error ? error.message : typeof error === "string" ? error : t("plugins.error.unknown");
 
 /** Ask the plugin page once, then hand it to the web view. A 2xx means the
  * route exists; any other answer is reported with the server's own status. */
@@ -245,10 +246,10 @@ const probePluginPage = async (id: string) => {
       pageProbe.set({ state: "ready" });
       return;
     }
-    pageProbe.set({ state: "missing", detail: `GET ${pluginPath(id)} 返回 HTTP ${response.status}` });
+    pageProbe.set({ state: "missing", detail: t("plugins.page.httpStatus", { path: pluginPath(id), status: response.status }) });
   } catch (error) {
     if (openId() !== id) return;
-    pageProbe.set({ state: "missing", detail: `GET ${pluginPath(id)} 失败：${messageOf(error)}` });
+    pageProbe.set({ state: "missing", detail: t("plugins.page.fetchFailed", { path: pluginPath(id), message: messageOf(error) }) });
   }
 };
 
@@ -298,11 +299,11 @@ const openInBrowser = async (id: string, url: string) => {
     const result = await openUrl(url);
     browserOutcome.set(
       result.opened
-        ? { id, ok: true, text: "已在浏览器中打开" }
-        : { id, ok: false, text: "没有应用能打开这个地址" },
+        ? { id, ok: true, text: t("plugins.browser.opened") }
+        : { id, ok: false, text: t("plugins.browser.noHandler") },
     );
   } catch (error) {
-    browserOutcome.set({ id, ok: false, text: `无法打开：${messageOf(error)}` });
+    browserOutcome.set({ id, ok: false, text: t("plugins.browser.openFailed", { message: messageOf(error) }) });
   }
 };
 
@@ -342,7 +343,7 @@ const closePlugin = () => {
 /** The request the creation entry fills into the composer. It asks for the
  * manifest and the install steps; the install itself is plugin-core's. */
 const CREATE_PLUGIN_PROMPT =
-  "我想创建一个 Keel 插件：先帮我梳理它要提供的能力（工具、hooks、触发器）与依赖，再给出插件清单（plugin.yaml）和安装步骤。";
+  t("plugins.create.brief");
 
 const startCreation = () => {
   prefillComposer(CREATE_PLUGIN_PROMPT);
@@ -380,7 +381,7 @@ function Fact(props: { label: string; value: string }) {
 /** The loading shape of the inventory: bars where the cards will be. */
 function InventorySkeleton() {
   return (
-    <View style={{ gap: space["2xl"] }} accessibilityLabel="正在读取插件清单">
+    <View style={{ gap: space["2xl"] }} accessibilityLabel={t("plugins.loading")}>
       <View style={{ gap: space.md }}>
         <Skeleton width="42%" height={14} />
         <Skeleton lines={2} height={12} />
@@ -400,7 +401,7 @@ function NoPermission(props: { action: string; key: string }) {
   return (
     <Card
       testID="plugins-no-permission"
-      accessibilityLabel={`没有权限${props.action}`}
+      accessibilityLabel={t("plugins.noPermissionA11y", { action: props.action })}
       style={{
         gap: space.sm,
         padding: space.md,
@@ -418,7 +419,7 @@ function NoPermission(props: { action: string; key: string }) {
             color: color.foreground,
           }}
         >
-          {`没有权限${props.action}。${permissionHint(props.key)}`}
+          {t("plugins.noPermissionBody", { action: props.action, hint: permissionHint(props.key) })}
         </Text>
       </View>
     </Card>
@@ -430,7 +431,7 @@ function LoadFailure(props: { text: string; onRetry: () => void }) {
   return (
     <Card
       testID="plugins-error"
-      accessibilityLabel="插件清单加载失败"
+      accessibilityLabel={t("plugins.error.loading")}
       style={{
         gap: space.sm,
         padding: space.md,
@@ -450,7 +451,7 @@ function LoadFailure(props: { text: string; onRetry: () => void }) {
         >
           {props.text}
         </Text>
-        <Button variant="outline" size="sm" label="重试" accessibilityLabel="重试加载插件清单" onPress={props.onRetry} />
+        <Button variant="outline" size="sm" label={t("plugins.retry")} accessibilityLabel={t("plugins.retryA11y")} onPress={props.onRetry} />
       </View>
     </Card>
   );
@@ -458,15 +459,15 @@ function LoadFailure(props: { text: string; onRetry: () => void }) {
 
 // ---- a trigger row --------------------------------------------------------
 
-/** The trigger's own record, without the contradiction a bare "未触发" makes
+/** The trigger's own record, without the contradiction a bare t("plugins.triggers.never") makes
  * when the server counted fires but carries no `lastFireAt`. */
 const triggerUsage = (status: TriggerStatusView | undefined): string => {
-  if (!status) return "无触发记录";
+  if (!status) return t("plugins.triggers.none");
   const last = formatTime(status.lastFireAt);
   const fires = status.fires;
-  if (last) return fires !== undefined ? `上次 ${last} · ${fires} 次` : `上次 ${last}`;
-  if (fires !== undefined && fires > 0) return `已触发 ${fires} 次`;
-  return "未触发";
+  if (last) return fires !== undefined ? t("plugins.triggers.lastWithFires", { when: last, count: fires }) : t("plugins.triggers.last", { when: last });
+  if (fires !== undefined && fires > 0) return t("plugins.triggers.fired", { count: fires });
+  return t("plugins.triggers.never");
 };
 
 function TriggerTable(props: { pluginId: string; triggers: TriggerSpecView[] }) {
@@ -476,19 +477,19 @@ function TriggerTable(props: { pluginId: string; triggers: TriggerSpecView[] }) 
     <View style={{ gap: space.xs }}>
       <If when={!!store.triggersError()}>
         <Text style={{ fontSize: typeScale.xs, color: color.warning }}>
-          {`触发器状态不可读：${store.triggersError() ?? ""}`}
+          {t("plugins.triggers.unreadableDetail", { message: store.triggersError() ?? "" })}
         </Text>
       </If>
-      <Table bare accessibilityLabel={`${props.pluginId} 的触发器`}>
+      <Table bare accessibilityLabel={t("plugins.triggers.tableLabel", { id: props.pluginId })}>
         <TableHeaderRow>
           <Th>
-            <Text style={headText()}>触发器</Text>
+            <Text style={headText()}>{t("plugins.triggers.column")}</Text>
           </Th>
           <Th width="26%">
-            <Text style={headText()}>计划</Text>
+            <Text style={headText()}>{t("plugins.triggers.schedule")}</Text>
           </Th>
         <Th width="26%">
-          <Text style={headText()}>状态</Text>
+          <Text style={headText()}>{t("plugins.column.status")}</Text>
         </Th>
       </TableHeaderRow>
       <TableBody>
@@ -527,7 +528,7 @@ function TriggerTable(props: { pluginId: string; triggers: TriggerSpecView[] }) 
                   <View style={{ flexDirection: "row" }}>
                     <Badge
                       variant={trigger().enabled === false ? "secondary" : "success"}
-                      label={trigger().enabled === false ? "停用" : "启用"}
+                      label={trigger().enabled === false ? t("plugins.triggers.disabled") : t("plugins.triggers.enabled")}
                     />
                   </View>
                   <Text style={{ fontSize: typeScale["2xs"], color: color.mutedForeground, numberOfLines: 1 }}>
@@ -594,8 +595,8 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
   /** The trigger surface in one phrase: how many, whether they are armed, and
    * when one last fired. */
   const triggerStatus = () => {
-    if (triggers().length === 0) return "没有触发器";
-    if (store.triggersError()) return "触发器状态不可读（需要 trigger.read）";
+    if (triggers().length === 0) return t("plugins.triggers.empty");
+    if (store.triggersError()) return t("plugins.triggers.unreadable");
     const rows = triggers().map((trigger) => store.triggers().find((row) => row.id === trigger.id));
     const disabled = triggers().filter(
       (trigger, index) => trigger.enabled === false || rows[index]?.enabled === false,
@@ -604,14 +605,14 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
       .filter((row): row is TriggerStatusView => !!row?.lastFireAt)
       .sort((a, b) => (a.lastFireAt ?? "").localeCompare(b.lastFireAt ?? ""))
       .pop();
-    const stateText = disabled > 0 ? `${disabled} 个已停用` : "全部启用";
-    const lastText = lastFired ? `上次 ${formatTime(lastFired.lastFireAt)}` : "尚未触发";
-    return `触发器 ${triggers().length} 个 · ${stateText} · ${lastText}`;
+    const stateText = disabled > 0 ? t("plugins.triggers.disabledCount", { count: disabled }) : t("plugins.triggers.allEnabled");
+    const lastText = lastFired ? t("plugins.triggers.last", { when: formatTime(lastFired.lastFireAt) }) : t("plugins.triggers.notYet");
+    return t("plugins.triggers.summary", { count: triggers().length, state: stateText, last: lastText });
   };
   const timeline = () => {
     const parts = [
-      props.plugin().startedAt ? `启动 ${formatTime(props.plugin().startedAt)}` : "",
-      props.plugin().stoppedAt ? `停止 ${formatTime(props.plugin().stoppedAt)}` : "",
+      props.plugin().startedAt ? t("plugins.fact.started", { when: formatTime(props.plugin().startedAt) }) : "",
+      props.plugin().stoppedAt ? t("plugins.fact.stopped", { when: formatTime(props.plugin().stoppedAt) }) : "",
     ].filter((part) => part.length > 0);
     return parts.join(" · ");
   };
@@ -623,7 +624,7 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
     <Card
       size="sm"
       testID={`plugin-${props.plugin().id}`}
-      accessibilityLabel={`插件 ${pluginName(props.plugin().id)}`}
+      accessibilityLabel={t("plugins.a11y", { name: pluginName(props.plugin().id) })}
     >
       <CardHeader
         title={pluginName(props.plugin().id)}
@@ -637,12 +638,12 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
               icon="external"
               label={
                 pluginHasRoute(props.plugin().id)
-                  ? "打开"
+                  ? t("plugins.action.open")
                   : platform.idiom === "terminal"
-                    ? "在浏览器打开"
-                    : "打开"
+                    ? t("plugins.action.openBrowser")
+                    : t("plugins.action.open")
               }
-              accessibilityLabel={`打开插件 ${pluginName(props.plugin().id)}`}
+              accessibilityLabel={t("plugins.openA11y", { name: pluginName(props.plugin().id) })}
               onPress={() => openPlugin(props.plugin().id)}
             />
           </View>
@@ -655,7 +656,7 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
           <If when={!!props.plugin().version}>
             <Badge variant="outline" label={`v${props.plugin().version}`} />
           </If>
-          <Badge variant="secondary" label={`${tools().length} 个工具`} />
+          <Badge variant="secondary" label={t("plugins.toolsCount", { count: tools().length })} />
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{triggerStatus()}</Text>
         </View>
 
@@ -677,7 +678,7 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
                 variant="link"
                 size="sm"
                 label={pluginUrl(props.plugin().id)}
-                accessibilityLabel={`重新尝试打开 ${pluginUrl(props.plugin().id)}`}
+                accessibilityLabel={t("plugins.reopenA11y", { url: pluginUrl(props.plugin().id) })}
                 onPress={() => void openInBrowser(props.plugin().id, pluginUrl(props.plugin().id))}
               />
             </If>
@@ -686,32 +687,32 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
 
         <Collapsible
           open={detail()}
-          accessibilityLabel={`${pluginName(props.plugin().id)} 详情`}
+          accessibilityLabel={t("plugins.detailA11y", { name: pluginName(props.plugin().id) })}
           content={
             <View style={{ gap: space.md, paddingTop: space.sm }}>
             <View style={{ flexDirection: "row", gap: space["2xl"], flexWrap: "wrap" }}>
-              <Fact label="插件 id" value={props.plugin().id} />
+              <Fact label={t("plugins.fact.id")} value={props.plugin().id} />
               <If when={!!props.plugin().version}>
-                <Fact label="版本" value={props.plugin().version ?? ""} />
+                <Fact label={t("plugins.fact.version")} value={props.plugin().version ?? ""} />
               </If>
               <If when={!!timeline()}>
-                <Fact label="运行" value={timeline()} />
+                <Fact label={t("plugins.fact.run")} value={timeline()} />
               </If>
             </View>
             <View style={{ flexDirection: "row", gap: space["2xl"], flexWrap: "wrap" }}>
-              <Fact label="提供" value={(provides()?.tools ?? []).join(" · ") || "—"} />
-              <Fact label="依赖" value={(props.plugin().requires ?? []).join(" · ") || "无"} />
-              <Fact label="效果" value={(props.plugin().effects ?? []).join(" · ") || "—"} />
+              <Fact label={t("plugins.fact.provides")} value={(provides()?.tools ?? []).join(" · ") || "—"} />
+              <Fact label={t("plugins.fact.requires")} value={(props.plugin().requires ?? []).join(" · ") || t("plugins.value.none")} />
+              <Fact label={t("plugins.fact.effects")} value={(props.plugin().effects ?? []).join(" · ") || "—"} />
             </View>
             <If when={tools().length > 0}>
               <View style={{ gap: space.xxs }}>
-                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>工具</Text>
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("plugins.fact.tools")}</Text>
                 <DetailText text={tools().join(" · ")} />
               </View>
             </If>
             <If when={hooks().length > 0}>
               <View style={{ gap: space.xxs }}>
-                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>钩子</Text>
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("plugins.fact.hooks")}</Text>
                 <DetailText text={hooks().join(" · ")} />
               </View>
             </If>
@@ -725,7 +726,7 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
             <If when={cli().length > 0}>
               <View style={{ gap: space.xxs }}>
                 <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                  {`CLI 能力 ${cli().length} 条`}
+                  {t("plugins.cliCount", { count: cli().length })}
                 </Text>
                 <Each of={cli()} key={(capability) => capability.path.join(" ")}>
                   {(capability) => <CliCapabilityRow capability={capability()} />}
@@ -734,7 +735,7 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
             </If>
             <If when={diagnostics().length > 0}>
               <View style={{ gap: space.xxs }}>
-                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>诊断</Text>
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("plugins.fact.diagnostics")}</Text>
                 <Each of={diagnostics()} key="index">
                   {(line) => <DetailText text={line()} tone="danger" />}
                 </Each>
@@ -745,7 +746,7 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
         >
           <CollapsibleTrigger
             testID={`plugin-detail-${props.plugin().id}`}
-            label="详情"
+            label={t("plugins.action.detail")}
             icon="file"
             expanded={detail()}
             onPress={() => toggleDetail(props.plugin().id)}
@@ -776,15 +777,15 @@ function Inventory() {
   const builtinLabel = (): string => {
     switch (builtin().state) {
       case "ready":
-        return "内置 · 默认启用";
+        return t("plugins.builtin.enabled");
       case "registration-failed":
-        return "内置 · 注册失败";
+        return t("plugins.builtin.registrationFailed");
       case "route-failed":
-        return "内置 · 路由装载失败";
+        return t("plugins.builtin.routeLoadFailed");
       case "unavailable":
-        return "内置 · 当前目标不可用";
+        return t("plugins.builtin.targetUnavailable");
       default:
-        return "内置 · 未注册";
+        return t("plugins.builtin.missing");
     }
   };
   const retryBuiltin = () => {
@@ -798,7 +799,7 @@ function Inventory() {
   return (
     <ScrollArea
       testID="plugins-scroll"
-      accessibilityLabel="插件面"
+      accessibilityLabel={t("plugins.surfaceLabel")}
       style={{ flex: 1, minHeight: 0 }}
       contentStyle={{ flexDirection: "column" }}
     >
@@ -816,16 +817,16 @@ function Inventory() {
             server inventory loads, fails or is forbidden. */}
         <Card testID="plugins-open-intelligent">
           <CardHeader
-            title="Open Intelligent 组件库"
-            description="内置 UI 组件库 · 原生 NSH TSX · 不替换 Keel kit。"
+            title={t("plugins.openIntelligent.title")}
+            description={t("plugins.openIntelligent.description")}
             action={
               <Button
                 testID="open-intelligent-open"
                 variant="outline"
                 size="sm"
                 icon="spark"
-                label="浏览组件"
-                accessibilityLabel="浏览 Open Intelligent 组件库"
+                label={t("plugins.openIntelligent.browse")}
+                accessibilityLabel={t("plugins.openIntelligent.browseA11y")}
                 disabled={builtin().state !== "ready"}
                 onPress={() => openPlugin(OPEN_INTELLIGENT_PLUGIN_ID)}
               />
@@ -860,7 +861,7 @@ function Inventory() {
                   variant="outline"
                   size="sm"
                   icon="refresh"
-                  label={builtin().state === "route-failed" ? "重试装载" : "重试注册"}
+                  label={builtin().state === "route-failed" ? t("plugins.action.retryLoad") : t("plugins.action.retryRegister")}
                   onPress={retryBuiltin}
                 />
               </View>
@@ -872,28 +873,27 @@ function Inventory() {
                 color: color.mutedForeground,
               }}
             >
-              逐组件浏览全部已移植条目、关键组件状态与 blocked 说明；同一份源码读取 Keel 的 solid-glass
-              令牌。终端可读完整清单与关键组件示例，完整视觉目录在浏览器中查看。
+              {t("plugins.openIntelligent.body")}
             </Text>
           </CardContent>
         </Card>
 
         <Card testID="plugins-inventory">
           <CardHeader
-            title="已装插件"
-            description="插件在进程启动时装配；状态、能力与触发声明来自服务端清单。"
+            title={t("plugins.inventory.title")}
+            description={t("plugins.inventory.description")}
           />
           <CardContent>
             <If when={!canRead()}>
-              <NoPermission action="读取插件" key="plugin.read" />
+              <NoPermission action={t("plugins.action.read")} key="plugin.read" />
             </If>
             <If when={canRead() && readForbidden()}>
-              <NoPermission action="读取插件" key="plugin.read" />
+              <NoPermission action={t("plugins.action.read")} key="plugin.read" />
               <Button
                 variant="outline"
                 size="sm"
-                label="重新读取"
-                accessibilityLabel="重新读取插件清单"
+                label={t("plugins.action.reload")}
+                accessibilityLabel={t("plugins.action.reloadA11y")}
                 onPress={() => void store.loadPlugins()}
               />
             </If>
@@ -909,7 +909,7 @@ function Inventory() {
             <If when={canRead() && !readForbidden() && !!store.plugins()}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
                 <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                  {`${plugins().length} 个插件 · ${tools().length} 个工具`}
+                  {t("plugins.inventory.count", { plugins: plugins().length, tools: tools().length })}
                 </Text>
               </View>
               {/* Terminal degradation is explicit: the terminal renders chunk/data
@@ -918,20 +918,20 @@ function Inventory() {
               <If when={platform.idiom === "terminal"}>
                 <View
                   testID="plugins-tui-note"
-                  accessibilityLabel="终端渲染范围"
+                  accessibilityLabel={t("plugins.terminal.scopeA11y")}
                   style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}
                 >
                   <Icon name="alert" size={iconSize.sm} tint={color.warning} />
                   <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                    终端只渲染随应用构建的 chunk / data；插件页面、iframe、签名包与运行时未打包的 chunk 需在浏览器中打开。
+                    {t("plugins.terminal.scope")}
                   </Text>
                 </View>
               </If>
               <If when={plugins().length === 0}>
-                <Empty testID="plugins-empty" accessibilityLabel="没有已装配的插件">
+                <Empty testID="plugins-empty" accessibilityLabel={t("plugins.empty.title")}>
                   <EmptyMedia icon="layers" />
-                  <EmptyTitle label="没有已装配的插件" />
-                  <EmptyDescription label="插件装配后会出现在这里。" />
+                  <EmptyTitle label={t("plugins.empty.title")} />
+                  <EmptyDescription label={t("plugins.empty.body")} />
                 </Empty>
               </If>
               <View style={{ gap: space.lg }}>
@@ -945,12 +945,12 @@ function Inventory() {
 
         <Card testID="plugins-available">
           <CardHeader
-            title="可装与更新"
-            description="这里列出可以安装或更新的插件。"
+            title={t("plugins.install.title")}
+            description={t("plugins.install.description")}
           />
           <CardContent>
             <If when={!can("plugin.lifecycle.install")}>
-              <NoPermission action="安装插件" key="plugin.lifecycle.install" />
+              <NoPermission action={t("plugins.action.install")} key="plugin.lifecycle.install" />
             </If>
             <If when={can("plugin.lifecycle.install")}>
               <View style={{ gap: space.sm }}>
@@ -961,8 +961,7 @@ function Inventory() {
                     color: color.mutedForeground,
                   }}
                 >
-                  安装/更新走服务端生命周期（durable 审批）；客户端不扫描本机目录。需要新插件时，
-                  用创造模式生成并安装。
+                  {t("plugins.install.lifecycleNote")}
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
                   <Button
@@ -970,12 +969,12 @@ function Inventory() {
                     variant="outline"
                     size="sm"
                     icon="spark"
-                    label="去创造模式"
-                    accessibilityLabel="打开创造模式并预填插件需求"
+                    label={t("plugins.create.action")}
+                    accessibilityLabel={t("plugins.create.actionA11y")}
                     onPress={startCreation}
                   />
                   <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                    已安装插件与更新状态以服务端清单为准。
+                    {t("plugins.install.serverNote")}
                   </Text>
                 </View>
               </View>
@@ -985,12 +984,12 @@ function Inventory() {
 
         <Card testID="plugins-create">
           <CardHeader
-            title="创造模式"
-            description="用对话描述需要的插件：能力、依赖与触发方式先说清楚，再由对话产出清单与安装步骤。"
+            title={t("plugins.create.title")}
+            description={t("plugins.create.description")}
           />
           <CardContent>
             <If when={!can("plugin.invoke")}>
-              <NoPermission action="创建插件" key="plugin.invoke" />
+              <NoPermission action={t("plugins.action.create")} key="plugin.invoke" />
             </If>
             <If when={can("plugin.invoke")}>
               <Text
@@ -1000,22 +999,21 @@ function Inventory() {
                   color: color.mutedForeground,
                 }}
               >
-                生成、校验与安装都在对话里完成：catalog → scaffold → validate → 审批 → install；
-                安装与卸载需要 plugin.lifecycle.* 权限。
+                {t("plugins.create.flowWithPermissions")}
               </Text>
               <If when={!can("plugin.lifecycle.install")}>
-                <NoPermission action="安装生成的插件" key="plugin.lifecycle.install" />
+                <NoPermission action={t("plugins.action.installGenerated")} key="plugin.lifecycle.install" />
               </If>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
                 <Button
                   testID="plugins-create-start"
                   icon="spark"
-                  label="打开对话并预填"
-                  accessibilityLabel="打开对话并预填插件需求"
+                  label={t("plugins.create.openChat")}
+                  accessibilityLabel={t("plugins.create.openChatA11y")}
                   onPress={startCreation}
                 />
                 <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                  只预填，不发送。
+                  {t("plugins.create.prefillNote")}
                 </Text>
               </View>
             </If>
@@ -1063,7 +1061,7 @@ function PluginPage(props: { id: string }) {
   return (
     <View style={{ flex: 1, minHeight: 0, padding: space.xl, gap: space.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
-        <Badge variant="outline" label="插件页面" />
+        <Badge variant="outline" label={t("plugins.page.badge")} />
         <Text
           style={{
             fontFamily: font.mono,
@@ -1080,8 +1078,8 @@ function PluginPage(props: { id: string }) {
           variant="ghost"
           size="sm"
           icon="refresh"
-          label="重新检查"
-          accessibilityLabel={`重新检查 ${pluginPath(props.id)}`}
+          label={t("plugins.page.recheck")}
+          accessibilityLabel={t("plugins.page.recheckPathA11y", { path: pluginPath(props.id) })}
           onPress={() => void probePluginPage(props.id)}
         />
       </View>
@@ -1093,7 +1091,7 @@ function PluginPage(props: { id: string }) {
       <PluginSurfaceSlot pluginId={props.id} />
 
       <If when={state() === "checking"}>
-        <View style={{ gap: space.md }} accessibilityLabel="正在读取插件页面">
+        <View style={{ gap: space.md }} accessibilityLabel={t("plugins.page.loading")}>
           <Skeleton width="46%" height={14} />
           <Skeleton lines={3} height={12} />
         </View>
@@ -1102,7 +1100,7 @@ function PluginPage(props: { id: string }) {
       <If when={state() === "missing"}>
         <Card
           testID="plugin-page-missing"
-          accessibilityLabel="插件页面尚未提供"
+          accessibilityLabel={t("plugins.page.missing")}
           style={{
             gap: space.md,
             padding: space.lg,
@@ -1121,7 +1119,7 @@ function PluginPage(props: { id: string }) {
                 userSelect: "text",
               }}
             >
-              {`插件页面暂时不可用（${detail()}）。页面由插件自身提供，尚未接入。`}
+              {t("plugins.page.unavailableDetail", { detail: detail() })}
             </Text>
           </View>
           <Text
@@ -1160,7 +1158,7 @@ function PluginPage(props: { id: string }) {
         >
           <Card
             testID="plugin-webview-error"
-            accessibilityLabel="插件页面加载失败"
+            accessibilityLabel={t("plugins.page.error")}
             style={{
               gap: space.md,
               padding: space.lg,
@@ -1197,12 +1195,12 @@ function PluginPage(props: { id: string }) {
                 variant="outline"
                 size="sm"
                 icon="refresh"
-                label="重新检查"
-                accessibilityLabel="重新检查插件页面"
+                label={t("plugins.page.recheck")}
+                accessibilityLabel={t("plugins.page.recheckA11y")}
                 onPress={() => void probePluginPage(props.id)}
               />
               <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                页面由插件自身提供。
+                {t("plugins.page.ownerNote")}
               </Text>
             </View>
           </Card>
@@ -1226,8 +1224,8 @@ function PluginNativeSurface(props: { id: string }) {
     if (!row) return "";
     return [
       row.version ? `v${row.version}` : "",
-      `${(row.tools ?? []).length} 个工具`,
-      `${(row.triggers ?? []).length} 个触发器`,
+      t("plugins.toolsCount", { count: (row.tools ?? []).length }),
+      t("plugins.triggersCount", { count: (row.triggers ?? []).length }),
     ]
       .filter((part) => part.length > 0)
       .join(" · ");
@@ -1235,7 +1233,7 @@ function PluginNativeSurface(props: { id: string }) {
   return (
     <ScrollArea
       testID="plugin-native-surface"
-      accessibilityLabel="插件原生表面"
+      accessibilityLabel={t("plugins.native.surfaceLabel")}
       style={{ flex: 1, minHeight: 0 }}
       contentStyle={{ flexDirection: "column" }}
     >
@@ -1251,7 +1249,7 @@ function PluginNativeSurface(props: { id: string }) {
         <Card>
           <CardHeader
             title={pluginName(props.id)}
-            description="原生壳不提供插件网页路由；这里显示插件声明的设置/动作表面。"
+            description={t("plugins.native.description")}
             action={
               <Badge
                 variant={pluginStateVariant(plugin()?.state ?? "unknown")}
@@ -1269,8 +1267,8 @@ function PluginNativeSurface(props: { id: string }) {
 
         <Card testID="plugin-native-page-note">
           <CardHeader
-            title="插件网页"
-            description="插件页面由网页宿主提供；原生壳不加载它，也不探测一个不存在的路由。"
+            title={t("plugins.native.webTitle")}
+            description={t("plugins.native.webDescription")}
           />
           <CardContent>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
@@ -1278,8 +1276,8 @@ function PluginNativeSurface(props: { id: string }) {
                 variant="outline"
                 size="sm"
                 icon="external"
-                label="在浏览器打开"
-                accessibilityLabel={`在浏览器打开插件 ${pluginName(props.id)} 的页面`}
+                label={t("plugins.action.openBrowser")}
+                accessibilityLabel={t("plugins.page.openBrowserA11y", { name: pluginName(props.id) })}
                 onPress={() => void openInBrowser(props.id, pluginUrl(props.id))}
               />
               <Text
@@ -1364,8 +1362,8 @@ export function PluginsScreen() {
               variant="ghost"
               size="sm"
               icon="chevron-left"
-              label="返回工作区"
-              accessibilityLabel="返回工作区"
+              label={t("plugins.action.backWorkspace")}
+              accessibilityLabel={t("plugins.action.backWorkspace")}
               onPress={() => store.closeSettings()}
             />
           }
@@ -1374,8 +1372,8 @@ export function PluginsScreen() {
             variant="ghost"
             size="sm"
             icon="chevron-left"
-            label="插件列表"
-            accessibilityLabel="返回插件列表"
+            label={t("plugins.action.backList")}
+            accessibilityLabel={t("plugins.action.backListA11y")}
             testID="plugins-back"
             onPress={closePlugin}
           />
@@ -1389,7 +1387,7 @@ export function PluginsScreen() {
             numberOfLines: 1,
           }}
         >
-          {openId() ? pluginTitle(openId() ?? "") : "插件"}
+          {openId() ? pluginTitle(openId() ?? "") : t("plugins.title")}
         </Text>
         <If
           when={pluginHasRoute(openId() ?? "")}
@@ -1416,7 +1414,7 @@ export function PluginsScreen() {
               numberOfLines: 1,
             }}
           >
-            原生路由 · chunk
+            {t("plugins.native.route")}
           </Text>
         </If>
         <If when={!openId()}>

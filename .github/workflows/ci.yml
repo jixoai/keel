@@ -635,15 +635,19 @@ jobs:
         # below the clip box. This file used to run only in the TUI shard, where
         # every browser-target case returns early — a stale `text:` lookup for
         # the removed sentence therefore stayed green there and crashed only on
-        # `--target web` (PR #471 review). The 390 long-session case is a known
-        # baseline bleed (#471 comment; base `fbb9dc1a` fails the same way) and
-        # is excluded from this gate until its own fix lands.
+        # `--target web` (PR #471 review).
         run: cd web && nsh test --target web src/screens/conversation.web.test.tsx --filter "失败横幅"
       - name: conversation browser header gate (extras)
         # Same file, the 1280 header/clip cases: long history, the approval
-        # attachment row, and the status-pane + busy composer geometry. They do
-        # not touch the known 390 baseline bleed.
+        # attachment row, and the status-pane + busy composer geometry.
         run: cd web && nsh test --target web src/screens/conversation.web.test.tsx --filter "1280"
+      - name: conversation 390 long-session browser gate (extras)
+        # Issue #473: the 390 long-session bottom row straddles the clip top.
+        # The browser must report that recycled row clipped, and the visible
+        # slice must stay below the header. This case was excluded from CI
+        # while the assertion compared the raw virtualized rect; it now
+        # measures the painted intersection and runs as a real browser gate.
+        run: cd web && nsh test --target web src/screens/conversation.web.test.tsx --filter "390 长会话"
       - name: headless mount-count gate (extras)
         # Issue #303: `workCounts()` is headless-only in nsh 0.10.0, so the
         # mount-item budget cannot be asserted by the `--target tui` shards (the
