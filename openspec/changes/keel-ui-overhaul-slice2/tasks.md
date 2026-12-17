@@ -40,8 +40,8 @@
 - [x] 7.1 新增/更新测试：对话英文 locale、审批卡五态/几何、模型选择器英文、时间格式、工具家族、503 去重、单复数、骨架结构；既有中文断言不删。
 - [x] 7.2 运行 `cd web && nsh check`、kit `nsh check`/`nsh test`、kit lints（ui-alignment/kit-size/kit-icon/kit-imports）、相关 TUI/web 测试、`git diff --check`。
 - [x] 7.3 脚本生成 before/after 证据：1280/390 × dark/light、五态、zh/en；`UNCOVERED=0`、console 0、overflow 0；HTML 报告。
-- [ ] 7.4 提交（带 `🤖jixoai/keel@quarry49⌨️`）、push、开 PR（标题注明 Slice 2，不合并）。
-- [ ] 7.5 在 #228 写清证据路径、取舍、未覆盖项与需要主线程的 alpha/复核支持。
+- [x] 7.4 提交（带 `🤖jixoai/keel@quarry49⌨️`）、push、开 PR（标题注明 Slice 2，不合并）：https://github.com/jixoai/keel/pull/471
+- [x] 7.5 在 #228 写清证据路径、取舍、未覆盖项与需要主线程的 alpha/复核支持：https://github.com/jixoai/keel/issues/228#issuecomment-7806781181；#458 逐条勾对：https://github.com/jixoai/keel/issues/458#issuecomment-7806770426。
 
 ## 8. 结果记录（2026-12-17）
 
