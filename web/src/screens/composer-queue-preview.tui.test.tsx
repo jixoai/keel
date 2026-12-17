@@ -15,9 +15,18 @@ test("TUI: the running-session queue preview presents the pending cards", async 
     host: { params: { fixture: true } },
   });
   await app.waitFor("label:打开会话 会议纪要整理", { timeout: 30_000 });
+  // The row press must open the conversation (the terminal row menu is a
+  // short text button at the right edge; it must not cover the row centre —
+  // CI run 49990426821 caught a wide terminal menu swallowing this press).
   await app.press("label:打开会话 会议纪要整理");
+  await app.waitFor("id:conversation-panel", { timeout: 30_000 });
   await app.waitFor("id:composer-input");
   await app.waitFor("id:composer-stop");
+  const runningStop = app.layout("id:composer-stop");
+  expect(runningStop).toBeDefined();
+  expect(runningStop!.hidden).toBe(false);
+  expect(runningStop!.clipped).toBe(false);
+  expect(app.shows("id:composer-send")).toBe(true);
 
   await app.type("id:composer-input", "queue preview boundary check");
   await app.press("id:composer-send");
@@ -26,6 +35,15 @@ test("TUI: the running-session queue preview presents the pending cards", async 
   expect(app.texts()).toContain("待发送");
   expect(app.texts()).toContain("queue preview boundary check");
   for (const id of ["composer-queue", "composer-queue-count", "composer-queue-item-1"]) {
+    const box = app.layout(`id:${id}`);
+    expect(box).toBeDefined();
+    expect(box!.hidden).toBe(false);
+    expect(box!.clipped).toBe(false);
+  }
+  // While the queue preview is present the run is still active: Stop and
+  // Send both stay mounted and visible (taste review P1: busy composer must
+  // never lose its primary controls).
+  for (const id of ["composer-stop", "composer-send"]) {
     const box = app.layout(`id:${id}`);
     expect(box).toBeDefined();
     expect(box!.hidden).toBe(false);

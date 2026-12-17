@@ -18,7 +18,7 @@
 - [x] 3.2 搜索框：搜索图标 + 1px 边框 + 10px 圆角 + 34px（390 44px）；`session-search` testID 与输入行为不变。
 - [x] 3.3 行结构：两行主体 + 条件第三行（项目 chip/共享归属）；选中竖条/选中底；桌面端行尾 `...` 仅 hover/聚焦/当前行可见（保持挂载可聚焦，TUI/触控常显）；390 无横向裁切。
 - [x] 3.4 分组/置顶 caption、空/错/载/权限态统一层级与文案；Projects 顶层空/错/权限态一并双语化；保留既有 testID 与本地化 key。
-- [x] 3.5 TUI 行操作收口：终端 host 行尾菜单改为短文字 Button（`work.row.menuShort` = 操作/More，无障碍标签仍完整）而非宽图标按钮；行标题 `minWidth: space["4xl"]`。修复英文长状态徽标挤掉 TUI 行标题（CI `command-palette`）与 TUI 行中心命中宽菜单按钮（CI `composer-queue-preview`）两个根因。
+- [x] 3.5 TUI 行操作收口：终端 host 行尾菜单改为短文字 Button（`work.row.menuShort` = 操作/More，无障碍标签仍完整）而非宽图标按钮；行标题 `minWidth: space["4xl"]`。修复英文长状态徽标挤掉 TUI 行标题（CI `command-palette`）与 TUI 行中心命中宽菜单按钮（CI `composer-queue-preview`；症状是 stop 未出现，根因是行点击打开菜单而未进入会话，并非 Stop 控件缺失）两个根因。`composer-queue-preview` 断言加强：必须进入 `conversation-panel`，运行中与排队后 `composer-stop`/`composer-send` 均挂载可见不裁切。
 
 ## 4. 欢迎页与输入面
 - [x] 4.1 `messages.tsx` `EmptyConversation`：居中左对齐最大宽 560 的欢迎块（kicker + 40px 主句 + 17px 说明 + 边框容器内三条 56px 建议行，图标块/文案/箭头，hairline 分隔）；保留 testID/预填语义/56px 行高。
