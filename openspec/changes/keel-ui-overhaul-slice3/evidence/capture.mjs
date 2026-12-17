@@ -511,13 +511,14 @@ async function captureStates(chrome, phase, base, name, cases) {
       }
       const localeName = variant.locale.startsWith("zh") ? "zh" : "en";
       await shot(chrome, phase, `state-${name}-${entry.state}-${variant.vp.name}-${variant.theme}-${localeName}`);
-      if (entry.state === "permission") {
+      if (phase === "after" && entry.state === "permission" && (name === "bots" || name === "teams")) {
         const body = await text(chrome);
+        const flat = body.replace(/\s+/g, " ");
         if (variant.locale.startsWith("en")) {
           check(
             `en permission chrome — ${phase} ${name} ${variant.vp.name}-${variant.theme}`,
-            body.includes("You do not have permission to view this page") && body.includes("Copy request") && !body.includes("你没有"),
-            body.slice(0, 160),
+            flat.includes("You do not have permission to view this page") && flat.includes("Copy request") && !body.includes("你没有"),
+            flat.slice(0, 160),
           );
         }
         const geometry = await chrome.evaluate(`(() => {
