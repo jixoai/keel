@@ -356,13 +356,21 @@ test("WEB: 失败横幅——视口下移而不把正文顶进表头", async () 
   expect(viewport!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
   if (banners) expect(banners.y).toBeGreaterThanOrEqual(bottom(viewport!) - 1);
   expect(view.texts()).toContain("这次运行失败了");
-  // The banner and the history sentence are below the clip box; nothing the
-  // reader can read sits between the header's bottom and the viewport's top.
-  for (const text of ["模型服务限流，约 30 秒后可重试。", "这次运行没有完成；原因与重试见失败横幅。"]) {
+  // The failure reason lives in one place: the failure card above the composer.
+  // The transcript no longer renders the self-referential "see the banner"
+  // sentence, so the old text lookup must not be resurrected.
+  expect(view.texts()).not.toContain("这次运行没有完成；原因与重试见失败横幅。");
+  const errorBanner = view.layout("id:turn-error-banner");
+  expect(errorBanner).toBeDefined();
+  expect(bottom(errorBanner!)).toBeGreaterThanOrEqual(viewport!.y);
+  // The summary and the card are below the clip box; nothing the reader can
+  // read sits between the header's bottom and the viewport's top.
+  for (const text of ["模型服务限流，约 30 秒后可重试。"]) {
     const box = view.layout(`text:${text}`);
     expect(box).toBeDefined();
     expect(box!.y).toBeGreaterThanOrEqual(viewport!.y - 1);
   }
+  expect(errorBanner!.y).toBeGreaterThanOrEqual(bottom(viewport!) - 1);
 }, 120_000);
 
 test("WEB: 只读会话——裁剪盒与滚动照常，表头下显示只读徽标", async () => {

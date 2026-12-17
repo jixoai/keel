@@ -629,6 +629,21 @@ jobs:
         # #5348/#5115), so a cold cargo cache builds the web test host without
         # the 0.9.0 patch.
         run: cd web && nsh test --target web src/screens/board/board.web.test.tsx
+      - name: conversation browser failure-banner gate (extras)
+        # Regression guard for the Slice 2 failure-card hierarchy: the deleted
+        # transcript sentence must stay deleted and the failure card must stay
+        # below the clip box. This file used to run only in the TUI shard, where
+        # every browser-target case returns early — a stale `text:` lookup for
+        # the removed sentence therefore stayed green there and crashed only on
+        # `--target web` (PR #471 review). The 390 long-session case is a known
+        # baseline bleed (#471 comment; base `fbb9dc1a` fails the same way) and
+        # is excluded from this gate until its own fix lands.
+        run: cd web && nsh test --target web src/screens/conversation.web.test.tsx --filter "失败横幅"
+      - name: conversation browser header gate (extras)
+        # Same file, the 1280 header/clip cases: long history, the approval
+        # attachment row, and the status-pane + busy composer geometry. They do
+        # not touch the known 390 baseline bleed.
+        run: cd web && nsh test --target web src/screens/conversation.web.test.tsx --filter "1280"
       - name: headless mount-count gate (extras)
         # Issue #303: `workCounts()` is headless-only in nsh 0.10.0, so the
         # mount-item budget cannot be asserted by the `--target tui` shards (the

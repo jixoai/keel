@@ -131,4 +131,14 @@ test("TUI: English command palette rows and empty search", async () => {
   await app.type("id:command-palette", "zzzz-no-match");
   await app.waitFor("text:No matching command");
   expect(screenOf(app)).not.toContain("没有匹配的命令");
+  // English keywords, not just visible labels: "appearance" only exists in the
+  // settings row's keywords, "automation" only in the task row's.
+  await app.clear("id:command-palette");
+  await app.type("id:command-palette", "appearance");
+  await app.waitFor("text:Open settings");
+  expect(app.shows("text:Open settings")).toBe(true);
+  await app.clear("id:command-palette");
+  await app.type("id:command-palette", "automation");
+  await app.waitFor("text:Open the task queue");
+  expect(app.shows("text:Open the task queue")).toBe(true);
 });

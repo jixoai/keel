@@ -66,3 +66,10 @@
 - [x] 9.11 规范/代码对齐：活动脊统一为 2px 装饰轨（无节点）；capture 宁缺勿滥：欢迎标题改为按 Range 行顶计数的真实几何断言，不再只查 `hasWelcome`。
 - [ ] 9.12 CI/PR 正文：`gh pr checks` 全绿后把 run 链接/结论写入 PR 正文与 #228（report.json 的 testScope 指向 PR 正文）。
 - [ ] 9.13 基线失败（`fbb9dc1a` 复现，非本 PR 引入）：`conversation.tui` 4 例（64/93 行高、键盘提示、approval 光标）与 `attachment-row.tui` 4 例需要 TUI target；`settings-models` 2 例（provider logo、scroll 0）；`App.tui` 1 例（项目图标提示）。CI 为最终判据。
+
+## 10. 第二轮 B 复核修正（2026-12-18）
+
+- [x] 10.1 `conversation.web.test.tsx` 失败横幅用例：删除对已删句子「这次运行没有完成；原因与重试见失败横幅。」的 `view.layout("text:…")` 查找，改为「该句不再出现」+ `turn-error-banner` 在 clip box 之下的位置断言；`--target web` 实跑失败横幅用例 1/1。
+- [x] 10.2 CI 真跑浏览器目标：`.github/workflows/ci.yml` 的 `web-extras` 增加两条 `nsh test --target web src/screens/conversation.web.test.tsx`（`--filter "失败横幅"` 与 `--filter "1280"`），防止 TUI shard 的 early return 掩盖同类回归；390 长会话基线失败不修，按复核要求在 #471 记录。
+- [x] 10.3 `conversation-i18n.tui.test.tsx` 补英文关键词命中：输入 `appearance` 命中 settings 行、`automation` 命中 task 行（两词只存在于 keywords，不在 label）。
+- [x] 10.4 `--target web` 全文件实跑两次：9/10，唯一失败为既有 390 长会话 `压测消息 499` y=103 溢入表头；`fbb9dc1a` 同样失败，非本 PR 引入，不在本 PR 修。
