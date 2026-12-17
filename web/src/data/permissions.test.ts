@@ -1,7 +1,11 @@
 // `can(key, resource?)`: the display half of the permission system. The server
 // is the authority; these cases pin the fail-closed rules the UI relies on.
 import { expect, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 import { can, canAny, effectivePermissions, heldRank, permissionHint, permissionsLoaded, resetPermissions, scopeOf, setEffectivePermissions } from "./permissions";
+
+// permissionHint follows the client locale; pin the language asserted here.
+setLocale("zh-CN");
 
 test("can: no whoami answer means no action (fail closed)", () => {
   resetPermissions();
