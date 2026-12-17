@@ -51,7 +51,7 @@ export function Tooltip(props: {
       style={[
         {
           maxWidth: 320,
-          // A compact bubble: 12px inline, 8px block, both on the 4px ladder.
+          // A compact bubble: 12px inline, 4px block, both on the 4px ladder.
           paddingHorizontal: space.lg,
           paddingVertical: space.sm,
           borderRadius: radius.md,
