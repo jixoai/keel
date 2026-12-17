@@ -329,6 +329,40 @@ export const KIT_MANIFEST: KitEntry[] = [
     states: TRIO,
   },
   {
+    name: "Toggle",
+    group: "form",
+    base: { label: "加粗" },
+    states: [
+      { id: "default" },
+      { id: "press", props: { pressed: true } },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { label: "" } },
+    ],
+    note: "开关按钮：off / on / outline / tint / sm / lg / icon。",
+  },
+  {
+    name: "ToggleGroup",
+    group: "form",
+    base: { defaultValue: ["bold"], multiple: true, accessibilityLabel: "文本样式" },
+    compose: (need) => {
+      const ToggleItem = need("Toggle");
+      return {
+        children: () => (
+          <>
+            <ToggleItem value="bold" label="加粗" />
+            <ToggleItem value="italic" label="斜体" />
+          </>
+        ),
+      };
+    },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { children: null } },
+    ],
+    note: "开关组：单/多选、可反选、水平/垂直与内嵌托盘。",
+  },
+  {
     name: "RadioGroup",
     group: "form",
     base: {
@@ -681,6 +715,44 @@ export const KIT_MANIFEST: KitEntry[] = [
     },
     states: defaultThenEmpty({ children: null }),
     note: "层级路径：列表 / 项 / 链接 / 分隔符 / 当前页。",
+  },
+  {
+    name: "Link",
+    group: "overlay",
+    base: { href: "https://keel.dev/docs", openWith: "app", onOpen: () => {}, label: "文档" },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { label: "" } },
+    ],
+    note: "文本链接：default / quiet / current / visited / external 与禁用态。",
+  },
+  {
+    name: "NavStack",
+    group: "overlay",
+    base: {
+      initialRoutes: ["工作区", "任务详情"],
+      style: { height: 220, borderWidth: 1, borderColor: color.border, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden" },
+    },
+    compose: (need) => {
+      const Page = need("NavPage");
+      return {
+        children: (route: string) => (
+          <Page title={route}>
+            <View style={{ padding: space.lg }}>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+                {route === "工作区" ? "选择一项任务查看详情。" : `当前页面：${route}`}
+              </Text>
+            </View>
+          </Page>
+        ),
+      };
+    },
+    states: [
+      { id: "default" },
+      { id: "empty", props: { initialRoutes: ["工作区"] } },
+    ],
+    note: "页面导航栈：原生 NavStack/NavPage + 桌面/Web 页头与返回按钮。",
   },
 
   {

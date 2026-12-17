@@ -13,9 +13,13 @@ import { overlayControlOpen, parseOverlayControl } from "./preview/overlay-contr
 const params = new URL(UrlScheme.url() ?? "", "http://local").searchParams;
 const requestedEntry = COMPONENTS_MANIFEST.find((item) => item.id === params.get("entry"));
 const initialEntry = requestedEntry ?? COMPONENTS_MANIFEST.find((item) => item.id === "Button") ?? COMPONENTS_MANIFEST[0];
+const requestedState = params.get("state");
+const initialState = PREVIEW_STATES.find((state) => state === requestedState) ?? "default";
+const requestedVariant = params.get("variant");
+const initialVariant = initialEntry.variants.find((variant) => variant.id === requestedVariant)?.id ?? initialEntry.variants[0]?.id ?? "no-variants";
 const entryId = signal(initialEntry.id);
-const stateId = signal<(typeof PREVIEW_STATES)[number]>("default");
-const variantId = signal(initialEntry.variants[0]?.id ?? "no-variants");
+const stateId = signal<(typeof PREVIEW_STATES)[number]>(initialState);
+const variantId = signal(initialVariant);
 const scheme = signal<"dark" | "light">(params.get("theme") === "light" ? "light" : "dark");
 const containerWidth = signal(320);
 const singleOverlayControl = parseOverlayControl(params.toString());

@@ -1,0 +1,2211 @@
+{
+  "schemaVersion": 1,
+  "issue": "jixoai/keel#441",
+  "change": "feat-components-preview-p0-coverage",
+  "runId": "20261217-p0",
+  "generatedAt": "2026-12-17T02:54:36.628Z",
+  "sourceCommit": "b65baaae7938e54a0d321ddd73cbc468feb18e30",
+  "sourceDirty": false,
+  "sourceHashes": {
+    "web/src/ui/kit/components/toggle.tsx": "e1fdd2f57d7f333545b1cf39412c06cebbaf2f027ecf008bfdc7fde9c732670d",
+    "web/src/ui/kit/components/link.tsx": "a4d151e55f513e0d464e2cb3beaa4576e425e6ba3dd84d57dc2db38d46af1ca0",
+    "web/src/ui/kit/components/nav-stack.tsx": "76ad5a2be8902b2ec40c6bc2494f3fd98314d5872d676629bc2abf88275a36b3",
+    "web/src/ui/kit/components/index.ts": "5b05ad28c466ff822cabd31d5db95680b2a41afa8901262c42cd221145957158",
+    "web/kit/kit-manifest.tsx": "f39079f2f53882af9d6556c59160e18a9c112a4db6eeda28b59fef3c3e29526b",
+    "web/kit/preview/preview-manifest.tsx": "d8cadb894ceded2794896df171708d96619404db05ab2958c969f5607332e910",
+    "web/kit/ComponentsPreview.tsx": "3e56763c7dd3251a129d14dd98c626fbe926d9c4a9f58cbe59c346b3d726469e",
+    "web/kit/preview/shadcn-nsh-coverage.md": "9e16d36a5215d66c3faf883ab2325e3091d6b011fafa2efacb3749bdc8e135ca",
+    "web/kit/kit-registry.generated.tsx": "232a5c1a11dc9c971e26108cb5e070cad0559c00ca68595aec6d4358d25a2c3c",
+    "web/kit/preview/preview-registry.generated.tsx": "63ea388827ebb1c695868fb907385957ce4dbf09779a190526aa89a4bf2d035d"
+  },
+  "package": {
+    "path": "/tmp/keel441-preview/KitGallery",
+    "indexSha256": "33c7786afd13c7d675a2590a9bbebdc99a90187071d07dcd5edc678c1bc541e5",
+    "packageSha256": "32ed26af9816512b3356ea75338b47d3ede009cdd716d227198f751dafc8ac76"
+  },
+  "viewports": [
+    {
+      "name": "1280x800",
+      "width": 1280,
+      "height": 800
+    },
+    {
+      "name": "390x844",
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "entries": [
+    {
+      "id": "Toggle",
+      "variant": "default",
+      "states": [
+        "default",
+        "press",
+        "disabled",
+        "empty"
+      ]
+    },
+    {
+      "id": "ToggleGroup",
+      "variant": "horizontal",
+      "states": [
+        "default",
+        "disabled",
+        "empty"
+      ]
+    },
+    {
+      "id": "Link",
+      "variant": "default",
+      "states": [
+        "default",
+        "disabled",
+        "empty"
+      ]
+    },
+    {
+      "id": "NavStack",
+      "variant": "stacked",
+      "states": [
+        "default",
+        "empty"
+      ]
+    }
+  ],
+  "coverage": {
+    "p0": 0,
+    "covered": 43,
+    "missing": 31,
+    "total": 87
+  },
+  "checks": [
+    {
+      "name": "1280x800-dark-Toggle-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\ndefault\ndark\nToggle · primitive · kit"
+    },
+    {
+      "name": "1280x800-dark-Toggle-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toggle-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toggle-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toggle-press: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\npress\ndark\nToggle · primitive · kit\ns"
+    },
+    {
+      "name": "1280x800-dark-Toggle-press: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toggle-press: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toggle-press: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toggle-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\ndisabled\ndark\nToggle · primitive · ki"
+    },
+    {
+      "name": "1280x800-dark-Toggle-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toggle-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toggle-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Toggle-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\nempty\ndark\nToggle · primitive · kit\ns"
+    },
+    {
+      "name": "1280x800-dark-Toggle-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Toggle-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Toggle-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\ndefault\ndark\nToggleGroup · co"
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\ndisabled\ndark\nToggleGroup · c"
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\nempty\ndark\nToggleGroup · comp"
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-ToggleGroup-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Link-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\ndefault\ndark\nLink · primitive · kit\nsce"
+    },
+    {
+      "name": "1280x800-dark-Link-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Link-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Link-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Link-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\ndisabled\ndark\nLink · primitive · kit\nsc"
+    },
+    {
+      "name": "1280x800-dark-Link-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Link-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Link-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-Link-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\nempty\ndark\nLink · primitive · kit\nscena"
+    },
+    {
+      "name": "1280x800-dark-Link-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-Link-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-Link-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-NavStack-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nNavStack\nstacked\ndefault\ndark\nNavStack · composite ·"
+    },
+    {
+      "name": "1280x800-dark-NavStack-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-NavStack-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-NavStack-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-dark-NavStack-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nNavStack\nstacked\nempty\ndark\nNavStack · composite · k"
+    },
+    {
+      "name": "1280x800-dark-NavStack-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-dark-NavStack-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "1280x800-dark-NavStack-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toggle-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\ndefault\nlight\nToggle · primitive · ki"
+    },
+    {
+      "name": "1280x800-light-Toggle-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toggle-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toggle-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toggle-press: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\npress\nlight\nToggle · primitive · kit\n"
+    },
+    {
+      "name": "1280x800-light-Toggle-press: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toggle-press: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toggle-press: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toggle-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\ndisabled\nlight\nToggle · primitive · k"
+    },
+    {
+      "name": "1280x800-light-Toggle-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toggle-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toggle-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Toggle-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\nempty\nlight\nToggle · primitive · kit\n"
+    },
+    {
+      "name": "1280x800-light-Toggle-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Toggle-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Toggle-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\ndefault\nlight\nToggleGroup · c"
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\ndisabled\nlight\nToggleGroup · "
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\nempty\nlight\nToggleGroup · com"
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-ToggleGroup-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Link-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\ndefault\nlight\nLink · primitive · kit\nsc"
+    },
+    {
+      "name": "1280x800-light-Link-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Link-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Link-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Link-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\ndisabled\nlight\nLink · primitive · kit\ns"
+    },
+    {
+      "name": "1280x800-light-Link-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Link-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Link-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-Link-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\nempty\nlight\nLink · primitive · kit\nscen"
+    },
+    {
+      "name": "1280x800-light-Link-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-Link-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-Link-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-NavStack-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nNavStack\nstacked\ndefault\nlight\nNavStack · composite "
+    },
+    {
+      "name": "1280x800-light-NavStack-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-NavStack-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-NavStack-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "1280x800-light-NavStack-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nNavStack\nstacked\nempty\nlight\nNavStack · composite · "
+    },
+    {
+      "name": "1280x800-light-NavStack-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=1280 innerWidth=1280"
+    },
+    {
+      "name": "1280x800-light-NavStack-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "1280x800-light-NavStack-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toggle-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\ndefault\ndark\nToggle · primitive · ki"
+    },
+    {
+      "name": "390x844-dark-Toggle-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toggle-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toggle-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toggle-press: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\npress\ndark\nToggle · primitive · kit\n"
+    },
+    {
+      "name": "390x844-dark-Toggle-press: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toggle-press: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toggle-press: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toggle-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\ndisabled\ndark\nToggle · primitive · k"
+    },
+    {
+      "name": "390x844-dark-Toggle-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toggle-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toggle-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Toggle-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\nempty\ndark\nToggle · primitive · kit\n"
+    },
+    {
+      "name": "390x844-dark-Toggle-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Toggle-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Toggle-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\ndefault\ndark\nToggleGroup · c"
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\ndisabled\ndark\nToggleGroup · "
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\nempty\ndark\nToggleGroup · com"
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-ToggleGroup-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Link-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\ndefault\ndark\nLink · primitive · kit\nsc"
+    },
+    {
+      "name": "390x844-dark-Link-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Link-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Link-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Link-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\ndisabled\ndark\nLink · primitive · kit\ns"
+    },
+    {
+      "name": "390x844-dark-Link-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Link-disabled: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Link-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-Link-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\nempty\ndark\nLink · primitive · kit\nscen"
+    },
+    {
+      "name": "390x844-dark-Link-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-Link-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-Link-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-NavStack-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nNavStack\nstacked\ndefault\ndark\nNavStack · composite "
+    },
+    {
+      "name": "390x844-dark-NavStack-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-NavStack-default: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-NavStack-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-dark-NavStack-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nNavStack\nstacked\nempty\ndark\nNavStack · composite · "
+    },
+    {
+      "name": "390x844-dark-NavStack-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-dark-NavStack-empty: theme color dark",
+      "pass": true,
+      "detail": "titleColor=rgb(231, 236, 231) brightness=233"
+    },
+    {
+      "name": "390x844-dark-NavStack-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toggle-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\ndefault\nlight\nToggle · primitive · k"
+    },
+    {
+      "name": "390x844-light-Toggle-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toggle-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toggle-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toggle-press: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\npress\nlight\nToggle · primitive · kit"
+    },
+    {
+      "name": "390x844-light-Toggle-press: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toggle-press: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toggle-press: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toggle-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\ndisabled\nlight\nToggle · primitive · "
+    },
+    {
+      "name": "390x844-light-Toggle-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toggle-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toggle-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Toggle-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\nempty\nlight\nToggle · primitive · kit"
+    },
+    {
+      "name": "390x844-light-Toggle-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Toggle-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Toggle-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-ToggleGroup-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\ndefault\nlight\nToggleGroup · "
+    },
+    {
+      "name": "390x844-light-ToggleGroup-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-ToggleGroup-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-ToggleGroup-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-ToggleGroup-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\ndisabled\nlight\nToggleGroup ·"
+    },
+    {
+      "name": "390x844-light-ToggleGroup-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-ToggleGroup-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-ToggleGroup-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-ToggleGroup-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\nempty\nlight\nToggleGroup · co"
+    },
+    {
+      "name": "390x844-light-ToggleGroup-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-ToggleGroup-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-ToggleGroup-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Link-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\ndefault\nlight\nLink · primitive · kit\ns"
+    },
+    {
+      "name": "390x844-light-Link-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Link-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Link-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Link-disabled: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\ndisabled\nlight\nLink · primitive · kit\n"
+    },
+    {
+      "name": "390x844-light-Link-disabled: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Link-disabled: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Link-disabled: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-Link-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\nempty\nlight\nLink · primitive · kit\nsce"
+    },
+    {
+      "name": "390x844-light-Link-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-Link-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-Link-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-NavStack-default: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nNavStack\nstacked\ndefault\nlight\nNavStack · composite"
+    },
+    {
+      "name": "390x844-light-NavStack-default: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-NavStack-default: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-NavStack-default: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "390x844-light-NavStack-empty: renders ComponentsPreview scenario",
+      "pass": true,
+      "detail": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nNavStack\nstacked\nempty\nlight\nNavStack · composite ·"
+    },
+    {
+      "name": "390x844-light-NavStack-empty: no horizontal overflow",
+      "pass": true,
+      "detail": "scrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "390x844-light-NavStack-empty: theme color light",
+      "pass": true,
+      "detail": "titleColor=rgb(36, 43, 39) brightness=39"
+    },
+    {
+      "name": "390x844-light-NavStack-empty: 0 console/page/HTTP errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "interaction: Toggle press flips aria-pressed",
+      "pass": true,
+      "detail": "{\"before\":{\"text\":\"加粗\",\"pressed\":\"false\"},\"after\":{\"text\":\"加粗\",\"pressed\":\"true\"}}"
+    },
+    {
+      "name": "interaction: Link app-open stays in preview",
+      "pass": true,
+      "detail": "{\"count\":1,\"urlBefore\":\"http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark\",\"urlAfter\":\"http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark\"}"
+    },
+    {
+      "name": "interaction: NavStack back pops to root and hides back button",
+      "pass": true,
+      "detail": "{\"backCount\":1,\"beforeDetail\":true,\"afterRoot\":true,\"afterDetailGone\":true,\"afterBackCount\":0}"
+    },
+    {
+      "name": "interaction: 0 console/page errors",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "shots": [
+    {
+      "key": "1280x800-dark-Toggle-default",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=default&variant=default&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toggle-default.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=default&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\ndefault\ndark\nToggle · primitive · kit\nscenario=Toggle:default:default:rendered · renderer=Toggle · variant=default · state=default · source=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-Toggle-press",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "press",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=press&variant=default&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toggle-press.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=press&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\npress\ndark\nToggle · primitive · kit\nscenario=Toggle:default:press:rendered · renderer=Toggle · variant=default · state=press · source=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-Toggle-disabled",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=disabled&variant=default&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toggle-disabled.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=disabled&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\ndisabled\ndark\nToggle · primitive · kit\nscenario=Toggle:default:disabled:rendered · renderer=Toggle · variant=default · state=disabled · source=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-Toggle-empty",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=empty&variant=default&theme=dark",
+      "shot": "screenshots/1280x800-dark-Toggle-empty.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=empty&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\nempty\ndark\nToggle · primitive · kit\nscenario=Toggle:default:empty:rendered · renderer=Toggle · variant=default · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-ToggleGroup-default",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
+      "shot": "screenshots/1280x800-dark-ToggleGroup-default.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\ndefault\ndark\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:default:rendered · renderer=ToggleGroup · variant=horizontal · state=default · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-ToggleGroup-disabled",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
+      "shot": "screenshots/1280x800-dark-ToggleGroup-disabled.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\ndisabled\ndark\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:disabled:rendered · renderer=ToggleGroup · variant=horizontal · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-ToggleGroup-empty",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
+      "shot": "screenshots/1280x800-dark-ToggleGroup-empty.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\nempty\ndark\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:empty:rendered · renderer=ToggleGroup · variant=horizontal · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-Link-default",
+      "entry": "Link",
+      "variant": "default",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark",
+      "shot": "screenshots/1280x800-dark-Link-default.png",
+      "probe": {
+        "path": "/?entry=Link&state=default&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\ndefault\ndark\nLink · primitive · kit\nscenario=Link:default:default:rendered · renderer=Link · variant=default · state=default · source=../src/ui/kit/index\n文档\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-Link-disabled",
+      "entry": "Link",
+      "variant": "default",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=disabled&variant=default&theme=dark",
+      "shot": "screenshots/1280x800-dark-Link-disabled.png",
+      "probe": {
+        "path": "/?entry=Link&state=disabled&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\ndisabled\ndark\nLink · primitive · kit\nscenario=Link:default:disabled:rendered · renderer=Link · variant=default · state=disabled · source=../src/ui/kit/index\n文档\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-Link-empty",
+      "entry": "Link",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=empty&variant=default&theme=dark",
+      "shot": "screenshots/1280x800-dark-Link-empty.png",
+      "probe": {
+        "path": "/?entry=Link&state=empty&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\nempty\ndark\nLink · primitive · kit\nscenario=Link:default:empty:rendered · renderer=Link · variant=default · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-NavStack-default",
+      "entry": "NavStack",
+      "variant": "stacked",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=NavStack&state=default&variant=stacked&theme=dark",
+      "shot": "screenshots/1280x800-dark-NavStack-default.png",
+      "probe": {
+        "path": "/?entry=NavStack&state=default&variant=stacked&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nNavStack\nstacked\ndefault\ndark\nNavStack · composite · kit\nscenario=NavStack:stacked:default:rendered · renderer=NavStack · variant=stacked · state=default · source=../src/ui/kit/index\n当前页面：任务详情\n任务详情\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-dark-NavStack-empty",
+      "entry": "NavStack",
+      "variant": "stacked",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=NavStack&state=empty&variant=stacked&theme=dark",
+      "shot": "screenshots/1280x800-dark-NavStack-empty.png",
+      "probe": {
+        "path": "/?entry=NavStack&state=empty&variant=stacked&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nNavStack\nstacked\nempty\ndark\nNavStack · composite · kit\nscenario=NavStack:stacked:empty:rendered · renderer=NavStack · variant=stacked · state=empty · source=../src/ui/kit/index\n选择一项任务查看详情。\n工作区\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-Toggle-default",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=default&variant=default&theme=light",
+      "shot": "screenshots/1280x800-light-Toggle-default.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=default&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\ndefault\nlight\nToggle · primitive · kit\nscenario=Toggle:default:default:rendered · renderer=Toggle · variant=default · state=default · source=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-Toggle-press",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "press",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=press&variant=default&theme=light",
+      "shot": "screenshots/1280x800-light-Toggle-press.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=press&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\npress\nlight\nToggle · primitive · kit\nscenario=Toggle:default:press:rendered · renderer=Toggle · variant=default · state=press · source=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-Toggle-disabled",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=disabled&variant=default&theme=light",
+      "shot": "screenshots/1280x800-light-Toggle-disabled.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=disabled&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\ndisabled\nlight\nToggle · primitive · kit\nscenario=Toggle:default:disabled:rendered · renderer=Toggle · variant=default · state=disabled · source=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-Toggle-empty",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=empty&variant=default&theme=light",
+      "shot": "screenshots/1280x800-light-Toggle-empty.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=empty&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggle\ndefault\nempty\nlight\nToggle · primitive · kit\nscenario=Toggle:default:empty:rendered · renderer=Toggle · variant=default · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-ToggleGroup-default",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
+      "shot": "screenshots/1280x800-light-ToggleGroup-default.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\ndefault\nlight\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:default:rendered · renderer=ToggleGroup · variant=horizontal · state=default · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-ToggleGroup-disabled",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
+      "shot": "screenshots/1280x800-light-ToggleGroup-disabled.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\ndisabled\nlight\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:disabled:rendered · renderer=ToggleGroup · variant=horizontal · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-ToggleGroup-empty",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
+      "shot": "screenshots/1280x800-light-ToggleGroup-empty.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nToggleGroup\nhorizontal\nempty\nlight\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:empty:rendered · renderer=ToggleGroup · variant=horizontal · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-Link-default",
+      "entry": "Link",
+      "variant": "default",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=light",
+      "shot": "screenshots/1280x800-light-Link-default.png",
+      "probe": {
+        "path": "/?entry=Link&state=default&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\ndefault\nlight\nLink · primitive · kit\nscenario=Link:default:default:rendered · renderer=Link · variant=default · state=default · source=../src/ui/kit/index\n文档\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-Link-disabled",
+      "entry": "Link",
+      "variant": "default",
+      "state": "disabled",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=disabled&variant=default&theme=light",
+      "shot": "screenshots/1280x800-light-Link-disabled.png",
+      "probe": {
+        "path": "/?entry=Link&state=disabled&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\ndisabled\nlight\nLink · primitive · kit\nscenario=Link:default:disabled:rendered · renderer=Link · variant=default · state=disabled · source=../src/ui/kit/index\n文档\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-Link-empty",
+      "entry": "Link",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=empty&variant=default&theme=light",
+      "shot": "screenshots/1280x800-light-Link-empty.png",
+      "probe": {
+        "path": "/?entry=Link&state=empty&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nLink\ndefault\nempty\nlight\nLink · primitive · kit\nscenario=Link:default:empty:rendered · renderer=Link · variant=default · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-NavStack-default",
+      "entry": "NavStack",
+      "variant": "stacked",
+      "state": "default",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=NavStack&state=default&variant=stacked&theme=light",
+      "shot": "screenshots/1280x800-light-NavStack-default.png",
+      "probe": {
+        "path": "/?entry=NavStack&state=default&variant=stacked&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nNavStack\nstacked\ndefault\nlight\nNavStack · composite · kit\nscenario=NavStack:stacked:default:rendered · renderer=NavStack · variant=stacked · state=default · source=../src/ui/kit/index\n当前页面：任务详情\n任务详情\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "1280x800-light-NavStack-empty",
+      "entry": "NavStack",
+      "variant": "stacked",
+      "state": "empty",
+      "viewport": "1280x800",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=NavStack&state=empty&variant=stacked&theme=light",
+      "shot": "screenshots/1280x800-light-NavStack-empty.png",
+      "probe": {
+        "path": "/?entry=NavStack&state=empty&variant=stacked&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明（无运行时 renderer）\nNavStack\nstacked\nempty\nlight\nNavStack · composite · kit\nscenario=NavStack:stacked:empty:rendered · renderer=NavStack · variant=stacked · state=empty · source=../src/ui/kit/index\n选择一项任务查看详情。\n工作区\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 1280,
+        "innerWidth": 1280,
+        "scrollHeight": 800,
+        "innerHeight": 800,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-Toggle-default",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=default&variant=default&theme=dark",
+      "shot": "screenshots/390x844-dark-Toggle-default.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=default&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\ndefault\ndark\nToggle · primitive · kit\nscenario=Toggle:default:default:rendered ·\nrenderer=Toggle · variant=default · state=default ·\nsource=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-Toggle-press",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "press",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=press&variant=default&theme=dark",
+      "shot": "screenshots/390x844-dark-Toggle-press.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=press&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\npress\ndark\nToggle · primitive · kit\nscenario=Toggle:default:press:rendered ·\nrenderer=Toggle · variant=default · state=press ·\nsource=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-Toggle-disabled",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=disabled&variant=default&theme=dark",
+      "shot": "screenshots/390x844-dark-Toggle-disabled.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=disabled&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\ndisabled\ndark\nToggle · primitive · kit\nscenario=Toggle:default:disabled:rendered ·\nrenderer=Toggle · variant=default · state=disabled ·\nsource=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-Toggle-empty",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=empty&variant=default&theme=dark",
+      "shot": "screenshots/390x844-dark-Toggle-empty.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=empty&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\nempty\ndark\nToggle · primitive · kit\nscenario=Toggle:default:empty:rendered ·\nrenderer=Toggle · variant=default · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-ToggleGroup-default",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
+      "shot": "screenshots/390x844-dark-ToggleGroup-default.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=default&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\ndefault\ndark\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:default:rendered\n· renderer=ToggleGroup · variant=horizontal ·\nstate=default · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-ToggleGroup-disabled",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
+      "shot": "screenshots/390x844-dark-ToggleGroup-disabled.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\ndisabled\ndark\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:disabled:rendere\nd · renderer=ToggleGroup · variant=horizontal ·\nstate=disabled · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-ToggleGroup-empty",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
+      "shot": "screenshots/390x844-dark-ToggleGroup-empty.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=empty&variant=horizontal&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\nempty\ndark\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:empty:rendered ·\nrenderer=ToggleGroup · variant=horizontal ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-Link-default",
+      "entry": "Link",
+      "variant": "default",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark",
+      "shot": "screenshots/390x844-dark-Link-default.png",
+      "probe": {
+        "path": "/?entry=Link&state=default&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\ndefault\ndark\nLink · primitive · kit\nscenario=Link:default:default:rendered ·\nrenderer=Link · variant=default · state=default ·\nsource=../src/ui/kit/index\n文档\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-Link-disabled",
+      "entry": "Link",
+      "variant": "default",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=disabled&variant=default&theme=dark",
+      "shot": "screenshots/390x844-dark-Link-disabled.png",
+      "probe": {
+        "path": "/?entry=Link&state=disabled&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\ndisabled\ndark\nLink · primitive · kit\nscenario=Link:default:disabled:rendered ·\nrenderer=Link · variant=default · state=disabled ·\nsource=../src/ui/kit/index\n文档\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-Link-empty",
+      "entry": "Link",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=empty&variant=default&theme=dark",
+      "shot": "screenshots/390x844-dark-Link-empty.png",
+      "probe": {
+        "path": "/?entry=Link&state=empty&variant=default&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\nempty\ndark\nLink · primitive · kit\nscenario=Link:default:empty:rendered ·\nrenderer=Link · variant=default · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-NavStack-default",
+      "entry": "NavStack",
+      "variant": "stacked",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=NavStack&state=default&variant=stacked&theme=dark",
+      "shot": "screenshots/390x844-dark-NavStack-default.png",
+      "probe": {
+        "path": "/?entry=NavStack&state=default&variant=stacked&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nNavStack\nstacked\ndefault\ndark\nNavStack · composite · kit\nscenario=NavStack:stacked:default:rendered ·\nrenderer=NavStack · variant=stacked ·\nstate=default · source=../src/ui/kit/index\n当前页面：任务详情\n任务详情\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-dark-NavStack-empty",
+      "entry": "NavStack",
+      "variant": "stacked",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "dark",
+      "url": "http://127.0.0.1:56814/?entry=NavStack&state=empty&variant=stacked&theme=dark",
+      "shot": "screenshots/390x844-dark-NavStack-empty.png",
+      "probe": {
+        "path": "/?entry=NavStack&state=empty&variant=stacked&theme=dark",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nNavStack\nstacked\nempty\ndark\nNavStack · composite · kit\nscenario=NavStack:stacked:empty:rendered ·\nrenderer=NavStack · variant=stacked ·\nstate=empty · source=../src/ui/kit/index\n选择一项任务查看详情。\n工作区\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(231, 236, 231)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-Toggle-default",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=default&variant=default&theme=light",
+      "shot": "screenshots/390x844-light-Toggle-default.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=default&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\ndefault\nlight\nToggle · primitive · kit\nscenario=Toggle:default:default:rendered ·\nrenderer=Toggle · variant=default · state=default ·\nsource=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-Toggle-press",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "press",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=press&variant=default&theme=light",
+      "shot": "screenshots/390x844-light-Toggle-press.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=press&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\npress\nlight\nToggle · primitive · kit\nscenario=Toggle:default:press:rendered ·\nrenderer=Toggle · variant=default · state=press ·\nsource=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-Toggle-disabled",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=disabled&variant=default&theme=light",
+      "shot": "screenshots/390x844-light-Toggle-disabled.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=disabled&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\ndisabled\nlight\nToggle · primitive · kit\nscenario=Toggle:default:disabled:rendered ·\nrenderer=Toggle · variant=default · state=disabled ·\nsource=../src/ui/kit/index\n加粗\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-Toggle-empty",
+      "entry": "Toggle",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Toggle&state=empty&variant=default&theme=light",
+      "shot": "screenshots/390x844-light-Toggle-empty.png",
+      "probe": {
+        "path": "/?entry=Toggle&state=empty&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggle\ndefault\nempty\nlight\nToggle · primitive · kit\nscenario=Toggle:default:empty:rendered ·\nrenderer=Toggle · variant=default · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-ToggleGroup-default",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
+      "shot": "screenshots/390x844-light-ToggleGroup-default.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=default&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\ndefault\nlight\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:default:rendered\n· renderer=ToggleGroup · variant=horizontal ·\nstate=default · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-ToggleGroup-disabled",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
+      "shot": "screenshots/390x844-light-ToggleGroup-disabled.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=disabled&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\ndisabled\nlight\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:disabled:rendere\nd · renderer=ToggleGroup · variant=horizontal ·\nstate=disabled · source=../src/ui/kit/index\n加粗\n斜体\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-ToggleGroup-empty",
+      "entry": "ToggleGroup",
+      "variant": "horizontal",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
+      "shot": "screenshots/390x844-light-ToggleGroup-empty.png",
+      "probe": {
+        "path": "/?entry=ToggleGroup&state=empty&variant=horizontal&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nToggleGroup\nhorizontal\nempty\nlight\nToggleGroup · composite · kit\nscenario=ToggleGroup:horizontal:empty:rendered ·\nrenderer=ToggleGroup · variant=horizontal ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-Link-default",
+      "entry": "Link",
+      "variant": "default",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=light",
+      "shot": "screenshots/390x844-light-Link-default.png",
+      "probe": {
+        "path": "/?entry=Link&state=default&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\ndefault\nlight\nLink · primitive · kit\nscenario=Link:default:default:rendered ·\nrenderer=Link · variant=default · state=default ·\nsource=../src/ui/kit/index\n文档\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-Link-disabled",
+      "entry": "Link",
+      "variant": "default",
+      "state": "disabled",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=disabled&variant=default&theme=light",
+      "shot": "screenshots/390x844-light-Link-disabled.png",
+      "probe": {
+        "path": "/?entry=Link&state=disabled&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\ndisabled\nlight\nLink · primitive · kit\nscenario=Link:default:disabled:rendered ·\nrenderer=Link · variant=default · state=disabled ·\nsource=../src/ui/kit/index\n文档\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-Link-empty",
+      "entry": "Link",
+      "variant": "default",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=Link&state=empty&variant=default&theme=light",
+      "shot": "screenshots/390x844-light-Link-empty.png",
+      "probe": {
+        "path": "/?entry=Link&state=empty&variant=default&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nLink\ndefault\nempty\nlight\nLink · primitive · kit\nscenario=Link:default:empty:rendered ·\nrenderer=Link · variant=default · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-NavStack-default",
+      "entry": "NavStack",
+      "variant": "stacked",
+      "state": "default",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=NavStack&state=default&variant=stacked&theme=light",
+      "shot": "screenshots/390x844-light-NavStack-default.png",
+      "probe": {
+        "path": "/?entry=NavStack&state=default&variant=stacked&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nNavStack\nstacked\ndefault\nlight\nNavStack · composite · kit\nscenario=NavStack:stacked:default:rendered ·\nrenderer=NavStack · variant=stacked ·\nstate=default · source=../src/ui/kit/index\n当前页面：任务详情\n任务详情\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    },
+    {
+      "key": "390x844-light-NavStack-empty",
+      "entry": "NavStack",
+      "variant": "stacked",
+      "state": "empty",
+      "viewport": "390x844",
+      "theme": "light",
+      "url": "http://127.0.0.1:56814/?entry=NavStack&state=empty&variant=stacked&theme=light",
+      "shot": "screenshots/390x844-light-NavStack-empty.png",
+      "probe": {
+        "path": "/?entry=NavStack&state=empty&variant=stacked&theme=light",
+        "textHead": "Components Preview\n真实组件审查 · 260 个公开运行时出口 · 55 个仅类型声明\n（无运行时 renderer）\nNavStack\nstacked\nempty\nlight\nNavStack · composite · kit\nscenario=NavStack:stacked:empty:rendered ·\nrenderer=NavStack · variant=stacked ·\nstate=empty · source=../src/ui/kit/index\n选择一项任务查看详情。\n工作区\nC1 · 基础件: 10\nC2 · 表单件: 15\nC3 · 容器件: 8\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "titleColor": "rgb(36, 43, 39)",
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "scrollHeight": 844,
+        "innerHeight": 844,
+        "hasTitle": true,
+        "hasScenario": true,
+        "missing": false,
+        "missingChild": false
+      }
+    }
+  ],
+  "interactions": {
+    "toggle": {
+      "before": {
+        "text": "加粗",
+        "pressed": "false"
+      },
+      "after": {
+        "text": "加粗",
+        "pressed": "true"
+      }
+    },
+    "link": {
+      "count": 1,
+      "urlBefore": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark",
+      "urlAfter": "http://127.0.0.1:56814/?entry=Link&state=default&variant=default&theme=dark"
+    },
+    "nav": {
+      "backCount": 1,
+      "beforeDetail": true,
+      "afterRoot": true,
+      "afterDetailGone": true,
+      "afterBackCount": 0
+    }
+  },
+  "errors": [],
+  "uncovered": 0,
+  "cleanup": {
+    "serverClosed": true,
+    "portFreeAfter": true
+  },
+  "summary": {
+    "total": 196,
+    "passed": 196,
+    "failed": 0,
+    "shots": 48,
+    "uncovered": 0
+  }
+}

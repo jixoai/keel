@@ -11,14 +11,15 @@ or `web/src/embed/**` instead of a reusable kit export. Vendored non-kit code un
 
 | Status | Count | Meaning |
 |---|---:|---|
-| covered | 40 | reusable Keel kit export (exact or documented near-equivalent) |
+| covered | 43 | reusable Keel kit export (exact or documented near-equivalent) |
 | page-fitted | 13 | implemented in production screens but not extracted to the kit |
-| missing | 34 | no reusable kit export and no clear production implementation |
+| missing | 31 | no reusable kit export and no clear production implementation |
 | **total** | **87** | all v0.20.0 docs component slugs, each listed once |
 
 **Apple Theme catalog (`web/kit/preview/canvas/apple/App.tsx`)**: 16 cards render **21 real
-shadcn-nsh modules** with `selectTheme(apple)`: 14 `missing` slugs + 7 `page-fitted` slugs.
-The catalog does not claim to render the remaining 19 missing slugs (plus Slider, below).
+shadcn-nsh modules** with `selectTheme(apple)`: 12 `missing` slugs + 2 now `covered` in the
+Keel kit (`toggle`, `link`) + 7 `page-fitted` slugs.
+The catalog does not claim to render the remaining 18 missing slugs (plus Slider, below).
 
 **UNCOVERED — Slider**: shadcn-nsh v0.20.0 `packages/ui/slider.tsx:152` fails `nsh check`
 under NSH 0.10.0 with `TS2740: Type 'SliderRef' is missing the following properties from
@@ -32,7 +33,7 @@ falling back to `en-US.ui.*` keys.
 
 ## Priority of missing components
 
-- **P0 (3)**: `toggle`, `link`, `nav-stack`.
+- **P0 (0)**: none — `toggle`, `link`, `nav-stack` extracted into the Keel kit (#441).
 - **P1 (16)**: `slider` (blocked upstream), `number-input`, `calendar`, `date-picker`,
   `time-field`, `system-date-time-picker`, `password-input`, `toolbar`, `listbox`, `item`,
   `data-table`, `collapsing-header`, `diff-view`, `editor`, `image-viewer`, `status`.
@@ -86,14 +87,14 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | item | Item | missing | No generic Item; ad hoc rows such as `PluginRow` — `web/src/screens/settings.tsx:6363` | P1 | Yes |
 | kbd | Kbd | covered | `Kbd` — `web/src/ui/kit/components/kbd.tsx:54` | — | No |
 | label | Label | covered | `Label` — `web/src/ui/kit/components/label.tsx:19` | — | No |
-| link | Link | missing | `Button` variant `link` only — `button.tsx:46`; ad hoc `openUrl` at `web/src/screens/settings.tsx:4355` | P0 | Yes |
+| link | Link | covered | `Link` — `web/src/ui/kit/components/link.tsx:38` | — | Yes |
 | listbox | Listbox | missing | No listbox export; session rows are `role="button"` — `web/src/screens/session-list.tsx:242` | P1 | Yes |
 | marker | CompactionRow | page-fitted | Conversation marker — `web/src/screens/messages.tsx:903` | Extract to kit | No |
 | menu | DropdownMenu | covered | `DropdownMenu` — `web/src/ui/kit/components/dropdown-menu.tsx:41`; items/separators only, no submenu | — | No |
 | menubar | Menubar | missing | `TitleBar` only — `web/src/screens/system-bar.tsx:139` | P2 | No |
 | message | TurnRow | page-fitted | `TurnRow` — `web/src/screens/messages.tsx:1202`; `UserInputRow` at `:150` | Extract to kit | Yes |
 | message-scroller | conversation List | page-fitted | `List` with scroll intent/restore — `web/src/screens/conversation.tsx:623`, `:639` | Extract to kit | No |
-| nav-stack | NavStack | missing | None | P0 | No |
+| nav-stack | NavStack | covered | `NavStack` / `NavPage` / `PageHeader` — `web/src/ui/kit/components/nav-stack.tsx:97`, `:164`, `:118` | — | No |
 | number-input | Number Input | missing | None | P1 | Yes |
 | otp-input | OTP Input | missing | None | P2 | Yes |
 | pagination | Pagination | covered | `Pagination` — `web/src/ui/kit/components/pagination.tsx:27` | — | No |
@@ -130,7 +131,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | time-field | Time Field | missing | None | P1 | No |
 | title-bar | TitleBar | page-fitted | `TitleBar` — `web/src/screens/system-bar.tsx:139` | Extract to kit | No |
 | toast | Toast | covered | `Toast` / `ToastViewport` — `web/src/ui/kit/components/toast.tsx:61`, `:147` | — | No |
-| toggle | Toggle | missing | `Button selected` partial — `web/src/ui/kit/components/button.tsx:94`, `:103`; no ToggleGroup | P0 | Yes |
+| toggle | Toggle | covered | `Toggle` / `ToggleGroup` — `web/src/ui/kit/components/toggle.tsx:68`, `:180` | — | Yes |
 | toolbar | Toolbar | missing | Composer action row only — `web/src/screens/composer.tsx:920` | P1 | Yes |
 | tooltip | Tooltip | covered | `Tooltip` — `web/src/ui/kit/components/tooltip.tsx:28` | — | No |
 | trace | ToolRow | page-fitted | Agent step rows — `web/src/screens/messages.tsx:400`; `ReasoningBlock` at `:256` | Extract to kit | No |
