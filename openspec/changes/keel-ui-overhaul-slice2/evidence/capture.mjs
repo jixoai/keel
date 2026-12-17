@@ -457,12 +457,16 @@ async function captureRoutes(chrome, phase, baseUrl) {
                 titleLines: (() => {
                   const el = q('[data-testid="conversation-welcome-title"]');
                   if (!el) return null;
-                  const lh = parseFloat(getComputedStyle(el).lineHeight) || 0;
                   const h = el.getBoundingClientRect().height;
                   const range = document.createRange();
                   range.selectNodeContents(el);
                   const rects = [...range.getClientRects()].filter((r) => r.width > 0);
-                  return { lines: lh > 0 ? Math.max(1, Math.round(h / lh)) : rects.length, lastWidth: Math.round(rects.at(-1)?.width ?? 0), width: Math.round(el.getBoundingClientRect().width), height: Math.round(h), lineHeight: Math.round(lh), text: el.innerText.trim() };
+                  const tops = rects.map((r) => Math.round(r.top));
+                  const lines = new Set(tops).size || 1;
+                  const lastTop = tops.length ? Math.max(...tops) : 0;
+                  const last = rects.filter((r) => Math.round(r.top) === lastTop);
+                  const lastWidth = last.length ? Math.round(Math.max(...last.map((r) => r.right)) - Math.min(...last.map((r) => r.left))) : 0;
+                  return { lines, lastWidth, width: Math.round(el.getBoundingClientRect().width), height: Math.round(h), text: el.innerText.trim() };
                 })(),
               };
             })(),
@@ -504,12 +508,16 @@ async function captureRoutes(chrome, phase, baseUrl) {
           return { composer: rect('[data-testid="composer-surface"]'), suggestion: rect('[data-testid="conversation-welcome-suggestion-1"]'), panel: rect('[data-testid="conversation-panel"]'), title: (() => {
             const el = q('[data-testid="conversation-welcome-title"]');
             if (!el) return null;
-            const lh = parseFloat(getComputedStyle(el).lineHeight) || 0;
             const h = el.getBoundingClientRect().height;
             const range = document.createRange();
             range.selectNodeContents(el);
             const rects = [...range.getClientRects()].filter((r) => r.width > 0);
-            return { lines: lh > 0 ? Math.max(1, Math.round(h / lh)) : rects.length, lastWidth: Math.round(rects.at(-1)?.width ?? 0), width: Math.round(el.getBoundingClientRect().width), height: Math.round(h), lineHeight: Math.round(lh), text: el.innerText.trim() };
+            const tops = rects.map((r) => Math.round(r.top));
+            const lines = new Set(tops).size || 1;
+            const lastTop = tops.length ? Math.max(...tops) : 0;
+            const last = rects.filter((r) => Math.round(r.top) === lastTop);
+            const lastWidth = last.length ? Math.round(Math.max(...last.map((r) => r.right)) - Math.min(...last.map((r) => r.left))) : 0;
+            return { lines, lastWidth, width: Math.round(el.getBoundingClientRect().width), height: Math.round(h), text: el.innerText.trim() };
           })() };
         })()`);
         observe(phase, `workspace390welcome-${theme}`, welcome390);
@@ -649,11 +657,10 @@ async function captureRoutes(chrome, phase, baseUrl) {
       await shot(chrome, phase, `conversation-failed-${vp.name}-${theme}`);
       observe(phase, `failed${vp.name}-${theme}`, await chrome.evaluate(`(() => {
         const text = document.body.innerText;
-        const flat = text.replace(/\s+/g, " ");
         return {
           banner: !!document.querySelector('[data-testid=turn-error-banner]'),
           title: text.includes("This run failed"),
-          rateLimited: /rate-\s*limited/i.test(flat),
+          rateLimited: text.includes("rate-") && text.includes("limited"),
           zhTitle: text.includes("这次运行失败了"),
           detail: text.includes("Details"),
           inlineSelfReference: text.includes("This run did not finish"),

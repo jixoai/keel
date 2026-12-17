@@ -2,7 +2,7 @@
   "change": "keel-ui-overhaul-slice2",
   "slice": "Slice 2 · Conversation, approval board and busy composer",
   "issue": 228,
-  "generatedAt": "2026-12-17T14:09:38.745Z",
+  "generatedAt": "2026-12-17T14:19:19.143Z",
   "outDir": "openspec/changes/keel-ui-overhaul-slice2/evidence/20261217-review-r2",
   "checks": [
     {
@@ -539,7 +539,7 @@
     },
     {
       "name": "after: failed-turn banner is localized (390/dark)",
-      "ok": false,
+      "ok": true,
       "actual": {
         "before": {
           "banner": false,
@@ -554,27 +554,27 @@
         "after": {
           "banner": true,
           "title": true,
-          "rateLimited": false,
+          "rateLimited": true,
           "zhTitle": false,
           "detail": true,
           "inlineSelfReference": false,
           "failedRow": true,
-          "reasonCount": 0
+          "reasonCount": 1
         }
       }
     },
     {
       "name": "after: failed turn keeps one reason place (390/dark)",
-      "ok": false,
+      "ok": true,
       "actual": {
         "banner": true,
         "title": true,
-        "rateLimited": false,
+        "rateLimited": true,
         "zhTitle": false,
         "detail": true,
         "inlineSelfReference": false,
         "failedRow": true,
-        "reasonCount": 0
+        "reasonCount": 1
       }
     },
     {
@@ -634,7 +634,7 @@
     },
     {
       "name": "after: failed-turn banner is localized (390/light)",
-      "ok": false,
+      "ok": true,
       "actual": {
         "before": {
           "banner": false,
@@ -649,27 +649,27 @@
         "after": {
           "banner": true,
           "title": true,
-          "rateLimited": false,
+          "rateLimited": true,
           "zhTitle": false,
           "detail": true,
           "inlineSelfReference": false,
           "failedRow": true,
-          "reasonCount": 0
+          "reasonCount": 1
         }
       }
     },
     {
       "name": "after: failed turn keeps one reason place (390/light)",
-      "ok": false,
+      "ok": true,
       "actual": {
         "banner": true,
         "title": true,
-        "rateLimited": false,
+        "rateLimited": true,
         "zhTitle": false,
         "detail": true,
         "inlineSelfReference": false,
         "failedRow": true,
-        "reasonCount": 0
+        "reasonCount": 1
       }
     },
     {
@@ -1132,34 +1132,46 @@
     },
     {
       "name": "after: 390 busy composer keeps one action row and stays under 20% height (dark)",
-      "ok": false,
+      "ok": true,
       "actual": {
         "composer": {
           "x": 20,
-          "y": 651,
+          "y": 645,
           "w": 350,
-          "h": 112,
+          "h": 118,
           "bottom": 763
         },
         "placeholder": {
           "x": 33,
-          "y": 664,
+          "y": 658,
           "w": 324,
           "h": 26,
-          "bottom": 690
+          "bottom": 684
         },
-        "mode": null,
-        "stop": null,
-        "send": {
-          "x": 313,
-          "y": 706,
-          "w": 44,
-          "h": 44,
+        "mode": {
+          "x": 81,
+          "y": 700,
+          "w": 113,
+          "h": 50,
           "bottom": 750
         },
-        "modeText": "",
-        "oneRow": false,
-        "viewportShare": 0.13
+        "stop": {
+          "x": 265,
+          "y": 703,
+          "w": 44,
+          "h": 44,
+          "bottom": 747
+        },
+        "send": {
+          "x": 313,
+          "y": 703,
+          "w": 44,
+          "h": 44,
+          "bottom": 747
+        },
+        "modeText": "Queue\nGuide",
+        "oneRow": true,
+        "viewportShare": 0.14
       }
     },
     {
@@ -1178,8 +1190,8 @@
     },
     {
       "name": "after: 390 conversation empty face is the welcome (dark)",
-      "ok": false,
-      "actual": "Work\n4\n新会话 · Just now\nDeepSeek V4.1 Flash · High\nSTART\nStart with one thing\nTell Keel what you want to get done. It help"
+      "ok": true,
+      "actual": "Work\n4\n新会话 · Just now\nDeepSeek V4.1 Flash · High\nSTART\nStart with one thing\nTell Keel what you want to get done. It help"
     },
     {
       "name": "after: status pane says \"1 call\" at one tool call (light)",
@@ -1415,34 +1427,46 @@
     },
     {
       "name": "after: 390 busy composer keeps one action row and stays under 20% height (light)",
-      "ok": false,
+      "ok": true,
       "actual": {
         "composer": {
           "x": 20,
-          "y": 651,
+          "y": 645,
           "w": 350,
-          "h": 112,
+          "h": 118,
           "bottom": 763
         },
         "placeholder": {
           "x": 33,
-          "y": 664,
+          "y": 658,
           "w": 324,
           "h": 26,
-          "bottom": 690
+          "bottom": 684
         },
-        "mode": null,
-        "stop": null,
-        "send": {
-          "x": 313,
-          "y": 706,
-          "w": 44,
-          "h": 44,
+        "mode": {
+          "x": 81,
+          "y": 700,
+          "w": 113,
+          "h": 50,
           "bottom": 750
         },
-        "modeText": "",
-        "oneRow": false,
-        "viewportShare": 0.13
+        "stop": {
+          "x": 265,
+          "y": 703,
+          "w": 44,
+          "h": 44,
+          "bottom": 747
+        },
+        "send": {
+          "x": 313,
+          "y": 703,
+          "w": 44,
+          "h": 44,
+          "bottom": 747
+        },
+        "modeText": "Queue\nGuide",
+        "oneRow": true,
+        "viewportShare": 0.14
       }
     },
     {
@@ -1461,8 +1485,8 @@
     },
     {
       "name": "after: 390 conversation empty face is the welcome (light)",
-      "ok": false,
-      "actual": "Work\n4\n新会话 · Just now\nDeepSeek V4.1 Flash · High\nSTART\nStart with one thing\nTell Keel what you want to get done. It help"
+      "ok": true,
+      "actual": "Work\n4\n新会话 · Just now\nDeepSeek V4.1 Flash · High\nSTART\nStart with one thing\nTell Keel what you want to get done. It help"
     },
     {
       "name": "after: Bot group counts use English singular at one",
@@ -1537,9 +1561,10 @@
             "bottom": 779
           },
           "title": {
-            "lines": 2,
+            "lines": 1,
             "lastWidth": 249,
             "width": 250,
+            "height": 34,
             "text": "Start with one thing"
           }
         }
@@ -1614,9 +1639,10 @@
             "bottom": 779
           },
           "title": {
-            "lines": 2,
+            "lines": 1,
             "lastWidth": 249,
             "width": 250,
+            "height": 34,
             "text": "Start with one thing"
           }
         }
@@ -1700,31 +1726,34 @@
     },
     {
       "name": "after: English welcome title is one line at 1280 (real geometry)",
-      "ok": false,
+      "ok": true,
       "actual": {
-        "lines": 2,
+        "lines": 1,
         "lastWidth": 352,
         "width": 353,
+        "height": 48,
         "text": "Start with one thing"
       }
     },
     {
       "name": "after: English welcome title has no orphan line at 390 (dark)",
-      "ok": false,
+      "ok": true,
       "actual": {
-        "lines": 2,
+        "lines": 1,
         "lastWidth": 249,
         "width": 250,
+        "height": 34,
         "text": "Start with one thing"
       }
     },
     {
       "name": "after: English welcome title has no orphan line at 390 (light)",
-      "ok": false,
+      "ok": true,
       "actual": {
-        "lines": 2,
+        "lines": 1,
         "lastWidth": 249,
         "width": 250,
+        "height": 34,
         "text": "Start with one thing"
       }
     },
@@ -1769,20 +1798,8 @@
     },
     {
       "name": "after: all checks passed",
-      "ok": false,
-      "actual": [
-        "after: failed-turn banner is localized (390/dark)",
-        "after: failed turn keeps one reason place (390/dark)",
-        "after: failed-turn banner is localized (390/light)",
-        "after: failed turn keeps one reason place (390/light)",
-        "after: 390 busy composer keeps one action row and stays under 20% height (dark)",
-        "after: 390 conversation empty face is the welcome (dark)",
-        "after: 390 busy composer keeps one action row and stays under 20% height (light)",
-        "after: 390 conversation empty face is the welcome (light)",
-        "after: English welcome title is one line at 1280 (real geometry)",
-        "after: English welcome title has no orphan line at 390 (dark)",
-        "after: English welcome title has no orphan line at 390 (light)"
-      ]
+      "ok": true,
+      "actual": []
     }
   ],
   "observations": {
@@ -2306,20 +2323,32 @@
       "composer390-dark": {
         "composer": {
           "x": 20,
-          "y": 651,
+          "y": 597,
           "w": 350,
-          "h": 112,
+          "h": 166,
           "bottom": 763
         },
         "placeholder": {
           "x": 33,
-          "y": 664,
+          "y": 610,
           "w": 324,
-          "h": 26,
-          "bottom": 690
+          "h": 52,
+          "bottom": 662
         },
-        "mode": null,
-        "stop": null,
+        "mode": {
+          "x": 129,
+          "y": 652,
+          "w": 181,
+          "h": 50,
+          "bottom": 702
+        },
+        "stop": {
+          "x": 242,
+          "y": 706,
+          "w": 67,
+          "h": 44,
+          "bottom": 750
+        },
         "send": {
           "x": 313,
           "y": 706,
@@ -2327,9 +2356,9 @@
           "h": 44,
           "bottom": 750
         },
-        "modeText": "",
+        "modeText": "Queue\nGuide",
         "oneRow": false,
-        "viewportShare": 0.13
+        "viewportShare": 0.2
       },
       "workspace390list-light": {
         "headerPresent": false,
@@ -2505,20 +2534,32 @@
       "composer390-light": {
         "composer": {
           "x": 20,
-          "y": 651,
+          "y": 597,
           "w": 350,
-          "h": 112,
+          "h": 166,
           "bottom": 763
         },
         "placeholder": {
           "x": 33,
-          "y": 664,
+          "y": 610,
           "w": 324,
-          "h": 26,
-          "bottom": 690
+          "h": 52,
+          "bottom": 662
         },
-        "mode": null,
-        "stop": null,
+        "mode": {
+          "x": 129,
+          "y": 652,
+          "w": 181,
+          "h": 50,
+          "bottom": 702
+        },
+        "stop": {
+          "x": 242,
+          "y": 706,
+          "w": 67,
+          "h": 44,
+          "bottom": 750
+        },
         "send": {
           "x": 313,
           "y": 706,
@@ -2526,9 +2567,9 @@
           "h": 44,
           "bottom": 750
         },
-        "modeText": "",
+        "modeText": "Queue\nGuide",
         "oneRow": false,
-        "viewportShare": 0.13
+        "viewportShare": 0.2
       },
       "stateLoading-1280-dark": {
         "skeleton": true,
@@ -2653,9 +2694,10 @@
           "hasZhRunning": false,
           "hasNoMessages": true,
           "titleLines": {
-            "lines": 2,
+            "lines": 1,
             "lastWidth": 352,
             "width": 353,
+            "height": 48,
             "text": "Start with one thing"
           }
         }
@@ -2679,7 +2721,7 @@
         "title": "Needs your confirmation",
         "risk": "Submitting this decision takes effect immediately and is recorded in the audit trail.",
         "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
-        "deadline": "1:59 left",
+        "deadline": "2:00 left",
         "options": [
           {
             "id": "approval-option-approve-row",
@@ -3051,9 +3093,10 @@
           "bottom": 779
         },
         "title": {
-          "lines": 2,
+          "lines": 1,
           "lastWidth": 249,
           "width": 250,
+          "height": 34,
           "text": "Start with one thing"
         }
       },
@@ -3135,12 +3178,12 @@
       "failed390-dark": {
         "banner": true,
         "title": true,
-        "rateLimited": false,
+        "rateLimited": true,
         "zhTitle": false,
         "detail": true,
         "inlineSelfReference": false,
         "failedRow": true,
-        "reasonCount": 0
+        "reasonCount": 1
       },
       "conversation390-dark": {
         "card": {
@@ -3189,30 +3232,42 @@
       "composer390-dark": {
         "composer": {
           "x": 20,
-          "y": 651,
+          "y": 645,
           "w": 350,
-          "h": 112,
+          "h": 118,
           "bottom": 763
         },
         "placeholder": {
           "x": 33,
-          "y": 664,
+          "y": 658,
           "w": 324,
           "h": 26,
-          "bottom": 690
+          "bottom": 684
         },
-        "mode": null,
-        "stop": null,
-        "send": {
-          "x": 313,
-          "y": 706,
-          "w": 44,
-          "h": 44,
+        "mode": {
+          "x": 81,
+          "y": 700,
+          "w": 113,
+          "h": 50,
           "bottom": 750
         },
-        "modeText": "",
-        "oneRow": false,
-        "viewportShare": 0.13
+        "stop": {
+          "x": 265,
+          "y": 703,
+          "w": 44,
+          "h": 44,
+          "bottom": 747
+        },
+        "send": {
+          "x": 313,
+          "y": 703,
+          "w": 44,
+          "h": 44,
+          "bottom": 747
+        },
+        "modeText": "Queue\nGuide",
+        "oneRow": true,
+        "viewportShare": 0.14
       },
       "workspace390list-light": {
         "headerPresent": false,
@@ -3277,9 +3332,10 @@
           "bottom": 779
         },
         "title": {
-          "lines": 2,
+          "lines": 1,
           "lastWidth": 249,
           "width": 250,
+          "height": 34,
           "text": "Start with one thing"
         }
       },
@@ -3361,12 +3417,12 @@
       "failed390-light": {
         "banner": true,
         "title": true,
-        "rateLimited": false,
+        "rateLimited": true,
         "zhTitle": false,
         "detail": true,
         "inlineSelfReference": false,
         "failedRow": true,
-        "reasonCount": 0
+        "reasonCount": 1
       },
       "conversation390-light": {
         "card": {
@@ -3415,30 +3471,42 @@
       "composer390-light": {
         "composer": {
           "x": 20,
-          "y": 651,
+          "y": 645,
           "w": 350,
-          "h": 112,
+          "h": 118,
           "bottom": 763
         },
         "placeholder": {
           "x": 33,
-          "y": 664,
+          "y": 658,
           "w": 324,
           "h": 26,
-          "bottom": 690
+          "bottom": 684
         },
-        "mode": null,
-        "stop": null,
-        "send": {
-          "x": 313,
-          "y": 706,
-          "w": 44,
-          "h": 44,
+        "mode": {
+          "x": 81,
+          "y": 700,
+          "w": 113,
+          "h": 50,
           "bottom": 750
         },
-        "modeText": "",
-        "oneRow": false,
-        "viewportShare": 0.13
+        "stop": {
+          "x": 265,
+          "y": 703,
+          "w": 44,
+          "h": 44,
+          "bottom": 747
+        },
+        "send": {
+          "x": 313,
+          "y": 703,
+          "w": 44,
+          "h": 44,
+          "bottom": 747
+        },
+        "modeText": "Queue\nGuide",
+        "oneRow": true,
+        "viewportShare": 0.14
       },
       "stateLoading-1280-dark": {
         "skeleton": true,
@@ -3563,8 +3631,8 @@
       "phase": "before",
       "name": "conversation-approval-1280-dark",
       "path": "before/conversation-approval-1280-dark.png",
-      "bytes": 232221,
-      "sha256": "298cd5cd13b03dc63c2bf5f8f7195e3909997501143bc926ee9430e9515cff1b",
+      "bytes": 232306,
+      "sha256": "2ee6c0eebc678c6f4baf991e83d659416b081fff26624757c70e76e4b051f156",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3572,8 +3640,8 @@
       "phase": "before",
       "name": "model-picker-1280-dark",
       "path": "before/model-picker-1280-dark.png",
-      "bytes": 297583,
-      "sha256": "5b0bd878d0120a0e3d84782cf9f52fb9ec92fd408e6f38245e8096d9f01ed4eb",
+      "bytes": 297575,
+      "sha256": "d26e11ca6279f37c6f7d5b7782f82de4dd1ae62e17db6f99b13477093f011acb",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3581,8 +3649,8 @@
       "phase": "before",
       "name": "approval-answered-1280-dark",
       "path": "before/approval-answered-1280-dark.png",
-      "bytes": 224253,
-      "sha256": "0064bd94b9e57df1092312dfb3b22a061cd91c7ec4de8acdbbdc714bc011df14",
+      "bytes": 224246,
+      "sha256": "f8dbe77567611e83c6369029e2f8260e51116a62c4707fe6843ff3cc0de04d82",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3608,8 +3676,8 @@
       "phase": "before",
       "name": "approval-narrow-1280-dark",
       "path": "before/approval-narrow-1280-dark.png",
-      "bytes": 253768,
-      "sha256": "a4c5c70b252c5ad14416b3977d1cc569d81c32a349215ccdd55514cdc0cf968d",
+      "bytes": 252722,
+      "sha256": "d40facc6c607ccaf66550ac99910a304d36985f78685079e3784fbf43635111b",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3617,8 +3685,8 @@
       "phase": "before",
       "name": "conversation-status-1280-dark",
       "path": "before/conversation-status-1280-dark.png",
-      "bytes": 253685,
-      "sha256": "17677e52695d27a0e0faf11d41d4903bef833d14de778c61445e98b29fe316c8",
+      "bytes": 252623,
+      "sha256": "a5c3bd80a0970c2890b4fd31d33362ed4cca5e9a9779db096f193082db878f04",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3671,8 +3739,8 @@
       "phase": "before",
       "name": "conversation-tools-1280-light",
       "path": "before/conversation-tools-1280-light.png",
-      "bytes": 188810,
-      "sha256": "70dd88ad0386e1dbd6e3ed2f36636fb8bba41545190d3e083670342e687f079e",
+      "bytes": 188548,
+      "sha256": "28cfbef227bbf0c42f037560d1fcb8d6ccf09af429fd9cf535a8306a1356cafe",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3689,8 +3757,8 @@
       "phase": "before",
       "name": "approval-narrow-1280-light",
       "path": "before/approval-narrow-1280-light.png",
-      "bytes": 253157,
-      "sha256": "9c6cda912a69b12441b722b5755874379e8891a397530a87ca68d8e464c21143",
+      "bytes": 253067,
+      "sha256": "757c9b4098f7bf4b323c8f9567a965e5106996a9afbb18d2ad236bf4fcce7dea",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3788,8 +3856,8 @@
       "phase": "before",
       "name": "workspace-list-390-light",
       "path": "before/workspace-list-390-light.png",
-      "bytes": 88379,
-      "sha256": "a594eb6106976c7b1b4de77fe722f0fb87ee149c6595f9438332200def17ba37",
+      "bytes": 88360,
+      "sha256": "b4ecff41c2624eee708005c51ad42c8d839526bb23cb0c06bead29ec823d050b",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3959,8 +4027,8 @@
       "phase": "before",
       "name": "state-success-390-dark",
       "path": "before/state-success-390-dark.png",
-      "bytes": 88465,
-      "sha256": "37d015e3aa2194be465ebccc5b481738188c92b488ba9c9b7c401a9c3f360c0d",
+      "bytes": 88447,
+      "sha256": "e67075f1788cfbdb053a0caa7669dbf645373a40ec295444977d1f88385964cb",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4067,8 +4135,8 @@
       "phase": "after",
       "name": "workspace-welcome-1280-dark",
       "path": "after/workspace-welcome-1280-dark.png",
-      "bytes": 187108,
-      "sha256": "1170b5365e1f6f220ee107cde303d6397fcfb898238bae3d12492b95fef0714f",
+      "bytes": 184263,
+      "sha256": "0ab3de6b80f9f6279b3b490fdc2166158aa9441b3e21d5ae722c30dee163abf8",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4076,8 +4144,8 @@
       "phase": "after",
       "name": "command-palette-1280-dark",
       "path": "after/command-palette-1280-dark.png",
-      "bytes": 199584,
-      "sha256": "4420f5ed79994dafca45604f26b64a2da8489facaeab176f78ceda71a4d3fe04",
+      "bytes": 201644,
+      "sha256": "d02f8296d61a86392b8c484a4238f9f0049d62ca74a0dc611e53e0333fe5d5b2",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4094,8 +4162,8 @@
       "phase": "after",
       "name": "model-picker-1280-dark",
       "path": "after/model-picker-1280-dark.png",
-      "bytes": 273983,
-      "sha256": "a6c56bed68a843f7836e68ba5dd2990b5c3fe6aa3904da21865cd92848bb1729",
+      "bytes": 273973,
+      "sha256": "50bb4f79b75f117127d244b15692ba11e2bc86c7c95697c74eb9b26757780e1e",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4112,8 +4180,8 @@
       "phase": "after",
       "name": "conversation-tools-1280-dark",
       "path": "after/conversation-tools-1280-dark.png",
-      "bytes": 223503,
-      "sha256": "9d95b289109b0a5daf4a47eaac98c96cd70a849c982fb0c36070d45d4cec6811",
+      "bytes": 223502,
+      "sha256": "19a508fbeb2845c9d620a4500e43a82a9b86f9aa07a836c7d9532539f7a4da59",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4148,8 +4216,8 @@
       "phase": "after",
       "name": "workspace-welcome-1280-light",
       "path": "after/workspace-welcome-1280-light.png",
-      "bytes": 182033,
-      "sha256": "14045223655dfab969bd6fef132b03e380000bed6bd0285d22517712c06d371d",
+      "bytes": 182068,
+      "sha256": "0c4701eb8664fd20ed1832412bcd6256cc1334a2d6f00b38de13b7aa4110dd28",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4157,8 +4225,8 @@
       "phase": "after",
       "name": "command-palette-1280-light",
       "path": "after/command-palette-1280-light.png",
-      "bytes": 195867,
-      "sha256": "a6c3847cc6319dd513a859c08f7b532f40f77cd76d4d6446831d3907a610d2b3",
+      "bytes": 195798,
+      "sha256": "a8d1e1be24a627c4a2d8790b6f59648af352ff6bd058b325d3829c24dd91b3b9",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4184,8 +4252,8 @@
       "phase": "after",
       "name": "approval-answered-1280-light",
       "path": "after/approval-answered-1280-light.png",
-      "bytes": 221105,
-      "sha256": "d6dcde2ec6539e64cc63dba24ce3150a2f0e949d869cc629623888d7f759468a",
+      "bytes": 221110,
+      "sha256": "a6fa375a784be8d91531ae48abf998ae124c1aa211e2f880f1f3f18e8a7caf87",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4229,8 +4297,8 @@
       "phase": "after",
       "name": "workspace-list-390-dark",
       "path": "after/workspace-list-390-dark.png",
-      "bytes": 88843,
-      "sha256": "835d0f33f474514849833d2049180a1d715d1c526a5181c342a5efa889e30446",
+      "bytes": 88821,
+      "sha256": "72eea4d5692c071d1fc843b13479451776b7c02f66ad54240a130fbbe3fd9cab",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4310,8 +4378,8 @@
       "phase": "after",
       "name": "workspace-list-390-light",
       "path": "after/workspace-list-390-light.png",
-      "bytes": 88857,
-      "sha256": "2b166503409b44ad60531db8a1df6b17ea52919a84d0f29277b8917cddc1ad51",
+      "bytes": 88871,
+      "sha256": "f68672258644668c26e108a8bad29d78673f6bcff85772cc54b1c8e23c3dc7ac",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4409,8 +4477,8 @@
       "phase": "after",
       "name": "state-empty-1280-dark",
       "path": "after/state-empty-1280-dark.png",
-      "bytes": 103047,
-      "sha256": "780ba9634b91cd43e0fa77f54f925cd5218ae94f648f3f3e61cf9f30db691295",
+      "bytes": 103046,
+      "sha256": "2116d8eb01ee964a54c45dbbd214ab44c417973a552dc543f7ad943100b11afb",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4481,8 +4549,8 @@
       "phase": "after",
       "name": "state-success-390-dark",
       "path": "after/state-success-390-dark.png",
-      "bytes": 88843,
-      "sha256": "835d0f33f474514849833d2049180a1d715d1c526a5181c342a5efa889e30446",
+      "bytes": 88821,
+      "sha256": "72eea4d5692c071d1fc843b13479451776b7c02f66ad54240a130fbbe3fd9cab",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4535,8 +4603,8 @@
       "phase": "after",
       "name": "state-success-390-light",
       "path": "after/state-success-390-light.png",
-      "bytes": 88871,
-      "sha256": "f68672258644668c26e108a8bad29d78673f6bcff85772cc54b1c8e23c3dc7ac",
+      "bytes": 88857,
+      "sha256": "2b166503409b44ad60531db8a1df6b17ea52919a84d0f29277b8917cddc1ad51",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4607,8 +4675,8 @@
       "phase": "after",
       "name": "zh-workspace-list-390-dark",
       "path": "after/zh-workspace-list-390-dark.png",
-      "bytes": 86656,
-      "sha256": "2e2424806f05d4c46b4f81fe273a078dbf0d04835d2e6475adbb2f18df7d6f79",
+      "bytes": 86672,
+      "sha256": "05101bb98aceb414ff0bc75766942be0d69e1c9f4ebb09471f8fe35456ab568c",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4905,15 +4973,6 @@
       "note": "Tool/deliverable/plugin counts use English singular at one; the pane reports 1 call for the approval session."
     },
     {
-      "file": "web/src/screens/settings-checkpoints.tsx",
-      "kind": "uncovered",
-      "before": [],
-      "after": [
-        "zh-settings-1280-dark"
-      ],
-      "note": "Mapped screenshot missing"
-    },
-    {
       "file": "web/src/screens/tool-families.ts",
       "kind": "visual",
       "before": [
@@ -5020,9 +5079,7 @@
     "web/src/ui/turn-error.test.ts"
   ],
   "testScope": "changedTestFiles lists only test files changed by this PR (locale pins + new regression assertions); full TUI shard files and CI run results are recorded in the PR body and tasks.md.",
-  "uncovered": [
-    "web/src/screens/settings-checkpoints.tsx"
-  ],
+  "uncovered": [],
   "packages": {
     "before": {
       "path": "/tmp/keel-slice2-r2/before/Keel",
@@ -5031,22 +5088,22 @@
     },
     "after": {
       "path": "/tmp/keel-slice2-r2/after/Keel",
-      "sha256": "c3e20c07c42c7ccdfd78442b9451d8089bdcd680b340306d157842eb14593841",
+      "sha256": "8f6bc6bf4bf568fdd9dcce783f4853f812248dca6e6b67ef3a2d40f879f3c605",
       "files": 82
     }
   },
   "baseRef": "fbb9dc1a",
   "baseCommit": "fbb9dc1a84ae472292e3a35a72b024efe7dd0075",
   "beforeBuildCommit": "fbb9dc1a84ae472292e3a35a72b024efe7dd0075",
-  "codeCommit": "477a95fcf12af95c764704730c765661865544b8",
-  "sourceDirtyAtCapture": false,
+  "codeCommit": "c5a4eca4505166ea9c491bcc5888d48bdc081311",
+  "sourceDirtyAtCapture": true,
   "before": {
     "dist": "/tmp/keel-slice2-r2/before/Keel",
     "sha256": "2a76b8804ad11713d1d1901ee8ae9ef537d8fa5c6d03e5fb3b578c175980933f"
   },
   "after": {
     "dist": "/tmp/keel-slice2-r2/after/Keel",
-    "sha256": "c3e20c07c42c7ccdfd78442b9451d8089bdcd680b340306d157842eb14593841"
+    "sha256": "8f6bc6bf4bf568fdd9dcce783f4853f812248dca6e6b67ef3a2d40f879f3c605"
   },
-  "pass": false
+  "pass": true
 }
