@@ -327,6 +327,8 @@ for (const width of [1024, 1280, 1440]) {
 test("WEB: 390 权限面——点名 model.read 与租户管理员，不渲染模型卡", async () => {
   const view = await open("./settings-models.harness.tsx", {
     width: 390,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, denyModelRead: true } },
   });
   if (!(await browserTarget(view))) return;
