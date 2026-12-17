@@ -92,9 +92,12 @@ red-path evidence live in
   `builds` and 800K `nshms`); the first real upload is the first main run after
   merge, and its compressed size/quota effect is not claimed here.
 - `citations` and `image` were folded into `gates` (the §3.4 low-risk offset):
-  the PR graph is now 9 jobs (`gates`, `race (a/b/c)`, `web-tests (a/b/c)`,
-  `web-extras`, `test-windows`), so two overlapping runs fit the 20-job hosted
-  cap. The gates job grows by ~1.5–2m, still far below the web lane. The
+  after #434 the PR graph was 9 jobs (`gates`, `race (a/b/c)`, `web-tests
+  (a/b/c)`, `web-extras`, `test-windows`); #445 adds the parallel `kit` job
+  (web/kit check + suite, Apple check, preview-boundary package), so the
+  current graph is 10 jobs and two overlapping runs exactly fill the 20-job
+  hosted cap with no headroom. The gates job grows by ~1.5–2m, still far below
+  the web lane. The
   `citations`/`image` check names are gone; no branch protection currently
   requires them. The docs-only `ci-ok` filter remains in the backlog (§6,
   `keel-ci-speed` task 3.7) because it needs a required-check design that
@@ -145,11 +148,13 @@ owns the schedule and cannot run or displace the CI gates.
 | `citations` | `ubuntu-latest` | 0.2–0.4m historically | folded into `gates` by #434; site path:line lock, EN purity, gate tests |
 | `chaos-nightly` | `ubuntu-latest` | 10m work (schedule/dispatch only) | skipped on PR/push; since #434 it runs from `chaos.yml`, not this workflow |
 
-Nine jobs run per PR/main revision (chaos is in `chaos.yml`; before #434 the
-count was ten, and the first #434 draft had eleven before the citations/image
-fold). The org is on the **Free** plan: GitHub's published concurrency table is
-20 concurrent GitHub-hosted jobs (per plan) and 5 macOS; two overlapping 9-job
-CI runs fit, while two 11-job runs saturated the pool (observed on 2026-12-16:
+Ten jobs run per PR/main revision (chaos is in `chaos.yml`): #445 adds the
+parallel `kit` job to #434's nine-job graph (before #434 the count was also
+ten, and the first #434 draft had eleven before the citations/image fold). The
+org is on the **Free** plan: GitHub's published concurrency table is
+20 concurrent GitHub-hosted jobs (per plan) and 5 macOS; two overlapping 10-job
+CI runs exactly fill the 20-job cap with no headroom, while two 11-job runs
+saturated the pool (observed on 2026-12-16:
 the #434 after run queued 2–10.7m behind two other 11-job PR runs). The table is
 for GitHub-hosted runners; self-hosted jobs are bounded by the runners you
 register.
@@ -559,8 +564,8 @@ must never process untrusted fork input.
    - require a pull request before merging;
    - require at least one approval and Code Owner review for
      `.github/workflows/**` and `scripts/**`;
-   - require the CI status checks: all 9 job contexts (`gates`, `race (a/b/c)`,
-     `web-tests (a/b/c)`, `web-extras`, `test-windows`), or replace the list
+   - require the CI status checks: all 10 job contexts (`gates`, `race (a/b/c)`,
+     `web-tests (a/b/c)`, `web-extras`, `kit`, `test-windows`), or replace the list
      with an aggregate `ci-ok` job after adding it; requiring only `gates`
      would miss the web/race/windows lanes. `citations` and `image` are steps
      inside `gates` since #434, not separate contexts;

@@ -249,7 +249,8 @@ jobs:
       # Issue #434: the site citation gates and the `keel:ci` image build used to
       # be two separate jobs. Both are small (0.2–0.4m and 1.0–1.7m), and two
       # overlapping 11-job runs already saturate the 20-job hosted cap; folding
-      # them here keeps the PR graph at 9 jobs after adding `web-extras`. They
+      # them here kept the PR graph at 9 jobs after #434 added `web-extras`.
+      # With #445's `kit` job the current graph is 10 jobs. They
       # stay fail-closed: a stale path:line citation, an EN purity leak (a CJK
       # character in an English page), a broken site-gate unit test or a Docker
       # build failure fails this job. There is no `continue-on-error` and no
@@ -635,6 +636,152 @@ jobs:
         # one file headless once: the count gate is CI-enforced rather than
         # developer-only, and it is not repeated per shard.
         run: cd web && nsh test src/screens/conversation.mounts.test.tsx
+
+  kit:
+    # Issue #445: `web/tsconfig.json` excludes `kit/**` (it must never pull the
+    # kit-only dependencies into the product type check), so after #436 `gates`
+    # no longer type-checks the kit and the `web-tests` shards only run
+    # `kit/KitGallery.test.tsx` — not the kit's own `nsh check`, its suite, or
+    # the Apple player check. PR #438 shipped that coverage only through the
+    # local `scripts/kit-gate.sh`, whose full run also pays the 1500s `tui-web`
+    # suite and a browser phase — neither belongs in CI. This job carries the
+    # CI-stable half of that gate, independently and fail-closed:
+    #
+    #   · `web/kit` type check and the kit test suite (gallery, preview
+    #     manifest contract, canvas, InputGroup, shell layers);
+    #   · the standalone Apple preview player's own `nsh check` (its
+    #     shadcn-nsh dependency is pinned by apple/nsh.lock);
+    #   · a real `nsh package --target web` product package, then
+    #     `scripts/preview-boundary.mjs --package` over the built bundle, so
+    #     "no preview renderer in the product artifact" is proven against the
+    #     artifact, not just the source graph.
+    #
+    # It is a separate job rather than a `web-extras` step: web-extras already
+    # owns the board browser and headless mount gates, and appending a product
+    # package build would lengthen its critical path. This job starts in the
+    # first wave, in parallel with the shards. No `continue-on-error`, no
+    # filtering and no job-level `if:`; a kit, Apple or package failure is a
+    # red PR.
+    #
+    # `tui-web` is deliberately absent: its 1500s bound is the local gate's
+    # environment limit, not a CI gate. The TUI suite is already sharded in
+    # `web-tests`, and `board.web.test.tsx` + the headless mount case run in
+    # `web-extras`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # Same pin as every other NSH install site (issue #181/#183).
+      - uses: native-shell/setup-nsh@v1
+        id: nsh
+        with:
+          version: v0.10.0
+      - name: verify the NSH pin
+        run: |
+          set -euo pipefail
+          echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
+      # Read-only restore of the same identity the shards and web-extras use.
+      # The product package's web runtime artifacts live in `~/.nsh/target`
+      # (nsh forces its own cargo target dir), so a warm entry skips most of
+      # the Rust build. This job never saves: `web-tests` shard a is the single
+      # writer of this key (see the cache comment there).
+      - uses: actions/cache/restore@v4
+        id: nsh-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.nsh/target
+            ~/.nsh/nshms
+            ~/.nsh/builds
+          key: nsh-web-tests-${{ runner.os }}-0.10.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          restore-keys: |
+            nsh-web-tests-${{ runner.os }}-0.10.0-ps2-
+      # Issue #445: the product package needs the same wasm toolchain `web-extras`
+      # installs (nsh 0.10 builds nsh-extra's web runtime from Rust/wasm), but
+      # paying a `cargo install wasm-bindgen-cli` in a fourth job is waste.
+      # release.yml already proved this exact cache identity: the CLI is a
+      # 0.2.129-pinned binary under ~/.cargo/bin, restored from main. PRs
+      # restore and never save (the repository's cache rule); the save step
+      # below is main + miss only. The version assertion still fails closed on
+      # a stale binary.
+      - uses: actions/cache/restore@v4
+        id: wasm-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.129-v1
+      - name: wasm toolchain (nsh-extra web runtime)
+        # Mirrors web-extras' install (rustup fallback, wasm32 target,
+        # llvm-tools for the Rust crate's archiver) and release.yml's
+        # wasm-bindgen pin. The final `test` is the fail-closed version check:
+        # a restored or freshly installed CLI of another version fails here.
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! rustup target list --installed 2>/dev/null | grep -qx 'wasm32-unknown-unknown'; then
+            rustup target add wasm32-unknown-unknown
+          fi
+          if ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
+            rustup component add llvm-tools
+          fi
+          wasm_bindgen_version="0.2.129"
+          if ! command -v wasm-bindgen >/dev/null 2>&1 || [ "$(wasm-bindgen --version 2>/dev/null | awk '{print $2}')" != "$wasm_bindgen_version" ]; then
+            cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          fi
+          test "$(wasm-bindgen --version | awk '{print $2}')" = "$wasm_bindgen_version"
+          # The Rust toolchain's llvm-ar and cargo stay on PATH for `nsh
+          # package` (package-web.sh makes the same PATH adjustment).
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustbin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+          if [ -d "$rustbin" ]; then echo "$rustbin" >> "$GITHUB_PATH"; fi
+      # Main repopulates the shared identity only after a miss and a successful
+      # install; a PR run never uploads a cache scoped to its ephemeral ref.
+      - name: save the wasm-bindgen cache (main, miss, after the install)
+        if: github.ref == 'refs/heads/main' && steps.wasm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.129-v1
+      - name: kit type check
+        # `nsh check` generates the kit's typings and type-checks the app; it is
+        # the same invocation kit-gate.sh runs for the kit.
+        run: cd web/kit && nsh check
+      - name: kit test suite
+        # The kit's own suite: gallery grid, preview manifest contract, canvas,
+        # InputGroup, shell layers. No path, no --filter, no retry.
+        run: cd web/kit && nsh test
+      - name: Apple preview type check (check-apple)
+        # The standalone Apple player is excluded from the kit's tsconfig and
+        # checked with its own nsh.json + nsh.lock (shadcn-nsh v0.20.0 pinned in
+        # apple/nsh.lock). `nsh check` resolves the pinned dependency and fails
+        # closed on a type error.
+        run: cd web/kit/preview/canvas/apple && nsh check
+      - name: preview-boundary controls (self-test)
+        # The negative controls: the dirty graph/manifest/package fixtures must
+        # be rejected and their clean twins accepted. Without this, a gate that
+        # stopped rejecting would look green in the package step below.
+        run: node scripts/preview-boundary.mjs --self-test
+      - name: build the product web package (preview-boundary subject)
+        # The subject is the real product artifact: the same build the local
+        # kit-gate points the boundary at. Building into the gate's documented
+        # path keeps this job identical to the local invocation.
+        run: cd web && nsh package --target web -o dist-preview-regression
+      - name: preview-boundary package gate
+        # graph + manifest + package in one verdict. Exit 3 (UNCOVERED) is a
+        # non-zero failure: a package that was not read is never a pass. The
+        # package root `Keel/` must carry its `app.<hash>.js` or the script
+        # reports UNCOVERED and this step fails.
+        run: node scripts/preview-boundary.mjs --web web --kit web/kit --package web/dist-preview-regression/Keel
 
   test-windows:
     # Compile/unit gate on a native Windows runner. GitHub's Windows runners do
