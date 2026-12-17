@@ -9,7 +9,7 @@ only exists while the overlay is open. The generic page screenshots in #438
 never opened a Dialog, Popover, ContextMenu, DropdownMenu, or Tooltip, so the
 review could not distinguish the old values from the new ones. The split branch
 `task/kit-overlay-spacing-followup` already carries the five-file patch
-(re-spaced at `60222a0c` on top of `f72f4caa`), but it has no OpenSpec change
+(overlay patch at `6574bf56`, code head `55dd2fae`, on top of `def5b287`), but it has no OpenSpec change
 and no open-state evidence.
 
 ## What changes
@@ -34,7 +34,7 @@ their real open state:
 
 The matching evidence package opens each real overlay in the packaged
 ComponentsPreview canvas (`?mode=canvas&overlay=<Name>:open` or a real
-trigger), captures before (`f72f4caa`) and after (final head) at 1280×800 and
+trigger), captures before (`def5b287`) and after (code head `55dd2fae`) at 1280×800 and
 390×844 in dark/light, asserts the measured geometry per file, and records a
 production regression over `/kit?fixture=1` and `/kit` for storage keys,
 console/page/HTTP errors, and horizontal overflow.

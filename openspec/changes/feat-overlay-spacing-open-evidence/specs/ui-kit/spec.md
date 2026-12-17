@@ -40,7 +40,7 @@ trigger is drawn. A generic screenshot MUST NOT be shared across files.
 - **THEN** Dialog, Popover, ContextMenu, DropdownMenu, and Tooltip each show
   their own real open-state before/after screenshots and geometry assertions
   for the values changed in that file
-- **AND** the report binds the baseline commit (`f72f4caa`), the code-head
+- **AND** the report binds the baseline commit (`def5b287`), the code-head
   commit, the source/package hashes, and the capture-script hash, with
   UNCOVERED=0 or an explicit per-item explanation
 - **AND** the docs-only evidence commit is recorded as a child of the code head,
@@ -52,3 +52,6 @@ trigger is drawn. A generic screenshot MUST NOT be shared across files.
 - **THEN** `/kit?fixture=1` and `/kit` at 1280×800 and 390×844 in dark/light
   keep the same storage keys, report zero console/page/HTTP errors, and show
   no horizontal overflow on the after package
+- **AND** `/kit` without fixture is a fallback/login-gate check only and MUST
+  NOT be claimed as verification of the kit surface; the kit surface is
+  verified by `/kit?fixture=1`

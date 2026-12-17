@@ -14,7 +14,7 @@ web/src/ui/kit/components/tooltip.tsx
 openspec/changes/feat-overlay-spacing-open-evidence/**
 ```
 
-The branch is rebased onto `origin/main` (`f72f4caa`) before evidence capture.
+The branch is rebased onto `origin/main` (`def5b287`) before evidence capture.
 The baseline for every before/after pair is that main commit; the after side is
 the evidence-bound head commit of this branch.
 
@@ -47,8 +47,8 @@ absolutely and does not project `gap` into computed CSS.
 ## Evidence architecture
 
 `evidence/capture.mjs` (new file inside this change, script-generated output,
-never hand-written) does three passes per phase (baseline `f72f4caa` and the
-final head):
+never hand-written) does three passes per phase (baseline `def5b287` and the
+code head `55dd2fae`):
 
 1. **Preview open-state pass.** Serves the packaged canonical canvas bundle
    built by `scripts/preview-canvas-build.mjs` on an ephemeral loopback port.
@@ -81,7 +81,7 @@ final head):
 ## Verification
 
 - Package the canonical canvas and both production apps from clean worktrees
-  (baseline `f72f4caa`, after = final branch head); package hashes recorded.
+  (baseline `def5b287`, after = code head `55dd2fae`); package hashes recorded.
 - Run the evidence script from the change directory; it starts ephemeral
   loopback servers and closes them before exit.
 - Gates: `cd web && nsh check`, `cd web/kit && nsh check && nsh test`,

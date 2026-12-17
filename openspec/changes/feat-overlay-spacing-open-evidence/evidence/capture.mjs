@@ -4,7 +4,7 @@
 // The five overlay components change spacing that only exists while open. This
 // script captures the real open state from freshly packaged artifacts:
 //
-//   baseline: f72f4caa (origin/main at handoff)
+//   baseline: ff101014 (origin/main at rebase)
 //   after:    the branch head of task/kit-overlay-spacing-followup
 //
 // Inputs (build them first):
@@ -78,6 +78,21 @@ const { chromium } = loadPlaywright();
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const NSH_BIN = process.env.NSH_BIN || "nsh";
 
+// nsh Storage namespaces app keys. Seeding only `keel:appearance` leaves the
+// real preference untouched, so both the plain and namespace keys are written.
+const APPEARANCE_STORAGE_KEYS = ["keel:appearance", "nsh:com.fde2e.keel:keel:appearance"];
+const seedAppearance = ({ value, keys }) => {
+  try {
+    for (const key of keys) localStorage.setItem(key, value);
+  } catch { /* storage unavailable */ }
+};
+const serverCloseResults = [];
+let serverCount = 0;
+let brightnessPage = null;
+const THEME_LIGHT_MIN_BRIGHTNESS = 200;
+const THEME_DARK_MAX_BRIGHTNESS = 140;
+const THEME_MIN_DELTA = 80;
+
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const shaFile = (file) => sha256(fs.readFileSync(file));
 const dirHash = (dir) => {
@@ -106,9 +121,15 @@ const report = {
   generatedAt: new Date().toISOString(),
   issue: "jixoai/keel#446 (split from #438; Refs #446, Refs #433)",
   baselineCommit: git(BEFORE_SRC, ["rev-parse", "HEAD"]),
-  evidenceHeadCommit: git(AFTER_SRC, ["rev-parse", "HEAD"]),
-  evidenceHeadDirty: git(AFTER_SRC, ["status", "--porcelain", "--untracked-files=no"]).length > 0,
-  note: "The report is generated from the code head before the evidence commit; the evidence commit is its branch child and changes no production code.",
+  // Bind the last code commit, not the branch tip: docs/evidence commits are
+  // necessarily children and would make the report self-referential.
+  evidenceHeadCommit: git(AFTER_SRC, ["log", "-1", "--format=%H", "--", "web/src", "web/kit", "web/theme.json", "web/nsh.json"]),
+  // Code cleanliness only: the evidence/docs tree is necessarily modified while
+  // the report is being regenerated, so it is recorded separately and does not
+  // count as a dirty source tree.
+  evidenceHeadDirty: git(AFTER_SRC, ["status", "--porcelain", "--untracked-files=no", "--", "web/src", "web/kit", "web/theme.json", "web/nsh.json", "scripts"]).length > 0,
+  changeTreeDirty: git(AFTER_SRC, ["status", "--porcelain", "--untracked-files=no", "--", "openspec/changes/feat-overlay-spacing-open-evidence"]).length > 0,
+  note: "The report binds the last code commit (web/src, web/kit, theme); the docs-only evidence commits are its branch children and change no production code.",
   portals: {
     beforeSrc: BEFORE_SRC,
     afterSrc: AFTER_SRC,
@@ -137,8 +158,11 @@ const report = {
   residuals: [
     "ContextMenu open state is captured from the packaged production workspace (/?fixture=1, real secondary click on a session row) because the standalone preview's ContextMenu trigger is not drawn when a non-null menu is mounted; this is a real open state with real menu rows.",
     "The Popover inner content gap is measured in a generated two-child web harness (the canonical preview Popover scenario has one child); the harness uses the real packaged kit Popover and is removed after capture.",
+    "`/kit` without fixture is a production fallback/auth-gate check only (the packaged app resolves away from KitGallery and shows the login gate); it does not verify the kit surface. The kit surface is covered by `/kit?fixture=1`.",
+    "ContextMenu and production captures seed both `keel:appearance` and the nsh-namespaced `nsh:com.fde2e.keel:keel:appearance`; the storage-key set is compared before/after and every dark/light pair is brightness-asserted.",
     "The click-to-open performance path (feedback latency) is out of scope; this change only verifies spacing geometry.",
   ],
+  productionNote: "`/kit?fixture=1` verifies the KitGallery surface; `/kit` without fixture is only a fallback/login-gate check and is not claimed as kit-surface verification.",
 };
 for (const file of report.files) {
   for (const [label, src] of [["before", BEFORE_SRC], ["after", AFTER_SRC]]) {
@@ -164,6 +188,7 @@ const MIME = {
   ".bin": "application/octet-stream",
 };
 async function serve(root, fallbackHtml = false) {
+  serverCount += 1;
   const server = createServer((req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, "http://local").pathname);
@@ -180,7 +205,52 @@ async function serve(root, fallbackHtml = false) {
     }
   });
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-  return { base: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((resolve) => server.close(resolve)) };
+  return {
+    base: `http://127.0.0.1:${server.address().port}/`,
+    close: async () => {
+      try {
+        await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+        serverCloseResults.push({ ok: true });
+        return true;
+      } catch (error) {
+        serverCloseResults.push({ ok: false, error: error instanceof Error ? error.message : String(error) });
+        return false;
+      }
+    },
+  };
+}
+
+/** Average sRGB luminance (0-255) of a PNG screenshot, decoded by the browser. */
+async function imageBrightness(browser, buffer) {
+  if (!brightnessPage) {
+    brightnessPage = await browser.newPage();
+    await brightnessPage.goto("about:blank");
+  }
+  const dataUrl = `data:image/png;base64,${buffer.toString("base64")}`;
+  return brightnessPage.evaluate(async (url) => {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    let count = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      sum += 0.2126 * data[index] + 0.7152 * data[index + 1] + 0.0722 * data[index + 2];
+      count += 1;
+    }
+    return count ? sum / count : 0;
+  }, dataUrl);
+}
+
+async function recordShot(browser, file, buffer, record) {
+  const brightness = await imageBrightness(browser, buffer);
+  const shot = { ...record, file, sha256: sha256(buffer), brightness: Number(brightness.toFixed(2)) };
+  return shot;
 }
 
 const harnessSource = `// Evidence-only harness (generated at capture time, removed afterwards):
@@ -408,8 +478,8 @@ async function capturePreviewPhase(browser, phase, distDir) {
             await openPreviewOverlay(page, served.base, name, theme);
             const measured = await measureWithRetry(page, name, measureComponent);
             const rel = `${phase}/${name}-${viewport.name}-${theme}.png`;
-            await page.screenshot({ path: path.join(SHOTS, rel) });
-            phaseReport.screenshots.push({ file: `screenshots/${rel}`, phase, component: name, viewport: viewport.name, theme, source: "components-preview-canvas" });
+            const shotBuffer = await page.screenshot({ path: path.join(SHOTS, rel) });
+            phaseReport.screenshots.push(await recordShot(browser, `screenshots/${rel}`, shotBuffer, { phase, component: name, viewport: viewport.name, theme, source: "components-preview-canvas" }));
 
             let margin = null;
             if ((name === "Popover" || name === "DropdownMenu") && viewport.name === "390") {
@@ -423,8 +493,8 @@ async function capturePreviewPhase(browser, phase, distDir) {
                 await page.waitForTimeout(250);
               }
               const marginRel = `${phase}/${name}-margin-390-${theme}.png`;
-              await page.screenshot({ path: path.join(SHOTS, marginRel) });
-              phaseReport.screenshots.push({ file: `screenshots/${marginRel}`, phase, component: name, viewport: "390", theme, source: "components-preview-canvas-right-placement", supplemental: true });
+              const marginBuffer = await page.screenshot({ path: path.join(SHOTS, marginRel) });
+              phaseReport.screenshots.push(await recordShot(browser, `screenshots/${marginRel}`, marginBuffer, { phase, component: name, viewport: "390", theme, source: "components-preview-canvas-right-placement", supplemental: true }));
             }
             phaseReport.flows[key][name] = { errors: [...errors], ...measured, ...(margin ? { margin } : {}) };
             check(`${phase} ${key} ${name}: open-state flow has 0 console/page/HTTP errors`, errors.length === 0, JSON.stringify(errors));
@@ -453,7 +523,7 @@ async function captureContextMenuPhase(browser, phase, prodDir) {
       for (const theme of report.themes) {
         const key = `${viewport.name}-${theme}`;
         const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: 1, colorScheme: theme });
-        await context.addInitScript((value) => { try { localStorage.setItem("keel:appearance", value); } catch { /* storage unavailable */ } }, theme);
+        await context.addInitScript(seedAppearance, { value: theme, keys: APPEARANCE_STORAGE_KEYS });
         const page = await context.newPage();
         const errors = [];
         page.on("console", (message) => { if (message.type() === "error") errors.push(`console: ${message.text()}`); });
@@ -470,7 +540,8 @@ async function captureContextMenuPhase(browser, phase, prodDir) {
           const pointer = { x: Math.round(box.x + box.width - 20), y: Math.round(box.y + box.height / 2) };
           await page.mouse.click(pointer.x, pointer.y, { button: "right" });
           await page.waitForSelector('[role="menu"]', { state: "visible", timeout: 8000 });
-          await page.waitForFunction(() => (document.querySelector('[role="menu"]')?.textContent ?? "").includes("导出会话"), null, { timeout: 8000 });
+          // Locale-agnostic: the workspace menu may be English or Chinese.
+          await page.waitForFunction(() => [...document.querySelectorAll('[role="menu"]')].some((menu) => menu.getBoundingClientRect().width > 0 && menu.querySelectorAll('[role="menuitem"]').length >= 2), null, { timeout: 8000 });
           await page.waitForTimeout(700);
           const measured = await page.evaluate((pointerValue) => {
             const menu = [...document.querySelectorAll('[role="menu"]')].find((el) => el.getBoundingClientRect().width > 0) ?? null;
@@ -480,7 +551,8 @@ async function captureContextMenuPhase(browser, phase, prodDir) {
               menu: m,
               pointer: pointerValue,
               window: { width: innerWidth, height: innerHeight },
-              text: (menu?.textContent ?? "").slice(0, 120),
+              items: menu ? menu.querySelectorAll('[role="menuitem"]').length : 0,
+              text: (menu?.textContent ?? "").slice(0, 160),
               derived: {
                 offsetY: m ? +(m.y - pointerValue.y).toFixed(2) : null,
                 marginRight: m ? +(innerWidth - m.right).toFixed(2) : null,
@@ -489,11 +561,11 @@ async function captureContextMenuPhase(browser, phase, prodDir) {
             };
           }, pointer);
           const rel = `${phase}/ContextMenu-${viewport.name}-${theme}.png`;
-          await page.screenshot({ path: path.join(SHOTS, rel) });
-          phaseReport.screenshots.push({ file: `screenshots/${rel}`, phase, component: "ContextMenu", viewport: viewport.name, theme, source: "production-workspace-contextmenu" });
+          const shotBuffer = await page.screenshot({ path: path.join(SHOTS, rel) });
+          phaseReport.screenshots.push(await recordShot(browser, `screenshots/${rel}`, shotBuffer, { phase, component: "ContextMenu", viewport: viewport.name, theme, source: "production-workspace-contextmenu" }));
           phaseReport.flows[key] = { errors: [...errors], ...measured };
           check(`${phase} ${key} ContextMenu: open-state flow has 0 console/page/HTTP errors`, errors.length === 0, JSON.stringify(errors));
-          check(`${phase} ${key} ContextMenu: real session-row menu opens with items`, measured.text.includes("导出会话") && measured.text.includes("删除会话"), measured.text);
+          check(`${phase} ${key} ContextMenu: real session-row menu opens with rows`, measured.items >= 2, JSON.stringify({ items: measured.items, text: measured.text }));
         } catch (error) {
           phaseReport.errors.push(`${key}/ContextMenu: ${error instanceof Error ? error.message : String(error)}`);
           check(`${phase} ${key} ContextMenu: open-state capture succeeds`, false, String(error));
@@ -522,7 +594,7 @@ async function captureProductionPhase(browser, phase, prodDir) {
     for (const viewport of report.viewports) {
       for (const theme of report.themes) {
         const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: 1, colorScheme: theme });
-        await context.addInitScript((value) => { try { localStorage.setItem("keel:appearance", value); } catch { /* storage unavailable */ } }, theme);
+        await context.addInitScript(seedAppearance, { value: theme, keys: APPEARANCE_STORAGE_KEYS });
         const page = await context.newPage();
         const errors = [];
         page.on("console", (message) => { if (message.type() === "error") errors.push(`console: ${message.text()}`); });
@@ -534,8 +606,8 @@ async function captureProductionPhase(browser, phase, prodDir) {
             await page.goto(`${served.base}${route.url}`, { waitUntil: "networkidle", timeout: 30000 });
             await page.waitForTimeout(900);
             const rel = `${phase}/${route.id}-${viewport.name}-${theme}.png`;
-            await page.screenshot({ path: path.join(PROD_SHOTS, rel) });
-            phaseReport.screenshots.push(`production/${rel}`);
+            const shotBuffer = await page.screenshot({ path: path.join(PROD_SHOTS, rel) });
+            phaseReport.screenshots.push(await recordShot(browser, `production/${rel}`, shotBuffer, { phase, route: route.id, viewport: viewport.name, theme }));
             const snapshot = await page.evaluate(() => {
               const text = document.body.innerText;
               const rect = (selector) => {
@@ -597,7 +669,7 @@ const EXPECTED = {
 };
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
-const cleanup = { serversClosed: false, tempHarnessRemoved: false, browserClosed: false };
+const cleanup = { serversClosed: false, serverCloses: [], tempHarnessRemoved: null, browserClosed: false };
 try {
   for (const phase of ["before", "after"]) {
     const src = phase === "before" ? BEFORE_SRC : AFTER_SRC;
@@ -614,7 +686,8 @@ try {
     const gap = await measureGap(browser, gapDir);
     report.measurements[phase].popoverInnerGap = gap;
     fs.rmSync(gapOut, { recursive: true, force: true });
-    cleanup.tempHarnessRemoved = !fs.existsSync(path.join(src, "web/kit/zz-overlay-gap-evidence-harness.tsx"));
+    const harnessRemoved = !fs.existsSync(path.join(src, "web/kit/zz-overlay-gap-evidence-harness.tsx"));
+    cleanup.tempHarnessRemoved = cleanup.tempHarnessRemoved === null ? harnessRemoved : (cleanup.tempHarnessRemoved && harnessRemoved);
     check(`${phase}: Popover inner gap harness has 0 console/page/HTTP errors`, gap.errors.length === 0, JSON.stringify(gap.errors));
     check(`${phase}: Popover inner gap harness renders two 20px children`, Boolean(gap.a && gap.b && gap.a.h === 20 && gap.b.h === 20), JSON.stringify({ a: gap.a, b: gap.b }));
     check(`${phase}: Popover inner content gap == ${EXPECTED[phase].popoverInnerGap}`, closeTo(gap.gap, EXPECTED[phase].popoverInnerGap, 0.75), JSON.stringify({ gap: gap.gap }));
@@ -629,9 +702,15 @@ try {
     report.production[phase] = production;
   }
 } finally {
-  await browser.close();
-  cleanup.browserClosed = true;
-  cleanup.serversClosed = true;
+  try {
+    await browser.close();
+    cleanup.browserClosed = true;
+  } catch (error) {
+    cleanup.browserClosed = false;
+    cleanup.browserCloseError = error instanceof Error ? error.message : String(error);
+  }
+  cleanup.serversClosed = serverCount > 0 && serverCloseResults.length === serverCount && serverCloseResults.every((entry) => entry.ok);
+  cleanup.serverCloses = serverCloseResults;
 }
 
 // ------------------------------------------------------------------ assertions
@@ -675,6 +754,59 @@ for (const phase of ["before", "after"]) {
   }
 }
 
+// Theme effectiveness: the seeded appearance MUST reach the rendered surface.
+// This is the guard that the previous run lacked: a dark/light pair that is
+// byte-identical (both dark) now fails instead of passing 198/198.
+const themePairs = [];
+const pairShot = (phase, selector) => {
+  const dark = report.shots[phase].find((shot) => selector(shot) && shot.theme === "dark");
+  const light = report.shots[phase].find((shot) => selector(shot) && shot.theme === "light");
+  const pass = Boolean(dark && light && dark.sha256 !== light.sha256 && light.brightness >= THEME_LIGHT_MIN_BRIGHTNESS && dark.brightness <= THEME_DARK_MAX_BRIGHTNESS && light.brightness - dark.brightness >= THEME_MIN_DELTA);
+  return {
+    phase,
+    dark: dark ? { file: dark.file, sha256: dark.sha256, brightness: dark.brightness } : null,
+    light: light ? { file: light.file, sha256: light.sha256, brightness: light.brightness } : null,
+    pass,
+    thresholds: { lightMin: THEME_LIGHT_MIN_BRIGHTNESS, darkMax: THEME_DARK_MAX_BRIGHTNESS, minDelta: THEME_MIN_DELTA },
+  };
+};
+for (const phase of ["before", "after"]) {
+  for (const component of ["Dialog", "Popover", "ContextMenu", "DropdownMenu", "Tooltip"]) {
+    for (const viewport of report.viewports) {
+      for (const source of ["components-preview-canvas", "production-workspace-contextmenu", "components-preview-canvas-right-placement"]) {
+        if (!report.shots[phase].some((shot) => shot.component === component && shot.viewport === viewport.name && shot.source === source)) continue;
+        const pair = pairShot(phase, (shot) => shot.component === component && shot.viewport === viewport.name && shot.source === source);
+        const record = { surface: "open-state", component, viewport: viewport.name, source, ...pair };
+        themePairs.push(record);
+        check(`theme ${phase} ${component}-${viewport.name}${source === "components-preview-canvas-right-placement" ? "-margin" : ""}: dark/light captures render the seeded appearance`, pair.pass, JSON.stringify(pair));
+      }
+    }
+  }
+  for (const route of ROUTES) {
+    for (const viewport of report.viewports) {
+      const dark = report.production[phase].screenshots.find((shot) => shot.route === route.id && shot.viewport === viewport.name && shot.theme === "dark");
+      const light = report.production[phase].screenshots.find((shot) => shot.route === route.id && shot.viewport === viewport.name && shot.theme === "light");
+      const pass = Boolean(dark && light && dark.sha256 !== light.sha256 && light.brightness >= THEME_LIGHT_MIN_BRIGHTNESS && dark.brightness <= THEME_DARK_MAX_BRIGHTNESS && light.brightness - dark.brightness >= THEME_MIN_DELTA);
+      const record = {
+        surface: "production",
+        route: route.id,
+        viewport: viewport.name,
+        phase,
+        dark: dark ? { file: dark.file, sha256: dark.sha256, brightness: dark.brightness } : null,
+        light: light ? { file: light.file, sha256: light.sha256, brightness: light.brightness } : null,
+        pass,
+        thresholds: { lightMin: THEME_LIGHT_MIN_BRIGHTNESS, darkMax: THEME_DARK_MAX_BRIGHTNESS, minDelta: THEME_MIN_DELTA },
+      };
+      themePairs.push(record);
+      check(`theme ${phase} production ${route.id}-${viewport.name}: dark/light captures render the seeded appearance`, pass, JSON.stringify(record));
+    }
+  }
+}
+report.themeEvidence = {
+  thresholds: { lightMin: THEME_LIGHT_MIN_BRIGHTNESS, darkMax: THEME_DARK_MAX_BRIGHTNESS, minDelta: THEME_MIN_DELTA },
+  pairs: themePairs,
+};
+
 // Production regression checks.
 for (const viewport of report.viewports) {
   for (const theme of report.themes) {
@@ -717,7 +849,7 @@ const auditFor = (file, component, properties) => {
     }
     entry.assertions.push(...report.checks.filter((item) => item.file === file && item.name.startsWith(`${phase} `)));
   }
-  entry.assertions.push(...report.checks.filter((item) => item.name.includes("Popover inner")));
+  if (component === "Popover") entry.assertions.push(...report.checks.filter((item) => item.name.includes("Popover inner")));
   entry.allAssertionsPass = entry.assertions.every((item) => item.pass);
   entry.allScreenshotsExist = [...entry.screenshots.before, ...entry.screenshots.after].every((item) => item.exists);
   entry.status = entry.allAssertionsPass && entry.allScreenshotsExist ? "COVERED" : "UNCOVERED";
@@ -738,6 +870,8 @@ report.summary = {
   uncovered: report.fileAudit.filter((entry) => entry.status !== "COVERED").map((entry) => entry.file),
   openStateScreenshots: report.shots.before.length + report.shots.after.length,
   productionScreenshots: report.production.before.screenshots.length + report.production.after.screenshots.length,
+  themePairs: report.themeEvidence.pairs.length,
+  themePairsPassed: report.themeEvidence.pairs.filter((entry) => entry.pass).length,
 };
 report.uncovered = [...report.summary.uncovered];
 
@@ -771,6 +905,15 @@ for (const viewport of report.viewports) {
     }
   }
 }
+const themeRows = report.themeEvidence.pairs.map((entry) => {
+  const surface = entry.surface === "production" ? `production/${entry.route}` : `${entry.component}/${entry.source}`;
+  const cell = (shot) => shot ? `${shot.brightness} · ${shot.sha256.slice(0, 12)}` : "missing";
+  return `<tr class="${entry.pass ? "pass" : "fail"}"><td>${entry.pass ? "PASS" : "FAIL"}</td><td>${esc(entry.phase)} ${esc(surface)} ${esc(entry.viewport ?? "")}</td><td>${esc(cell(entry.dark))}</td><td>${esc(cell(entry.light))}</td></tr>`;
+}).join("");
+const marginFigures = [...report.shots.before, ...report.shots.after]
+  .filter((shot) => shot.supplemental)
+  .map((shot) => `<figure><img src="${esc(shot.file)}" alt="${esc(`${shot.phase} ${shot.component} ${shot.theme}`)}"><figcaption>${esc(shot.phase)} · ${esc(shot.component)} · ${esc(shot.theme)} · brightness ${esc(shot.brightness)} · ${esc(shot.sha256.slice(0, 12))}</figcaption></figure>`)
+  .join("");
 const html = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>Overlay spacing evidence — #446</title>
 <style>
@@ -785,6 +928,8 @@ const html = `<!doctype html>
   section.file.uncovered { border-color:#7b3a37; }
   table { width:100%; border-collapse:collapse; } th,td { text-align:left; vertical-align:top; padding:8px; border-top:1px solid var(--line); }
   table.shots figure { margin:0 0 8px; } table.shots img { width:100%; max-width:520px; display:block; border-radius:8px; border:1px solid var(--line); }
+  .margin-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  .margin-grid figure { margin:0; } .margin-grid img { width:100%; display:block; border-radius:8px; border:1px solid var(--line); }
   figcaption { color:var(--muted); font-size:12px; } .missing { color:var(--bad); }
   tr.pass td:first-child { color:var(--ok); } tr.fail td:first-child { color:var(--bad); }
   pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#121614; padding:12px; border-radius:8px; max-height:420px; overflow:auto; }
@@ -795,13 +940,20 @@ const html = `<!doctype html>
 <div class="summary">
   <span class="pill ${report.summary.failed === 0 ? "ok" : "bad"}">checks ${report.summary.passed}/${report.summary.totalChecks}</span>
   <span class="pill ${report.summary.uncovered.length === 0 ? "ok" : "bad"}">file audit COVERED ${report.fileAudit.filter((entry) => entry.status === "COVERED").length}/${report.fileAudit.length}</span>
+  <span class="pill ${report.summary.themePairsPassed === report.summary.themePairs ? "ok" : "bad"}">theme pairs ${report.summary.themePairsPassed}/${report.summary.themePairs}</span>
   <span class="pill">open-state shots ${report.summary.openStateScreenshots}</span>
   <span class="pill">production shots ${report.summary.productionScreenshots}</span>
   <span class="pill ${report.summary.uncovered.length === 0 ? "ok" : "bad"}">UNCOVERED ${report.summary.uncovered.length}</span>
 </div>
 ${auditCards}
+<section class="file"><h2>Additional open-state captures — 390 right-placement margin probes (${[...report.shots.before, ...report.shots.after].filter((shot) => shot.supplemental).length})</h2>
+<div class="margin-grid">${marginFigures}</div></section>
 <section class="file"><h2>Production regression — /kit?fixture=1 and /kit</h2>
+<p>${esc(report.productionNote)}</p>
 <table><thead><tr><th>key</th><th>before</th><th>after</th></tr></thead><tbody>${productionRows.join("")}</tbody></table></section>
+<section class="file"><h2>Theme effectiveness — dark/light pairs (${report.summary.themePairsPassed}/${report.summary.themePairs})</h2>
+<p>Each pair must have different SHA-256 values, light average brightness ≥ ${THEME_LIGHT_MIN_BRIGHTNESS}, dark average brightness ≤ ${THEME_DARK_MAX_BRIGHTNESS}, and a light/dark delta ≥ ${THEME_MIN_DELTA}.</p>
+<table><thead><tr><th>status</th><th>surface</th><th>dark (brightness · sha)</th><th>light (brightness · sha)</th></tr></thead><tbody>${themeRows}</tbody></table></section>
 <section class="file"><h2>All checks (${report.checks.length})</h2>
 <table><thead><tr><th>status</th><th>name</th><th>detail</th></tr></thead><tbody>${checkRows}</tbody></table></section>
 <section class="file"><h2>Packages / hashes</h2><pre>${esc(JSON.stringify({ baselineCommit: report.baselineCommit, evidenceHeadCommit: report.evidenceHeadCommit, packages: report.packages, sourceHashes: report.sourceHashes, cleanup: report.cleanup, residuals: report.residuals }, null, 2))}</pre></section>

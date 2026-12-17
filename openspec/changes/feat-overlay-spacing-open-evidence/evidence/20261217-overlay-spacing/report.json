@@ -1,11 +1,12 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17T06:30:28.106Z",
+  "generatedAt": "2026-12-17T08:00:34.320Z",
   "issue": "jixoai/keel#446 (split from #438; Refs #446, Refs #433)",
-  "baselineCommit": "f72f4caa0a3be4aa26ffbbd394b5a1461aa92303",
-  "evidenceHeadCommit": "60222a0cb34a40c601de312501a9d4f62319263f",
+  "baselineCommit": "def5b287e673942fbbe709ae63912bccc90dc64c",
+  "evidenceHeadCommit": "55dd2fae28103583ff98e4f0e8986fd1deeee2db",
   "evidenceHeadDirty": false,
-  "note": "The report is generated from the code head before the evidence commit; the evidence commit is its branch child and changes no production code.",
+  "changeTreeDirty": true,
+  "note": "The report binds the last code commit (web/src, web/kit, theme); the docs-only evidence commits are its branch children and change no production code.",
   "portals": {
     "beforeSrc": "/tmp/keel-overlay-before-src",
     "afterSrc": "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-overlay-spacing",
@@ -43,7 +44,7 @@
   ],
   "captureScript": {
     "path": "openspec/changes/feat-overlay-spacing-open-evidence/evidence/capture.mjs",
-    "sha256": "f696e557003bb6683aa9d4790605b2a6d1f66c2e642749c5400cd7a8ecced125"
+    "sha256": "35b744ddce5f4dfcacb5688e4e071bcc4363b432f7bdff739f2a33bad2e5953b"
   },
   "files": [
     "web/src/ui/kit/components/dialog.tsx",
@@ -65,43 +66,43 @@
       "web/src/ui/kit/components/popover.tsx": "f31e34140e5e6607fb6c031931a123ab06bb22910c3348ee11a80fde4e30fde7",
       "web/src/ui/kit/components/context-menu.tsx": "1ffe58ef535007d44ac2f4af2848cd20f11b2ad37a24167afedc93358e4fe035",
       "web/src/ui/kit/components/dropdown-menu.tsx": "84263b7be721ab63d42820505b274cffa8ba2ba37696f44776f5b91e96ba4933",
-      "web/src/ui/kit/components/tooltip.tsx": "d136096d76849d79f42b9297faeadcd7205043688075e8c58963324adb32881e"
+      "web/src/ui/kit/components/tooltip.tsx": "7c2be52b4b1cad821dd36ac73be17d47a7f3cbf4f741dd5a6ee01a7114d23047"
     }
   },
   "packages": {
     "before": {
       "preview": {
         "path": "/tmp/keel-overlay-before-dist",
-        "hash": "ae24c5535db997239c82010879b27a9c9de0394646ba3ee80de4930ca454688f",
+        "hash": "dab0d8733c5456b066a08c67f8cfaa6477fa2273057fc3cdc022286b8de9a63e",
         "fileCount": 576,
         "indexSha256": "e4bc86130c00612f7ed9ad4f70ea9e0b8b8bc1e6af59bd9964204555d69f0fbd"
       },
       "production": {
         "path": "/tmp/keel-overlay-prod-before/Keel",
-        "hash": "babca18e5c88be6c3e02cd16b128b3c10d2536d282841f0ff20a017b28bd2a0d",
-        "fileCount": 199,
-        "indexSha256": "68ba64e8c407d4a5257df21ddd522059b9db2d9ab8899b12ba1084262d349f72"
+        "hash": "1195087e55a90fb7e6d8d1301b7e0b6c431d1ba4efb1f9443cebbbc585a5301d",
+        "fileCount": 196,
+        "indexSha256": "00585a5952d21eca73a8d42d91dde47007c67b7e3c6e67487ffda3dc27ec36d5"
       },
       "popoverGapHarness": {
-        "path": "/tmp/keel-overlay-gap-before-77193/KitGallery",
+        "path": "/tmp/keel-overlay-gap-before-11925/KitGallery",
         "indexSha256": "f9798156a418ccc2ba31925440466c25778c1ce2d36826e2871575db3bc13c7e"
       }
     },
     "after": {
       "preview": {
         "path": "/tmp/keel-overlay-after-dist",
-        "hash": "f7b5fa019c6a19435d09f004b8b806424cd03fc460d79b6a4f3ccc1045c8ac04",
+        "hash": "a8c03f30e3350edbce18af1ac9e6a474efc4637c648631c0d78a51e923ddf43e",
         "fileCount": 576,
         "indexSha256": "e4bc86130c00612f7ed9ad4f70ea9e0b8b8bc1e6af59bd9964204555d69f0fbd"
       },
       "production": {
         "path": "/tmp/keel-overlay-prod-after/Keel",
-        "hash": "e029c34ffc9f182d5a12c7b040c032f4177aa05d9c09af4c71d45eea022f5d7d",
-        "fileCount": 199,
-        "indexSha256": "fcf68b99ad46bced8eb1521aaf3ea95e8809033bc8f3151a7ef440caefd48c54"
+        "hash": "49dd377dd52251c950cf1d496262ebfb4eddb0a809d08030d7755d0bc5fc71b0",
+        "fileCount": 196,
+        "indexSha256": "fc0d414487975dffa058defe2e5c6988f0a26a0c58b3725bf0194911587b4a49"
       },
       "popoverGapHarness": {
-        "path": "/tmp/keel-overlay-gap-after-77193/KitGallery",
+        "path": "/tmp/keel-overlay-gap-after-11925/KitGallery",
         "indexSha256": "e949d1eb986eb6bcea9c992b125ca7836afd768c9bfb13ddbcb3116bcc447c15"
       }
     }
@@ -208,9 +209,9 @@
       "detail": "[]"
     },
     {
-      "name": "before 1280-dark ContextMenu: real session-row menu opens with items",
+      "name": "before 1280-dark ContextMenu: real session-row menu opens with rows",
       "pass": true,
-      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+      "detail": "{\"items\":6,\"text\":\"Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session\"}"
     },
     {
       "name": "before 1280-light ContextMenu: open-state flow has 0 console/page/HTTP errors",
@@ -218,9 +219,9 @@
       "detail": "[]"
     },
     {
-      "name": "before 1280-light ContextMenu: real session-row menu opens with items",
+      "name": "before 1280-light ContextMenu: real session-row menu opens with rows",
       "pass": true,
-      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+      "detail": "{\"items\":6,\"text\":\"Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session\"}"
     },
     {
       "name": "before 390-dark ContextMenu: open-state flow has 0 console/page/HTTP errors",
@@ -228,9 +229,9 @@
       "detail": "[]"
     },
     {
-      "name": "before 390-dark ContextMenu: real session-row menu opens with items",
+      "name": "before 390-dark ContextMenu: real session-row menu opens with rows",
       "pass": true,
-      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+      "detail": "{\"items\":6,\"text\":\"Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session\"}"
     },
     {
       "name": "before 390-light ContextMenu: open-state flow has 0 console/page/HTTP errors",
@@ -238,9 +239,9 @@
       "detail": "[]"
     },
     {
-      "name": "before 390-light ContextMenu: real session-row menu opens with items",
+      "name": "before 390-light ContextMenu: real session-row menu opens with rows",
       "pass": true,
-      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+      "detail": "{\"items\":6,\"text\":\"Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session\"}"
     },
     {
       "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
@@ -343,9 +344,9 @@
       "detail": "[]"
     },
     {
-      "name": "after 1280-dark ContextMenu: real session-row menu opens with items",
+      "name": "after 1280-dark ContextMenu: real session-row menu opens with rows",
       "pass": true,
-      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+      "detail": "{\"items\":6,\"text\":\"Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session\"}"
     },
     {
       "name": "after 1280-light ContextMenu: open-state flow has 0 console/page/HTTP errors",
@@ -353,9 +354,9 @@
       "detail": "[]"
     },
     {
-      "name": "after 1280-light ContextMenu: real session-row menu opens with items",
+      "name": "after 1280-light ContextMenu: real session-row menu opens with rows",
       "pass": true,
-      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+      "detail": "{\"items\":6,\"text\":\"Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session\"}"
     },
     {
       "name": "after 390-dark ContextMenu: open-state flow has 0 console/page/HTTP errors",
@@ -363,9 +364,9 @@
       "detail": "[]"
     },
     {
-      "name": "after 390-dark ContextMenu: real session-row menu opens with items",
+      "name": "after 390-dark ContextMenu: real session-row menu opens with rows",
       "pass": true,
-      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+      "detail": "{\"items\":6,\"text\":\"Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session\"}"
     },
     {
       "name": "after 390-light ContextMenu: open-state flow has 0 console/page/HTTP errors",
@@ -373,9 +374,9 @@
       "detail": "[]"
     },
     {
-      "name": "after 390-light ContextMenu: real session-row menu opens with items",
+      "name": "after 390-light ContextMenu: real session-row menu opens with rows",
       "pass": true,
-      "detail": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话"
+      "detail": "{\"items\":6,\"text\":\"Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session\"}"
     },
     {
       "name": "before 1280-dark Dialog: section gap == 16px",
@@ -440,7 +441,7 @@
     {
       "name": "before 1280-dark ContextMenu: pointer offset == 6px",
       "pass": true,
-      "detail": "{\"offsetY\":6,\"marginRight\":605,\"marginBottom\":283}",
+      "detail": "{\"offsetY\":6,\"marginRight\":604,\"marginBottom\":277}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
@@ -506,7 +507,7 @@
     {
       "name": "before 1280-light ContextMenu: pointer offset == 6px",
       "pass": true,
-      "detail": "{\"offsetY\":6,\"marginRight\":605,\"marginBottom\":283}",
+      "detail": "{\"offsetY\":6,\"marginRight\":604,\"marginBottom\":277}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
@@ -584,13 +585,13 @@
     {
       "name": "before 390-dark ContextMenu: pointer offset == 6px",
       "pass": true,
-      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":278}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
       "name": "before 390-dark ContextMenu: safe-area margin == 8px",
       "pass": true,
-      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":278}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
@@ -668,13 +669,13 @@
     {
       "name": "before 390-light ContextMenu: pointer offset == 6px",
       "pass": true,
-      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":278}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
       "name": "before 390-light ContextMenu: safe-area margin == 8px",
       "pass": true,
-      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+      "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":278}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
@@ -740,7 +741,7 @@
     {
       "name": "after 1280-dark ContextMenu: pointer offset == 4px",
       "pass": true,
-      "detail": "{\"offsetY\":4,\"marginRight\":605,\"marginBottom\":285}",
+      "detail": "{\"offsetY\":4,\"marginRight\":604,\"marginBottom\":279}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
@@ -806,7 +807,7 @@
     {
       "name": "after 1280-light ContextMenu: pointer offset == 4px",
       "pass": true,
-      "detail": "{\"offsetY\":4,\"marginRight\":605,\"marginBottom\":285}",
+      "detail": "{\"offsetY\":4,\"marginRight\":604,\"marginBottom\":279}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
@@ -884,13 +885,13 @@
     {
       "name": "after 390-dark ContextMenu: pointer offset == 4px",
       "pass": true,
-      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":280}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
       "name": "after 390-dark ContextMenu: safe-area margin == 4px",
       "pass": true,
-      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":280}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
@@ -968,14 +969,174 @@
     {
       "name": "after 390-light ContextMenu: pointer offset == 4px",
       "pass": true,
-      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":280}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
     },
     {
       "name": "after 390-light ContextMenu: safe-area margin == 4px",
       "pass": true,
-      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+      "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":280}",
       "file": "web/src/ui/kit/components/context-menu.tsx"
+    },
+    {
+      "name": "theme before Dialog-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/Dialog-1280-dark.png\",\"sha256\":\"ccc16f2ec38505ccbaf39d7642f5834280395cb94f2c2f47ef3e504e7f1a868b\",\"brightness\":34.19},\"light\":{\"file\":\"screenshots/before/Dialog-1280-light.png\",\"sha256\":\"283736a037aafda16b11c4c7304640d83280b7c077b14f01412e750a5a03ce58\",\"brightness\":225.54},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before Dialog-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/Dialog-390-dark.png\",\"sha256\":\"5cb2fb8261bb7c4ce9df22a40676eb3ff7b0f671f7e923ad650c307cfadf22f3\",\"brightness\":41.84},\"light\":{\"file\":\"screenshots/before/Dialog-390-light.png\",\"sha256\":\"6caae3caf5baf9beb222872b807dd4826da9630f19e10d90c7968ffd90dbdf49\",\"brightness\":231.57},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before Popover-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/Popover-1280-dark.png\",\"sha256\":\"59a309d6db98761e869835ef7754dc8d189cfde2c2275a6244f80f66e3e38f6f\",\"brightness\":34.09},\"light\":{\"file\":\"screenshots/before/Popover-1280-light.png\",\"sha256\":\"df2099c949b1950faa1f45f227cadffbfed988c67c141fc1f3ed5ca06cb60e87\",\"brightness\":225.62},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before Popover-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/Popover-390-dark.png\",\"sha256\":\"336a5f68267472da22aa856ef0301bd5d028808827c707e01d1ca54327e0d295\",\"brightness\":41.43},\"light\":{\"file\":\"screenshots/before/Popover-390-light.png\",\"sha256\":\"7380a73356fd6e71297c1fad45f31ca051288140357480cbcf362c437bc97c63\",\"brightness\":231.2},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before Popover-390-margin: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/Popover-margin-390-dark.png\",\"sha256\":\"971c245f214b62343070a618f1403bdf732a9bf42692b03a450d3dced004144a\",\"brightness\":40.43},\"light\":{\"file\":\"screenshots/before/Popover-margin-390-light.png\",\"sha256\":\"ba454e556ca55b8d0ae177570c37391151ef094d8eceb7eb76e63df7b9597570\",\"brightness\":231.94},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before ContextMenu-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/ContextMenu-1280-dark.png\",\"sha256\":\"7e39a598bf6366ede94e401ce6dce6a70feb39ceb4412199caab2cfa2bddd025\",\"brightness\":38.88},\"light\":{\"file\":\"screenshots/before/ContextMenu-1280-light.png\",\"sha256\":\"23d567947ad8534bb3f97ca11bbe875e645b787a3d7331632b3ce8a455092676\",\"brightness\":240.95},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before ContextMenu-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/ContextMenu-390-dark.png\",\"sha256\":\"bf8f3ce59d75e8397c19f637a5e251a5645a8b696a04a1b2c109ec1e9c64be3b\",\"brightness\":45.58},\"light\":{\"file\":\"screenshots/before/ContextMenu-390-light.png\",\"sha256\":\"291c501a751d6aa73722c1825c06c7b4dc66da9670edf81cce31c78ecffab5b9\",\"brightness\":235.97},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before DropdownMenu-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/DropdownMenu-1280-dark.png\",\"sha256\":\"f4789258f6a271e020e6f9d24b42d5585a62efd24a320a71ddc06c6151c86cf5\",\"brightness\":34.73},\"light\":{\"file\":\"screenshots/before/DropdownMenu-1280-light.png\",\"sha256\":\"2c8a4e1bc14e50d4a589d37ce371f4535bb659fccb11117a46e5f58f1f7e5276\",\"brightness\":225.22},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before DropdownMenu-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/DropdownMenu-390-dark.png\",\"sha256\":\"182540f027df5a2d6408f69f9e9276de7873ef5a57af3ebcf395c5efb9c20c50\",\"brightness\":42.61},\"light\":{\"file\":\"screenshots/before/DropdownMenu-390-light.png\",\"sha256\":\"f908b1097a4ecd5f6e38356320f2fa03a0e8756893f9213a10c5a9ff75fae0c2\",\"brightness\":230.39},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before DropdownMenu-390-margin: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/DropdownMenu-margin-390-dark.png\",\"sha256\":\"b8a3e46d58e2dbe88f45307f2ab056c59d6805f2b16d80e2eb0866ad03df3bcb\",\"brightness\":41.7},\"light\":{\"file\":\"screenshots/before/DropdownMenu-margin-390-light.png\",\"sha256\":\"148b45c1b8c4c2714022d4b33c430409515248f4749b67f9df20155a1e5cc2fe\",\"brightness\":231.16},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before Tooltip-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/Tooltip-1280-dark.png\",\"sha256\":\"3a8c91c7b5ad67a6a943bfc103332f10db4d46f6a52873aa5f62a73067a6289d\",\"brightness\":34.51},\"light\":{\"file\":\"screenshots/before/Tooltip-1280-light.png\",\"sha256\":\"289187ef63c37264409dc5f2166210fd42f8561c189164d9e2f2c51ef7de4592\",\"brightness\":225.1},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before Tooltip-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"before\",\"dark\":{\"file\":\"screenshots/before/Tooltip-390-dark.png\",\"sha256\":\"3d0b9e188d1f2d19891bf52327cba0446558843247b9071dd85cdf0215cd1c40\",\"brightness\":41.97},\"light\":{\"file\":\"screenshots/before/Tooltip-390-light.png\",\"sha256\":\"94dd23d108045dd3e7388200696d49ff5aa1c504135a00a9cd20fb1b16a71b0b\",\"brightness\":230.2},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before production kit-fixture-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"surface\":\"production\",\"route\":\"kit-fixture\",\"viewport\":\"1280\",\"phase\":\"before\",\"dark\":{\"file\":\"production/before/kit-fixture-1280-dark.png\",\"sha256\":\"e19ec8513fa5cab7fcb4788ced608108e74dee9badc605e9df3bf07706841980\",\"brightness\":43.72},\"light\":{\"file\":\"production/before/kit-fixture-1280-light.png\",\"sha256\":\"741381e253ec32a544c4f51f0a19f25c134fa0a5bb40a3d12aa1547f8d279cf8\",\"brightness\":239.52},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before production kit-fixture-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"surface\":\"production\",\"route\":\"kit-fixture\",\"viewport\":\"390\",\"phase\":\"before\",\"dark\":{\"file\":\"production/before/kit-fixture-390-dark.png\",\"sha256\":\"babfb4641a18ae7255b2e4a765a15fde10f4f7d8187cf9797848e6111669886d\",\"brightness\":55.99},\"light\":{\"file\":\"production/before/kit-fixture-390-light.png\",\"sha256\":\"82f39d0d23ef9ddfa57da2543ede6f874d0a5a2ed93ab488afa82193b871125d\",\"brightness\":226.68},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before production kit-prod-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"surface\":\"production\",\"route\":\"kit-prod\",\"viewport\":\"1280\",\"phase\":\"before\",\"dark\":{\"file\":\"production/before/kit-prod-1280-dark.png\",\"sha256\":\"8bd7b93885d5ebafba7e788fee10492d3c20fc3af3d43de335c10fd6fb012d0c\",\"brightness\":30.26},\"light\":{\"file\":\"production/before/kit-prod-1280-light.png\",\"sha256\":\"c60fa63d2bd63d362e4b0eda8f2a2169dc30850f014494426a99c1aa33f125d6\",\"brightness\":247.26},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme before production kit-prod-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"surface\":\"production\",\"route\":\"kit-prod\",\"viewport\":\"390\",\"phase\":\"before\",\"dark\":{\"file\":\"production/before/kit-prod-390-dark.png\",\"sha256\":\"c732fe237850f01e9b9614a10011efcc6f3bdd5b2ee9f73cb9d78c0d2e4af5c6\",\"brightness\":34.1},\"light\":{\"file\":\"production/before/kit-prod-390-light.png\",\"sha256\":\"87f73dc007428b01859ae975f3a3c1e0cd7be0449463eebae3d100a9a0787392\",\"brightness\":247.12},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after Dialog-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/Dialog-1280-dark.png\",\"sha256\":\"5da63e23605d692ebb9aae47048a8bd0ca7b3475d234242877ebb1018fe1732c\",\"brightness\":34.18},\"light\":{\"file\":\"screenshots/after/Dialog-1280-light.png\",\"sha256\":\"05fe6d573732a53dd3f2fdcbca0501d4e16f2334b3df0ce1083452d4eb1f1bfd\",\"brightness\":225.53},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after Dialog-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/Dialog-390-dark.png\",\"sha256\":\"b8fb9b04a057f4b80d40bb213fc68658e9a058e76825d05cc8e45ac788b68fc2\",\"brightness\":41.9},\"light\":{\"file\":\"screenshots/after/Dialog-390-light.png\",\"sha256\":\"a8cb94f53e14a089dddb665d667f5e328973e937793e4b170ae6d0922cc48e92\",\"brightness\":231.46},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after Popover-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/Popover-1280-dark.png\",\"sha256\":\"b783cfd2816b9f44a231b6b777a1512abf4623a861f94c42005938083b3f0366\",\"brightness\":34.13},\"light\":{\"file\":\"screenshots/after/Popover-1280-light.png\",\"sha256\":\"9b6ee7046298dfb5daf44caa37328eafd2f8d268ff6730c51189ddf2d36321e4\",\"brightness\":225.63},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after Popover-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/Popover-390-dark.png\",\"sha256\":\"a2809a6b204d8ca00e34e98cdf0264491f1f844ea80202372bf4852566b038f1\",\"brightness\":41.53},\"light\":{\"file\":\"screenshots/after/Popover-390-light.png\",\"sha256\":\"73e411179eac67f9bc8b3c092d3923c23e1a831d51237cdb3a12b04d80148365\",\"brightness\":231.25},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after Popover-390-margin: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/Popover-margin-390-dark.png\",\"sha256\":\"5fa65e14bcc73fed0c50618d2de088e12d303ce8c3abe37be8b6acb1dd2babfe\",\"brightness\":40.53},\"light\":{\"file\":\"screenshots/after/Popover-margin-390-light.png\",\"sha256\":\"cc9534148f438eb58cac136bf01796908fe37f51b688f268741c93b059f26b30\",\"brightness\":231.99},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after ContextMenu-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/ContextMenu-1280-dark.png\",\"sha256\":\"dd301c83a9bfd37842ad7adfe9f8f3a9e3b1d9f0ae0958c09b14b375af94507b\",\"brightness\":38.88},\"light\":{\"file\":\"screenshots/after/ContextMenu-1280-light.png\",\"sha256\":\"06217cdc9619b7eb83ef378897c94439d645a3d67a63487d573ad69d630ceb75\",\"brightness\":240.95},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after ContextMenu-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/ContextMenu-390-dark.png\",\"sha256\":\"c857af1cf49be9546dde6616cabeefe5693c7f0c61478b6d47304889525c5023\",\"brightness\":45.58},\"light\":{\"file\":\"screenshots/after/ContextMenu-390-light.png\",\"sha256\":\"1c5b0664ea362d5aa058330511ffcd869aeb5d8709f83cc2fc0d504e5d2b0cf4\",\"brightness\":235.97},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after DropdownMenu-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/DropdownMenu-1280-dark.png\",\"sha256\":\"f5ea1254c0089a1934d754098f60e63b44e03ae671eea935a92025b2c4814efa\",\"brightness\":34.73},\"light\":{\"file\":\"screenshots/after/DropdownMenu-1280-light.png\",\"sha256\":\"8625f4b4972ddda744c8bda2202a7958ce6218583534fcd222bddb26c041398e\",\"brightness\":225.22},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after DropdownMenu-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/DropdownMenu-390-dark.png\",\"sha256\":\"67f0d714c769463d6d9f7edc546aa825488676215018d9515fee8eebd778c729\",\"brightness\":42.61},\"light\":{\"file\":\"screenshots/after/DropdownMenu-390-light.png\",\"sha256\":\"2a1762a2a73ac160fa8113504836f4cdbd662a695752e65c3c54fca8e0d18805\",\"brightness\":230.39},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after DropdownMenu-390-margin: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/DropdownMenu-margin-390-dark.png\",\"sha256\":\"22b7ccee190b821027a412c832c13acaf38f11f92edf7926e6195245c10722f2\",\"brightness\":41.71},\"light\":{\"file\":\"screenshots/after/DropdownMenu-margin-390-light.png\",\"sha256\":\"c7edd4369882be13df3496f8a6d60a3a36b0ed079b95ec081417d78a34d0dd9c\",\"brightness\":231.15},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after Tooltip-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/Tooltip-1280-dark.png\",\"sha256\":\"144f834380191a39f5e3b6ec42a95aabedbf9f148b1f356bf49625039ba18e3a\",\"brightness\":34.51},\"light\":{\"file\":\"screenshots/after/Tooltip-1280-light.png\",\"sha256\":\"820333e2a1cc961a04454a880515c710b86edf09464bdc2db7f7c9b3ecdffaf8\",\"brightness\":225.1},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after Tooltip-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"phase\":\"after\",\"dark\":{\"file\":\"screenshots/after/Tooltip-390-dark.png\",\"sha256\":\"eef03cfa0ef8e2401bf473407b18130de212c5d0cbd47d191be227de9aae4241\",\"brightness\":41.98},\"light\":{\"file\":\"screenshots/after/Tooltip-390-light.png\",\"sha256\":\"b92f46774cbf0368f062b0bfc673789c18dce836f1c8040f06b03d820f3c583e\",\"brightness\":230.21},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after production kit-fixture-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"surface\":\"production\",\"route\":\"kit-fixture\",\"viewport\":\"1280\",\"phase\":\"after\",\"dark\":{\"file\":\"production/after/kit-fixture-1280-dark.png\",\"sha256\":\"5f14f92bbd045f305e679a45d0c39c811c1d34ced9ccbf480c0d80d6180a3cfa\",\"brightness\":43.72},\"light\":{\"file\":\"production/after/kit-fixture-1280-light.png\",\"sha256\":\"00ab8af4307e20bb86d595cf90343eb68c119301aeed736c055218815034ad3a\",\"brightness\":239.52},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after production kit-fixture-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"surface\":\"production\",\"route\":\"kit-fixture\",\"viewport\":\"390\",\"phase\":\"after\",\"dark\":{\"file\":\"production/after/kit-fixture-390-dark.png\",\"sha256\":\"babfb4641a18ae7255b2e4a765a15fde10f4f7d8187cf9797848e6111669886d\",\"brightness\":55.99},\"light\":{\"file\":\"production/after/kit-fixture-390-light.png\",\"sha256\":\"82f39d0d23ef9ddfa57da2543ede6f874d0a5a2ed93ab488afa82193b871125d\",\"brightness\":226.68},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after production kit-prod-1280: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"surface\":\"production\",\"route\":\"kit-prod\",\"viewport\":\"1280\",\"phase\":\"after\",\"dark\":{\"file\":\"production/after/kit-prod-1280-dark.png\",\"sha256\":\"8bd7b93885d5ebafba7e788fee10492d3c20fc3af3d43de335c10fd6fb012d0c\",\"brightness\":30.26},\"light\":{\"file\":\"production/after/kit-prod-1280-light.png\",\"sha256\":\"c60fa63d2bd63d362e4b0eda8f2a2169dc30850f014494426a99c1aa33f125d6\",\"brightness\":247.26},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
+    },
+    {
+      "name": "theme after production kit-prod-390: dark/light captures render the seeded appearance",
+      "pass": true,
+      "detail": "{\"surface\":\"production\",\"route\":\"kit-prod\",\"viewport\":\"390\",\"phase\":\"after\",\"dark\":{\"file\":\"production/after/kit-prod-390-dark.png\",\"sha256\":\"c732fe237850f01e9b9614a10011efcc6f3bdd5b2ee9f73cb9d78c0d2e4af5c6\",\"brightness\":34.1},\"light\":{\"file\":\"production/after/kit-prod-390-light.png\",\"sha256\":\"87f73dc007428b01859ae975f3a3c1e0cd7be0449463eebae3d100a9a0787392\",\"brightness\":247.12},\"pass\":true,\"thresholds\":{\"lightMin\":200,\"darkMax\":140,\"minDelta\":80}}"
     },
     {
       "name": "production kit-fixture-1280-dark: route marker is true in before and after",
@@ -1000,7 +1161,7 @@
     {
       "name": "production kit-fixture-1280-dark: storage key set unchanged before/after",
       "pass": true,
-      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+      "detail": "{\"before\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"],\"after\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"]}"
     },
     {
       "name": "production kit-prod-1280-dark: route marker is true in before and after",
@@ -1025,7 +1186,7 @@
     {
       "name": "production kit-prod-1280-dark: storage key set unchanged before/after",
       "pass": true,
-      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+      "detail": "{\"before\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"],\"after\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"]}"
     },
     {
       "name": "production kit-prod-1280-dark: /kit without fixture still resolves away from KitGallery",
@@ -1055,7 +1216,7 @@
     {
       "name": "production kit-fixture-1280-light: storage key set unchanged before/after",
       "pass": true,
-      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+      "detail": "{\"before\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"],\"after\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"]}"
     },
     {
       "name": "production kit-prod-1280-light: route marker is true in before and after",
@@ -1080,7 +1241,7 @@
     {
       "name": "production kit-prod-1280-light: storage key set unchanged before/after",
       "pass": true,
-      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+      "detail": "{\"before\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"],\"after\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"]}"
     },
     {
       "name": "production kit-prod-1280-light: /kit without fixture still resolves away from KitGallery",
@@ -1110,7 +1271,7 @@
     {
       "name": "production kit-fixture-390-dark: storage key set unchanged before/after",
       "pass": true,
-      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+      "detail": "{\"before\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"],\"after\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"]}"
     },
     {
       "name": "production kit-prod-390-dark: route marker is true in before and after",
@@ -1135,7 +1296,7 @@
     {
       "name": "production kit-prod-390-dark: storage key set unchanged before/after",
       "pass": true,
-      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+      "detail": "{\"before\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"],\"after\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"]}"
     },
     {
       "name": "production kit-prod-390-dark: /kit without fixture still resolves away from KitGallery",
@@ -1165,7 +1326,7 @@
     {
       "name": "production kit-fixture-390-light: storage key set unchanged before/after",
       "pass": true,
-      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+      "detail": "{\"before\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"],\"after\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"]}"
     },
     {
       "name": "production kit-prod-390-light: route marker is true in before and after",
@@ -1190,7 +1351,7 @@
     {
       "name": "production kit-prod-390-light: storage key set unchanged before/after",
       "pass": true,
-      "detail": "{\"before\":[\"keel:appearance\"],\"after\":[\"keel:appearance\"]}"
+      "detail": "{\"before\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"],\"after\":[\"keel:appearance\",\"nsh:com.fde2e.keel:keel:appearance\"]}"
     },
     {
       "name": "production kit-prod-390-light: /kit without fixture still resolves away from KitGallery",
@@ -1201,398 +1362,494 @@
   "shots": {
     "before": [
       {
+        "phase": "before",
+        "component": "Dialog",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/Dialog-1280-dark.png",
-        "phase": "before",
-        "component": "Dialog",
-        "viewport": "1280",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "ccc16f2ec38505ccbaf39d7642f5834280395cb94f2c2f47ef3e504e7f1a868b",
+        "brightness": 34.19
       },
       {
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/Popover-1280-dark.png",
-        "phase": "before",
-        "component": "Popover",
-        "viewport": "1280",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "59a309d6db98761e869835ef7754dc8d189cfde2c2275a6244f80f66e3e38f6f",
+        "brightness": 34.09
       },
       {
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/DropdownMenu-1280-dark.png",
-        "phase": "before",
-        "component": "DropdownMenu",
-        "viewport": "1280",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "f4789258f6a271e020e6f9d24b42d5585a62efd24a320a71ddc06c6151c86cf5",
+        "brightness": 34.73
       },
       {
+        "phase": "before",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/Tooltip-1280-dark.png",
-        "phase": "before",
-        "component": "Tooltip",
-        "viewport": "1280",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "3a8c91c7b5ad67a6a943bfc103332f10db4d46f6a52873aa5f62a73067a6289d",
+        "brightness": 34.51
       },
       {
+        "phase": "before",
+        "component": "Dialog",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/Dialog-1280-light.png",
-        "phase": "before",
-        "component": "Dialog",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "283736a037aafda16b11c4c7304640d83280b7c077b14f01412e750a5a03ce58",
+        "brightness": 225.54
       },
       {
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/Popover-1280-light.png",
-        "phase": "before",
-        "component": "Popover",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "df2099c949b1950faa1f45f227cadffbfed988c67c141fc1f3ed5ca06cb60e87",
+        "brightness": 225.62
       },
       {
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/DropdownMenu-1280-light.png",
-        "phase": "before",
-        "component": "DropdownMenu",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "2c8a4e1bc14e50d4a589d37ce371f4535bb659fccb11117a46e5f58f1f7e5276",
+        "brightness": 225.22
       },
       {
+        "phase": "before",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/Tooltip-1280-light.png",
-        "phase": "before",
-        "component": "Tooltip",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "289187ef63c37264409dc5f2166210fd42f8561c189164d9e2f2c51ef7de4592",
+        "brightness": 225.1
       },
       {
+        "phase": "before",
+        "component": "Dialog",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/Dialog-390-dark.png",
-        "phase": "before",
-        "component": "Dialog",
-        "viewport": "390",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "5cb2fb8261bb7c4ce9df22a40676eb3ff7b0f671f7e923ad650c307cfadf22f3",
+        "brightness": 41.84
       },
       {
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/Popover-390-dark.png",
+        "sha256": "336a5f68267472da22aa856ef0301bd5d028808827c707e01d1ca54327e0d295",
+        "brightness": 41.43
+      },
+      {
         "phase": "before",
         "component": "Popover",
         "viewport": "390",
         "theme": "dark",
-        "source": "components-preview-canvas"
-      },
-      {
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true,
         "file": "screenshots/before/Popover-margin-390-dark.png",
-        "phase": "before",
-        "component": "Popover",
-        "viewport": "390",
-        "theme": "dark",
-        "source": "components-preview-canvas-right-placement",
-        "supplemental": true
+        "sha256": "971c245f214b62343070a618f1403bdf732a9bf42692b03a450d3dced004144a",
+        "brightness": 40.43
       },
       {
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/DropdownMenu-390-dark.png",
-        "phase": "before",
-        "component": "DropdownMenu",
-        "viewport": "390",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "182540f027df5a2d6408f69f9e9276de7873ef5a57af3ebcf395c5efb9c20c50",
+        "brightness": 42.61
       },
       {
-        "file": "screenshots/before/DropdownMenu-margin-390-dark.png",
         "phase": "before",
         "component": "DropdownMenu",
         "viewport": "390",
         "theme": "dark",
         "source": "components-preview-canvas-right-placement",
-        "supplemental": true
+        "supplemental": true,
+        "file": "screenshots/before/DropdownMenu-margin-390-dark.png",
+        "sha256": "b8a3e46d58e2dbe88f45307f2ab056c59d6805f2b16d80e2eb0866ad03df3bcb",
+        "brightness": 41.7
       },
       {
-        "file": "screenshots/before/Tooltip-390-dark.png",
         "phase": "before",
         "component": "Tooltip",
         "viewport": "390",
         "theme": "dark",
-        "source": "components-preview-canvas"
+        "source": "components-preview-canvas",
+        "file": "screenshots/before/Tooltip-390-dark.png",
+        "sha256": "3d0b9e188d1f2d19891bf52327cba0446558843247b9071dd85cdf0215cd1c40",
+        "brightness": 41.97
       },
       {
-        "file": "screenshots/before/Dialog-390-light.png",
         "phase": "before",
         "component": "Dialog",
         "viewport": "390",
         "theme": "light",
-        "source": "components-preview-canvas"
+        "source": "components-preview-canvas",
+        "file": "screenshots/before/Dialog-390-light.png",
+        "sha256": "6caae3caf5baf9beb222872b807dd4826da9630f19e10d90c7968ffd90dbdf49",
+        "brightness": 231.57
       },
       {
+        "phase": "before",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/Popover-390-light.png",
+        "sha256": "7380a73356fd6e71297c1fad45f31ca051288140357480cbcf362c437bc97c63",
+        "brightness": 231.2
+      },
+      {
         "phase": "before",
         "component": "Popover",
         "viewport": "390",
         "theme": "light",
-        "source": "components-preview-canvas"
-      },
-      {
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true,
         "file": "screenshots/before/Popover-margin-390-light.png",
-        "phase": "before",
-        "component": "Popover",
-        "viewport": "390",
-        "theme": "light",
-        "source": "components-preview-canvas-right-placement",
-        "supplemental": true
+        "sha256": "ba454e556ca55b8d0ae177570c37391151ef094d8eceb7eb76e63df7b9597570",
+        "brightness": 231.94
       },
       {
+        "phase": "before",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/before/DropdownMenu-390-light.png",
-        "phase": "before",
-        "component": "DropdownMenu",
-        "viewport": "390",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "f908b1097a4ecd5f6e38356320f2fa03a0e8756893f9213a10c5a9ff75fae0c2",
+        "brightness": 230.39
       },
       {
-        "file": "screenshots/before/DropdownMenu-margin-390-light.png",
         "phase": "before",
         "component": "DropdownMenu",
         "viewport": "390",
         "theme": "light",
         "source": "components-preview-canvas-right-placement",
-        "supplemental": true
+        "supplemental": true,
+        "file": "screenshots/before/DropdownMenu-margin-390-light.png",
+        "sha256": "148b45c1b8c4c2714022d4b33c430409515248f4749b67f9df20155a1e5cc2fe",
+        "brightness": 231.16
       },
       {
-        "file": "screenshots/before/Tooltip-390-light.png",
         "phase": "before",
         "component": "Tooltip",
         "viewport": "390",
         "theme": "light",
-        "source": "components-preview-canvas"
+        "source": "components-preview-canvas",
+        "file": "screenshots/before/Tooltip-390-light.png",
+        "sha256": "94dd23d108045dd3e7388200696d49ff5aa1c504135a00a9cd20fb1b16a71b0b",
+        "brightness": 230.2
       },
       {
+        "phase": "before",
+        "component": "ContextMenu",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "production-workspace-contextmenu",
         "file": "screenshots/before/ContextMenu-1280-dark.png",
+        "sha256": "7e39a598bf6366ede94e401ce6dce6a70feb39ceb4412199caab2cfa2bddd025",
+        "brightness": 38.88
+      },
+      {
         "phase": "before",
         "component": "ContextMenu",
         "viewport": "1280",
-        "theme": "dark",
-        "source": "production-workspace-contextmenu"
-      },
-      {
+        "theme": "light",
+        "source": "production-workspace-contextmenu",
         "file": "screenshots/before/ContextMenu-1280-light.png",
-        "phase": "before",
-        "component": "ContextMenu",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "production-workspace-contextmenu"
+        "sha256": "23d567947ad8534bb3f97ca11bbe875e645b787a3d7331632b3ce8a455092676",
+        "brightness": 240.95
       },
       {
-        "file": "screenshots/before/ContextMenu-390-dark.png",
         "phase": "before",
         "component": "ContextMenu",
         "viewport": "390",
         "theme": "dark",
-        "source": "production-workspace-contextmenu"
+        "source": "production-workspace-contextmenu",
+        "file": "screenshots/before/ContextMenu-390-dark.png",
+        "sha256": "bf8f3ce59d75e8397c19f637a5e251a5645a8b696a04a1b2c109ec1e9c64be3b",
+        "brightness": 45.58
       },
       {
-        "file": "screenshots/before/ContextMenu-390-light.png",
         "phase": "before",
         "component": "ContextMenu",
         "viewport": "390",
         "theme": "light",
-        "source": "production-workspace-contextmenu"
+        "source": "production-workspace-contextmenu",
+        "file": "screenshots/before/ContextMenu-390-light.png",
+        "sha256": "291c501a751d6aa73722c1825c06c7b4dc66da9670edf81cce31c78ecffab5b9",
+        "brightness": 235.97
       }
     ],
     "after": [
       {
+        "phase": "after",
+        "component": "Dialog",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/Dialog-1280-dark.png",
-        "phase": "after",
-        "component": "Dialog",
-        "viewport": "1280",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "5da63e23605d692ebb9aae47048a8bd0ca7b3475d234242877ebb1018fe1732c",
+        "brightness": 34.18
       },
       {
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/Popover-1280-dark.png",
-        "phase": "after",
-        "component": "Popover",
-        "viewport": "1280",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "b783cfd2816b9f44a231b6b777a1512abf4623a861f94c42005938083b3f0366",
+        "brightness": 34.13
       },
       {
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/DropdownMenu-1280-dark.png",
-        "phase": "after",
-        "component": "DropdownMenu",
-        "viewport": "1280",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "f5ea1254c0089a1934d754098f60e63b44e03ae671eea935a92025b2c4814efa",
+        "brightness": 34.73
       },
       {
+        "phase": "after",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/Tooltip-1280-dark.png",
-        "phase": "after",
-        "component": "Tooltip",
-        "viewport": "1280",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "144f834380191a39f5e3b6ec42a95aabedbf9f148b1f356bf49625039ba18e3a",
+        "brightness": 34.51
       },
       {
+        "phase": "after",
+        "component": "Dialog",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/Dialog-1280-light.png",
-        "phase": "after",
-        "component": "Dialog",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "05fe6d573732a53dd3f2fdcbca0501d4e16f2334b3df0ce1083452d4eb1f1bfd",
+        "brightness": 225.53
       },
       {
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/Popover-1280-light.png",
-        "phase": "after",
-        "component": "Popover",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "9b6ee7046298dfb5daf44caa37328eafd2f8d268ff6730c51189ddf2d36321e4",
+        "brightness": 225.63
       },
       {
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/DropdownMenu-1280-light.png",
-        "phase": "after",
-        "component": "DropdownMenu",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "8625f4b4972ddda744c8bda2202a7958ce6218583534fcd222bddb26c041398e",
+        "brightness": 225.22
       },
       {
+        "phase": "after",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/Tooltip-1280-light.png",
-        "phase": "after",
-        "component": "Tooltip",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "820333e2a1cc961a04454a880515c710b86edf09464bdc2db7f7c9b3ecdffaf8",
+        "brightness": 225.1
       },
       {
+        "phase": "after",
+        "component": "Dialog",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/Dialog-390-dark.png",
-        "phase": "after",
-        "component": "Dialog",
-        "viewport": "390",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "b8fb9b04a057f4b80d40bb213fc68658e9a058e76825d05cc8e45ac788b68fc2",
+        "brightness": 41.9
       },
       {
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/Popover-390-dark.png",
+        "sha256": "a2809a6b204d8ca00e34e98cdf0264491f1f844ea80202372bf4852566b038f1",
+        "brightness": 41.53
+      },
+      {
         "phase": "after",
         "component": "Popover",
         "viewport": "390",
         "theme": "dark",
-        "source": "components-preview-canvas"
-      },
-      {
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true,
         "file": "screenshots/after/Popover-margin-390-dark.png",
-        "phase": "after",
-        "component": "Popover",
-        "viewport": "390",
-        "theme": "dark",
-        "source": "components-preview-canvas-right-placement",
-        "supplemental": true
+        "sha256": "5fa65e14bcc73fed0c50618d2de088e12d303ce8c3abe37be8b6acb1dd2babfe",
+        "brightness": 40.53
       },
       {
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "dark",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/DropdownMenu-390-dark.png",
-        "phase": "after",
-        "component": "DropdownMenu",
-        "viewport": "390",
-        "theme": "dark",
-        "source": "components-preview-canvas"
+        "sha256": "67f0d714c769463d6d9f7edc546aa825488676215018d9515fee8eebd778c729",
+        "brightness": 42.61
       },
       {
-        "file": "screenshots/after/DropdownMenu-margin-390-dark.png",
         "phase": "after",
         "component": "DropdownMenu",
         "viewport": "390",
         "theme": "dark",
         "source": "components-preview-canvas-right-placement",
-        "supplemental": true
+        "supplemental": true,
+        "file": "screenshots/after/DropdownMenu-margin-390-dark.png",
+        "sha256": "22b7ccee190b821027a412c832c13acaf38f11f92edf7926e6195245c10722f2",
+        "brightness": 41.71
       },
       {
-        "file": "screenshots/after/Tooltip-390-dark.png",
         "phase": "after",
         "component": "Tooltip",
         "viewport": "390",
         "theme": "dark",
-        "source": "components-preview-canvas"
+        "source": "components-preview-canvas",
+        "file": "screenshots/after/Tooltip-390-dark.png",
+        "sha256": "eef03cfa0ef8e2401bf473407b18130de212c5d0cbd47d191be227de9aae4241",
+        "brightness": 41.98
       },
       {
-        "file": "screenshots/after/Dialog-390-light.png",
         "phase": "after",
         "component": "Dialog",
         "viewport": "390",
         "theme": "light",
-        "source": "components-preview-canvas"
+        "source": "components-preview-canvas",
+        "file": "screenshots/after/Dialog-390-light.png",
+        "sha256": "a8cb94f53e14a089dddb665d667f5e328973e937793e4b170ae6d0922cc48e92",
+        "brightness": 231.46
       },
       {
+        "phase": "after",
+        "component": "Popover",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/Popover-390-light.png",
+        "sha256": "73e411179eac67f9bc8b3c092d3923c23e1a831d51237cdb3a12b04d80148365",
+        "brightness": 231.25
+      },
+      {
         "phase": "after",
         "component": "Popover",
         "viewport": "390",
         "theme": "light",
-        "source": "components-preview-canvas"
-      },
-      {
+        "source": "components-preview-canvas-right-placement",
+        "supplemental": true,
         "file": "screenshots/after/Popover-margin-390-light.png",
-        "phase": "after",
-        "component": "Popover",
-        "viewport": "390",
-        "theme": "light",
-        "source": "components-preview-canvas-right-placement",
-        "supplemental": true
+        "sha256": "cc9534148f438eb58cac136bf01796908fe37f51b688f268741c93b059f26b30",
+        "brightness": 231.99
       },
       {
+        "phase": "after",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "theme": "light",
+        "source": "components-preview-canvas",
         "file": "screenshots/after/DropdownMenu-390-light.png",
-        "phase": "after",
-        "component": "DropdownMenu",
-        "viewport": "390",
-        "theme": "light",
-        "source": "components-preview-canvas"
+        "sha256": "2a1762a2a73ac160fa8113504836f4cdbd662a695752e65c3c54fca8e0d18805",
+        "brightness": 230.39
       },
       {
-        "file": "screenshots/after/DropdownMenu-margin-390-light.png",
         "phase": "after",
         "component": "DropdownMenu",
         "viewport": "390",
         "theme": "light",
         "source": "components-preview-canvas-right-placement",
-        "supplemental": true
+        "supplemental": true,
+        "file": "screenshots/after/DropdownMenu-margin-390-light.png",
+        "sha256": "c7edd4369882be13df3496f8a6d60a3a36b0ed079b95ec081417d78a34d0dd9c",
+        "brightness": 231.15
       },
       {
-        "file": "screenshots/after/Tooltip-390-light.png",
         "phase": "after",
         "component": "Tooltip",
         "viewport": "390",
         "theme": "light",
-        "source": "components-preview-canvas"
+        "source": "components-preview-canvas",
+        "file": "screenshots/after/Tooltip-390-light.png",
+        "sha256": "b92f46774cbf0368f062b0bfc673789c18dce836f1c8040f06b03d820f3c583e",
+        "brightness": 230.21
       },
       {
+        "phase": "after",
+        "component": "ContextMenu",
+        "viewport": "1280",
+        "theme": "dark",
+        "source": "production-workspace-contextmenu",
         "file": "screenshots/after/ContextMenu-1280-dark.png",
+        "sha256": "dd301c83a9bfd37842ad7adfe9f8f3a9e3b1d9f0ae0958c09b14b375af94507b",
+        "brightness": 38.88
+      },
+      {
         "phase": "after",
         "component": "ContextMenu",
         "viewport": "1280",
-        "theme": "dark",
-        "source": "production-workspace-contextmenu"
-      },
-      {
+        "theme": "light",
+        "source": "production-workspace-contextmenu",
         "file": "screenshots/after/ContextMenu-1280-light.png",
-        "phase": "after",
-        "component": "ContextMenu",
-        "viewport": "1280",
-        "theme": "light",
-        "source": "production-workspace-contextmenu"
+        "sha256": "06217cdc9619b7eb83ef378897c94439d645a3d67a63487d573ad69d630ceb75",
+        "brightness": 240.95
       },
       {
-        "file": "screenshots/after/ContextMenu-390-dark.png",
         "phase": "after",
         "component": "ContextMenu",
         "viewport": "390",
         "theme": "dark",
-        "source": "production-workspace-contextmenu"
+        "source": "production-workspace-contextmenu",
+        "file": "screenshots/after/ContextMenu-390-dark.png",
+        "sha256": "c857af1cf49be9546dde6616cabeefe5693c7f0c61478b6d47304889525c5023",
+        "brightness": 45.58
       },
       {
-        "file": "screenshots/after/ContextMenu-390-light.png",
         "phase": "after",
         "component": "ContextMenu",
         "viewport": "390",
         "theme": "light",
-        "source": "production-workspace-contextmenu"
+        "source": "production-workspace-contextmenu",
+        "file": "screenshots/after/ContextMenu-390-light.png",
+        "sha256": "1c5b0664ea362d5aa058330511ffcd869aeb5d8709f83cc2fc0d504e5d2b0cf4",
+        "brightness": 235.97
       }
     ]
   },
@@ -2467,100 +2724,104 @@
           "errors": [],
           "menu": {
             "x": 475,
-            "y": 339,
-            "w": 200,
+            "y": 345,
+            "w": 201,
             "h": 178,
-            "right": 675,
-            "bottom": 517
+            "right": 676,
+            "bottom": 523
           },
           "pointer": {
             "x": 475,
-            "y": 333
+            "y": 339
           },
           "window": {
             "width": 1280,
             "height": 800
           },
-          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "items": 6,
+          "text": "Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session",
           "derived": {
             "offsetY": 6,
-            "marginRight": 605,
-            "marginBottom": 283
+            "marginRight": 604,
+            "marginBottom": 277
           }
         },
         "1280-light": {
           "errors": [],
           "menu": {
             "x": 475,
-            "y": 339,
-            "w": 200,
+            "y": 345,
+            "w": 201,
             "h": 178,
-            "right": 675,
-            "bottom": 517
+            "right": 676,
+            "bottom": 523
           },
           "pointer": {
             "x": 475,
-            "y": 333
+            "y": 339
           },
           "window": {
             "width": 1280,
             "height": 800
           },
-          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "items": 6,
+          "text": "Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session",
           "derived": {
             "offsetY": 6,
-            "marginRight": 605,
-            "marginBottom": 283
+            "marginRight": 604,
+            "marginBottom": 277
           }
         },
         "390-dark": {
           "errors": [],
           "menu": {
-            "x": 182,
-            "y": 366,
-            "w": 200,
+            "x": 181,
+            "y": 388,
+            "w": 201,
             "h": 178,
             "right": 382,
-            "bottom": 544
+            "bottom": 566
           },
           "pointer": {
-            "x": 362,
-            "y": 360
+            "x": 350,
+            "y": 382
           },
           "window": {
             "width": 390,
             "height": 844
           },
-          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "items": 6,
+          "text": "Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session",
           "derived": {
             "offsetY": 6,
             "marginRight": 8,
-            "marginBottom": 300
+            "marginBottom": 278
           }
         },
         "390-light": {
           "errors": [],
           "menu": {
-            "x": 182,
-            "y": 366,
-            "w": 200,
+            "x": 181,
+            "y": 388,
+            "w": 201,
             "h": 178,
             "right": 382,
-            "bottom": 544
+            "bottom": 566
           },
           "pointer": {
-            "x": 362,
-            "y": 360
+            "x": 350,
+            "y": 382
           },
           "window": {
             "width": 390,
             "height": 844
           },
-          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "items": 6,
+          "text": "Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session",
           "derived": {
             "offsetY": 6,
             "marginRight": 8,
-            "marginBottom": 300
+            "marginBottom": 278
           }
         }
       }
@@ -3435,100 +3696,104 @@
           "errors": [],
           "menu": {
             "x": 475,
-            "y": 337,
-            "w": 200,
+            "y": 343,
+            "w": 201,
             "h": 178,
-            "right": 675,
-            "bottom": 515
+            "right": 676,
+            "bottom": 521
           },
           "pointer": {
             "x": 475,
-            "y": 333
+            "y": 339
           },
           "window": {
             "width": 1280,
             "height": 800
           },
-          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "items": 6,
+          "text": "Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session",
           "derived": {
             "offsetY": 4,
-            "marginRight": 605,
-            "marginBottom": 285
+            "marginRight": 604,
+            "marginBottom": 279
           }
         },
         "1280-light": {
           "errors": [],
           "menu": {
             "x": 475,
-            "y": 337,
-            "w": 200,
+            "y": 343,
+            "w": 201,
             "h": 178,
-            "right": 675,
-            "bottom": 515
+            "right": 676,
+            "bottom": 521
           },
           "pointer": {
             "x": 475,
-            "y": 333
+            "y": 339
           },
           "window": {
             "width": 1280,
             "height": 800
           },
-          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "items": 6,
+          "text": "Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session",
           "derived": {
             "offsetY": 4,
-            "marginRight": 605,
-            "marginBottom": 285
+            "marginRight": 604,
+            "marginBottom": 279
           }
         },
         "390-dark": {
           "errors": [],
           "menu": {
-            "x": 186,
-            "y": 364,
-            "w": 200,
+            "x": 185,
+            "y": 386,
+            "w": 201,
             "h": 178,
             "right": 386,
-            "bottom": 542
+            "bottom": 564
           },
           "pointer": {
-            "x": 362,
-            "y": 360
+            "x": 350,
+            "y": 382
           },
           "window": {
             "width": 390,
             "height": 844
           },
-          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "items": 6,
+          "text": "Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session",
           "derived": {
             "offsetY": 4,
             "marginRight": 4,
-            "marginBottom": 302
+            "marginBottom": 280
           }
         },
         "390-light": {
           "errors": [],
           "menu": {
-            "x": 186,
-            "y": 364,
-            "w": 200,
+            "x": 185,
+            "y": 386,
+            "w": 201,
             "h": 178,
             "right": 386,
-            "bottom": 542
+            "bottom": 564
           },
           "pointer": {
-            "x": 362,
-            "y": 360
+            "x": 350,
+            "y": 382
           },
           "window": {
             "width": 390,
             "height": 844
           },
-          "text": "置顶置底关联到项目 · 新建Bash Sandbox…导出会话删除会话",
+          "items": 6,
+          "text": "Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session",
           "derived": {
             "offsetY": 4,
             "marginRight": 4,
-            "marginBottom": 302
+            "marginBottom": 280
           }
         }
       }
@@ -3537,14 +3802,78 @@
   "production": {
     "before": {
       "screenshots": [
-        "production/before/kit-fixture-1280-dark.png",
-        "production/before/kit-prod-1280-dark.png",
-        "production/before/kit-fixture-1280-light.png",
-        "production/before/kit-prod-1280-light.png",
-        "production/before/kit-fixture-390-dark.png",
-        "production/before/kit-prod-390-dark.png",
-        "production/before/kit-fixture-390-light.png",
-        "production/before/kit-prod-390-light.png"
+        {
+          "phase": "before",
+          "route": "kit-fixture",
+          "viewport": "1280",
+          "theme": "dark",
+          "file": "production/before/kit-fixture-1280-dark.png",
+          "sha256": "e19ec8513fa5cab7fcb4788ced608108e74dee9badc605e9df3bf07706841980",
+          "brightness": 43.72
+        },
+        {
+          "phase": "before",
+          "route": "kit-prod",
+          "viewport": "1280",
+          "theme": "dark",
+          "file": "production/before/kit-prod-1280-dark.png",
+          "sha256": "8bd7b93885d5ebafba7e788fee10492d3c20fc3af3d43de335c10fd6fb012d0c",
+          "brightness": 30.26
+        },
+        {
+          "phase": "before",
+          "route": "kit-fixture",
+          "viewport": "1280",
+          "theme": "light",
+          "file": "production/before/kit-fixture-1280-light.png",
+          "sha256": "741381e253ec32a544c4f51f0a19f25c134fa0a5bb40a3d12aa1547f8d279cf8",
+          "brightness": 239.52
+        },
+        {
+          "phase": "before",
+          "route": "kit-prod",
+          "viewport": "1280",
+          "theme": "light",
+          "file": "production/before/kit-prod-1280-light.png",
+          "sha256": "c60fa63d2bd63d362e4b0eda8f2a2169dc30850f014494426a99c1aa33f125d6",
+          "brightness": 247.26
+        },
+        {
+          "phase": "before",
+          "route": "kit-fixture",
+          "viewport": "390",
+          "theme": "dark",
+          "file": "production/before/kit-fixture-390-dark.png",
+          "sha256": "babfb4641a18ae7255b2e4a765a15fde10f4f7d8187cf9797848e6111669886d",
+          "brightness": 55.99
+        },
+        {
+          "phase": "before",
+          "route": "kit-prod",
+          "viewport": "390",
+          "theme": "dark",
+          "file": "production/before/kit-prod-390-dark.png",
+          "sha256": "c732fe237850f01e9b9614a10011efcc6f3bdd5b2ee9f73cb9d78c0d2e4af5c6",
+          "brightness": 34.1
+        },
+        {
+          "phase": "before",
+          "route": "kit-fixture",
+          "viewport": "390",
+          "theme": "light",
+          "file": "production/before/kit-fixture-390-light.png",
+          "sha256": "82f39d0d23ef9ddfa57da2543ede6f874d0a5a2ed93ab488afa82193b871125d",
+          "brightness": 226.68
+        },
+        {
+          "phase": "before",
+          "route": "kit-prod",
+          "viewport": "390",
+          "theme": "light",
+          "file": "production/before/kit-prod-390-light.png",
+          "sha256": "87f73dc007428b01859ae975f3a3c1e0cd7be0449463eebae3d100a9a0787392",
+          "brightness": 247.12
+        }
       ],
       "snapshots": {
         "kit-fixture-1280-dark": {
@@ -3555,7 +3884,7 @@
             "kitProdFallback": false,
             "loginGate": false
           },
-          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用 101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n10 件",
+          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 60 件 · 已渲染 60 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 264 件 · 扫描到的模块值 274 件（含公开出口；清单引用 104 · 未引用 170）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n11 件",
           "overflow": {
             "scrollWidth": 1280,
             "scrollHeight": 800,
@@ -3564,10 +3893,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "dark"
+            "keel:appearance": "dark",
+            "nsh:com.fde2e.keel:keel:appearance": "dark"
           },
           "geometry": {
             "kitPage": null,
@@ -3591,10 +3922,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "dark"
+            "keel:appearance": "dark",
+            "nsh:com.fde2e.keel:keel:appearance": "dark"
           },
           "geometry": {
             "kitPage": null,
@@ -3614,7 +3947,7 @@
             "kitProdFallback": false,
             "loginGate": false
           },
-          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用 101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n10 件",
+          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 60 件 · 已渲染 60 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 264 件 · 扫描到的模块值 274 件（含公开出口；清单引用 104 · 未引用 170）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n11 件",
           "overflow": {
             "scrollWidth": 1280,
             "scrollHeight": 800,
@@ -3623,10 +3956,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "light"
+            "keel:appearance": "light",
+            "nsh:com.fde2e.keel:keel:appearance": "light"
           },
           "geometry": {
             "kitPage": null,
@@ -3650,10 +3985,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "light"
+            "keel:appearance": "light",
+            "nsh:com.fde2e.keel:keel:appearance": "light"
           },
           "geometry": {
             "kitPage": null,
@@ -3673,7 +4010,7 @@
             "kitProdFallback": false,
             "loginGate": false
           },
-          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime\n出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用\n101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n10 件\nButt",
+          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 60 件 · 已渲染 60 · 复合对象 0 · 缺件 0 · 公开\nruntime 出口 264 件 · 扫描到的模块值 274 件（含公开出口；\n清单引用 104 · 未引用 170）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n11 件\nBut",
           "overflow": {
             "scrollWidth": 390,
             "scrollHeight": 844,
@@ -3682,10 +4019,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "dark"
+            "keel:appearance": "dark",
+            "nsh:com.fde2e.keel:keel:appearance": "dark"
           },
           "geometry": {
             "kitPage": null,
@@ -3709,10 +4048,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "dark"
+            "keel:appearance": "dark",
+            "nsh:com.fde2e.keel:keel:appearance": "dark"
           },
           "geometry": {
             "kitPage": null,
@@ -3732,7 +4073,7 @@
             "kitProdFallback": false,
             "loginGate": false
           },
-          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime\n出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用\n101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n10 件\nButt",
+          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 60 件 · 已渲染 60 · 复合对象 0 · 缺件 0 · 公开\nruntime 出口 264 件 · 扫描到的模块值 274 件（含公开出口；\n清单引用 104 · 未引用 170）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n11 件\nBut",
           "overflow": {
             "scrollWidth": 390,
             "scrollHeight": 844,
@@ -3741,10 +4082,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "light"
+            "keel:appearance": "light",
+            "nsh:com.fde2e.keel:keel:appearance": "light"
           },
           "geometry": {
             "kitPage": null,
@@ -3768,10 +4111,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "light"
+            "keel:appearance": "light",
+            "nsh:com.fde2e.keel:keel:appearance": "light"
           },
           "geometry": {
             "kitPage": null,
@@ -3788,14 +4133,78 @@
     },
     "after": {
       "screenshots": [
-        "production/after/kit-fixture-1280-dark.png",
-        "production/after/kit-prod-1280-dark.png",
-        "production/after/kit-fixture-1280-light.png",
-        "production/after/kit-prod-1280-light.png",
-        "production/after/kit-fixture-390-dark.png",
-        "production/after/kit-prod-390-dark.png",
-        "production/after/kit-fixture-390-light.png",
-        "production/after/kit-prod-390-light.png"
+        {
+          "phase": "after",
+          "route": "kit-fixture",
+          "viewport": "1280",
+          "theme": "dark",
+          "file": "production/after/kit-fixture-1280-dark.png",
+          "sha256": "5f14f92bbd045f305e679a45d0c39c811c1d34ced9ccbf480c0d80d6180a3cfa",
+          "brightness": 43.72
+        },
+        {
+          "phase": "after",
+          "route": "kit-prod",
+          "viewport": "1280",
+          "theme": "dark",
+          "file": "production/after/kit-prod-1280-dark.png",
+          "sha256": "8bd7b93885d5ebafba7e788fee10492d3c20fc3af3d43de335c10fd6fb012d0c",
+          "brightness": 30.26
+        },
+        {
+          "phase": "after",
+          "route": "kit-fixture",
+          "viewport": "1280",
+          "theme": "light",
+          "file": "production/after/kit-fixture-1280-light.png",
+          "sha256": "00ab8af4307e20bb86d595cf90343eb68c119301aeed736c055218815034ad3a",
+          "brightness": 239.52
+        },
+        {
+          "phase": "after",
+          "route": "kit-prod",
+          "viewport": "1280",
+          "theme": "light",
+          "file": "production/after/kit-prod-1280-light.png",
+          "sha256": "c60fa63d2bd63d362e4b0eda8f2a2169dc30850f014494426a99c1aa33f125d6",
+          "brightness": 247.26
+        },
+        {
+          "phase": "after",
+          "route": "kit-fixture",
+          "viewport": "390",
+          "theme": "dark",
+          "file": "production/after/kit-fixture-390-dark.png",
+          "sha256": "babfb4641a18ae7255b2e4a765a15fde10f4f7d8187cf9797848e6111669886d",
+          "brightness": 55.99
+        },
+        {
+          "phase": "after",
+          "route": "kit-prod",
+          "viewport": "390",
+          "theme": "dark",
+          "file": "production/after/kit-prod-390-dark.png",
+          "sha256": "c732fe237850f01e9b9614a10011efcc6f3bdd5b2ee9f73cb9d78c0d2e4af5c6",
+          "brightness": 34.1
+        },
+        {
+          "phase": "after",
+          "route": "kit-fixture",
+          "viewport": "390",
+          "theme": "light",
+          "file": "production/after/kit-fixture-390-light.png",
+          "sha256": "82f39d0d23ef9ddfa57da2543ede6f874d0a5a2ed93ab488afa82193b871125d",
+          "brightness": 226.68
+        },
+        {
+          "phase": "after",
+          "route": "kit-prod",
+          "viewport": "390",
+          "theme": "light",
+          "file": "production/after/kit-prod-390-light.png",
+          "sha256": "87f73dc007428b01859ae975f3a3c1e0cd7be0449463eebae3d100a9a0787392",
+          "brightness": 247.12
+        }
       ],
       "snapshots": {
         "kit-fixture-1280-dark": {
@@ -3806,7 +4215,7 @@
             "kitProdFallback": false,
             "loginGate": false
           },
-          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用 101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n10 件",
+          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 60 件 · 已渲染 60 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 264 件 · 扫描到的模块值 274 件（含公开出口；清单引用 104 · 未引用 170）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n11 件",
           "overflow": {
             "scrollWidth": 1280,
             "scrollHeight": 800,
@@ -3815,10 +4224,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "dark"
+            "keel:appearance": "dark",
+            "nsh:com.fde2e.keel:keel:appearance": "dark"
           },
           "geometry": {
             "kitPage": null,
@@ -3842,10 +4253,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "dark"
+            "keel:appearance": "dark",
+            "nsh:com.fde2e.keel:keel:appearance": "dark"
           },
           "geometry": {
             "kitPage": null,
@@ -3865,7 +4278,7 @@
             "kitProdFallback": false,
             "loginGate": false
           },
-          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用 101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n10 件",
+          "textHead": "保存失败 已保存 已保存\nKEEL\nKit\n4\nKeel UI Kit Gallery\n组件清单 60 件 · 已渲染 60 · 复合对象 0 · 缺件 0 · 公开 runtime 出口 264 件 · 扫描到的模块值 274 件（含公开出口；清单引用 104 · 未引用 170）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled / error（显示件为 default / empty）\nC1 · 基础件\n11 件",
           "overflow": {
             "scrollWidth": 1280,
             "scrollHeight": 800,
@@ -3874,10 +4287,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "light"
+            "keel:appearance": "light",
+            "nsh:com.fde2e.keel:keel:appearance": "light"
           },
           "geometry": {
             "kitPage": null,
@@ -3901,10 +4316,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "light"
+            "keel:appearance": "light",
+            "nsh:com.fde2e.keel:keel:appearance": "light"
           },
           "geometry": {
             "kitPage": null,
@@ -3924,7 +4341,7 @@
             "kitProdFallback": false,
             "loginGate": false
           },
-          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime\n出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用\n101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n10 件\nButt",
+          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 60 件 · 已渲染 60 · 复合对象 0 · 缺件 0 · 公开\nruntime 出口 264 件 · 扫描到的模块值 274 件（含公开出口；\n清单引用 104 · 未引用 170）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n11 件\nBut",
           "overflow": {
             "scrollWidth": 390,
             "scrollHeight": 844,
@@ -3933,10 +4350,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "dark"
+            "keel:appearance": "dark",
+            "nsh:com.fde2e.keel:keel:appearance": "dark"
           },
           "geometry": {
             "kitPage": null,
@@ -3960,10 +4379,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "dark"
+            "keel:appearance": "dark",
+            "nsh:com.fde2e.keel:keel:appearance": "dark"
           },
           "geometry": {
             "kitPage": null,
@@ -3983,7 +4404,7 @@
             "kitProdFallback": false,
             "loginGate": false
           },
-          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 57 件 · 已渲染 57 · 复合对象 0 · 缺件 0 · 公开 runtime\n出口 260 件 · 扫描到的模块值 270 件（含公开出口；清单引用\n101 · 未引用 169）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n10 件\nButt",
+          "textHead": "保存失败 已保存 已保存\nKit\n4\nKeel UI Kit Gallery\n组件清单 60 件 · 已渲染 60 · 复合对象 0 · 缺件 0 · 公开\nruntime 出口 264 件 · 扫描到的模块值 274 件（含公开出口；\n清单引用 104 · 未引用 170）\n公共出口：web/src/ui/kit（index） · 状态：每组 default / disabled /\nerror（显示件为 default / empty）\nC1 · 基础件\n11 件\nBut",
           "overflow": {
             "scrollWidth": 390,
             "scrollHeight": 844,
@@ -3992,10 +4413,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "light"
+            "keel:appearance": "light",
+            "nsh:com.fde2e.keel:keel:appearance": "light"
           },
           "geometry": {
             "kitPage": null,
@@ -4019,10 +4442,12 @@
             "overflowX": false
           },
           "storageKeys": [
-            "keel:appearance"
+            "keel:appearance",
+            "nsh:com.fde2e.keel:keel:appearance"
           ],
           "storage": {
-            "keel:appearance": "light"
+            "keel:appearance": "light",
+            "nsh:com.fde2e.keel:keel:appearance": "light"
           },
           "geometry": {
             "kitPage": null,
@@ -4048,44 +4473,44 @@
           {
             "file": "screenshots/before/Dialog-1280-dark.png",
             "exists": true,
-            "sha256": "c1b8032a0c73c003ef938cce9a304bcf2551052fd7e376702325f02a4017b488"
+            "sha256": "ccc16f2ec38505ccbaf39d7642f5834280395cb94f2c2f47ef3e504e7f1a868b"
           },
           {
             "file": "screenshots/before/Dialog-1280-light.png",
             "exists": true,
-            "sha256": "0c39483b806e59512a25f0c38fa6865d9caf6cb3c1097a54be047f6c1c399e1e"
+            "sha256": "283736a037aafda16b11c4c7304640d83280b7c077b14f01412e750a5a03ce58"
           },
           {
             "file": "screenshots/before/Dialog-390-dark.png",
             "exists": true,
-            "sha256": "f1fa237e28c4ee8519fe0881f3551c212c5b609fa71e53ca80b93454e89fa598"
+            "sha256": "5cb2fb8261bb7c4ce9df22a40676eb3ff7b0f671f7e923ad650c307cfadf22f3"
           },
           {
             "file": "screenshots/before/Dialog-390-light.png",
             "exists": true,
-            "sha256": "15331ccc3298bc1c4ce21421374229d41f56f7e08ada9f80f2b26e7c0b766c12"
+            "sha256": "6caae3caf5baf9beb222872b807dd4826da9630f19e10d90c7968ffd90dbdf49"
           }
         ],
         "after": [
           {
             "file": "screenshots/after/Dialog-1280-dark.png",
             "exists": true,
-            "sha256": "82d045674cbee55ddce763ee1c05b8bf64ca66486e63105ec4fa8b63a7d9b14b"
+            "sha256": "5da63e23605d692ebb9aae47048a8bd0ca7b3475d234242877ebb1018fe1732c"
           },
           {
             "file": "screenshots/after/Dialog-1280-light.png",
             "exists": true,
-            "sha256": "29c031a1dd603148d29bc8d8ed6687f24114278af4b9f21a21736565d2e7da6e"
+            "sha256": "05fe6d573732a53dd3f2fdcbca0501d4e16f2334b3df0ce1083452d4eb1f1bfd"
           },
           {
             "file": "screenshots/after/Dialog-390-dark.png",
             "exists": true,
-            "sha256": "82e0d7c152904a2d363241d33f5c521ebb4b0a8954dfedee2bdeb5a6df4d5c8b"
+            "sha256": "b8fb9b04a057f4b80d40bb213fc68658e9a058e76825d05cc8e45ac788b68fc2"
           },
           {
             "file": "screenshots/after/Dialog-390-light.png",
             "exists": true,
-            "sha256": "cfa394487e462d0cbe1c4aa073d35687cabc2208b2a5cff63f9bf7483165f446"
+            "sha256": "a8cb94f53e14a089dddb665d667f5e328973e937793e4b170ae6d0922cc48e92"
           }
         ]
       },
@@ -4233,36 +4658,6 @@
           "pass": true,
           "detail": "{\"sectionGap\":12,\"paddingLeft\":17,\"headerGap\":4}",
           "file": "web/src/ui/kit/components/dialog.tsx"
-        },
-        {
-          "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
-          "pass": true,
-          "detail": "[]"
-        },
-        {
-          "name": "before: Popover inner gap harness renders two 20px children",
-          "pass": true,
-          "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
-        },
-        {
-          "name": "before: Popover inner content gap == 8",
-          "pass": true,
-          "detail": "{\"gap\":8}"
-        },
-        {
-          "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
-          "pass": true,
-          "detail": "[]"
-        },
-        {
-          "name": "after: Popover inner gap harness renders two 20px children",
-          "pass": true,
-          "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
-        },
-        {
-          "name": "after: Popover inner content gap == 12",
-          "pass": true,
-          "detail": "{\"gap\":12}"
         }
       ],
       "changedProperties": [
@@ -4282,64 +4677,64 @@
           {
             "file": "screenshots/before/Popover-1280-dark.png",
             "exists": true,
-            "sha256": "d3826ca4d76c934a7d0d4084442a6c554b0f170608e6fc674b4279a19c2971b7"
+            "sha256": "59a309d6db98761e869835ef7754dc8d189cfde2c2275a6244f80f66e3e38f6f"
           },
           {
             "file": "screenshots/before/Popover-1280-light.png",
             "exists": true,
-            "sha256": "588100cbd7bec814534cf5c38e8536c606de3e80083b6923e6a033f5a40d36c3"
+            "sha256": "df2099c949b1950faa1f45f227cadffbfed988c67c141fc1f3ed5ca06cb60e87"
           },
           {
             "file": "screenshots/before/Popover-390-dark.png",
             "exists": true,
-            "sha256": "0e8c68e4830ae74401be1ea4c331a7123927ff9f5c96d0d4945fd1fe60319435"
+            "sha256": "336a5f68267472da22aa856ef0301bd5d028808827c707e01d1ca54327e0d295"
           },
           {
             "file": "screenshots/before/Popover-390-light.png",
             "exists": true,
-            "sha256": "8f8483275153bbf42e973fcfa3817ec8e5b0dc0e9ea8f3336d62e4a19ee81b41"
+            "sha256": "7380a73356fd6e71297c1fad45f31ca051288140357480cbcf362c437bc97c63"
           },
           {
             "file": "screenshots/before/Popover-margin-390-dark.png",
             "exists": true,
-            "sha256": "e562de865500dea825a4bbec4d859c74ce0d362050cd37fd77b8878b8f1da4ef"
+            "sha256": "971c245f214b62343070a618f1403bdf732a9bf42692b03a450d3dced004144a"
           },
           {
             "file": "screenshots/before/Popover-margin-390-light.png",
             "exists": true,
-            "sha256": "b2fbbf630cea13f3937f2006c86fef2f9a0b4d7b7cd4af8afafd139d4ce68a45"
+            "sha256": "ba454e556ca55b8d0ae177570c37391151ef094d8eceb7eb76e63df7b9597570"
           }
         ],
         "after": [
           {
             "file": "screenshots/after/Popover-1280-dark.png",
             "exists": true,
-            "sha256": "90bc9eb67b749d052c3a392c71ca02ad62cb5325154ba1833716deedab00f1a0"
+            "sha256": "b783cfd2816b9f44a231b6b777a1512abf4623a861f94c42005938083b3f0366"
           },
           {
             "file": "screenshots/after/Popover-1280-light.png",
             "exists": true,
-            "sha256": "c3033479c88420e88331f3a26b1ace585bdda6b9812d194bd1db703aa2afa721"
+            "sha256": "9b6ee7046298dfb5daf44caa37328eafd2f8d268ff6730c51189ddf2d36321e4"
           },
           {
             "file": "screenshots/after/Popover-390-dark.png",
             "exists": true,
-            "sha256": "d057e756f1fa24dcc774eaf1af7082b4f931d155b95b286534cf832182ad6169"
+            "sha256": "a2809a6b204d8ca00e34e98cdf0264491f1f844ea80202372bf4852566b038f1"
           },
           {
             "file": "screenshots/after/Popover-390-light.png",
             "exists": true,
-            "sha256": "568b81c84d8fb5d6ac1ca3fba5bcf61330355316f3307bc516ce577ca1b7f028"
+            "sha256": "73e411179eac67f9bc8b3c092d3923c23e1a831d51237cdb3a12b04d80148365"
           },
           {
             "file": "screenshots/after/Popover-margin-390-dark.png",
             "exists": true,
-            "sha256": "87bd0ff2b824dcd7840e4a8198d021c36ed1cf8358b28453b36fe9e99c9ffebb"
+            "sha256": "5fa65e14bcc73fed0c50618d2de088e12d303ce8c3abe37be8b6acb1dd2babfe"
           },
           {
             "file": "screenshots/after/Popover-margin-390-light.png",
             "exists": true,
-            "sha256": "b791e860a66993e69e957abea34378a8d11805d0d297b81ead56e93c3d7dc327"
+            "sha256": "cc9534148f438eb58cac136bf01796908fe37f51b688f268741c93b059f26b30"
           }
         ]
       },
@@ -4513,44 +4908,44 @@
           {
             "file": "screenshots/before/ContextMenu-1280-dark.png",
             "exists": true,
-            "sha256": "6311e833a5a44f30abb6a0e2e26134737b3c6b751e139dc8a6cc3b6451ca0629"
+            "sha256": "7e39a598bf6366ede94e401ce6dce6a70feb39ceb4412199caab2cfa2bddd025"
           },
           {
             "file": "screenshots/before/ContextMenu-1280-light.png",
             "exists": true,
-            "sha256": "6311e833a5a44f30abb6a0e2e26134737b3c6b751e139dc8a6cc3b6451ca0629"
+            "sha256": "23d567947ad8534bb3f97ca11bbe875e645b787a3d7331632b3ce8a455092676"
           },
           {
             "file": "screenshots/before/ContextMenu-390-dark.png",
             "exists": true,
-            "sha256": "6c3a53336f5fda00aa19f1e2c237f87aa62b3b07480b10c651bf6d84208c8f1f"
+            "sha256": "bf8f3ce59d75e8397c19f637a5e251a5645a8b696a04a1b2c109ec1e9c64be3b"
           },
           {
             "file": "screenshots/before/ContextMenu-390-light.png",
             "exists": true,
-            "sha256": "6c3a53336f5fda00aa19f1e2c237f87aa62b3b07480b10c651bf6d84208c8f1f"
+            "sha256": "291c501a751d6aa73722c1825c06c7b4dc66da9670edf81cce31c78ecffab5b9"
           }
         ],
         "after": [
           {
             "file": "screenshots/after/ContextMenu-1280-dark.png",
             "exists": true,
-            "sha256": "5537f10a9bd20820cf2f7e3ff1dc50be192e5a685c00a6e20a2735b9efc0dac1"
+            "sha256": "dd301c83a9bfd37842ad7adfe9f8f3a9e3b1d9f0ae0958c09b14b375af94507b"
           },
           {
             "file": "screenshots/after/ContextMenu-1280-light.png",
             "exists": true,
-            "sha256": "5537f10a9bd20820cf2f7e3ff1dc50be192e5a685c00a6e20a2735b9efc0dac1"
+            "sha256": "06217cdc9619b7eb83ef378897c94439d645a3d67a63487d573ad69d630ceb75"
           },
           {
             "file": "screenshots/after/ContextMenu-390-dark.png",
             "exists": true,
-            "sha256": "05c61b1d1602f3153cc35a7389e23ebaa9afcd18561f6f7c8a5f52c69566e8f2"
+            "sha256": "c857af1cf49be9546dde6616cabeefe5693c7f0c61478b6d47304889525c5023"
           },
           {
             "file": "screenshots/after/ContextMenu-390-light.png",
             "exists": true,
-            "sha256": "05c61b1d1602f3153cc35a7389e23ebaa9afcd18561f6f7c8a5f52c69566e8f2"
+            "sha256": "1c5b0664ea362d5aa058330511ffcd869aeb5d8709f83cc2fc0d504e5d2b0cf4"
           }
         ]
       },
@@ -4558,104 +4953,74 @@
         {
           "name": "before 1280-dark ContextMenu: pointer offset == 6px",
           "pass": true,
-          "detail": "{\"offsetY\":6,\"marginRight\":605,\"marginBottom\":283}",
+          "detail": "{\"offsetY\":6,\"marginRight\":604,\"marginBottom\":277}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "before 1280-light ContextMenu: pointer offset == 6px",
           "pass": true,
-          "detail": "{\"offsetY\":6,\"marginRight\":605,\"marginBottom\":283}",
+          "detail": "{\"offsetY\":6,\"marginRight\":604,\"marginBottom\":277}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "before 390-dark ContextMenu: pointer offset == 6px",
           "pass": true,
-          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":278}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "before 390-dark ContextMenu: safe-area margin == 8px",
           "pass": true,
-          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":278}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "before 390-light ContextMenu: pointer offset == 6px",
           "pass": true,
-          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":278}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "before 390-light ContextMenu: safe-area margin == 8px",
           "pass": true,
-          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":300}",
+          "detail": "{\"offsetY\":6,\"marginRight\":8,\"marginBottom\":278}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "after 1280-dark ContextMenu: pointer offset == 4px",
           "pass": true,
-          "detail": "{\"offsetY\":4,\"marginRight\":605,\"marginBottom\":285}",
+          "detail": "{\"offsetY\":4,\"marginRight\":604,\"marginBottom\":279}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "after 1280-light ContextMenu: pointer offset == 4px",
           "pass": true,
-          "detail": "{\"offsetY\":4,\"marginRight\":605,\"marginBottom\":285}",
+          "detail": "{\"offsetY\":4,\"marginRight\":604,\"marginBottom\":279}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "after 390-dark ContextMenu: pointer offset == 4px",
           "pass": true,
-          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":280}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "after 390-dark ContextMenu: safe-area margin == 4px",
           "pass": true,
-          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":280}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "after 390-light ContextMenu: pointer offset == 4px",
           "pass": true,
-          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":280}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
         },
         {
           "name": "after 390-light ContextMenu: safe-area margin == 4px",
           "pass": true,
-          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":302}",
+          "detail": "{\"offsetY\":4,\"marginRight\":4,\"marginBottom\":280}",
           "file": "web/src/ui/kit/components/context-menu.tsx"
-        },
-        {
-          "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
-          "pass": true,
-          "detail": "[]"
-        },
-        {
-          "name": "before: Popover inner gap harness renders two 20px children",
-          "pass": true,
-          "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
-        },
-        {
-          "name": "before: Popover inner content gap == 8",
-          "pass": true,
-          "detail": "{\"gap\":8}"
-        },
-        {
-          "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
-          "pass": true,
-          "detail": "[]"
-        },
-        {
-          "name": "after: Popover inner gap harness renders two 20px children",
-          "pass": true,
-          "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
-        },
-        {
-          "name": "after: Popover inner content gap == 12",
-          "pass": true,
-          "detail": "{\"gap\":12}"
         }
       ],
       "changedProperties": [
@@ -4674,64 +5039,64 @@
           {
             "file": "screenshots/before/DropdownMenu-1280-dark.png",
             "exists": true,
-            "sha256": "06645773c65e799afd33fd2bc08d3422cf03b182936b27b508ff76c44949bdb8"
+            "sha256": "f4789258f6a271e020e6f9d24b42d5585a62efd24a320a71ddc06c6151c86cf5"
           },
           {
             "file": "screenshots/before/DropdownMenu-1280-light.png",
             "exists": true,
-            "sha256": "d6a1b30ff0cbe5f102e0c37747037390808d3faed25cae260d2f452eebe2ab4e"
+            "sha256": "2c8a4e1bc14e50d4a589d37ce371f4535bb659fccb11117a46e5f58f1f7e5276"
           },
           {
             "file": "screenshots/before/DropdownMenu-390-dark.png",
             "exists": true,
-            "sha256": "f6ef27a99bac83c1357d7e886f6e463efd7bb409617a2a6ff8cda0a64b7222b7"
+            "sha256": "182540f027df5a2d6408f69f9e9276de7873ef5a57af3ebcf395c5efb9c20c50"
           },
           {
             "file": "screenshots/before/DropdownMenu-390-light.png",
             "exists": true,
-            "sha256": "84b52647e20707250008278bccbd0daf1b203d84523454a026c81b616a441c8b"
+            "sha256": "f908b1097a4ecd5f6e38356320f2fa03a0e8756893f9213a10c5a9ff75fae0c2"
           },
           {
             "file": "screenshots/before/DropdownMenu-margin-390-dark.png",
             "exists": true,
-            "sha256": "cc1f5b00a461fe5e502b0bcfa5d9f95ee57e7bc73f9123f12570b9ef94cf04cd"
+            "sha256": "b8a3e46d58e2dbe88f45307f2ab056c59d6805f2b16d80e2eb0866ad03df3bcb"
           },
           {
             "file": "screenshots/before/DropdownMenu-margin-390-light.png",
             "exists": true,
-            "sha256": "77049ddadc8fa0f12ed67c2065f317a59448f2df24f3f31463c554bcf835bf61"
+            "sha256": "148b45c1b8c4c2714022d4b33c430409515248f4749b67f9df20155a1e5cc2fe"
           }
         ],
         "after": [
           {
             "file": "screenshots/after/DropdownMenu-1280-dark.png",
             "exists": true,
-            "sha256": "7d799a3cddaeb60ce3273703ba82e049e2195419e1206b177bff0a39b18d70bd"
+            "sha256": "f5ea1254c0089a1934d754098f60e63b44e03ae671eea935a92025b2c4814efa"
           },
           {
             "file": "screenshots/after/DropdownMenu-1280-light.png",
             "exists": true,
-            "sha256": "a9f429a439709db334c8b0cb887c43923628f59f8f599f28157e087452c8b498"
+            "sha256": "8625f4b4972ddda744c8bda2202a7958ce6218583534fcd222bddb26c041398e"
           },
           {
             "file": "screenshots/after/DropdownMenu-390-dark.png",
             "exists": true,
-            "sha256": "fec2d64ae7a162c76115f7f91f5c84717715e429fe9ca31f7ff8bcbb58fb6b39"
+            "sha256": "67f0d714c769463d6d9f7edc546aa825488676215018d9515fee8eebd778c729"
           },
           {
             "file": "screenshots/after/DropdownMenu-390-light.png",
             "exists": true,
-            "sha256": "a06bd93cb2788c76b27e0bf81bff44a09149b695ddcca40ac8aa3113a822ad5b"
+            "sha256": "2a1762a2a73ac160fa8113504836f4cdbd662a695752e65c3c54fca8e0d18805"
           },
           {
             "file": "screenshots/after/DropdownMenu-margin-390-dark.png",
             "exists": true,
-            "sha256": "e5c6bbb9f3ef84d163526cd591a7598c5bfdaaacf68039751ae1501560869f87"
+            "sha256": "22b7ccee190b821027a412c832c13acaf38f11f92edf7926e6195245c10722f2"
           },
           {
             "file": "screenshots/after/DropdownMenu-margin-390-light.png",
             "exists": true,
-            "sha256": "3e5b584b7be04400267ab523642f68510b0ec879ef129faa258f7069c5eaa8af"
+            "sha256": "c7edd4369882be13df3496f8a6d60a3a36b0ed079b95ec081417d78a34d0dd9c"
           }
         ]
       },
@@ -4855,36 +5220,6 @@
           "pass": true,
           "detail": "{\"marginRight\":4,\"offsetRight\":-100}",
           "file": "web/src/ui/kit/components/dropdown-menu.tsx"
-        },
-        {
-          "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
-          "pass": true,
-          "detail": "[]"
-        },
-        {
-          "name": "before: Popover inner gap harness renders two 20px children",
-          "pass": true,
-          "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
-        },
-        {
-          "name": "before: Popover inner content gap == 8",
-          "pass": true,
-          "detail": "{\"gap\":8}"
-        },
-        {
-          "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
-          "pass": true,
-          "detail": "[]"
-        },
-        {
-          "name": "after: Popover inner gap harness renders two 20px children",
-          "pass": true,
-          "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
-        },
-        {
-          "name": "after: Popover inner content gap == 12",
-          "pass": true,
-          "detail": "{\"gap\":12}"
         }
       ],
       "changedProperties": [
@@ -4903,44 +5238,44 @@
           {
             "file": "screenshots/before/Tooltip-1280-dark.png",
             "exists": true,
-            "sha256": "b4d59d501adeb84dd59487f104ddde3e4d3e3f0907ea5e011079e0fa74b4ed6f"
+            "sha256": "3a8c91c7b5ad67a6a943bfc103332f10db4d46f6a52873aa5f62a73067a6289d"
           },
           {
             "file": "screenshots/before/Tooltip-1280-light.png",
             "exists": true,
-            "sha256": "1d8e8e5379b37900fc1554171992e1b6c4a53ab1a2f43dcc384de75fafbb16bd"
+            "sha256": "289187ef63c37264409dc5f2166210fd42f8561c189164d9e2f2c51ef7de4592"
           },
           {
             "file": "screenshots/before/Tooltip-390-dark.png",
             "exists": true,
-            "sha256": "14396a5805c34e841d513d667a60e57737ed1ec3a0b431372f5cbc3ebe6312e6"
+            "sha256": "3d0b9e188d1f2d19891bf52327cba0446558843247b9071dd85cdf0215cd1c40"
           },
           {
             "file": "screenshots/before/Tooltip-390-light.png",
             "exists": true,
-            "sha256": "032b85f2468dd73570e99ba37f151b211755b93bd57e76d3d52266e246a2c90e"
+            "sha256": "94dd23d108045dd3e7388200696d49ff5aa1c504135a00a9cd20fb1b16a71b0b"
           }
         ],
         "after": [
           {
             "file": "screenshots/after/Tooltip-1280-dark.png",
             "exists": true,
-            "sha256": "26a3d6fd502a8321efa5d5c839e6d88a6e727005a2edb08a7a95eb6a9ee2d54c"
+            "sha256": "144f834380191a39f5e3b6ec42a95aabedbf9f148b1f356bf49625039ba18e3a"
           },
           {
             "file": "screenshots/after/Tooltip-1280-light.png",
             "exists": true,
-            "sha256": "9ccf0295975e926fc0670549fa5ce66e5ac58b140a620ea2429e0a78cc3835c0"
+            "sha256": "820333e2a1cc961a04454a880515c710b86edf09464bdc2db7f7c9b3ecdffaf8"
           },
           {
             "file": "screenshots/after/Tooltip-390-dark.png",
             "exists": true,
-            "sha256": "048b440ef7a8fb0d4cd71c835fea227f1336978a3b934881f0d1389bdf7086a8"
+            "sha256": "eef03cfa0ef8e2401bf473407b18130de212c5d0cbd47d191be227de9aae4241"
           },
           {
             "file": "screenshots/after/Tooltip-390-light.png",
             "exists": true,
-            "sha256": "3a8083309a8eefae701ed75d219438cab819a96e15f7a1a70c2a71411ebf95ff"
+            "sha256": "b92f46774cbf0368f062b0bfc673789c18dce836f1c8040f06b03d820f3c583e"
           }
         ]
       },
@@ -5088,36 +5423,6 @@
           "pass": true,
           "detail": "{\"offset\":4,\"paddingLeft\":13,\"paddingTop\":5}",
           "file": "web/src/ui/kit/components/tooltip.tsx"
-        },
-        {
-          "name": "before: Popover inner gap harness has 0 console/page/HTTP errors",
-          "pass": true,
-          "detail": "[]"
-        },
-        {
-          "name": "before: Popover inner gap harness renders two 20px children",
-          "pass": true,
-          "detail": "{\"a\":{\"x\":193,\"y\":76,\"w\":120,\"h\":20,\"bottom\":96},\"b\":{\"x\":193,\"y\":104,\"w\":120,\"h\":20,\"bottom\":124}}"
-        },
-        {
-          "name": "before: Popover inner content gap == 8",
-          "pass": true,
-          "detail": "{\"gap\":8}"
-        },
-        {
-          "name": "after: Popover inner gap harness has 0 console/page/HTTP errors",
-          "pass": true,
-          "detail": "[]"
-        },
-        {
-          "name": "after: Popover inner gap harness renders two 20px children",
-          "pass": true,
-          "detail": "{\"a\":{\"x\":197,\"y\":78,\"w\":120,\"h\":20,\"bottom\":98},\"b\":{\"x\":197,\"y\":110,\"w\":120,\"h\":20,\"bottom\":130}}"
-        },
-        {
-          "name": "after: Popover inner content gap == 12",
-          "pass": true,
-          "detail": "{\"gap\":12}"
         }
       ],
       "changedProperties": [
@@ -5133,19 +5438,787 @@
   "residuals": [
     "ContextMenu open state is captured from the packaged production workspace (/?fixture=1, real secondary click on a session row) because the standalone preview's ContextMenu trigger is not drawn when a non-null menu is mounted; this is a real open state with real menu rows.",
     "The Popover inner content gap is measured in a generated two-child web harness (the canonical preview Popover scenario has one child); the harness uses the real packaged kit Popover and is removed after capture.",
+    "`/kit` without fixture is a production fallback/auth-gate check only (the packaged app resolves away from KitGallery and shows the login gate); it does not verify the kit surface. The kit surface is covered by `/kit?fixture=1`.",
+    "ContextMenu and production captures seed both `keel:appearance` and the nsh-namespaced `nsh:com.fde2e.keel:keel:appearance`; the storage-key set is compared before/after and every dark/light pair is brightness-asserted.",
     "The click-to-open performance path (feedback latency) is out of scope; this change only verifies spacing geometry."
   ],
+  "productionNote": "`/kit?fixture=1` verifies the KitGallery surface; `/kit` without fixture is only a fallback/login-gate check and is not claimed as kit-surface verification.",
+  "themeEvidence": {
+    "thresholds": {
+      "lightMin": 200,
+      "darkMax": 140,
+      "minDelta": 80
+    },
+    "pairs": [
+      {
+        "surface": "open-state",
+        "component": "Dialog",
+        "viewport": "1280",
+        "source": "components-preview-canvas",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/Dialog-1280-dark.png",
+          "sha256": "ccc16f2ec38505ccbaf39d7642f5834280395cb94f2c2f47ef3e504e7f1a868b",
+          "brightness": 34.19
+        },
+        "light": {
+          "file": "screenshots/before/Dialog-1280-light.png",
+          "sha256": "283736a037aafda16b11c4c7304640d83280b7c077b14f01412e750a5a03ce58",
+          "brightness": 225.54
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Dialog",
+        "viewport": "390",
+        "source": "components-preview-canvas",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/Dialog-390-dark.png",
+          "sha256": "5cb2fb8261bb7c4ce9df22a40676eb3ff7b0f671f7e923ad650c307cfadf22f3",
+          "brightness": 41.84
+        },
+        "light": {
+          "file": "screenshots/before/Dialog-390-light.png",
+          "sha256": "6caae3caf5baf9beb222872b807dd4826da9630f19e10d90c7968ffd90dbdf49",
+          "brightness": 231.57
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Popover",
+        "viewport": "1280",
+        "source": "components-preview-canvas",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/Popover-1280-dark.png",
+          "sha256": "59a309d6db98761e869835ef7754dc8d189cfde2c2275a6244f80f66e3e38f6f",
+          "brightness": 34.09
+        },
+        "light": {
+          "file": "screenshots/before/Popover-1280-light.png",
+          "sha256": "df2099c949b1950faa1f45f227cadffbfed988c67c141fc1f3ed5ca06cb60e87",
+          "brightness": 225.62
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Popover",
+        "viewport": "390",
+        "source": "components-preview-canvas",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/Popover-390-dark.png",
+          "sha256": "336a5f68267472da22aa856ef0301bd5d028808827c707e01d1ca54327e0d295",
+          "brightness": 41.43
+        },
+        "light": {
+          "file": "screenshots/before/Popover-390-light.png",
+          "sha256": "7380a73356fd6e71297c1fad45f31ca051288140357480cbcf362c437bc97c63",
+          "brightness": 231.2
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Popover",
+        "viewport": "390",
+        "source": "components-preview-canvas-right-placement",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/Popover-margin-390-dark.png",
+          "sha256": "971c245f214b62343070a618f1403bdf732a9bf42692b03a450d3dced004144a",
+          "brightness": 40.43
+        },
+        "light": {
+          "file": "screenshots/before/Popover-margin-390-light.png",
+          "sha256": "ba454e556ca55b8d0ae177570c37391151ef094d8eceb7eb76e63df7b9597570",
+          "brightness": 231.94
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "ContextMenu",
+        "viewport": "1280",
+        "source": "production-workspace-contextmenu",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/ContextMenu-1280-dark.png",
+          "sha256": "7e39a598bf6366ede94e401ce6dce6a70feb39ceb4412199caab2cfa2bddd025",
+          "brightness": 38.88
+        },
+        "light": {
+          "file": "screenshots/before/ContextMenu-1280-light.png",
+          "sha256": "23d567947ad8534bb3f97ca11bbe875e645b787a3d7331632b3ce8a455092676",
+          "brightness": 240.95
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "ContextMenu",
+        "viewport": "390",
+        "source": "production-workspace-contextmenu",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/ContextMenu-390-dark.png",
+          "sha256": "bf8f3ce59d75e8397c19f637a5e251a5645a8b696a04a1b2c109ec1e9c64be3b",
+          "brightness": 45.58
+        },
+        "light": {
+          "file": "screenshots/before/ContextMenu-390-light.png",
+          "sha256": "291c501a751d6aa73722c1825c06c7b4dc66da9670edf81cce31c78ecffab5b9",
+          "brightness": 235.97
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "source": "components-preview-canvas",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/DropdownMenu-1280-dark.png",
+          "sha256": "f4789258f6a271e020e6f9d24b42d5585a62efd24a320a71ddc06c6151c86cf5",
+          "brightness": 34.73
+        },
+        "light": {
+          "file": "screenshots/before/DropdownMenu-1280-light.png",
+          "sha256": "2c8a4e1bc14e50d4a589d37ce371f4535bb659fccb11117a46e5f58f1f7e5276",
+          "brightness": 225.22
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "source": "components-preview-canvas",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/DropdownMenu-390-dark.png",
+          "sha256": "182540f027df5a2d6408f69f9e9276de7873ef5a57af3ebcf395c5efb9c20c50",
+          "brightness": 42.61
+        },
+        "light": {
+          "file": "screenshots/before/DropdownMenu-390-light.png",
+          "sha256": "f908b1097a4ecd5f6e38356320f2fa03a0e8756893f9213a10c5a9ff75fae0c2",
+          "brightness": 230.39
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "source": "components-preview-canvas-right-placement",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/DropdownMenu-margin-390-dark.png",
+          "sha256": "b8a3e46d58e2dbe88f45307f2ab056c59d6805f2b16d80e2eb0866ad03df3bcb",
+          "brightness": 41.7
+        },
+        "light": {
+          "file": "screenshots/before/DropdownMenu-margin-390-light.png",
+          "sha256": "148b45c1b8c4c2714022d4b33c430409515248f4749b67f9df20155a1e5cc2fe",
+          "brightness": 231.16
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "source": "components-preview-canvas",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/Tooltip-1280-dark.png",
+          "sha256": "3a8c91c7b5ad67a6a943bfc103332f10db4d46f6a52873aa5f62a73067a6289d",
+          "brightness": 34.51
+        },
+        "light": {
+          "file": "screenshots/before/Tooltip-1280-light.png",
+          "sha256": "289187ef63c37264409dc5f2166210fd42f8561c189164d9e2f2c51ef7de4592",
+          "brightness": 225.1
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Tooltip",
+        "viewport": "390",
+        "source": "components-preview-canvas",
+        "phase": "before",
+        "dark": {
+          "file": "screenshots/before/Tooltip-390-dark.png",
+          "sha256": "3d0b9e188d1f2d19891bf52327cba0446558843247b9071dd85cdf0215cd1c40",
+          "brightness": 41.97
+        },
+        "light": {
+          "file": "screenshots/before/Tooltip-390-light.png",
+          "sha256": "94dd23d108045dd3e7388200696d49ff5aa1c504135a00a9cd20fb1b16a71b0b",
+          "brightness": 230.2
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "production",
+        "route": "kit-fixture",
+        "viewport": "1280",
+        "phase": "before",
+        "dark": {
+          "file": "production/before/kit-fixture-1280-dark.png",
+          "sha256": "e19ec8513fa5cab7fcb4788ced608108e74dee9badc605e9df3bf07706841980",
+          "brightness": 43.72
+        },
+        "light": {
+          "file": "production/before/kit-fixture-1280-light.png",
+          "sha256": "741381e253ec32a544c4f51f0a19f25c134fa0a5bb40a3d12aa1547f8d279cf8",
+          "brightness": 239.52
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "production",
+        "route": "kit-fixture",
+        "viewport": "390",
+        "phase": "before",
+        "dark": {
+          "file": "production/before/kit-fixture-390-dark.png",
+          "sha256": "babfb4641a18ae7255b2e4a765a15fde10f4f7d8187cf9797848e6111669886d",
+          "brightness": 55.99
+        },
+        "light": {
+          "file": "production/before/kit-fixture-390-light.png",
+          "sha256": "82f39d0d23ef9ddfa57da2543ede6f874d0a5a2ed93ab488afa82193b871125d",
+          "brightness": 226.68
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "production",
+        "route": "kit-prod",
+        "viewport": "1280",
+        "phase": "before",
+        "dark": {
+          "file": "production/before/kit-prod-1280-dark.png",
+          "sha256": "8bd7b93885d5ebafba7e788fee10492d3c20fc3af3d43de335c10fd6fb012d0c",
+          "brightness": 30.26
+        },
+        "light": {
+          "file": "production/before/kit-prod-1280-light.png",
+          "sha256": "c60fa63d2bd63d362e4b0eda8f2a2169dc30850f014494426a99c1aa33f125d6",
+          "brightness": 247.26
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "production",
+        "route": "kit-prod",
+        "viewport": "390",
+        "phase": "before",
+        "dark": {
+          "file": "production/before/kit-prod-390-dark.png",
+          "sha256": "c732fe237850f01e9b9614a10011efcc6f3bdd5b2ee9f73cb9d78c0d2e4af5c6",
+          "brightness": 34.1
+        },
+        "light": {
+          "file": "production/before/kit-prod-390-light.png",
+          "sha256": "87f73dc007428b01859ae975f3a3c1e0cd7be0449463eebae3d100a9a0787392",
+          "brightness": 247.12
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Dialog",
+        "viewport": "1280",
+        "source": "components-preview-canvas",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/Dialog-1280-dark.png",
+          "sha256": "5da63e23605d692ebb9aae47048a8bd0ca7b3475d234242877ebb1018fe1732c",
+          "brightness": 34.18
+        },
+        "light": {
+          "file": "screenshots/after/Dialog-1280-light.png",
+          "sha256": "05fe6d573732a53dd3f2fdcbca0501d4e16f2334b3df0ce1083452d4eb1f1bfd",
+          "brightness": 225.53
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Dialog",
+        "viewport": "390",
+        "source": "components-preview-canvas",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/Dialog-390-dark.png",
+          "sha256": "b8fb9b04a057f4b80d40bb213fc68658e9a058e76825d05cc8e45ac788b68fc2",
+          "brightness": 41.9
+        },
+        "light": {
+          "file": "screenshots/after/Dialog-390-light.png",
+          "sha256": "a8cb94f53e14a089dddb665d667f5e328973e937793e4b170ae6d0922cc48e92",
+          "brightness": 231.46
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Popover",
+        "viewport": "1280",
+        "source": "components-preview-canvas",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/Popover-1280-dark.png",
+          "sha256": "b783cfd2816b9f44a231b6b777a1512abf4623a861f94c42005938083b3f0366",
+          "brightness": 34.13
+        },
+        "light": {
+          "file": "screenshots/after/Popover-1280-light.png",
+          "sha256": "9b6ee7046298dfb5daf44caa37328eafd2f8d268ff6730c51189ddf2d36321e4",
+          "brightness": 225.63
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Popover",
+        "viewport": "390",
+        "source": "components-preview-canvas",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/Popover-390-dark.png",
+          "sha256": "a2809a6b204d8ca00e34e98cdf0264491f1f844ea80202372bf4852566b038f1",
+          "brightness": 41.53
+        },
+        "light": {
+          "file": "screenshots/after/Popover-390-light.png",
+          "sha256": "73e411179eac67f9bc8b3c092d3923c23e1a831d51237cdb3a12b04d80148365",
+          "brightness": 231.25
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Popover",
+        "viewport": "390",
+        "source": "components-preview-canvas-right-placement",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/Popover-margin-390-dark.png",
+          "sha256": "5fa65e14bcc73fed0c50618d2de088e12d303ce8c3abe37be8b6acb1dd2babfe",
+          "brightness": 40.53
+        },
+        "light": {
+          "file": "screenshots/after/Popover-margin-390-light.png",
+          "sha256": "cc9534148f438eb58cac136bf01796908fe37f51b688f268741c93b059f26b30",
+          "brightness": 231.99
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "ContextMenu",
+        "viewport": "1280",
+        "source": "production-workspace-contextmenu",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/ContextMenu-1280-dark.png",
+          "sha256": "dd301c83a9bfd37842ad7adfe9f8f3a9e3b1d9f0ae0958c09b14b375af94507b",
+          "brightness": 38.88
+        },
+        "light": {
+          "file": "screenshots/after/ContextMenu-1280-light.png",
+          "sha256": "06217cdc9619b7eb83ef378897c94439d645a3d67a63487d573ad69d630ceb75",
+          "brightness": 240.95
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "ContextMenu",
+        "viewport": "390",
+        "source": "production-workspace-contextmenu",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/ContextMenu-390-dark.png",
+          "sha256": "c857af1cf49be9546dde6616cabeefe5693c7f0c61478b6d47304889525c5023",
+          "brightness": 45.58
+        },
+        "light": {
+          "file": "screenshots/after/ContextMenu-390-light.png",
+          "sha256": "1c5b0664ea362d5aa058330511ffcd869aeb5d8709f83cc2fc0d504e5d2b0cf4",
+          "brightness": 235.97
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "DropdownMenu",
+        "viewport": "1280",
+        "source": "components-preview-canvas",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/DropdownMenu-1280-dark.png",
+          "sha256": "f5ea1254c0089a1934d754098f60e63b44e03ae671eea935a92025b2c4814efa",
+          "brightness": 34.73
+        },
+        "light": {
+          "file": "screenshots/after/DropdownMenu-1280-light.png",
+          "sha256": "8625f4b4972ddda744c8bda2202a7958ce6218583534fcd222bddb26c041398e",
+          "brightness": 225.22
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "source": "components-preview-canvas",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/DropdownMenu-390-dark.png",
+          "sha256": "67f0d714c769463d6d9f7edc546aa825488676215018d9515fee8eebd778c729",
+          "brightness": 42.61
+        },
+        "light": {
+          "file": "screenshots/after/DropdownMenu-390-light.png",
+          "sha256": "2a1762a2a73ac160fa8113504836f4cdbd662a695752e65c3c54fca8e0d18805",
+          "brightness": 230.39
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "DropdownMenu",
+        "viewport": "390",
+        "source": "components-preview-canvas-right-placement",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/DropdownMenu-margin-390-dark.png",
+          "sha256": "22b7ccee190b821027a412c832c13acaf38f11f92edf7926e6195245c10722f2",
+          "brightness": 41.71
+        },
+        "light": {
+          "file": "screenshots/after/DropdownMenu-margin-390-light.png",
+          "sha256": "c7edd4369882be13df3496f8a6d60a3a36b0ed079b95ec081417d78a34d0dd9c",
+          "brightness": 231.15
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Tooltip",
+        "viewport": "1280",
+        "source": "components-preview-canvas",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/Tooltip-1280-dark.png",
+          "sha256": "144f834380191a39f5e3b6ec42a95aabedbf9f148b1f356bf49625039ba18e3a",
+          "brightness": 34.51
+        },
+        "light": {
+          "file": "screenshots/after/Tooltip-1280-light.png",
+          "sha256": "820333e2a1cc961a04454a880515c710b86edf09464bdc2db7f7c9b3ecdffaf8",
+          "brightness": 225.1
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "open-state",
+        "component": "Tooltip",
+        "viewport": "390",
+        "source": "components-preview-canvas",
+        "phase": "after",
+        "dark": {
+          "file": "screenshots/after/Tooltip-390-dark.png",
+          "sha256": "eef03cfa0ef8e2401bf473407b18130de212c5d0cbd47d191be227de9aae4241",
+          "brightness": 41.98
+        },
+        "light": {
+          "file": "screenshots/after/Tooltip-390-light.png",
+          "sha256": "b92f46774cbf0368f062b0bfc673789c18dce836f1c8040f06b03d820f3c583e",
+          "brightness": 230.21
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "production",
+        "route": "kit-fixture",
+        "viewport": "1280",
+        "phase": "after",
+        "dark": {
+          "file": "production/after/kit-fixture-1280-dark.png",
+          "sha256": "5f14f92bbd045f305e679a45d0c39c811c1d34ced9ccbf480c0d80d6180a3cfa",
+          "brightness": 43.72
+        },
+        "light": {
+          "file": "production/after/kit-fixture-1280-light.png",
+          "sha256": "00ab8af4307e20bb86d595cf90343eb68c119301aeed736c055218815034ad3a",
+          "brightness": 239.52
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "production",
+        "route": "kit-fixture",
+        "viewport": "390",
+        "phase": "after",
+        "dark": {
+          "file": "production/after/kit-fixture-390-dark.png",
+          "sha256": "babfb4641a18ae7255b2e4a765a15fde10f4f7d8187cf9797848e6111669886d",
+          "brightness": 55.99
+        },
+        "light": {
+          "file": "production/after/kit-fixture-390-light.png",
+          "sha256": "82f39d0d23ef9ddfa57da2543ede6f874d0a5a2ed93ab488afa82193b871125d",
+          "brightness": 226.68
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "production",
+        "route": "kit-prod",
+        "viewport": "1280",
+        "phase": "after",
+        "dark": {
+          "file": "production/after/kit-prod-1280-dark.png",
+          "sha256": "8bd7b93885d5ebafba7e788fee10492d3c20fc3af3d43de335c10fd6fb012d0c",
+          "brightness": 30.26
+        },
+        "light": {
+          "file": "production/after/kit-prod-1280-light.png",
+          "sha256": "c60fa63d2bd63d362e4b0eda8f2a2169dc30850f014494426a99c1aa33f125d6",
+          "brightness": 247.26
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      },
+      {
+        "surface": "production",
+        "route": "kit-prod",
+        "viewport": "390",
+        "phase": "after",
+        "dark": {
+          "file": "production/after/kit-prod-390-dark.png",
+          "sha256": "c732fe237850f01e9b9614a10011efcc6f3bdd5b2ee9f73cb9d78c0d2e4af5c6",
+          "brightness": 34.1
+        },
+        "light": {
+          "file": "production/after/kit-prod-390-light.png",
+          "sha256": "87f73dc007428b01859ae975f3a3c1e0cd7be0449463eebae3d100a9a0787392",
+          "brightness": 247.12
+        },
+        "pass": true,
+        "thresholds": {
+          "lightMin": 200,
+          "darkMax": 140,
+          "minDelta": 80
+        }
+      }
+    ]
+  },
   "cleanup": {
     "serversClosed": true,
+    "serverCloses": [
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      }
+    ],
     "tempHarnessRemoved": true,
     "browserClosed": true
   },
   "summary": {
-    "totalChecks": 198,
-    "passed": 198,
+    "totalChecks": 230,
+    "passed": 230,
     "failed": 0,
     "uncovered": [],
     "openStateScreenshots": 48,
-    "productionScreenshots": 16
+    "productionScreenshots": 16,
+    "themePairs": 32,
+    "themePairsPassed": 32
   }
 }
