@@ -17,13 +17,16 @@
   ul.checks li.pass { border-color: #2f9e6b; } ul.checks li.fail { border-color: #e05656; }
 </style></head><body>
 <h1>#441 P0 shadcn-nsh kit coverage — Toggle / Link / NavStack</h1>
-<p class="meta">change <code>feat-components-preview-p0-coverage</code> · head <code>b65baaae7938e54a0d321ddd73cbc468feb18e30</code> · generated 2026-12-17T02:54:36.628Z · run <code>20261217-p0</code></p>
-<p class="meta">package <code>/tmp/keel441-preview/KitGallery</code> · index sha256 <code>33c7786afd13c7d675a2590a9bbebdc99a90187071d07dcd5edc678c1bc541e5</code> · package sha256 <code>32ed26af9816512b3356ea75338b47d3ede009cdd716d227198f751dafc8ac76</code></p>
-<p class="meta">coverage: P0=0 · covered=43 · missing=31 · total=87</p>
+<p class="meta">change <code>feat-components-preview-p0-coverage</code> · head <code>10cccf5e8ed29619b3a5d2bc60dc3572e3e37579</code> · generated 2026-12-17T06:12:15.685Z · run <code>20261217-p0</code></p>
+<p class="meta">package <code>/tmp/keel449-preview/KitGallery</code> · index sha256 <code>33c7786afd13c7d675a2590a9bbebdc99a90187071d07dcd5edc678c1bc541e5</code> · package sha256 <code>32ed26af9816512b3356ea75338b47d3ede009cdd716d227198f751dafc8ac76</code></p>
+<p class="meta">coverage: P0=0 · P1=16 · P2=15 · covered=43 · page-fitted=13 · missing=31 · total=87 · source <code>web/kit/preview/shadcn-nsh-coverage.md</code> · <b class="ok">consistent</b></p>
+<p class="meta">cleanup: browserClosed=true · serverClosed=true · portFreeAfter=true · port=59639</p>
 <p class="ok">PASS · checks 196/196 · shots 48 · UNCOVERED=0</p>
+
+
 <h2>Interaction checks</h2>
 <table><thead><tr><th>Interaction</th><th>Measured result</th></tr></thead><tbody><tr><td>toggle</td><td><code>{&quot;before&quot;:{&quot;text&quot;:&quot;加粗&quot;,&quot;pressed&quot;:&quot;false&quot;},&quot;after&quot;:{&quot;text&quot;:&quot;加粗&quot;,&quot;pressed&quot;:&quot;true&quot;}}</code></td></tr>
-<tr><td>link</td><td><code>{&quot;count&quot;:1,&quot;urlBefore&quot;:&quot;http://127.0.0.1:56814/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;,&quot;urlAfter&quot;:&quot;http://127.0.0.1:56814/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;}</code></td></tr>
+<tr><td>link</td><td><code>{&quot;count&quot;:1,&quot;urlBefore&quot;:&quot;http://127.0.0.1:59639/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;,&quot;urlAfter&quot;:&quot;http://127.0.0.1:59639/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;}</code></td></tr>
 <tr><td>nav</td><td><code>{&quot;backCount&quot;:1,&quot;beforeDetail&quot;:true,&quot;afterRoot&quot;:true,&quot;afterDetailGone&quot;:true,&quot;afterBackCount&quot;:0}</code></td></tr></tbody></table>
 <h2>Screenshots</h2>
 <div class="grid">
@@ -600,7 +603,7 @@ NavStack · composite ·</code></li>
 <li class="pass"><b>PASS</b> 390x844-light-NavStack-empty: theme color light <code>titleColor=rgb(36, 43, 39) brightness=39</code></li>
 <li class="pass"><b>PASS</b> 390x844-light-NavStack-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> interaction: Toggle press flips aria-pressed <code>{&quot;before&quot;:{&quot;text&quot;:&quot;加粗&quot;,&quot;pressed&quot;:&quot;false&quot;},&quot;after&quot;:{&quot;text&quot;:&quot;加粗&quot;,&quot;pressed&quot;:&quot;true&quot;}}</code></li>
-<li class="pass"><b>PASS</b> interaction: Link app-open stays in preview <code>{&quot;count&quot;:1,&quot;urlBefore&quot;:&quot;http://127.0.0.1:56814/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;,&quot;urlAfter&quot;:&quot;http://127.0.0.1:56814/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;}</code></li>
+<li class="pass"><b>PASS</b> interaction: Link app-open stays in preview <code>{&quot;count&quot;:1,&quot;urlBefore&quot;:&quot;http://127.0.0.1:59639/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;,&quot;urlAfter&quot;:&quot;http://127.0.0.1:59639/?entry=Link&amp;state=default&amp;variant=default&amp;theme=dark&quot;}</code></li>
 <li class="pass"><b>PASS</b> interaction: NavStack back pops to root and hides back button <code>{&quot;backCount&quot;:1,&quot;beforeDetail&quot;:true,&quot;afterRoot&quot;:true,&quot;afterDetailGone&quot;:true,&quot;afterBackCount&quot;:0}</code></li>
 <li class="pass"><b>PASS</b> interaction: 0 console/page errors <code></code></li></ul>
 <h2>Matrix</h2>
