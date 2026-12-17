@@ -38,6 +38,6 @@
   screenshots, 0 console/page/HTTP errors, no horizontal overflow, dark/light
   screenshot hashes differ, UNCOVERED=0, `sourceDirty=false`, `sourceCommit`
   bound to the code head, ports 13600 freed after each capture.
-- [ ] Commit with the 🤖 marker, push `task/kit-toolbar-followup`, open the PR
+- [x] Commit with the 🤖 marker, push `task/kit-toolbar-followup`, open the PR (PR #472)
   (`Refs #466`, `Refs #463`, `Refs #433`), wait for CI green and record it;
   do not merge.
