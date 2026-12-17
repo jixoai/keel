@@ -2983,5 +2983,6 @@
   "settings.models.credential.storageOff": "Secret storage is not enabled on the server; switch to a credential reference, or ask an administrator to enable it and restart.",
   "settings.models.credential.saveFailed": "The service key was not saved: %{message}",
   "settings.models.credential.unknownReason": "unknown reason",
-  "settings.capabilities.summaryUnknown": " · %{count} status unknown"
+  "settings.capabilities.summaryUnknown": " · %{count} status unknown",
+  "common.serviceUnavailable": "The service is temporarily unavailable; retry."
 }

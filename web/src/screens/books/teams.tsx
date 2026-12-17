@@ -260,7 +260,7 @@ export function TeamsIndex() {
         <If when={failed() && !loading()}>
           <If when={error()?.status === 403} else={<PageError
             title={t("teams.error.title")}
-            message={error()?.unavailable ? t("teams.error.unavailable") : error()?.message ?? ""}
+            message={error()?.unavailable ? t("teams.error.unavailable") : (error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
             requestId={error()?.requestId}
             onRetry={() => void botAccess.loadTeams()}
             retrying={botAccess.teamsLoading()}
@@ -588,7 +588,7 @@ export function TeamPage(props: { teamId: string }) {
             <If when={failed() && !loading()}>
               <If when={error()?.status === 403} else={<PageError
                 title={t("teams.detail.error")}
-                message={error()?.message ?? ""}
+                message={(error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
                 requestId={error()?.requestId}
                 onRetry={() => void botAccess.loadTeam(id())}
                 retrying={botAccess.teamDetailLoading()}

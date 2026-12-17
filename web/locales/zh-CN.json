@@ -2983,5 +2983,6 @@
   "settings.models.credential.storageOff": "服务端尚未启用密钥存储；请切换到「凭据引用」，或联系管理员启用后重启。",
   "settings.models.credential.saveFailed": "服务密钥没有保存：%{message}",
   "settings.models.credential.unknownReason": "未知原因",
-  "settings.capabilities.summaryUnknown": " · %{count} 项状态未知"
+  "settings.capabilities.summaryUnknown": " · %{count} 项状态未知",
+  "common.serviceUnavailable": "服务暂时没有响应，请重试。"
 }

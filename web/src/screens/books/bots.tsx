@@ -369,7 +369,7 @@ export function BotsIndex() {
         <If when={failed() && !loading()}>
           <If when={error()?.status === 403} else={<PageError
             title={t("identity.bots.error.list")}
-            message={error()?.unavailable ? t("identity.bots.error.unavailable") : error()?.message ?? ""}
+            message={error()?.unavailable ? t("identity.bots.error.unavailable") : (error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
             requestId={error()?.requestId}
             onRetry={() => void botAccess.loadBots()}
             retrying={botAccess.botsLoading()}
@@ -710,7 +710,7 @@ export function BotPage(props: { botId: string }) {
             <If when={failed() && !loading()}>
               <If when={error()?.status === 403} else={<PageError
                 title={t("identity.bots.detailError")}
-                message={error()?.message ?? ""}
+                message={(error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
                 requestId={error()?.requestId}
                 onRetry={() => void botAccess.loadBot(id())}
                 retrying={botAccess.botDetailLoading()}
