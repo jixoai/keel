@@ -54,7 +54,7 @@ go run ./cmd/keel version          # 输出：keel 0.12.0
 `$KEEL_HOME/runtime/<version>/web`。
 
 单一二进制比旧精简版大，因为它链接了 SQLite；已退役的 `keel-lite` 归档
-（macOS arm64 51.4 MB）是最接近的历史参照。`keel-*` 归档超过 60 MB 时发布失败
+（macOS arm64 51.4 MB）是最接近的历史参照。`keel-*` 归档超过 64 MiB 时发布失败
 （`.github/workflows/release.yml`）。
 
 **v0.9.2 及更早是多变体发布。** 它们的 `keel-full`、`keel-lite`、`keel-pg-*` 资产仍

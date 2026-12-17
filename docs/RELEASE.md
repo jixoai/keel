@@ -381,8 +381,10 @@ kept only for comparison, are: thin `keel` 49.4 MB archive / 74.1 MB binary,
 `keel-lite` 51.4 MB / 78.9 MB, `keel-full` 121.2 MB / 145.8 MB, PostgreSQL
 runtime 67.9 MB, and `keel-web` 15.8 MB. The single `keel` archive combines the
 thin product with the SQLite engine, so the retired `keel-lite` archive is the
-closest reference; CI enforces a 60 MB ceiling. Record the first single-asset
-measurement here when it ships.
+closest reference; CI enforces a 64 MiB ceiling. The first single-asset
+measurement that raised the ceiling: v0.23.0 Windows
+`keel-0.23.0-windows-amd64.zip` 63,142,287 B (NSH 0.10's native client added
+`dxcompiler.dll`; v0.22.0 was 49,989,181 B).
 
 The macOS archive grows by the embedded NSH client (18.7 MB arm64 / 20.5 MB
 x86_64), which is the price of a single download that opens a native window.
@@ -412,7 +414,7 @@ second compression of an already-compressed payload.
 
 | Asset class | Limit |
 |---|---:|
-| `keel-*` archive (`keel` and `keel-web` zip) | 60 MB |
+| `keel-*` archive (`keel` and `keel-web` zip) | 64 MiB |
 
 The step prints every artifact size before checking, so a regression is visible
 even below the limit. `scripts/binary-size.sh` separately gates Go binary growth
