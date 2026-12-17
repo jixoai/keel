@@ -10,6 +10,7 @@
 // Everything in this module is pure and view-free on purpose: `nsh test` runs
 // `tool-families.test.ts` without mounting anything, and the renderer
 // (`screens/messages.tsx`) is the only other reader.
+import { t } from "nsh/i18n";
 import type { ToolCallView } from "../data/contract";
 import type { IconName } from "../ui/icons";
 
@@ -45,13 +46,28 @@ export function familyOf(name: string): ToolFamily {
   return "other";
 }
 
-/** The family's word, as the group's row and its accessibility name say it. */
+/** The family's word, as the group's row and its accessibility name say it.
+ * The literal table stays the stable Chinese vocabulary older tests pin;
+ * screens read `familyLabel` so the word follows the interface language. */
 export const FAMILY_LABEL: Record<ToolFamily, string> = {
   explore: "探索",
   terminal: "终端",
   changes: "变更",
   other: "工具",
 };
+
+export function familyLabel(family: ToolFamily): string {
+  switch (family) {
+    case "explore":
+      return t("tool.family.explore");
+    case "terminal":
+      return t("tool.family.terminal");
+    case "changes":
+      return t("tool.family.changes");
+    case "other":
+      return t("tool.family.other");
+  }
+}
 
 /** The family's glyph (the kit's one monochrome icon language). */
 export const FAMILY_ICON: Record<ToolFamily, IconName> = {
@@ -97,21 +113,28 @@ export function rollupCalls(calls: readonly ToolCallView[]): ToolRollup {
   };
 }
 
+/** The localized noun a count is said with (English singular at one). */
+const nounText = (noun: "命令" | "工具", count: number): string =>
+  noun === "命令"
+    ? t(count === 1 ? "tool.noun.commandOne" : "tool.noun.commandMany")
+    : t(count === 1 ? "tool.noun.toolOne" : "tool.noun.toolMany");
+
 /** The line every tool block is read by: how many, how many failed. */
 export function summarizeCalls(calls: readonly ToolCallView[], running: boolean): string {
   const { total, done, failed, running: pending, noun } = rollupCalls(calls);
-  if (failed > 0) return `${total} 个${noun}，${failed} 个失败`;
-  if (!running && pending > 0) return `${total} 个${noun}，${pending} 个未完成`;
-  if (total > 0 && done === total) return `${total} 个${noun}，全部完成`;
-  return `${total} 个${noun}`;
+  const nounWord = nounText(noun, total);
+  if (failed > 0) return t("tool.summary.failed", { count: total, noun: nounWord, failed });
+  if (!running && pending > 0) return t("tool.summary.pending", { count: total, noun: nounWord, pending });
+  if (total > 0 && done === total) return t("tool.summary.done", { count: total, noun: nounWord });
+  return t("tool.summary.count", { count: total, noun: nounWord });
 }
 
 /** A family's own one-liner, for the badge on its row. */
 export function familyDetail(calls: readonly ToolCallView[]): string {
   const { done, failed, running } = rollupCalls(calls);
-  if (failed > 0) return `${failed} 个失败`;
-  if (running > 0) return `${running} 个进行中`;
-  return done > 0 ? "全部完成" : "暂无结果";
+  if (failed > 0) return t("tool.detail.failed", { count: failed });
+  if (running > 0) return t("tool.detail.running", { count: running });
+  return done > 0 ? t("tool.detail.done") : t("tool.detail.none");
 }
 
 /** One row of a group's detail: a family with its members, or a lone call. */

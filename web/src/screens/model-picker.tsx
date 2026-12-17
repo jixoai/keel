@@ -10,6 +10,7 @@
 // / ScrollArea / Separator) and every size a token: no hand-drawn pill, no
 // scrim, no z-index and no breakpoint in this file.
 import { signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import type { ModelSelection, ModelView } from "../data/contract";
 import { isFree, outputPriceSummary, priceSummary } from "../data/model-catalog";
 import { store } from "../data/store";
@@ -107,7 +108,7 @@ const selectModel = (model: ModelView, reasoningLevel?: string) => {
     pendingSwitch.set({
       model,
       ...(level ? { level } : {}),
-      reason: checkSurfaceSwitch(currentKind, nextKind).reason ?? "需要新建会话。",
+      reason: checkSurfaceSwitch(currentKind, nextKind).reason ?? t("modelPicker.switchConfirm.requiresNew"),
     });
     return;
   }
@@ -142,7 +143,7 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
   const session = () => store.sessionSelection();
   const tenant = () => store.tenantSelection();
   const effective = () => session() ?? tenant();
-  const label = () => selectionDisplay(effective()) || "选择模型";
+  const label = () => selectionDisplay(effective()) || t("modelPicker.chip.empty");
   const detail = () => selectionLabel(effective());
   return (
     <If
@@ -152,7 +153,7 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
           testID="session-model-chip"
           variant="outline"
           icon="brain"
-          label={`本会话模型：${label()}`}
+          label={t("modelPicker.chip.a11y", { name: label() })}
           style={touchTargetStyle(true)}
           onPress={() => openModelPicker()}
         />
@@ -166,7 +167,7 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
         iconTrailing="chevron-down"
         label={label()}
         selected={!!session()}
-        accessibilityLabel={`本会话模型：${label()}`}
+        accessibilityLabel={t("modelPicker.chip.a11y", { name: label() })}
         tooltip={detail() ? <Tooltip label={detail()} /> : undefined}
         onPress={() => openModelPicker()}
       />
@@ -179,7 +180,7 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
  * column the chip's text carries the same fact, so this renders nothing. */
 export function SessionModelFacts(props: { compact?: boolean }) {
   const visible = () => props.compact === true && !!store.activeId();
-  const line = () => selectionDisplay(store.sessionSelection() ?? store.tenantSelection()) || "模型未设置";
+  const line = () => selectionDisplay(store.sessionSelection() ?? store.tenantSelection()) || t("modelPicker.notSet");
   return (
     <If when={visible()}>
       <Text
@@ -230,13 +231,13 @@ function PickerModelRow(props: { model: () => ModelView }) {
           variant="ghost"
           size="sm"
           label={displayNameOf(props.model().modelId)}
-          accessibilityLabel={`选择模型 ${displayNameOf(props.model().modelId)}`}
+          accessibilityLabel={t("modelPicker.row.a11y", { name: displayNameOf(props.model().modelId) })}
           tooltip={<Tooltip label={`${props.model().providerId}/${props.model().modelId}`} />}
           selected={isCurrent()}
           onPress={() => selectModel(props.model())}
         />
         <If when={isCurrent()}>
-          <Badge variant="default" label="本会话使用中" />
+          <Badge variant="default" label={t("modelPicker.row.current")} />
         </If>
       </View>
       <Text style={{ fontSize: typeScale.xs, lineHeight: lineHeight.normal, color: color.mutedForeground }}>
@@ -253,20 +254,20 @@ function PickerModelRow(props: { model: () => ModelView }) {
           {outputPriceSummary(props.model())}
         </Text>
         <If when={isFree(props.model().pricing)}>
-          <Badge variant="success" label="免费" />
+          <Badge variant="success" label={t("modelPicker.row.free")} />
         </If>
       </View>
       <If when={levels().length > 0}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <Text style={{ fontSize: typeScale.xs, fontWeight: weight.medium, color: color.mutedForeground }}>
-            思考档
+            {t("modelPicker.row.reasoning")}
           </Text>
           <RadioGroup
             orientation="horizontal"
             options={levelOptions(levels())}
             value={level()}
             onChange={(value) => selectModel(props.model(), value)}
-            accessibilityLabel={`思考档 ${displayNameOf(props.model().modelId)}`}
+            accessibilityLabel={t("modelPicker.row.reasoningA11y", { name: displayNameOf(props.model().modelId) })}
           />
         </View>
       </If>
@@ -279,10 +280,10 @@ function PickerModelRow(props: { model: () => ModelView }) {
  * private address is not something this surface may print). */
 function redactEndpoint(reason: string): string {
   return reason
-    .replace(/\b(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1\])(?::\d+)?\b/gi, "本机服务")
-    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, "服务地址")
-    .replace(/\bdial tcp\b/gi, "连接")
-    .replace(/connect:\s*connection refused/gi, "连接被拒绝");
+    .replace(/\b(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1\])(?::\d+)?\b/gi, t("modelPicker.endpoint.local"))
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, t("modelPicker.endpoint.address"))
+    .replace(/\bdial tcp\b/gi, t("modelPicker.endpoint.dial"))
+    .replace(/connect:\s*connection refused/gi, t("modelPicker.endpoint.refused"));
 }
 
 function PickerGroups() {
@@ -323,7 +324,9 @@ function PickerGroups() {
       <If when={registryNote()}>
         <Card
           testID="model-registry-note"
-          accessibilityLabel={notWired() ? "真实模型暂未接入" : "真实模型暂不可用"}
+          accessibilityLabel={
+            notWired() ? t("modelPicker.registry.notWiredTitle") : t("modelPicker.registry.unavailableTitle")
+          }
           size="sm"
           style={{
             flexDirection: "row",
@@ -336,7 +339,7 @@ function PickerGroups() {
           <Icon name="alert" size={iconSize.sm} tint={color.warning} />
           <View style={{ flex: 1, gap: space.xxs }}>
             <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
-              {notWired() ? "真实模型暂未接入" : "真实模型暂不可用"}
+              {notWired() ? t("modelPicker.registry.notWiredTitle") : t("modelPicker.registry.unavailableTitle")}
             </Text>
             <Text
               style={{
@@ -347,14 +350,16 @@ function PickerGroups() {
               }}
             >
               {notWired()
-                ? "配置 Provider 的密钥后，真实模型会出现在这里。"
-                : "模型服务未启动或暂时不可达，真实模型列表读不到。确认服务运行后重试。"}
+                ? t("modelPicker.registry.notWiredBody")
+                : t("modelPicker.registry.unavailableBody")}
             </Text>
             <Button
               variant="ghost"
               size="sm"
-              label={errorDetailOpen() ? "收起技术细节" : "技术细节"}
-              accessibilityLabel={errorDetailOpen() ? "收起技术细节" : "查看技术细节"}
+              label={errorDetailOpen() ? t("modelPicker.registry.detailsClose") : t("modelPicker.registry.details")}
+              accessibilityLabel={
+                errorDetailOpen() ? t("modelPicker.registry.detailsClose") : t("modelPicker.registry.detailsA11y")
+              }
               style={{ alignSelf: "flex-start" }}
               onPress={() => errorDetailOpen.set(!errorDetailOpen())}
             />
@@ -377,21 +382,39 @@ function PickerGroups() {
       <If when={!store.registryLoaded() && !registryError()}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm }}>
           <Spinner size={iconSize.sm} tint={color.brand} />
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>正在读取可执行模型…</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("modelPicker.loading")}</Text>
         </View>
       </If>
       {/* The note above already says why the list is empty; a second paragraph
           would only repeat it. */}
       <If when={!registryError() && store.registryLoaded() && selectableCount() === 0}>
-        <Text
-          style={{
-            fontSize: typeScale.sm,
-            lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-            color: color.mutedForeground,
-          }}
-        >
-          没有可执行的 Provider。配置密钥或环境变量后再试。
-        </Text>
+        <View testID="model-picker-empty" style={{ gap: space.sm, paddingVertical: space.sm }}>
+          <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
+            {t("modelPicker.empty.title")}
+          </Text>
+          <Text
+            style={{
+              fontSize: typeScale.sm,
+              lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+              color: color.mutedForeground,
+            }}
+          >
+            {t("modelPicker.empty.body")}
+          </Text>
+          <Button
+            testID="model-picker-empty-action"
+            variant="outline"
+            size="sm"
+            icon="settings"
+            label={t("modelPicker.empty.action")}
+            accessibilityLabel={t("modelPicker.empty.action")}
+            style={{ alignSelf: "flex-start" }}
+            onPress={() => {
+              pickerOpen.set(false);
+              store.openSettings();
+            }}
+          />
+        </View>
       </If>
       <Each of={groups()} key={(group) => group.providerId}>
         {(group) => (
@@ -441,9 +464,9 @@ export function SessionModelPicker() {
       // to center it there (nsh `elements/dialog.md`, "a card centered over
       // it"; the kit Dialog carries no placement of its own).
       style={{ margin: "auto" }}
-      title="本会话模型"
-      description="会话选择会随之后每条输入发送，不修改租户配置；恢复默认后输入不再携带会话选择。"
-      accessibilityLabel="本会话模型选择"
+      title={t("modelPicker.dialog.title")}
+      description={t("modelPicker.dialog.description")}
+      accessibilityLabel={t("modelPicker.dialog.a11y")}
       testID="session-model-picker"
       onOpenChange={(event) => {
         if (!event.open) {
@@ -479,9 +502,9 @@ export function SessionModelPicker() {
             variant="ghost"
             size="sm"
             icon="refresh"
-            label="恢复默认"
-            accessibilityLabel="恢复默认"
-            tooltip={<Tooltip label="清除本会话的模型选择" />}
+            label={t("modelPicker.reset")}
+            accessibilityLabel={t("modelPicker.resetA11y")}
+            tooltip={<Tooltip label={t("modelPicker.resetTooltip")} />}
             disabled={!session()}
             onPress={() => store.setSessionSelection(null)}
           />
@@ -492,13 +515,13 @@ export function SessionModelPicker() {
         <View style={{ gap: space.xs }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
             <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.mutedForeground }}>
-              本会话当前
+              {t("modelPicker.current")}
             </Text>
             {/* The row names the session's own selection; without one the
                 tenant default is what runs. */}
             <If
               when={!!session()}
-              else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>未选择 · 使用租户默认</Text>}
+              else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("modelPicker.currentEmpty")}</Text>}
             >
               <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
                 {selectionDisplay(session())}
@@ -507,11 +530,11 @@ export function SessionModelPicker() {
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
             <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.mutedForeground }}>
-              租户默认
+              {t("modelPicker.tenantDefault")}
             </Text>
             <If
               when={!!store.settings()}
-              else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>读取中…</Text>}
+              else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("modelPicker.tenantLoading")}</Text>}
             >
               <If
                 when={!!store.tenantSelection()}
@@ -520,11 +543,11 @@ export function SessionModelPicker() {
                   // fill): distinct from the filled marks, still legible.
                   <Badge
                     variant="outline"
-                    accessibilityLabel="未设置"
+                    accessibilityLabel={t("modelPicker.tenantNotSet")}
                     style={{ borderColor: alpha(color.warning, 0.35), backgroundColor: "transparent" }}
                   >
                     <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.warning }}>
-                      未设置
+                      {t("modelPicker.tenantNotSet")}
                     </Text>
                   </Badge>
                 }
@@ -533,13 +556,13 @@ export function SessionModelPicker() {
                   <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
                     {selectionDisplay(store.tenantSelection())}
                   </Text>
-                  <Badge variant="outline" label="只读" />
+                  <Badge variant="outline" label={t("modelPicker.readOnly")} />
                 </View>
               </If>
             </If>
           </View>
           <Text style={{ fontSize: typeScale.xs, lineHeight: lineHeight.normal, color: color.mutedForeground }}>
-            租户默认在设置页的「模型」分区修改；此处只读显示，不会改动配置。
+            {t("modelPicker.tenantNote")}
           </Text>
           {/* The wire identity, as the detail line: the readable name above is
               what the reader picks by, the id is what the server stores. */}
@@ -557,14 +580,14 @@ export function SessionModelPicker() {
           </If>
         </View>
         <If when={!!pendingSwitch()}>
-          <Card size="sm" testID="surface-switch-confirm" accessibilityLabel="跨会话面板切换确认">
+          <Card size="sm" testID="surface-switch-confirm" accessibilityLabel={t("modelPicker.switchConfirm.title")}>
             <CardContent>
               <View style={{ gap: space.sm }}>
                 {/* The badge gets its own row: inline with a long wrapping
                     sentence the row's height is computed from one line and the
                     text spills over the next sibling. */}
                 <View style={{ flexDirection: "row" }}>
-                  <Badge variant="warning" label="需要新建会话" />
+                  <Badge variant="warning" label={t("modelPicker.switchConfirm.requiresNew")} />
                 </View>
                 <Text
                   style={{
@@ -582,8 +605,9 @@ export function SessionModelPicker() {
                     color: color.mutedForeground,
                   }}
                 >
-                  目标：{pendingSwitch() ? surfaceFact(pendingSwitch()!.model) : ""}。
-                  确认后创建新会话并应用该模型；当前会话的历史保持不动。
+                  {t("modelPicker.switchConfirm.target", {
+                    surface: pendingSwitch() ? surfaceFact(pendingSwitch()!.model) : "",
+                  })}
                 </Text>
                 <View
                   style={{
@@ -594,11 +618,11 @@ export function SessionModelPicker() {
                     flexWrap: "wrap",
                   }}
                 >
-                  <Button variant="ghost" size="sm" label="取消" onPress={() => pendingSwitch.set(null)} />
+                  <Button variant="ghost" size="sm" label={t("modelPicker.cancel")} onPress={() => pendingSwitch.set(null)} />
                   <Button
                     variant="default"
                     size="sm"
-                    label="新建会话并应用"
+                    label={t("modelPicker.applyNew")}
                     onPress={() => void confirmSurfaceSwitch()}
                   />
                 </View>
@@ -617,7 +641,7 @@ export function SessionModelPicker() {
           <ScrollArea
             maxHeight={overlay.compact}
             fade
-            accessibilityLabel="可选模型"
+            accessibilityLabel={t("modelPicker.availableA11y")}
             contentStyle={{ paddingBottom: space["2xl"] }}
           >
             <PickerGroups />

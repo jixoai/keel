@@ -3,20 +3,22 @@
 // The real KeelHttp parsing runs; only fetch is stubbed.
 import { expect, test } from "nsh/test";
 import { KeelApiError, KeelHttp, errorMessageOf, type FetchLike } from "./http";
+import { setLocale } from "nsh/i18n";
 
+// These cases pin the Chinese product vocabulary; the UI follows the
+// interface language, so the file fixes it before asserting literals.
+setLocale("zh-CN");
 interface Call {
   url: string;
   method: string;
   headers: Record<string, string>;
   body: string;
 }
-
 const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json", ...headers },
   });
-
 /** A fetch stub: one handler per `METHOD path` (before the query string). */
 const stub = (handlers: Record<string, (call: Call) => Response>) => {
   const calls: Call[] = [];
@@ -38,7 +40,6 @@ const stub = (handlers: Record<string, (call: Call) => Response>) => {
   };
   return { fetchImpl, calls };
 };
-
 test("auth: login returns a bearer; every later write carries Authorization", async () => {
   const { fetchImpl, calls } = stub({
     "GET /v1/auth/session": () => json(200, { authenticated: false, mode: "required", bootstrapRequired: false }),
@@ -77,7 +78,6 @@ test("auth: login returns a bearer; every later write carries Authorization", as
       .every((call) => call.headers.Authorization === "Bearer keel_sess_session"),
   ).toBe(true);
 });
-
 test("auth: login needs no prior session read and no CSRF exchange", async () => {
   const { fetchImpl, calls } = stub({
     "POST /v1/auth/login": () =>
@@ -90,7 +90,6 @@ test("auth: login needs no prior session read and no CSRF exchange", async () =>
     "POST /v1/auth/login",
   ]);
 });
-
 test("auth: a 401 is one shape for an unknown account and a wrong password", async () => {
   const { fetchImpl } = stub({
     "GET /v1/auth/session": () => json(200, { authenticated: false, csrfToken: "anon" }),
@@ -107,7 +106,6 @@ test("auth: a 401 is one shape for an unknown account and a wrong password", asy
   expect(refusal?.code).toBe("invalid_credentials");
   expect(errorMessageOf(refusal)).toBe("登录已失效，请重新登录。");
 });
-
 test("403 keeps the engine's reason and required key", async () => {
   const { fetchImpl } = stub({
     "GET /v1/bots": () =>
@@ -125,7 +123,6 @@ test("403 keeps the engine's reason and required key", async () => {
   expect(refusal?.requiredKey).toBe("bot.read");
   expect(errorMessageOf(refusal)).toContain("bot.read");
 });
-
 test("shares: the three families use the same trio; add/revoke keep the tuple body", async () => {
   const { fetchImpl, calls } = stub({
     "GET /v1/sessions/s-1/shares": () =>
@@ -159,15 +156,12 @@ test("shares: the three families use the same trio; add/revoke keep the tuple bo
   });
   const http = new KeelHttp("", fetchImpl);
   await http.authSession();
-
   const sessionShares = await http.listShares("session", "s-1");
   expect(sessionShares.length).toBe(1);
   expect(sessionShares[0].displayName).toBe("陈墨");
-
   const added = await http.addShare("bot", "support-1", { subjectType: "group", subjectId: "g-1", relation: "editor" });
   expect(added.created).toBe(true);
   expect(added.share.relation).toBe("editor");
-
   const revoked = await http.revokeShare("team_bot", "support-team", {
     subjectType: "account",
     subjectId: "a-2",
@@ -181,7 +175,6 @@ test("shares: the three families use the same trio; add/revoke keep the tuple bo
     "POST /v1/team-bots/support-team/shares/revoke",
   ]);
 });
-
 test("429 carries Retry-After as whole seconds", async () => {
   const { fetchImpl } = stub({
     "GET /v1/auth/session": () => json(200, { authenticated: false, csrfToken: "anon" }),
@@ -198,7 +191,6 @@ test("429 carries Retry-After as whole seconds", async () => {
   expect(refusal?.retryAfterSeconds).toBe(42);
   expect(errorMessageOf(refusal)).toContain("42");
 });
-
 test("listings: the limit is clamped to the API's 1..500 and includeArchived is explicit", async () => {
   const seen: string[] = [];
   const { fetchImpl } = stub({
@@ -215,7 +207,6 @@ test("listings: the limit is clamped to the API's 1..500 and includeArchived is 
   expect(seen[0]).toContain("limit=500");
   expect(seen[0]).toContain("includeArchived=1");
 });
-
 test("listings: a full page reports hasMore as a lower bound", async () => {
   const { fetchImpl } = stub({
     "GET /v1/accounts": () =>
@@ -231,7 +222,6 @@ test("listings: a full page reports hasMore as a lower bound", async () => {
   expect(page.items.length).toBe(2);
   expect(page.hasMore).toBe(true);
 });
-
 test("writes: team roster CAS, grant scope query and one-time bot key plaintext", async () => {
   const { fetchImpl, calls } = stub({
     "POST /v1/team-bots/support-team/roster": (call) => {
@@ -266,7 +256,6 @@ test("writes: team roster CAS, grant scope query and one-time bot key plaintext"
   expect(issued.plaintext).toBe("keel_bot_abc123");
   expect(calls.length).toBe(3);
 });
-
 test("whoami: parsed identity is the can() source", async () => {
   const { fetchImpl } = stub({
     "GET /v1/auth/whoami": () =>
@@ -281,7 +270,6 @@ test("whoami: parsed identity is the can() source", async () => {
   expect(me.accountId).toBe("a-1");
   expect(me.permissions["session.read"]).toBe("own");
 });
-
 test("work API: project membership/session association and account pin routes preserve the contract", async () => {
   const { fetchImpl, calls } = stub({
     "GET /v1/sessions": () => json(200, { sessions: [{
@@ -345,7 +333,6 @@ test("work API: project membership/session association and account pin routes pr
     "PUT /v1/session-pins/order",
   ]);
 });
-
 test("decisions: the answer POST carries only optionId (unknown fields are a 400)", async () => {
   const { fetchImpl, calls } = stub({
     "POST /v1/sessions/s-1/decisions/d-1": () => json(200, { status: "answered" }),
@@ -357,7 +344,6 @@ test("decisions: the answer POST carries only optionId (unknown fields are a 400
   // The route decodes with DisallowUnknownFields: an extra `answer` was a 400.
   expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({ optionId: "allow" });
 });
-
 test("decisions: per-question answers carry questionId; skip sends skip alone", async () => {
   const { fetchImpl, calls } = stub({
     "POST /v1/sessions/s-1/decisions/d-1": () => json(200, { status: "open", remaining: 1 }),
@@ -368,7 +354,6 @@ test("decisions: per-question answers carry questionId; skip sends skip alone", 
   expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({ optionId: "prod", questionId: "q1" });
   expect(JSON.parse(calls[1]?.body ?? "{}")).toEqual({ skip: true, questionId: "q2" });
 });
-
 test("decisions: the journal read keeps questions, answers, remaining and skipped", async () => {
   const { fetchImpl } = stub({
     "GET /v1/sessions/s-1/decisions": () =>

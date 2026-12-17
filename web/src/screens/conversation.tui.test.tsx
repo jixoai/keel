@@ -31,6 +31,8 @@ test("TUI: 长会话——视口在表头下沿，dock 在视口外，列表是�
   // header slot around the same chat view, so the header/viewport/dock
   // hand-off and the bottom-of-history state are still the product's.
   const app = await open("../embed/chat-view.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     width: 1200,
     host: { params: { session: "stress-1000", fixture: true, stress: 1000, shell: true } },
   });
@@ -106,6 +108,8 @@ test("TUI: 短会话——贴底、无回到底部，视口仍在表头下沿", 
 
 test("TUI: 只读会话——徽标在视口之上，历史仍可滚动", async () => {
   const app = await open("../embed/chat-view.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     width: 390,
     host: { params: { scenario: "readonly", session: "stress-1000", fixture: true, stress: 1000 } },
   });
@@ -326,6 +330,8 @@ test("TUI: 长历史可聚焦翻页，Home/End 跳转且编辑器保留自身按
   // the 1,000-message transcript and its composer are the product's; only the
   // workspace shell (whose session list is covered elsewhere) is skipped.
   const app = await open("../embed/chat-view.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     width: 1200,
     host: { params: { session: "stress-1000", fixture: true, stress: 1000, switch: true } },
   });

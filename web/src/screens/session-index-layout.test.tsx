@@ -16,12 +16,20 @@ const target = await probeNativeTarget();
 /** `test` on a pixel-reporting target, `test.skip` on the terminal grid. */
 const pixelTest = target.idiom === "terminal" ? test.skip : test;
 
-const openIndex = (width: number) =>
-  open("../../App.tsx", {
+const openIndex = async (width: number) => {
+  const app = await open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     width,
     height: 844,
     host: { params: { fixture: true } },
   });
+  // The work projection restores a device preference; pin Sessions so the
+  // rows under test are the session index whatever the previous mode was.
+  await app.waitFor("id:work-mode-sessions", { timeout: 30_000 });
+  await app.press("id:work-mode-sessions");
+  return app;
+};
 
 pixelTest("HEADLESS: desktop session index rows are 56px and the selected rail stays in place", async () => {
   const app = await openIndex(1280);

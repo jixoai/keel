@@ -1,6 +1,7 @@
 // #228 Phase 3 · 2026-12-14：一份 Session 索引，三种工作投影；项目与 Pin 仅读写既有服务端契约。
 import { Clipboard, cleanup, effect, LayoutAnimation, platform, signal, Text, View } from "nsh";
 import { t } from "nsh/i18n";
+import { tCount } from "../ui/locale";
 import type { SessionSummary } from "../data/contract";
 import { cachedFileWebTicket, prefetchFileTickets } from "../data/attachments";
 import { iconBlobUrl, requiresFileTicket } from "../data/blob-image";
@@ -119,6 +120,32 @@ const relativeTime = (value?: string): string => {
   if (delta < 604_800_000) return t("work.time.daysAgo", { count: Math.floor(delta / 86_400_000) });
   return formatTime(value);
 };
+
+/** A loading row with the same skeleton as a real session row: Bot mark,
+ * title, preview and the right-aligned time column. The shape is the promise;
+ * the snapshot then lands without re-flowing the list. */
+function WorkRowSkeleton() {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: space.md,
+        minHeight: rowHeight.sessionTall,
+        paddingRight: space.sm,
+        paddingVertical: space.xs,
+      }}
+    >
+      <Skeleton width={box.selectionRail} height={rowHeight.sessionTall - space.md} radius={radius.pill} />
+      <Skeleton width={box.avatar} height={box.avatar} radius={radius.pill} />
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
+        <Skeleton width="58%" height={14} />
+        <Skeleton width="82%" height={10} />
+      </View>
+      <Skeleton width={44} height={10} />
+    </View>
+  );
+}
 const setBotMember = (id: string, checked: boolean): void => {
   const next = new Set(memberIds());
   if (checked) next.add(id);
@@ -1142,7 +1169,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         </View>
       </View>
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel={t("work.column.listA11y")} style={{ flex: 1, minHeight: 0 }}>
-        {isLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><Skeleton lines={2} /><Skeleton lines={2} /><Skeleton lines={2} /></View> : null}
+        {isLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><View style={{ paddingHorizontal: space.xs, paddingVertical: space.xxs }}><Skeleton width={72} height={10} /></View><WorkRowSkeleton /><WorkRowSkeleton /><WorkRowSkeleton /></View> : null}
         {!isLoading() && store.sessionsError() ? (
           <Empty testID="work-load-error" accessibilityLabel={t("work.column.loadErrorTitle")}><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label={t("work.column.loadErrorTitle")} /><EmptyDescription label={store.sessionsError() ?? ""} /><EmptyContent><Button variant="outline" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={retry} /></EmptyContent></Empty>
         ) : null}
@@ -1204,7 +1231,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                 <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>{rows()[0]?.bot?.name ?? t("work.row.unassignedBot")}</Text>
                                 <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>{rows()[0]?.bot?.title ?? t("work.bots.subtitleFallback")}</Text>
                               </View>
-                              <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, fontVariant: ["tabular-nums"] }}>{t("work.bots.groupCount", { count: rows().length })}</Text>
+                              <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, fontVariant: ["tabular-nums"] }}>{tCount("work.bots.groupCount", "work.bots.groupCountOne", rows().length)}</Text>
                               <IconButton testID={`work-bot-menu-${botId()}`} icon="dots" label={t("work.bots.menuA11y", { name: rows()[0]?.bot?.name ?? t("work.row.unassignedBot") })} onPress={() => menuOpen.set(true)} style={touchTargetStyle(isMobile())} />
                             </View>
                           )}

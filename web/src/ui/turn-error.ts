@@ -4,7 +4,7 @@
 // "upstream 429: rate limit exceeded (retry-after 30s)". Showing that twice —
 // once in the turn and once in the banner — and with its machine fields
 // (`retry-after`) is not a product sentence. This module keeps the raw string
-// as `detail` (the banner's 详情 fold) and derives a short Chinese summary for
+// as `detail` (the banner's 详情 fold) and derives a short localized summary for
 // the banner and for older turns in history.
 //
 // Unknown errors keep their own text as the summary and carry no detail: the
@@ -15,6 +15,8 @@
 // the model. Store-added prefixes (`重试失败：`, `发送失败：`) are stripped for
 // classification so the provider body still matches; the detail keeps the
 // original line.
+
+import { t } from "nsh/i18n";
 
 export interface TurnErrorCopy {
   /** The sentence the banner and history show. */
@@ -71,10 +73,10 @@ function stripPrefixes(text: string): { body: string; modelContext: boolean } {
 
 export function turnErrorCopy(raw: string): TurnErrorCopy {
   const text = raw.trim();
-  if (text.length === 0) return { summary: "模型调用没有完成，稍后重试。", detail: "" };
+  if (text.length === 0) return { summary: t("error.turn.empty"), detail: "" };
 
   const { body, modelContext } = stripPrefixes(text);
-  if (body.length === 0) return { summary: "模型调用没有完成，稍后重试。", detail: "" };
+  if (body.length === 0) return { summary: t("error.turn.empty"), detail: "" };
 
   const upstream = body.match(UPSTREAM);
   if (upstream) {
@@ -83,29 +85,31 @@ export function turnErrorCopy(raw: string): TurnErrorCopy {
     if (status === 429 || RATE_LIMIT.test(reason)) {
       const retry = reason.match(RETRY_AFTER);
       return {
-        summary: retry ? `模型服务限流，约 ${retry[1]} 秒后可重试。` : "模型服务限流，稍后重试。",
+        summary: retry
+          ? t("error.turn.rateLimitRetry", { seconds: retry[1] })
+          : t("error.turn.rateLimit"),
         detail: text,
       };
     }
     if (status === 401 || status === 403) {
-      return { summary: `模型服务拒绝了这次请求（${status}），请检查密钥或权限。`, detail: text };
+      return { summary: t("error.turn.refused", { status }), detail: text };
     }
     if (status === 408) {
-      return { summary: "模型服务响应超时，稍后重试。", detail: text };
+      return { summary: t("error.turn.timeout"), detail: text };
     }
     if (status >= 500) {
-      return { summary: `模型服务暂时不可用（${status}），稍后重试。`, detail: text };
+      return { summary: t("error.turn.unavailable", { status }), detail: text };
     }
-    return { summary: `模型服务返回错误（${status}）。`, detail: text };
+    return { summary: t("error.turn.status", { status }), detail: text };
   }
 
   if ((modelContext || MODEL_WORD.test(body) || STREAM_IDLE_TIMEOUT.test(body)) && TIMEOUT.test(body)) {
-    return { summary: "模型服务响应超时，稍后重试。", detail: text };
+    return { summary: t("error.turn.timeout"), detail: text };
   }
   if (TIMEOUT.test(body)) {
     // Some other subsystem timed out. Do not claim the model did, and do not
     // suggest retrying it; keep the original line in the detail fold.
-    return { summary: "这次操作超时，未完成。", detail: text };
+    return { summary: t("error.turn.operationTimeout"), detail: text };
   }
 
   return { summary: text, detail: "" };

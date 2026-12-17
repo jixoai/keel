@@ -125,7 +125,10 @@ export function ComposerDock(props: ComposerDockProps) {
           // to one width (the reference puts the same width class on both,
           // ConversationTimeline.tsx:2043-2061 and 2169-2174).
           paddingHorizontal: props.draft || props.floating ? 0 : conversationColumnInsetPx(geometry()),
-          paddingBottom: props.draft || props.floating ? 0 : COMPOSER_DOCK_INSET_PX,
+          // The welcome/draft dock keeps the same 16px bottom breath as the
+          // conversation dock (#228 P2): the input must not sit flush on the
+          // bottom navigation or the viewport edge.
+          paddingBottom: props.floating ? 0 : COMPOSER_DOCK_INSET_PX,
           // The floating "back to bottom" button sits above the shell; reserve
           // its band so it cannot cover the last visible row's metadata on a
           // short (390) column.

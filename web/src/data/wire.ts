@@ -2,6 +2,7 @@
 // (`GET /v1/sessions/{id}/events`) or JSON strings (SSE `data:` lines).
 // These helpers read the shapes `internal/agentcore` writes without trusting
 // optional fields, so a partial/older payload never breaks projection.
+import { locale } from "nsh";
 import { t } from "nsh/i18n";
 import type { AttachmentRef, Delivery, ModelSelection, RunSummary, ToolCallView, WireEvent } from "./contract";
 
@@ -257,7 +258,9 @@ export function formatTokens(n: number): string {
 
 /** One stamp format per recency: "刚刚 / N 分钟前" for the last hour, an
  * absolute date-time for anything older. Never a bare clock time, and never a
- * 1970 stamp: a missing/epoch timestamp (0 or before 2000-01-01) is empty. */
+ * 1970 stamp: a missing/epoch timestamp (0 or before 2000-01-01) is empty.
+ * The words follow the interface language; the month name comes from the
+ * locale's own short form so "11月" and "Nov" both stay one token. */
 export const EARLIEST_PLAUSIBLE_MS = Date.UTC(2000, 0, 1);
 
 export function formatTime(value: string | number | undefined, now = Date.now()): string {
@@ -265,15 +268,17 @@ export function formatTime(value: string | number | undefined, now = Date.now())
   const ms = typeof value === "number" ? value : Date.parse(value);
   if (!Number.isFinite(ms) || ms <= 0 || ms < EARLIEST_PLAUSIBLE_MS) return "";
   const diff = now - ms;
-  if (diff >= 0 && diff < 60_000) return "刚刚";
-  if (diff >= 0 && diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  if (diff >= 0 && diff < 60_000) return t("time.justNow");
+  if (diff >= 0 && diff < 3_600_000) return t("time.minutesAgo", { count: Math.floor(diff / 60_000) });
   const date = new Date(ms);
   const hh = String(date.getHours()).padStart(2, "0");
   const mm = String(date.getMinutes()).padStart(2, "0");
-  const stamp = `${date.getMonth() + 1}月${date.getDate()}日 ${hh}:${mm}`;
+  const time = `${hh}:${mm}`;
+  const month = new Intl.DateTimeFormat(locale(), { month: "short" }).format(date);
+  const day = date.getDate();
   return date.getFullYear() === new Date(now).getFullYear()
-    ? stamp
-    : `${date.getFullYear()}年${stamp}`;
+    ? t("time.monthDay", { month, day, time })
+    : t("time.monthDayYear", { month, day, year: date.getFullYear(), time });
 }
 
 /** The unified reasoning vocabulary (modelcfg's ascending set), in the words
@@ -403,19 +408,22 @@ export function modelFacts(model: {
   const facts: string[] = [];
   const window = model.properties?.contextWindow;
   if (typeof window === "number" && window > 0) {
-    facts.push(window >= 1000 ? `${Math.round(window / 1000)}K 上下文` : `${window} 上下文`);
+    const tokens = window >= 1000 ? `${Math.round(window / 1000)}K` : `${window}`;
+    facts.push(t("model.facts.context", { tokens }));
   }
   const input = model.properties?.inputFormat;
   const media = [
-    input?.image ? "图片" : "",
-    input?.video ? "视频" : "",
-    input?.audio ? "音频" : "",
+    input?.image ? t("model.facts.media.image") : "",
+    input?.video ? t("model.facts.media.video") : "",
+    input?.audio ? t("model.facts.media.audio") : "",
     input?.pdf ? "PDF" : "",
   ].filter(Boolean);
-  facts.push(media.length ? `输入 ${media.join("/")}` : "仅文本输入");
-  if (model.properties?.supportsToolCall) facts.push("工具调用");
+  facts.push(media.length ? t("model.facts.input", { formats: media.join("/") }) : t("model.facts.textOnly"));
+  if (model.properties?.supportsToolCall) facts.push(t("model.facts.tools"));
   const levels = model.options?.reasoningLevel?.values ?? [];
-  if (levels.length) facts.push(`思考档 ${levels.map((value) => reasoningLevelLabels[value] ?? value).join("/")}`);
-  if (model.baseline) facts.push("基线推断");
+  if (levels.length) {
+    facts.push(t("model.facts.reasoning", { levels: levels.map((value) => reasoningLabel(value) || value).join("/") }));
+  }
+  if (model.baseline) facts.push(t("model.facts.baseline"));
   return facts.join(" · ");
 }

@@ -29,7 +29,11 @@ import {
   windowSummary,
   type ModelMetadata,
 } from "./model-catalog";
+import { setLocale } from "nsh/i18n";
 
+// These cases pin the Chinese product vocabulary; the UI follows the
+// interface language, so the file fixes it before asserting literals.
+setLocale("zh-CN");
 const model = (overrides: Partial<ModelView> = {}): ModelView => ({
   providerId: "gw",
   modelId: "gw-large",
@@ -50,7 +54,6 @@ const model = (overrides: Partial<ModelView> = {}): ModelView => ({
   },
   ...overrides,
 });
-
 test("价格摘要：四档数字、免费标记与未声明三种说法", () => {
   expect(priceSummary(undefined)).toBe("价格未声明");
   expect(priceSummary({})).toBe("价格未声明");
@@ -71,7 +74,6 @@ test("价格摘要：四档数字、免费标记与未声明三种说法", () =>
   // Notes without a rate explain the absence instead of inventing one.
   expect(priceSummary({ notes: "off-peak only" })).toBe("价格未声明（off-peak only）");
 });
-
 test("价格格式：币种码在数字前，小数位数按精度需要", () => {
   expect(formatPrice(0, "USD")).toBe("USD 0");
   expect(formatPrice(0.27, "USD")).toBe("USD 0.27");
@@ -80,7 +82,6 @@ test("价格格式：币种码在数字前，小数位数按精度需要", () =>
   expect(formatPrice(0.00125)).toBe("0.0013");
   expect(formatPrice(15, "CNY")).toBe("CNY 15.00");
 });
-
 test("上下文/输出：整数千位写成 K/M，其余按位保留，缺失说未声明", () => {
   expect(formatTokens(128000)).toBe("128K");
   expect(formatTokens(1000000)).toBe("1M");
@@ -94,7 +95,6 @@ test("上下文/输出：整数千位写成 K/M，其余按位保留，缺失说
     "128K 上下文 · 输出未声明",
   );
 });
-
 test("模型事实行：四段事实、计价单位与免费/未声明状态", () => {
   const priced = model({
     properties: { contextWindow: 128000 },
@@ -153,7 +153,6 @@ test("模型事实行：四段事实、计价单位与免费/未声明状态", (
   expect(zeroOnly.price).toBe("输入价免费");
   expect(zeroOnly.unit).toBe("");
 });
-
 test("免费判定：显式标记或输入输出都为 0；未声明块不是免费", () => {
   expect(isFree(undefined)).toBe(false);
   expect(isFree({})).toBe(false);
@@ -161,7 +160,6 @@ test("免费判定：显式标记或输入输出都为 0；未声明块不是免
   expect(isFree({ input: 0, output: 0 })).toBe(true);
   expect(isFree({ free: true, input: 1 })).toBe(true);
 });
-
 test("模型元数据读回：属性、选项上限与价格块", () => {
   const metadata = metadataOf(model({ pricing: { currency: "USD", input: 0.5, free: true } }));
   expect(metadata.contextWindow).toBe(1000000);
@@ -185,7 +183,6 @@ test("模型元数据读回：属性、选项上限与价格块", () => {
     "上下文未声明 · 输出未声明",
   );
 });
-
 /** The form's own canonical values: every switch is a real boolean, no level is
  * selected, no price is declared. */
 const blankForm: ModelMetadata = {
@@ -197,7 +194,6 @@ const blankForm: ModelMetadata = {
   reasoningLevels: [],
   reasoningLevelMap: {},
 };
-
 test("保存只写读者改动的字段：未动的模态/能力/思考档不进规则", () => {
   const document: Record<string, unknown> = {
     schemaVersion: 1,
@@ -255,7 +251,6 @@ test("保存只写读者改动的字段：未动的模态/能力/思考档不进
   expect(rules.filter((rule) => rule.modelId === "b").length).toBe(0);
   expect(next.providers).toEqual(document.providers);
 });
-
 test("思考档：只写改动后的档位，按运行时词汇升序，请求补丁保留并补齐", () => {
   const before = editorSeed({
     inputFormat: {},
@@ -276,7 +271,6 @@ test("思考档：只写改动后的档位，按运行时词汇升序，请求�
   expect(normalizeReasoningLevels(["max", "high", "bogus", "high"])).toEqual(["high", "max"]);
   expect(REASONING_LEVELS.join(",")).toBe("off,minimal,low,medium,high,xhigh,max");
 });
-
 test("清除：表单展示过的字段写 null，未展示的请求补丁与组成的字段不受影响", () => {
   const document: Record<string, unknown> = {
     schemaVersion: 1,
@@ -331,7 +325,6 @@ test("清除：表单展示过的字段写 null，未展示的请求补丁与组
   expect(maxOutput.max).toBe(null);
   expect((maxOutput.map as Record<string, Record<string, unknown>>)[""].max_tokens).toBe(4096);
 });
-
 test("价格：只写改动的档位；整块清空写 null；未展示的字段不凭空写 null", () => {
   const priced = { currency: "USD", input: 1, output: 2, cacheRead: 0.1, free: true, notes: "list" };
   const before = editorSeed({ inputFormat: {}, outputFormat: {}, pricing: priced });
@@ -348,7 +341,6 @@ test("价格：只写改动的档位；整块清空写 null；未展示的字段
     pricing: { free: true },
   })).toEqual({ pricing: { free: true } });
 });
-
 test("空白保存是 no-op：无解析事实的模型不会被写空能力", () => {
   const seed = editorSeed(metadataOf(undefined));
   // The form always reports its booleans; they are the seed's own values, so
@@ -364,7 +356,6 @@ test("空白保存是 no-op：无解析事实的模型不会被写空能力", ()
   expect((config.properties as Record<string, unknown>).contextWindow).toBe(64000);
   expect(config.pricing).toBe(undefined);
 });
-
 test("设置视图查找：ProviderViews 的模型（含不可执行/停用项）是编辑器的种子", () => {
   const disabled = model({
     providerId: "gw",
@@ -388,7 +379,6 @@ test("设置视图查找：ProviderViews 的模型（含不可执行/停用项�
   expect(resolvedModelOf(providers, "other", "gw-large")).toBe(undefined);
   expect(resolvedModelOf(undefined, "gw", "gw-large")).toBe(undefined);
 });
-
 test("直写凭据名字：未改写的 id 稳定，改写过的 id 带摘要后缀且互不碰撞", () => {
   expect(providerCredentialSecretName("s2api")).toBe("provider_s2api");
   const dotted = providerCredentialSecretName("a.b");
@@ -402,7 +392,6 @@ test("直写凭据名字：未改写的 id 稳定，改写过的 id 带摘要后
   expect(long).toBe(`provider_${"x".repeat(46)}_c14b2ba5`);
   expect(long.length).toBeLessThanOrEqual(64);
 });
-
 test("合并补丁：对象递归、null 清除、数组替换", () => {
   const merged = mergeJsonObjects(
     { a: { b: 1, c: 2 }, list: [1, 2], keep: "x" },
@@ -410,7 +399,6 @@ test("合并补丁：对象递归、null 清除、数组替换", () => {
   );
   expect(merged).toEqual({ a: { b: 1, d: 3 }, list: [9], keep: "x" });
 });
-
 test("实时清单合并：去重、追加在后、已配置不删", () => {
   expect(mergeLiveModels(["a", "b"], ["b", "c", "a", "d"]).models).toEqual(["a", "b", "c", "d"]);
   expect(mergeLiveModels(["a", "b"], ["b", "c", "a", "d"]).added).toEqual(["c", "d"]);
@@ -420,7 +408,6 @@ test("实时清单合并：去重、追加在后、已配置不删", () => {
   // Case matters: a differently-cased id is a different identity.
   expect(mergeLiveModels(["a"], ["A"]).models).toEqual(["a", "A"]);
 });
-
 test("掩码预览：18/19 边界、CJK 按码点、固定掩码不透露长度", () => {
   expect(maskedPreview("short")).toBe(FIXED_SECRET_MASK);
   expect(maskedPreview("a".repeat(18))).toBe(FIXED_SECRET_MASK);
@@ -432,7 +419,6 @@ test("掩码预览：18/19 边界、CJK 按码点、固定掩码不透露长度"
   expect(secretPreviewLabel("")).toBe("已保存");
   expect(secretPreviewLabel(FIXED_SECRET_MASK)).toBe(FIXED_SECRET_MASK);
 });
-
 test("picker 第二行只补第一行没有的事实（输出上限 + 价格）", () => {
   // `modelFacts` already states the context window; the new line must not
   // repeat it, and must still say 未声明 and 免费 where those are the facts.

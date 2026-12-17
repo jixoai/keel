@@ -17,6 +17,7 @@
 // A providerType that is present but unrecognized resolves to `generic`, never
 // silently to llm: an unknown provider must say "no dedicated panel" instead of
 // pretending to be a chat model.
+import { t } from "nsh/i18n";
 import type { ModelSelection, ModelView, ProviderView } from "../data/contract";
 
 export type SurfaceKind = "llm" | "realtime" | "image" | "video" | "speech" | "generic";
@@ -54,6 +55,30 @@ export interface SurfaceDescriptor {
   capabilities: SurfaceCapabilities;
   /** Why the surface is generic, shown verbatim. */
   reason?: string;
+}
+
+/** The reader-facing surface name in the interface language. The registry's
+ * `label` stays the stable Chinese literal older tests pin; screens read this
+ * function so an English launch never shows it. */
+export function surfaceLabel(kind: SurfaceKind, speechMode?: SpeechMode): string {
+  switch (kind) {
+    case "llm":
+      return t("modelPicker.surface.llm");
+    case "realtime":
+      return t("modelPicker.surface.realtime");
+    case "image":
+      return t("modelPicker.surface.image");
+    case "video":
+      return t("modelPicker.surface.video");
+    case "generic":
+      return t("modelPicker.surface.generic");
+    case "speech":
+      return speechMode === "stt"
+        ? t("modelPicker.surface.speech.stt")
+        : speechMode === "tts"
+          ? t("modelPicker.surface.speech.tts")
+          : t("modelPicker.surface.speech");
+  }
 }
 
 export const SURFACE_DESCRIPTORS: Record<SurfaceKind, SurfaceDescriptor> = {
@@ -246,18 +271,21 @@ export function checkSurfaceSwitch(from: SurfaceKind, to: SurfaceKind): SurfaceS
     requiresNewSession: true,
     from,
     to,
-    reason: `从「${SURFACE_DESCRIPTORS[from].label}」切换到「${SURFACE_DESCRIPTORS[to].label}」需要新建会话：两种会话的历史不能混用。`,
+    reason: t("modelPicker.switch.reason", { from: surfaceLabel(from), to: surfaceLabel(to) }),
   };
 }
 
 /** The model's picker fact: the provider family and the surface it opens. */
 export function surfaceFact(model: ModelView, provider?: ProviderView | null): string {
   const resolved = resolveSurface(model, provider);
-  if (resolved.kind === "llm") return resolved.descriptor.label;
+  const label = surfaceLabel(resolved.kind, resolved.descriptor.speechMode);
+  if (resolved.kind === "llm") return label;
   // A medium whose panel is not shipped yet says so here rather than promising
-  // a 专用面板 the user will not find.
-  if (resolved.kind === "video" || resolved.kind === "generic") return `${resolved.descriptor.label} · 暂无专用面板`;
-  return `${resolved.descriptor.label} · 专用面板`;
+  // a dedicated panel the user will not find.
+  if (resolved.kind === "video" || resolved.kind === "generic") {
+    return `${label} · ${t("modelPicker.surface.none")}`;
+  }
+  return `${label} · ${t("modelPicker.surface.dedicated")}`;
 }
 
 /** The team's captain decides the main session surface: an AgentTeam whose

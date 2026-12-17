@@ -15,6 +15,7 @@
 // and everything either draws with is a token.
 import { cleanup, effect, host, Picker, platform, signal, Text, type InputRef, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
+import { tCount } from "../ui/locale";
 import { createRichEditor, Input, markdown, RichEditor, type RichEditorSession, starterKit } from "nsh/base";
 import type { CommandRunOutcome, CommandView, ConversationView, Delivery, QueueItemView } from "../data/contract";
 import type { CommandValues } from "../data/commands";
@@ -174,8 +175,8 @@ function QueueCard(props: { queue: QueueItemView[] }) {
           action={
             <Badge
               variant="secondary"
-              label={t("composer.queueCount", { count: items().length })}
-              accessibilityLabel={t("composer.queueCountA11y", { count: items().length })}
+              label={tCount("composer.queueCount", "composer.queueCountOne", items().length)}
+              accessibilityLabel={tCount("composer.queueCountA11y", "composer.queueCountA11yOne", items().length)}
               testID="composer-queue-count"
             />
           }
@@ -384,9 +385,9 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     if (outcome.status === "error") {
       if (outcome.fields) commandErrors.set(outcome.fields);
       if (commandFormCommand()?.name === command.name) {
-        commandFormError.set(outcome.message ?? "命令执行失败");
+        commandFormError.set(outcome.message ?? t("composer.command.executionFailed"));
       } else {
-        store.flash({ tone: "danger", text: outcome.message ?? "命令执行失败" });
+        store.flash({ tone: "danger", text: outcome.message ?? t("composer.command.executionFailed") });
       }
       return outcome;
     }
@@ -402,7 +403,10 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     if (!command.available) {
       store.flash({
         tone: "warn",
-        text: `/${command.name} 不可用：${commandAvailabilityText(command)}`,
+        text: t("composer.command.unavailable", {
+          name: command.name,
+          reason: commandAvailabilityText(command),
+        }),
       });
       return;
     }
@@ -462,7 +466,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
       // drop the hand-off instead of firing it if the name ever returns.
       if (store.commandCatalog()) {
         untracked(() => commandLaunch.set(null));
-        store.flash({ tone: "warn", text: `/${request.name} 已不在命令目录中。` });
+        store.flash({ tone: "warn", text: t("composer.command.notInCatalog", { name: request.name }) });
       }
       return;
     }
@@ -518,7 +522,9 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     } catch (error) {
       store.flash({
         tone: "warn",
-        text: `无法打开附件选择器：${error instanceof Error ? error.message : String(error)}`,
+        text: t("composer.command.attachmentPicker", {
+          message: error instanceof Error ? error.message : String(error),
+        }),
       });
     }
   };
@@ -552,43 +558,46 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
       const catalog = store.commandCatalog();
       if (!catalog) {
         if (store.commandCatalogLoading()) {
-          store.flash({ tone: "info", text: "正在读取命令目录，稍后重试。" });
+          store.flash({ tone: "info", text: t("composer.command.catalogLoading") });
           return;
         }
         if (store.commandCatalogError()) {
           store.flash({
             tone: "danger",
-            text: `命令目录不可用：${store.commandCatalogError() ?? ""} 点“重试”后再发送。`,
+            text: t("composer.command.catalogUnavailable", { message: store.commandCatalogError() ?? "" }),
           });
           return;
         }
         void store.loadCommands({ force: true });
-        store.flash({ tone: "info", text: "正在读取命令目录，稍后重试。" });
+        store.flash({ tone: "info", text: t("composer.command.catalogLoading") });
         return;
       }
       const command = catalog.commands.find((candidate) => candidate.name === word.name);
       if (!command) {
-        store.flash({ tone: "warn", text: `命令 /${word.name || "?"} 不在当前目录中。` });
+        store.flash({ tone: "warn", text: t("composer.command.notInCatalog", { name: word.name || "?" }) });
         return;
       }
       if (!command.available) {
         store.flash({
           tone: "warn",
-          text: `/${command.name} 不可用：${commandAvailabilityText(command)}`,
+          text: t("composer.command.unavailable", {
+          name: command.name,
+          reason: commandAvailabilityText(command),
+        }),
         });
         return;
       }
       if (commandNeedsForm(command)) {
         openCommandForm(command);
         if (word.rest) {
-          store.flash({ tone: "info", text: `/${command.name} 的参数请在表单中填写。` });
+          store.flash({ tone: "info", text: t("composer.command.fillForm", { name: command.name }) });
         }
         return;
       }
       const fields = commandFields(command);
       if (fields.length === 0) {
         if (word.rest) {
-          store.flash({ tone: "warn", text: `/${command.name} 不接受参数。` });
+          store.flash({ tone: "warn", text: t("composer.command.noArgs", { name: command.name }) });
           return;
         }
         sending.set(true);
@@ -643,7 +652,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     inputHeight.set(0);
     sending.set(true);
     if (learn) {
-      store.flash({ tone: "info", text: "已发送沉淀请求；以 Agent 的 skills 工具结果为准。" });
+      store.flash({ tone: "info", text: t("composer.command.learnSent") });
     }
     if (sessionId) chatViewMention({ sessionId, text, mentions });
     const hostHandled =
@@ -676,7 +685,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     if (sessionId && (await chatViewStop({ sessionId }))) return;
     const ok = await store.stop();
     if (!ok && sessionId) {
-      chatViewError({ sessionId, phase: "stop", message: store.notice()?.text ?? "停止失败" });
+      chatViewError({ sessionId, phase: "stop", message: store.notice()?.text ?? t("composer.command.stopFailed") });
     }
   };
 
@@ -732,7 +741,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                 variant="secondary"
                 icon="image"
                 label={chipName(item.name)}
-                accessibilityLabel={`附件 ${item.name}`}
+                accessibilityLabel={t("composer.attachmentA11y", { name: item.name })}
               />
               <IconButton
                 icon="x"
@@ -988,7 +997,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
           <If when={busy() && options().stop}>
             <Button
               testID="composer-stop"
-              variant="destructive"
+              variant="outline"
               size="sm"
               icon="stop"
               label={stopping() ? t("composer.stopping") : t("composer.stop")}

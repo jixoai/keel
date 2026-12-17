@@ -2,6 +2,8 @@ import { expect, open, test } from "nsh/test";
 
 test("TUI: batch card shows a locked skipped question and settles on the last answer", async () => {
   const app = await open("./approval-batch.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "partial" } },
   });
   await app.waitFor("id:approval-batch");
@@ -21,6 +23,8 @@ test("TUI: batch card shows a locked skipped question and settles on the last an
 
 test("TUI: a batch question can be skipped to settle the decision", async () => {
   const app = await open("./approval-batch.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "skip" } },
   });
   await app.waitFor("id:approval-batch");
@@ -34,6 +38,8 @@ test("TUI: a batch question can be skipped to settle the decision", async () => 
 
 test("TUI: a single decision offers the skip control and renders skipped honestly", async () => {
   const app = await open("./approval-batch.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "single" } },
   });
   await app.waitFor("id:approval-skip");

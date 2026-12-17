@@ -1,0 +1,84 @@
+// English-locale walk of the Slice 2 surfaces: the conversation transcript
+// (tool work, run summary, timestamps), the approval board and the session
+// model picker. Fixture user content stays Chinese by design; the assertions
+// below only address product chrome, so an English interface cannot quietly
+// fall back to the hard-coded Chinese labels.
+import { expect, open, test } from "nsh/test";
+
+const openEnglish = () =>
+  open("../../App.tsx", {
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    width: 1200,
+    host: { params: { fixture: true } },
+  });
+
+const screenOf = (app: { texts: () => string[] }) => app.texts().join("\n");
+
+test("TUI: English conversation chrome — tool group, summary and timestamps", async () => {
+  const app = await openEnglish();
+  await app.waitFor("label:Open session 并行工具检查", { timeout: 30_000 });
+  await app.press("label:Open session 并行工具检查");
+  await app.waitFor("text:/3 tools, 1 failed/", { timeout: 15_000 });
+  const screen = screenOf(app);
+  expect(screen).not.toContain("个工具");
+  expect(screen).not.toContain("工作中");
+  // Run summary and turn times follow the interface language.
+  expect(screen).toMatch(/Completed ·/);
+  expect(screen).toMatch(/Just now|min ago/);
+
+  // The tool group and family handles are English accessible names; the result
+  // body's headings are localized too.
+  await app.press("label:Tool call group");
+  await app.waitFor("label:Tool family: Explore", { timeout: 10_000 });
+  await app.press("label:Tool family: Explore");
+  await app.press("text:health.check >> nth=0");
+  await app.waitFor("text:Result", { timeout: 10_000 });
+  expect(app.texts()).toContain("Arguments");
+  expect(app.texts()).not.toContain("参数");
+});
+
+test("TUI: English approval board — state title, countdown and actions", async () => {
+  const app = await openEnglish();
+  await app.waitFor("label:Open session 发布审批", { timeout: 30_000 });
+  await app.press("label:Open session 发布审批");
+  await app.waitFor("id:approval-card", { timeout: 15_000 });
+  await app.waitFor("text:Needs your confirmation");
+  const screen = screenOf(app);
+  expect(screen).not.toContain("需要你的确认");
+  expect(screen).toContain("Pause countdown");
+  expect(screen).toContain("Recommended");
+  expect(screen).toContain("left");
+  // The choices are fixture content; the action chrome is the product's.
+  expect(app.shows("id:approval-option-approve")).toBe(true);
+  expect(screen).not.toContain("暂停倒计时");
+});
+
+test("TUI: English model picker — chip a11y, current/tenant facts, reset", async () => {
+  const app = await openEnglish();
+  await app.waitFor("label:Open session 并行工具检查", { timeout: 30_000 });
+  await app.press("label:Open session 并行工具检查");
+  await app.waitFor("label:Session model: DeepSeek V4.1 Flash · High", { timeout: 15_000 });
+  await app.press("label:Session model: DeepSeek V4.1 Flash · High");
+  await app.waitFor("text:This session", { timeout: 10_000 });
+  const screen = screenOf(app);
+  expect(screen).toContain("Tenant default");
+  expect(screen).toContain("Reset to default");
+  expect(screen).toContain("Reasoning");
+  expect(screen).toContain("Not selected · using tenant default");
+  expect(screen).not.toContain("本会话当前");
+  expect(screen).not.toContain("恢复默认");
+  expect(app.shows("label:Choose model DeepSeek V4.1 Flash")).toBe(true);
+});
+
+test("TUI: English failure banner keeps summary, detail and retry", async () => {
+  const app = await openEnglish();
+  await app.waitFor("label:Open session 生成发布说明", { timeout: 30_000 });
+  await app.press("label:Open session 生成发布说明");
+  await app.waitFor("text:This run failed", { timeout: 15_000 });
+  expect(screenOf(app)).toContain("The model service is rate-limited; retry in about 30s.");
+  expect(screenOf(app)).not.toContain("这次运行失败了");
+  await app.press("label:Turn failed >> id:turn-error-detail");
+  await app.waitFor("text:/upstream 429/");
+  expect(app.shows("label:Retry this turn")).toBe(true);
+});
