@@ -102,7 +102,12 @@ were being edited by #469 while this change was drafted; #469 merged as
   no-menu tool's box, the `Button` it wraps and the visible `Toggle` box are
   all ≥44×44 with the bar inside the viewport. The same test fails on
   `fbb9dc1a` (verified by stashing the component change: the no-menu tool is
-  gone and the trigger measures 28×28).
+  gone and the trigger measures 28×28). Under the CI shard's
+  `nsh test --target tui` target the host is a character grid: the harness's
+  44×44 probe exposes that, and the test keeps the terminal contract (every
+  tool present and pressable, folding off) while the point geometry stays a
+  headless/web assertion; the packaged browser evidence proves the 390
+  geometry on the real web target.
 - `evidence/capture.mjs` packages both sides: before = `fbb9dc1a` plus a
   demo-only commit (the same Toolbar compose addition, recorded as a patch
   hash), after = this branch's code head. It captures the Toolbar entry's

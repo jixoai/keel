@@ -71,6 +71,10 @@ function Harness() {
           <DropdownMenuItem label="清空格式" />
         </ToolbarOverflow>
       </Toolbar>
+      {/* A 44px point square: exactly 44 on a point layout, cell-quantized on
+          the terminal target. The test uses it to skip pixel-only assertions
+          there without reading the test process's own platform. */}
+      <View testID="followup-probe" style={{ width: 44, height: 44 }} />
     </View>
   );
 }
