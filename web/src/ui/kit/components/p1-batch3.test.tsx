@@ -161,3 +161,31 @@ test("TUI: Listbox horizontal orientation, groups and labels", async () => {
   expect(app.accessibility("id:group-filter")?.label).toBe("筛选");
   expect(app.accessibility("id:item-grouped-recent")?.selected).toBe(true);
 });
+
+test("TUI: Listbox loop=false stops at the ends and skips a disabled row", async () => {
+  const app = await open("./harness-p1-batch3-boundary.tsx", { platform: "macos", reducedMotion: true });
+  expect(app.texts()).toContain("noLoop=one");
+  expect(app.texts()).toContain("skip=alpha");
+
+  // loop=false: the first row's Up and the last row's Down only stay put.
+  await app.press("id:item-noloop-one");
+  await app.keyboard.press("ArrowUp");
+  await app.keyboard.press("Enter");
+  await app.waitFor("text:noLoop=one");
+  await app.keyboard.press("End");
+  await app.keyboard.press("Enter");
+  await app.waitFor("text:noLoop=three");
+  await app.keyboard.press("ArrowDown");
+  await app.keyboard.press("Enter");
+  await app.waitFor("text:noLoop=three");
+
+  // A disabled row is skipped by the key walk and rejects a press.
+  expect(app.accessibility("id:item-skip-blocked")?.disabled).toBe(true);
+  await app.press("id:item-skip-alpha");
+  await expect(app.press("id:item-skip-blocked")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  // The rejected press does not leave the list focused; take it back for the walk.
+  await app.press("id:item-skip-alpha");
+  await app.keyboard.press("ArrowDown");
+  await app.keyboard.press("Enter");
+  await app.waitFor("text:skip=charlie");
+});
