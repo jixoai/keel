@@ -274,8 +274,6 @@ function BottomBar() {
           <Button
             testID="books-more"
             variant="ghost"
-            icon="dots"
-            label={t("shell.primaryNav.more")}
             accessibilityLabel={t("shell.primaryNav.more")}
             selected={sheetOpen()}
             onPress={() => sheetOpen.set(true)}
@@ -287,7 +285,25 @@ function BottomBar() {
               paddingHorizontal: space.xs,
               flexShrink: 0,
             }}
-          />
+          >
+            {/* More is a drawer trigger, not a selected chapter: its resting
+                ink stays muted like every unselected tab (#458). */}
+            <Icon
+              name="dots"
+              size={iconSize.xl}
+              tint={sheetOpen() ? color.brand : color.shellMaterialMuted}
+            />
+            <Text
+              style={{
+                fontSize: typeScale.sm,
+                fontWeight: sheetOpen() ? weight.semibold : weight.regular,
+                color: sheetOpen() ? color.sidebarAccentForeground : color.shellMaterialMuted,
+                numberOfLines: 1,
+              }}
+            >
+              {t("shell.primaryNav.more")}
+            </Text>
+          </Button>
         </If>
       </View>
       <If when={hasOverflow()}>

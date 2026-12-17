@@ -240,7 +240,7 @@ function PickerModelRow(props: { model: () => ModelView }) {
           <Badge variant="default" label={t("modelPicker.row.current")} />
         </If>
       </View>
-      <Text style={{ fontSize: typeScale.xs, lineHeight: lineHeight.normal, color: color.mutedForeground }}>
+      <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
         {`${modelFacts(props.model())} · ${surfaceFact(props.model(), providerOf(props.model()))}`}
       </Text>
       {/* The comparables: context / max output and the price summary, with
@@ -249,7 +249,11 @@ function PickerModelRow(props: { model: () => ModelView }) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
         <Text
           testID={`picker-model-facts-${props.model().providerId}-${props.model().modelId}`}
-          style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+          style={{
+            fontSize: typeScale.xs,
+            lineHeight: Math.round(typeScale.xs * lineHeight.normal),
+            color: color.mutedForeground,
+          }}
         >
           {outputPriceSummary(props.model())}
         </Text>
@@ -368,7 +372,7 @@ function PickerGroups() {
                 style={{
                   fontFamily: font.mono,
                   fontSize: typeScale.xs,
-                  lineHeight: lineHeight.normal,
+                  lineHeight: Math.round(typeScale.xs * lineHeight.normal),
                   color: color.mutedForeground,
                   userSelect: "text",
                 }}
@@ -561,7 +565,7 @@ export function SessionModelPicker() {
               </If>
             </If>
           </View>
-          <Text style={{ fontSize: typeScale.xs, lineHeight: lineHeight.normal, color: color.mutedForeground }}>
+          <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
             {t("modelPicker.tenantNote")}
           </Text>
           {/* The wire identity, as the detail line: the readable name above is

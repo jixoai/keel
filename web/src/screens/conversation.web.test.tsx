@@ -456,9 +456,17 @@ test("WEB: 1280 右侧状态栏打开——忙碌输入区仍显示发送按钮�
   const composer = view.layout("id:composer-surface");
   const send = view.layout("id:composer-send");
   const stop = view.layout("id:composer-stop");
+  const placeholder = view.layout("id:composer-placeholder");
+  const mode = view.layout("id:composer-mode");
   expect(composer).toBeDefined();
   expect(send).toBeDefined();
   expect(stop).toBeDefined();
+  expect(placeholder).toBeDefined();
+  expect(mode).toBeDefined();
+  // #457: the one-line placeholder must end above the Queue/Guide row; a
+  // wrapped second line used to be cut by that control at the narrow column.
+  expect(bottom(placeholder!)).toBeLessThanOrEqual(mode!.y + 1);
+  expect(placeholder!.height).toBeLessThanOrEqual(28);
   expect(send!.width).toBeGreaterThan(0);
   expect(send!.height).toBeGreaterThan(0);
   expect(send!.clipped).toBe(false);

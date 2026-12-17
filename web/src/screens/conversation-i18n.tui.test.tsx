@@ -82,3 +82,18 @@ test("TUI: English failure banner keeps summary, detail and retry", async () => 
   await app.waitFor("text:/upstream 429/");
   expect(app.shows("label:Retry this turn")).toBe(true);
 });
+
+test("TUI: English command palette rows and empty search", async () => {
+  const app = await openEnglish();
+  await app.waitFor("id:work-mode-tabs", { timeout: 30_000 });
+  await app.keyboard.press("mod+k");
+  await app.waitFor("id:command-palette", { timeout: 10_000 });
+  await app.waitFor("text:Open settings", { timeout: 10_000 });
+  const screen = screenOf(app);
+  expect(screen).toContain("Open the task queue");
+  expect(screen).toContain("Open the plugins page");
+  expect(screen).not.toContain("打开设置");
+  await app.type("id:command-palette", "zzzz-no-match");
+  await app.waitFor("text:No matching command");
+  expect(screenOf(app)).not.toContain("没有匹配的命令");
+});

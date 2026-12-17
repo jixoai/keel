@@ -36,6 +36,18 @@ const seed = (): DecisionView => {
       skipAllowed: true,
     },
   ];
+  if (scenario() === "timeout") {
+    return {
+      decisionId: "harness-timeout",
+      seq: 1,
+      kind: "clarify",
+      question: "发布备注？",
+      options: [],
+      remaining: 1,
+      skipAllowed: true,
+      status: "timeout",
+    };
+  }
   if (scenario() === "single") {
     return {
       decisionId: "harness-single-skip",
@@ -87,7 +99,8 @@ function Harness() {
         decision={() => decision()}
         active={() => true}
         timeoutAt={() => undefined}
-        submitting={() => false}
+        submitting={() => scenario() === "submitting"}
+        readOnly={scenario() === "readonly"}
         sessionId="harness-session"
         now={() => 0}
         canSkip={() => true}

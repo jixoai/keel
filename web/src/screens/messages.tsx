@@ -814,6 +814,7 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
         }}
       >
         <Card
+          testID="turn-error-banner"
           accessibilityLabel={t("conversation.error.a11y")}
           style={{
             flexDirection: "row",

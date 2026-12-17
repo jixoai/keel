@@ -1,0 +1,3919 @@
+{
+  "change": "keel-ui-overhaul-slice2",
+  "slice": "Slice 2 · Conversation, approval board and busy composer",
+  "issue": 228,
+  "generatedAt": "2026-12-17T12:30:57.523Z",
+  "outDir": "openspec/changes/keel-ui-overhaul-slice2/evidence/20261217-conversation-approval",
+  "checks": [
+    {
+      "name": "after: zero console/page errors",
+      "ok": true,
+      "actual": 0
+    },
+    {
+      "name": "before: zero console/page errors",
+      "ok": true,
+      "actual": 0
+    },
+    {
+      "name": "after: zero horizontal overflow across all shots",
+      "ok": true,
+      "actual": 0
+    },
+    {
+      "name": "after: approval board is a bounded panel (1280/dark)",
+      "ok": true,
+      "actual": {
+        "border": "1px",
+        "radius": "16px",
+        "card": {
+          "x": 521,
+          "y": 457,
+          "w": 743,
+          "h": 311,
+          "right": 1264,
+          "bottom": 768
+        }
+      }
+    },
+    {
+      "name": "after: approval state title is English (1280/dark)",
+      "ok": true,
+      "actual": {
+        "title": "Needs your confirmation",
+        "before": ""
+      }
+    },
+    {
+      "name": "after: approval options keep the 56px floor (1280/dark)",
+      "ok": true,
+      "actual": [
+        {
+          "id": "approval-option-approve-row",
+          "height": 56
+        },
+        {
+          "id": "approval-option-hold-row",
+          "height": 56
+        },
+        {
+          "id": "approval-option-notify-row",
+          "height": 56
+        }
+      ]
+    },
+    {
+      "name": "after: approval card stays inside the viewport (1280/dark)",
+      "ok": true,
+      "actual": {
+        "x": 521,
+        "y": 457,
+        "w": 743,
+        "h": 311,
+        "right": 1264,
+        "bottom": 768
+      }
+    },
+    {
+      "name": "after: approval board is a bounded panel (1280/light)",
+      "ok": true,
+      "actual": {
+        "border": "1px",
+        "radius": "16px",
+        "card": {
+          "x": 521,
+          "y": 457,
+          "w": 743,
+          "h": 311,
+          "right": 1264,
+          "bottom": 768
+        }
+      }
+    },
+    {
+      "name": "after: approval state title is English (1280/light)",
+      "ok": true,
+      "actual": {
+        "title": "Needs your confirmation",
+        "before": ""
+      }
+    },
+    {
+      "name": "after: approval options keep the 56px floor (1280/light)",
+      "ok": true,
+      "actual": [
+        {
+          "id": "approval-option-approve-row",
+          "height": 56
+        },
+        {
+          "id": "approval-option-hold-row",
+          "height": 56
+        },
+        {
+          "id": "approval-option-notify-row",
+          "height": 56
+        }
+      ]
+    },
+    {
+      "name": "after: approval card stays inside the viewport (1280/light)",
+      "ok": true,
+      "actual": {
+        "x": 521,
+        "y": 457,
+        "w": 743,
+        "h": 311,
+        "right": 1264,
+        "bottom": 768
+      }
+    },
+    {
+      "name": "after: approval board is a bounded panel (390/dark)",
+      "ok": true,
+      "actual": {
+        "border": "1px",
+        "radius": "16px",
+        "card": {
+          "x": 16,
+          "y": 241,
+          "w": 358,
+          "h": 340,
+          "right": 374,
+          "bottom": 581
+        }
+      }
+    },
+    {
+      "name": "after: approval state title is English (390/dark)",
+      "ok": true,
+      "actual": {
+        "title": "Needs your confirmation",
+        "before": ""
+      }
+    },
+    {
+      "name": "after: approval options keep the 56px floor (390/dark)",
+      "ok": true,
+      "actual": [
+        {
+          "id": "approval-option-approve-row",
+          "height": 56
+        },
+        {
+          "id": "approval-option-hold-row",
+          "height": 56
+        },
+        {
+          "id": "approval-option-notify-row",
+          "height": 56
+        }
+      ]
+    },
+    {
+      "name": "after: approval card stays inside the viewport (390/dark)",
+      "ok": true,
+      "actual": {
+        "x": 16,
+        "y": 241,
+        "w": 358,
+        "h": 340,
+        "right": 374,
+        "bottom": 581
+      }
+    },
+    {
+      "name": "after: approval board is a bounded panel (390/light)",
+      "ok": true,
+      "actual": {
+        "border": "1px",
+        "radius": "16px",
+        "card": {
+          "x": 16,
+          "y": 241,
+          "w": 358,
+          "h": 340,
+          "right": 374,
+          "bottom": 581
+        }
+      }
+    },
+    {
+      "name": "after: approval state title is English (390/light)",
+      "ok": true,
+      "actual": {
+        "title": "Needs your confirmation",
+        "before": ""
+      }
+    },
+    {
+      "name": "after: approval options keep the 56px floor (390/light)",
+      "ok": true,
+      "actual": [
+        {
+          "id": "approval-option-approve-row",
+          "height": 56
+        },
+        {
+          "id": "approval-option-hold-row",
+          "height": 56
+        },
+        {
+          "id": "approval-option-notify-row",
+          "height": 56
+        }
+      ]
+    },
+    {
+      "name": "after: approval card stays inside the viewport (390/light)",
+      "ok": true,
+      "actual": {
+        "x": 16,
+        "y": 241,
+        "w": 358,
+        "h": 340,
+        "right": 374,
+        "bottom": 581
+      }
+    },
+    {
+      "name": "after: tool work is summarized in English (1280/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "summary": false,
+          "zhSummary": true,
+          "result": false,
+          "args": false,
+          "thinking": false,
+          "zhThinking": true,
+          "runSummary": false
+        },
+        "after": {
+          "summary": true,
+          "zhSummary": false,
+          "result": true,
+          "args": true,
+          "thinking": true,
+          "zhThinking": false,
+          "runSummary": true
+        }
+      }
+    },
+    {
+      "name": "after: tool result/args headings are localized (1280/dark)",
+      "ok": true,
+      "actual": {
+        "result": true,
+        "args": true
+      }
+    },
+    {
+      "name": "after: transcript run summary/dock copy is English (1280/dark)",
+      "ok": true,
+      "actual": {
+        "tools": {
+          "summary": true,
+          "zhSummary": false,
+          "result": true,
+          "args": true,
+          "thinking": true,
+          "zhThinking": false,
+          "runSummary": true
+        },
+        "chrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": true,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      }
+    },
+    {
+      "name": "after: failed-turn banner is localized (1280/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "banner": false,
+          "title": false,
+          "rateLimited": false,
+          "zhTitle": true,
+          "detail": false
+        },
+        "after": {
+          "banner": true,
+          "title": true,
+          "rateLimited": true,
+          "zhTitle": false,
+          "detail": true
+        }
+      }
+    },
+    {
+      "name": "after: tool work is summarized in English (1280/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "summary": false,
+          "zhSummary": true,
+          "result": false,
+          "args": false,
+          "thinking": false,
+          "zhThinking": true,
+          "runSummary": false
+        },
+        "after": {
+          "summary": true,
+          "zhSummary": false,
+          "result": true,
+          "args": true,
+          "thinking": true,
+          "zhThinking": false,
+          "runSummary": true
+        }
+      }
+    },
+    {
+      "name": "after: tool result/args headings are localized (1280/light)",
+      "ok": true,
+      "actual": {
+        "result": true,
+        "args": true
+      }
+    },
+    {
+      "name": "after: transcript run summary/dock copy is English (1280/light)",
+      "ok": true,
+      "actual": {
+        "tools": {
+          "summary": true,
+          "zhSummary": false,
+          "result": true,
+          "args": true,
+          "thinking": true,
+          "zhThinking": false,
+          "runSummary": true
+        },
+        "chrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": true,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      }
+    },
+    {
+      "name": "after: failed-turn banner is localized (1280/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "banner": false,
+          "title": false,
+          "rateLimited": false,
+          "zhTitle": true,
+          "detail": false
+        },
+        "after": {
+          "banner": true,
+          "title": true,
+          "rateLimited": true,
+          "zhTitle": false,
+          "detail": true
+        }
+      }
+    },
+    {
+      "name": "after: tool work is summarized in English (390/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "summary": false,
+          "zhSummary": true,
+          "result": false,
+          "args": false,
+          "thinking": false,
+          "zhThinking": true,
+          "runSummary": false
+        },
+        "after": {
+          "summary": true,
+          "zhSummary": false,
+          "result": true,
+          "args": true,
+          "thinking": true,
+          "zhThinking": false,
+          "runSummary": true
+        }
+      }
+    },
+    {
+      "name": "after: tool result/args headings are localized (390/dark)",
+      "ok": true,
+      "actual": {
+        "result": true,
+        "args": true
+      }
+    },
+    {
+      "name": "after: transcript run summary/dock copy is English (390/dark)",
+      "ok": true,
+      "actual": {
+        "tools": {
+          "summary": true,
+          "zhSummary": false,
+          "result": true,
+          "args": true,
+          "thinking": true,
+          "zhThinking": false,
+          "runSummary": true
+        },
+        "chrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": false,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      }
+    },
+    {
+      "name": "after: failed-turn banner is localized (390/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "banner": false,
+          "title": false,
+          "rateLimited": false,
+          "zhTitle": true,
+          "detail": false
+        },
+        "after": {
+          "banner": true,
+          "title": true,
+          "rateLimited": true,
+          "zhTitle": false,
+          "detail": true
+        }
+      }
+    },
+    {
+      "name": "after: tool work is summarized in English (390/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "summary": false,
+          "zhSummary": true,
+          "result": false,
+          "args": false,
+          "thinking": false,
+          "zhThinking": true,
+          "runSummary": false
+        },
+        "after": {
+          "summary": true,
+          "zhSummary": false,
+          "result": true,
+          "args": true,
+          "thinking": true,
+          "zhThinking": false,
+          "runSummary": true
+        }
+      }
+    },
+    {
+      "name": "after: tool result/args headings are localized (390/light)",
+      "ok": true,
+      "actual": {
+        "result": true,
+        "args": true
+      }
+    },
+    {
+      "name": "after: transcript run summary/dock copy is English (390/light)",
+      "ok": true,
+      "actual": {
+        "tools": {
+          "summary": true,
+          "zhSummary": false,
+          "result": true,
+          "args": true,
+          "thinking": true,
+          "zhThinking": false,
+          "runSummary": true
+        },
+        "chrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": false,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      }
+    },
+    {
+      "name": "after: failed-turn banner is localized (390/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "banner": false,
+          "title": false,
+          "rateLimited": false,
+          "zhTitle": true,
+          "detail": false
+        },
+        "after": {
+          "banner": true,
+          "title": true,
+          "rateLimited": true,
+          "zhTitle": false,
+          "detail": true
+        }
+      }
+    },
+    {
+      "name": "after: model picker facts are English (1280/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "hasThisSession": false,
+          "hasTenant": false,
+          "hasReset": false,
+          "hasReasoning": false,
+          "hasZhCurrent": true,
+          "emptyAction": false
+        },
+        "after": {
+          "hasThisSession": true,
+          "hasTenant": true,
+          "hasReset": true,
+          "hasReasoning": true,
+          "hasZhCurrent": false,
+          "emptyAction": false
+        }
+      }
+    },
+    {
+      "name": "after: model picker facts are English (1280/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "hasThisSession": false,
+          "hasTenant": false,
+          "hasReset": false,
+          "hasReasoning": false,
+          "hasZhCurrent": true,
+          "emptyAction": false
+        },
+        "after": {
+          "hasThisSession": true,
+          "hasTenant": true,
+          "hasReset": true,
+          "hasReasoning": true,
+          "hasZhCurrent": false,
+          "emptyAction": false
+        }
+      }
+    },
+    {
+      "name": "after: model picker facts are English (390/dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "hasThisSession": false,
+          "hasTenant": false,
+          "hasReset": false,
+          "hasReasoning": false,
+          "hasZhCurrent": true,
+          "emptyAction": false
+        },
+        "after": {
+          "hasThisSession": true,
+          "hasTenant": true,
+          "hasReset": true,
+          "hasReasoning": true,
+          "hasZhCurrent": false,
+          "emptyAction": false
+        }
+      }
+    },
+    {
+      "name": "after: model picker facts are English (390/light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "hasThisSession": false,
+          "hasTenant": false,
+          "hasReset": false,
+          "hasReasoning": false,
+          "hasZhCurrent": true,
+          "emptyAction": false
+        },
+        "after": {
+          "hasThisSession": true,
+          "hasTenant": true,
+          "hasReset": true,
+          "hasReasoning": true,
+          "hasZhCurrent": false,
+          "emptyAction": false
+        }
+      }
+    },
+    {
+      "name": "after: status pane says \"1 call\" at one tool call (dark)",
+      "ok": true,
+      "actual": {
+        "before": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 calls\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+        "after": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 call\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…"
+      }
+    },
+    {
+      "name": "after: status-pane open + busy keeps Send inside the composer (dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "paneToggle": {
+            "x": 781,
+            "y": 64,
+            "w": 28,
+            "h": 28,
+            "right": 809,
+            "bottom": 92
+          },
+          "composer": {
+            "x": 521,
+            "y": 752,
+            "w": 288,
+            "h": 132,
+            "right": 809,
+            "bottom": 884
+          },
+          "send": {
+            "x": 768,
+            "y": 843,
+            "w": 28,
+            "h": 28,
+            "right": 796,
+            "bottom": 871
+          },
+          "stop": {
+            "x": 697,
+            "y": 845,
+            "w": 67,
+            "h": 24,
+            "right": 764,
+            "bottom": 869
+          },
+          "mode": {
+            "x": 591,
+            "y": 807,
+            "w": 181,
+            "h": 32,
+            "right": 772,
+            "bottom": 839
+          },
+          "placeholder": {
+            "x": 534,
+            "y": 765,
+            "w": 262,
+            "h": 52,
+            "right": 796,
+            "bottom": 817
+          },
+          "placeholderText": "Write a message; it sends after the\ncurrent task…",
+          "stopVariantClass": "nsh-v nsh-1431a98e nsh-backdrop nsh-press",
+          "statusText": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 calls\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+          "oneCall": true,
+          "oneCalls": true
+        },
+        "after": {
+          "paneToggle": {
+            "x": 781,
+            "y": 64,
+            "w": 28,
+            "h": 28,
+            "right": 809,
+            "bottom": 92
+          },
+          "composer": {
+            "x": 521,
+            "y": 752,
+            "w": 288,
+            "h": 132,
+            "right": 809,
+            "bottom": 884
+          },
+          "send": {
+            "x": 768,
+            "y": 843,
+            "w": 28,
+            "h": 28,
+            "right": 796,
+            "bottom": 871
+          },
+          "stop": {
+            "x": 697,
+            "y": 845,
+            "w": 67,
+            "h": 24,
+            "right": 764,
+            "bottom": 869
+          },
+          "mode": {
+            "x": 591,
+            "y": 807,
+            "w": 181,
+            "h": 32,
+            "right": 772,
+            "bottom": 839
+          },
+          "placeholder": {
+            "x": 534,
+            "y": 765,
+            "w": 262,
+            "h": 26,
+            "right": 796,
+            "bottom": 791
+          },
+          "placeholderText": "Message sends after the task…",
+          "stopVariantClass": "nsh-v nsh-c1c6cf60 nsh-backdrop nsh-press",
+          "statusText": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 call\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+          "oneCall": true,
+          "oneCalls": false
+        }
+      }
+    },
+    {
+      "name": "after: status-pane toggle stays reachable while the pane is open (dark)",
+      "ok": true,
+      "actual": {
+        "after": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        }
+      }
+    },
+    {
+      "name": "after: narrow busy placeholder ends above Queue/Guide (#457) (dark)",
+      "ok": true,
+      "actual": {
+        "placeholder": {
+          "x": 534,
+          "y": 765,
+          "w": 262,
+          "h": 26,
+          "right": 796,
+          "bottom": 791
+        },
+        "mode": {
+          "x": 591,
+          "y": 807,
+          "w": 181,
+          "h": 32,
+          "right": 772,
+          "bottom": 839
+        },
+        "text": "Message sends after the task…"
+      }
+    },
+    {
+      "name": "after: status pane says \"1 call\" at one tool call (light)",
+      "ok": true,
+      "actual": {
+        "before": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 calls\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+        "after": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 call\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…"
+      }
+    },
+    {
+      "name": "after: status-pane open + busy keeps Send inside the composer (light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "paneToggle": {
+            "x": 781,
+            "y": 64,
+            "w": 28,
+            "h": 28,
+            "right": 809,
+            "bottom": 92
+          },
+          "composer": {
+            "x": 521,
+            "y": 752,
+            "w": 288,
+            "h": 132,
+            "right": 809,
+            "bottom": 884
+          },
+          "send": {
+            "x": 768,
+            "y": 843,
+            "w": 28,
+            "h": 28,
+            "right": 796,
+            "bottom": 871
+          },
+          "stop": {
+            "x": 697,
+            "y": 845,
+            "w": 67,
+            "h": 24,
+            "right": 764,
+            "bottom": 869
+          },
+          "mode": {
+            "x": 591,
+            "y": 807,
+            "w": 181,
+            "h": 32,
+            "right": 772,
+            "bottom": 839
+          },
+          "placeholder": {
+            "x": 534,
+            "y": 765,
+            "w": 262,
+            "h": 52,
+            "right": 796,
+            "bottom": 817
+          },
+          "placeholderText": "Write a message; it sends after the\ncurrent task…",
+          "stopVariantClass": "nsh-v nsh-44277e2c nsh-backdrop nsh-press",
+          "statusText": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 calls\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+          "oneCall": true,
+          "oneCalls": true
+        },
+        "after": {
+          "paneToggle": {
+            "x": 781,
+            "y": 64,
+            "w": 28,
+            "h": 28,
+            "right": 809,
+            "bottom": 92
+          },
+          "composer": {
+            "x": 521,
+            "y": 752,
+            "w": 288,
+            "h": 132,
+            "right": 809,
+            "bottom": 884
+          },
+          "send": {
+            "x": 768,
+            "y": 843,
+            "w": 28,
+            "h": 28,
+            "right": 796,
+            "bottom": 871
+          },
+          "stop": {
+            "x": 697,
+            "y": 845,
+            "w": 67,
+            "h": 24,
+            "right": 764,
+            "bottom": 869
+          },
+          "mode": {
+            "x": 591,
+            "y": 807,
+            "w": 181,
+            "h": 32,
+            "right": 772,
+            "bottom": 839
+          },
+          "placeholder": {
+            "x": 534,
+            "y": 765,
+            "w": 262,
+            "h": 26,
+            "right": 796,
+            "bottom": 791
+          },
+          "placeholderText": "Message sends after the task…",
+          "stopVariantClass": "nsh-v nsh-23a16455 nsh-backdrop nsh-press",
+          "statusText": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 call\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+          "oneCall": true,
+          "oneCalls": false
+        }
+      }
+    },
+    {
+      "name": "after: status-pane toggle stays reachable while the pane is open (light)",
+      "ok": true,
+      "actual": {
+        "after": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        }
+      }
+    },
+    {
+      "name": "after: narrow busy placeholder ends above Queue/Guide (#457) (light)",
+      "ok": true,
+      "actual": {
+        "placeholder": {
+          "x": 534,
+          "y": 765,
+          "w": 262,
+          "h": 26,
+          "right": 796,
+          "bottom": 791
+        },
+        "mode": {
+          "x": 591,
+          "y": 807,
+          "w": 181,
+          "h": 32,
+          "right": 772,
+          "bottom": 839
+        },
+        "text": "Message sends after the task…"
+      }
+    },
+    {
+      "name": "after: Bot group counts use English singular at one",
+      "ok": true,
+      "actual": {
+        "before": [
+          "6 items",
+          "4 items",
+          "1 items"
+        ],
+        "after": [
+          "6 items",
+          "4 items",
+          "1 item"
+        ]
+      }
+    },
+    {
+      "name": "after: 390 welcome composer keeps its bottom inset (dark)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "composer": {
+            "x": 20,
+            "y": 667,
+            "w": 350,
+            "h": 112,
+            "right": 370,
+            "bottom": 779
+          },
+          "suggestion": {
+            "x": 21,
+            "y": 419,
+            "w": 348,
+            "h": 56,
+            "right": 369,
+            "bottom": 475
+          },
+          "panel": {
+            "x": 0,
+            "y": 104,
+            "w": 390,
+            "h": 675,
+            "right": 390,
+            "bottom": 779
+          }
+        },
+        "after": {
+          "composer": {
+            "x": 20,
+            "y": 651,
+            "w": 350,
+            "h": 112,
+            "right": 370,
+            "bottom": 763
+          },
+          "suggestion": {
+            "x": 21,
+            "y": 380,
+            "w": 348,
+            "h": 56,
+            "right": 369,
+            "bottom": 436
+          },
+          "panel": {
+            "x": 0,
+            "y": 104,
+            "w": 390,
+            "h": 675,
+            "right": 390,
+            "bottom": 779
+          }
+        }
+      }
+    },
+    {
+      "name": "after: 390 welcome suggestions stay inside the gutter (dark)",
+      "ok": true,
+      "actual": {
+        "x": 21,
+        "y": 380,
+        "w": 348,
+        "h": 56,
+        "right": 369,
+        "bottom": 436
+      }
+    },
+    {
+      "name": "after: 390 welcome composer keeps its bottom inset (light)",
+      "ok": true,
+      "actual": {
+        "before": {
+          "composer": {
+            "x": 20,
+            "y": 667,
+            "w": 350,
+            "h": 112,
+            "right": 370,
+            "bottom": 779
+          },
+          "suggestion": {
+            "x": 21,
+            "y": 419,
+            "w": 348,
+            "h": 56,
+            "right": 369,
+            "bottom": 475
+          },
+          "panel": {
+            "x": 0,
+            "y": 104,
+            "w": 390,
+            "h": 675,
+            "right": 390,
+            "bottom": 779
+          }
+        },
+        "after": {
+          "composer": {
+            "x": 20,
+            "y": 651,
+            "w": 350,
+            "h": 112,
+            "right": 370,
+            "bottom": 763
+          },
+          "suggestion": {
+            "x": 21,
+            "y": 380,
+            "w": 348,
+            "h": 56,
+            "right": 369,
+            "bottom": 436
+          },
+          "panel": {
+            "x": 0,
+            "y": 104,
+            "w": 390,
+            "h": 675,
+            "right": 390,
+            "bottom": 779
+          }
+        }
+      }
+    },
+    {
+      "name": "after: 390 welcome suggestions stay inside the gutter (light)",
+      "ok": true,
+      "actual": {
+        "x": 21,
+        "y": 380,
+        "w": 348,
+        "h": 56,
+        "right": 369,
+        "bottom": 436
+      }
+    },
+    {
+      "name": "after: English welcome title is one phrase (no orphan token assert)",
+      "ok": true,
+      "actual": {
+        "hasNewProject": true,
+        "hasSearch": true,
+        "hasWelcome": true,
+        "hasZhNewProject": false,
+        "hasZhSearch": false,
+        "hasZhWaiting": false,
+        "hasZhRunning": false,
+        "hasNoMessages": true
+      }
+    },
+    {
+      "name": "after: zh conversation chrome stays Chinese",
+      "ok": true,
+      "actual": {
+        "hasApprovalTitle": true,
+        "hasEnglishTitle": false,
+        "hasCopy": true,
+        "hasThinking": true
+      }
+    },
+    {
+      "name": "after: zh model picker stays Chinese",
+      "ok": true,
+      "actual": {
+        "thisSession": true,
+        "tenant": true,
+        "reset": true,
+        "reasoning": true,
+        "english": false
+      }
+    },
+    {
+      "name": "after: work loading skeleton is row-shaped (1280)",
+      "ok": true,
+      "actual": {
+        "skeleton": true,
+        "loadingChildren": 39,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a f"
+      }
+    },
+    {
+      "name": "after: work loading skeleton is row-shaped (390)",
+      "ok": true,
+      "actual": {
+        "skeleton": true,
+        "loadingChildren": 39,
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nWork\nBoard\nBots\nTeams\nMore"
+      }
+    },
+    {
+      "name": "after: all checks passed",
+      "ok": true,
+      "actual": []
+    }
+  ],
+  "observations": {
+    "before": {
+      "workspace1280": {
+        "headerPresent": false,
+        "rowMenuOpacity": "0",
+        "sessionNewBg": "rgb(40, 98, 71)",
+        "newProjectBg": "rgba(0, 0, 0, 0)",
+        "welcomeRows": [
+          {
+            "id": "conversation-welcome-suggestion-1",
+            "height": 56
+          },
+          {
+            "id": "conversation-welcome-suggestion-2",
+            "height": 56
+          },
+          {
+            "id": "conversation-welcome-suggestion-3",
+            "height": 56
+          }
+        ],
+        "welcomePanelBorder": "1px",
+        "composerBorder": "1px",
+        "searchPlaceholder": "Search work",
+        "composerShadow": "rgba(36, 43, 39, 0.1) 0px 12px 32px 0px, rgba(36, 43, 39, 0.05) 0px 2px 6px 0px",
+        "navSelected": {
+          "bg": "rgb(220, 233, 217)",
+          "fontWeight": "400"
+        },
+        "navUnselected": {
+          "bg": "rgba(0, 0, 0, 0)",
+          "fontWeight": "400"
+        },
+        "navSelectedText": {
+          "text": "Work",
+          "fontWeight": "600",
+          "color": "rgb(37, 77, 55)"
+        },
+        "navUnselectedText": {
+          "text": "Board",
+          "fontWeight": "400",
+          "color": "rgb(51, 58, 53)"
+        },
+        "englishCopy": {
+          "hasNewProject": true,
+          "hasSearch": true,
+          "hasWelcome": true,
+          "hasZhNewProject": false,
+          "hasZhSearch": false,
+          "hasZhWaiting": false,
+          "hasZhRunning": false,
+          "hasNoMessages": true
+        }
+      },
+      "approval1280-dark": {
+        "card": null,
+        "borderWidth": null,
+        "borderRadius": null,
+        "title": "",
+        "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+        "deadline": "",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": false,
+          "newChinese": true,
+          "working": true,
+          "completed": false,
+          "copyAnswer": false,
+          "zhCopyAnswer": true
+        }
+      },
+      "modelPicker1280-dark": {
+        "hasThisSession": false,
+        "hasTenant": false,
+        "hasReset": false,
+        "hasReasoning": false,
+        "hasZhCurrent": true,
+        "emptyAction": false
+      },
+      "tools1280-dark": {
+        "summary": false,
+        "zhSummary": true,
+        "result": false,
+        "args": false,
+        "thinking": false,
+        "zhThinking": true,
+        "runSummary": false
+      },
+      "failed1280-dark": {
+        "banner": false,
+        "title": false,
+        "rateLimited": false,
+        "zhTitle": true,
+        "detail": false
+      },
+      "statusBusy1280-dark": {
+        "paneToggle": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        },
+        "composer": {
+          "x": 521,
+          "y": 752,
+          "w": 288,
+          "h": 132,
+          "right": 809,
+          "bottom": 884
+        },
+        "send": {
+          "x": 768,
+          "y": 843,
+          "w": 28,
+          "h": 28,
+          "right": 796,
+          "bottom": 871
+        },
+        "stop": {
+          "x": 697,
+          "y": 845,
+          "w": 67,
+          "h": 24,
+          "right": 764,
+          "bottom": 869
+        },
+        "mode": {
+          "x": 591,
+          "y": 807,
+          "w": 181,
+          "h": 32,
+          "right": 772,
+          "bottom": 839
+        },
+        "placeholder": {
+          "x": 534,
+          "y": 765,
+          "w": 262,
+          "h": 52,
+          "right": 796,
+          "bottom": 817
+        },
+        "placeholderText": "Write a message; it sends after the\ncurrent task…",
+        "stopVariantClass": "nsh-v nsh-1431a98e nsh-backdrop nsh-press",
+        "statusText": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 calls\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+        "oneCall": true,
+        "oneCalls": true
+      },
+      "approval1280-light": {
+        "card": null,
+        "borderWidth": null,
+        "borderRadius": null,
+        "title": "",
+        "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+        "deadline": "",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": false,
+          "newChinese": true,
+          "working": true,
+          "completed": false,
+          "copyAnswer": false,
+          "zhCopyAnswer": true
+        }
+      },
+      "modelPicker1280-light": {
+        "hasThisSession": false,
+        "hasTenant": false,
+        "hasReset": false,
+        "hasReasoning": false,
+        "hasZhCurrent": true,
+        "emptyAction": false
+      },
+      "tools1280-light": {
+        "summary": false,
+        "zhSummary": true,
+        "result": false,
+        "args": false,
+        "thinking": false,
+        "zhThinking": true,
+        "runSummary": false
+      },
+      "failed1280-light": {
+        "banner": false,
+        "title": false,
+        "rateLimited": false,
+        "zhTitle": true,
+        "detail": false
+      },
+      "statusBusy1280-light": {
+        "paneToggle": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        },
+        "composer": {
+          "x": 521,
+          "y": 752,
+          "w": 288,
+          "h": 132,
+          "right": 809,
+          "bottom": 884
+        },
+        "send": {
+          "x": 768,
+          "y": 843,
+          "w": 28,
+          "h": 28,
+          "right": 796,
+          "bottom": 871
+        },
+        "stop": {
+          "x": 697,
+          "y": 845,
+          "w": 67,
+          "h": 24,
+          "right": 764,
+          "bottom": 869
+        },
+        "mode": {
+          "x": 591,
+          "y": 807,
+          "w": 181,
+          "h": 32,
+          "right": 772,
+          "bottom": 839
+        },
+        "placeholder": {
+          "x": 534,
+          "y": 765,
+          "w": 262,
+          "h": 52,
+          "right": 796,
+          "bottom": 817
+        },
+        "placeholderText": "Write a message; it sends after the\ncurrent task…",
+        "stopVariantClass": "nsh-v nsh-44277e2c nsh-backdrop nsh-press",
+        "statusText": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 calls\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+        "oneCall": true,
+        "oneCalls": true
+      },
+      "workspace390list-dark": {
+        "headerPresent": false,
+        "rowMenuOpacity": "1",
+        "tabs": {
+          "x": 20,
+          "y": 112,
+          "w": 350,
+          "h": 50,
+          "right": 370,
+          "bottom": 162
+        },
+        "row": {
+          "x": 20,
+          "y": 521,
+          "w": 350,
+          "h": 96,
+          "right": 370,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 67,
+          "y": 285,
+          "w": 88,
+          "h": 44,
+          "right": 155,
+          "bottom": 329
+        },
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nPinned\n1\n发布准备周报\nShared\n帮我总结一下这周的发布准备情…\nJust now\n发布准备\nShared by 陈墨\n新会话 · 刚刚\nNo messages yet\nJust now\nU\n审批不可输入\nWaiting for you\nNo messages yet\nJust now\nU\n审批输入\nWaiting for you\nNo messages yet\nJust now\n发布审批\nWaiting for you\n是否在 22:00–23:00 窗口发布…\nJust now\n发布准备\n部署卡在确认\nWaiting for you\n预发包已就绪：继续推生产，还…\nJust now\n发布准备\n天气面板\n用天气面板看看上海今天的天气。\nJust now\n会议纪要整理\nWorking\n另外，把行动项按负责人分组。\nJust now\nU\n仅压缩记录\nWorking\n上一轮 68 条消息已压缩：只剩…\nJust now\n并行工具检查\n检查 api、worker、web 三个服…\nJust now\n发布准备\n重构方案续传\n继续上一轮的重构方案，先做第…\nJust now\nU\n生成发布说明\nFailed\n调用模型生成发布说明。\nJust now\nWork\nBoard\nBots\nTeams\nMore",
+        "botCounts": []
+      },
+      "workspace390bots-dark": {
+        "botCounts": [
+          "6 items",
+          "4 items",
+          "1 items"
+        ]
+      },
+      "workspace390welcome-dark": {
+        "composer": {
+          "x": 20,
+          "y": 667,
+          "w": 350,
+          "h": 112,
+          "right": 370,
+          "bottom": 779
+        },
+        "suggestion": {
+          "x": 21,
+          "y": 419,
+          "w": 348,
+          "h": 56,
+          "right": 369,
+          "bottom": 475
+        },
+        "panel": {
+          "x": 0,
+          "y": 104,
+          "w": 390,
+          "h": 675,
+          "right": 390,
+          "bottom": 779
+        }
+      },
+      "approval390-dark": {
+        "card": null,
+        "borderWidth": null,
+        "borderRadius": null,
+        "title": "",
+        "question": "是否在 22:00–23:00 窗口发布 Keel\n0.1.0？",
+        "deadline": "",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": false,
+          "newChinese": true,
+          "working": false,
+          "completed": false,
+          "copyAnswer": false,
+          "zhCopyAnswer": true
+        }
+      },
+      "modelPicker390-dark": {
+        "hasThisSession": false,
+        "hasTenant": false,
+        "hasReset": false,
+        "hasReasoning": false,
+        "hasZhCurrent": true,
+        "emptyAction": false
+      },
+      "tools390-dark": {
+        "summary": false,
+        "zhSummary": true,
+        "result": false,
+        "args": false,
+        "thinking": false,
+        "zhThinking": true,
+        "runSummary": false
+      },
+      "failed390-dark": {
+        "banner": false,
+        "title": false,
+        "rateLimited": false,
+        "zhTitle": true,
+        "detail": false
+      },
+      "conversation390-dark": {
+        "card": null,
+        "borderWidth": null,
+        "borderRadius": null,
+        "title": "",
+        "question": "是否在 22:00–23:00 窗口发布 Keel\n0.1.0？",
+        "deadline": "",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": false,
+          "newChinese": true,
+          "working": false,
+          "completed": false,
+          "copyAnswer": false,
+          "zhCopyAnswer": true
+        }
+      },
+      "workspace390list-light": {
+        "headerPresent": false,
+        "rowMenuOpacity": "1",
+        "tabs": {
+          "x": 20,
+          "y": 112,
+          "w": 350,
+          "h": 50,
+          "right": 370,
+          "bottom": 162
+        },
+        "row": {
+          "x": 20,
+          "y": 521,
+          "w": 350,
+          "h": 96,
+          "right": 370,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 67,
+          "y": 285,
+          "w": 88,
+          "h": 44,
+          "right": 155,
+          "bottom": 329
+        },
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nPinned\n1\n发布准备周报\nShared\n帮我总结一下这周的发布准备情…\nJust now\n发布准备\nShared by 陈墨\n新会话 · 刚刚\nNo messages yet\nJust now\nU\n审批不可输入\nWaiting for you\nNo messages yet\nJust now\nU\n审批输入\nWaiting for you\nNo messages yet\nJust now\n发布审批\nWaiting for you\n是否在 22:00–23:00 窗口发布…\nJust now\n发布准备\n部署卡在确认\nWaiting for you\n预发包已就绪：继续推生产，还…\nJust now\n发布准备\n天气面板\n用天气面板看看上海今天的天气。\nJust now\n会议纪要整理\nWorking\n另外，把行动项按负责人分组。\nJust now\nU\n仅压缩记录\nWorking\n上一轮 68 条消息已压缩：只剩…\nJust now\n并行工具检查\n检查 api、worker、web 三个服…\nJust now\n发布准备\n重构方案续传\n继续上一轮的重构方案，先做第…\nJust now\nU\n生成发布说明\nFailed\n调用模型生成发布说明。\nJust now\nWork\nBoard\nBots\nTeams\nMore",
+        "botCounts": []
+      },
+      "workspace390bots-light": {
+        "botCounts": [
+          "6 items",
+          "4 items",
+          "1 items"
+        ]
+      },
+      "workspace390welcome-light": {
+        "composer": {
+          "x": 20,
+          "y": 667,
+          "w": 350,
+          "h": 112,
+          "right": 370,
+          "bottom": 779
+        },
+        "suggestion": {
+          "x": 21,
+          "y": 419,
+          "w": 348,
+          "h": 56,
+          "right": 369,
+          "bottom": 475
+        },
+        "panel": {
+          "x": 0,
+          "y": 104,
+          "w": 390,
+          "h": 675,
+          "right": 390,
+          "bottom": 779
+        }
+      },
+      "approval390-light": {
+        "card": null,
+        "borderWidth": null,
+        "borderRadius": null,
+        "title": "",
+        "question": "是否在 22:00–23:00 窗口发布 Keel\n0.1.0？",
+        "deadline": "",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": false,
+          "newChinese": true,
+          "working": false,
+          "completed": false,
+          "copyAnswer": false,
+          "zhCopyAnswer": true
+        }
+      },
+      "modelPicker390-light": {
+        "hasThisSession": false,
+        "hasTenant": false,
+        "hasReset": false,
+        "hasReasoning": false,
+        "hasZhCurrent": true,
+        "emptyAction": false
+      },
+      "tools390-light": {
+        "summary": false,
+        "zhSummary": true,
+        "result": false,
+        "args": false,
+        "thinking": false,
+        "zhThinking": true,
+        "runSummary": false
+      },
+      "failed390-light": {
+        "banner": false,
+        "title": false,
+        "rateLimited": false,
+        "zhTitle": true,
+        "detail": false
+      },
+      "conversation390-light": {
+        "card": null,
+        "borderWidth": null,
+        "borderRadius": null,
+        "title": "",
+        "question": "是否在 22:00–23:00 窗口发布 Keel\n0.1.0？",
+        "deadline": "",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": false,
+          "newChinese": true,
+          "working": false,
+          "completed": false,
+          "copyAnswer": false,
+          "zhCopyAnswer": true
+        }
+      },
+      "stateLoading-1280-dark": {
+        "skeleton": true,
+        "loadingChildren": 9,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a f"
+      },
+      "stateEmptyText-1280-dark": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
+      "stateErrorText-1280-dark": "Could not load projects\nService unavailable: The service is\ntemporarily unavailable. Please try\nagain.\nRetry",
+      "statePermission-1280-dark": {
+        "workNavCount": 2,
+        "sidebarExpanded": true,
+        "newButtons": 2,
+        "searchFields": 2,
+        "modeTabs": 2,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required\nto view the workspace.\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required to view the workspace."
+      },
+      "stateLoading-1280-light": {
+        "skeleton": true,
+        "loadingChildren": 9,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a f"
+      },
+      "stateEmptyText-1280-light": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
+      "stateErrorText-1280-light": "Could not load projects\nService unavailable: The service is\ntemporarily unavailable. Please try\nagain.\nRetry",
+      "statePermission-1280-light": {
+        "workNavCount": 2,
+        "sidebarExpanded": true,
+        "newButtons": 2,
+        "searchFields": 2,
+        "modeTabs": 2,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required\nto view the workspace.\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required to view the workspace."
+      },
+      "stateLoading-390-dark": {
+        "skeleton": true,
+        "loadingChildren": 9,
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nWork\nBoard\nBots\nTeams\nMore"
+      },
+      "stateEmptyText-390-dark": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nWork\nBoard\nBots\nTeams\nMore",
+      "stateErrorText-390-dark": "Could not load projects\nService unavailable: The service is temporarily\nunavailable. Please try again.\nRetry",
+      "statePermission-390-dark": {
+        "workNavCount": 1,
+        "sidebarExpanded": true,
+        "newButtons": 1,
+        "searchFields": 1,
+        "modeTabs": 1,
+        "text": "Work\n4\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required to view the\nworkspace.\nWork\nBoard\nBots\nTeams\nMore"
+      },
+      "stateLoading-390-light": {
+        "skeleton": true,
+        "loadingChildren": 9,
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nWork\nBoard\nBots\nTeams\nMore"
+      },
+      "stateEmptyText-390-light": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nWork\nBoard\nBots\nTeams\nMore",
+      "stateErrorText-390-light": "Could not load projects\nService unavailable: The service is temporarily\nunavailable. Please try again.\nRetry",
+      "statePermission-390-light": {
+        "workNavCount": 1,
+        "sidebarExpanded": true,
+        "newButtons": 1,
+        "searchFields": 1,
+        "modeTabs": 1,
+        "text": "Work\n4\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required to view the\nworkspace.\nWork\nBoard\nBots\nTeams\nMore"
+      }
+    },
+    "after": {
+      "workspace1280": {
+        "headerPresent": false,
+        "rowMenuOpacity": "0",
+        "sessionNewBg": "rgb(40, 98, 71)",
+        "newProjectBg": "rgba(0, 0, 0, 0)",
+        "welcomeRows": [
+          {
+            "id": "conversation-welcome-suggestion-1",
+            "height": 56
+          },
+          {
+            "id": "conversation-welcome-suggestion-2",
+            "height": 56
+          },
+          {
+            "id": "conversation-welcome-suggestion-3",
+            "height": 56
+          }
+        ],
+        "welcomePanelBorder": "1px",
+        "composerBorder": "1px",
+        "searchPlaceholder": "Search work",
+        "composerShadow": "rgba(36, 43, 39, 0.1) 0px 12px 32px 0px, rgba(36, 43, 39, 0.05) 0px 2px 6px 0px",
+        "navSelected": {
+          "bg": "rgb(220, 233, 217)",
+          "fontWeight": "400"
+        },
+        "navUnselected": {
+          "bg": "rgba(0, 0, 0, 0)",
+          "fontWeight": "400"
+        },
+        "navSelectedText": {
+          "text": "Work",
+          "fontWeight": "600",
+          "color": "rgb(37, 77, 55)"
+        },
+        "navUnselectedText": {
+          "text": "Board",
+          "fontWeight": "400",
+          "color": "rgb(51, 58, 53)"
+        },
+        "englishCopy": {
+          "hasNewProject": true,
+          "hasSearch": true,
+          "hasWelcome": true,
+          "hasZhNewProject": false,
+          "hasZhSearch": false,
+          "hasZhWaiting": false,
+          "hasZhRunning": false,
+          "hasNoMessages": true
+        }
+      },
+      "approval1280-dark": {
+        "card": {
+          "x": 521,
+          "y": 457,
+          "w": 743,
+          "h": 311,
+          "right": 1264,
+          "bottom": 768
+        },
+        "borderWidth": "1px",
+        "borderRadius": "16px",
+        "title": "Needs your confirmation",
+        "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+        "deadline": "1:59 left",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [
+          "1 tool, all done",
+          "1 tool, all done",
+          "1 tool, all done"
+        ],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": true,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      },
+      "modelPicker1280-dark": {
+        "hasThisSession": true,
+        "hasTenant": true,
+        "hasReset": true,
+        "hasReasoning": true,
+        "hasZhCurrent": false,
+        "emptyAction": false
+      },
+      "tools1280-dark": {
+        "summary": true,
+        "zhSummary": false,
+        "result": true,
+        "args": true,
+        "thinking": true,
+        "zhThinking": false,
+        "runSummary": true
+      },
+      "failed1280-dark": {
+        "banner": true,
+        "title": true,
+        "rateLimited": true,
+        "zhTitle": false,
+        "detail": true
+      },
+      "statusBusy1280-dark": {
+        "paneToggle": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        },
+        "composer": {
+          "x": 521,
+          "y": 752,
+          "w": 288,
+          "h": 132,
+          "right": 809,
+          "bottom": 884
+        },
+        "send": {
+          "x": 768,
+          "y": 843,
+          "w": 28,
+          "h": 28,
+          "right": 796,
+          "bottom": 871
+        },
+        "stop": {
+          "x": 697,
+          "y": 845,
+          "w": 67,
+          "h": 24,
+          "right": 764,
+          "bottom": 869
+        },
+        "mode": {
+          "x": 591,
+          "y": 807,
+          "w": 181,
+          "h": 32,
+          "right": 772,
+          "bottom": 839
+        },
+        "placeholder": {
+          "x": 534,
+          "y": 765,
+          "w": 262,
+          "h": 26,
+          "right": 796,
+          "bottom": 791
+        },
+        "placeholderText": "Message sends after the task…",
+        "stopVariantClass": "nsh-v nsh-c1c6cf60 nsh-backdrop nsh-press",
+        "statusText": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 call\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+        "oneCall": true,
+        "oneCalls": false
+      },
+      "approval1280-light": {
+        "card": {
+          "x": 521,
+          "y": 457,
+          "w": 743,
+          "h": 311,
+          "right": 1264,
+          "bottom": 768
+        },
+        "borderWidth": "1px",
+        "borderRadius": "16px",
+        "title": "Needs your confirmation",
+        "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+        "deadline": "2:00 left",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [
+          "1 tool, all done",
+          "1 tool, all done",
+          "1 tool, all done"
+        ],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": true,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      },
+      "modelPicker1280-light": {
+        "hasThisSession": true,
+        "hasTenant": true,
+        "hasReset": true,
+        "hasReasoning": true,
+        "hasZhCurrent": false,
+        "emptyAction": false
+      },
+      "tools1280-light": {
+        "summary": true,
+        "zhSummary": false,
+        "result": true,
+        "args": true,
+        "thinking": true,
+        "zhThinking": false,
+        "runSummary": true
+      },
+      "failed1280-light": {
+        "banner": true,
+        "title": true,
+        "rateLimited": true,
+        "zhTitle": false,
+        "detail": true
+      },
+      "statusBusy1280-light": {
+        "paneToggle": {
+          "x": 781,
+          "y": 64,
+          "w": 28,
+          "h": 28,
+          "right": 809,
+          "bottom": 92
+        },
+        "composer": {
+          "x": 521,
+          "y": 752,
+          "w": 288,
+          "h": 132,
+          "right": 809,
+          "bottom": 884
+        },
+        "send": {
+          "x": 768,
+          "y": 843,
+          "w": 28,
+          "h": 28,
+          "right": 796,
+          "bottom": 871
+        },
+        "stop": {
+          "x": 697,
+          "y": 845,
+          "w": 67,
+          "h": 24,
+          "right": 764,
+          "bottom": 869
+        },
+        "mode": {
+          "x": 591,
+          "y": 807,
+          "w": 181,
+          "h": 32,
+          "right": 772,
+          "bottom": 839
+        },
+        "placeholder": {
+          "x": 534,
+          "y": 765,
+          "w": 262,
+          "h": 26,
+          "right": 796,
+          "bottom": 791
+        },
+        "placeholderText": "Message sends after the task…",
+        "stopVariantClass": "nsh-v nsh-23a16455 nsh-backdrop nsh-press",
+        "statusText": "Session status\nWaiting for you\nThese facts come from the open session's run record.\nModel\nDeepSeek V4.1 Flash · High\nReasoning\nHigh\nConnection\nConnected\nTool calls\n1 call\nPlugins\n3 plugins · 3 tools\nDeliverables · workspace changes\n2 files\nReload deliverables\nThese are writes in the session file manifest; paths, sizes and hashes come from\nthe manifest itself.\ndocs/release.md\n640 B\nsha256:646f63732f…\nsrc/composer.tsx\n1.2 KB\nsha256:7372632f63…",
+        "oneCall": true,
+        "oneCalls": false
+      },
+      "workspace390list-dark": {
+        "headerPresent": false,
+        "rowMenuOpacity": "1",
+        "tabs": {
+          "x": 20,
+          "y": 112,
+          "w": 350,
+          "h": 50,
+          "right": 370,
+          "bottom": 162
+        },
+        "row": {
+          "x": 20,
+          "y": 521,
+          "w": 350,
+          "h": 96,
+          "right": 370,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 67,
+          "y": 285,
+          "w": 88,
+          "h": 44,
+          "right": 155,
+          "bottom": 329
+        },
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nPinned\n1\n发布准备周报\nShared\n帮我总结一下这周的发布准备情…\nJust now\n发布准备\nShared by 陈墨\n新会话 · Just now\nNo messages yet\nJust now\nU\n审批不可输入\nWaiting for you\nNo messages yet\nJust now\nU\n审批输入\nWaiting for you\nNo messages yet\nJust now\n发布审批\nWaiting for you\n是否在 22:00–23:00 窗口发布…\nJust now\n发布准备\n部署卡在确认\nWaiting for you\n预发包已就绪：继续推生产，还…\nJust now\n发布准备\n天气面板\n用天气面板看看上海今天的天气。\nJust now\n会议纪要整理\nWorking\n另外，把行动项按负责人分组。\nJust now\nU\n仅压缩记录\nWorking\n上一轮 68 条消息已压缩：只剩…\nJust now\n并行工具检查\n检查 api、worker、web 三个服…\nJust now\n发布准备\n重构方案续传\n继续上一轮的重构方案，先做第…\nJust now\nU\n生成发布说明\nFailed\n调用模型生成发布说明。\nJust now\nWork\nBoard\nBots\nTeams\nMore",
+        "botCounts": []
+      },
+      "workspace390bots-dark": {
+        "botCounts": [
+          "6 items",
+          "4 items",
+          "1 item"
+        ]
+      },
+      "workspace390welcome-dark": {
+        "composer": {
+          "x": 20,
+          "y": 651,
+          "w": 350,
+          "h": 112,
+          "right": 370,
+          "bottom": 763
+        },
+        "suggestion": {
+          "x": 21,
+          "y": 380,
+          "w": 348,
+          "h": 56,
+          "right": 369,
+          "bottom": 436
+        },
+        "panel": {
+          "x": 0,
+          "y": 104,
+          "w": 390,
+          "h": 675,
+          "right": 390,
+          "bottom": 779
+        }
+      },
+      "approval390-dark": {
+        "card": {
+          "x": 16,
+          "y": 241,
+          "w": 358,
+          "h": 340,
+          "right": 374,
+          "bottom": 581
+        },
+        "borderWidth": "1px",
+        "borderRadius": "16px",
+        "title": "Needs your confirmation",
+        "question": "是否在 22:00–23:00 窗口发布 Keel\n0.1.0？",
+        "deadline": "2:00 left",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [
+          "1 tool, all done",
+          "1 tool, all done",
+          "1 tool, all done"
+        ],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": false,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      },
+      "modelPicker390-dark": {
+        "hasThisSession": true,
+        "hasTenant": true,
+        "hasReset": true,
+        "hasReasoning": true,
+        "hasZhCurrent": false,
+        "emptyAction": false
+      },
+      "tools390-dark": {
+        "summary": true,
+        "zhSummary": false,
+        "result": true,
+        "args": true,
+        "thinking": true,
+        "zhThinking": false,
+        "runSummary": true
+      },
+      "failed390-dark": {
+        "banner": true,
+        "title": true,
+        "rateLimited": true,
+        "zhTitle": false,
+        "detail": true
+      },
+      "conversation390-dark": {
+        "card": {
+          "x": 16,
+          "y": 241,
+          "w": 358,
+          "h": 340,
+          "right": 374,
+          "bottom": 581
+        },
+        "borderWidth": "1px",
+        "borderRadius": "16px",
+        "title": "Needs your confirmation",
+        "question": "是否在 22:00–23:00 窗口发布 Keel\n0.1.0？",
+        "deadline": "2:00 left",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [
+          "1 tool, all done",
+          "1 tool, all done",
+          "1 tool, all done"
+        ],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": false,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      },
+      "workspace390list-light": {
+        "headerPresent": false,
+        "rowMenuOpacity": "1",
+        "tabs": {
+          "x": 20,
+          "y": 112,
+          "w": 350,
+          "h": 50,
+          "right": 370,
+          "bottom": 162
+        },
+        "row": {
+          "x": 20,
+          "y": 521,
+          "w": 350,
+          "h": 96,
+          "right": 370,
+          "bottom": 617
+        },
+        "chip": {
+          "x": 67,
+          "y": 285,
+          "w": 88,
+          "h": 44,
+          "right": 155,
+          "bottom": 329
+        },
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nPinned\n1\n发布准备周报\nShared\n帮我总结一下这周的发布准备情…\nJust now\n发布准备\nShared by 陈墨\n新会话 · Just now\nNo messages yet\nJust now\nU\n审批不可输入\nWaiting for you\nNo messages yet\nJust now\nU\n审批输入\nWaiting for you\nNo messages yet\nJust now\n发布审批\nWaiting for you\n是否在 22:00–23:00 窗口发布…\nJust now\n发布准备\n部署卡在确认\nWaiting for you\n预发包已就绪：继续推生产，还…\nJust now\n发布准备\n会议纪要整理\nWorking\n另外，把行动项按负责人分组。\nJust now\nU\n仅压缩记录\nWorking\n上一轮 68 条消息已压缩：只剩…\nJust now\n重构方案续传\n继续上一轮的重构方案，先做第…\nJust now\nU\n生成发布说明\nFailed\n调用模型生成发布说明。\nJust now\n天气面板\n用天气面板看看上海今天的天气。\nJust now\n并行工具检查\n检查 api、worker、web 三个服…\nJust now\n发布准备\nWork\nBoard\nBots\nTeams\nMore",
+        "botCounts": []
+      },
+      "workspace390bots-light": {
+        "botCounts": [
+          "6 items",
+          "4 items",
+          "1 item"
+        ]
+      },
+      "workspace390welcome-light": {
+        "composer": {
+          "x": 20,
+          "y": 651,
+          "w": 350,
+          "h": 112,
+          "right": 370,
+          "bottom": 763
+        },
+        "suggestion": {
+          "x": 21,
+          "y": 380,
+          "w": 348,
+          "h": 56,
+          "right": 369,
+          "bottom": 436
+        },
+        "panel": {
+          "x": 0,
+          "y": 104,
+          "w": 390,
+          "h": 675,
+          "right": 390,
+          "bottom": 779
+        }
+      },
+      "approval390-light": {
+        "card": {
+          "x": 16,
+          "y": 241,
+          "w": 358,
+          "h": 340,
+          "right": 374,
+          "bottom": 581
+        },
+        "borderWidth": "1px",
+        "borderRadius": "16px",
+        "title": "Needs your confirmation",
+        "question": "是否在 22:00–23:00 窗口发布 Keel\n0.1.0？",
+        "deadline": "2:00 left",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [
+          "1 tool, all done",
+          "1 tool, all done",
+          "1 tool, all done"
+        ],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": false,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      },
+      "modelPicker390-light": {
+        "hasThisSession": true,
+        "hasTenant": true,
+        "hasReset": true,
+        "hasReasoning": true,
+        "hasZhCurrent": false,
+        "emptyAction": false
+      },
+      "tools390-light": {
+        "summary": true,
+        "zhSummary": false,
+        "result": true,
+        "args": true,
+        "thinking": true,
+        "zhThinking": false,
+        "runSummary": true
+      },
+      "failed390-light": {
+        "banner": true,
+        "title": true,
+        "rateLimited": true,
+        "zhTitle": false,
+        "detail": true
+      },
+      "conversation390-light": {
+        "card": {
+          "x": 16,
+          "y": 241,
+          "w": 358,
+          "h": 340,
+          "right": 374,
+          "bottom": 581
+        },
+        "borderWidth": "1px",
+        "borderRadius": "16px",
+        "title": "Needs your confirmation",
+        "question": "是否在 22:00–23:00 窗口发布 Keel\n0.1.0？",
+        "deadline": "2:00 left",
+        "options": [
+          {
+            "id": "approval-option-approve-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-hold-row",
+            "height": 56
+          },
+          {
+            "id": "approval-option-notify-row",
+            "height": 56
+          }
+        ],
+        "toolSummary": [
+          "1 tool, all done",
+          "1 tool, all done",
+          "1 tool, all done"
+        ],
+        "runSummary": false,
+        "englishChrome": {
+          "pendingTitle": true,
+          "newChinese": false,
+          "working": false,
+          "completed": false,
+          "copyAnswer": true,
+          "zhCopyAnswer": false
+        }
+      },
+      "stateLoading-1280-dark": {
+        "skeleton": true,
+        "loadingChildren": 39,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a f"
+      },
+      "stateEmptyText-1280-dark": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
+      "stateErrorText-1280-dark": "Could not load projects\nThe service is temporarily\nunavailable. Please try again.\nRetry",
+      "statePermission-1280-dark": {
+        "workNavCount": 2,
+        "sidebarExpanded": true,
+        "newButtons": 2,
+        "searchFields": 2,
+        "modeTabs": 2,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required\nto view the workspace.\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required to view the workspace."
+      },
+      "stateLoading-1280-light": {
+        "skeleton": true,
+        "loadingChildren": 39,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a f"
+      },
+      "stateEmptyText-1280-light": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nSTART\nStart with one thing\nTell Keel what you want to get done. It helps you move it forward and keeps the\nprocess and result here.\nAsk me a few questions to help me plan today's priorities\nTurn this material into clear action items\nCheck a piece of work for me and explain the evidence\n​\nWhat would you like to get done…",
+      "stateErrorText-1280-light": "Could not load projects\nThe service is temporarily\nunavailable. Please try again.\nRetry",
+      "statePermission-1280-light": {
+        "workNavCount": 2,
+        "sidebarExpanded": true,
+        "newButtons": 2,
+        "searchFields": 2,
+        "modeTabs": 2,
+        "text": "KEEL\nWork\n4\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required\nto view the workspace.\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required to view the workspace."
+      },
+      "stateLoading-390-dark": {
+        "skeleton": true,
+        "loadingChildren": 39,
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nWork\nBoard\nBots\nTeams\nMore"
+      },
+      "stateEmptyText-390-dark": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nWork\nBoard\nBots\nTeams\nMore",
+      "stateErrorText-390-dark": "Could not load projects\nThe service is temporarily unavailable. Please try\nagain.\nRetry",
+      "statePermission-390-dark": {
+        "workNavCount": 1,
+        "sidebarExpanded": true,
+        "newButtons": 1,
+        "searchFields": 1,
+        "modeTabs": 1,
+        "text": "Work\n4\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required to view the\nworkspace.\nWork\nBoard\nBots\nTeams\nMore"
+      },
+      "stateLoading-390-light": {
+        "skeleton": true,
+        "loadingChildren": 39,
+        "text": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nWork\nBoard\nBots\nTeams\nMore"
+      },
+      "stateEmptyText-390-light": "Work\n4\nWork\nNew project\nNew\nBots\nProjects\nSessions\nMessage results\nNo matching sessions\nTry another keyword.\nClear search\nWork\nBoard\nBots\nTeams\nMore",
+      "stateErrorText-390-light": "Could not load projects\nThe service is temporarily unavailable. Please try\nagain.\nRetry",
+      "statePermission-390-light": {
+        "workNavCount": 1,
+        "sidebarExpanded": true,
+        "newButtons": 1,
+        "searchFields": 1,
+        "modeTabs": 1,
+        "text": "Work\n4\nWork\nNew\nBots\nProjects\nSessions\nNo access yet\nThe session.read permission is required to view the\nworkspace.\nWork\nBoard\nBots\nTeams\nMore"
+      },
+      "zhWelcome": {
+        "hasTitle": true,
+        "hasNewProject": true,
+        "hasSearch": true,
+        "placeholder": "搜索工作",
+        "hasEnglishTitle": false
+      },
+      "zhList": {
+        "hasTitle": true,
+        "hasNew": true,
+        "hasSearch": true,
+        "placeholder": "搜索工作",
+        "hasEnglishTitle": false
+      },
+      "zhBreadcrumb390": "工作台",
+      "zhModelPicker390": {
+        "thisSession": true,
+        "tenant": true,
+        "reset": true,
+        "reasoning": true,
+        "english": false
+      },
+      "zhConversation": {
+        "hasApprovalTitle": true,
+        "hasEnglishTitle": false,
+        "hasCopy": true,
+        "hasThinking": true
+      }
+    }
+  },
+  "shots": [
+    {
+      "phase": "before",
+      "name": "workspace-welcome-1280-dark",
+      "path": "before/workspace-welcome-1280-dark.png",
+      "bytes": 183115,
+      "sha256": "f9d8b33599c4bfa3dc61619acdf35b4bcf9273767eed150fb98c4d2762c9d29c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "conversation-approval-1280-dark",
+      "path": "before/conversation-approval-1280-dark.png",
+      "bytes": 232306,
+      "sha256": "2ee6c0eebc678c6f4baf991e83d659416b081fff26624757c70e76e4b051f156",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "model-picker-1280-dark",
+      "path": "before/model-picker-1280-dark.png",
+      "bytes": 297575,
+      "sha256": "d26e11ca6279f37c6f7d5b7782f82de4dd1ae62e17db6f99b13477093f011acb",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "approval-answered-1280-dark",
+      "path": "before/approval-answered-1280-dark.png",
+      "bytes": 224257,
+      "sha256": "288d5869578719d9ccf6dd69feffe4bdb100126474521ba13b6417c3cd60db63",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "conversation-tools-1280-dark",
+      "path": "before/conversation-tools-1280-dark.png",
+      "bytes": 190297,
+      "sha256": "5f90e2762611c0571831e553bfbbb3ffed3992b862e12c5339178ef376985542",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "conversation-failed-1280-dark",
+      "path": "before/conversation-failed-1280-dark.png",
+      "bytes": 183927,
+      "sha256": "946d35f104e57636c82c82783a5ccb20ea69ef49749dc837f401af91e764b562",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "conversation-status-1280-dark",
+      "path": "before/conversation-status-1280-dark.png",
+      "bytes": 253768,
+      "sha256": "a4c5c70b252c5ad14416b3977d1cc569d81c32a349215ccdd55514cdc0cf968d",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "workspace-welcome-1280-light",
+      "path": "before/workspace-welcome-1280-light.png",
+      "bytes": 181519,
+      "sha256": "9c5a0f1abf9de187352f798364d94b291b0dcd669ff3525d98e7e3d095806e1c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "conversation-approval-1280-light",
+      "path": "before/conversation-approval-1280-light.png",
+      "bytes": 230875,
+      "sha256": "6a061779256e3f2ec871045fe9f496fe17a52e02013795b2b6e765aa250d823a",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "model-picker-1280-light",
+      "path": "before/model-picker-1280-light.png",
+      "bytes": 291516,
+      "sha256": "e5c02d1e1036703a99a37563e2d2d1a221ef16333d0924c18fa108b2d334c68f",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "approval-answered-1280-light",
+      "path": "before/approval-answered-1280-light.png",
+      "bytes": 223243,
+      "sha256": "b95f6fc9d79c6bfa7da34f812b697ecdacb7c223f2c4bc321b279aa44ebe1e58",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "conversation-tools-1280-light",
+      "path": "before/conversation-tools-1280-light.png",
+      "bytes": 188810,
+      "sha256": "70dd88ad0386e1dbd6e3ed2f36636fb8bba41545190d3e083670342e687f079e",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "conversation-failed-1280-light",
+      "path": "before/conversation-failed-1280-light.png",
+      "bytes": 182095,
+      "sha256": "9936a61077245898d2cd4be3c17606953510b4c1ec639cbd3ae5db92298248f0",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "conversation-status-1280-light",
+      "path": "before/conversation-status-1280-light.png",
+      "bytes": 253157,
+      "sha256": "9c6cda912a69b12441b722b5755874379e8891a397530a87ca68d8e464c21143",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "workspace-list-390-dark",
+      "path": "before/workspace-list-390-dark.png",
+      "bytes": 88465,
+      "sha256": "37d015e3aa2194be465ebccc5b481738188c92b488ba9c9b7c401a9c3f360c0d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "workspace-bots-390-dark",
+      "path": "before/workspace-bots-390-dark.png",
+      "bytes": 81751,
+      "sha256": "1620cefabc07ebe82ec1d18da3e03d3d4984032034c1da04dec81d829d03ef52",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "workspace-welcome-390-dark",
+      "path": "before/workspace-welcome-390-dark.png",
+      "bytes": 63277,
+      "sha256": "948eac14170adb155e5e604dbb2555d512df7ab76213e8bab193ee024e3e6ca8",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "conversation-approval-390-dark",
+      "path": "before/conversation-approval-390-dark.png",
+      "bytes": 79509,
+      "sha256": "992d7a798d8bf4fd432aada2c8ce5dafffba7f0fc3d38890c6cee92e2de8eb0d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "model-picker-390-dark",
+      "path": "before/model-picker-390-dark.png",
+      "bytes": 117385,
+      "sha256": "23442194a177c96352728a533505ba81c6213e40dad7c88e850c0961866af5eb",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "approval-answered-390-dark",
+      "path": "before/approval-answered-390-dark.png",
+      "bytes": 65728,
+      "sha256": "214de92932b8b3a0ce3b32ad1f95018c69b48dd566ddb642d9d938b8b77b3f90",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "conversation-tools-390-dark",
+      "path": "before/conversation-tools-390-dark.png",
+      "bytes": 65258,
+      "sha256": "4d07793bb68521005e4075fba28da8053e66e4c338f1075d2988228e5d1c07b8",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "conversation-failed-390-dark",
+      "path": "before/conversation-failed-390-dark.png",
+      "bytes": 53607,
+      "sha256": "1215266e1b055c44a8571ea568f9e32124e53f20744b8d34514e0f1fb61985c0",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "workspace-list-390-light",
+      "path": "before/workspace-list-390-light.png",
+      "bytes": 88379,
+      "sha256": "a594eb6106976c7b1b4de77fe722f0fb87ee149c6595f9438332200def17ba37",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "workspace-bots-390-light",
+      "path": "before/workspace-bots-390-light.png",
+      "bytes": 81355,
+      "sha256": "60462b98deeb23935b00c6304738d74d028e7087f6831bdfdcba43bb89fbbef6",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "workspace-welcome-390-light",
+      "path": "before/workspace-welcome-390-light.png",
+      "bytes": 62168,
+      "sha256": "28644b8eca7f08eb2e1d7e771394f2a2aa04e1424b196a4262b24428d2b9ea74",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "conversation-approval-390-light",
+      "path": "before/conversation-approval-390-light.png",
+      "bytes": 78768,
+      "sha256": "99908e7714121273733824e427fcac18c5b9eaf52adbf6aaac87aac351c3ff5c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "model-picker-390-light",
+      "path": "before/model-picker-390-light.png",
+      "bytes": 115231,
+      "sha256": "ab817dfc92183d596f46596c655257d911923f4e6d468a1f1a86bf8d4914234a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "approval-answered-390-light",
+      "path": "before/approval-answered-390-light.png",
+      "bytes": 65073,
+      "sha256": "f6250b634bc9495089f45ae23df700b46277682ff36a528b9e091d62121da9c7",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "conversation-tools-390-light",
+      "path": "before/conversation-tools-390-light.png",
+      "bytes": 65044,
+      "sha256": "defeaaa8938b0fd26a92281e0d1aa069f62017d727fcef051805eee5bd16d753",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "conversation-failed-390-light",
+      "path": "before/conversation-failed-390-light.png",
+      "bytes": 52782,
+      "sha256": "c844c3e864d55baf733eabc3c426db0041be813283ba51b5d19bb70ef22d9795",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-success-1280-dark",
+      "path": "before/state-success-1280-dark.png",
+      "bytes": 183531,
+      "sha256": "93523d535342deff71e3528f37a85476a29089ab88a44c9f5222e5731284e71d",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-loading-1280-dark",
+      "path": "before/state-loading-1280-dark.png",
+      "bytes": 92457,
+      "sha256": "bc466b06df7e23a8ff63be03f8a318bc4f5740930bdce32d3cb90f8a6b2a6620",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-empty-1280-dark",
+      "path": "before/state-empty-1280-dark.png",
+      "bytes": 102342,
+      "sha256": "24c0ace4fece608e76d52037cb9f82dee4f96c8122f886c87c2c183a8d156af2",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-error-1280-dark",
+      "path": "before/state-error-1280-dark.png",
+      "bytes": 105362,
+      "sha256": "dd7dde6a7e439d02e69672e6f39a4a88868c858f7cbe128178be1fe262e76202",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-permission-1280-dark",
+      "path": "before/state-permission-1280-dark.png",
+      "bytes": 63341,
+      "sha256": "1b7e4bb9ea4e9a2c7d5e501f53418836f480f974ca664deb05ecd8d5e4610982",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-success-1280-light",
+      "path": "before/state-success-1280-light.png",
+      "bytes": 181519,
+      "sha256": "9c5a0f1abf9de187352f798364d94b291b0dcd669ff3525d98e7e3d095806e1c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-loading-1280-light",
+      "path": "before/state-loading-1280-light.png",
+      "bytes": 89630,
+      "sha256": "637f272bcc398552179e0ca323b90077bc7d4091fd33a29657779793f6589bb1",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-empty-1280-light",
+      "path": "before/state-empty-1280-light.png",
+      "bytes": 99705,
+      "sha256": "acab8193110a1982b0c2f62bfe5ab1838636f553fff1bf8d83f5e3b84de157fb",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-error-1280-light",
+      "path": "before/state-error-1280-light.png",
+      "bytes": 101969,
+      "sha256": "7187fc75642345a37aba50ef568267b285513e5251d63f3ea70ad2a10c614a38",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-permission-1280-light",
+      "path": "before/state-permission-1280-light.png",
+      "bytes": 60837,
+      "sha256": "04eafffd9b09677e9529968c62add1635410bbb77c2dc69c2af22f9cf7ee18c5",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "before",
+      "name": "state-success-390-dark",
+      "path": "before/state-success-390-dark.png",
+      "bytes": 88465,
+      "sha256": "37d015e3aa2194be465ebccc5b481738188c92b488ba9c9b7c401a9c3f360c0d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-loading-390-dark",
+      "path": "before/state-loading-390-dark.png",
+      "bytes": 25313,
+      "sha256": "f18255a65df67756f364f50909d7560aa7f953a5e00d312437a8e828b4878bd0",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-empty-390-dark",
+      "path": "before/state-empty-390-dark.png",
+      "bytes": 34319,
+      "sha256": "4986843fcda93d160b438002bccf8d1a45ef31daa39188954f8f6652d8eb4f1c",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-error-390-dark",
+      "path": "before/state-error-390-dark.png",
+      "bytes": 35945,
+      "sha256": "50a75f03e47cbb397e63ea03c55ba8c6c3866af0cf288633b1a63405d5ae30e2",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-permission-390-dark",
+      "path": "before/state-permission-390-dark.png",
+      "bytes": 30860,
+      "sha256": "a74391bd625c3714a7e3eb10c2a7fcab5cbfd4ee202ce59ffe9cb47f177b2814",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-success-390-light",
+      "path": "before/state-success-390-light.png",
+      "bytes": 88360,
+      "sha256": "b4ecff41c2624eee708005c51ad42c8d839526bb23cb0c06bead29ec823d050b",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-loading-390-light",
+      "path": "before/state-loading-390-light.png",
+      "bytes": 24802,
+      "sha256": "f9d18f1137a4f820f9f01f7d8e9a91061014d77cd4ae42d98465d07b20fff718",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-empty-390-light",
+      "path": "before/state-empty-390-light.png",
+      "bytes": 33960,
+      "sha256": "e4783b207292b24da5d456ac925ca762d994a28f8ddeb4f8691b22f01d41eeec",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-error-390-light",
+      "path": "before/state-error-390-light.png",
+      "bytes": 35281,
+      "sha256": "b97833dfeed592840a0dc50e2bbd32e1e070880555af8358a3d755d7ba3f2f0e",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "before",
+      "name": "state-permission-390-light",
+      "path": "before/state-permission-390-light.png",
+      "bytes": 30306,
+      "sha256": "a76876da7c80d0e6efd2e6ea94091d46da406fba5640ebf8bde906445b6f3224",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "workspace-welcome-1280-dark",
+      "path": "after/workspace-welcome-1280-dark.png",
+      "bytes": 184263,
+      "sha256": "0ab3de6b80f9f6279b3b490fdc2166158aa9441b3e21d5ae722c30dee163abf8",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "conversation-approval-1280-dark",
+      "path": "after/conversation-approval-1280-dark.png",
+      "bytes": 237106,
+      "sha256": "5f7a281dbeda000c8e878bfe50c3e02b49e22d686a4bed372b97d4cf4350c833",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "model-picker-1280-dark",
+      "path": "after/model-picker-1280-dark.png",
+      "bytes": 282924,
+      "sha256": "67f5981779078fbefd30fbcd1022f265b501a9bfebd8baa34f3135242c4fe114",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "approval-answered-1280-dark",
+      "path": "after/approval-answered-1280-dark.png",
+      "bytes": 225885,
+      "sha256": "139c904add318abd82d2774e1fb8b45e1d6b80b3c5732df9fdd73ec7d57ab386",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "conversation-tools-1280-dark",
+      "path": "after/conversation-tools-1280-dark.png",
+      "bytes": 223503,
+      "sha256": "9d95b289109b0a5daf4a47eaac98c96cd70a849c982fb0c36070d45d4cec6811",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "conversation-failed-1280-dark",
+      "path": "after/conversation-failed-1280-dark.png",
+      "bytes": 181574,
+      "sha256": "0d8b1dfeefd49425b590169750cf3f0d67d54269492edfe6ff6bbf32f71b5a5e",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "conversation-status-1280-dark",
+      "path": "after/conversation-status-1280-dark.png",
+      "bytes": 256219,
+      "sha256": "32863bdcf613c07a879fd8a02b72e046a87922b25120a7be6c6399590d96168f",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "workspace-welcome-1280-light",
+      "path": "after/workspace-welcome-1280-light.png",
+      "bytes": 182068,
+      "sha256": "0c4701eb8664fd20ed1832412bcd6256cc1334a2d6f00b38de13b7aa4110dd28",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "conversation-approval-1280-light",
+      "path": "after/conversation-approval-1280-light.png",
+      "bytes": 235873,
+      "sha256": "080ba1adbf1257bd47086dab7b75866374ff38ed1e4a8e2e68cc0f9b8e7799e6",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "model-picker-1280-light",
+      "path": "after/model-picker-1280-light.png",
+      "bytes": 277492,
+      "sha256": "5ba72f5b307e3c4a20637cefb0dcaea3aba9b0d507849d64f48f6f281511bb12",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "approval-answered-1280-light",
+      "path": "after/approval-answered-1280-light.png",
+      "bytes": 224823,
+      "sha256": "ef0dbfa9db12cbcf01c7dbc016c50a2bebc7e5a97e171d7f9c6587d55bc66069",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "conversation-tools-1280-light",
+      "path": "after/conversation-tools-1280-light.png",
+      "bytes": 221874,
+      "sha256": "c8a8df25f4f1a7f1da9cd05d9378bb5a5b691955d2dcc0d42c024651f5032e3e",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "conversation-failed-1280-light",
+      "path": "after/conversation-failed-1280-light.png",
+      "bytes": 179719,
+      "sha256": "06c1ec9722267c24b7a7a0c546beda474959ecdbee7045c2065e1be2b5aa10e3",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "conversation-status-1280-light",
+      "path": "after/conversation-status-1280-light.png",
+      "bytes": 255270,
+      "sha256": "78c2d0328b089279912e2888039ede1ae5f702a144e8b6dca5d79216f611a3b0",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "workspace-list-390-dark",
+      "path": "after/workspace-list-390-dark.png",
+      "bytes": 88843,
+      "sha256": "835d0f33f474514849833d2049180a1d715d1c526a5181c342a5efa889e30446",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "workspace-bots-390-dark",
+      "path": "after/workspace-bots-390-dark.png",
+      "bytes": 82132,
+      "sha256": "0bc9c7aabe630a0bc712fffdeb9160c83a3383a53c7c44e217cc0e034653f36e",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "workspace-welcome-390-dark",
+      "path": "after/workspace-welcome-390-dark.png",
+      "bytes": 62293,
+      "sha256": "2480b7989a6b2d81c49c671ef2cba4c5f55287c02b4c0ba256b6e07d4848ca1a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "conversation-approval-390-dark",
+      "path": "after/conversation-approval-390-dark.png",
+      "bytes": 82612,
+      "sha256": "439ee76cd6d4f0a70dd9b97131a7b796528738fb740881ed058eb547fd8d2cb0",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "model-picker-390-dark",
+      "path": "after/model-picker-390-dark.png",
+      "bytes": 97037,
+      "sha256": "d8e67fabc8628b8f83fc476487299d0138a61327b72ea5572d17b0584b00011d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "approval-answered-390-dark",
+      "path": "after/approval-answered-390-dark.png",
+      "bytes": 65386,
+      "sha256": "7b8a67aebe833d14984cbf84ab69b10e8ca4ad1d7b2c831e641bbdd9f4c08bbf",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "conversation-tools-390-dark",
+      "path": "after/conversation-tools-390-dark.png",
+      "bytes": 81566,
+      "sha256": "a251e4299b9462758d6d6e628684f4426ee127742bd743146967f8ff357e2375",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "conversation-failed-390-dark",
+      "path": "after/conversation-failed-390-dark.png",
+      "bytes": 51101,
+      "sha256": "b71859e87777655af9a11c0a1595417008c881a9fc2c1fc6a28ede78a3d36521",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "workspace-list-390-light",
+      "path": "after/workspace-list-390-light.png",
+      "bytes": 92039,
+      "sha256": "e16818f14ab75ee6dc6ec1c23a0800a96d96a7d98089454b89697199244577e7",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "workspace-bots-390-light",
+      "path": "after/workspace-bots-390-light.png",
+      "bytes": 81833,
+      "sha256": "3ddb9405d3abc9e9c819ebb06c64fb81511147a1bd0e7a243f2a45e0e6e6035b",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "workspace-welcome-390-light",
+      "path": "after/workspace-welcome-390-light.png",
+      "bytes": 61009,
+      "sha256": "5523e7a344b5211a467f3f7c0a91bb4bd58def5726622f94029c04d1a9df860d",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "conversation-approval-390-light",
+      "path": "after/conversation-approval-390-light.png",
+      "bytes": 82068,
+      "sha256": "32a2ae5b84421a07edbf3557168165ceb6c78a9d618302561190e1d119d1629a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "model-picker-390-light",
+      "path": "after/model-picker-390-light.png",
+      "bytes": 94662,
+      "sha256": "326dbb4df80e6df4eed4a21f5ed5b3ae545ee9d1594790a3465dba3e2bca1cd1",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "approval-answered-390-light",
+      "path": "after/approval-answered-390-light.png",
+      "bytes": 65008,
+      "sha256": "c802505b83a9e27cb7ad3bf5bf8d5e494ce448d43143e74605dc27ab0c4c7b93",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "conversation-tools-390-light",
+      "path": "after/conversation-tools-390-light.png",
+      "bytes": 80782,
+      "sha256": "df10fd6451dd24e6b2675b3fca3d72de3c7aa98a706e0bf267ad2bb8b3e64828",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "conversation-failed-390-light",
+      "path": "after/conversation-failed-390-light.png",
+      "bytes": 50813,
+      "sha256": "caf006c2caffa11000a134cc707106e1948c11466bdd827b781fd8df998fe1a1",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-success-1280-dark",
+      "path": "after/state-success-1280-dark.png",
+      "bytes": 184678,
+      "sha256": "fbbd459ffd9fa9de0333d5e7ae009b4a208ea0d3369d8606e70fe4f6923bd56c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-loading-1280-dark",
+      "path": "after/state-loading-1280-dark.png",
+      "bytes": 97234,
+      "sha256": "924e7d986e5c654ce6d6ee29190fb22a39740af94ea961948268c1486726784d",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-empty-1280-dark",
+      "path": "after/state-empty-1280-dark.png",
+      "bytes": 103046,
+      "sha256": "2116d8eb01ee964a54c45dbbd214ab44c417973a552dc543f7ad943100b11afb",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-error-1280-dark",
+      "path": "after/state-error-1280-dark.png",
+      "bytes": 104231,
+      "sha256": "375e6952c12c6eb8473ed847fdaa89a146e54fb3ca8cdf5e897bfe582bb50a6e",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-permission-1280-dark",
+      "path": "after/state-permission-1280-dark.png",
+      "bytes": 63341,
+      "sha256": "1b7e4bb9ea4e9a2c7d5e501f53418836f480f974ca664deb05ecd8d5e4610982",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-success-1280-light",
+      "path": "after/state-success-1280-light.png",
+      "bytes": 182068,
+      "sha256": "0c4701eb8664fd20ed1832412bcd6256cc1334a2d6f00b38de13b7aa4110dd28",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-loading-1280-light",
+      "path": "after/state-loading-1280-light.png",
+      "bytes": 93840,
+      "sha256": "04050424bff9301343eee3a877239d2e6270332013e828f2064340c29817b09d",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-empty-1280-light",
+      "path": "after/state-empty-1280-light.png",
+      "bytes": 99992,
+      "sha256": "5b6658a3868f62608a768888bd54a218e4d86ffb8714aad78ee380fe3715b844",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-error-1280-light",
+      "path": "after/state-error-1280-light.png",
+      "bytes": 100513,
+      "sha256": "54c5326e8ae34984717f84ec6d40dc335c34849b72dc59d382e8d0fea8b4289c",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-permission-1280-light",
+      "path": "after/state-permission-1280-light.png",
+      "bytes": 60837,
+      "sha256": "04eafffd9b09677e9529968c62add1635410bbb77c2dc69c2af22f9cf7ee18c5",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "state-success-390-dark",
+      "path": "after/state-success-390-dark.png",
+      "bytes": 88821,
+      "sha256": "72eea4d5692c071d1fc843b13479451776b7c02f66ad54240a130fbbe3fd9cab",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-loading-390-dark",
+      "path": "after/state-loading-390-dark.png",
+      "bytes": 28536,
+      "sha256": "03b8622cf92f6abd86d27a7473675318f0be9989a7298d669c9e490373de00b8",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-empty-390-dark",
+      "path": "after/state-empty-390-dark.png",
+      "bytes": 34108,
+      "sha256": "1f40b1cb4634399ef86a7e170a1035affa905e9adfb52a1cd7b6b72668e07686",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-error-390-dark",
+      "path": "after/state-error-390-dark.png",
+      "bytes": 34811,
+      "sha256": "c69b04c920d2eb12e273a66ec3a126e180ff8301c2b71c2ece935ada5e7c31d4",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-permission-390-dark",
+      "path": "after/state-permission-390-dark.png",
+      "bytes": 30640,
+      "sha256": "bde10558f128bd1685dd0a6daaba3aafcff30168debf06e03f7002d6db4c0ccd",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-success-390-light",
+      "path": "after/state-success-390-light.png",
+      "bytes": 88857,
+      "sha256": "2b166503409b44ad60531db8a1df6b17ea52919a84d0f29277b8917cddc1ad51",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-loading-390-light",
+      "path": "after/state-loading-390-light.png",
+      "bytes": 28198,
+      "sha256": "f2f13b72c2ddefcffe9d0f31078f6d25128fa7c94932ba0e71e514f502ebba22",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-empty-390-light",
+      "path": "after/state-empty-390-light.png",
+      "bytes": 33753,
+      "sha256": "e388b96d93a043f8ff8c0985f24b68f72e663a61d2ae06588277b9626c72c4c3",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-error-390-light",
+      "path": "after/state-error-390-light.png",
+      "bytes": 34113,
+      "sha256": "503da9651e5516846aa0cee9413026f536847092944aa9be347f338a1991e48b",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "state-permission-390-light",
+      "path": "after/state-permission-390-light.png",
+      "bytes": 30099,
+      "sha256": "604c32caecb797096e6e84aebcfe88089a7c92f3866f85b2505bd06e2a4298ce",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "zh-workspace-welcome-1280-dark",
+      "path": "after/zh-workspace-welcome-1280-dark.png",
+      "bytes": 181251,
+      "sha256": "81a1dbea3564b841bebb89cbee861d53b3d4f9141358f21aa102d1c3e04aeb95",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "zh-workspace-welcome-1280-light",
+      "path": "after/zh-workspace-welcome-1280-light.png",
+      "bytes": 179305,
+      "sha256": "e92d8ddf6b71bb51d778a02b2e47a670d4239e6f593ef83f4ca34210d2bbef23",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "zh-workspace-list-390-dark",
+      "path": "after/zh-workspace-list-390-dark.png",
+      "bytes": 86760,
+      "sha256": "e650b664ec0ed8fd7805eda3423e250068b174181a722d218a06ae82c5828c14",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "zh-workspace-welcome-390-dark",
+      "path": "after/zh-workspace-welcome-390-dark.png",
+      "bytes": 61139,
+      "sha256": "96e85b2083730cfdc1f0534cb57e3a605a75377663343f2572edbcc31b925e2a",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "zh-conversation-390-dark",
+      "path": "after/zh-conversation-390-dark.png",
+      "bytes": 81373,
+      "sha256": "4782641e71519723019b9ed1120e8a7d8f2c29232c9dfb90da48ab63339e95fa",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "zh-model-picker-390-dark",
+      "path": "after/zh-model-picker-390-dark.png",
+      "bytes": 108926,
+      "sha256": "49a32d59d0e45d3084a2f9ac6dfc29674c98f820ae95a952158291a2d72057fa",
+      "viewportWidth": 390,
+      "scrollWidth": 390
+    },
+    {
+      "phase": "after",
+      "name": "zh-settings-1280-dark",
+      "path": "after/zh-settings-1280-dark.png",
+      "bytes": 98650,
+      "sha256": "23a0fa334635f915f98d7cf88a95c4fb3c788f0f989f9cb4bd18a509a4111ffa",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "zh-conversation-1280-dark",
+      "path": "after/zh-conversation-1280-dark.png",
+      "bytes": 231212,
+      "sha256": "ea9914b0e0e6cb95d08ba02cb4e40017dfc927a81c4702143b01877264ff22b7",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "phase": "after",
+      "name": "zh-conversation-tools-1280-dark",
+      "path": "after/zh-conversation-tools-1280-dark.png",
+      "bytes": 220145,
+      "sha256": "996d04ff61747d7a27d41cf9274b76c94c00568d3d17cedf2d57746a5adc971b",
+      "viewportWidth": 1280,
+      "scrollWidth": 1280
+    }
+  ],
+  "overflow": [],
+  "consoleErrors": {
+    "before": [],
+    "after": []
+  },
+  "fileAudit": [
+    {
+      "file": "web/App.tsx",
+      "kind": "visual",
+      "before": [
+        "before/workspace-welcome-1280-dark.png",
+        "before/conversation-approval-1280-dark.png"
+      ],
+      "after": [
+        "after/workspace-welcome-1280-dark.png",
+        "after/conversation-approval-1280-dark.png",
+        "after/zh-conversation-1280-dark.png"
+      ],
+      "note": "Header back/share/right-pane labels and link/delete copy follow the interface language; the welcome column keeps its single identity."
+    },
+    {
+      "file": "web/kit/kit-manifest.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/kit/kit-registry.generated.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/kit/preview/preview-manifest.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/kit/preview/shadcn-nsh-coverage.md",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/locales/en.json",
+      "kind": "visual",
+      "before": [
+        "before/conversation-approval-1280-dark.png",
+        "before/model-picker-1280-dark.png"
+      ],
+      "after": [
+        "after/conversation-approval-1280-dark.png",
+        "after/model-picker-1280-dark.png",
+        "after/zh-model-picker-390-dark.png"
+      ],
+      "note": "New English keys for the conversation, approvals, model picker, command surface and count plurals; the after captures prove the English launch and the zh launch prove parity."
+    },
+    {
+      "file": "web/locales/zh-CN.json",
+      "kind": "visual",
+      "before": [
+        "before/conversation-approval-1280-dark.png"
+      ],
+      "after": [
+        "after/zh-conversation-1280-dark.png",
+        "after/zh-model-picker-390-dark.png",
+        "after/zh-conversation-tools-1280-dark.png"
+      ],
+      "note": "Chinese copy preserved (existing TUI assertions unchanged); zh screenshots cover the transcript, tools and picker."
+    },
+    {
+      "file": "web/src/data/commands.ts",
+      "kind": "visual",
+      "before": [
+        "before/conversation-approval-1280-dark.png"
+      ],
+      "after": [
+        "after/conversation-approval-1280-dark.png"
+      ],
+      "note": "Command source/status/availability/error words and the destructive approval question are localized; fixture has no command invocation row, so the pure tests and command TUI suite cover the row itself."
+    },
+    {
+      "file": "web/src/data/http.ts",
+      "kind": "visual",
+      "before": [
+        "before/state-error-1280-dark.png"
+      ],
+      "after": [
+        "after/state-error-1280-dark.png",
+        "after/conversation-failed-1280-dark.png"
+      ],
+      "note": "Refusal sentences follow locale; a 503 detail that already names service unavailability is not prefixed twice."
+    },
+    {
+      "file": "web/src/data/model-catalog.ts",
+      "kind": "visual",
+      "before": [
+        "before/model-picker-1280-dark.png",
+        "before/conversation-status-1280-dark.png"
+      ],
+      "after": [
+        "after/model-picker-1280-dark.png",
+        "after/conversation-status-1280-dark.png"
+      ],
+      "note": "Price/window facts read through t(): free/undeclared and price labels follow the interface language; the picker and status pane show the result."
+    },
+    {
+      "file": "web/src/data/wire.ts",
+      "kind": "visual",
+      "before": [
+        "before/conversation-tools-1280-dark.png",
+        "before/conversation-status-1280-dark.png"
+      ],
+      "after": [
+        "after/conversation-tools-1280-dark.png",
+        "after/conversation-status-1280-dark.png"
+      ],
+      "note": "formatTime follows the interface language (Just now / N min ago / month-day) and model facts/reasoning are localized."
+    },
+    {
+      "file": "web/src/screens/books/shell.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/src/screens/command-invocation.tsx",
+      "kind": "visual",
+      "before": [
+        "before/conversation-approval-1280-dark.png"
+      ],
+      "after": [
+        "after/conversation-approval-1280-dark.png"
+      ],
+      "note": "The command row's labels, status/source a11y, result/error copy and copy actions are localized; the fixture has no command row, covered by command TUI tests."
+    },
+    {
+      "file": "web/src/screens/command-palette.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/src/screens/composer.tsx",
+      "kind": "visual",
+      "before": [
+        "before/conversation-approval-1280-dark.png",
+        "before/workspace-welcome-390-dark.png"
+      ],
+      "after": [
+        "after/conversation-approval-1280-dark.png",
+        "after/workspace-welcome-390-dark.png",
+        "after/conversation-status-1280-dark.png"
+      ],
+      "note": "Queue count uses English singular at one; command-path flashes are localized; Stop is a secondary outline while Send stays the only filled primary action."
+    },
+    {
+      "file": "web/src/screens/conversation.tsx",
+      "kind": "visual",
+      "before": [
+        "before/conversation-approval-1280-dark.png",
+        "before/conversation-status-1280-dark.png"
+      ],
+      "after": [
+        "after/conversation-approval-1280-dark.png",
+        "after/conversation-status-1280-dark.png",
+        "after/conversation-failed-1280-dark.png"
+      ],
+      "note": "Reconnect/read-only/keyboard copy is localized, the loading face is row-shaped, and the panel keeps its clip box and dock geometry."
+    },
+    {
+      "file": "web/src/screens/messages.tsx",
+      "kind": "visual",
+      "before": [
+        "before/conversation-approval-1280-dark.png",
+        "before/conversation-tools-1280-dark.png"
+      ],
+      "after": [
+        "after/conversation-approval-1280-dark.png",
+        "after/conversation-tools-1280-dark.png",
+        "after/approval-answered-1280-dark.png",
+        "after/approval-answered-1280-dark.png",
+        "after/conversation-failed-1280-dark.png"
+      ],
+      "note": "One bounded decision board with five states; transcript hierarchy and the evidence-only activity spine; all visible copy keyed, Chinese literals preserved."
+    },
+    {
+      "file": "web/src/screens/model-picker.tsx",
+      "kind": "visual",
+      "before": [
+        "before/model-picker-1280-dark.png",
+        "before/model-picker-390-dark.png"
+      ],
+      "after": [
+        "after/model-picker-1280-dark.png",
+        "after/model-picker-390-dark.png",
+        "after/zh-model-picker-390-dark.png"
+      ],
+      "note": "Chip a11y/empty state, dialog title/description, current/tenant facts, reset and switch confirmation are localized; the empty state has a title, reason and next action."
+    },
+    {
+      "file": "web/src/screens/session-status-pane.tsx",
+      "kind": "visual",
+      "before": [
+        "before/conversation-status-1280-dark.png"
+      ],
+      "after": [
+        "after/conversation-status-1280-dark.png"
+      ],
+      "note": "Tool/deliverable/plugin counts use English singular at one; the pane reports 1 call for the approval session."
+    },
+    {
+      "file": "web/src/screens/tool-families.ts",
+      "kind": "visual",
+      "before": [
+        "before/conversation-tools-1280-dark.png"
+      ],
+      "after": [
+        "after/conversation-tools-1280-dark.png",
+        "after/zh-conversation-tools-1280-dark.png"
+      ],
+      "note": "Tool family names, summaries and details follow the interface language; the expanded tools capture shows the family/count rows."
+    },
+    {
+      "file": "web/src/screens/work-navigation.tsx",
+      "kind": "visual",
+      "before": [
+        "before/workspace-list-390-dark.png",
+        "before/state-loading-1280-dark.png"
+      ],
+      "after": [
+        "after/workspace-list-390-dark.png",
+        "after/state-loading-1280-dark.png",
+        "after/state-loading-390-dark.png"
+      ],
+      "note": "Bot group counts use English singular at one; the loading face is row-shaped (mark, title, preview, time) instead of generic bars."
+    },
+    {
+      "file": "web/src/surfaces/registry.ts",
+      "kind": "visual",
+      "before": [
+        "before/model-picker-1280-dark.png"
+      ],
+      "after": [
+        "after/model-picker-1280-dark.png",
+        "after/model-picker-390-dark.png"
+      ],
+      "note": "Surface labels/facts and cross-surface switch reasons follow the interface language while the stable Chinese descriptor table stays for existing tests."
+    },
+    {
+      "file": "web/src/ui/kit/components/harness-p1-batch3-boundary.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/src/ui/kit/components/harness-p1-batch3-dynamic.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/src/ui/kit/components/harness-p1-batch3-nav.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/src/ui/kit/components/harness-p1-batch3.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/src/ui/kit/components/index.ts",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/src/ui/kit/components/listbox.tsx",
+      "kind": "uncovered",
+      "before": [],
+      "after": [],
+      "note": "No audit mapping"
+    },
+    {
+      "file": "web/src/ui/kit/layout/composer-dock.tsx",
+      "kind": "visual",
+      "before": [
+        "before/workspace-welcome-1280-dark.png",
+        "before/workspace-welcome-390-dark.png"
+      ],
+      "after": [
+        "after/workspace-welcome-1280-dark.png",
+        "after/workspace-welcome-390-dark.png"
+      ],
+      "note": "The welcome/draft dock keeps the same 16px bottom inset as the conversation dock; the 390 welcome shot proves it no longer sits flush on the bottom bar."
+    },
+    {
+      "file": "web/src/ui/locale.ts",
+      "kind": "visual",
+      "before": [
+        "before/conversation-status-1280-dark.png",
+        "before/workspace-list-390-dark.png"
+      ],
+      "after": [
+        "after/conversation-status-1280-dark.png",
+        "after/workspace-list-390-dark.png"
+      ],
+      "note": "tCount() selects the English singular key at exactly one; the status pane and Bot group counts show it."
+    },
+    {
+      "file": "web/src/ui/turn-error.ts",
+      "kind": "visual",
+      "before": [
+        "before/conversation-failed-1280-dark.png"
+      ],
+      "after": [
+        "after/conversation-failed-1280-dark.png"
+      ],
+      "note": "Failed-turn summaries are localized while the provider text stays in the detail fold; rate-limit wording is tested in both languages."
+    }
+  ],
+  "changedTestFiles": [
+    "web/src/data/commands.test.ts",
+    "web/src/data/http.error.test.ts",
+    "web/src/data/http.identity.test.ts",
+    "web/src/data/model-catalog.test.ts",
+    "web/src/data/wire.test.ts",
+    "web/src/screens/approval-batch.harness.tsx",
+    "web/src/screens/approval-batch.tui.test.tsx",
+    "web/src/screens/approval-prompt.tui.test.tsx",
+    "web/src/screens/command-palette.tui.test.tsx",
+    "web/src/screens/conversation-i18n.tui.test.tsx",
+    "web/src/screens/conversation.tui.test.tsx",
+    "web/src/screens/conversation.web.test.tsx",
+    "web/src/screens/message-markdown.test.tsx",
+    "web/src/screens/session-index-layout.test.tsx",
+    "web/src/screens/settings-models.web.test.tsx",
+    "web/src/screens/tool-families.test.ts",
+    "web/src/screens/work-navigation.test.tsx",
+    "web/src/surfaces/registry.test.ts",
+    "web/src/ui/kit/components/p1-batch3.test.tsx",
+    "web/src/ui/locale.test.ts",
+    "web/src/ui/turn-error.test.ts"
+  ],
+  "testScope": "changedTestFiles lists only test files changed by this PR (locale pins + new regression assertions); full TUI shard files and CI run results are recorded in the PR body and tasks.md.",
+  "uncovered": [
+    "web/kit/kit-manifest.tsx",
+    "web/kit/kit-registry.generated.tsx",
+    "web/kit/preview/preview-manifest.tsx",
+    "web/kit/preview/shadcn-nsh-coverage.md",
+    "web/src/screens/books/shell.tsx",
+    "web/src/screens/command-palette.tsx",
+    "web/src/ui/kit/components/harness-p1-batch3-boundary.tsx",
+    "web/src/ui/kit/components/harness-p1-batch3-dynamic.tsx",
+    "web/src/ui/kit/components/harness-p1-batch3-nav.tsx",
+    "web/src/ui/kit/components/harness-p1-batch3.tsx",
+    "web/src/ui/kit/components/index.ts",
+    "web/src/ui/kit/components/listbox.tsx"
+  ],
+  "packages": {
+    "before": {
+      "path": "/tmp/keel-slice2/before/Keel",
+      "sha256": "8664c2612432b99af018da3a317924bb1fbd37782a5a6e7197f6122294548a99",
+      "files": 82
+    },
+    "after": {
+      "path": "/tmp/keel-slice2/after/Keel",
+      "sha256": "96b537646c7d06723ed1fb87600381cc5a7e07e566b6617a55a4576b3ccc142e",
+      "files": 82
+    }
+  },
+  "baseRef": "origin/main",
+  "baseCommit": "fbb9dc1a84ae472292e3a35a72b024efe7dd0075",
+  "beforeBuildCommit": "d37550e5",
+  "codeCommit": "0699d966a3587454c21d21db41839ff120ebd3db",
+  "sourceDirtyAtCapture": true,
+  "before": {
+    "dist": "/tmp/keel-slice2/before/Keel",
+    "sha256": "8664c2612432b99af018da3a317924bb1fbd37782a5a6e7197f6122294548a99"
+  },
+  "after": {
+    "dist": "/tmp/keel-slice2/after/Keel",
+    "sha256": "96b537646c7d06723ed1fb87600381cc5a7e07e566b6617a55a4576b3ccc142e"
+  },
+  "pass": false
+}

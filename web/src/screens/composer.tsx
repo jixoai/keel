@@ -700,15 +700,26 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     cleanup(off);
   });
 
-  const placeholder = () =>
-    options().placeholder ??
-    (stopping()
-      ? t("composer.placeholder.stopping")
-      : busy()
-        ? mode() === "guide"
-          ? t("composer.placeholder.guide")
-          : t("composer.placeholder.queue")
-        : t("composer.placeholder.idle"));
+  const placeholder = () => {
+    const custom = options().placeholder;
+    if (custom) return custom;
+    if (stopping()) {
+      return stackedToolbar()
+        ? t("composer.placeholder.stoppingNarrow")
+        : t("composer.placeholder.stopping");
+    }
+    if (busy()) {
+      if (mode() === "guide") {
+        return stackedToolbar()
+          ? t("composer.placeholder.guideNarrow")
+          : t("composer.placeholder.guide");
+      }
+      return stackedToolbar()
+        ? t("composer.placeholder.queueNarrow")
+        : t("composer.placeholder.queue");
+    }
+    return t("composer.placeholder.idle");
+  };
   const hint = () =>
     stopping()
       ? t("composer.hint.stopping")
@@ -923,6 +934,8 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                   fontSize: typeScale.base,
                   lineHeight: Math.round(typeScale.base * lineHeight.relaxed),
                   color: color.mutedForeground,
+                  numberOfLines: 1,
+                  textOverflow: "ellipsis",
                   pointerEvents: "none",
                 }}
               >
