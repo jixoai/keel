@@ -457,10 +457,12 @@ async function captureRoutes(chrome, phase, baseUrl) {
                 titleLines: (() => {
                   const el = q('[data-testid="conversation-welcome-title"]');
                   if (!el) return null;
+                  const lh = parseFloat(getComputedStyle(el).lineHeight) || 0;
+                  const h = el.getBoundingClientRect().height;
                   const range = document.createRange();
                   range.selectNodeContents(el);
                   const rects = [...range.getClientRects()].filter((r) => r.width > 0);
-                  return { lines: rects.length, lastWidth: Math.round(rects.at(-1)?.width ?? 0), width: Math.round(el.getBoundingClientRect().width), text: el.innerText.trim() };
+                  return { lines: lh > 0 ? Math.max(1, Math.round(h / lh)) : rects.length, lastWidth: Math.round(rects.at(-1)?.width ?? 0), width: Math.round(el.getBoundingClientRect().width), height: Math.round(h), lineHeight: Math.round(lh), text: el.innerText.trim() };
                 })(),
               };
             })(),
@@ -502,10 +504,12 @@ async function captureRoutes(chrome, phase, baseUrl) {
           return { composer: rect('[data-testid="composer-surface"]'), suggestion: rect('[data-testid="conversation-welcome-suggestion-1"]'), panel: rect('[data-testid="conversation-panel"]'), title: (() => {
             const el = q('[data-testid="conversation-welcome-title"]');
             if (!el) return null;
+            const lh = parseFloat(getComputedStyle(el).lineHeight) || 0;
+            const h = el.getBoundingClientRect().height;
             const range = document.createRange();
             range.selectNodeContents(el);
             const rects = [...range.getClientRects()].filter((r) => r.width > 0);
-            return { lines: rects.length, lastWidth: Math.round(rects.at(-1)?.width ?? 0), width: Math.round(el.getBoundingClientRect().width), text: el.innerText.trim() };
+            return { lines: lh > 0 ? Math.max(1, Math.round(h / lh)) : rects.length, lastWidth: Math.round(rects.at(-1)?.width ?? 0), width: Math.round(el.getBoundingClientRect().width), height: Math.round(h), lineHeight: Math.round(lh), text: el.innerText.trim() };
           })() };
         })()`);
         observe(phase, `workspace390welcome-${theme}`, welcome390);
@@ -645,15 +649,16 @@ async function captureRoutes(chrome, phase, baseUrl) {
       await shot(chrome, phase, `conversation-failed-${vp.name}-${theme}`);
       observe(phase, `failed${vp.name}-${theme}`, await chrome.evaluate(`(() => {
         const text = document.body.innerText;
+        const flat = text.replace(/\s+/g, " ");
         return {
           banner: !!document.querySelector('[data-testid=turn-error-banner]'),
           title: text.includes("This run failed"),
-          rateLimited: text.includes("rate-limited"),
+          rateLimited: /rate-\s*limited/i.test(flat),
           zhTitle: text.includes("这次运行失败了"),
           detail: text.includes("Details"),
           inlineSelfReference: text.includes("This run did not finish"),
           failedRow: text.includes("Failed ·"),
-          reasonCount: (text.match(/rate-limited/g) || []).length,
+          reasonCount: (text.match(/rate-/g) || []).length,
         };
       })()`));
       // 1280: status pane (one tool call -> "1 call") and busy composer.
@@ -693,6 +698,13 @@ async function captureRoutes(chrome, phase, baseUrl) {
         await chrome.wait("!document.querySelector('[data-testid=session-status-pane]')");
       } else {
         observe(phase, `conversation390-${theme}`, approval);
+        // Re-open the approval session: its busy composer is the state under
+        // test, not the failed session's idle composer.
+        await openWorkspace(chrome, baseUrl);
+        await ensureTheme(chrome, theme);
+        await chrome.click('[data-testid="session-row-demo-approval"]');
+        await chrome.wait("document.querySelector('[data-testid=composer-stop]')");
+        await pause(200);
         observe(phase, `composer390-${theme}`, await chrome.evaluate(`(() => {
           const q = (s) => document.querySelector(s);
           const rect = (s) => { const el = q(s); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) }; };
@@ -869,7 +881,6 @@ function buildFileAudit(shotIndex) {
     "web/src/data/attachments.ts": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark", "zh-conversation-1280-dark"], note: "Local-degradation and refusal reasons follow the interface language; the attachment line and its delivery note are visible on the approval session." },
     "web/src/data/attachment-link.ts": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark"], note: "Same-origin/refusal sentences follow the interface language; the attachment row's download path is covered by the attachment TUI suite." },
     "web/src/screens/attachment-row.tsx": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark", "zh-conversation-1280-dark"], note: "Attachment states, thumbnail labels, download and a11y copy are localized; the approval session's demo-shot.png line shows the English and Chinese faces." },
-    "web/src/screens/settings-checkpoints.tsx": { before: ["zh-settings-1280-dark"], after: ["zh-settings-1280-dark"], note: "Permission copy no longer prints raw permission keys and names the admin next step; the settings regression shot is the scope-level face." },
     "web/src/data/commands.ts": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark"], note: "Command source/status/availability/error words and the destructive approval question are localized; fixture has no command invocation row, so the pure tests and command TUI suite cover the row itself." },
     "web/src/data/http.ts": { before: ["state-error-1280-dark"], after: ["state-error-1280-dark", "conversation-failed-1280-dark"], note: "Refusal sentences follow locale; a 503 detail that already names service unavailability is not prefixed twice." },
     "web/src/data/model-catalog.ts": { before: ["model-picker-1280-dark", "conversation-status-1280-dark"], after: ["model-picker-1280-dark", "conversation-status-1280-dark"], note: "Price/window facts read through t(): free/undeclared and price labels follow the interface language; the picker and status pane show the result." },
@@ -977,8 +988,8 @@ function buildChecks() {
     check(`after: 390 busy composer keeps one action row and stays under 20% height (${theme})`, c390.oneRow === true && (c390.viewportShare ?? 1) <= 0.2 && (c390.modeText ?? "").length > 0, c390);
     const perm = a[`statePermission-390-${theme}`] ?? {};
     check(`after: 390 permission face is one navigation, names the next step, hides the raw key (${theme})`, perm.workNavCount === 1 && perm.namesNextStep === true && perm.leaksRawKey === false, perm);
-    const empty390 = a[`conversationStateEmpty-390-${theme}`] ?? "";
-    check(`after: 390 conversation empty face is the welcome (${theme})`, String(empty390).includes("Start with one thing"), String(empty390).slice(0, 120));
+    const empty390 = String(a[`conversationStateEmpty-390-${theme}`] ?? "").replace(/\u00a0/g, " ");
+    check(`after: 390 conversation empty face is the welcome (${theme})`, empty390.includes("Start with one thing"), empty390.slice(0, 120));
   }
   check("after: Bot group counts use English singular at one", (a["workspace390bots-dark"]?.botCounts ?? []).includes("1 item") && !(a["workspace390bots-dark"]?.botCounts ?? []).includes("1 items"), { before: b["workspace390bots-dark"]?.botCounts, after: a["workspace390bots-dark"]?.botCounts });
   // Welcome: English title does not orphan a word; composer bottom inset.
