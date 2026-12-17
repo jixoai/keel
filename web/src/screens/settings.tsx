@@ -1041,7 +1041,6 @@ export function TeamAccessSection() {
     </View>
   );
 }
-
 /** The management entries the daily rail no longer carries. 身份 and 记录 are
  * low-frequency, high-consequence faces: the settings page is their one door,
  * the rail stays three daily chapters. The entries keep the old
@@ -1107,7 +1106,6 @@ function WorkspaceChaptersCard() {
     </Card>
   );
 }
-
 /** 待我处理: the cross-object queue that used to ride the top band. It reads
  * the same stores the team chapter does; a team whose roster names an archived
  * or no-longer-visible Bot is the one item this slice can prove.
@@ -1176,7 +1174,6 @@ function TodoCard() {
     </Card>
   );
 }
-
 /** The signed-in account and the session action (change keel-bot-identity-access,
  * A4.3; change keel-local-admin; issue #189). The identity is the server's
  * whoami answer, never a locally remembered name. The live-channel state moved
@@ -1279,9 +1276,7 @@ export function AccountSessionCard() {
     </Card>
   );
 }
-
 // ---- 外观 -----------------------------------------------------------------
-
 /** The one write for the appearance: `applyAppearance` calls nsh's
  * `setColorScheme` (the color scheme, the components' theme and the platform's
  * controls follow at once) and keeps the choice under `keel:appearance` — the
@@ -1342,7 +1337,6 @@ function AppearanceSection() {
     </Card>
   );
 }
-
 // ---- 模型接入 ------------------------------------------------------------
 //
 // Two levels, and only two:
@@ -1360,7 +1354,6 @@ function AppearanceSection() {
 // its「更换」dialog; 服务商接入's per-provider forms became the cards and their
 // dialogs; 模型列表 and 服务商列表 became the model chips and status badges on
 // those cards.
-
 /** Below this window width the settings card is 288px wide (390 viewport, 68px
  * rail, 16px page + card padding): a model name and its facts cannot share a
  * row, so the facts stack and `参数` becomes a 44×44 icon button. */
@@ -6012,7 +6005,6 @@ function AdvancedCard() {
     </Card>
   );
 }
-
 /** The capability gate's diagnostics: one table, closed until asked for. */
 function ModelsDiagnostics() {
   const enforcement = () => store.enforcement();
@@ -6073,7 +6065,6 @@ function ModelsDiagnostics() {
     </If>
   );
 }
-
 export function ModelsSection() {
   // The editor follows the loaded document until the reader types in it; every
   // successful write and reload makes the server's document authoritative.
@@ -6129,7 +6120,6 @@ export function ModelsSection() {
     </If>
   );
 }
-
 function ModelsBody() {
   return (
     <View style={{ gap: space["3xl"] }}>
@@ -6157,14 +6147,11 @@ function ModelsBody() {
     </View>
   );
 }
-
 /** The secret form's draft: the value lives only in this signal, and is
  * cleared the moment the server accepts it. */
 const secretName = signal("");
 const secretValue = signal("");
-
 // ---- 密钥 -----------------------------------------------------------------
-
 function SecretRow(props: { secret: () => SecretMeta }) {
   return (
     <View
@@ -6212,7 +6199,6 @@ function SecretRow(props: { secret: () => SecretMeta }) {
     </View>
   );
 }
-
 /** The 密钥 section (exported for its harness: the section owns the write form
  * and the row previews, and the harness mounts it alone). */
 export function SecretsSection() {
@@ -6352,9 +6338,7 @@ export function SecretsSection() {
     </View>
   );
 }
-
 // ---- 插件 -----------------------------------------------------------------
-
 const pluginStateVariant = (state: string | undefined) => {
   switch (state) {
     case "enabled":
@@ -6370,7 +6354,6 @@ const pluginStateVariant = (state: string | undefined) => {
       return "outline" as const;
   }
 };
-
 /** The plugin page's route (`App.tsx` renders it). SEAM: the store's `Route`
  * union grows `plugins` with the parallel plugin entry; this is the same narrow
  * cast the app root makes at its own boundary, so the two agree the moment the
@@ -6378,7 +6361,6 @@ const pluginStateVariant = (state: string | undefined) => {
 const openPluginPage = () => {
   (store.route as unknown as { set: (route: "plugins") => void }).set("plugins");
 };
-
 function PluginRow(props: { plugin: () => PluginStatusView }) {
   return (
     <View
@@ -6458,7 +6440,6 @@ function PluginRow(props: { plugin: () => PluginStatusView }) {
     </View>
   );
 }
-
 function TriggerRow(props: { trigger: () => TriggerStatusView }) {
   const firing = () => store.firingTrigger() === props.trigger().id;
   const outcome = () =>
@@ -6530,7 +6511,6 @@ function TriggerRow(props: { trigger: () => TriggerStatusView }) {
     </View>
   );
 }
-
 /** The hook pipeline's counters: a table, collapsed, with the health as one
  * Badge — a number nobody can read at a glance is not a status. */
 function PluginDiagnostics() {
@@ -6638,7 +6618,6 @@ function PluginDiagnostics() {
     </If>
   );
 }
-
 function PluginsSection() {
   const plugins = () => store.plugins()?.plugins ?? [];
   // The contributed action slot's data actions: the host's own vocabulary
