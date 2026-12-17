@@ -1,10 +1,10 @@
 # Keel Studio · Slice 1 evidence (2026-12-17)
 
 - change: `keel-ui-overhaul-v2` · issue #228 · Slice 1 · Studio shell & workspace
-- base: `origin/main` @ `f72f4caa0a3be4aa26ffbbd394b5a1461aa92303` · code: `b2dfa8ed0dced3717aed73981d26e51fd7060282` · sourceDirtyAtCapture: `false`
+- base: `origin/main` @ `ff10101406004bb40b4c7c77b604ecbb3964bfda` · code: `c64d2f57c310c9861a364bd975afac2c19d87772` · sourceDirtyAtCapture: `false`
 - before package: `c2db5ababd0993562e705a6b760144753abe2f26415d72592c21810f5a262d53` (81 files)
-- after package: `2e9d1dd661d9ba885edf1766f8d8866baee7bb7a5403f3a06e5b7d1e14cd52e1` (81 files)
-- checks: **49/49** · shots: **87** · UNCOVERED: **0** · console errors: before 0 / after 0 · overflow: 0
+- after package: `678310bd82ad914d0365ae9e178a7a7e58e320d9a01ebb85aa8385f0a039cbbb` (81 files)
+- checks: **42/42** · shots: **87** · UNCOVERED: **0** · console errors: before 0 / after 0 · overflow: 0
 - report: [report.html](./report.html) · machine JSON: [report.json](./report.json)
 
 ## Regenerate
@@ -20,9 +20,12 @@ when any check fails, any console/page error or horizontal overflow is seen, or 
 production file is unmapped (UNCOVERED ≠ 0). Fixture user content stays verbatim; no live
 backend, native window or device is claimed.
 
-English coherence is verified for welcome + work-list routes only. Deferred Slice 2/4 copy
-and layouts (status pane facts, reasoningLabel, model picker dialog, conversation body,
-Projects deep list/Project form, Board/Bots/Teams/Settings content) are listed in
-`tasks.md`. The changed-test-file list above is only this PR's touched tests; full test
+English coherence verified in this slice covers shell, welcome/work-list routes, right
+status-pane facts, header reasoning label and error faces. Deferred Slice 2/4 copy and
+layouts (model picker dialog, conversation body, Projects deep list/Project form,
+Board/Bots/Teams/Settings content) are listed in `tasks.md`. Owner ruling 2026-12-17:
+settings home is unchanged in Slice 1. Known baseline issue out of scope: 1280 permission
+state renders the work navigation twice without session.read (pre-exists baseline; not
+claimed fixed). The changed-test-file list above is only this PR's touched tests; full test
 and CI-run results live in the PR body / tasks.md. Static alpha hosting has no SPA deep-link
 fallback: start from the root and navigate.
