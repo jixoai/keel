@@ -11,15 +11,15 @@ or `web/src/embed/**` instead of a reusable kit export. Vendored non-kit code un
 
 | Status | Count | Meaning |
 |---|---:|---|
-| covered | 43 | reusable Keel kit export (exact or documented near-equivalent) |
+| covered | 46 | reusable Keel kit export (exact or documented near-equivalent) |
 | page-fitted | 13 | implemented in production screens but not extracted to the kit |
-| missing | 31 | no reusable kit export and no clear production implementation |
+| missing | 28 | no reusable kit export and no clear production implementation |
 | **total** | **87** | all v0.20.0 docs component slugs, each listed once |
 
 **Apple Theme catalog (`web/kit/preview/canvas/apple/App.tsx`)**: 16 cards render **21 real
-shadcn-nsh modules** with `selectTheme(apple)`: 12 `missing` slugs + 2 now `covered` in the
-Keel kit (`toggle`, `link`) + 7 `page-fitted` slugs.
-The catalog does not claim to render the remaining 18 missing slugs (plus Slider, below).
+shadcn-nsh modules** with `selectTheme(apple)`: 9 `missing` slugs + 5 slugs now covered in the
+Keel kit (`toggle`, `link`, `number-input`, `password-input`, `status`) + 7 `page-fitted` slugs.
+The catalog does not claim to render the remaining 19 missing slugs (Slider is among them, below).
 
 **UNCOVERED — Slider**: shadcn-nsh v0.20.0 `packages/ui/slider.tsx:152` fails `nsh check`
 under NSH 0.10.0 with `TS2740: Type 'SliderRef' is missing the following properties from
@@ -34,9 +34,9 @@ falling back to `en-US.ui.*` keys.
 ## Priority of missing components
 
 - **P0 (0)**: none — `toggle`, `link`, `nav-stack` extracted into the Keel kit (#441).
-- **P1 (16)**: `slider` (blocked upstream), `number-input`, `calendar`, `date-picker`,
-  `time-field`, `system-date-time-picker`, `password-input`, `toolbar`, `listbox`, `item`,
-  `data-table`, `collapsing-header`, `diff-view`, `editor`, `image-viewer`, `status`.
+- **P1 (13)**: `slider` (blocked upstream), `calendar`, `date-picker`, `time-field`,
+  `system-date-time-picker`, `toolbar`, `listbox`, `item`, `data-table`,
+  `collapsing-header`, `diff-view`, `editor`, `image-viewer`.
 - **P2 (15)**: `otp-input`, `rating`, `hover-card`, `carousel`, `color-picker`,
   `emoji-picker`, `plot`, `terminal`, `dock-area`, `menubar`, `system-switch`,
   `system-segmented-control`, `pressable`, `refresh-indicator`, `swipe-actions`.
@@ -95,10 +95,10 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | message | TurnRow | page-fitted | `TurnRow` — `web/src/screens/messages.tsx:1202`; `UserInputRow` at `:150` | Extract to kit | Yes |
 | message-scroller | conversation List | page-fitted | `List` with scroll intent/restore — `web/src/screens/conversation.tsx:623`, `:639` | Extract to kit | No |
 | nav-stack | NavStack | covered | `NavStack` / `NavPage` / `PageHeader` — `web/src/ui/kit/components/nav-stack.tsx:97`, `:164`, `:118` | — | No |
-| number-input | Number Input | missing | None | P1 | Yes |
+| number-input | NumberInput | covered | `NumberInput` — `web/src/ui/kit/components/number-input.tsx:54` | — | Yes |
 | otp-input | OTP Input | missing | None | P2 | Yes |
 | pagination | Pagination | covered | `Pagination` — `web/src/ui/kit/components/pagination.tsx:27` | — | No |
-| password-input | PasswordInput | missing | Masking exists via `Input masked` — `web/src/ui/kit/components/input.tsx:40`; no reveal eye | P1 | Yes |
+| password-input | PasswordInput | covered | `PasswordInput` / `PasswordInputToggle` — `web/src/ui/kit/components/password-input.tsx:59`, `:134` | — | Yes |
 | plot | Plot | missing | None | P2 | No |
 | popover | Popover | covered | `Popover` — `web/src/ui/kit/components/popover.tsx:27` | — | No |
 | pressable | Pressable | missing | No kit export; legacy `Press` in `web/src/ui/primitives.tsx:13` is unused by screens | P2 | No |
@@ -118,7 +118,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | spinner | Spinner | covered | `Spinner` — `web/src/ui/kit/components/spinner.tsx:18` | — | No |
 | split-view | ResizablePane | covered | `ResizablePane` — `web/src/ui/kit/layout/resizable-pane.tsx:264` | — | No |
 | stat | Metric | page-fitted | Label-above-value metric — `web/src/screens/board/sync.tsx:155` | Extract to kit | Yes |
-| status | Status | missing | `Badge` state only — `web/src/screens/session-status-pane.tsx:429`; no dot+label primitive | P1 | Yes |
+| status | Status | covered | `Status` — `web/src/ui/kit/components/status.tsx:49` | — | Yes |
 | swipe-actions | SwipeActions | missing | None | P2 | No |
 | switch | Switch | covered | `Switch` — `web/src/ui/kit/components/switch.tsx:28` | — | No |
 | system-date-time-picker | SystemDateTimePicker | missing | None; no date/time picker at all | P1 | No |

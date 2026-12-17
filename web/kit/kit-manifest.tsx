@@ -246,6 +246,42 @@ export const KIT_MANIFEST: KitEntry[] = [
     states: defaultThenEmpty({ children: null }),
   },
   {
+    name: "NumberInput",
+    group: "form",
+    base: { defaultValue: 3, min: 0, max: 10, step: 1, placeholder: "数量", accessibilityLabel: "数量" },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "error", props: { invalid: true } },
+      { id: "empty", props: { defaultValue: null, placeholder: "输入数量" } },
+    ],
+    note: "数字字段：min/max/step、pair/split 步进按钮与 invalid/disabled/空态。",
+  },
+  {
+    name: "PasswordInput",
+    group: "form",
+    // The preview page renders without a change handler; a controlled value
+    // makes the masked text (not the placeholder) visible in every variant.
+    base: { value: "keel-2026", placeholder: "输入密码", accessibilityLabel: "密码" },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "error", props: { invalid: true } },
+      { id: "empty", props: { value: "" } },
+    ],
+    note: "密码字段：InputGroup 外框 + 掩码控制 + 显隐眼睛；invalid/disabled 与空态。",
+  },
+  {
+    name: "Status",
+    group: "base",
+    base: { label: "运行中", tone: "success" },
+    states: [
+      { id: "default" },
+      { id: "empty", props: { label: "" } },
+    ],
+    note: "状态标记：圆点 + 单词，按 tone 着色；neutral 保持安静。",
+  },
+  {
     name: "ButtonGroup",
     group: "base",
     base: { children: text("上一项 · 下一项"), accessibilityLabel: "分页操作" },

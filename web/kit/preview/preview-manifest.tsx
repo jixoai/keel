@@ -148,6 +148,22 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "vertical", props: { orientation: "vertical" } },
     { id: "multiple", props: { multiple: true, defaultValue: ["bold", "italic"] } },
   ],
+  NumberInput: [
+    { id: "pair", props: { steps: "pair" } },
+    { id: "split", props: { steps: "split" } },
+  ],
+  PasswordInput: [
+    { id: "masked", props: { defaultVisible: false } },
+    { id: "visible", props: { defaultVisible: true } },
+  ],
+  Status: [
+    { id: "neutral", props: { tone: "neutral", label: "空闲" } },
+    { id: "primary", props: { tone: "primary", label: "同步中" } },
+    { id: "success", props: { tone: "success", label: "运行中" } },
+    { id: "warning", props: { tone: "warning", label: "降级" } },
+    { id: "destructive", props: { tone: "destructive", label: "失败" } },
+    { id: "info", props: { tone: "info", label: "说明" } },
+  ],
   Link: [
     { id: "default" },
     { id: "quiet", props: { quiet: true } },
@@ -216,6 +232,9 @@ const PREVIEW_TAGS: Partial<Record<string, readonly PreviewTag[]>> = {
   Pagination: ["navigation"],
   Toggle: ["form", "primitive"],
   ToggleGroup: ["form"],
+  NumberInput: ["form"],
+  PasswordInput: ["form"],
+  Status: ["data-display", "feedback"],
   Table: ["container", "data-display"],
   Empty: ["container", "feedback"],
   Card: ["container"],
@@ -328,6 +347,7 @@ export const KIT_COMPOSITE_CHILDREN = [
   { parent: "WorkspaceShell", child: "SidebarCollapseStrip" },
   { parent: "ComposerDock", child: "ComposerBackToBottomButton" },
   { parent: "NavPage", child: "PageHeader" },
+  { parent: "PasswordInput", child: "PasswordInputToggle" },
 ] as const;
 
 export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
@@ -343,6 +363,8 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   DialogSize: "Type alias declared by web/src/ui/kit/components/dialog.tsx; no runtime value or renderer.",
   InputGroupAddonAlign: "Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.",
   InputGroupButtonSize: "Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.",
+  NumberInputSteps: "Type alias declared by web/src/ui/kit/components/number-input.tsx; no runtime value or renderer.",
+  StatusTone: "Type alias declared by web/src/ui/kit/components/status.tsx; no runtime value or renderer.",
   SelectItem: "Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.",
   SheetSide: "Type alias declared by web/src/ui/kit/components/sheet.tsx; no runtime value or renderer.",
   ControlSize: "Type alias declared by web/src/ui/kit/components/styles.tsx; no runtime value or renderer.",
