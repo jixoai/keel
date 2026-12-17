@@ -698,14 +698,12 @@ const API_PROTOCOLS: SelectItem[] = [
   { value: "openai-responses", title: "settings.models.protocol.openaiResponses" },
   { value: "anthropic-messages", title: "settings.models.protocol.anthropicMessages" },
 ];
-
 /** A protocol token in the reader's words; an unknown token is shown as it is
  * (never mapped onto a made-up name). */
 const protocolLabel = (value: string | undefined): string => {
   const key = API_PROTOCOLS.find((item) => item.value === value)?.title;
   return key ? t(key as Parameters<typeof t>[0]) : (value ?? "");
 };
-
 // ---- shared pieces --------------------------------------------------------
 
 /** A provider issue in the reader's words. The server's message stays as the
@@ -7142,9 +7140,7 @@ export function CapabilitiesSection() {
               testID="capabilities-summary"
               style={{ fontSize: typeScale.sm, color: color.mutedForeground }}
             >
-              {t("settings.capabilities.summary", { available: count("available"), unconfigured: count("unconfigured"), unsupported: count("unsupported") })}{
-                unresolved() > 0 ? t("settings.capabilities.summaryUnknown", { count: unresolved() }) : ""
-              }
+              {t("settings.capabilities.summary", { available: count("available"), unconfigured: count("unconfigured"), unsupported: count("unsupported") })}{unresolved() > 0 ? t("settings.capabilities.summaryUnknown", { count: unresolved() }) : ""}
             </Text>
             <If when={capabilitiesState().notice === "auth"}>
               <Notice tone="warning" testID="capabilities-notice-auth" accessibilityLabel={t("settings.capabilities.notice.authA11y")}>
