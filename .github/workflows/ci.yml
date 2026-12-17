@@ -249,7 +249,8 @@ jobs:
       # Issue #434: the site citation gates and the `keel:ci` image build used to
       # be two separate jobs. Both are small (0.2–0.4m and 1.0–1.7m), and two
       # overlapping 11-job runs already saturate the 20-job hosted cap; folding
-      # them here keeps the PR graph at 9 jobs after adding `web-extras`. They
+      # them here kept the PR graph at 9 jobs after #434 added `web-extras`.
+      # With #445's `kit` job the current graph is 10 jobs. They
       # stay fail-closed: a stale path:line citation, an EN purity leak (a CJK
       # character in an English page), a broken site-gate unit test or a Docker
       # build failure fails this job. There is no `continue-on-error` and no
@@ -638,15 +639,17 @@ jobs:
 
   kit:
     # Issue #445: `web/tsconfig.json` excludes `kit/**` (it must never pull the
-    # kit-only dependencies into the product type check), so after #436 neither
-    # `gates` nor the `web-tests` shards prove the kit. PR #438 shipped that
-    # coverage only through the local `scripts/kit-gate.sh`, whose full run also
-    # pays the 1500s `tui-web` suite and a browser phase — neither belongs in
-    # CI. This job carries the CI-stable half of that gate, independently and
-    # fail-closed:
+    # kit-only dependencies into the product type check), so after #436 `gates`
+    # no longer type-checks the kit and the `web-tests` shards only run
+    # `kit/KitGallery.test.tsx` — not the kit's own `nsh check`, its suite, or
+    # the Apple player check. PR #438 shipped that coverage only through the
+    # local `scripts/kit-gate.sh`, whose full run also pays the 1500s `tui-web`
+    # suite and a browser phase — neither belongs in CI. This job carries the
+    # CI-stable half of that gate, independently and fail-closed:
     #
-    #   · `web/kit` type check and the 48-test kit suite (gallery, preview
-    #     manifest contract, canvas, InputGroup, shell layers);
+    #   · `web/kit` type check, registry freshness and the kit test suite
+    #     (gallery, preview manifest contract, canvas, InputGroup, shell
+    #     layers);
     #   · the standalone Apple preview player's own `nsh check` (its
     #     shadcn-nsh dependency is pinned by apple/nsh.lock);
     #   · a real `nsh package --target web` product package, then
@@ -700,9 +703,12 @@ jobs:
       # installs (nsh 0.10 builds nsh-extra's web runtime from Rust/wasm), but
       # paying a `cargo install wasm-bindgen-cli` in a fourth job is waste.
       # release.yml already proved this exact cache identity: the CLI is a
-      # 0.2.129-pinned binary under ~/.cargo/bin, restored from main. The
-      # version assertion below still fails closed on a stale binary.
-      - uses: actions/cache@v4
+      # 0.2.129-pinned binary under ~/.cargo/bin, restored from main. PRs
+      # restore and never save (the repository's cache rule); the save step
+      # below is main + miss only. The version assertion still fails closed on
+      # a stale binary.
+      - uses: actions/cache/restore@v4
+        id: wasm-cache
         with:
           path: |
             ~/.cargo/registry
@@ -736,11 +742,26 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           rustbin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
           if [ -d "$rustbin" ]; then echo "$rustbin" >> "$GITHUB_PATH"; fi
+      # Main repopulates the shared identity only after a miss and a successful
+      # install; a PR run never uploads a cache scoped to its ephemeral ref.
+      - name: save the wasm-bindgen cache (main, miss, after the install)
+        if: github.ref == 'refs/heads/main' && steps.wasm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.129-v1
       - name: kit type check
         # `nsh check` generates the kit's typings and type-checks the app; it is
         # the same invocation kit-gate.sh runs for the kit.
         run: cd web/kit && nsh check
-      - name: kit test suite (48 tests)
+      - name: kit registry freshness
+        # The committed generated registries must match their manifest inputs;
+        # kit-gate.sh runs the same `--check` before the suite.
+        run: node web/kit/gen-registry.mjs --check
+      - name: kit test suite
         # The kit's own suite: gallery grid, preview manifest contract, canvas,
         # InputGroup, shell layers. No path, no --filter, no retry.
         run: cd web/kit && nsh test
