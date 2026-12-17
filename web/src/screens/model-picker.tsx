@@ -9,7 +9,7 @@
 // between. Every piece is a kit component (Button / Dialog / Badge / RadioGroup
 // / ScrollArea / Separator) and every size a token: no hand-drawn pill, no
 // scrim, no z-index and no breakpoint in this file.
-import { signal, Text, View } from "nsh";
+import { signal, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import type { ModelSelection, ModelView } from "../data/contract";
 import { isFree, outputPriceSummary, priceSummary } from "../data/model-catalog";
@@ -181,27 +181,50 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
 export function SessionModelFacts(props: { compact?: boolean }) {
   const visible = () => props.compact === true && !!store.activeId();
   const line = () => selectionDisplay(store.sessionSelection() ?? store.tenantSelection()) || t("modelPicker.notSet");
+  // The text is the entry, not a caption: on a phone the chip beside it is an
+  // icon with no word, so the model's own name carries the affordance (a
+  // chevron and a clear tap target) instead of leaving a brain glyph to guess.
   return (
     <If when={visible()}>
-      <Text
+      <Button
         testID="workspace-header-model-facts"
-        style={{
-          numberOfLines: 1,
-          textOverflow: "ellipsis",
-          fontSize: typeScale.xs,
-          lineHeight: Math.round(typeScale.xs * lineHeight.normal),
-          color: color.mutedForeground,
-        }}
+        variant="ghost"
+        size="sm"
+        iconTrailing="chevron-down"
+        accessibilityLabel={t("modelPicker.entryA11y", { name: line() })}
+        style={{ alignSelf: "flex-start", maxWidth: "100%", paddingHorizontal: space.xs }}
+        onPress={() => openModelPicker()}
       >
-        {line()}
-      </Text>
+        <Text
+          style={{
+            flexShrink: 1,
+            minWidth: 0,
+            numberOfLines: 1,
+            textOverflow: "ellipsis",
+            fontSize: typeScale.xs,
+            lineHeight: Math.round(typeScale.xs * lineHeight.normal),
+            color: color.mutedForeground,
+          }}
+        >
+          {line()}
+        </Text>
+      </Button>
     </If>
   );
 }
 
 function PickerModelRow(props: { model: () => ModelView }) {
-  /** Whether this row is the model the open session runs on. */
+  /** The model the open session actually runs on: the session's own choice,
+   * else the tenant default. The row must highlight what is in force, not only
+   * an explicit session choice, or the first screen shows no selected row. */
+  const effective = () => store.sessionSelection() ?? store.tenantSelection();
   const isCurrent = () => {
+    const current = effective();
+    return !!current && current.modelId === props.model().modelId && current.providerId === props.model().providerId;
+  };
+  /** The same model, but as the session's explicit pick (the reset returns it
+   * to the tenant default). */
+  const isSessionChoice = () => {
     const current = store.sessionSelection();
     return !!current && current.modelId === props.model().modelId && current.providerId === props.model().providerId;
   };
@@ -209,6 +232,7 @@ function PickerModelRow(props: { model: () => ModelView }) {
   const level = () => (isCurrent() ? store.sessionSelection()?.reasoningLevel : undefined);
   return (
     <View
+      testID={`picker-model-row-${props.model().providerId}-${props.model().modelId}`}
       style={{
         gap: space.xs,
         padding: space.sm,
@@ -227,17 +251,22 @@ function PickerModelRow(props: { model: () => ModelView }) {
           size="sm"
           testID={`picker-model-logo-${props.model().providerId}-${props.model().modelId}`}
         />
-        <Button
-          variant="ghost"
-          size="sm"
-          label={displayNameOf(props.model().modelId)}
-          accessibilityLabel={t("modelPicker.row.a11y", { name: displayNameOf(props.model().modelId) })}
-          tooltip={<Tooltip label={`${props.model().providerId}/${props.model().modelId}`} />}
-          selected={isCurrent()}
-          onPress={() => selectModel(props.model())}
-        />
+          <Button
+            variant="ghost"
+            size="sm"
+            label={displayNameOf(props.model().modelId)}
+            accessibilityLabel={t("modelPicker.row.a11y", { name: displayNameOf(props.model().modelId) })}
+            tooltip={<Tooltip label={`${props.model().providerId}/${props.model().modelId}`} />}
+            selected={isCurrent()}
+            style={touchTargetStyle(windowSize().width <= 767)}
+            onPress={() => selectModel(props.model())}
+          />
         <If when={isCurrent()}>
-          <Badge variant="default" label={t("modelPicker.row.current")} />
+          <Badge
+            testID="picker-current-badge"
+            variant={isSessionChoice() ? "default" : "secondary"}
+            label={isSessionChoice() ? t("modelPicker.row.current") : t("modelPicker.row.tenantDefault")}
+          />
         </If>
       </View>
       <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
@@ -274,6 +303,7 @@ function PickerModelRow(props: { model: () => ModelView }) {
             value={level()}
             onChange={(value) => selectModel(props.model(), value)}
             accessibilityLabel={t("modelPicker.row.reasoningA11y", { name: displayNameOf(props.model().modelId) })}
+            optionStyle={touchTargetStyle(windowSize().width <= 767)}
           />
         </View>
       </If>
@@ -512,6 +542,7 @@ export function SessionModelPicker() {
             accessibilityLabel={t("modelPicker.resetA11y")}
             tooltip={<Tooltip label={t("modelPicker.resetTooltip")} />}
             disabled={!session()}
+            style={touchTargetStyle(windowSize().width <= 767)}
             onPress={() => store.setSessionSelection(null)}
           />
         </View>
@@ -648,7 +679,7 @@ export function SessionModelPicker() {
             maxHeight={overlay.compact}
             fade
             accessibilityLabel={t("modelPicker.availableA11y")}
-            contentStyle={{ paddingBottom: space["2xl"] }}
+            contentStyle={{ paddingBottom: space["3xl"] }}
           >
             <PickerGroups />
           </ScrollArea>
@@ -658,7 +689,7 @@ export function SessionModelPicker() {
               left: 0,
               right: 0,
               bottom: 0,
-              height: space["2xl"],
+              height: space["3xl"],
               pointerEvents: "none",
               backgroundImage: `linear-gradient(to top, ${alpha(color.popover, 1)}, ${alpha(color.popover, 0)})`,
             }}

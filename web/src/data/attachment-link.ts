@@ -4,6 +4,7 @@
 // absolute URLs. The page’s own origin is the only source used here — never a
 // tenant header, a query parameter or a second base URL.
 import { host } from "nsh";
+import { t } from "nsh/i18n";
 import { apiBase } from "./native-origin";
 
 const ABSOLUTE = /^https?:\/\//i;
@@ -34,7 +35,7 @@ async function pageOrigin(): Promise<string> {
       /* fall through to the explicit refusal */
     }
   }
-  throw new Error("当前宿主没有可用的页面来源，请在有图形界面的浏览器中打开");
+  throw new Error(t("attachment.open.noOrigin"));
 }
 
 /** Make a same-origin projection URL absolute for `openUrl`. An absolute URL
@@ -42,14 +43,14 @@ async function pageOrigin(): Promise<string> {
  * cross-origin navigation. */
 export async function absoluteAttachmentUrl(path: string): Promise<string> {
   const value = String(path ?? "").trim();
-  if (!value) throw new Error("附件没有下载地址");
+  if (!value) throw new Error(t("attachment.open.noUrl"));
   const origin = await pageOrigin();
   let absolute: string;
   try {
     absolute = ABSOLUTE.test(value) ? new URL(value).toString() : new URL(value, origin).toString();
   } catch {
-    throw new Error("附件的地址无效");
+    throw new Error(t("attachment.open.invalid"));
   }
-  if (!isSameOrigin(absolute, origin)) throw new Error("只允许打开同源附件地址");
+  if (!isSameOrigin(absolute, origin)) throw new Error(t("attachment.open.sameOrigin"));
   return absolute;
 }

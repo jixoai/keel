@@ -68,6 +68,7 @@ import {
   rowHeight,
   workshop,
   touchTarget,
+  touchTargetStyle,
 } from "../ui/kit";
 import { McpAppSlot } from "../surfaces/mcp-app";
 import { currentPluginTarget } from "../plugins/forms";
@@ -751,6 +752,7 @@ function RetryPress(props: { turnId: string; compact?: boolean }) {
       label={pending() ? t("conversation.retrying") : t("conversation.retry")}
       accessibilityLabel={t("conversation.retryA11y")}
       focusStyle={focusRingInset()}
+      style={touchTargetStyle(isMobile() || platform.idiom === "phone")}
       onPress={() => void store.retryTurn(props.turnId)}
     />
   );
@@ -876,7 +878,12 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
           <If when={!!error()?.turnId && !!error()?.retryable}>
             <RetryPress turnId={error()?.turnId ?? ""} compact={props.compact} />
           </If>
-          <IconButton icon="x" label={t("conversation.error.close")} onPress={() => store.dismissTurnError()} />
+          <IconButton
+            icon="x"
+            label={t("conversation.error.close")}
+            style={touchTargetStyle(isMobile() || platform.idiom === "phone")}
+            onPress={() => store.dismissTurnError()}
+          />
         </Card>
       </View>
     </If>
@@ -1471,20 +1478,22 @@ export function TurnRow(props: {
             <If when={streaming() && props.turn().workSegments.length === 0}>
               <AssistantText text={props.partialText() ?? ""} streaming />
             </If>
-            {/* A failed turn keeps its reason in history: the banner above the
-                composer is the actionable one, this is the ledger's own. While
-                that banner shows this turn, the bubble carries one guidance
-                sentence instead of repeating the reason; an older failure (no
-                banner) shows the human summary, never the raw provider text. */}
-            <If when={props.turn().status === "failed" && !!props.turn().error}>
-              <InlineError
-                text={
+            {/* A failed turn's reason belongs in one place: the failure card
+                above the composer. While that card shows this turn, the
+                transcript keeps only its own "Failed" status row — no
+                self-referential "see the banner" paragraph. An older failure
+                (no active card) keeps its human summary here. */}
+            <If
+              when={
+                props.turn().status === "failed" &&
+                !!props.turn().error &&
+                !(
                   store.turnError()?.sessionId === props.sessionId() &&
                   store.turnError()?.turnId === props.turn().turnId
-                  ? t("conversation.error.inline")
-                  : turnErrorCopy(props.turn().error ?? "").summary
-                }
-              />
+                )
+              }
+            >
+              <InlineError text={turnErrorCopy(props.turn().error ?? "").summary} />
             </If>
             <If when={waitingForWords()}>
               {/* Loading is motion only (C7): no "thinking…" words. */}
@@ -2067,11 +2076,28 @@ export function ApprovalCard(props: {
           ? t("approval.batchPrompt")
           : props.decision().question || (batch() ? t("approval.batchPrompt") : t("approval.question.fallback"))}
       </Text>
+      <If when={open()}>
+        {/* The decision's consequence, next to the question: the filled
+            recommended option is a hierarchy mark, not a promise of safety. */}
+        <Text
+          testID="approval-risk"
+          style={{
+            fontSize: typeScale.xs,
+            lineHeight: Math.round(typeScale.xs * lineHeight.normal),
+            color: color.warning,
+          }}
+        >
+          {t("approval.risk")}
+        </Text>
+      </If>
       <If when={open() && props.timeoutAt() !== undefined && props.canAdjust?.() !== false}>
         {/* Owner request (#299): a stop-countdown control. It maps to the
             server pause mode, which freezes the durable countdown without
             cancelling the decision; the label says exactly that. */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+        {/* Stacked, not a squeezed row: with the status pane open the board can
+            be ~285px wide, and a row turns the hint into a 4–5 line 11px
+            column beside the button. The hint gets the card's full width. */}
+        <View style={{ flexDirection: "column", alignItems: "flex-start", gap: space.xxs }}>
           <Button
             testID={paused() ? "approval-deadline-resume" : "approval-deadline-pause"}
             accessibilityLabel={paused() ? t("approval.resume") : t("approval.pause")}
@@ -2082,7 +2108,7 @@ export function ApprovalCard(props: {
             disabled={locked() || props.adjusting?.() === true}
             onPress={toggleCountdown}
           />
-          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground }}>
+          <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
             {paused() ? t("approval.resumeHint") : t("approval.pauseHint")}
           </Text>
         </View>
@@ -2342,18 +2368,29 @@ export function ApprovalCard(props: {
           }}
         >
           <Icon name="check" size={iconSize.sm} tint={color.success} />
-          <Text
-            testID="approval-answered-status"
-            style={{
-              flexShrink: 1,
-              minWidth: 0,
-              fontSize: typeScale.sm,
-              fontWeight: weight.semibold,
-              color: color.foreground,
-            }}
-          >
-            {t("approval.answer.recorded", { answer: answerSummary() })}
-          </Text>
+          <View style={{ flexShrink: 1, minWidth: 0, gap: space.xxs }}>
+            <Text
+              testID="approval-answered-status"
+              style={{
+                flexShrink: 1,
+                minWidth: 0,
+                fontSize: typeScale.sm,
+                fontWeight: weight.semibold,
+                color: color.foreground,
+              }}
+            >
+              {t("approval.answer.recorded", { answer: answerSummary() })}
+            </Text>
+            {/* The durable answer's consequence. Who/when come from the
+                server's decision events; until the API carries them this card
+                states the one fact it owns. */}
+            <Text
+              testID="approval-answered-note"
+              style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+            >
+              {t("approval.answer.irreversible")}
+            </Text>
+          </View>
         </View>
       </If>
     </Card>
@@ -2510,6 +2547,7 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
           </Text>
         </View>
         <Text
+          testID="conversation-welcome-title"
           style={{
             fontSize: isMobile() ? typeScale["2xl"] : typeScale["3xl"],
             lineHeight: Math.round((isMobile() ? typeScale["2xl"] : typeScale["3xl"]) * lineHeight.tight),

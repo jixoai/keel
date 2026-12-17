@@ -461,7 +461,8 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
   await app.press(TITLE("生成发布说明"));
   await app.waitFor("text:这次运行失败了");
   expect(app.texts()).toContain("模型服务限流，约 30 秒后可重试。");
-  expect(app.texts()).toContain("这次运行没有完成；原因与重试见失败横幅。");
+  expect(app.texts()).not.toContain("这次运行没有完成；原因与重试见失败横幅。");
+  expect(app.texts().join("\n")).toContain("失败 · 1.2s");
   expect(app.texts().join("\n")).not.toContain("upstream 429: rate limit exceeded (retry-after 30s)");
   // 原始 provider 串只在「详情」里，展开后全屏只出现一次（气泡不再复读）。
   await app.press("label:回合失败 >> id:turn-error-detail");
@@ -534,7 +535,7 @@ test("TUI: Projects capability denial explains missing project.read", async () =
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-projects");
   await app.waitFor("id:projects-permission");
-  expect(app.texts()).toContain("需要 project.read 权限才能浏览项目。");
+  expect(app.texts()).toContain("当前账号没有浏览项目的权限。请联系管理员授予「查看项目」后重试。");
 });
 
 test("TUI: a wide window without session.read shows the list's permission face, not a conversation", async () => {
@@ -552,7 +553,8 @@ test("TUI: a wide window without session.read shows the list's permission face, 
   });
   await app.waitFor("id:workspace-shell");
   await app.waitFor("id:work-permission", { timeout: 30_000 });
-  expect(app.texts()).toContain("需要 session.read 权限才能查看工作区。");
+  expect(app.texts()).toContain("当前账号没有查看工作区的权限。请联系管理员在团队权限中授予「查看会话」，然后重试。");
+  expect(app.texts().join("\n")).not.toContain("session.read");
   // The conversation area (and its header actions) is not the main column.
   expect(app.shows("id:conversation-viewport")).toBe(false);
   expect(app.shows("id:workspace-header")).toBe(false);

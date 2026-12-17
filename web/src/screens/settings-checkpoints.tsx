@@ -289,12 +289,12 @@ function PermissionEmpty(props: { write: boolean }) {
   return (
     <Empty testID="settings-checkpoint-permission" accessibilityLabel="没有检查点策略权限">
       <EmptyMedia icon="lock" tone="neutral" />
-      <EmptyTitle label={props.write ? "只读：缺少 session.write" : "缺少 session.read"} />
+      <EmptyTitle label={props.write ? "只读：没有写入权限" : "没有读取权限"} />
       <EmptyDescription
         label={
           props.write
-            ? "你可以查看当前生效策略，但保存收窄需要 session.write；服务端仍会独立校验每一次写入。"
-            : "该账号没有读取会话策略的权限；请联系管理员授予 session.read。"
+            ? "你可以查看当前生效策略，但保存收窄需要写入权限；服务端仍会独立校验每一次写入。"
+            : "该账号没有读取会话策略的权限；请联系管理员授予「查看会话」后重试。"
         }
       />
     </Empty>

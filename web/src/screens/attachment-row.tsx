@@ -7,6 +7,7 @@
 // above the facts. The facts line — name, size, MIME and download — is always
 // drawn: a preview or its failure can never hide or remove it.
 import { cleanup, effect, Image, platform, signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import type { AttachmentPart, AttachmentRef } from "../data/contract";
 import { absoluteAttachmentUrl } from "../data/attachment-link";
 import { chatViewOpenExternal } from "../embed/runtime";
@@ -65,10 +66,10 @@ export const attachmentIcon = (kind: string): IconName =>
  * with an "attempt not stored" reason today (design §11); a future persisted
  * attempt would render as 原生. Never invent a delivery form. */
 export const deliveryLabel = (delivery: { native: boolean; reason?: string }): string => {
-  if (delivery.native) return "本次投递：原生";
+  if (delivery.native) return t("attachment.delivery.native");
   const reason = delivery.reason ?? "";
-  if (/not stored|未存储|attempt/i.test(reason)) return "本次投递形态未记录（attempt 结果不随消息存储）";
-  return reason || "本次投递形态未记录";
+  if (/not stored|未存储|attempt/i.test(reason)) return t("attachment.delivery.unrecorded");
+  return reason || t("attachment.delivery.unrecordedShort");
 };
 
 /** What a render test (or another host) supplies instead of the module's
@@ -108,7 +109,7 @@ export function AttachmentRow(props: {
   const status = (): AttachmentPartStatus =>
     injected()?.status ?? attachmentPartState(key)?.status ?? (localOnly() ? "ready" : "loading");
   const ready = () => status() === "ready";
-  const name = () => part().name || props.item.name || `附件 ${props.index + 1}`;
+  const name = () => part().name || props.item.name || t("attachment.nameFallback", { index: props.index + 1 });
   const sizeLabel = () => formatAttachmentSize(part().size || props.item.size);
   const download = () => part().downloadUrl || props.item.url || "";
   /** Only the projection's ready thumbnail is ever a thumbnail. A `none` or
@@ -158,7 +159,7 @@ export function AttachmentRow(props: {
         : "";
       const absolute = await absoluteAttachmentUrl(appendWebTicket(target, ticket));
       const result = await chatViewOpenExternal(absolute);
-      if (!result.opened) openNote.set(result.reason ?? `没有应用能打开：${absolute}`);
+      if (!result.opened) openNote.set(result.reason ?? t("attachment.open.noApp", { url: absolute }));
     } catch (error) {
       openNote.set(error instanceof Error ? error.message : String(error));
     }
@@ -219,17 +220,21 @@ export function AttachmentRow(props: {
     });
   });
   const thumbStatusLabel = () => {
-    if (accessDenied()) return "无权限查看缩略图";
-    if (thumbFailure()) return thumbFailure()?.code === "ERR_ACCESS_DENIED" ? "无权限查看缩略图" : "缩略图加载失败";
+    if (accessDenied()) return t("attachment.thumb.denied");
+    if (thumbFailure()) {
+      return thumbFailure()?.code === "ERR_ACCESS_DENIED"
+        ? t("attachment.thumb.denied")
+        : t("attachment.thumb.failed");
+    }
     switch (part().thumbStatus) {
       case "pending":
-        return thumbExhausted() ? "缩略图暂不可用" : "缩略图生成中";
+        return thumbExhausted() ? t("attachment.thumb.pendingUnavailable") : t("attachment.thumb.generating");
       case "failed":
-        return "缩略图不可用";
+        return t("attachment.thumb.unavailable");
       case "none":
-        return "没有缩略图";
+        return t("attachment.thumb.none");
       case "ready":
-        return "缩略图已就绪";
+        return t("attachment.thumb.ready");
       default:
         return "";
     }
@@ -238,21 +243,21 @@ export function AttachmentRow(props: {
     <Card
       size="sm"
       testID={`attachment-${props.item.fileId || `local-${props.index}`}`}
-      accessibilityLabel={`附件 ${name()}`}
+      accessibilityLabel={t("attachment.a11y", { name: name() })}
       style={{ alignSelf: "flex-end", maxWidth: "100%", width: column.attachment, gap: space.sm, padding: space.sm }}
     >
       <If when={status() === "loading"}>
         <View testID="attachment-state-loading" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Spinner size={iconSize.xs} tint={color.mutedForeground} />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>正在读取附件…</Text>
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("attachment.state.loading")}</Text>
         </View>
       </If>
       <If when={status() === "forbidden"}>
         <Alert
           variant="destructive"
           icon="lock"
-          title="无权限查看附件"
-          description="当前账号没有读取这个附件的权限；没有返回任何字节。"
+          title={t("attachment.forbidden.title")}
+          description={t("attachment.forbidden.body")}
           testID="attachment-state-forbidden"
         />
       </If>
@@ -260,15 +265,15 @@ export function AttachmentRow(props: {
         <Alert
           variant="destructive"
           icon="alert"
-          title="附件读取失败"
-          description={state()?.reason ?? "附件投影读取失败。"}
+          title={t("attachment.error.title")}
+          description={state()?.reason ?? t("attachment.error.body")}
           action={
             <Button
               variant="ghost"
               size="sm"
               icon="refresh"
-              label="重试"
-              accessibilityLabel="重试读取附件"
+              label={t("attachment.error.retry")}
+              accessibilityLabel={t("attachment.error.retryA11y")}
               focusStyle={focusRingInset()}
               onPress={reloadPart}
             />
@@ -280,8 +285,8 @@ export function AttachmentRow(props: {
         <Alert
           variant="destructive"
           icon="lock"
-          title="无权限查看附件内容"
-          description="当前账号缺少 file.read：缩略图与下载都不会返回字节。附件名称与大小仍可见。"
+          title={t("attachment.fileForbidden.title")}
+          description={t("attachment.fileForbidden.body")}
           testID="attachment-state-file-forbidden"
         />
       </If>
@@ -306,7 +311,9 @@ export function AttachmentRow(props: {
         >
           <Icon name={attachmentIcon(part().kind)} size={iconSize.sm} tint={color.mutedForeground} />
           <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 2 }}>
-            {part().kind === "image" ? `图片附件 · ${thumbStatusLabel()}` : `${part().mime || "附件"}（终端按文本展示）`}
+            {part().kind === "image"
+              ? t("attachment.terminal.image", { status: thumbStatusLabel() })
+              : t("attachment.terminal.text", { mime: part().mime || t("attachment.terminal.unknownMime") })}
           </Text>
         </View>
       </If>
@@ -329,7 +336,7 @@ export function AttachmentRow(props: {
               width="100%"
               height={box.thumb}
               radius={radius.sm}
-              accessibilityLabel="缩略图正在生成"
+              accessibilityLabel={t("attachment.thumb.a11yPending")}
               testID="attachment-thumb-pending"
               style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
             />
@@ -348,7 +355,7 @@ export function AttachmentRow(props: {
           <If when={access() !== "checking"}>
             <Image
               src={thumbSrc()}
-              accessibilityLabel={`缩略图 ${name()}`}
+              accessibilityLabel={t("attachment.thumb.a11y", { name: name() })}
               onLoad={() => thumbLoadedFor.set(thumbSrc())}
               onError={(event) => thumbError.set({ src: thumbSrc(), code: event.code })}
               style={{
@@ -402,8 +409,12 @@ export function AttachmentRow(props: {
             variant="ghost"
             size="sm"
             icon={accessDenied() ? "lock" : "download"}
-            label={accessDenied() ? "无权限下载" : "下载"}
-            accessibilityLabel={accessDenied() ? `无权限下载附件 ${name()}` : `下载附件 ${name()}`}
+            label={accessDenied() ? t("attachment.downloadDenied") : t("attachment.download")}
+            accessibilityLabel={
+              accessDenied()
+                ? t("attachment.downloadDeniedA11y", { name: name() })
+                : t("attachment.downloadA11y", { name: name() })
+            }
             disabled={accessDenied()}
             focusStyle={focusRingInset()}
             onPress={() => void openDownload()}

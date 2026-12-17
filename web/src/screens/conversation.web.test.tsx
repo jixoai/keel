@@ -104,18 +104,13 @@ function expectNoHeaderBleed(
     }
     visible += 1;
     // P11-01: an on-screen leaf may not intersect the header's rectangle.
-    // A 1px rounding tolerance at the clip edge keeps the check about a
-    // visible line, not sub-pixel layout math.
-    if (box.y < bottom(header!) - 1 && bottom(box) > header!.y) {
+    // No rounding tolerance: the clip box's top edge is the header's bottom
+    // edge, so any row painted above it is a real bleed.
+    if (box.y < bottom(header!) && bottom(box) > header!.y) {
       bleeding.push({ text, y: box.y, bottom: bottom(box) });
     }
   }
-  expect({ label, bleeding, headerBottom: bottom(header!), viewportTop: viewport!.y }).toEqual({
-    label,
-    bleeding: [],
-    headerBottom: bottom(header!),
-    viewportTop: viewport!.y,
-  });
+  expect({ label, bleeding }).toEqual({ label, bleeding: [] });
   expect(visible).toBeGreaterThan(0);
   // P11-04: the clip box is present and is the only viewport the rows may
   // paint in. This is asserted after the bleed check so an old build fails on
@@ -400,10 +395,9 @@ test("WEB: 只读会话——裁剪盒与滚动照常，表头下显示只读徽
     expect(box.y).toBeGreaterThanOrEqual(headerLike.y + headerLike.height - 1);
   }
   // Script-generated evidence for the one changed surface that only exists in
-  // the embed host (the app never mounts a read-only session).
-  await view.screenshot(
-    "../openspec/changes/keel-conversation-clipping/evidence/shots/after/readonly-390.png",
-  );
+  // the embed host (the app never mounts a read-only session). A local test
+  // artifact under the ignored `.nsh/`, never an archived change directory.
+  await view.screenshot(".nsh/readonly-390.png");
 }, 120_000);
 
 test("WEB: PageUp/PageDown 阅读历史，Home/End 跳转但不接管编辑器", async () => {

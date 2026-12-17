@@ -352,7 +352,7 @@ function SessionWorkRow(props: {
       />
       {props.showBot ? <BotMark avatar={props.row.bot?.avatar} name={botTitle(props.row)} size={box.avatar} /> : null}
       <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Text style={{ flex: 1, minWidth: space["4xl"], fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
             {sessionTitle(props.row)}
           </Text>

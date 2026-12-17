@@ -62,6 +62,7 @@ import {
   Tooltip,
   typeScale,
   weight,
+  touchTarget,
   touchTargetStyle,
 } from "../ui/kit";
 
@@ -309,11 +310,22 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   // shortcut hint stays reachable through the send button's tooltip. The
   // column can also be narrow while the window is not (the right status pane
   // is open), so the measured width drops the hint too.
-  const showHint = () => !props.compact && (composerWidth() === 0 || composerWidth() >= 460);
+  // The busy placeholder already says where the message goes ("sends after
+  // the current task" / "guides the current run"); a hint repeating it in the
+  // toolbar is noise. Keep the hint only for a host-supplied placeholder that
+  // does not carry the delivery fact itself.
+  const showHint = () => !props.compact && (composerWidth() === 0 || composerWidth() >= 460) && !!options().placeholder;
   /** A narrow composer (the right status pane open at 1280, or a phone while
-   * a run is active) stacks the toolbar into two rows so Stop and Send stay
-   * inside the writing surface instead of pushing Send past its edge. */
+   * a run is active) keeps one action row: the mode tabs go icon-only so Stop
+   * and Send stay inside the writing surface without a third line. */
   const stackedToolbar = () => busy() && composerWidth() > 0 && composerWidth() < 420;
+  /** Inside the one-row narrow toolbar the mode labels stay when they fit; the
+   * status pane's ~285px column only has room for icons. */
+  const iconOnlyModes = () => stackedToolbar() && composerWidth() < 320;
+  const compactTabStyle = () =>
+    stackedToolbar()
+      ? { ...(touchLayout() ? { minWidth: touchTarget, minHeight: touchTarget } : {}), paddingHorizontal: space.sm }
+      : touchTargetStyle(touchLayout());
   const fieldHeight = () => Math.min(Math.max(inputHeight(), oneLine()), fieldCeiling());
   const touchLayout = () => props.compact === true || platform.idiom === "phone";
 
@@ -944,8 +956,8 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
             </If>
           </View>
         </If>
-        <View style={{ flexDirection: stackedToolbar() ? "column" : "row", alignItems: "center", gap: space.sm }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", flexShrink: 0 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "nowrap", flexShrink: 0 }}>
           <If when={options().attachments}>
             {/* A terminal draws no icon-only action: the same attach action
                 becomes a short text button there. */}
@@ -977,28 +989,30 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               <If when={options().queue}>
                 <Tab
                   testID="composer-mode-queue"
-                  label={t("composer.mode.queue")}
-                  icon="clock"
+                  label={iconOnlyModes() ? undefined : t("composer.mode.queue")}
+                  icon={iconOnlyModes() ? "clock" : undefined}
                   selected={effectiveMode() === "queue"}
-                  style={touchTargetStyle(touchLayout())}
+                  accessibilityLabel={t("composer.mode.queue")}
+                  style={compactTabStyle()}
                   onPress={() => mode.set("queue")}
                 />
               </If>
               <If when={options().guide}>
                 <Tab
                   testID="composer-mode-guide"
-                  label={t("composer.mode.guide")}
-                  icon="external"
+                  label={iconOnlyModes() ? undefined : t("composer.mode.guide")}
+                  icon={iconOnlyModes() ? "external" : undefined}
                   selected={effectiveMode() === "guide"}
                   disabled={!busy()}
-                  style={touchTargetStyle(touchLayout())}
+                  accessibilityLabel={t("composer.mode.guide")}
+                  style={compactTabStyle()}
                   onPress={() => mode.set("guide")}
                 />
               </If>
             </Tabs>
           </If>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "flex-end", ...(stackedToolbar() ? { alignSelf: "stretch" } : { flex: 1, minWidth: 0 }) }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "flex-end", flex: 1, minWidth: 0 }}>
           <If when={showHint() && busy()}>
             <Text
               testID="composer-hint"
@@ -1011,9 +1025,9 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
             <Button
               testID="composer-stop"
               variant="outline"
-              size="sm"
+              size={stackedToolbar() ? "icon" : "sm"}
               icon="stop"
-              label={stopping() ? t("composer.stopping") : t("composer.stop")}
+              label={stackedToolbar() ? undefined : stopping() ? t("composer.stopping") : t("composer.stop")}
               loading={stopping()}
               disabled={stopping()}
               accessibilityLabel={stopping() ? t("composer.stoppingA11y") : t("composer.stopA11y")}

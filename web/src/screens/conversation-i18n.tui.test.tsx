@@ -15,6 +15,16 @@ const openEnglish = () =>
 
 const screenOf = (app: { texts: () => string[] }) => app.texts().join("\n");
 
+/** Approval states through the real Conversation component (not a card-only
+ * harness): the store's decision feeds the production render path. */
+const openApprovalState = (scenario: string) =>
+  open("./approval-conversation.harness.tsx", {
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    width: 1200,
+    host: { params: { scenario } },
+  });
+
 test("TUI: English conversation chrome — tool group, summary and timestamps", async () => {
   const app = await openEnglish();
   await app.waitFor("label:Open session 并行工具检查", { timeout: 30_000 });
@@ -81,6 +91,31 @@ test("TUI: English failure banner keeps summary, detail and retry", async () => 
   await app.press("label:Turn failed >> id:turn-error-detail");
   await app.waitFor("text:/upstream 429/");
   expect(app.shows("label:Retry this turn")).toBe(true);
+});
+
+test("TUI: English approval states through Conversation — timeout, read-only, submitting", async () => {
+  const timedOut = await openApprovalState("timeout");
+  await timedOut.waitFor("id:approval-timed-out", { timeout: 15_000 });
+  const timedOutScreen = screenOf(timedOut);
+  expect(timedOutScreen).toContain("Timed out; the options are no longer available.");
+  expect(timedOutScreen).toContain("Timed out");
+  expect(timedOutScreen).not.toContain("已超时");
+
+  const readOnly = await openApprovalState("readonly");
+  await readOnly.waitFor("id:approval-readonly", { timeout: 15_000 });
+  const readOnlyScreen = screenOf(readOnly);
+  expect(readOnlyScreen).toContain("Approval is read-only");
+  expect(readOnlyScreen).toContain("This session is frozen or read-only, so answers cannot be submitted here.");
+  expect(readOnly.shows("id:approval-option-approve")).toBe(true);
+  expect(readOnlyScreen).not.toContain("审批只读");
+
+  const submitting = await openApprovalState("submitting");
+  await submitting.waitFor("id:approval-card", { timeout: 15_000 });
+  await submitting.press("id:approval-option-approve");
+  await submitting.waitFor("id:approval-submitting", { timeout: 10_000 });
+  const submittingScreen = screenOf(submitting);
+  expect(submittingScreen).toContain("Submitting…");
+  expect(submittingScreen).not.toContain("提交中");
 });
 
 test("TUI: English command palette rows and empty search", async () => {

@@ -344,15 +344,17 @@ function LoadingRows() {
  * whatever it cuts; a future renderer that exceeds 34px must raise this and the
  * end-to-end bound is re-checked by the web suite (veil height ≥ 34). */
 const TRANSCRIPT_MAX_LINE_BOX = 34;
-const TOP_VEIL_STRONG_STEPS = Math.ceil(TRANSCRIPT_MAX_LINE_BOX / 2);
-/** 17 steps = 34px at 0.98 → 0.958: a 212-luma glyph composites to ≤ 30 in
- * every strong row. Re-derive the endpoint if `TRANSCRIPT_MAX_LINE_BOX` moves:
- * the last step must stay ≥ (glyphLuma - (background + budget)) / (glyphLuma -
- * background) = 0.958 for budget 8. */
+/** The strong section covers a large heading plus one prose line: the header
+ * is a hard edge, so a cut paragraph below the first line must not show
+ * through the taper either. */
+const TOP_VEIL_STRONG_STEPS = Math.ceil((TRANSCRIPT_MAX_LINE_BOX + 24) / 2);
+/** 29 steps = 58px at 0.99 → 0.97: a 212-luma glyph composites to ≤ 7 in
+ * every strong row. The taper below starts at 0.9 so the transition stays
+ * hidden. */
 const TOP_VEIL_STRONG_ALPHAS = Array.from({ length: TOP_VEIL_STRONG_STEPS }, (_, index) =>
-  Math.round((0.98 - ((0.98 - 0.958) * index) / (TOP_VEIL_STRONG_STEPS - 1)) * 1000) / 1000,
+  Math.round((0.99 - ((0.99 - 0.97) * index) / (TOP_VEIL_STRONG_STEPS - 1)) * 1000) / 1000,
 );
-const TOP_VEIL_TAPER_ALPHAS = [0.94, 0.9, 0.84, 0.76, 0.66, 0.55, 0.44, 0.33, 0.22, 0.12, 0.04];
+const TOP_VEIL_TAPER_ALPHAS = [0.9, 0.82, 0.72, 0.6, 0.46, 0.3, 0.14, 0.05];
 const TOP_VEIL_ALPHAS = [...TOP_VEIL_STRONG_ALPHAS, ...TOP_VEIL_TAPER_ALPHAS];
 
 function ConversationTopCollar() {

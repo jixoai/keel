@@ -454,6 +454,14 @@ async function captureRoutes(chrome, phase, baseUrl) {
                 hasZhWaiting: text.includes("等待确认"),
                 hasZhRunning: text.includes("运行中"),
                 hasNoMessages: text.includes("No messages yet"),
+                titleLines: (() => {
+                  const el = q('[data-testid="conversation-welcome-title"]');
+                  if (!el) return null;
+                  const range = document.createRange();
+                  range.selectNodeContents(el);
+                  const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+                  return { lines: rects.length, lastWidth: Math.round(rects.at(-1)?.width ?? 0), width: Math.round(el.getBoundingClientRect().width), text: el.innerText.trim() };
+                })(),
               };
             })(),
           };
@@ -491,7 +499,14 @@ async function captureRoutes(chrome, phase, baseUrl) {
         const welcome390 = await chrome.evaluate(`(() => {
           const q = (s) => document.querySelector(s);
           const rect = (s) => { const el = q(s); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
-          return { composer: rect('[data-testid="composer-surface"]'), suggestion: rect('[data-testid="conversation-welcome-suggestion-1"]'), panel: rect('[data-testid="conversation-panel"]') };
+          return { composer: rect('[data-testid="composer-surface"]'), suggestion: rect('[data-testid="conversation-welcome-suggestion-1"]'), panel: rect('[data-testid="conversation-panel"]'), title: (() => {
+            const el = q('[data-testid="conversation-welcome-title"]');
+            if (!el) return null;
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+            return { lines: rects.length, lastWidth: Math.round(rects.at(-1)?.width ?? 0), width: Math.round(el.getBoundingClientRect().width), text: el.innerText.trim() };
+          })() };
         })()`);
         observe(phase, `workspace390welcome-${theme}`, welcome390);
         await shot(chrome, phase, `workspace-welcome-390-${theme}`);
@@ -531,6 +546,7 @@ async function captureRoutes(chrome, phase, baseUrl) {
           borderWidth: edge ? getComputedStyle(edge).borderTopWidth : style ? style.borderTopWidth : null,
           borderRadius: style ? style.borderTopLeftRadius : null,
           title: q('[data-testid="approval-state-title"]')?.innerText.trim() || "",
+          risk: q('[data-testid="approval-risk"]')?.innerText.trim() || "",
           question: q('[data-testid="approval-question"]')?.innerText.trim() || "",
           deadline: q('[data-testid="approval-deadline"]')?.innerText.trim() || "",
           options: [...document.querySelectorAll('[data-testid^="approval-option-"][data-testid$="-row"]')].map((el) => {
@@ -567,6 +583,12 @@ async function captureRoutes(chrome, phase, baseUrl) {
           hasReasoning: text.includes("Reasoning"),
           hasZhCurrent: text.includes("本会话当前"),
           emptyAction: !!document.querySelector('[data-testid="model-picker-empty-action"]'),
+          currentBadge: document.querySelector('[data-testid="picker-current-badge"]')?.innerText.trim() || "",
+          currentRows: document.querySelectorAll('[data-testid="picker-current-badge"]').length,
+          entryIsButton: (() => {
+            const el = document.querySelector('[data-testid="workspace-header-model-facts"]');
+            return !!el && (el.tagName === "BUTTON" || el.getAttribute("role") === "button");
+          })(),
           factsInside: (() => {
             const card = document.querySelector('[data-testid="session-model-picker"]');
             if (!card) return false;
@@ -584,6 +606,10 @@ async function captureRoutes(chrome, phase, baseUrl) {
       await chrome.wait("document.querySelector('[data-testid=approval-answered]')");
       await pause(200);
       await shot(chrome, phase, `approval-answered-${vp.name}-${theme}`);
+      observe(phase, `answered${vp.name}-${theme}`, await chrome.evaluate(`(() => {
+        const note = document.querySelector('[data-testid="approval-answered-note"]');
+        return { answered: !!document.querySelector('[data-testid=approval-answered]'), note: note ? note.innerText.trim() : "", noteVisible: !!note };
+      })()`));
       // Tools: expand the activity group, the family and one call row.
       await openWorkspace(chrome, baseUrl);
       await ensureTheme(chrome, theme);
@@ -617,7 +643,19 @@ async function captureRoutes(chrome, phase, baseUrl) {
       await chrome.wait("document.body.innerText.includes('This run failed') || document.body.innerText.includes('这次运行失败了')");
       await pause(200);
       await shot(chrome, phase, `conversation-failed-${vp.name}-${theme}`);
-      observe(phase, `failed${vp.name}-${theme}`, await chrome.evaluate(`(() => { const text = document.body.innerText; return { banner: !!document.querySelector('[data-testid=turn-error-banner]'), title: text.includes("This run failed"), rateLimited: text.includes("rate-limited"), zhTitle: text.includes("这次运行失败了"), detail: text.includes("Details") }; })()`));
+      observe(phase, `failed${vp.name}-${theme}`, await chrome.evaluate(`(() => {
+        const text = document.body.innerText;
+        return {
+          banner: !!document.querySelector('[data-testid=turn-error-banner]'),
+          title: text.includes("This run failed"),
+          rateLimited: text.includes("rate-limited"),
+          zhTitle: text.includes("这次运行失败了"),
+          detail: text.includes("Details"),
+          inlineSelfReference: text.includes("This run did not finish"),
+          failedRow: text.includes("Failed ·"),
+          reasonCount: (text.match(/rate-limited/g) || []).length,
+        };
+      })()`));
       // 1280: status pane (one tool call -> "1 call") and busy composer.
       if (vp.name === "1280") {
         await openWorkspace(chrome, baseUrl);
@@ -642,14 +680,35 @@ async function captureRoutes(chrome, phase, baseUrl) {
             statusText: q('[data-testid="session-status-pane"]')?.innerText.trim() || "",
             oneCall: (q('[data-testid="session-status-pane"]')?.innerText || '').includes('1 call'),
             oneCalls: (q('[data-testid="session-status-pane"]')?.innerText || '').includes('1 calls'),
+            board: rect('[data-testid="approval-card"]'),
+            risk: q('[data-testid="approval-risk"]')?.innerText.trim() || "",
+            pauseButton: rect('[data-testid="approval-deadline-pause"]'),
+            pauseHint: (() => { const el = q('[data-testid="approval-deadline-pause"]')?.parentElement; if (!el) return null; const kids = [...el.children]; if (kids.length < 2) return null; const r = kids[kids.length - 1].getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) }; })(),
           };
         })()`);
         observe(phase, `statusBusy1280-${theme}`, statusBusy);
+        await shot(chrome, phase, `approval-narrow-1280-${theme}`);
         await shot(chrome, phase, `conversation-status-1280-${theme}`);
         await chrome.click('[data-testid="workspace-header-side-pane"]');
         await chrome.wait("!document.querySelector('[data-testid=session-status-pane]')");
       } else {
         observe(phase, `conversation390-${theme}`, approval);
+        observe(phase, `composer390-${theme}`, await chrome.evaluate(`(() => {
+          const q = (s) => document.querySelector(s);
+          const rect = (s) => { const el = q(s); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) }; };
+          const mode = q('[data-testid="composer-mode"]');
+          return {
+            composer: rect('[data-testid="composer-surface"]'),
+            placeholder: rect('[data-testid="composer-placeholder"]'),
+            mode: rect('[data-testid="composer-mode"]'),
+            stop: rect('[data-testid="composer-stop"]'),
+            send: rect('[data-testid="composer-send"]'),
+            modeText: mode ? mode.innerText.trim() : "",
+            oneRow: !!mode && !!q('[data-testid="composer-stop"]') && !!q('[data-testid="composer-send"]') &&
+              Math.abs(mode.getBoundingClientRect().y - q('[data-testid="composer-stop"]').getBoundingClientRect().y) < 8,
+            viewportShare: (() => { const c = q('[data-testid="composer-surface"]'); return c ? Math.round((c.getBoundingClientRect().height / 844) * 100) / 100 : null; })(),
+          };
+        })()`));
       }
     }
   }
@@ -691,23 +750,42 @@ async function captureStates(chrome, phase, baseUrl) {
       await ensureSidebarExpanded(chrome);
       await shot(chrome, phase, `state-error-${vp.name}-${theme}`);
       observe(phase, `stateErrorText-${vp.name}-${theme}`, await chrome.evaluate("(() => { const el = document.querySelector('[data-testid=projects-error]'); return (el ? el.innerText : document.body.innerText).slice(0, 600); })()"));
-      // permission — existing fixture session.read denial
+      // permission — existing fixture session.read denial. At 1280 the baseline
+      // renders WorkNavigation twice (issue #458, out of scope); that frame is
+      // diagnostic only. The 390 face is the accepted permission evidence:
+      // one navigation, the reason and the admin next step.
       await chrome.navigate(`${baseUrl}/?fixture=1&permission=session-denied`);
       await chrome.wait("document.querySelector('[data-testid=work-permission]')");
       await ensureTheme(chrome, theme);
-      // Same sidebar state on both sides (#458): the permission face is a
-      // known baseline duplicate at 1280; the shot must not differ because one
-      // run had a collapsed strip.
       await ensureSidebarExpanded(chrome);
-      await shot(chrome, phase, `state-permission-${vp.name}-${theme}`);
-      observe(phase, `statePermission-${vp.name}-${theme}`, await chrome.evaluate(`(() => ({
-        workNavCount: document.querySelectorAll('[data-testid="work-navigation"]').length,
-        sidebarExpanded: (() => { const el = document.querySelector('[data-testid="session-search"]'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 40; })(),
-        newButtons: document.querySelectorAll('[data-testid="session-new"]').length,
-        searchFields: document.querySelectorAll('[data-testid="session-search"]').length,
-        modeTabs: document.querySelectorAll('[data-testid="work-mode-tabs"]').length,
-        text: document.body.innerText.slice(0, 400),
-      }))()`));
+      const permission = await chrome.evaluate(`(() => {
+        const text = document.body.innerText;
+        return {
+          workNavCount: document.querySelectorAll('[data-testid="work-navigation"]').length,
+          sidebarExpanded: (() => { const el = document.querySelector('[data-testid="session-search"]'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 40; })(),
+          newButtons: document.querySelectorAll('[data-testid="session-new"]').length,
+          searchFields: document.querySelectorAll('[data-testid="session-search"]').length,
+          modeTabs: document.querySelectorAll('[data-testid="work-mode-tabs"]').length,
+          excerpt: text.slice(0, 400),
+          namesNextStep: text.includes("团队权限") || text.includes("Ask an admin"),
+          leaksRawKey: text.includes("session.read"),
+        };
+      })()`);
+      if (vp.name === "390") {
+        await shot(chrome, phase, `state-permission-${vp.name}-${theme}`);
+        observe(phase, `statePermission-${vp.name}-${theme}`, permission);
+        // Conversation-area empty face (the permission face above is its
+        // permission state; conversation-failed is the error state).
+        await openWorkspace(chrome, baseUrl);
+        await ensureTheme(chrome, theme);
+        await chrome.click('[data-testid="session-row-demo-empty"]');
+        await chrome.wait("document.querySelector('[data-testid=conversation-welcome]')");
+        await shot(chrome, phase, `conversation-state-empty-${vp.name}-${theme}`);
+        observe(phase, `conversationStateEmpty-${vp.name}-${theme}`, await chrome.evaluate("document.body.innerText.slice(0, 400)"));
+      } else {
+        await shot(chrome, phase, `state-permission-baseline-${vp.name}-${theme}`);
+        observe(phase, `statePermissionBaseline-${vp.name}-${theme}`, permission);
+      }
     }
   }
 }
@@ -788,6 +866,10 @@ function buildFileAudit(shotIndex) {
     "web/App.tsx": { before: ["workspace-welcome-1280-dark", "conversation-approval-1280-dark"], after: ["workspace-welcome-1280-dark", "conversation-approval-1280-dark", "zh-conversation-1280-dark"], note: "Header back/share/right-pane labels and link/delete copy follow the interface language; the welcome column keeps its single identity." },
     "web/locales/en.json": { before: ["conversation-approval-1280-dark", "model-picker-1280-dark"], after: ["conversation-approval-1280-dark", "model-picker-1280-dark", "zh-model-picker-390-dark"], note: "New English keys for the conversation, approvals, model picker, command surface and count plurals; the after captures prove the English launch and the zh launch prove parity." },
     "web/locales/zh-CN.json": { before: ["conversation-approval-1280-dark"], after: ["zh-conversation-1280-dark", "zh-model-picker-390-dark", "zh-conversation-tools-1280-dark"], note: "Chinese copy preserved (existing TUI assertions unchanged); zh screenshots cover the transcript, tools and picker." },
+    "web/src/data/attachments.ts": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark", "zh-conversation-1280-dark"], note: "Local-degradation and refusal reasons follow the interface language; the attachment line and its delivery note are visible on the approval session." },
+    "web/src/data/attachment-link.ts": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark"], note: "Same-origin/refusal sentences follow the interface language; the attachment row's download path is covered by the attachment TUI suite." },
+    "web/src/screens/attachment-row.tsx": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark", "zh-conversation-1280-dark"], note: "Attachment states, thumbnail labels, download and a11y copy are localized; the approval session's demo-shot.png line shows the English and Chinese faces." },
+    "web/src/screens/settings-checkpoints.tsx": { before: ["zh-settings-1280-dark"], after: ["zh-settings-1280-dark"], note: "Permission copy no longer prints raw permission keys and names the admin next step; the settings regression shot is the scope-level face." },
     "web/src/data/commands.ts": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark"], note: "Command source/status/availability/error words and the destructive approval question are localized; fixture has no command invocation row, so the pure tests and command TUI suite cover the row itself." },
     "web/src/data/http.ts": { before: ["state-error-1280-dark"], after: ["state-error-1280-dark", "conversation-failed-1280-dark"], note: "Refusal sentences follow locale; a 503 detail that already names service unavailability is not prefixed twice." },
     "web/src/data/model-catalog.ts": { before: ["model-picker-1280-dark", "conversation-status-1280-dark"], after: ["model-picker-1280-dark", "conversation-status-1280-dark"], note: "Price/window facts read through t(): free/undeclared and price labels follow the interface language; the picker and status pane show the result." },
@@ -795,13 +877,13 @@ function buildFileAudit(shotIndex) {
     "web/src/screens/command-invocation.tsx": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark"], note: "The command row's labels, status/source a11y, result/error copy and copy actions are localized; the fixture has no command row, covered by command TUI tests." },
     "web/src/screens/books/shell.tsx": { before: ["workspace-list-390-dark", "workspace-welcome-390-dark"], after: ["workspace-list-390-dark", "workspace-welcome-390-dark"], note: "The phone tab bar's More trigger rests on muted ink like every unselected chapter while its sheet is closed (#458); selected chapters keep the brand ink." },
     "web/src/screens/command-palette.tsx": { before: ["command-palette-1280-dark", "command-palette-390-light"], after: ["command-palette-1280-dark", "command-palette-390-light"], note: "Palette groups, rows, search placeholder, loading and empty copy follow the interface language; the English capture has no hard-coded Chinese row labels." },
-    "web/src/screens/composer.tsx": { before: ["conversation-approval-1280-dark", "workspace-welcome-390-dark"], after: ["conversation-approval-1280-dark", "workspace-welcome-390-dark", "conversation-status-1280-dark"], note: "Queue count uses English singular at one; command-path flashes are localized; Stop is a secondary outline while Send stays the only filled primary action." },
+    "web/src/screens/composer.tsx": { before: ["conversation-approval-1280-dark", "workspace-welcome-390-dark"], after: ["conversation-approval-1280-dark", "workspace-welcome-390-dark", "conversation-status-1280-dark"], note: "Queue count uses English singular at one; command-path flashes are localized; the narrow busy toolbar is one row with icon-only Stop, and Stop stays secondary while Send is the only filled primary." },
     "web/src/screens/conversation.tsx": { before: ["conversation-approval-1280-dark", "conversation-status-1280-dark"], after: ["conversation-approval-1280-dark", "conversation-status-1280-dark", "conversation-failed-1280-dark"], note: "Reconnect/read-only/keyboard copy is localized, the loading face is row-shaped, and the panel keeps its clip box and dock geometry." },
-    "web/src/screens/messages.tsx": { before: ["conversation-approval-1280-dark", "conversation-tools-1280-dark"], after: ["conversation-approval-1280-dark", "conversation-tools-1280-dark", "approval-answered-1280-dark", "approval-answered-1280-dark", "conversation-failed-1280-dark"], note: "One bounded decision board with five states; transcript hierarchy and the evidence-only activity spine; all visible copy keyed, Chinese literals preserved." },
-    "web/src/screens/model-picker.tsx": { before: ["model-picker-1280-dark", "model-picker-390-dark"], after: ["model-picker-1280-dark", "model-picker-390-dark", "zh-model-picker-390-dark"], note: "Chip a11y/empty state, dialog title/description, current/tenant facts, reset and switch confirmation are localized; the empty state has a title, reason and next action." },
+    "web/src/screens/messages.tsx": { before: ["conversation-approval-1280-dark", "conversation-tools-1280-dark"], after: ["conversation-approval-1280-dark", "conversation-tools-1280-dark", "approval-answered-1280-dark", "approval-narrow-1280-dark", "conversation-failed-1280-dark"], note: "One bounded decision board with five states; the pause hint stacks under its button when the status pane narrows the board; the failed turn keeps its reason only in the failure card; transcript hierarchy and the evidence-only activity spine; all visible copy keyed." },
+    "web/src/screens/model-picker.tsx": { before: ["model-picker-1280-dark", "model-picker-390-dark"], after: ["model-picker-1280-dark", "model-picker-390-dark", "zh-model-picker-390-dark"], note: "Chip a11y/empty state, dialog facts and reset are localized; the effective model (session choice or tenant default) is highlighted with its badge; the 390 facts line is a labelled button with a chevron." },
     "web/src/screens/session-status-pane.tsx": { before: ["conversation-status-1280-dark"], after: ["conversation-status-1280-dark"], note: "Tool/deliverable/plugin counts use English singular at one; the pane reports 1 call for the approval session." },
     "web/src/screens/tool-families.ts": { before: ["conversation-tools-1280-dark"], after: ["conversation-tools-1280-dark", "zh-conversation-tools-1280-dark"], note: "Tool family names, summaries and details follow the interface language; the expanded tools capture shows the family/count rows." },
-    "web/src/screens/work-navigation.tsx": { before: ["workspace-list-390-dark", "state-loading-1280-dark"], after: ["workspace-list-390-dark", "state-loading-1280-dark", "state-loading-390-dark"], note: "Bot group counts use English singular at one; the loading face is row-shaped (mark, title, preview, time) instead of generic bars." },
+    "web/src/screens/work-navigation.tsx": { before: ["workspace-list-390-dark", "state-loading-1280-dark"], after: ["workspace-list-390-dark", "state-loading-1280-dark", "state-permission-390-dark"], note: "Bot group counts use English singular at one; the loading face is row-shaped; Chinese tabs read 智能体/项目/会话; the permission face names the admin next step and no raw permission key." },
     "web/src/surfaces/registry.ts": { before: ["model-picker-1280-dark"], after: ["model-picker-1280-dark", "model-picker-390-dark"], note: "Surface labels/facts and cross-surface switch reasons follow the interface language while the stable Chinese descriptor table stays for existing tests." },
     "web/src/ui/kit/layout/composer-dock.tsx": { before: ["workspace-welcome-1280-dark", "workspace-welcome-390-dark"], after: ["workspace-welcome-1280-dark", "workspace-welcome-390-dark"], note: "The welcome/draft dock keeps the same 16px bottom inset as the conversation dock; the 390 welcome shot proves it no longer sits flush on the bottom bar." },
     "web/src/ui/locale.ts": { before: ["conversation-status-1280-dark", "workspace-list-390-dark"], after: ["conversation-status-1280-dark", "workspace-list-390-dark"], note: "tCount() selects the English singular key at exactly one; the status pane and Bot group counts show it." },
@@ -853,6 +935,9 @@ function buildChecks() {
       check(`after: approval state title is English (${vp}/${theme})`, x.title === "Needs your confirmation" && x.englishChrome?.newChinese === false, { title: x.title, before: b[`approval${vp}-${theme}`]?.title });
       check(`after: approval options keep the 56px floor (${vp}/${theme})`, (x.options ?? []).length === 3 && x.options.every((row) => row.height >= 56), x.options);
       check(`after: approval card stays inside the viewport (${vp}/${theme})`, !!x.card && x.card.x >= 0 && x.card.right <= (vp === "390" ? 390 : 1280), x.card);
+      check(`after: open approval states the decision consequence (${vp}/${theme})`, (x.risk ?? "").length > 0, x.risk);
+      const ans = a[`answered${vp}-${theme}`] ?? {};
+      check(`after: answered approval states the recorded consequence (${vp}/${theme})`, ans.answered === true && ans.noteVisible === true, ans);
     }
   }
   // Conversation chrome and tool evidence.
@@ -865,6 +950,7 @@ function buildChecks() {
       check(`after: transcript run summary/dock copy is English (${vp}/${theme})`, t.runSummary === true && x.englishChrome?.copyAnswer === true && x.englishChrome?.zhCopyAnswer === false, { tools: t, chrome: x.englishChrome });
       const f = a[`failed${vp}-${theme}`] ?? {};
       check(`after: failed-turn banner is localized (${vp}/${theme})`, f.banner === true && f.title === true && f.rateLimited === true && f.zhTitle === false, { before: b[`failed${vp}-${theme}`], after: f });
+      check(`after: failed turn keeps one reason place (${vp}/${theme})`, f.inlineSelfReference === false && f.failedRow === true && f.reasonCount === 1, f);
     }
   }
   // Model picker English facts and reset flow.
@@ -872,6 +958,10 @@ function buildChecks() {
     for (const theme of themes) {
       const p = a[`modelPicker${vp}-${theme}`] ?? {};
       check(`after: model picker facts are English (${vp}/${theme})`, p.hasThisSession === true && p.hasTenant === true && p.hasReset === true && p.hasReasoning === true && p.hasZhCurrent === false, { before: b[`modelPicker${vp}-${theme}`], after: p });
+      check(`after: model picker highlights the effective model (${vp}/${theme})`, p.currentRows === 1 && (p.currentBadge === "Tenant default" || p.currentBadge === "Current"), { badge: p.currentBadge, rows: p.currentRows });
+      if (vp === "390") {
+        check(`after: 390 model facts line is a labelled entry (${theme})`, p.entryIsButton === true, p.entryIsButton);
+      }
       check(`after: model picker facts stay inside the dialog (${vp}/${theme})`, p.factsInside === true, p);
     }
   }
@@ -882,6 +972,13 @@ function buildChecks() {
     check(`after: status-pane open + busy keeps Send inside the composer (${theme})`, !!sb.send && !!sb.composer && sb.send.x >= sb.composer.x - 1 && sb.send.right <= sb.composer.right + 1 && sb.send.bottom <= sb.composer.bottom + 1, { before: b[`statusBusy1280-${theme}`], after: sb });
     check(`after: status-pane toggle stays reachable while the pane is open (${theme})`, !!sb.paneToggle && sb.paneToggle.w > 0 && sb.paneToggle.right <= 1280 && sb.paneToggle.bottom <= 900, { after: sb.paneToggle });
     check(`after: narrow busy placeholder ends above Queue/Guide (#457) (${theme})`, !!sb.placeholder && !!sb.mode && sb.placeholder.bottom <= sb.mode.y + 1, { placeholder: sb.placeholder, mode: sb.mode, text: sb.placeholderText });
+    check(`after: narrow approval board states risk and stacks the pause hint (${theme})`, (sb.risk ?? "").length > 0 && !!sb.pauseButton && !!sb.pauseHint && sb.pauseHint.y >= sb.pauseButton.y + sb.pauseButton.h - 2, { risk: sb.risk, button: sb.pauseButton, hint: sb.pauseHint, board: sb.board });
+    const c390 = a[`composer390-${theme}`] ?? {};
+    check(`after: 390 busy composer keeps one action row and stays under 20% height (${theme})`, c390.oneRow === true && (c390.viewportShare ?? 1) <= 0.2 && (c390.modeText ?? "").length > 0, c390);
+    const perm = a[`statePermission-390-${theme}`] ?? {};
+    check(`after: 390 permission face is one navigation, names the next step, hides the raw key (${theme})`, perm.workNavCount === 1 && perm.namesNextStep === true && perm.leaksRawKey === false, perm);
+    const empty390 = a[`conversationStateEmpty-390-${theme}`] ?? "";
+    check(`after: 390 conversation empty face is the welcome (${theme})`, String(empty390).includes("Start with one thing"), String(empty390).slice(0, 120));
   }
   check("after: Bot group counts use English singular at one", (a["workspace390bots-dark"]?.botCounts ?? []).includes("1 item") && !(a["workspace390bots-dark"]?.botCounts ?? []).includes("1 items"), { before: b["workspace390bots-dark"]?.botCounts, after: a["workspace390bots-dark"]?.botCounts });
   // Welcome: English title does not orphan a word; composer bottom inset.
@@ -896,7 +993,12 @@ function buildChecks() {
       check(`after: command palette rows are English (${vp}/${theme})`, p.hasOpenSettings === true && p.hasZhOpenSettings === false, { before: b[`palette${vp}-${theme}`], after: p });
     }
   }
-  check("after: English welcome title is one phrase (no orphan token assert)", a.workspace1280?.englishCopy?.hasWelcome === true, a.workspace1280?.englishCopy);
+  const welcomeTitle1280 = a.workspace1280?.englishCopy?.titleLines;
+  check("after: English welcome title is one line at 1280 (real geometry)", welcomeTitle1280?.lines === 1 && welcomeTitle1280?.lastWidth > 0 && String(welcomeTitle1280?.text ?? "").replace(/\u00a0/g, " ").includes("Start with one thing"), welcomeTitle1280);
+  for (const theme of themes) {
+    const title390 = a[`workspace390welcome-${theme}`]?.title;
+    check(`after: English welcome title has no orphan line at 390 (${theme})`, title390?.lines === 1 && title390?.lastWidth > 0 && String(title390?.text ?? "").replace(/\u00a0/g, " ").includes("Start with one thing"), title390);
+  }
   // zh parity.
   check("after: zh conversation chrome stays Chinese", a.zhConversation?.hasApprovalTitle === true && a.zhConversation?.hasEnglishTitle === false, a.zhConversation);
   check("after: zh model picker stays Chinese", a.zhModelPicker390?.thisSession === true && a.zhModelPicker390?.english === false, a.zhModelPicker390);

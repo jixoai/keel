@@ -10,6 +10,9 @@ import { expect, open, test } from "nsh/test";
 const openHarness = (scenario: string, manualClock = false) =>
   open("./attachment-row.harness.tsx", {
     ...(manualClock ? { clock: {} } : {}),
+    // The suite asserts the Chinese product copy; the host default is en-US.
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario } },
   });
 

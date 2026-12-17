@@ -7,6 +7,7 @@
 // transport that predates the route (the fixture) degrades to a local part
 // built from the event payload, explicitly marked as not persisted.
 import { signal } from "nsh";
+import { t } from "nsh/i18n";
 import type { AttachmentKind, AttachmentPart, AttachmentRef, AttachmentThumbStatus } from "./contract";
 import { KeelApiError, withAuth } from "./http";
 import { apiBase } from "./native-origin";
@@ -41,8 +42,8 @@ export function localAttachmentPart(ref: AttachmentRef): AttachmentPart {
   const mime = normalizeMime(ref.mime);
   const thumbStatus: AttachmentThumbStatus = ref.url ? "ready" : "none";
   const deliveryReason = ref.fileId
-    ? "本次投递形态未存储（attempt 结果不随消息持久化）"
-    : "附件没有 fileId，只能按展示信息保留";
+    ? t("attachment.delivery.unrecorded")
+    : t("attachment.delivery.localOnly");
   return {
     fileId: ref.fileId ?? "",
     name: ref.name,
@@ -88,13 +89,13 @@ export function formatAttachmentSize(size: number | undefined): string {
 const classify = (error: unknown): AttachmentPartState => {
   if (error instanceof KeelApiError) {
     if (error.status === 403) {
-      return { status: "forbidden", code: 403, reason: "没有权限读取这个附件。" };
+      return { status: "forbidden", code: 403, reason: t("attachment.part.forbidden") };
     }
     if (error.status === 404) {
-      return { status: "error", code: 404, reason: "附件不存在，或不属于当前会话。" };
+      return { status: "error", code: 404, reason: t("attachment.part.missing") };
     }
     if (error.status === 409) {
-      return { status: "error", code: 409, reason: "附件仍在上传中，完成后再试。" };
+      return { status: "error", code: 409, reason: t("attachment.part.uploading") };
     }
     return { status: "error", code: error.status, reason: error.message };
   }

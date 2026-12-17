@@ -162,7 +162,7 @@ const commandActions = (): PaletteAction[] => {
       item: {
         id: "command:status",
         label,
-        keywords: ["命令", "command", "斜杠", "/"],
+        keywords: ["命令", "command", "斜杠", "slash", "/"],
         group: GROUP.commands,
         disabled: true,
       },
@@ -186,7 +186,7 @@ const commandActions = (): PaletteAction[] => {
       label: command.available
         ? `/${command.name}  ${command.summary}`
         : t("palette.command.unavailable", { name: command.name, reason: commandAvailabilityText(command) }),
-      keywords: [command.summary, command.source, "命令", "command"],
+      keywords: [command.summary, command.source, "命令", "command", "slash"],
       group: GROUP.commands,
       disabled: !command.available,
     },
@@ -239,7 +239,7 @@ const paletteActions = (openSession: OpenPaletteSession): PaletteAction[] => {
             item: {
               id: "route:board",
               label: t("palette.openTasks"),
-              keywords: ["任务", "队列", "看板", "board", "同步", "自动化"],
+              keywords: ["任务", "队列", "看板", "board", "task", "queue", "同步", "sync", "自动化", "automation"],
               group: GROUP.tasks,
             },
             run: () => store.openBoard("queue"),
@@ -250,7 +250,7 @@ const paletteActions = (openSession: OpenPaletteSession): PaletteAction[] => {
       item: {
         id: "route:settings",
         label: t("palette.openSettings"),
-        keywords: ["设置", "settings", "偏好", "外观"],
+        keywords: ["设置", "settings", "偏好", "preferences", "外观", "appearance"],
         group: GROUP.settings,
       },
       run: chooseSettings,
@@ -259,7 +259,7 @@ const paletteActions = (openSession: OpenPaletteSession): PaletteAction[] => {
       item: {
         id: "route:plugins",
         label: t("palette.openPlugins"),
-        keywords: ["插件", "plugins", "扩展", "extension"],
+        keywords: ["插件", "plugins", "plugin", "扩展", "extension"],
         group: GROUP.plugins,
       },
       run: choosePlugins,
