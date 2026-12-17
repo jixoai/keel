@@ -18,6 +18,7 @@
 - [x] 3.2 搜索框：搜索图标 + 1px 边框 + 10px 圆角 + 34px（390 44px）；`session-search` testID 与输入行为不变。
 - [x] 3.3 行结构：两行主体 + 条件第三行（项目 chip/共享归属）；选中竖条/选中底；桌面端行尾 `...` 仅 hover/聚焦/当前行可见（保持挂载可聚焦，TUI/触控常显）；390 无横向裁切。
 - [x] 3.4 分组/置顶 caption、空/错/载/权限态统一层级与文案；Projects 顶层空/错/权限态一并双语化；保留既有 testID 与本地化 key。
+- [x] 3.5 TUI 行操作收口：终端 host 行尾菜单改为短文字 Button（`work.row.menuShort` = 操作/More，无障碍标签仍完整）而非宽图标按钮；行标题 `minWidth: space["4xl"]`。修复英文长状态徽标挤掉 TUI 行标题（CI `command-palette`）与 TUI 行中心命中宽菜单按钮（CI `composer-queue-preview`）两个根因。
 
 ## 4. 欢迎页与输入面
 - [x] 4.1 `messages.tsx` `EmptyConversation`：居中左对齐最大宽 560 的欢迎块（kicker + 40px 主句 + 17px 说明 + 边框容器内三条 56px 建议行，图标块/文案/箭头，hairline 分隔）；保留 testID/预填语义/56px 行高。
@@ -34,7 +35,7 @@
 - [x] 5.4 错误文案走 locale：`errorMessageOf` 的 503 前缀与 fixture 导航失败原因均经 `t()`（中文保持「服务暂不可用：…」，英文无中文/无 `fixture` 内部词）；`state-error-*` 元素级断言确认。
 
 ## 6. 测试、证据与收口
-- [x] 6.1 更新/新增测试（本地实际结果）：`work-navigation`（12/12）、`conversation-welcome.layout`（1/1，pin zh-CN）、`settings-ia`（10/10，1280 首页去重+section 入口断言）、`settings-page-gate`（3/3）、`system-bar`（8/8）、`App.tui`（28/28）、`conversation.tui`（18/18）、`conversation.web`（10/10，新增 1280 状态栏忙碌发送按钮 + 390 gutter/chip 回归）、`share.tui`（3/3）、`embed/chat-view.tui`（14/14，pin zh-CN）、`commands-blocked`（2/2，pin zh-CN）、`command-palette.tui`（3/3，行标题 min-width 修复）、`approval-prompt.tui`（15/15）、`approval-layout`/`approval-answered-layout`（skip on TUI）、`approval-visibility`（1/1）、`commands.tui`（8/8）、`composer-queue-preview`（1/1）、`oar-run`（8/8）、`open-intelligent-render`（5/5+1 skip）、`open-intelligent.tui`（6/6）、`books.tui`（34/34）、`board.web`（11/11）、`run-state`（4/4）。CI run `49982029541` 的 5 个失败（chat-view 2、commands-blocked 2、command-palette 1）全部归零；未声称全量单机运行，CI 全 10 job 以新 run 为准。
+- [x] 6.1 更新/新增测试（本地实际结果）：`work-navigation`（12/12）、`conversation-welcome.layout`（1/1，pin zh-CN）、`settings-ia`（10/10，1280 首页去重+section 入口断言）、`settings-page-gate`（3/3）、`system-bar`（8/8）、`App.tui`（28/28）、`conversation.tui`（18/18）、`conversation.web`（10/10，新增 1280 状态栏忙碌发送按钮 + 390 gutter/chip 回归）、`share.tui`（3/3）、`embed/chat-view.tui`（14/14，pin zh-CN）、`commands-blocked`（2/2，pin zh-CN）、`command-palette.tui`（3/3，行标题 min-width 修复）、`approval-prompt.tui`（15/15）、`approval-layout`/`approval-answered-layout`（skip on TUI）、`approval-visibility`（1/1）、`commands.tui`（8/8）、`composer-queue-preview`（1/1，终态修复）、`oar-run`（8/8）、`open-intelligent-render`（5/5+1 skip）、`open-intelligent.tui`（6/6）、`books.tui`（34/34）、`board.web`（11/11）、`run-state`（4/4）。CI run `49982029541` 的 5 个失败（chat-view 2、commands-blocked 2、command-palette 1）已修复；run `49990426821` 中 `web-tests (b)`/`web-tests (c)`/`kit`/`gates`/`web-extras` 已过，`web-tests (a)` 暴露 `composer-queue-preview` 的 TUI 行中心命中宽菜单按钮问题，由 3.5 修复并在本地 1/1 复验；未声称全量单机运行，CI 全 10 job 以新 run 为准。
 - [x] 6.2 打包 before（`origin/main`）与 after（本分支）；脚本 `evidence/capture.mjs` 生成 1280/390 × dark/light、五态（before/after）、zh-CN、per-file 覆盖与 HTML 报告；结果 **49/49 checks、87 shots、UNCOVERED=0、console errors 0/0、overflow 0**（目录 `evidence/20261217-studio-shell/`）；新增 permission 单面/无假操作、390 gutter/chip、1280 状态栏忙碌 Send/收起按钮、英文错误面、设置 1280 首屏 6 组/14 入口等断言。
 - [x] 6.3 运行 `cd web && nsh check`（0）、kit lints（ui-alignment / kit-size / kit-icon / kit-imports 全 clean）、`openspec validate keel-ui-overhaul-v2 --strict`（valid）、`git diff --check`（clean）；回收本地 server/Chrome 进程。
 - [x] 6.4 提交（带 `🤖jixoai/keel@quarry49⌨️`）、push 分支、开 PR 并在 issue #228 写清证据、取舍（#371/#381）与需要主线程的 alpha 预览/独立 A/B/C 复核；不自行合并。
