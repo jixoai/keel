@@ -199,10 +199,33 @@ const server = createServer((req, res) => {
     res.end("not found");
   }
 });
-await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-const PORT = server.address().port;
+// The task's port policy: local captures bind an empty port from 13600-13799
+// (the worktrees' 13691/13724/13725 are other agents' and are skipped by the
+// bind probe), never an ephemeral port outside the reserved range.
+const PORT_RANGE_START = 13600;
+const PORT_RANGE_END = 13799;
+const listenOnFreePort = async (app) => {
+  for (let port = PORT_RANGE_START; port <= PORT_RANGE_END; port++) {
+    const free = await new Promise((resolve) => {
+      const probe = net.createServer();
+      probe.once("error", () => resolve(false));
+      probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+    });
+    if (!free) continue;
+    try {
+      await new Promise((resolve, reject) => {
+        app.once("error", reject);
+        app.listen(port, "127.0.0.1", resolve);
+      });
+      return port;
+    } catch {
+      // Another process took it between the probe and the bind: next port.
+    }
+  }
+  throw new Error(`no free port in ${PORT_RANGE_START}-${PORT_RANGE_END}`);
+};
+const PORT = await listenOnFreePort(server);
 const BASE = `http://127.0.0.1:${PORT}/`;
-
 const report = {
   schemaVersion: 1,
   issue: "jixoai/keel#433",
