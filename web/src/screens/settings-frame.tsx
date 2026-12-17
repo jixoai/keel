@@ -26,13 +26,11 @@ import {
   radius,
   ResizablePane,
   rowHeight,
-  touchTarget,
   SETTINGS_BREADCRUMB_HEIGHT_PX,
   SETTINGS_CONTENT_MAX_WIDTH_PX,
   space,
   typeScale,
   weight,
-  workshop,
 } from "../ui/kit";
 import { Icon, type IconName } from "../ui/icons";
 import {
@@ -42,7 +40,6 @@ import {
   settingsSectionEntry,
   settingsSectionsOfGroup,
   type SettingsGroup,
-  type SettingsGroupEntry,
   type SettingsSection,
   type SettingsSectionEntry,
 } from "./settings-nav";
@@ -131,61 +128,32 @@ export function SettingsFrame(props: SettingsFrameProps) {
               </View>
             }
           >
-            {/* The settings home has no open section, so a second section rail
-                would only repeat the home's own group cards (a three-layer
-                duplicate at 1280). The home is group rail + content; opening
-                any section restores the full three-column split. */}
-            <If
-              when={props.activeSection() === null}
-              else={
-                <ResizablePane
-                  testID="settings-split"
-                  mainTestID="settings-main"
-                  mainMinWidthPx={320}
-                  leftNav={{
-                    testID: "settings-groups",
-                    children: (
-                      <GroupRail
-                        activeGroup={props.activeGroup}
-                        onSelectGroup={props.onSelectGroup}
-                        onBack={props.onBack}
-                      />
-                    ),
-                  }}
-                  secondaryNav={{
-                    testID: "settings-sections",
-                    children: (
-                      <SectionRail
-                        activeGroup={props.activeGroup}
-                        activeSection={props.activeSection}
-                        onSelectSection={props.onSelectSection}
-                      />
-                    ),
-                  }}
-                  main={content()}
-                />
-              }
-            >
-              <View style={{ flex: 1, minWidth: 0, flexDirection: "row" }}>
-                <View
-                  testID="settings-groups"
-                  style={{
-                    width: paneWidth.leftNav.default,
-                    flexShrink: 0,
-                    borderRightWidth: 1,
-                    borderColor: color.border,
-                    backgroundColor: color.sidebar,
-                  }}
-                >
+            <ResizablePane
+              testID="settings-split"
+              mainTestID="settings-main"
+              mainMinWidthPx={320}
+              leftNav={{
+                testID: "settings-groups",
+                children: (
                   <GroupRail
                     activeGroup={props.activeGroup}
                     onSelectGroup={props.onSelectGroup}
                     onBack={props.onBack}
                   />
-                </View>
-                {content()}
-              </View>
-            </If>
+                ),
+              }}
+              secondaryNav={{
+                testID: "settings-sections",
+                children: (
+                  <SectionRail
+                    activeGroup={props.activeGroup}
+                    activeSection={props.activeSection}
+                    onSelectSection={props.onSelectSection}
+                  />
+                ),
+              }}
+              main={content()}
+            />
           </If>
         }
       >
@@ -394,7 +362,7 @@ function SettingsContentCard(props: {
             width: "100%",
             maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX,
             marginHorizontal: "auto",
-            paddingHorizontal: props.phone() ? workshop.mobileGutter : space["3xl"],
+            paddingHorizontal: props.phone() ? space["2xl"] : space["3xl"],
             paddingBottom: space["4xl"],
             gap: space["3xl"],
           }}
@@ -414,165 +382,127 @@ function SettingsContentCard(props: {
   );
 }
 
-/** One group card on the settings home: the group's identity plus every
- * section it owns as a direct, clickable entry. */
-function SettingsHomeCard(props: {
-  group: SettingsGroupEntry;
-  activeGroup: () => SettingsGroup;
-  activeSection: () => SettingsSection | null;
-  onSelectGroup: (group: SettingsGroup) => void;
-  onSelectSection: (section: SettingsSection) => void;
-}) {
-  const group = () => props.group;
-  const sections = () => settingsSectionsOfGroup(group().id);
-  const phone = () => settingsPhoneLayout(windowSize().width);
-  return (
-    <View
-      testID={phone() ? `settings-group-${group().id}` : `settings-home-group-${group().id}`}
-      accessibilityLabel={t(group().labelKey as Parameters<typeof t>[0])}
-      role="button"
-      focusable
-      onPress={() => props.onSelectGroup(group().id)}
-      hoverStyle={{ backgroundColor: color.hover }}
-      focusStyle={focusRing()}
-      style={{
-        flexDirection: "row",
-        alignItems: "flex-start",
-        gap: space.md,
-        padding: space.md,
-        borderRadius: radius.lg,
-        borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: color.border,
-        backgroundColor: color.muted,
-        ...(props.activeGroup() === group().id ? glassState() : {}),
-      }}
-    >
-      <View
-        style={{
-          width: box.avatar,
-          height: box.avatar,
-          borderRadius: radius.md,
-          borderCurve: "continuous",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: color.brandTint,
-          flexShrink: 0,
-        }}
-      >
-        <Icon name={group().icon} size={16} tint={color.brand} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
-        <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
-          {t(group().labelKey as Parameters<typeof t>[0])}
-        </Text>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {t(group().descriptionKey as Parameters<typeof t>[0])}
-        </Text>
-        {/* Every section stays a direct, visible entry on the home at every
-            width (Owner signal on #381: settings must not hide features).
-            The group press still opens its first section. */}
-        <View style={{ gap: space.xxs, paddingTop: space.xxs }}>
-          <Each of={sections()} key={(section) => section.id}>
-            {(section) => (
-              <View
-                testID={`settings-section-${section().id}`}
-                role="button"
-                focusable
-                accessibilityLabel={t(section().labelKey as Parameters<typeof t>[0])}
-                onPress={() => props.onSelectSection(section().id)}
-                hoverStyle={{ backgroundColor: color.hover }}
-                focusStyle={focusRing()}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: space.xs,
-                  minHeight: phone() ? touchTarget : rowHeight.compact,
-                  paddingHorizontal: space.xs,
-                  borderRadius: radius.sm,
-                  borderCurve: "continuous",
-                }}
-              >
-                <Icon
-                  name={section().icon}
-                  size={14}
-                  tint={
-                    props.activeSection() === section().id
-                      ? color.foreground
-                      : color.mutedForeground
-                  }
-                />
-                <Text
-                  style={{
-                    fontSize: typeScale.sm,
-                    color:
-                      props.activeSection() === section().id
-                        ? color.foreground
-                        : color.mutedForeground,
-                  }}
-                >
-                  {t(section().labelKey as Parameters<typeof t>[0])}
-                </Text>
-              </View>
-            )}
-          </Each>
-        </View>
-      </View>
-      <Icon name="chevron-right" size={16} tint={color.mutedForeground} />
-    </View>
-  );
-}
-
-/** The settings home: the six groups, each naming its sections. Wide desktop
- * lays them out in two columns so every group and all 14 section entries fit
- * the first 1280×900 screen without scrolling; narrower layouts keep one
- * column. The group opens its first section; every section keeps its own
- * address. */
+/** The settings home: the six groups, each naming its sections. The home is
+ * the secondary navigation at the page level; a group opens its first
+ * section, and every section keeps its own address. */
 export function SettingsHomeGroups(props: {
   activeGroup: () => SettingsGroup;
   activeSection: () => SettingsSection | null;
   onSelectGroup: (group: SettingsGroup) => void;
   onSelectSection: (section: SettingsSection) => void;
 }) {
-  const wideGrid = () => settingsThreeColumnLayout(windowSize().width);
-  const rows = () => {
-    const out: SettingsGroupEntry[][] = [];
-    for (let index = 0; index < SETTINGS_GROUPS.length; index += 2) {
-      out.push(SETTINGS_GROUPS.slice(index, index + 2));
-    }
-    return out;
-  };
-  const card = (group: SettingsGroupEntry) => (
-    <SettingsHomeCard
-      group={group}
-      activeGroup={props.activeGroup}
-      activeSection={props.activeSection}
-      onSelectGroup={props.onSelectGroup}
-      onSelectSection={props.onSelectSection}
-    />
-  );
   return (
     <View testID="settings-home" style={{ flexDirection: "column", gap: space.md }}>
-      <If
-        when={wideGrid()}
-        else={
-          <Each of={SETTINGS_GROUPS} key={(group) => group.id}>
-            {(group) => card(group())}
-          </Each>
-        }
-      >
-        <Each of={rows()} key={(row) => row.map((group) => group.id).join("|")}>
-          {(row) => (
-            <View style={{ flexDirection: "row", alignItems: "stretch", gap: space.md }}>
-              <Each of={row()} key={(group) => group.id}>
-                {(group) => (
-                  <View style={{ flex: 1, minWidth: 0, flexDirection: "column" }}>{card(group())}</View>
-                )}
-              </Each>
+      <Each of={SETTINGS_GROUPS} key={(group) => group.id}>
+        {(group) => {
+          const sections = settingsSectionsOfGroup(group().id);
+          return (
+          <View
+            testID={
+              settingsPhoneLayout(windowSize().width)
+                ? `settings-group-${group().id}`
+                : `settings-home-group-${group().id}`
+            }
+            accessibilityLabel={t(group().labelKey as Parameters<typeof t>[0])}
+            role="button"
+            focusable
+            onPress={() => props.onSelectGroup(group().id)}
+            hoverStyle={{ backgroundColor: color.hover }}
+            focusStyle={focusRing()}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.md,
+              padding: space.md,
+              borderRadius: radius.lg,
+              borderCurve: "continuous",
+              borderWidth: 1,
+              borderColor: color.border,
+              backgroundColor: color.muted,
+              ...(props.activeGroup() === group().id ? glassState() : {}),
+            }}
+          >
+            <View
+              style={{
+                width: box.avatar,
+                height: box.avatar,
+                borderRadius: radius.md,
+                borderCurve: "continuous",
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: color.brandTint,
+                flexShrink: 0,
+              }}
+            >
+              <Icon name={group().icon} size={16} tint={color.brand} />
             </View>
-          )}
-        </Each>
-      </If>
+            <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
+              <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
+                {t(group().labelKey as Parameters<typeof t>[0])}
+              </Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+                {t(group().descriptionKey as Parameters<typeof t>[0])}
+              </Text>
+              <If when={!settingsThreeColumnLayout(windowSize().width)}>
+                <View style={{ gap: space.xxs, paddingTop: space.xxs }}>
+                  <Each of={sections} key={(section) => section.id}>
+                    {(section) => (
+                    <View
+                      testID={`settings-section-${section().id}`}
+                      role="button"
+                      focusable
+                      accessibilityLabel={t(section().labelKey as Parameters<typeof t>[0])}
+                      onPress={() => props.onSelectSection(section().id)}
+                      hoverStyle={{ backgroundColor: color.hover }}
+                      focusStyle={focusRing()}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: space.xs,
+                        minHeight: rowHeight.compact,
+                        paddingHorizontal: space.xs,
+                        borderRadius: radius.sm,
+                        borderCurve: "continuous",
+                      }}
+                    >
+                      <Icon
+                        name={section().icon}
+                        size={14}
+                        tint={
+                          props.activeSection() === section().id
+                            ? color.foreground
+                            : color.mutedForeground
+                        }
+                      />
+                      <Text
+                        style={{
+                          fontSize: typeScale.sm,
+                          color:
+                            props.activeSection() === section().id
+                              ? color.foreground
+                              : color.mutedForeground,
+                        }}
+                      >
+                        {t(section().labelKey as Parameters<typeof t>[0])}
+                      </Text>
+                    </View>
+                    )}
+                  </Each>
+                </View>
+              </If>
+              <If when={settingsThreeColumnLayout(windowSize().width)}>
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                  {sections
+                    .map((section) => t(section.labelKey as Parameters<typeof t>[0]))
+                    .join(" · ")}
+                </Text>
+              </If>
+            </View>
+            <Icon name="chevron-right" size={16} tint={color.mutedForeground} />
+          </View>
+          );
+        }}
+      </Each>
     </View>
   );
 }

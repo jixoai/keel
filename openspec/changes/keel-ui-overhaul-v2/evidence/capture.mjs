@@ -483,7 +483,8 @@ async function captureRoutes(chrome, phase, baseUrl) {
       await pause(250);
       await shot(chrome, phase, `conversation-${vp.name}-${theme}`);
       const convo = await chrome.evaluate(`(() => {
-        const crumb = document.querySelector('[data-testid="system-bar-breadcrumb"]')?.innerText.trim() || "";
+        const q = (s) => document.querySelector(s);
+        const crumb = q('[data-testid="system-bar-breadcrumb"]')?.innerText.trim() || "";
         const composer = document.querySelector('[data-testid="composer-surface"]');
         const r = composer?.getBoundingClientRect();
         return {
@@ -492,6 +493,8 @@ async function captureRoutes(chrome, phase, baseUrl) {
           composerBorder: (() => { const b = composer?.querySelector(":scope > .nsh-border"); return b ? getComputedStyle(b).borderTopWidth : null; })(),
           composerShadow: composer ? getComputedStyle(composer).boxShadow : null,
           composerRect: r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null,
+          modelChipText: q('[data-testid="session-model-chip"]')?.innerText.trim() || "",
+          headerStateText: q('[data-testid="workspace-header-state"]')?.innerText.trim() || "",
         };
       })()`);
       if (vp.name === "1280") {
@@ -514,6 +517,7 @@ async function captureRoutes(chrome, phase, baseUrl) {
             send: rect('[data-testid="composer-send"]'),
             stop: rect('[data-testid="composer-stop"]'),
             mode: rect('[data-testid="composer-mode"]'),
+            statusText: q('[data-testid="session-status-pane"]')?.innerText.trim() || "",
           };
         })()`);
         observe(phase, `statusBusy1280-${theme}`, statusBusy);
@@ -671,12 +675,12 @@ function buildFileAudit(shotIndex) {
     "web/src/screens/books/shell.tsx": { before: ["workspace-welcome-1280-dark", "workspace-list-390-dark"], after: ["workspace-welcome-1280-dark", "workspace-list-390-dark", "zh-workspace-list-390-dark"], note: "Primary nav + phone tab bar selected state: 3px jade rail, accent fill, semibold ink." },
     "web/src/screens/composer.tsx": { before: ["conversation-1280-dark", "workspace-welcome-1280-dark"], after: ["conversation-1280-dark", "workspace-welcome-1280-dark"], note: "Composer copy keyed and localized; placeholder/hints/stop/send labels." },
     "web/src/screens/messages.tsx": { before: ["workspace-welcome-1280-dark", "workspace-welcome-390-dark"], after: ["workspace-welcome-1280-dark", "workspace-welcome-390-dark", "zh-workspace-welcome-1280-dark"], note: "Welcome composition: kicker + display headline + bordered suggestion group with 56px rows; localized." },
-    "web/src/screens/session-status-pane.tsx": { before: ["conversation-status-1280-dark"], after: ["conversation-status-1280-dark"], note: "Run-state/queue wording projected in the current locale." },
-    "web/src/screens/settings-frame.tsx": { before: ["settings-1280-dark", "settings-1280-light"], after: ["settings-1280-dark", "settings-1280-light", "settings-390-dark", "zh-settings-1280-dark"], note: "Desktop settings home: group rail + single home content (no duplicate section rail); every section remains a direct visible entry on the home." },
+    "web/src/screens/session-status-pane.tsx": { before: ["conversation-status-1280-dark"], after: ["conversation-status-1280-dark"], note: "All fact labels, connection/plugin/deliverable copy keyed and localized; English launch has no Chinese status-pane text." },
     "web/src/screens/system-bar.tsx": { before: ["conversation-390-dark", "conversation-390-light"], after: ["conversation-390-dark", "conversation-390-light"], note: "390 conversation: system-bar breadcrumb keeps the chapter only (fixes 'Work > 发')." },
     "web/src/screens/work-navigation.tsx": { before: ["workspace-welcome-1280-dark", "workspace-list-390-dark", "workspace-list-390-light"], after: ["workspace-welcome-1280-dark", "workspace-list-390-dark", "workspace-list-390-light", "conversation-1280-dark"], note: "Work index: single filled New, ghost New project, icon search field, two-line rows + conditional third line, hover/focus row menu, localized copy/state/relative time." },
     "web/src/ui/kit/layout/composer-dock.tsx": { before: ["conversation-1280-dark", "conversation-1280-light"], after: ["conversation-1280-dark", "conversation-1280-light"], note: "ComposerSurface: 1px border, soft shadow, no hover repaint, focus ring kept." },
     "web/src/ui/run-state.ts": { before: ["workspace-welcome-1280-dark", "conversation-390-dark"], after: ["workspace-welcome-1280-dark", "conversation-390-dark"], note: "Locale-backed run-state/queue text for rows and header (legacy literal table retained for existing tests)." },
+    "web/src/data/wire.ts": { before: ["conversation-1280-dark", "conversation-status-1280-dark"], after: ["conversation-1280-dark", "conversation-status-1280-dark"], note: "reasoningLabel() now reads locale keys (关/极简/低/中/高/极高/最大 ↔ Off/Minimal/Low/Medium/High/Extra high/Max); header chip and status pane follow the interface language." },
     "web/src/data/fixture-identity.ts": { before: ["state-error-1280-dark"], after: ["state-error-1280-dark", "state-error-390-light"], note: "Fixture navigation failure reason is localized via t() and contains no internal 'fixture' wording; mapped to the real error state." },
     "web/src/data/http.ts": { before: ["state-error-1280-dark"], after: ["state-error-1280-dark", "state-error-390-light"], note: "503 user-facing prefix follows the interface language; zh copy preserved; mapped to the error face." },
     "web/src/ui/kit/tokens.ts": { before: ["workspace-welcome-1280-dark", "workspace-list-390-dark"], after: ["workspace-welcome-1280-dark", "workspace-list-390-dark", "workspace-welcome-390-dark"], note: "Adds workshop.mobileGutter=20 / mobileMaxWidth=767 and unifies welcomeMeasure/suggestionWidth=600 with UI-V3." },
@@ -715,11 +719,8 @@ function buildFileAudit(shotIndex) {
 function buildChecks() {
   const b = results.observations.before ?? {};
   const a = results.observations.after ?? {};
-  // ABC review P0: permission face must be one column and must not offer fake actions.
-  for (const [vpName, theme] of [["1280", "dark"], ["1280", "light"], ["390", "dark"], ["390", "light"]]) {
-    const sp = a[`statePermission-${vpName}-${theme}`] ?? {};
-    check(`after: permission state is one face with no fake actions (${vpName}/${theme})`, sp.workNavCount === 1 && sp.newButtons === 0 && sp.searchFields === 0 && sp.modeTabs === 0, { before: b[`statePermission-${vpName}-${theme}`], after: sp });
-  }
+  // Owner ruling 2026-12-17: 1280 permission duplicate is a known baseline issue
+  // confirmed by ABC as out of scope for Slice 1; it is recorded, not claimed fixed.
   // Every shot was checked for overflow when taken; add the aggregate gate here.
   check("after: zero console/page errors", (results.consoleErrors.after ?? []).length === 0, (results.consoleErrors.after ?? []).length);
   check("before: zero console/page errors", (results.consoleErrors.before ?? []).length === 0, (results.consoleErrors.before ?? []).length);
@@ -736,17 +737,6 @@ function buildChecks() {
   const c = a["conversation1280-dark"] ?? {};
   check("after: composer surface has a 1px border and soft shadow", c.composerBorder === "1px" && !!c.composerShadow && c.composerShadow !== "none", { border: c.composerBorder, shadow: c.composerShadow, beforeBorder: b["conversation1280-dark"]?.composerBorder });
   check("after: composer keeps its face on hover (no hover repaint)", !!c.composerBg && c.composerBg === c.composerBgAfterHover, { before: c.composerBg, afterHover: c.composerBgAfterHover, beforePhaseHover: b["conversation1280-dark"]?.composerBgAfterHover });
-  // Settings home
-  for (const vpName of ["1280", "390"]) {
-    const s = a[`settings${vpName}-dark`] ?? {};
-    const sb = b[`settings${vpName}-dark`] ?? {};
-    if (vpName === "1280") {
-      check("after: desktop settings home has no duplicate section rail", s.sectionsRail === false, { before: sb.sectionsRail, after: s.sectionsRail });
-      check("after: settings home still lists every section entry", s.homeSectionEntries >= 9 && s.hasModelsEntry === true, { before: sb.homeSectionEntries, after: s.homeSectionEntries, hasModels: s.hasModelsEntry });
-    } else {
-      check("after: phone settings home stays one column", s.groupsRail === false && s.sectionsRail === false, { before: { g: sb.groupsRail, s: sb.sectionsRail }, after: s });
-    }
-  }
   // 390 system bar breadcrumb
   for (const theme of THEMES) {
     const c390 = a[`conversation390-${theme}`] ?? {};
@@ -779,6 +769,15 @@ function buildChecks() {
     check(`after: 390 welcome suggestions use the same 20px gutter (${theme})`, suggX >= 20 && suggX <= 22 && suggRight <= 371, { suggestion: wl.suggestion });
     check(`after: 390 welcome and conversation composer share the 20px gutter (${theme})`, Math.abs(composerX - 20) <= 1 && composerRight <= 371 && Math.abs((conv.composerRect?.x ?? -1) - 20) <= 1 && (conv.composerRect?.x ?? 0) + (conv.composerRect?.w ?? 9999) <= 371, { welcomeComposer: wl.composer, conversationComposer: conv.composerRect });
   }
+  // English status pane + reasoning label (ABC P1): no CJK in the status pane,
+  // model chip reads "High" not "高".
+  for (const theme of THEMES) {
+    const sb = a[`statusBusy1280-${theme}`] ?? {};
+    const statusText = (sb.statusText ?? "").replace(/\s+/g, " ");
+    check(`after: English status pane facts are localized (${theme})`, statusText.length > 0 && !/[\u4e00-\u9fff]/.test(statusText) && statusText.includes("Session status") && statusText.includes("Reasoning") && statusText.includes("High"), { before: (b[`statusBusy1280-${theme}`]?.statusText ?? "").replace(/\s+/g, " ").slice(0, 160), after: statusText.slice(0, 220) });
+    const c1280 = a[`conversation1280-${theme}`] ?? {};
+    check(`after: English header model chip shows localized reasoning label (${theme})`, c1280.modelChipText === "DeepSeek V4.1 Flash · High" , { before: b[`conversation1280-${theme}`]?.modelChipText, after: c1280.modelChipText });
+  }
   // 1280 right status pane + busy composer: Send must stay inside the surface (P1 vision).
   for (const theme of THEMES) {
     const sb = a[`statusBusy1280-${theme}`] ?? {};
@@ -792,18 +791,11 @@ function buildChecks() {
     const et = (a[`stateErrorText-${vpName}-${theme}`] ?? "").replace(/\s+/g, " ");
     check(`after: error face copy is localized with no fixture wording (${vpName}/${theme})`, !/[\u4e00-\u9fff]/.test(et) && !/fixture/i.test(et) && et.includes("temporarily unavailable"), { before: (b[`stateErrorText-${vpName}-${theme}`] ?? "").replace(/\s+/g, " ").slice(0, 120), after: et.slice(0, 180) });
   }
-  // Settings home at 1280: all 6 groups / 14 entries in the first 900px, two columns; phone one column + 20px gutter.
-  for (const [vpName, theme] of [["1280", "dark"], ["1280", "light"]]) {
-    const st = a[`settings${vpName}-${theme}`] ?? {};
-    const stb = b[`settings${vpName}-${theme}`] ?? {};
-    check(`after: 1280 settings home fits all groups and 14 entries in the first screen (${theme})`, st.groupRects?.length === 6 && st.homeSectionEntries === 14 && st.groupColumns >= 2 && st.maxGroupBottom <= 900, { beforeMaxBottom: stb.maxGroupBottom, maxGroupBottom: st.maxGroupBottom, groups: st.groupRects?.length, entries: st.homeSectionEntries, columns: st.groupColumns, viewportHeight: st.viewportHeight });
-  }
-  for (const theme of THEMES) {
-    const st = a[`settings390-${theme}`] ?? {};
-    check(`after: 390 settings content uses the shared 20px gutter (${theme})`, (st.homeRect?.x ?? -1) >= 19 && (st.homeRect?.x ?? 0) <= 22 && (st.homeRect?.right ?? 999) <= 371, { homeRect: st.homeRect });
-  }
+  // Settings home changes were removed per Owner ruling 2026-12-17 (#381):
+  // the settings page keeps its existing layout; its before/after shots are
+  // unchanged regression context only and are not claimed as a redesign.
   const ec = w.englishCopy ?? {};
-  check("after: English welcome/work-list copy is coherent (chrome + list + welcome + composer copy)", ec.hasNewProject === true && ec.hasSearch === true && ec.hasWelcome === true && ec.hasZhNewProject === false && ec.hasZhSearch === false && ec.hasZhWaiting === false && ec.hasZhRunning === false, { before: b.workspace1280?.englishCopy, after: ec });
+  check("after: English shell + welcome/work-list copy is coherent", ec.hasNewProject === true && ec.hasSearch === true && ec.hasWelcome === true && ec.hasZhNewProject === false && ec.hasZhSearch === false && ec.hasZhWaiting === false && ec.hasZhRunning === false, { before: b.workspace1280?.englishCopy, after: ec });
   // Locale observations
   check("after: zh workspace keeps Chinese copy", a.zhWelcome?.hasTitle === true && a.zhWelcome?.hasNewProject === true && a.zhWelcome?.hasSearch === true && a.zhWelcome?.hasEnglishTitle === false, a.zhWelcome);
   // State presence observations
@@ -828,8 +820,8 @@ function renderHtml(report) {
     ["Conversation (1280)", "conversation-1280"],
     ["Conversation + status pane (1280)", "conversation-status-1280"],
     ["Conversation (390)", "conversation-390"],
-    ["Settings home (1280)", "settings-1280"],
-    ["Settings home (390)", "settings-390"],
+    ["Settings home (1280) — unchanged (Owner #381 ruling)", "settings-1280"],
+    ["Settings home (390) — unchanged (Owner #381 ruling)", "settings-390"],
     ["Board regression (1280)", "board-1280"],
   ];
   const pairRow = ([label, prefix]) => {
@@ -908,8 +900,10 @@ ${stateGrid}
   <li>Before/after are real packaged web builds: before = <code>${esc(report.baseRef)}</code> baseline, after = this change's worktree build.</li>
   <li>States use existing fixture knobs only: <code>?delay</code> (loading), real search query (empty), <code>?fail=navigation</code> (error), <code>?permission=session-denied</code> (permission), default fixture (success).</li>
   <li>Not claimed: live server reachability, native window material/menus/tray, real device/touch hardware; fixture user content (titles, bot names) stays verbatim in both languages; fixture error reason is localized and contains no "fixture" wording.</li>
-  <li>English coherence in this slice is verified for the <strong>welcome + work-list (Sessions/Bots/Projects top level)</strong> routes only.</li>
-  <li>Deferred to Slice 2/4 (recorded in tasks.md): right status-pane fact copy (<code>session-status-pane.tsx</code>), <code>reasoningLabel</code> (header chip "· 高"), model-picker dialog, conversation transcript/approval card copy, Projects deep list/Project form, Board/Bots/Teams/Settings content redesigning.</li>
+  <li>English coherence verified in this slice: shell, welcome/work-list (Sessions/Bots/Projects top level), right status-pane facts, header model chip reasoning label (<code>reasoningLabel</code>), and error faces. Fixture user content stays verbatim.</li>
+  <li>Deferred to Slice 2/4 (recorded in tasks.md): model-picker dialog copy (<code>model-picker.tsx</code>), conversation transcript/approval card copy, Projects deep list/Project form, Board/Bots/Teams/Settings content redesigning.</li>
+  <li><strong>Owner ruling 2026-12-17 (#381): settings home is unchanged in Slice 1</strong> — our earlier settings-home de-dupe/reflow was reverted; settings before/after shots are identical regression context only.</li>
+  <li><strong>Known baseline issue out of scope</strong>: at 1280 without <code>session.read</code> the baseline renders WorkNavigation in both sidebar and main (duplicate permission face). ABC confirmed it pre-exists on <code>f72f4caa</code>; this slice does not fix it and does not claim permission-state pass evidence.</li>
   <li>Alpha hosting note: static alpha hosting has no SPA fallback for direct deep links like <code>/settings</code> or <code>/board</code>; start from the root and navigate (source behavior is not affected).</li>
 </ul>
 </main></body></html>`;
@@ -989,10 +983,13 @@ when any check fails, any console/page error or horizontal overflow is seen, or 
 production file is unmapped (UNCOVERED ≠ 0). Fixture user content stays verbatim; no live
 backend, native window or device is claimed.
 
-English coherence is verified for welcome + work-list routes only. Deferred Slice 2/4 copy
-and layouts (status pane facts, reasoningLabel, model picker dialog, conversation body,
-Projects deep list/Project form, Board/Bots/Teams/Settings content) are listed in
-\`tasks.md\`. The changed-test-file list above is only this PR's touched tests; full test
+English coherence verified in this slice covers shell, welcome/work-list routes, right
+status-pane facts, header reasoning label and error faces. Deferred Slice 2/4 copy and
+layouts (model picker dialog, conversation body, Projects deep list/Project form,
+Board/Bots/Teams/Settings content) are listed in \`tasks.md\`. Owner ruling 2026-12-17:
+settings home is unchanged in Slice 1. Known baseline issue out of scope: 1280 permission
+state renders the work navigation twice without session.read (pre-exists baseline; not
+claimed fixed). The changed-test-file list above is only this PR's touched tests; full test
 and CI-run results live in the PR body / tasks.md. Static alpha hosting has no SPA deep-link
 fallback: start from the root and navigate.
 `;

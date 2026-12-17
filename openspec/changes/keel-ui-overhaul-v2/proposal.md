@@ -22,8 +22,9 @@
 
 - **外壳与导航**：一级导航选中态（3px 玉色竖条 + accent 底 + semibold）+ 手机底栏一致；
   390 会话态顶栏面包屑只保留章节名，不再截断。
-- **设置首页去重**：桌面 `/settings` 首页只保留「分组栏 + 首页内容」两列；打开具体 section
-  才进入三栏；768/390 行为不变。
+- **设置首页**：本 slice 不改（Owner 2026-12-17 对 #381 裁决：先不动设置首页，先上线原生
+  材质与 shell 导航）；早期草案中的首页去重/网格改动已回退。1280 权限态双工作列是基线既有
+  问题（ABC 复核确认），本 slice 明确不修、不声称修复。
 - **工作区/会话索引**：列头 17px 标题 + 唯一实心「新建」，「新建项目」为 ghost；搜索框带
   搜索图标与边框；行改为可扫读结构（标题 15 + 预览 13 + 时间 11，第三行仅在有项目/共享时）；
   桌面端行尾操作按 hover/聚焦/当前行显现（保持挂载/可聚焦，TUI 与触控常显）；选中行竖条 +
@@ -31,8 +32,10 @@
 - **欢迎页与输入面**：欢迎块居中左对齐、最大宽 600，含 kicker、40px 主句、17px 说明和一个
   16px 圆角边框容器收纳三条 56px 建议行（图标块 + 文案 + 箭头，hairline 分隔，只预填不发送）；
   `ComposerSurface` 加 1px 边框与轻阴影、移除 hover 底色变化、保留 focus ring。
-- **本地化一致性**：工作区/欢迎/输入区可见文案全部走 `t()`，同步补齐 `zh-CN` 与 `en`；
-  中文保持现有字面，英文同等完整；fixture 用户内容不翻译。
+- **本地化一致性**：外壳、工作区/欢迎/输入区、右侧状态栏事实、`reasoningLabel` 与错误面
+  可见文案走 `t()`，同步补齐 `zh-CN` 与 `en`；中文保持现有字面，英文同等完整；fixture 用户
+  内容不翻译，错误原因不出现 `fixture` 内部词。模型选择器对话框、对话正文/审批卡、Projects
+  深层与 Project 表单留待 Slice 2/4。
 - 保留所有现有能力门、SSE/队列/审批/草稿/滚动/路由/TUI 语义；不新增组件库，不动 API/DB。
 
 ## Capabilities
@@ -41,17 +44,17 @@
 
 - `ui-craft`：导航层级、按需行操作、欢迎与输入面构图、五态规范。
 - `localization`：工作区与外壳文案双语一致、无中英混排。
-- `app-shell`：设置首页两列去重、工作索引层级、390 面包屑。
+- `app-shell`：工作列层级、390 gutter/触控、390 面包屑、状态栏打开时头部让位。
 
 ## Impact
 
 - `design/UI-V3.md`（方向与审计）、`web/locales/en.json`、`web/locales/zh-CN.json`。
 - `web/src/screens/books/shell.tsx`、`web/src/screens/system-bar.tsx`、
-  `web/src/screens/settings-frame.tsx`、`web/src/screens/work-navigation.tsx`、
-  `web/src/screens/messages.tsx`、`web/src/screens/composer.tsx`、
+  `web/src/screens/work-navigation.tsx`、`web/src/screens/messages.tsx`、
+  `web/src/screens/composer.tsx`、`web/src/screens/session-status-pane.tsx`、
   `web/src/ui/kit/layout/composer-dock.tsx`、`web/src/ui/kit/tokens.ts`、
   `web/src/ui/run-state.ts`、`web/src/data/http.ts`、`web/src/data/fixture-identity.ts`、
-  `web/App.tsx`。
+  `web/src/data/wire.ts`、`web/App.tsx`。
 - 测试：受影响 TUI/web 测试更新或新增（不删既有断言）；新增 `keel-ui-overhaul-v2` 证据脚本
   与 before/after 截图、HTML 报告。
 - API/schema/migration：无。

@@ -188,25 +188,6 @@ test("TUI: 768 从真实壳进入设置——分组栏 + 页签，不是三栏",
   await app.waitFor("id:settings-section-plugins");
 }, 30_000);
 
-test("TUI: 1280 设置首页不重复二级栏，打开分组后才进入三栏", async () => {
-  setLocale("zh-CN");
-  const app = await openShell(1280);
-  await app.waitFor("id:books-settings");
-  await app.press("id:books-settings");
-  await app.waitFor("id:settings-current");
-  // The workspace entry lands on the remembered/default section; go home.
-  await app.press("id:settings-home-button");
-  await app.waitFor("id:settings-home");
-  expect(app.shows("id:settings-groups")).toBe(true);
-  // The home owns the group list; a second section rail beside it only
-  // repeated the same six groups (DESIGN/UI-V3 §0.1 A3).
-  expect(app.shows("id:settings-sections")).toBe(false);
-  await app.press("id:settings-home-group-models");
-  await app.waitFor("id:settings-current");
-  expect(app.shows("id:settings-sections")).toBe(true);
-  expect(app.shows("id:settings-home")).toBe(false);
-});
-
 test("TUI: 三栏宽度恢复自 Storage，键盘步进写回宽度键", async () => {
   setLocale("zh-CN");
   const app = await openSettingsAt("/settings/models", 1280, {

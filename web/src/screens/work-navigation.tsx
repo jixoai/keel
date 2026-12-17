@@ -324,7 +324,7 @@ function SessionWorkRow(props: {
         }}
       />
       {props.showBot ? <BotMark avatar={props.row.bot?.avatar} name={botTitle(props.row)} size={box.avatar} /> : null}
-      <View style={{ flex: 1, minWidth: space["4xl"], flexDirection: "column", gap: space.xxs }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
           <Text style={{ flex: 1, minWidth: space["4xl"], fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
             {sessionTitle(props.row)}
@@ -335,7 +335,7 @@ function SessionWorkRow(props: {
           {props.located ? <Badge testID={`session-row-located-${props.row.sessionId}`} variant="info" label={t("work.row.located")} /> : null}
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <Text style={{ flex: 1, minWidth: space["4xl"], fontSize: typeScale.caption, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>
+          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>
             {preview(props.row)}
           </Text>
           <Text style={{ flexShrink: 0, fontSize: typeScale.xs, color: color.shellMaterialMuted, fontVariant: ["tabular-nums"] }}>
@@ -599,11 +599,11 @@ function ProjectCreateSheet() {
               <Tab label="点阵" selected={projectLogoPattern() === "dots"} onPress={() => projectLogoPattern.set("dots")} />
             </Tabs>
             <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>渐变颜色与方向</Text>
-            <View style={{ flexDirection: "row", gap: space.sm, width: "100%", minWidth: space["4xl"] }}>
-              <View style={{ flex: 1, minWidth: space["4xl"] }}>
+            <View style={{ flexDirection: "row", gap: space.sm, width: "100%", minWidth: 0 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Input testID="project-logo-gradient-start" value={projectLogoStart()} onChange={projectLogoStart.set} placeholder="# 起始色（可选）" accessibilityLabel="渐变起始色" style={{ width: "100%" }} />
               </View>
-              <View style={{ flex: 1, minWidth: space["4xl"] }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Input testID="project-logo-gradient-end" value={projectLogoEnd()} onChange={projectLogoEnd.set} placeholder="# 结束色（可选）" accessibilityLabel="渐变结束色" style={{ width: "100%" }} />
               </View>
             </View>
@@ -688,7 +688,7 @@ function ProjectBotGroup(props: {
   const header = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: rowHeight.session }}>
       {bot() ? <BotMark avatar={bot()!.avatar} name={bot()!.name} size={box.avatar} /> : <BotMark name={props.botId.slice(0, 2)} size={box.avatar} />}
-      <View style={{ flex: 1, minWidth: space["4xl"], flexDirection: "column", gap: space.xxs }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>{bot()?.name ?? "Bot"}</Text>
         <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>{bot()?.title || "Bot"}</Text>
       </View>
@@ -816,7 +816,7 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-        <Text style={{ flex: 1, minWidth: space["4xl"], fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
           {t("work.project.board.title")}
         </Text>
         <If when={phase() === "success"}>
@@ -920,7 +920,7 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
                   label={`#${row().id} ${row().title || t("work.project.board.untitled")}`}
                   accessibilityLabel={t("work.project.board.openTask", { id: row().id })}
                   onPress={() => openTask(row().id)}
-                  style={{ flex: 1, minWidth: space["4xl"], justifyContent: "flex-start" }}
+                  style={{ flex: 1, minWidth: 0, justifyContent: "flex-start" }}
                 />
                 <Badge variant="secondary" label={boardStateLabel(row().state)} />
                 <If when={row().replies > 0}>
@@ -1092,61 +1092,55 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
   };
 
   return (
-    <View testID="work-navigation" style={{ flexDirection: "column", flex: 1, minWidth: space["4xl"] }}>
+    <View testID="work-navigation" style={{ flexDirection: "column", flex: 1, minWidth: 0 }}>
       <View style={{ height: WORKSPACE_SHELL_HEADER_HEIGHT_PX, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: isMobile() ? workshop.mobileGutter : space.xl, borderBottomWidth: 1, borderColor: color.sidebarBorder }}>
-        <Text style={{ flex: 1, minWidth: space["4xl"], fontSize: typeScale.prose, fontWeight: weight.semibold, color: color.sidebarForeground, numberOfLines: 1 }}>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.prose, fontWeight: weight.semibold, color: color.sidebarForeground, numberOfLines: 1 }}>
           {t("work.column.title")}
         </Text>
-        {/* Without session.read the column is only the permission face: no New,
-            New project, mode tabs or search controls may suggest an action. */}
-        <If when={can("session.read")}>
-          {can("project.manage") && workNavigation.apiAvailable() ? <Button testID="work-new-project" variant="ghost" size="sm" icon="layers" label={t("work.column.newProject")} accessibilityLabel={t("work.column.newProject")} style={touchTargetStyle(isMobile())} onPress={() => startCreate()} /> : null}
-          <Button testID="session-new" variant="default" size="sm" icon="plus" label={t("work.column.new")} accessibilityLabel={t("work.column.newSessionA11y")} style={touchTargetStyle(isMobile())} onPress={() => void createSession()} />
-        </If>
+        {can("project.manage") && workNavigation.apiAvailable() ? <Button testID="work-new-project" variant="ghost" size="sm" icon="layers" label={t("work.column.newProject")} accessibilityLabel={t("work.column.newProject")} style={touchTargetStyle(isMobile())} onPress={() => startCreate()} /> : null}
+        <Button testID="session-new" variant="default" size="sm" icon="plus" label={t("work.column.new")} accessibilityLabel={t("work.column.newSessionA11y")} style={touchTargetStyle(isMobile())} onPress={() => void createSession()} />
       </View>
-      <If when={can("session.read")}>
-        <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingTop: space.md, paddingBottom: space.xs }}>
-          <Tabs testID="work-mode-tabs" accessibilityLabel={t("work.column.modeTabsA11y")}>
-            <Tab testID="work-mode-bots" label={t("work.column.mode.bots")} selected={workNavigation.mode() === "bots"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("bots")} />
-            <Tab testID="work-mode-projects" label={t("work.column.mode.projects")} selected={workNavigation.mode() === "projects"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("projects")} />
-            <Tab testID="work-mode-sessions" label={t("work.column.mode.sessions")} selected={workNavigation.mode() === "sessions"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("sessions")} />
-          </Tabs>
-        </View>
-        <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingBottom: space.sm }}>
-          <View
+      <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingTop: space.md, paddingBottom: space.xs }}>
+        <Tabs testID="work-mode-tabs" accessibilityLabel={t("work.column.modeTabsA11y")}>
+          <Tab testID="work-mode-bots" label={t("work.column.mode.bots")} selected={workNavigation.mode() === "bots"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("bots")} />
+          <Tab testID="work-mode-projects" label={t("work.column.mode.projects")} selected={workNavigation.mode() === "projects"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("projects")} />
+          <Tab testID="work-mode-sessions" label={t("work.column.mode.sessions")} selected={workNavigation.mode() === "sessions"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("sessions")} />
+        </Tabs>
+      </View>
+      <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingBottom: space.sm }}>
+        <View
+          accessibilityLabel={t("work.column.searchA11y")}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.md,
+            height: isMobile() ? touchTarget : controlHeight("field"),
+            paddingHorizontal: space.md,
+            borderRadius: radius.md,
+            ...corners(),
+            borderWidth: 1,
+            borderColor: color.border,
+            backgroundColor: color.field,
+          }}
+        >
+          <Icon name="search" size={iconSize.md} tint={color.mutedForeground} />
+          <Input
+            testID="session-search"
+            value={searchText()}
+            onChange={searchText.set}
+            placeholder={t("work.column.searchPlaceholder")}
             accessibilityLabel={t("work.column.searchA11y")}
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: space.md,
+              flex: 1,
+              minWidth: 0,
               height: isMobile() ? touchTarget : controlHeight("field"),
-              paddingHorizontal: space.md,
-              borderRadius: radius.md,
-              ...corners(),
-              borderWidth: 1,
-              borderColor: color.border,
-              backgroundColor: color.field,
+              borderWidth: 0,
+              backgroundColor: "transparent",
+              paddingHorizontal: space.none,
             }}
-          >
-            <Icon name="search" size={iconSize.md} tint={color.mutedForeground} />
-            <Input
-              testID="session-search"
-              value={searchText()}
-              onChange={searchText.set}
-              placeholder={t("work.column.searchPlaceholder")}
-              accessibilityLabel={t("work.column.searchA11y")}
-              style={{
-                flex: 1,
-                minWidth: space["4xl"],
-                height: isMobile() ? touchTarget : controlHeight("field"),
-                borderWidth: 0,
-                backgroundColor: "transparent",
-                paddingHorizontal: space.none,
-              }}
-            />
-          </View>
+          />
         </View>
-      </If>
+      </View>
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel={t("work.column.listA11y")} style={{ flex: 1, minHeight: 0 }}>
         {isLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><Skeleton lines={2} /><Skeleton lines={2} /><Skeleton lines={2} /></View> : null}
         {!isLoading() && store.sessionsError() ? (
@@ -1206,7 +1200,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                           trigger={(
                             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.xs, paddingVertical: space.xs, ...touchTargetStyle(isMobile()) }}>
                               <BotMark avatar={rows()[0]?.bot?.avatar} name={rows()[0]?.bot?.name ?? t("work.bots.untitled")} size={box.avatar} />
-                              <View style={{ flex: 1, minWidth: space["4xl"], flexDirection: "column", gap: space.xxs }}>
+                              <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
                                 <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>{rows()[0]?.bot?.name ?? t("work.row.unassignedBot")}</Text>
                                 <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>{rows()[0]?.bot?.title ?? t("work.bots.subtitleFallback")}</Text>
                               </View>
@@ -1269,7 +1263,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                   onPress={() => workNavigation.toggleProject(project().projectId)}
                                 >
                                   <ProjectLogo name={project().name} logo={project().logo} />
-                                  <View style={{ flex: 1, minWidth: space["4xl"], flexDirection: "column", alignItems: "flex-start", gap: space.xxs }}>
+                                  <View style={{ flex: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start", gap: space.xxs }}>
                                     <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>{project().name}</Text>
                                     <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>{newest() ? `${botTitle(newest()!)} · ${preview(newest()!)}` : project().description || "还没有会话"}</Text>
                                   </View>

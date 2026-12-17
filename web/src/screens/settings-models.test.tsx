@@ -12,7 +12,7 @@ import { expect, open, test } from "nsh/test";
 
 const HARNESS = "./settings-models.harness.tsx";
 
-const openModels = () => open(HARNESS, { host: { params: { fixture: true } } });
+const openModels = () => open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
 
 test("TUI: 模型分区——当前默认区显示 provider 与模型，常态只有一个「更换」动作", async () => {
   const app = await openModels();
@@ -500,7 +500,7 @@ test("TUI: 模型参数——只改一个字段时其它已解析事实原样保
 
 // ---- 390 / 1440: the two columns -------------------------------------------
 
-const openModelsAt = (width: number) => open(HARNESS, { width, host: { params: { fixture: true } } });
+const openModelsAt = (width: number) => open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width, host: { params: { fixture: true } } });
 
 test("TUI: 模型分区——每个模型带执行状态徽标，不只靠 Provider 配置徽标", async () => {
   const app = await openModels();
@@ -550,7 +550,7 @@ test("TUI: 模型分区——注册表读取失败时 Provider 卡片是 不可�
   // The settings document answers while /v1/providers + /v1/models fail: the
   // cards come from the draft document, but no provider has a resolved row.
   // Before the review fix, providerAvailability(undefined) claimed 已配置.
-  const app = await open(HARNESS, {
+  const app = await open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, fixtureRegistryUnavailable: true } },
   });
   await app.waitFor("id:provider-card-s2api");
@@ -564,7 +564,7 @@ test("TUI: 模型分区——Provider 配置不完整时其完整模型也不是
   // incomplete provider (the server's resolveProvider and resolveModel are
   // independent facts). ProviderViews keeps the model, so the card must not
   // advertise it as 可执行 under a 不可用 badge.
-  const app = await open(HARNESS, {
+  const app = await open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, fixtureIncompleteProvider: true } },
   });
   await app.waitFor("id:provider-card-solo");
@@ -594,7 +594,7 @@ test("TUI: 模型分区——api-key Provider 缺凭据来源时是 配置不完
   // The server's rule (`internal/modelcfg/resolver.go`): an api-key provider
   // must declare env/ref; only `type: "none"` is credential-free. The fixture
   // used to accept `api-key` without a source, so this shape went untested.
-  const app = await open(HARNESS, {
+  const app = await open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, fixtureMissingCredentialSource: true } },
   });
   await app.waitFor("id:provider-card-nosource");
@@ -648,7 +648,7 @@ test("TUI: 模型分区——390 窄屏：四段事实完整可读，「参数�
 });
 
 test("TUI: 模型分区——没有 model.read 时显示权限面，点名权限与管理路径", async () => {
-  const app = await open(HARNESS, {
+  const app = await open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width: 390,
     host: { params: { fixture: true, denyModelRead: true } },
   });
@@ -663,7 +663,7 @@ test("TUI: 模型分区——没有 model.read 时显示权限面，点名权限
 });
 
 test("TUI: 模型分区——whoami 未返回时不闪权限面", async () => {
-  const app = await open(HARNESS, {
+  const app = await open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width: 390,
     host: { params: { fixture: true, permissionsPending: true } },
   });
@@ -702,7 +702,7 @@ test("TUI: 模型分区——1440 宽屏：默认模型摘要与 provider 卡片
 });
 
 test("TUI: 模型分区——读取失败后「重新读取」才出现", async () => {
-  const app = await open(HARNESS, {
+  const app = await open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width: 1280,
     host: { params: { fixture: true, settingsError: "模型配置读取失败：上游 502" } },
   });

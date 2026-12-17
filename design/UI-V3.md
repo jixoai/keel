@@ -81,11 +81,11 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
 - **一级导航 208px**：仍是带图标与文字的列表；选中行 = 3px 玉色竖条 + `sidebar-accent` 底 +
   semibold 墨色文字 + 品牌色图标；未选中 = `shell-material-muted`。分组 caption 保留
   testID，12px、muted；Settings 固定底部。手机底栏选中同样用玉色图标/文字 + tint。
-- **设置首页**：桌面 `/settings` 只显示「分组栏 + 首页内容」两列，不在首页挂出二级
-  section 栏；打开具体 section 才进入三栏。宽屏（≥1280）首页分组卡片为**两列网格**，
-  六个分组与全部 14 个 section 入口在一屏 1280×900 内全部可见；窄屏单列。
-  **每个分组卡片内直接列出该组全部 section 入口（可点、带图标，所有宽度可见）**，
-  满足 Owner #381「设置页功能不能藏」的既有信号；最终形态等 Owner 对 A/B/C 澄清后定。
+- **设置首页**：**本 slice 不改设置首页（Owner 2026-12-17 对 #381 裁决：先不动，先上线
+  原生材质与 shell 导航）**；桌面设置首页去重/两列网格/手机 gutter 等改动已回退，
+  设置页保持基线形态。后续按 Owner 反馈另立 slice。
+- **权限态**：1280 缺少 `session.read` 时基线在侧栏与主区各渲染一次工作列（ABC 复核确认
+  为 `f72f4caa` 既有问题）；**本 slice 明确不修**，不作为通过证据；若需修复另立 change。
 - **右侧状态栏打开时**：主列收窄到 320px 下限，头部的运行状态徽标与会话模型 chip 让位
   （右侧状态栏已显示同一事实），保证「收起右侧状态栏」按钮始终可见可点。
 
@@ -102,10 +102,11 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
   键盘 Tab 可达）；触控布局与 TUI 保持常显。Bot 分组标题、置顶分组 caption 使用
   12–13px semibold muted；空态/错误/加载/权限四态使用同一结构：标题 + 一句说明 + 一个动作。
 - **文案**：外壳、工作列默认视图（Sessions/Bots 分组、行状态、相对时间、搜索与空/错/载/权限态、
-  Projects 顶层状态）、欢迎页与输入区文案全部进 `web/locales/{zh-CN,en}.json`；中文保持既有
-  字面，英文提供同等质量文案。**本 slice 的英文一致性验收范围是 welcome + work list 路由**；
-  右侧状态栏事实文案、`reasoningLabel`（头部模型 chip 的「· 高」）与模型选择器对话框、
-  对话正文/审批卡、Projects 深层与 Project 表单留待 Slice 2/4（见 tasks.md §5.3 与 PR 声明）。
+  Projects 顶层状态）、欢迎页、输入区、**右侧状态栏事实文案与 `reasoningLabel`（模型 chip
+  的思考档）**、错误面（含 503 前缀与 fixture 失败原因，不出现 `fixture` 内部词）全部进
+  `web/locales/{zh-CN,en}.json`；中文保持既有字面，英文提供同等质量文案。英文一致性验收
+  覆盖上述面；模型选择器对话框、对话正文/审批卡、Projects 深层与 Project 表单留待
+  Slice 2/4（见 tasks.md §5.3 与 PR 声明）。
 
 ### 1.4 欢迎页与输入区（Slice 1）
 
@@ -116,10 +117,10 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
 - **输入面**：`ComposerSurface` 改为 16px 圆角 + 1px `border` + 轻阴影；hover 不再改变底色；
   focus-within 用品牌色 2px ring；`padding 12px`、内部间距 8px。390 下 44px 触控。
 - **390 统一 gutter = 20px**（`workshop.mobileGutter`）：工作列头部/模式/搜索/行、欢迎块、
-  欢迎与普通会话的 ComposerDock、设置内容同用这一边距，不再四套并存。
+  欢迎与普通会话的 ComposerDock 同用这一边距（设置页不改，见上）。
 - **窄输入区（右侧状态栏打开的主列 / 390 忙碌）**：工具条自动折成两行（附件+投递方式 /
-  停止+发送右对齐），发送按钮始终位于输入面内；权限态只渲染一份工作列，且隐藏
-  New / 搜索 / 模式切换等不可用操作。
+  停止+发送右对齐），发送按钮始终位于输入面内。权限态布局本 slice 不改（1280 基线重复
+  工作列由 ABC 复核确认属既有问题，out-of-scope）。
 - **忙碌工具条**（后续 slice 继续收）：本期仅保证输入面与欢迎页构图；队列/引导切换、
   停止与发送的层级在 Slice 2 处理。
 
@@ -137,7 +138,7 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
 
 | Slice | 范围 | 验收重点 |
 |---|---|---|
-| **1 · Studio shell & workspace（本次 PR）** | 一级导航/顶栏选中与 390 面包屑、设置首页去重、工作索引（列头/搜索/行/按需操作）、欢迎页构图、输入面边框与 hover、工作区文案双语化 | 1280/390 × dark/light 截图；五态；每改动文件 before/after；`UNCOVERED=0` |
+| **1 · Studio shell & workspace（本次 PR）** | 一级导航/顶栏选中与 390 面包屑、工作索引（列头/搜索/行/按需操作）、欢迎页构图、输入面边框与 hover、状态栏事实/reasoning/错误面双语化、390 gutter 与项目 chip 触控 | 1280/390 × dark/light 截图；五态；每改动文件 before/after；`UNCOVERED=0` |
 | 2 · 对话与输入 | 消息层级/工具活动脊/审批决策板、忙碌输入工具条层级、会话头的状态与模型 chip | 长/短/失败/审批/只读滚动与 TUI |
 | 3 · Board | 工具层收敛（主/子状态、筛选进入渐进披露）、队列行与任务线程、空/错/权限/加载 | 1280/390、键盘、SSE 写回链路 |
 | 4 · 人与组织 | Bots/Teams/Identity/Records：表列去噪、行内主信息、详情层级、空态 | 列表密度、权限、390 卡片化 |
@@ -146,7 +147,7 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
 
 ## 3. 后端 / DB / 上线需求
 
-- **Slice 1 不改 API、不改 DB**：纯呈现层 + 信息架构 + 双语文案 + 设置首页布局。
+- **Slice 1 不改 API、不改 DB**：纯呈现层 + 信息架构 + 双语文案；设置首页保持基线不动（Owner #381 裁决）。
 - 后续 slice 若出现前端驱动的契约需求（例如任务板聚合计数、会话活动摘要、偏好云同步），
   在 `jixoai/keel` 开独立 issue 写明请求/响应、迁移与回滚，再由后端 lane 实现；前端先用
   既有契约/mock 推进，不等后端。
@@ -160,6 +161,6 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
    `cd web && nsh test --target web src/screens/board/board.web.test.tsx`。
 3. `openspec validate keel-ui-overhaul-v2 --strict`；`git diff --check`。
 4. 真实打包产物 before/after 截图：1280×900 与 390×844 × dark/light；工作区列表、欢迎、
-   会话、设置首页、Board；五态；每个改动生产 UI 文件映射到截图（UNCOVERED=0）；
+   会话、Board（设置首页仅作未改动回归对照）；五态；每个改动生产 UI 文件映射到截图（UNCOVERED=0）；
    HTML 报告由脚本生成；console/page 错误 0、无横向溢出。
 5. 独立复核 MERGE 后由主线程合并；本 PR 不自行合并。
