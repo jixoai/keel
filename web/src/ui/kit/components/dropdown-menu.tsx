@@ -62,8 +62,8 @@ export function DropdownMenu(props: {
         trigger={props.trigger}
         placement={props.placement ?? "bottom"}
         align={props.align ?? "start"}
-        offset={props.offset ?? space.sm}
-        margin={space.sm}
+        offset={props.offset ?? 6}
+        margin={8}
         popupStyle={{ ...popupSurface(radius.md), minWidth: 200, flexDirection: "column" }}
       >
         {props.children}

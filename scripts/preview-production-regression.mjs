@@ -223,7 +223,7 @@ for (const route of ROUTES) {
   }
 }
 
-// ---- Per-file audit for the 17 production files in this PR ----
+// ---- Per-file audit for the 12 production files in this PR ----
 const changedProduction = git(["diff", "--name-only", "3de8f831", "HEAD", "--", "web/src/ui/kit", "web/theme.json", "web/src/screens/board/queue.tsx"]).split("\n").filter(Boolean).sort();
 const visualShots = [
   "production/before/workspace-dark-1280.png", "production/after/workspace-dark-1280.png",
@@ -236,16 +236,11 @@ const visualShots = [
 const auditSpecs = {
   "web/src/ui/kit/tokens.ts": { kind: "visual-source", change: "4px spacing ladder (xxs 2→4, dense 3→4, sm 6→4) + Gestalt hierarchy; repo-wide tokens.", evidence: visualShots },
   "web/theme.json": { kind: "visual-source", change: "muted-foreground #637068→#5c685f and warning #966027→#8a5620 contrast tokens.", evidence: visualShots },
-  "web/src/ui/kit/components/dialog.tsx": { kind: "visual-source", change: "Dialog body gap xl→lg (nested 16/12/8), padding unchanged.", evidence: visualShots },
-  "web/src/ui/kit/components/popover.tsx": { kind: "visual-source", change: "Popover offset 6→space.sm, padding lg→xl, content gap md→lg; anchor values become tokens.", evidence: visualShots },
-  "web/src/ui/kit/components/context-menu.tsx": { kind: "visual-source", change: "Context menu menu-row spacing follows the 4px token ladder.", evidence: visualShots },
-  "web/src/ui/kit/components/dropdown-menu.tsx": { kind: "visual-source", change: "Dropdown menu spacing follows the 4px token ladder.", evidence: visualShots },
   "web/src/ui/kit/components/select.tsx": { kind: "behavior-api", change: "Adds optional controlled open/defaultOpen/onOpenChange passthrough; existing callers omit them and keep native behavior.", exemption: "Opt-in controlled-open props only; default path unchanged; covered by product regression matrix + TUI tests." },
   "web/src/ui/kit/components/combobox.tsx": { kind: "behavior-api", change: "Adds optional controlled open/defaultOpen/onOpenChange passthrough; existing callers omit them.", exemption: "Opt-in controlled-open props only; default path unchanged; covered by product regression matrix + TUI tests." },
   "web/src/ui/kit/components/kbd.tsx": { kind: "visual-source", change: "Kbd spacing/padding moves onto the 4px ladder.", evidence: visualShots },
   "web/src/ui/kit/components/separator.tsx": { kind: "visual-source", change: "Separator spacing/color token alignment.", evidence: visualShots },
   "web/src/ui/kit/components/spinner.tsx": { kind: "visual-source", change: "Spinner ink/sizing token alignment.", evidence: visualShots },
-  "web/src/ui/kit/components/tooltip.tsx": { kind: "visual-source", change: "Tooltip offset/spacing uses shared tokens.", evidence: visualShots },
   "web/src/ui/kit/layout/resizable-pane.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false and viewportWidthPx?: number | (() => number) opt-outs; default path untouched.", exemption: "Both props are opt-in preview hooks; production callers never pass them. Product workspace/settings/board before/after parity + TUI tests cover the default path." },
   "web/src/ui/kit/layout/settings-shell.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false; skips storage read/write only when explicitly false.", exemption: "Opt-in persist guard only; production callers omit it. Settings before/after screenshots + storage key parity + TUI tests." },
   "web/src/ui/kit/layout/sidebar.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false; default behavior unchanged.", exemption: "Opt-in persist guard only; production callers omit it. Workspace geometry/storage parity + TUI tests." },
@@ -268,7 +263,7 @@ report.fileAudit = changedProduction.map((file) => {
   };
 });
 const missingAudit = report.fileAudit.filter((row) => row.kind === "unclassified" || (row.kind === "visual-source" && !row.evidencePresent));
-check("all 17 production files (16 kit/theme + the 390 state-chip touch floor) have before/after screenshots or an explicit exemption", changedProduction.length === 17 && missingAudit.length === 0, JSON.stringify({ changedProduction, missingAudit }));
+check("all 12 production files (11 shared kit/theme + the 390 state-chip touch floor) have before/after screenshots or an explicit exemption", changedProduction.length === 12 && missingAudit.length === 0, JSON.stringify({ changedProduction, missingAudit }));
 
 const failed = report.checks.filter((entry) => !entry.pass);
 report.summary = { checks: report.checks.length, passed: report.checks.length - failed.length, failed: failed.length, screenshots: fs.readdirSync(path.join(OUT, "production"), { recursive: true }).filter((entry) => String(entry).endsWith(".png")).length };

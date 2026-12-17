@@ -47,8 +47,8 @@ export function Popover(props: {
       trigger={props.trigger}
       placement={props.placement ?? "bottom"}
       align={props.align ?? "center"}
-      offset={props.offset ?? space.sm}
-      margin={space.sm}
+      offset={props.offset ?? 6}
+      margin={8}
       closeOnEscape={props.closeOnEscape ?? true}
       closeOnPressOutside={props.closeOnPressOutside ?? true}
       onOpenChange={(event) => props.onOpenChange?.(event)}
@@ -57,10 +57,7 @@ export function Popover(props: {
           minWidth: props.width ?? 280,
           maxWidth: 420,
           maxHeight: "88%",
-          // Popup outer padding is one step above the content stack (16 > 12):
-          // the frame separates the bubble from what is behind it, while the
-          // inner gap keeps its own children in one group.
-          padding: space.xl,
+          padding: space.lg,
           borderRadius: radius.lg,
           borderCurve: "continuous",
           ...glassPopover(),
@@ -68,7 +65,7 @@ export function Popover(props: {
         props.style ?? null,
       ]}
     >
-      <View accessibilityLabel={props.accessibilityLabel} testID={props.testID} style={{ flexDirection: "column", gap: space.lg }}>
+      <View accessibilityLabel={props.accessibilityLabel} testID={props.testID} style={{ flexDirection: "column", gap: space.md }}>
         {props.children}
       </View>
     </NativePopover>

@@ -8,7 +8,7 @@ Define the standalone ComponentsPreview review app that extends the existing kit
 
 ### Requirement: Canvas mode MUST show the complete canonical live inventory together
 
-Canvas mode MUST represent each canonical manifest id once as live, read-only, or explicitly BLOCKED/UNCOVERED. Safe entries use real generated renderers; single-item and canvas share entry rendering, while kit mode remains independent. No duplicate inventory, bitmap, recursive entry, NSH edit, or production `web/src/**` edit is allowed. See design for card counts, provider and safety details.
+Canvas mode MUST represent each canonical manifest id once as live, read-only, or explicitly BLOCKED/UNCOVERED. Safe entries use real generated renderers; single-item and canvas share entry rendering, while kit mode remains independent. No duplicate inventory, bitmap, recursive entry, or NSH edit is allowed. Production `web/src/**` edits follow the 12-file carve-out below. See design for card counts, provider and safety details.
 
 #### Scenario: A reviewer opens the all-components overview
 - **WHEN** the reviewer opens `?mode=canvas`
@@ -24,6 +24,7 @@ Canvas mode MUST represent each canonical manifest id once as live, read-only, o
 - **AND** production appearance/settings/pane keys remain unchanged, without restoring or clearing storage to conceal writes
 
 ### Requirement: Canvas navigation MUST use a bounded, measurable camera without stealing controls
+
 
 The preview MUST transform live Views using NSH transform/responder patterns, with local camera scale/pan, a finite generous world derived from actual group/card bounds, pointer-anchored Ctrl/Meta-wheel zoom, centroid-anchored pinch, two-axis wheel and mouse/touch pan, existing-kit +/-/Fit/Reset, and keyboard navigation. Interaction ownership MUST protect editable inputs, child controls, selectable text, nested scroll owners, and overlays. Camera transforms MUST NOT remount demos.
 
