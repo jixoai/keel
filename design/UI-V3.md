@@ -82,7 +82,8 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
   semibold 墨色文字 + 品牌色图标；未选中 = `shell-material-muted`。分组 caption 保留
   testID，12px、muted；Settings 固定底部。手机底栏选中同样用玉色图标/文字 + tint。
 - **设置首页**：桌面 `/settings` 只显示「分组栏 + 首页内容」两列，不在首页挂出二级
-  section 栏；打开具体 section 才进入三栏。手机保持单列 master→detail 与底栏入口。
+  section 栏；打开具体 section 才进入三栏。宽屏（≥1280）首页分组卡片为**两列网格**，
+  六个分组与全部 14 个 section 入口在一屏 1280×900 内全部可见；窄屏单列。
   **每个分组卡片内直接列出该组全部 section 入口（可点、带图标，所有宽度可见）**，
   满足 Owner #381「设置页功能不能藏」的既有信号；最终形态等 Owner 对 A/B/C 澄清后定。
 - **右侧状态栏打开时**：主列收窄到 320px 下限，头部的运行状态徽标与会话模型 chip 让位
@@ -100,8 +101,11 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
 - **按需操作**：桌面端行尾 `...` 仅在 hover / 聚焦 / 当前会话时可见（保持挂载与可访问，
   键盘 Tab 可达）；触控布局与 TUI 保持常显。Bot 分组标题、置顶分组 caption 使用
   12–13px semibold muted；空态/错误/加载/权限四态使用同一结构：标题 + 一句说明 + 一个动作。
-- **文案**：工作区可见文案全部进 `web/locales/{zh-CN,en}.json`，中文保持既有字面
-  （测试与用户预期不变），英文提供同等质量文案。
+- **文案**：外壳、工作列默认视图（Sessions/Bots 分组、行状态、相对时间、搜索与空/错/载/权限态、
+  Projects 顶层状态）、欢迎页与输入区文案全部进 `web/locales/{zh-CN,en}.json`；中文保持既有
+  字面，英文提供同等质量文案。**本 slice 的英文一致性验收范围是 welcome + work list 路由**；
+  右侧状态栏事实文案、`reasoningLabel`（头部模型 chip 的「· 高」）与模型选择器对话框、
+  对话正文/审批卡、Projects 深层与 Project 表单留待 Slice 2/4（见 tasks.md §5.3 与 PR 声明）。
 
 ### 1.4 欢迎页与输入区（Slice 1）
 
@@ -111,6 +115,11 @@ console/page 错误 0、横向溢出 0）。截图只作事实记录，不替代
   点击只预填、不发送；`conversation-welcome-suggestion-{1..3}` 与 56px 高度不变。
 - **输入面**：`ComposerSurface` 改为 16px 圆角 + 1px `border` + 轻阴影；hover 不再改变底色；
   focus-within 用品牌色 2px ring；`padding 12px`、内部间距 8px。390 下 44px 触控。
+- **390 统一 gutter = 20px**（`workshop.mobileGutter`）：工作列头部/模式/搜索/行、欢迎块、
+  欢迎与普通会话的 ComposerDock、设置内容同用这一边距，不再四套并存。
+- **窄输入区（右侧状态栏打开的主列 / 390 忙碌）**：工具条自动折成两行（附件+投递方式 /
+  停止+发送右对齐），发送按钮始终位于输入面内；权限态只渲染一份工作列，且隐藏
+  New / 搜索 / 模式切换等不可用操作。
 - **忙碌工具条**（后续 slice 继续收）：本期仅保证输入面与欢迎页构图；队列/引导切换、
   停止与发送的层级在 Slice 2 处理。
 

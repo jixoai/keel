@@ -17,7 +17,12 @@
 import { expect, open, test } from "nsh/test";
 
 const harness = (scenario: string, width = 1440) =>
-  open("./chat-view.harness.tsx", { width, host: { params: { fixture: true, scenario } } });
+  open("./chat-view.harness.tsx", {
+    width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true, scenario } },
+  });
 
 const screenOf = (view: { texts: () => string[] }) => view.texts().join("\n");
 

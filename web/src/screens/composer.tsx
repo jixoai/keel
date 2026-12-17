@@ -309,6 +309,10 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   // column can also be narrow while the window is not (the right status pane
   // is open), so the measured width drops the hint too.
   const showHint = () => !props.compact && (composerWidth() === 0 || composerWidth() >= 460);
+  /** A narrow composer (the right status pane open at 1280, or a phone while
+   * a run is active) stacks the toolbar into two rows so Stop and Send stay
+   * inside the writing surface instead of pushing Send past its edge. */
+  const stackedToolbar = () => busy() && composerWidth() > 0 && composerWidth() < 420;
   const fieldHeight = () => Math.min(Math.max(inputHeight(), oneLine()), fieldCeiling());
   const touchLayout = () => props.compact === true || platform.idiom === "phone";
 
@@ -918,7 +922,8 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
             </If>
           </View>
         </If>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+        <View style={{ flexDirection: stackedToolbar() ? "column" : "row", alignItems: "center", gap: space.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", flexShrink: 0 }}>
           <If when={options().attachments}>
             {/* A terminal draws no icon-only action: the same attach action
                 becomes a short text button there. */}
@@ -970,7 +975,8 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               </If>
             </Tabs>
           </If>
-          <View style={{ flex: 1 }} />
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "flex-end", ...(stackedToolbar() ? { alignSelf: "stretch" } : { flex: 1, minWidth: 0 }) }}>
           <If when={showHint() && busy()}>
             <Text
               testID="composer-hint"
@@ -1024,6 +1030,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               />
             </If>
           </If>
+          </View>
         </View>
       </ComposerSurface>
     </View>

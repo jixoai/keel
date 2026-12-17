@@ -1893,5 +1893,8 @@
   "work.projects.errorTitle": "项目加载失败",
   "work.projects.retry": "重试",
   "work.projects.emptyTitle": "还没有项目",
-  "work.projects.emptyDescription": "先建一个项目，再把 Bot 与会话按工作目标组织起来。"
+  "work.projects.emptyDescription": "先建一个项目，再把 Bot 与会话按工作目标组织起来。",
+  "work.projects.errorReason": "服务暂时不可用，请重试。",
+  "error.serviceUnavailable": "服务暂不可用",
+  "error.serviceUnavailableDetail": "服务暂不可用：%{detail}"
 }

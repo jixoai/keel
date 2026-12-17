@@ -4,13 +4,11 @@
 
 ### Requirement: 工作区与外壳文案双语一致
 
-本次改动的外壳/工作列默认视图（Sessions、Bots 分组、行状态、相对时间、搜索与空/错/载/权限态）、
-欢迎页与输入区的可见文案（标题、按钮、模式切换、搜索占位、建议行、无障碍标签）MUST 通过
-`t(key)` 渲染，并在 `web/locales/en.json` 与 `web/locales/zh-CN.json` 同时存在同参数 key。
-中文 MUST 保持既有产品字面；英文 MUST 完整，不得回退为中文。fixture 的用户内容
-（会话标题、审批问题、Bot 名称）可保持原文。同一屏中 MUST NOT 混用未翻译的英文外壳与
-中文主区（或反之）。Projects 深层列表/Project 表单与对话正文/审批卡仍属后续 slice，
-本 change 的 `tasks.md` 必须逐项记录，不得冒充已迁移。
+本次改动的外壳、工作列默认视图（Sessions/Bots/权限态等）、欢迎页与输入区文案 MUST 经
+`t(key)` 渲染并在 `en`/`zh-CN` 同时存在同参数 key；中文保持既有字面，英文完整。fixture
+用户内容可保持原文，错误原因 MUST 走 locale 且不得出现 `fixture` 等内部词。英文验收范围
+限定为 welcome + work list 路由；状态栏事实、reasoningLabel、模型选择器对话框、对话正文/
+审批卡、Projects 深层与 Project 表单留待 Slice 2/4，MUST 在 tasks.md 与 PR 列明。
 
 #### Scenario: 英文环境工作区
 - **WHEN** 以 `locale: "en"`（或英文系统）打开 `/?fixture=1`

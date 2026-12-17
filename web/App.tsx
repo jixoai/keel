@@ -474,7 +474,9 @@ function Workspace() {
         (singleColumn() && screen() === "list") || !can("session.read") || !store.activeId() ? undefined : <WorkspaceHeader />
       }
       sidebar={
-        singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
+        // Without session.read the single main column already renders the one
+        // permission face; a wide sidebar would duplicate the whole list chrome.
+        singleColumn() || !can("session.read") ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
       }
       main={
         // The permission is the render authority for the conversation in BOTH

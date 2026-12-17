@@ -48,8 +48,10 @@
 - `design/UI-V3.md`（方向与审计）、`web/locales/en.json`、`web/locales/zh-CN.json`。
 - `web/src/screens/books/shell.tsx`、`web/src/screens/system-bar.tsx`、
   `web/src/screens/settings-frame.tsx`、`web/src/screens/work-navigation.tsx`、
-  `web/src/screens/messages.tsx`、`web/src/ui/kit/layout/composer-dock.tsx`、
-  `web/src/ui/kit/index.ts`（kit 导出按需）、`web/App.tsx`（若需 header/empty 标题）。
+  `web/src/screens/messages.tsx`、`web/src/screens/composer.tsx`、
+  `web/src/ui/kit/layout/composer-dock.tsx`、`web/src/ui/kit/tokens.ts`、
+  `web/src/ui/run-state.ts`、`web/src/data/http.ts`、`web/src/data/fixture-identity.ts`、
+  `web/App.tsx`。
 - 测试：受影响 TUI/web 测试更新或新增（不删既有断言）；新增 `keel-ui-overhaul-v2` 证据脚本
   与 before/after 截图、HTML 报告。
 - API/schema/migration：无。

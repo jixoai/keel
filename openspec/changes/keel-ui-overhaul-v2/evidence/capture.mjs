@@ -296,7 +296,8 @@ const results = {
   overflow: [],
   consoleErrors: {},
   fileAudit: [],
-  testFiles: [],
+  changedTestFiles: [],
+  testScope: "changedTestFiles lists only test files changed by this PR (locale pins + new regression assertions); full TUI shard files and CI run results are recorded in the PR body and tasks.md.",
   uncovered: [],
 };
 
@@ -444,20 +445,33 @@ async function captureRoutes(chrome, phase, baseUrl) {
         })()`);
         observe(phase, "workspace1280", facts);
       } else {
-        await shot(chrome, phase, `workspace-list-390-${theme}`);
         const facts = await chrome.evaluate(`(() => {
           const q = (s) => document.querySelector(s);
+          const rect = (s) => { const el = q(s); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
           const menu = q('[data-testid="session-row-menu-demo-approval"]');
           let menuOpacity = null;
           for (let el = menu; el && el !== document.body; el = el.parentElement) {
             const o = getComputedStyle(el).opacity;
             if (o !== "1") { menuOpacity = o; break; }
           }
-          return { headerPresent: !!q('[data-testid="workspace-header"]'), rowMenuOpacity: menuOpacity ?? "1" };
+          return {
+            headerPresent: !!q('[data-testid="workspace-header"]'),
+            rowMenuOpacity: menuOpacity ?? "1",
+            tabs: rect('[data-testid="work-mode-tabs"]'),
+            row: rect('[data-testid="session-row-demo-approval"]'),
+            chip: rect('[data-testid^="project-chip-"]'),
+          };
         })()`);
-        observe(phase, "workspace390list", facts);
+        await shot(chrome, phase, `workspace-list-390-${theme}`);
+        observe(phase, `workspace390list-${theme}`, facts);
         await chrome.click('[data-testid="session-row-demo-empty"]');
         await chrome.wait("document.querySelector('[data-testid=conversation-welcome]')");
+        const welcome390 = await chrome.evaluate(`(() => {
+          const q = (s) => document.querySelector(s);
+          const rect = (s) => { const el = q(s); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
+          return { composer: rect('[data-testid="composer-surface"]'), suggestion: rect('[data-testid="conversation-welcome-suggestion-1"]') };
+        })()`);
+        observe(phase, `workspace390welcome-${theme}`, welcome390);
         await shot(chrome, phase, `workspace-welcome-390-${theme}`);
       }
       // ── Conversation + status pane ───────────────────────────────────────
@@ -491,6 +505,18 @@ async function captureRoutes(chrome, phase, baseUrl) {
         observe(phase, `conversation1280-${theme}`, convo);
         await chrome.click('[data-testid="workspace-header-side-pane"]');
         await chrome.wait("document.querySelector('[data-testid=session-status-pane]')");
+        const statusBusy = await chrome.evaluate(`(() => {
+          const q = (s) => document.querySelector(s);
+          const rect = (s) => { const el = q(s); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
+          return {
+            paneToggle: rect('[data-testid="workspace-header-side-pane"]'),
+            composer: rect('[data-testid="composer-surface"]'),
+            send: rect('[data-testid="composer-send"]'),
+            stop: rect('[data-testid="composer-stop"]'),
+            mode: rect('[data-testid="composer-mode"]'),
+          };
+        })()`);
+        observe(phase, `statusBusy1280-${theme}`, statusBusy);
         await shot(chrome, phase, `conversation-status-1280-${theme}`);
         // After this change the pane toggle stays reachable while the pane is
         // open (state/model step aside). Baseline leaves it under the pane, so
@@ -510,11 +536,18 @@ async function captureRoutes(chrome, phase, baseUrl) {
       await shot(chrome, phase, `settings-${vp.name}-${theme}`);
       const settings = await chrome.evaluate(`(() => {
         const home = document.querySelector('[data-testid="settings-home"]');
+        const rectOf = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
+        const groups = [...document.querySelectorAll('[data-testid^="settings-home-group-"]')];
         return {
           sectionsRail: !!document.querySelector('[data-testid="settings-sections"]'),
           groupsRail: !!document.querySelector('[data-testid="settings-groups"]'),
           homeSectionEntries: home ? home.querySelectorAll('[data-testid^="settings-section-"]').length : 0,
           hasModelsEntry: !!document.querySelector('[data-testid="settings-home"] [data-testid="settings-section-models"]'),
+          homeRect: home ? rectOf(home) : null,
+          groupRects: groups.map((el) => ({ id: el.getAttribute("data-testid"), ...rectOf(el) })),
+          groupColumns: new Set(groups.map((el) => Math.round(el.getBoundingClientRect().x))).size,
+          maxGroupBottom: groups.length ? Math.max(...groups.map((el) => Math.round(el.getBoundingClientRect().bottom))) : 0,
+          viewportHeight: window.innerHeight,
         };
       })()`);
       observe(phase, `settings${vp.name}-${theme}`, settings);
@@ -562,12 +595,19 @@ async function captureStates(chrome, phase, baseUrl) {
       await ensureTheme(chrome, theme);
       await ensureSidebarExpanded(chrome);
       await shot(chrome, phase, `state-error-${vp.name}-${theme}`);
-      observe(phase, `stateErrorText-${vp.name}-${theme}`, await chrome.evaluate("document.body.innerText.slice(0, 600)"));
+      observe(phase, `stateErrorText-${vp.name}-${theme}`, await chrome.evaluate("(() => { const el = document.querySelector('[data-testid=projects-error]'); return (el ? el.innerText : document.body.innerText).slice(0, 600); })()"));
       // permission — existing fixture session.read denial
       await chrome.navigate(`${baseUrl}/?fixture=1&permission=session-denied`);
       await chrome.wait("document.querySelector('[data-testid=work-permission]')");
       await ensureTheme(chrome, theme);
       await shot(chrome, phase, `state-permission-${vp.name}-${theme}`);
+      observe(phase, `statePermission-${vp.name}-${theme}`, await chrome.evaluate(`(() => ({
+        workNavCount: document.querySelectorAll('[data-testid="work-navigation"]').length,
+        newButtons: document.querySelectorAll('[data-testid="session-new"]').length,
+        searchFields: document.querySelectorAll('[data-testid="session-search"]').length,
+        modeTabs: document.querySelectorAll('[data-testid="work-mode-tabs"]').length,
+        text: document.body.innerText.slice(0, 400),
+      }))()`));
     }
   }
 }
@@ -637,12 +677,15 @@ function buildFileAudit(shotIndex) {
     "web/src/screens/work-navigation.tsx": { before: ["workspace-welcome-1280-dark", "workspace-list-390-dark", "workspace-list-390-light"], after: ["workspace-welcome-1280-dark", "workspace-list-390-dark", "workspace-list-390-light", "conversation-1280-dark"], note: "Work index: single filled New, ghost New project, icon search field, two-line rows + conditional third line, hover/focus row menu, localized copy/state/relative time." },
     "web/src/ui/kit/layout/composer-dock.tsx": { before: ["conversation-1280-dark", "conversation-1280-light"], after: ["conversation-1280-dark", "conversation-1280-light"], note: "ComposerSurface: 1px border, soft shadow, no hover repaint, focus ring kept." },
     "web/src/ui/run-state.ts": { before: ["workspace-welcome-1280-dark", "conversation-390-dark"], after: ["workspace-welcome-1280-dark", "conversation-390-dark"], note: "Locale-backed run-state/queue text for rows and header (legacy literal table retained for existing tests)." },
+    "web/src/data/fixture-identity.ts": { before: ["state-error-1280-dark"], after: ["state-error-1280-dark", "state-error-390-light"], note: "Fixture navigation failure reason is localized via t() and contains no internal 'fixture' wording; mapped to the real error state." },
+    "web/src/data/http.ts": { before: ["state-error-1280-dark"], after: ["state-error-1280-dark", "state-error-390-light"], note: "503 user-facing prefix follows the interface language; zh copy preserved; mapped to the error face." },
+    "web/src/ui/kit/tokens.ts": { before: ["workspace-welcome-1280-dark", "workspace-list-390-dark"], after: ["workspace-welcome-1280-dark", "workspace-list-390-dark", "workspace-welcome-390-dark"], note: "Adds workshop.mobileGutter=20 / mobileMaxWidth=767 and unifies welcomeMeasure/suggestionWidth=600 with UI-V3." },
   };
   const audit = [];
   for (const file of changed) {
     const kind = /\.test\./.test(file) ? "test" : "visual";
     if (kind === "test") {
-      results.testFiles.push(file);
+      results.changedTestFiles.push(file);
       continue;
     }
     const entry = mapping[file];
@@ -672,6 +715,11 @@ function buildFileAudit(shotIndex) {
 function buildChecks() {
   const b = results.observations.before ?? {};
   const a = results.observations.after ?? {};
+  // ABC review P0: permission face must be one column and must not offer fake actions.
+  for (const [vpName, theme] of [["1280", "dark"], ["1280", "light"], ["390", "dark"], ["390", "light"]]) {
+    const sp = a[`statePermission-${vpName}-${theme}`] ?? {};
+    check(`after: permission state is one face with no fake actions (${vpName}/${theme})`, sp.workNavCount === 1 && sp.newButtons === 0 && sp.searchFields === 0 && sp.modeTabs === 0, { before: b[`statePermission-${vpName}-${theme}`], after: sp });
+  }
   // Every shot was checked for overflow when taken; add the aggregate gate here.
   check("after: zero console/page errors", (results.consoleErrors.after ?? []).length === 0, (results.consoleErrors.after ?? []).length);
   check("before: zero console/page errors", (results.consoleErrors.before ?? []).length === 0, (results.consoleErrors.before ?? []).length);
@@ -681,7 +729,7 @@ function buildChecks() {
   check("after: redundant workspace header hidden when no session is open", w.headerPresent === false, { before: b.workspace1280?.headerPresent, after: w.headerPresent });
   check("after: work index has one filled primary action (New) and a quiet New project", !!w.sessionNewBg && w.sessionNewBg !== "rgba(0, 0, 0, 0)" && w.newProjectBg !== w.sessionNewBg, { sessionNewBg: w.sessionNewBg, newProjectBg: w.newProjectBg });
   check("after: desktop row action is hidden until hover/focus/active", w.rowMenuOpacity === "0", { before: b.workspace1280?.rowMenuOpacity, after: w.rowMenuOpacity });
-  check("after: touch row keeps its action visible (390)", a.workspace390list?.rowMenuOpacity === "1", { before: b.workspace390list?.rowMenuOpacity, after: a.workspace390list?.rowMenuOpacity });
+  check("after: touch row keeps its action visible (390)", a["workspace390list-dark"]?.rowMenuOpacity === "1" && a["workspace390list-light"]?.rowMenuOpacity === "1", { before: b["workspace390list-dark"]?.rowMenuOpacity, after: a["workspace390list-dark"]?.rowMenuOpacity });
   check("after: welcome suggestions are 56px rows inside a bordered group", w.welcomeRows?.length === 3 && w.welcomeRows.every((r) => r.height >= 56) && w.welcomePanelBorder === "1px", { rows: w.welcomeRows, panelBorder: w.welcomePanelBorder, beforeRows: b.workspace1280?.welcomeRows });
   check("after: primary nav selected state has accent fill + semibold text", !!w.navSelected?.bg && w.navSelected.bg !== "rgba(0, 0, 0, 0)" && w.navSelected.bg !== w.navUnselected?.bg && Number(w.navSelectedText?.fontWeight) >= 600 && Number(w.navUnselectedText?.fontWeight) < 600, { selected: w.navSelected, selectedText: w.navSelectedText, unselected: w.navUnselected, unselectedText: w.navUnselectedText, before: b.workspace1280?.navSelected });
   // Composer surface
@@ -710,12 +758,52 @@ function buildChecks() {
       const ee = a[`stateEmptyText-${vpName}-${theme}`] ?? "";
       const er = a[`stateErrorText-${vpName}-${theme}`] ?? "";
       if (vpName === "1280" && theme === "dark") {
-        check("after: empty/error work states keep English copy", ee.includes("No matching sessions") && !ee.includes("消息结果") && er.includes("Could not load projects") && !er.includes("项目加载失败"), { emptyHasChinese: ee.includes("消息结果"), errorHasChinese: er.includes("项目加载失败") });
+        check("after: empty work state keeps English copy", ee.includes("No matching sessions") && !ee.includes("消息结果"), { emptyHasChinese: ee.includes("消息结果") });
       }
     }
   }
+  // 390 unified gutter + chip floor (P1 vision).
+  for (const [vpName, theme] of [["390", "dark"], ["390", "light"]]) {
+    const l = a[`workspace390list-${theme}`] ?? {};
+    const wl = a[`workspace390welcome-${theme}`] ?? {};
+    const conv = a[`conversation390-${theme}`] ?? {};
+    const rowX = l.row?.x ?? -1;
+    const tabsX = l.tabs?.x ?? -1;
+    const chipH = l.chip?.h ?? 0;
+    const composerX = wl.composer?.x ?? -1;
+    const composerRight = wl.composer?.right ?? 9999;
+    const suggX = wl.suggestion?.x ?? -1;
+    const suggRight = wl.suggestion?.right ?? 9999;
+    check(`after: 390 work list tabs/rows share the 20px gutter (${theme})`, Math.abs(rowX - 20) <= 1 && Math.abs(tabsX - 20) <= 1 && (l.row?.right ?? 0) <= 371 && (l.tabs?.right ?? 0) <= 371, { row: l.row, tabs: l.tabs });
+    check(`after: 390 project chip meets the 44px touch floor (${theme})`, chipH >= 44, { chip: l.chip });
+    check(`after: 390 welcome suggestions use the same 20px gutter (${theme})`, suggX >= 20 && suggX <= 22 && suggRight <= 371, { suggestion: wl.suggestion });
+    check(`after: 390 welcome and conversation composer share the 20px gutter (${theme})`, Math.abs(composerX - 20) <= 1 && composerRight <= 371 && Math.abs((conv.composerRect?.x ?? -1) - 20) <= 1 && (conv.composerRect?.x ?? 0) + (conv.composerRect?.w ?? 9999) <= 371, { welcomeComposer: wl.composer, conversationComposer: conv.composerRect });
+  }
+  // 1280 right status pane + busy composer: Send must stay inside the surface (P1 vision).
+  for (const theme of THEMES) {
+    const sb = a[`statusBusy1280-${theme}`] ?? {};
+    const sendOk = !!sb.send && sb.send.w > 0 && sb.send.h > 0 && !!sb.composer && sb.send.x >= sb.composer.x - 1 && sb.send.right <= sb.composer.right + 1 && sb.send.bottom <= sb.composer.bottom + 1;
+    check(`after: status-pane open + busy keeps Send visible inside the composer (${theme})`, sendOk, { before: b[`statusBusy1280-${theme}`], after: sb });
+    const tog = sb.paneToggle;
+    check(`after: status-pane toggle stays reachable while the pane is open (${theme})`, !!tog && tog.w > 0 && tog.h > 0 && tog.right <= 1280 && tog.bottom <= 900, { before: b[`statusBusy1280-${theme}`]?.paneToggle, after: tog });
+  }
+  // Error face copy: English launch must not show Chinese or "fixture".
+  for (const [vpName, theme] of [["1280", "dark"], ["1280", "light"], ["390", "dark"], ["390", "light"]]) {
+    const et = (a[`stateErrorText-${vpName}-${theme}`] ?? "").replace(/\s+/g, " ");
+    check(`after: error face copy is localized with no fixture wording (${vpName}/${theme})`, !/[\u4e00-\u9fff]/.test(et) && !/fixture/i.test(et) && et.includes("temporarily unavailable"), { before: (b[`stateErrorText-${vpName}-${theme}`] ?? "").replace(/\s+/g, " ").slice(0, 120), after: et.slice(0, 180) });
+  }
+  // Settings home at 1280: all 6 groups / 14 entries in the first 900px, two columns; phone one column + 20px gutter.
+  for (const [vpName, theme] of [["1280", "dark"], ["1280", "light"]]) {
+    const st = a[`settings${vpName}-${theme}`] ?? {};
+    const stb = b[`settings${vpName}-${theme}`] ?? {};
+    check(`after: 1280 settings home fits all groups and 14 entries in the first screen (${theme})`, st.groupRects?.length === 6 && st.homeSectionEntries === 14 && st.groupColumns >= 2 && st.maxGroupBottom <= 900, { beforeMaxBottom: stb.maxGroupBottom, maxGroupBottom: st.maxGroupBottom, groups: st.groupRects?.length, entries: st.homeSectionEntries, columns: st.groupColumns, viewportHeight: st.viewportHeight });
+  }
+  for (const theme of THEMES) {
+    const st = a[`settings390-${theme}`] ?? {};
+    check(`after: 390 settings content uses the shared 20px gutter (${theme})`, (st.homeRect?.x ?? -1) >= 19 && (st.homeRect?.x ?? 0) <= 22 && (st.homeRect?.right ?? 999) <= 371, { homeRect: st.homeRect });
+  }
   const ec = w.englishCopy ?? {};
-  check("after: English workspace copy is coherent (chrome + list + welcome + composer copy)", ec.hasNewProject === true && ec.hasSearch === true && ec.hasWelcome === true && ec.hasZhNewProject === false && ec.hasZhSearch === false && ec.hasZhWaiting === false && ec.hasZhRunning === false, { before: b.workspace1280?.englishCopy, after: ec });
+  check("after: English welcome/work-list copy is coherent (chrome + list + welcome + composer copy)", ec.hasNewProject === true && ec.hasSearch === true && ec.hasWelcome === true && ec.hasZhNewProject === false && ec.hasZhSearch === false && ec.hasZhWaiting === false && ec.hasZhRunning === false, { before: b.workspace1280?.englishCopy, after: ec });
   // Locale observations
   check("after: zh workspace keeps Chinese copy", a.zhWelcome?.hasTitle === true && a.zhWelcome?.hasNewProject === true && a.zhWelcome?.hasSearch === true && a.zhWelcome?.hasEnglishTitle === false, a.zhWelcome);
   // State presence observations
@@ -813,14 +901,16 @@ ${stateGrid}
 <h2>6. Per-file audit (changed production files)</h2>
 <table><thead><tr><th>file</th><th>kind</th><th>before</th><th>after</th><th>note</th></tr></thead><tbody>${auditRows}</tbody></table>
 <p class="ok">UNCOVERED = ${report.uncovered.length}${report.uncovered.length ? " · " + esc(report.uncovered.join(", ")) : ""}</p>
-<p class="muted">Changed test files (not UI screenshots; covered by TUI test runs and locale pins): ${esc((report.testFiles || []).join(", "))}</p>
+<p class="muted">Changed test files (locale pins + regression assertions; this list is not the full test run — full TUI shard files and CI run results are in the PR body and tasks.md): ${esc((report.changedTestFiles || []).join(", "))}</p>
 
 <h2>7. Scope and honest boundaries</h2>
 <ul class="muted">
   <li>Before/after are real packaged web builds: before = <code>${esc(report.baseRef)}</code> baseline, after = this change's worktree build.</li>
   <li>States use existing fixture knobs only: <code>?delay</code> (loading), real search query (empty), <code>?fail=navigation</code> (error), <code>?permission=session-denied</code> (permission), default fixture (success).</li>
-  <li>Not claimed: live server reachability, native window material/menus/tray, real device/touch hardware; fixture user content stays verbatim in both languages.</li>
-  <li>Deferred to Slice 2/4 (recorded in tasks.md): Projects deep list/project form copy, conversation transcript/approval card copy, Board/Bots/Teams/Settings content redesigning.</li>
+  <li>Not claimed: live server reachability, native window material/menus/tray, real device/touch hardware; fixture user content (titles, bot names) stays verbatim in both languages; fixture error reason is localized and contains no "fixture" wording.</li>
+  <li>English coherence in this slice is verified for the <strong>welcome + work-list (Sessions/Bots/Projects top level)</strong> routes only.</li>
+  <li>Deferred to Slice 2/4 (recorded in tasks.md): right status-pane fact copy (<code>session-status-pane.tsx</code>), <code>reasoningLabel</code> (header chip "· 高"), model-picker dialog, conversation transcript/approval card copy, Projects deep list/Project form, Board/Bots/Teams/Settings content redesigning.</li>
+  <li>Alpha hosting note: static alpha hosting has no SPA fallback for direct deep links like <code>/settings</code> or <code>/board</code>; start from the root and navigate (source behavior is not affected).</li>
 </ul>
 </main></body></html>`;
 }
@@ -897,8 +987,14 @@ The script starts its own loopback static servers, drives headless Chrome over C
 1280×900 / 390×844 × dark/light, the five workspace states, and the zh-CN launch, and fails
 when any check fails, any console/page error or horizontal overflow is seen, or a changed
 production file is unmapped (UNCOVERED ≠ 0). Fixture user content stays verbatim; no live
-backend, native window or device is claimed. Deferred Slice 2/4 copy and layouts are listed
-in \`tasks.md\`.
+backend, native window or device is claimed.
+
+English coherence is verified for welcome + work-list routes only. Deferred Slice 2/4 copy
+and layouts (status pane facts, reasoningLabel, model picker dialog, conversation body,
+Projects deep list/Project form, Board/Bots/Teams/Settings content) are listed in
+\`tasks.md\`. The changed-test-file list above is only this PR's touched tests; full test
+and CI-run results live in the PR body / tasks.md. Static alpha hosting has no SPA deep-link
+fallback: start from the root and navigate.
 `;
   writeFileSync(path.join(outDir, "README.md"), readme);
   log(`report: ${path.join(outDir, "report.html")}`);

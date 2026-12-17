@@ -1893,5 +1893,8 @@
   "work.projects.errorTitle": "Could not load projects",
   "work.projects.retry": "Retry",
   "work.projects.emptyTitle": "No projects yet",
-  "work.projects.emptyDescription": "Create a project to organize Bots and sessions around a goal."
+  "work.projects.emptyDescription": "Create a project to organize Bots and sessions around a goal.",
+  "work.projects.errorReason": "The service is temporarily unavailable. Please try again.",
+  "error.serviceUnavailable": "Service unavailable",
+  "error.serviceUnavailableDetail": "Service unavailable: %{detail}"
 }

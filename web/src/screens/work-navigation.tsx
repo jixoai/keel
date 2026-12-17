@@ -63,6 +63,7 @@ import {
   rowHeight,
   IconButton,
   touchHeightProp,
+  workshop,
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
 } from "../ui/kit";
 import { Icon } from "../ui/icons";
@@ -224,7 +225,7 @@ function ProjectChip(props: { projectId: string; name: string; logo?: ProjectLog
       variant="ghost"
       size="sm"
       accessibilityLabel={t("work.project.openA11y", { name: props.name })}
-      style={{ minHeight: rowHeight.compact, paddingHorizontal: space.xs, flexDirection: "row", alignItems: "center", gap: space.xs }}
+      style={{ minHeight: isMobile() || !platform.desktop ? touchTarget : rowHeight.compact, paddingHorizontal: isMobile() || !platform.desktop ? space.md : space.xs, flexDirection: "row", alignItems: "center", gap: space.xs }}
       onPress={props.onPress}
     >
       <ProjectLogo name={props.name} logo={props.logo} size={20} />
@@ -247,24 +248,18 @@ function SessionWorkRow(props: {
   const menuOpen = signal(false);
   // Desktop rows keep secondary actions out of the scan path: the trailing
   // menu appears while the pointer or keyboard focus is on the row (or the
-  // row is the open one). Touch and terminal layouts have no hover, so they
-  // keep it visible. The control stays mounted either way: app tests press
-  // it by id, and keyboard Tab still reaches it.
+  // row is the open one). Touch layouts have no hover, so they keep it
+  // visible; the control stays mounted either way (tests and Tab reach it).
   const hovered = signal(false);
   const focused = signal(false);
+  const touchLayout = () => isMobile() || !platform.desktop || platform.idiom === "terminal";
   const menuVisible = () =>
-    isMobile() ||
-    // A terminal has no pointer hover; its row action stays in the cell
-    // layout so keyboard and TUI tests reach the same mounted control.
-    platform.idiom === "terminal" ||
+    touchLayout() ||
     hovered() ||
     focused() ||
     props.activeId === props.row.sessionId ||
     props.located === true;
   const chips = () => props.row.projectChips ?? [];
-  const hasMeta = () =>
-    chips().length > 0 ||
-    (props.row.sharedWithMe === true && !!props.row.ownerDisplayName);
   const openExport = async () => {
     try {
       const { view, jsonl } = await sessionQueryAccess.exportSession(props.row.sessionId);
@@ -305,10 +300,10 @@ function SessionWorkRow(props: {
       style={{
         minHeight: props.compact ? rowHeight.session : rowHeight.sessionTall,
         flexDirection: "row",
-        alignItems: "stretch",
+        alignItems: "center",
         gap: space.md,
-        paddingRight: space.xs,
-        paddingVertical: space.md,
+        paddingRight: space.sm,
+        paddingVertical: space.xs,
         borderRadius: radius.md,
         ...corners(),
         backgroundColor: props.located ? color.selected : undefined,
@@ -329,9 +324,9 @@ function SessionWorkRow(props: {
         }}
       />
       {props.showBot ? <BotMark avatar={props.row.bot?.avatar} name={botTitle(props.row)} size={box.avatar} /> : null}
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs, alignSelf: "center" }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+          <Text style={{ flex: 1, minWidth: space["4xl"], fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
             {sessionTitle(props.row)}
           </Text>
           {props.row.frozen ? <Badge variant="secondary" icon="lock" label={t("work.row.frozen")} /> : null}
@@ -339,7 +334,7 @@ function SessionWorkRow(props: {
           {props.row.sharedWithMe ? <Badge variant="secondary" label={t("work.row.shared")} /> : null}
           {props.located ? <Badge testID={`session-row-located-${props.row.sessionId}`} variant="info" label={t("work.row.located")} /> : null}
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>
             {preview(props.row)}
           </Text>
@@ -347,37 +342,33 @@ function SessionWorkRow(props: {
             {relativeTime(props.row.updatedAt ?? props.row.lastMessageAt)}
           </Text>
         </View>
-        <If when={hasMeta()}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs }}>
-            <Each of={chips()} key={(chip) => chip.projectId}>
-              {(chip) => (
-                <ProjectChip
-                  projectId={chip().projectId}
-                  name={chip().name}
-                  logo={(chip().logo ?? {}) as ProjectLogoRef}
-                  onPress={() => {
-                    workNavigation.navigateToProject(chip().projectId, props.row.sessionId);
-                  }}
-                />
-              )}
-            </Each>
-            {props.row.sharedWithMe && props.row.ownerDisplayName ? (
-              <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>
-                {t("work.row.sharedBy", { name: props.row.ownerDisplayName })}
-              </Text>
-            ) : null}
-          </View>
-        </If>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xxs }}>
+          <Each of={chips()} key={(chip) => chip.projectId}>
+            {(chip) => (
+              <ProjectChip
+                projectId={chip().projectId}
+                name={chip().name}
+                logo={(chip().logo ?? {}) as ProjectLogoRef}
+                onPress={() => {
+                  workNavigation.navigateToProject(chip().projectId, props.row.sessionId);
+                }}
+              />
+            )}
+          </Each>
+          {props.row.sharedWithMe && props.row.ownerDisplayName ? (
+            <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>
+              {t("work.row.sharedBy", { name: props.row.ownerDisplayName })}
+            </Text>
+          ) : null}
+        </View>
       </View>
-      <View style={{ alignSelf: "center", opacity: menuVisible() ? 1 : 0 }}>
-        <IconButton
-          testID={`session-row-menu-${props.row.sessionId}`}
-          icon="dots"
-          label={t("work.row.menuA11y", { title: sessionTitle(props.row) })}
-          onPress={() => menuOpen.set(true)}
-          style={touchTargetStyle(isMobile())}
-        />
-      </View>
+      <IconButton
+        testID={`session-row-menu-${props.row.sessionId}`}
+        icon="dots"
+        label={t("work.row.menuA11y", { title: sessionTitle(props.row) })}
+        onPress={() => menuOpen.set(true)}
+        style={[touchTargetStyle(isMobile()), { opacity: menuVisible() ? 1 : 0 }]}
+      />
     </View>
   );
   return (
@@ -1087,56 +1078,62 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
 
   return (
     <View testID="work-navigation" style={{ flexDirection: "column", flex: 1, minWidth: 0 }}>
-      <View style={{ height: WORKSPACE_SHELL_HEADER_HEIGHT_PX, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.xl, borderBottomWidth: 1, borderColor: color.sidebarBorder }}>
+      <View style={{ height: WORKSPACE_SHELL_HEADER_HEIGHT_PX, flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: isMobile() ? workshop.mobileGutter : space.xl, borderBottomWidth: 1, borderColor: color.sidebarBorder }}>
         <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.prose, fontWeight: weight.semibold, color: color.sidebarForeground, numberOfLines: 1 }}>
           {t("work.column.title")}
         </Text>
-        {can("project.manage") && workNavigation.apiAvailable() ? <Button testID="work-new-project" variant="ghost" size="sm" icon="layers" label={t("work.column.newProject")} accessibilityLabel={t("work.column.newProject")} style={touchTargetStyle(isMobile())} onPress={() => startCreate()} /> : null}
-        <Button testID="session-new" variant="default" size="sm" icon="plus" label={t("work.column.new")} accessibilityLabel={t("work.column.newSessionA11y")} style={touchTargetStyle(isMobile())} onPress={() => void createSession()} />
+        {/* Without session.read the column is only the permission face: no New,
+            New project, mode tabs or search controls may suggest an action. */}
+        <If when={can("session.read")}>
+          {can("project.manage") && workNavigation.apiAvailable() ? <Button testID="work-new-project" variant="ghost" size="sm" icon="layers" label={t("work.column.newProject")} accessibilityLabel={t("work.column.newProject")} style={touchTargetStyle(isMobile())} onPress={() => startCreate()} /> : null}
+          <Button testID="session-new" variant="default" size="sm" icon="plus" label={t("work.column.new")} accessibilityLabel={t("work.column.newSessionA11y")} style={touchTargetStyle(isMobile())} onPress={() => void createSession()} />
+        </If>
       </View>
-      <View style={{ paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.xs }}>
-        <Tabs testID="work-mode-tabs" accessibilityLabel={t("work.column.modeTabsA11y")}>
-          <Tab testID="work-mode-bots" label={t("work.column.mode.bots")} selected={workNavigation.mode() === "bots"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("bots")} />
-          <Tab testID="work-mode-projects" label={t("work.column.mode.projects")} selected={workNavigation.mode() === "projects"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("projects")} />
-          <Tab testID="work-mode-sessions" label={t("work.column.mode.sessions")} selected={workNavigation.mode() === "sessions"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("sessions")} />
-        </Tabs>
-      </View>
-      <View style={{ paddingHorizontal: space.md, paddingBottom: space.sm }}>
-        <View
-          accessibilityLabel={t("work.column.searchA11y")}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.md,
-            height: isMobile() ? touchTarget : controlHeight("field"),
-            paddingHorizontal: space.md,
-            borderRadius: radius.md,
-            ...corners(),
-            borderWidth: 1,
-            borderColor: color.border,
-            backgroundColor: color.field,
-          }}
-        >
-          <Icon name="search" size={iconSize.md} tint={color.mutedForeground} />
-          <Input
-            testID="session-search"
-            value={searchText()}
-            onChange={searchText.set}
-            placeholder={t("work.column.searchPlaceholder")}
+      <If when={can("session.read")}>
+        <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingTop: space.md, paddingBottom: space.xs }}>
+          <Tabs testID="work-mode-tabs" accessibilityLabel={t("work.column.modeTabsA11y")}>
+            <Tab testID="work-mode-bots" label={t("work.column.mode.bots")} selected={workNavigation.mode() === "bots"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("bots")} />
+            <Tab testID="work-mode-projects" label={t("work.column.mode.projects")} selected={workNavigation.mode() === "projects"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("projects")} />
+            <Tab testID="work-mode-sessions" label={t("work.column.mode.sessions")} selected={workNavigation.mode() === "sessions"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("sessions")} />
+          </Tabs>
+        </View>
+        <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingBottom: space.sm }}>
+          <View
             accessibilityLabel={t("work.column.searchA11y")}
             style={{
-              flex: 1,
-              minWidth: 0,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.md,
               height: isMobile() ? touchTarget : controlHeight("field"),
-              borderWidth: 0,
-              backgroundColor: "transparent",
-              paddingHorizontal: space.none,
+              paddingHorizontal: space.md,
+              borderRadius: radius.md,
+              ...corners(),
+              borderWidth: 1,
+              borderColor: color.border,
+              backgroundColor: color.field,
             }}
-          />
+          >
+            <Icon name="search" size={iconSize.md} tint={color.mutedForeground} />
+            <Input
+              testID="session-search"
+              value={searchText()}
+              onChange={searchText.set}
+              placeholder={t("work.column.searchPlaceholder")}
+              accessibilityLabel={t("work.column.searchA11y")}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                height: isMobile() ? touchTarget : controlHeight("field"),
+                borderWidth: 0,
+                backgroundColor: "transparent",
+                paddingHorizontal: space.none,
+              }}
+            />
+          </View>
         </View>
-      </View>
+      </If>
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel={t("work.column.listA11y")} style={{ flex: 1, minHeight: 0 }}>
-        {isLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ padding: space.md, flexDirection: "column", gap: space.md }}><Skeleton lines={2} /><Skeleton lines={2} /><Skeleton lines={2} /></View> : null}
+        {isLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><Skeleton lines={2} /><Skeleton lines={2} /><Skeleton lines={2} /></View> : null}
         {!isLoading() && store.sessionsError() ? (
           <Empty testID="work-load-error" accessibilityLabel={t("work.column.loadErrorTitle")}><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label={t("work.column.loadErrorTitle")} /><EmptyDescription label={store.sessionsError() ?? ""} /><EmptyContent><Button variant="outline" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={retry} /></EmptyContent></Empty>
         ) : null}
@@ -1144,7 +1141,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
           <Empty testID="work-permission" accessibilityLabel={t("work.column.permissionTitle")}><EmptyMedia icon="lock" /><EmptyTitle label={t("work.column.permissionTitle")} /><EmptyDescription label={t("work.column.permissionDescription")} /></Empty>
         ) : null}
         {!isLoading() && !store.sessionsError() && can("session.read") ? (
-          <View style={{ flexDirection: "column", gap: space.md, paddingHorizontal: space.md, paddingTop: space.xs, paddingBottom: space.xl }}>
+          <View style={{ flexDirection: "column", gap: space.md, paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingTop: space.xs, paddingBottom: space.xl }}>
             {/* The Pin projection is a separate read from the session list; its
                 failure must be visible instead of silently leaving the last
                 order in force. The rows stay (a server write still re-orders

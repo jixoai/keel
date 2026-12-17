@@ -4,15 +4,11 @@
 
 ### Requirement: Studio 工作区外壳与行操作层级
 
-工作区外壳 MUST 遵循 `design/UI-V3.md` §1 的三层平面与单一主动作规则：
-- 一级导航与手机底栏的选中项 MUST 同时有 3px 玉色竖条/品牌色图标、`sidebar-accent` 底与
-  semibold 文字（非仅浅色底）；未选中项 MUST 使用 muted 墨色。
-- 工作列头部在任一时刻 MUST 只有一个实心主按钮（「新建」/ New）；「新建项目」/ New project
-  为 ghost，能力门与 testID 保持不变。
-- 桌面端会话行的 `...` 操作 MUST 仅在 hover、键盘聚焦或当前会话时可见；它 MUST 保持挂载、
-  可聚焦、可被测试按下；触控布局与终端 host MUST 常显，不得依赖 hover。
-- 会话行 MUST 以两行主体呈现（标题 15 semibold、预览 13 muted、时间 11 tabular）；
-  第三行项目/归属仅在存在该项目/共享事实时出现。
+外壳 MUST 遵循 `design/UI-V3.md` §1：一级导航/手机底栏选中项 MUST 有 3px 玉色竖条 +
+accent 底 + semibold；工作列头 MUST 只有一个实心主动作（新建），新建项目为 ghost。
+桌面行 `...` 仅 hover/聚焦/当前行可见且保持挂载可聚焦；触控（非桌面 idiom 或 ≤767）与
+终端 MUST 常显。会话行 MUST 两行主体，第三行仅在项目/共享事实存在时出现；标题 MUST 保有
+最小宽度，英文长徽标 MUST NOT 挤掉 TUI/窄列标题。
 
 #### Scenario: 桌面端点击主操作
 - **WHEN** 1280px 打开工作区
@@ -29,11 +25,13 @@
 
 ### Requirement: 欢迎页与输入面的构图
 
-欢迎页 MUST 在阅读列内居中左对齐，最大宽 600px：kicker + 40px 主句 + 17px 说明 +
-一个 16px 圆角、1px `border` 边框的容器收纳三条建议行。建议行 MUST 高 ≥56px，
-由图标块、15px 文案和右箭头组成，行间以 hairline 分隔；点击 MUST 只预填不发送。
-输入面 `ComposerSurface` MUST 有 1px 边框与轻阴影，hover MUST NOT 改变其底色；
-focus-within 保留 2px 品牌色环。
+欢迎页 MUST 在阅读列内居中左对齐，最大宽 600px（`workshop.welcomeMeasure = 600`）：
+kicker + 40px 主句 + 17px 说明 + 一个 16px 圆角、1px `border` 边框的容器收纳三条建议行。
+建议行 MUST 高 ≥56px，由图标块、15px 文案（允许两行，不截断英文）和右箭头组成，行间以
+hairline 分隔；点击 MUST 只预填不发送。输入面 `ComposerSurface` MUST 有 1px 边框与轻阴影，
+hover MUST NOT 改变其底色；focus-within 保留 2px 品牌色环。390 宽度下欢迎块、建议组、
+普通会话输入面 MUST 与工作列/设置内容共用 20px 手机 gutter。忙碌且输入面窄于 420px 时，
+工具条 MUST 折为两行且发送按钮 MUST 完整位于输入面矩形内。
 
 #### Scenario: 1280 欢迎页
 - **WHEN** 无打开会话且列表加载完成
@@ -47,7 +45,8 @@ focus-within 保留 2px 品牌色环。
 ### Requirement: 设置首页不重复导航
 
 桌面 ≥1280 的 `/settings` 首页 MUST 只渲染「分组栏 + 首页分组内容」两列；二级
-section 栏 MUST NOT 在首页出现。打开任一 section 时 MUST 恢复三栏（分组栏 / section 栏 /
+section 栏 MUST NOT 在首页出现；宽屏首页分组卡片 MUST 为两列网格，六组与 14 个 section
+入口 MUST 全部落在 1280×900 首屏内。打开任一 section 时 MUST 恢复三栏（分组栏 / section 栏 /
 内容卡），768–1279 与 ≤767 的现有布局 MUST 保持不变。
 
 #### Scenario: 1280 打开设置首页

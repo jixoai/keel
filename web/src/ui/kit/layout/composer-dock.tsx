@@ -43,7 +43,7 @@
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { View, windowSize } from "nsh";
 import { Icon } from "../../icons";
-import { alpha, color, motion, zIndex } from "../tokens";
+import { alpha, color, motion, workshop, zIndex } from "../tokens";
 import { focusRing } from "../components/styles";
 import {
   conversationColumnInsetPx,
@@ -141,8 +141,13 @@ export function ComposerDock(props: ComposerDockProps) {
             translate: [conversationColumnOffsetPx(geometry()), 0],
             // `px-4` inside the column (the reference's `px-4 pb-4` on the same
             // element as the width class): the shell sits 16px in from the
-            // column's edges, never another column inset on top of it.
-            paddingHorizontal: props.draft || props.floating ? 0 : COMPOSER_DOCK_INSET_PX,
+            // column's edges, never another column inset on top of it. On a
+            // phone the draft/welcome and the conversation share one 20px gutter.
+            paddingHorizontal: windowSize().width <= workshop.mobileMaxWidth
+              ? workshop.mobileGutter
+              : props.draft || props.floating
+                ? 0
+                : COMPOSER_DOCK_INSET_PX,
           }}
         >
           <If when={props.backToBottomVisible}>

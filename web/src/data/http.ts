@@ -3,6 +3,7 @@
 // serve` hosts the web build, the API and the stream), so no CORS and no
 // tenant headers in the browser; a dev origin can be passed explicitly.
 import { platform, Storage } from "nsh";
+import { t } from "nsh/i18n";
 import type {
   AttachmentPart,
   AttachmentRef,
@@ -663,7 +664,9 @@ export function errorMessageOf(error: unknown): string {
         ? `操作太频繁，请在 ${error.retryAfterSeconds} 秒后重试。`
         : "操作太频繁，请稍后重试。";
     case 503:
-      return `服务暂不可用${detail}`;
+      return error.message && error.message !== "HTTP 503"
+        ? t("error.serviceUnavailableDetail", { detail: error.message })
+        : t("error.serviceUnavailable");
     default:
       return error.message || `请求失败（HTTP ${error.status}）`;
   }

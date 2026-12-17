@@ -17,6 +17,7 @@
 import { Clipboard, cleanup, effect, type JSX, keymap, lifecycle, platform, signal, Text, View, windowSize } from "nsh";
 import { TextView } from "nsh/base";
 import { t } from "nsh/i18n";
+import { isMobile } from "./books/common";
 import type {
   AttachmentRef,
   DecisionView,
@@ -2358,7 +2359,7 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
         minHeight: 0,
         justifyContent: "center",
         alignItems: "center",
-        paddingHorizontal: space.xl,
+        paddingHorizontal: isMobile() ? workshop.mobileGutter : space.xl,
         paddingVertical: space["2xl"],
         gap: space["3xl"],
       }}
@@ -2469,8 +2470,9 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
                   flex: 1,
                   minWidth: 0,
                   fontSize: typeScale.base,
+                  lineHeight: Math.round(typeScale.base * lineHeight.snug),
                   color: color.foreground,
-                  numberOfLines: 1,
+                  numberOfLines: 2,
                   textOverflow: "ellipsis",
                 }}
               >

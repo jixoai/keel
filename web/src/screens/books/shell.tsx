@@ -69,7 +69,7 @@ function PrimaryNavRow(props: {
       selected={active()}
       onPress={props.onSelect}
       hoverStyle={{ backgroundColor: active() ? color.sidebarAccent : color.hover }}
-      activeStyle={{ backgroundColor: active() ? color.sidebarAccent : color.sidebarAccent }}
+      activeStyle={{ backgroundColor: active() ? color.sidebarAccent : color.selected }}
       style={{
         height: props.mobile ? touchTarget : rowHeight.head,
         flexDirection: "row",

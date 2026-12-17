@@ -418,3 +418,62 @@ test("WEB: PageUp/PageDown 阅读历史，Home/End 跳转但不接管编辑器",
   await view.wait(300);
   expect(view.shows(backToBottom)).toBe(false);
 }, 120_000);
+
+test("WEB: 1280 右侧状态栏打开——忙碌输入区仍显示发送按钮且不溢出", async () => {
+  const view = await open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1280,
+    height: 900,
+    host: { params: { fixture: true } },
+  });
+  if (!(await browserTarget(view))) return;
+  await openSession(view, "发布审批");
+  await view.press("id:workspace-header-side-pane");
+  await view.waitFor("id:session-status-pane", { timeout: 30_000 });
+  await view.wait(500);
+  const composer = view.layout("id:composer-surface");
+  const send = view.layout("id:composer-send");
+  const stop = view.layout("id:composer-stop");
+  expect(composer).toBeDefined();
+  expect(send).toBeDefined();
+  expect(stop).toBeDefined();
+  expect(send!.width).toBeGreaterThan(0);
+  expect(send!.height).toBeGreaterThan(0);
+  expect(send!.clipped).toBe(false);
+  expect(send!.x).toBeGreaterThanOrEqual(composer!.x - 1);
+  expect(right(send!)).toBeLessThanOrEqual(right(composer!) + 1);
+  expect(bottom(send!)).toBeLessThanOrEqual(bottom(composer!) + 1);
+}, 120_000);
+
+test("WEB: 390 欢迎/输入区共用 20px gutter，项目 chip 满足 44px 触控", async () => {
+  const view = await open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 390,
+    height: 844,
+    host: { params: { fixture: true } },
+  });
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("id:session-row-demo-approval", { timeout: 30_000 });
+  const row = view.layout("id:session-row-demo-approval");
+  const chip = view.layout("label:打开项目 发布准备");
+  expect(row).toBeDefined();
+  expect(chip).toBeDefined();
+  expect(row!.x).toBeGreaterThanOrEqual(19);
+  expect(row!.x).toBeLessThanOrEqual(22);
+  expect(row!.x + row!.width).toBeLessThanOrEqual(371);
+  expect(chip!.height).toBeGreaterThanOrEqual(44);
+  await view.press("id:session-row-demo-empty");
+  await view.waitFor("id:conversation-welcome", { timeout: 30_000 });
+  await view.wait(300);
+  const composer = view.layout("id:composer-surface");
+  const suggestion = view.layout("id:conversation-welcome-suggestion-1");
+  expect(composer).toBeDefined();
+  expect(suggestion).toBeDefined();
+  expect(composer!.x).toBeGreaterThanOrEqual(19);
+  expect(composer!.x).toBeLessThanOrEqual(22);
+  expect(composer!.x + composer!.width).toBeLessThanOrEqual(371);
+  expect(suggestion!.x).toBeGreaterThanOrEqual(20);
+  expect(suggestion!.x + suggestion!.width).toBeLessThanOrEqual(371);
+}, 120_000);

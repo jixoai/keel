@@ -334,8 +334,13 @@ export const workshop = {
   railEntryHeight: 64,
   headerHeight: 52,
   systemBarHeight: 52,
-  welcomeMeasure: 560,
-  suggestionWidth: 560,
+  welcomeMeasure: 600,
+  suggestionWidth: 600,
+  /** ≥768 is the tablet/desktop layout; ≤767 uses the single-column phone rules. */
+  mobileMaxWidth: 767,
+  /** The single phone gutter (≤767): workspace list, welcome, composer and
+   * settings content share it instead of four different side insets. */
+  mobileGutter: 20,
 } as const;
 
 /** The dense-row heights the books paper uses for one-, two- and four-line
