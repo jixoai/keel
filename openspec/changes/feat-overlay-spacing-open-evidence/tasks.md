@@ -1,0 +1,17 @@
+# Tasks
+
+- [x] Rebase `task/kit-overlay-spacing-followup` onto `origin/main` (`def5b287`); the code head is `55dd2fae` and the diff contains only the five overlay files (`dialog`, `popover`, `context-menu`, `dropdown-menu`, `tooltip`).
+- [x] Align the five overlay spacing values to the 4px token ladder (`space.sm` 4 / `space.md` 8 / `space.lg` 12 / `space.xl` 16):
+  - [x] `dialog.tsx` — card section gap 16 → 12 (`space.lg`).
+  - [x] `popover.tsx` — offset 6 → 4, margin 8 → 4, outer padding 12 → 16, inner gap 8 → 12.
+  - [x] `dropdown-menu.tsx` — offset 6 → 4, margin 8 → 4.
+  - [x] `context-menu.tsx` — offset 6 → 4, margin 8 → 4.
+  - [x] `tooltip.tsx` — offset 6 → 4, inline padding 8 → 12.
+- [x] Build fresh canonical canvas bundles from the baseline (`def5b287`) and the code head (`55dd2fae`) with `scripts/preview-canvas-build.mjs`; record source/package hashes in `report.json`.
+- [x] Capture real open-state before/after screenshots for Dialog, Popover, ContextMenu, DropdownMenu and Tooltip at 1280×800 and 390×844 × dark/light from the packaged canvas (ContextMenu from the packaged production workspace session row, a real secondary click): 48 open-state shots (40 canonical + 8 margin probes).
+- [x] Seed both `keel:appearance` and nsh's namespaced `nsh:com.fde2e.keel:keel:appearance`; assert every dark/light pair actually rendered (different SHA-256, light brightness ≥ 200, dark ≤ 140, delta ≥ 80): 32/32 pairs pass, including ContextMenu and production light.
+- [x] Assert measured geometry per file: Dialog section gap 16 → 12 with padding 17 (16 + border) and header stack 4; Popover offset 6 → 4, padding 13 → 17, margin 8 → 4, inner gap 8 → 12 (generated two-child web harness); DropdownMenu offset 6 → 4, margin 8 → 4, start alignment 0; ContextMenu pointer offset 6 → 4, margin 8 → 4; Tooltip offset 6 → 4, inline padding 9 → 13 (8 → 12 + border), block padding 5 (4 + border). Every file has its own screenshot set and assertion list (`fileAudit`, 5/5 COVERED).
+- [x] Build fresh production web packages from the same two commits and run the `/kit?fixture=1` and `/kit` regression at 1280×800 and 390×844 × dark/light: storage key set unchanged (plain + namespaced appearance keys), console/page/HTTP errors 0, no horizontal overflow; 16 production screenshots. `/kit` without fixture is recorded as a fallback/login-gate check only; the kit surface is verified by `/kit?fixture=1`.
+- [x] Generate `evidence/20261217-overlay-spacing/report.json` + `report.html` from `evidence/capture.mjs`: 230/230 checks, 32/32 theme pairs, UNCOVERED=0, baseline `def5b287`, code head `55dd2fae`, repository/package/script SHA-256 bound (preview `dab0d873…` → `a8c03f30…`, production `1195087e…` → `49dd377d…`).
+- [x] Run deterministic gates: `cd web && nsh check` (exit 0); `cd web/kit && nsh check` (exit 0) and `nsh test` (48/48); `node web/kit/gen-registry.mjs --check` (PASS); `node scripts/preview-boundary.mjs --web web --kit web/kit` (SOURCE-PASS) and with `--package /tmp/keel-overlay-prod-after/Keel` (PASS); `node scripts/kit-imports.mjs --web web` (clean); `node scripts/kit-size-lint.mjs --web web` (clean); `git diff --check` (exit 0); `openspec validate feat-overlay-spacing-open-evidence --strict` (exit 0).
+- [x] Commit with `🤖 warbler1` marker, push the branch, update/create the PR (`Refs #446`, `Refs #433`), and hand it to independent review; not merged by the author.

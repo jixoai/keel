@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Overlay spacing evidence — #446</title>
+<style>
+  :root { color-scheme: dark; --bg:#161a18; --card:#1e2421; --line:#303a34; --ink:#e7ece7; --muted:#a0ada2; --ok:#79c98c; --bad:#e0716a; }
+  body { margin:0; padding:32px; background:var(--bg); color:var(--ink); font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { font-size:24px; margin:0 0 6px; } h2 { font-size:17px; margin:0 0 8px; } code { color:#c9d7cb; }
+  .meta { color:var(--muted); margin-bottom:20px; }
+  .summary { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0 28px; }
+  .pill { padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:var(--card); }
+  .pill.ok { border-color:#3f6b4a; } .pill.bad { border-color:#7b3a37; }
+  section.file { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin:0 0 22px; }
+  section.file.uncovered { border-color:#7b3a37; }
+  table { width:100%; border-collapse:collapse; } th,td { text-align:left; vertical-align:top; padding:8px; border-top:1px solid var(--line); }
+  table.shots figure { margin:0 0 8px; } table.shots img { width:100%; max-width:520px; display:block; border-radius:8px; border:1px solid var(--line); }
+  .margin-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  .margin-grid figure { margin:0; } .margin-grid img { width:100%; display:block; border-radius:8px; border:1px solid var(--line); }
+  figcaption { color:var(--muted); font-size:12px; } .missing { color:var(--bad); }
+  tr.pass td:first-child { color:var(--ok); } tr.fail td:first-child { color:var(--bad); }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#121614; padding:12px; border-radius:8px; max-height:420px; overflow:auto; }
+  details summary { cursor:pointer; color:var(--muted); margin-top:8px; }
+</style></head><body>
+<h1>Overlay spacing open-state evidence — jixoai/keel#446</h1>
+<div class="meta">Baseline <code>def5b287e673942fbbe709ae63912bccc90dc64c</code> → evidence head <code>55dd2fae28103583ff98e4f0e8986fd1deeee2db</code> · generated 2026-12-17T08:00:34.320Z · script <code>35b744ddce5f4dfcacb5688e4e071bcc4363b432f7bdff739f2a33bad2e5953b</code></div>
+<div class="summary">
+  <span class="pill ok">checks 230/230</span>
+  <span class="pill ok">file audit COVERED 5/5</span>
+  <span class="pill ok">theme pairs 32/32</span>
+  <span class="pill">open-state shots 48</span>
+  <span class="pill">production shots 16</span>
+  <span class="pill ok">UNCOVERED 0</span>
+</div>
+<section class="file covered">
+  <h2>Dialog · <code>web/src/ui/kit/components/dialog.tsx</code> · COVERED</h2>
+  <p>Changed: card section gap 16→12 · padding 16 (unchanged) · header stack 4 (unchanged)</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/Dialog-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Dialog-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Dialog-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Dialog-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/Dialog-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Dialog-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Dialog-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Dialog-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (24)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Dialog: section gap == 16px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Dialog: section gap == 16px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Dialog: section gap == 16px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Dialog: section gap == 16px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:16,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Dialog: section gap == 12px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Dialog: section gap == 12px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Dialog: section gap == 12px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Dialog: section gap == 12px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Dialog: card padding stays 16px + 1px glass border&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Dialog: header title/description stack stays 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;sectionGap\&quot;:12,\&quot;paddingLeft\&quot;:17,\&quot;headerGap\&quot;:4}&quot;
+  }
+]</pre></details>
+</section><section class="file covered">
+  <h2>Popover · <code>web/src/ui/kit/components/popover.tsx</code> · COVERED</h2>
+  <p>Changed: offset 6→4 · margin 8→4 · outer padding 12→16 · inner gap 8→12</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/Popover-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Popover-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Popover-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Popover-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/Popover-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Popover-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Popover-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Popover-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (26)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Popover: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Popover: outer padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Popover: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Popover: outer padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Popover: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Popover: outer padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Popover: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:8,\&quot;offsetRight\&quot;:-157}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Popover: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Popover: outer padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:13}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Popover: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:8,\&quot;offsetRight\&quot;:-157}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Popover: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Popover: outer padding == 16px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Popover: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Popover: outer padding == 16px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Popover: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Popover: outer padding == 16px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Popover: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:4,\&quot;offsetRight\&quot;:-153}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Popover: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Popover: outer padding == 16px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:17,\&quot;paddingTop\&quot;:17}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Popover: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:4,\&quot;offsetRight\&quot;:-153}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:76,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:96},\&quot;b\&quot;:{\&quot;x\&quot;:193,\&quot;y\&quot;:104,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:124}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before: Popover inner content gap == 8&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:8}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness has 0 console/page/HTTP errors&quot;,
+    &quot;detail&quot;: &quot;[]&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner gap harness renders two 20px children&quot;,
+    &quot;detail&quot;: &quot;{\&quot;a\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:78,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:98},\&quot;b\&quot;:{\&quot;x\&quot;:197,\&quot;y\&quot;:110,\&quot;w\&quot;:120,\&quot;h\&quot;:20,\&quot;bottom\&quot;:130}}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after: Popover inner content gap == 12&quot;,
+    &quot;detail&quot;: &quot;{\&quot;gap\&quot;:12}&quot;
+  }
+]</pre></details>
+</section><section class="file covered">
+  <h2>ContextMenu · <code>web/src/ui/kit/components/context-menu.tsx</code> · COVERED</h2>
+  <p>Changed: offset 6→4 · margin 8→4</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/ContextMenu-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/ContextMenu-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/ContextMenu-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/ContextMenu-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/ContextMenu-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/ContextMenu-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/ContextMenu-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/ContextMenu-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (12)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark ContextMenu: pointer offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:604,\&quot;marginBottom\&quot;:277}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light ContextMenu: pointer offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:604,\&quot;marginBottom\&quot;:277}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark ContextMenu: pointer offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:8,\&quot;marginBottom\&quot;:278}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark ContextMenu: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:8,\&quot;marginBottom\&quot;:278}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light ContextMenu: pointer offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:8,\&quot;marginBottom\&quot;:278}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light ContextMenu: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:6,\&quot;marginRight\&quot;:8,\&quot;marginBottom\&quot;:278}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark ContextMenu: pointer offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:604,\&quot;marginBottom\&quot;:279}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light ContextMenu: pointer offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:604,\&quot;marginBottom\&quot;:279}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark ContextMenu: pointer offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:4,\&quot;marginBottom\&quot;:280}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark ContextMenu: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:4,\&quot;marginBottom\&quot;:280}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light ContextMenu: pointer offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:4,\&quot;marginBottom\&quot;:280}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light ContextMenu: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offsetY\&quot;:4,\&quot;marginRight\&quot;:4,\&quot;marginBottom\&quot;:280}&quot;
+  }
+]</pre></details>
+</section><section class="file covered">
+  <h2>DropdownMenu · <code>web/src/ui/kit/components/dropdown-menu.tsx</code> · COVERED</h2>
+  <p>Changed: offset 6→4 · margin 8→4</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/DropdownMenu-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/DropdownMenu-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/DropdownMenu-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/DropdownMenu-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (20)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark DropdownMenu: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light DropdownMenu: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark DropdownMenu: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark DropdownMenu: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:8,\&quot;offsetRight\&quot;:-104}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light DropdownMenu: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light DropdownMenu: safe-area margin == 8px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:8,\&quot;offsetRight\&quot;:-104}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark DropdownMenu: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light DropdownMenu: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark DropdownMenu: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark DropdownMenu: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:4,\&quot;offsetRight\&quot;:-100}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light DropdownMenu: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light DropdownMenu: start-aligned popup keeps x at the trigger&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;alignX\&quot;:0}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light DropdownMenu: safe-area margin == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;marginRight\&quot;:4,\&quot;offsetRight\&quot;:-100}&quot;
+  }
+]</pre></details>
+</section><section class="file covered">
+  <h2>Tooltip · <code>web/src/ui/kit/components/tooltip.tsx</code> · COVERED</h2>
+  <p>Changed: offset 6→4 · inline padding 8→12 · block padding 4 (unchanged)</p>
+  <table class="shots"><thead><tr><th>Theme</th><th>1280×800 before → after</th><th>390×844 before → after</th></tr></thead><tbody><tr><td>dark</td><td><figure><img src="screenshots/before/Tooltip-1280-dark.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Tooltip-1280-dark.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Tooltip-390-dark.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Tooltip-390-dark.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr><tr><td>light</td><td><figure><img src="screenshots/before/Tooltip-1280-light.png" alt="before 1280"><figcaption>before 1280</figcaption></figure><figure><img src="screenshots/after/Tooltip-1280-light.png" alt="after 1280"><figcaption>after 1280</figcaption></figure></td><td><figure><img src="screenshots/before/Tooltip-390-light.png" alt="before 390"><figcaption>before 390</figcaption></figure><figure><img src="screenshots/after/Tooltip-390-light.png" alt="after 390"><figcaption>after 390</figcaption></figure></td></tr></tbody></table>
+  <details><summary>Assertions (24)</summary><pre>[
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Tooltip: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Tooltip: inline padding == 8px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-dark Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Tooltip: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Tooltip: inline padding == 8px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 1280-light Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Tooltip: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Tooltip: inline padding == 8px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-dark Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Tooltip: anchor offset == 6px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Tooltip: inline padding == 8px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;before 390-light Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:6,\&quot;paddingLeft\&quot;:9,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Tooltip: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Tooltip: inline padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-dark Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Tooltip: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Tooltip: inline padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 1280-light Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Tooltip: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Tooltip: inline padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-dark Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Tooltip: anchor offset == 4px&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Tooltip: inline padding == 12px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  },
+  {
+    &quot;pass&quot;: true,
+    &quot;name&quot;: &quot;after 390-light Tooltip: block padding stays 4px token (+1px border)&quot;,
+    &quot;detail&quot;: &quot;{\&quot;offset\&quot;:4,\&quot;paddingLeft\&quot;:13,\&quot;paddingTop\&quot;:5}&quot;
+  }
+]</pre></details>
+</section>
+<section class="file"><h2>Additional open-state captures — 390 right-placement margin probes (8)</h2>
+<div class="margin-grid"><figure><img src="screenshots/before/Popover-margin-390-dark.png" alt="before Popover dark"><figcaption>before · Popover · dark · brightness 40.43 · 971c245f214b</figcaption></figure><figure><img src="screenshots/before/DropdownMenu-margin-390-dark.png" alt="before DropdownMenu dark"><figcaption>before · DropdownMenu · dark · brightness 41.7 · b8a3e46d58e2</figcaption></figure><figure><img src="screenshots/before/Popover-margin-390-light.png" alt="before Popover light"><figcaption>before · Popover · light · brightness 231.94 · ba454e556ca5</figcaption></figure><figure><img src="screenshots/before/DropdownMenu-margin-390-light.png" alt="before DropdownMenu light"><figcaption>before · DropdownMenu · light · brightness 231.16 · 148b45c1b8c4</figcaption></figure><figure><img src="screenshots/after/Popover-margin-390-dark.png" alt="after Popover dark"><figcaption>after · Popover · dark · brightness 40.53 · 5fa65e14bcc7</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-margin-390-dark.png" alt="after DropdownMenu dark"><figcaption>after · DropdownMenu · dark · brightness 41.71 · 22b7ccee190b</figcaption></figure><figure><img src="screenshots/after/Popover-margin-390-light.png" alt="after Popover light"><figcaption>after · Popover · light · brightness 231.99 · cc9534148f43</figcaption></figure><figure><img src="screenshots/after/DropdownMenu-margin-390-light.png" alt="after DropdownMenu light"><figcaption>after · DropdownMenu · light · brightness 231.15 · c7edd4369882</figcaption></figure></div></section>
+<section class="file"><h2>Production regression — /kit?fixture=1 and /kit</h2>
+<p>`/kit?fixture=1` verifies the KitGallery surface; `/kit` without fixture is only a fallback/login-gate check and is not claimed as kit-surface verification.</p>
+<table><thead><tr><th>key</th><th>before</th><th>after</th></tr></thead><tbody><tr><td>kit-fixture-1280-dark</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-prod-1280-dark</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-fixture-1280-light</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-prod-1280-light</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:1280,&quot;scrollHeight&quot;:800,&quot;innerWidth&quot;:1280,&quot;innerHeight&quot;:800,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-fixture-390-dark</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-prod-390-dark</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-fixture-390-light</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:true,&quot;kitProdFallback&quot;:false,&quot;loginGate&quot;:false},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr><tr><td>kit-prod-390-light</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td><td>{&quot;markers&quot;:{&quot;kitFixture&quot;:false,&quot;kitProdFallback&quot;:true,&quot;loginGate&quot;:true},&quot;overflow&quot;:{&quot;scrollWidth&quot;:390,&quot;scrollHeight&quot;:844,&quot;innerWidth&quot;:390,&quot;innerHeight&quot;:844,&quot;overflowX&quot;:false},&quot;errors&quot;:[]}</td></tr></tbody></table></section>
+<section class="file"><h2>Theme effectiveness — dark/light pairs (32/32)</h2>
+<p>Each pair must have different SHA-256 values, light average brightness ≥ 200, dark average brightness ≤ 140, and a light/dark delta ≥ 80.</p>
+<table><thead><tr><th>status</th><th>surface</th><th>dark (brightness · sha)</th><th>light (brightness · sha)</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>before Dialog/components-preview-canvas 1280</td><td>34.19 · ccc16f2ec385</td><td>225.54 · 283736a037aa</td></tr><tr class="pass"><td>PASS</td><td>before Dialog/components-preview-canvas 390</td><td>41.84 · 5cb2fb8261bb</td><td>231.57 · 6caae3caf5ba</td></tr><tr class="pass"><td>PASS</td><td>before Popover/components-preview-canvas 1280</td><td>34.09 · 59a309d6db98</td><td>225.62 · df2099c949b1</td></tr><tr class="pass"><td>PASS</td><td>before Popover/components-preview-canvas 390</td><td>41.43 · 336a5f682674</td><td>231.2 · 7380a73356fd</td></tr><tr class="pass"><td>PASS</td><td>before Popover/components-preview-canvas-right-placement 390</td><td>40.43 · 971c245f214b</td><td>231.94 · ba454e556ca5</td></tr><tr class="pass"><td>PASS</td><td>before ContextMenu/production-workspace-contextmenu 1280</td><td>38.88 · 7e39a598bf63</td><td>240.95 · 23d567947ad8</td></tr><tr class="pass"><td>PASS</td><td>before ContextMenu/production-workspace-contextmenu 390</td><td>45.58 · bf8f3ce59d75</td><td>235.97 · 291c501a751d</td></tr><tr class="pass"><td>PASS</td><td>before DropdownMenu/components-preview-canvas 1280</td><td>34.73 · f4789258f6a2</td><td>225.22 · 2c8a4e1bc14e</td></tr><tr class="pass"><td>PASS</td><td>before DropdownMenu/components-preview-canvas 390</td><td>42.61 · 182540f027df</td><td>230.39 · f908b1097a4e</td></tr><tr class="pass"><td>PASS</td><td>before DropdownMenu/components-preview-canvas-right-placement 390</td><td>41.7 · b8a3e46d58e2</td><td>231.16 · 148b45c1b8c4</td></tr><tr class="pass"><td>PASS</td><td>before Tooltip/components-preview-canvas 1280</td><td>34.51 · 3a8c91c7b5ad</td><td>225.1 · 289187ef63c3</td></tr><tr class="pass"><td>PASS</td><td>before Tooltip/components-preview-canvas 390</td><td>41.97 · 3d0b9e188d1f</td><td>230.2 · 94dd23d10804</td></tr><tr class="pass"><td>PASS</td><td>before production/kit-fixture 1280</td><td>43.72 · e19ec8513fa5</td><td>239.52 · 741381e253ec</td></tr><tr class="pass"><td>PASS</td><td>before production/kit-fixture 390</td><td>55.99 · babfb4641a18</td><td>226.68 · 82f39d0d23ef</td></tr><tr class="pass"><td>PASS</td><td>before production/kit-prod 1280</td><td>30.26 · 8bd7b93885d5</td><td>247.26 · c60fa63d2bd6</td></tr><tr class="pass"><td>PASS</td><td>before production/kit-prod 390</td><td>34.1 · c732fe237850</td><td>247.12 · 87f73dc00742</td></tr><tr class="pass"><td>PASS</td><td>after Dialog/components-preview-canvas 1280</td><td>34.18 · 5da63e23605d</td><td>225.53 · 05fe6d573732</td></tr><tr class="pass"><td>PASS</td><td>after Dialog/components-preview-canvas 390</td><td>41.9 · b8fb9b04a057</td><td>231.46 · a8cb94f53e14</td></tr><tr class="pass"><td>PASS</td><td>after Popover/components-preview-canvas 1280</td><td>34.13 · b783cfd2816b</td><td>225.63 · 9b6ee7046298</td></tr><tr class="pass"><td>PASS</td><td>after Popover/components-preview-canvas 390</td><td>41.53 · a2809a6b204d</td><td>231.25 · 73e411179eac</td></tr><tr class="pass"><td>PASS</td><td>after Popover/components-preview-canvas-right-placement 390</td><td>40.53 · 5fa65e14bcc7</td><td>231.99 · cc9534148f43</td></tr><tr class="pass"><td>PASS</td><td>after ContextMenu/production-workspace-contextmenu 1280</td><td>38.88 · dd301c83a9bf</td><td>240.95 · 06217cdc9619</td></tr><tr class="pass"><td>PASS</td><td>after ContextMenu/production-workspace-contextmenu 390</td><td>45.58 · c857af1cf49b</td><td>235.97 · 1c5b0664ea36</td></tr><tr class="pass"><td>PASS</td><td>after DropdownMenu/components-preview-canvas 1280</td><td>34.73 · f5ea1254c008</td><td>225.22 · 8625f4b4972d</td></tr><tr class="pass"><td>PASS</td><td>after DropdownMenu/components-preview-canvas 390</td><td>42.61 · 67f0d714c769</td><td>230.39 · 2a1762a2a73a</td></tr><tr class="pass"><td>PASS</td><td>after DropdownMenu/components-preview-canvas-right-placement 390</td><td>41.71 · 22b7ccee190b</td><td>231.15 · c7edd4369882</td></tr><tr class="pass"><td>PASS</td><td>after Tooltip/components-preview-canvas 1280</td><td>34.51 · 144f83438019</td><td>225.1 · 820333e2a1cc</td></tr><tr class="pass"><td>PASS</td><td>after Tooltip/components-preview-canvas 390</td><td>41.98 · eef03cfa0ef8</td><td>230.21 · b92f46774cbf</td></tr><tr class="pass"><td>PASS</td><td>after production/kit-fixture 1280</td><td>43.72 · 5f14f92bbd04</td><td>239.52 · 00ab8af4307e</td></tr><tr class="pass"><td>PASS</td><td>after production/kit-fixture 390</td><td>55.99 · babfb4641a18</td><td>226.68 · 82f39d0d23ef</td></tr><tr class="pass"><td>PASS</td><td>after production/kit-prod 1280</td><td>30.26 · 8bd7b93885d5</td><td>247.26 · c60fa63d2bd6</td></tr><tr class="pass"><td>PASS</td><td>after production/kit-prod 390</td><td>34.1 · c732fe237850</td><td>247.12 · 87f73dc00742</td></tr></tbody></table></section>
+<section class="file"><h2>All checks (230)</h2>
+<table><thead><tr><th>status</th><th>name</th><th>detail</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>before: Popover inner gap harness has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before: Popover inner gap harness renders two 20px children</td><td><code>{&amp;quot;a&amp;quot;:{&amp;quot;x&amp;quot;:193,&amp;quot;y&amp;quot;:76,&amp;quot;w&amp;quot;:120,&amp;quot;h&amp;quot;:20,&amp;quot;bottom&amp;quot;:96},&amp;quot;b&amp;quot;:{&amp;quot;x&amp;quot;:193,&amp;quot;y&amp;quot;:104,&amp;quot;w&amp;quot;:120,&amp;quot;h&amp;quot;:20,&amp;quot;bottom&amp;quot;:124}}</code></td></tr><tr class="pass"><td>PASS</td><td>before: Popover inner content gap == 8</td><td><code>{&amp;quot;gap&amp;quot;:8}</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark ContextMenu: real session-row menu opens with rows</td><td><code>{&amp;quot;items&amp;quot;:6,&amp;quot;text&amp;quot;:&amp;quot;Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light ContextMenu: real session-row menu opens with rows</td><td><code>{&amp;quot;items&amp;quot;:6,&amp;quot;text&amp;quot;:&amp;quot;Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark ContextMenu: real session-row menu opens with rows</td><td><code>{&amp;quot;items&amp;quot;:6,&amp;quot;text&amp;quot;:&amp;quot;Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>before 390-light ContextMenu: real session-row menu opens with rows</td><td><code>{&amp;quot;items&amp;quot;:6,&amp;quot;text&amp;quot;:&amp;quot;Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>after: Popover inner gap harness has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after: Popover inner gap harness renders two 20px children</td><td><code>{&amp;quot;a&amp;quot;:{&amp;quot;x&amp;quot;:197,&amp;quot;y&amp;quot;:78,&amp;quot;w&amp;quot;:120,&amp;quot;h&amp;quot;:20,&amp;quot;bottom&amp;quot;:98},&amp;quot;b&amp;quot;:{&amp;quot;x&amp;quot;:197,&amp;quot;y&amp;quot;:110,&amp;quot;w&amp;quot;:120,&amp;quot;h&amp;quot;:20,&amp;quot;bottom&amp;quot;:130}}</code></td></tr><tr class="pass"><td>PASS</td><td>after: Popover inner content gap == 12</td><td><code>{&amp;quot;gap&amp;quot;:12}</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Dialog: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Popover: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light DropdownMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Tooltip: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark ContextMenu: real session-row menu opens with rows</td><td><code>{&amp;quot;items&amp;quot;:6,&amp;quot;text&amp;quot;:&amp;quot;Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light ContextMenu: real session-row menu opens with rows</td><td><code>{&amp;quot;items&amp;quot;:6,&amp;quot;text&amp;quot;:&amp;quot;Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark ContextMenu: real session-row menu opens with rows</td><td><code>{&amp;quot;items&amp;quot;:6,&amp;quot;text&amp;quot;:&amp;quot;Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light ContextMenu: open-state flow has 0 console/page/HTTP errors</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>after 390-light ContextMenu: real session-row menu opens with rows</td><td><code>{&amp;quot;items&amp;quot;:6,&amp;quot;text&amp;quot;:&amp;quot;Pin to topPin to bottomLink to project · NewBash Sandbox…Export sessionDelete session&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Dialog: section gap == 16px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Popover: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Popover: outer padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark DropdownMenu: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Tooltip: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Tooltip: inline padding == 8px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-dark ContextMenu: pointer offset == 6px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:604,&amp;quot;marginBottom&amp;quot;:277}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Dialog: section gap == 16px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Popover: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Popover: outer padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light DropdownMenu: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Tooltip: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Tooltip: inline padding == 8px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 1280-light ContextMenu: pointer offset == 6px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:604,&amp;quot;marginBottom&amp;quot;:277}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Dialog: section gap == 16px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Popover: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Popover: outer padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Popover: safe-area margin == 8px</td><td><code>{&amp;quot;marginRight&amp;quot;:8,&amp;quot;offsetRight&amp;quot;:-157}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark DropdownMenu: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark DropdownMenu: safe-area margin == 8px</td><td><code>{&amp;quot;marginRight&amp;quot;:8,&amp;quot;offsetRight&amp;quot;:-104}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Tooltip: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Tooltip: inline padding == 8px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark ContextMenu: pointer offset == 6px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:8,&amp;quot;marginBottom&amp;quot;:278}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-dark ContextMenu: safe-area margin == 8px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:8,&amp;quot;marginBottom&amp;quot;:278}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Dialog: section gap == 16px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:16,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Popover: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Popover: outer padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:13}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Popover: safe-area margin == 8px</td><td><code>{&amp;quot;marginRight&amp;quot;:8,&amp;quot;offsetRight&amp;quot;:-157}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light DropdownMenu: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light DropdownMenu: safe-area margin == 8px</td><td><code>{&amp;quot;marginRight&amp;quot;:8,&amp;quot;offsetRight&amp;quot;:-104}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Tooltip: anchor offset == 6px</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Tooltip: inline padding == 8px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:6,&amp;quot;paddingLeft&amp;quot;:9,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light ContextMenu: pointer offset == 6px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:8,&amp;quot;marginBottom&amp;quot;:278}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>before 390-light ContextMenu: safe-area margin == 8px</td><td><code>{&amp;quot;offsetY&amp;quot;:6,&amp;quot;marginRight&amp;quot;:8,&amp;quot;marginBottom&amp;quot;:278}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Dialog: section gap == 12px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Popover: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Popover: outer padding == 16px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark DropdownMenu: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Tooltip: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Tooltip: inline padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-dark ContextMenu: pointer offset == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:604,&amp;quot;marginBottom&amp;quot;:279}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Dialog: section gap == 12px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Popover: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Popover: outer padding == 16px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light DropdownMenu: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Tooltip: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Tooltip: inline padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 1280-light ContextMenu: pointer offset == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:604,&amp;quot;marginBottom&amp;quot;:279}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Dialog: section gap == 12px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Popover: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Popover: outer padding == 16px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Popover: safe-area margin == 4px</td><td><code>{&amp;quot;marginRight&amp;quot;:4,&amp;quot;offsetRight&amp;quot;:-153}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark DropdownMenu: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark DropdownMenu: safe-area margin == 4px</td><td><code>{&amp;quot;marginRight&amp;quot;:4,&amp;quot;offsetRight&amp;quot;:-100}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Tooltip: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Tooltip: inline padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark ContextMenu: pointer offset == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:4,&amp;quot;marginBottom&amp;quot;:280}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-dark ContextMenu: safe-area margin == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:4,&amp;quot;marginBottom&amp;quot;:280}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Dialog: section gap == 12px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Dialog: card padding stays 16px + 1px glass border</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Dialog: header title/description stack stays 4px</td><td><code>{&amp;quot;sectionGap&amp;quot;:12,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;headerGap&amp;quot;:4}</code><br><small>web/src/ui/kit/components/dialog.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Popover: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Popover: outer padding == 16px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:17,&amp;quot;paddingTop&amp;quot;:17}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Popover: safe-area margin == 4px</td><td><code>{&amp;quot;marginRight&amp;quot;:4,&amp;quot;offsetRight&amp;quot;:-153}</code><br><small>web/src/ui/kit/components/popover.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light DropdownMenu: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light DropdownMenu: start-aligned popup keeps x at the trigger</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;alignX&amp;quot;:0}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light DropdownMenu: safe-area margin == 4px</td><td><code>{&amp;quot;marginRight&amp;quot;:4,&amp;quot;offsetRight&amp;quot;:-100}</code><br><small>web/src/ui/kit/components/dropdown-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Tooltip: anchor offset == 4px</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Tooltip: inline padding == 12px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light Tooltip: block padding stays 4px token (+1px border)</td><td><code>{&amp;quot;offset&amp;quot;:4,&amp;quot;paddingLeft&amp;quot;:13,&amp;quot;paddingTop&amp;quot;:5}</code><br><small>web/src/ui/kit/components/tooltip.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light ContextMenu: pointer offset == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:4,&amp;quot;marginBottom&amp;quot;:280}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>after 390-light ContextMenu: safe-area margin == 4px</td><td><code>{&amp;quot;offsetY&amp;quot;:4,&amp;quot;marginRight&amp;quot;:4,&amp;quot;marginBottom&amp;quot;:280}</code><br><small>web/src/ui/kit/components/context-menu.tsx</small></td></tr><tr class="pass"><td>PASS</td><td>theme before Dialog-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Dialog-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;ccc16f2ec38505ccbaf39d7642f5834280395cb94f2c2f47ef3e504e7f1a868b&amp;quot;,&amp;quot;brightness&amp;quot;:34.19},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Dialog-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;283736a037aafda16b11c4c7304640d83280b7c077b14f01412e750a5a03ce58&amp;quot;,&amp;quot;brightness&amp;quot;:225.54},&amp;quot;pass&amp;quot;:true,&amp;quot;thres</code></td></tr><tr class="pass"><td>PASS</td><td>theme before Dialog-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Dialog-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;5cb2fb8261bb7c4ce9df22a40676eb3ff7b0f671f7e923ad650c307cfadf22f3&amp;quot;,&amp;quot;brightness&amp;quot;:41.84},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Dialog-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;6caae3caf5baf9beb222872b807dd4826da9630f19e10d90c7968ffd90dbdf49&amp;quot;,&amp;quot;brightness&amp;quot;:231.57},&amp;quot;pass&amp;quot;:true,&amp;quot;thresho</code></td></tr><tr class="pass"><td>PASS</td><td>theme before Popover-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Popover-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;59a309d6db98761e869835ef7754dc8d189cfde2c2275a6244f80f66e3e38f6f&amp;quot;,&amp;quot;brightness&amp;quot;:34.09},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Popover-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;df2099c949b1950faa1f45f227cadffbfed988c67c141fc1f3ed5ca06cb60e87&amp;quot;,&amp;quot;brightness&amp;quot;:225.62},&amp;quot;pass&amp;quot;:true,&amp;quot;thr</code></td></tr><tr class="pass"><td>PASS</td><td>theme before Popover-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Popover-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;336a5f68267472da22aa856ef0301bd5d028808827c707e01d1ca54327e0d295&amp;quot;,&amp;quot;brightness&amp;quot;:41.43},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Popover-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;7380a73356fd6e71297c1fad45f31ca051288140357480cbcf362c437bc97c63&amp;quot;,&amp;quot;brightness&amp;quot;:231.2},&amp;quot;pass&amp;quot;:true,&amp;quot;thresh</code></td></tr><tr class="pass"><td>PASS</td><td>theme before Popover-390-margin: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Popover-margin-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;971c245f214b62343070a618f1403bdf732a9bf42692b03a450d3dced004144a&amp;quot;,&amp;quot;brightness&amp;quot;:40.43},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Popover-margin-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;ba454e556ca55b8d0ae177570c37391151ef094d8eceb7eb76e63df7b9597570&amp;quot;,&amp;quot;brightness&amp;quot;:231.94},&amp;quot;pass&amp;quot;:tr</code></td></tr><tr class="pass"><td>PASS</td><td>theme before ContextMenu-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/ContextMenu-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;7e39a598bf6366ede94e401ce6dce6a70feb39ceb4412199caab2cfa2bddd025&amp;quot;,&amp;quot;brightness&amp;quot;:38.88},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/ContextMenu-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;23d567947ad8534bb3f97ca11bbe875e645b787a3d7331632b3ce8a455092676&amp;quot;,&amp;quot;brightness&amp;quot;:240.95},&amp;quot;pass&amp;quot;:true,&amp;</code></td></tr><tr class="pass"><td>PASS</td><td>theme before ContextMenu-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/ContextMenu-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;bf8f3ce59d75e8397c19f637a5e251a5645a8b696a04a1b2c109ec1e9c64be3b&amp;quot;,&amp;quot;brightness&amp;quot;:45.58},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/ContextMenu-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;291c501a751d6aa73722c1825c06c7b4dc66da9670edf81cce31c78ecffab5b9&amp;quot;,&amp;quot;brightness&amp;quot;:235.97},&amp;quot;pass&amp;quot;:true,&amp;qu</code></td></tr><tr class="pass"><td>PASS</td><td>theme before DropdownMenu-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/DropdownMenu-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;f4789258f6a271e020e6f9d24b42d5585a62efd24a320a71ddc06c6151c86cf5&amp;quot;,&amp;quot;brightness&amp;quot;:34.73},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/DropdownMenu-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;2c8a4e1bc14e50d4a589d37ce371f4535bb659fccb11117a46e5f58f1f7e5276&amp;quot;,&amp;quot;brightness&amp;quot;:225.22},&amp;quot;pass&amp;quot;:true</code></td></tr><tr class="pass"><td>PASS</td><td>theme before DropdownMenu-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/DropdownMenu-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;182540f027df5a2d6408f69f9e9276de7873ef5a57af3ebcf395c5efb9c20c50&amp;quot;,&amp;quot;brightness&amp;quot;:42.61},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/DropdownMenu-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;f908b1097a4ecd5f6e38356320f2fa03a0e8756893f9213a10c5a9ff75fae0c2&amp;quot;,&amp;quot;brightness&amp;quot;:230.39},&amp;quot;pass&amp;quot;:true,&amp;</code></td></tr><tr class="pass"><td>PASS</td><td>theme before DropdownMenu-390-margin: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/DropdownMenu-margin-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;b8a3e46d58e2dbe88f45307f2ab056c59d6805f2b16d80e2eb0866ad03df3bcb&amp;quot;,&amp;quot;brightness&amp;quot;:41.7},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/DropdownMenu-margin-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;148b45c1b8c4c2714022d4b33c430409515248f4749b67f9df20155a1e5cc2fe&amp;quot;,&amp;quot;brightness&amp;quot;:231.16},&amp;quot;pass</code></td></tr><tr class="pass"><td>PASS</td><td>theme before Tooltip-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Tooltip-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;3a8c91c7b5ad67a6a943bfc103332f10db4d46f6a52873aa5f62a73067a6289d&amp;quot;,&amp;quot;brightness&amp;quot;:34.51},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Tooltip-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;289187ef63c37264409dc5f2166210fd42f8561c189164d9e2f2c51ef7de4592&amp;quot;,&amp;quot;brightness&amp;quot;:225.1},&amp;quot;pass&amp;quot;:true,&amp;quot;thre</code></td></tr><tr class="pass"><td>PASS</td><td>theme before Tooltip-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Tooltip-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;3d0b9e188d1f2d19891bf52327cba0446558843247b9071dd85cdf0215cd1c40&amp;quot;,&amp;quot;brightness&amp;quot;:41.97},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/before/Tooltip-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;94dd23d108045dd3e7388200696d49ff5aa1c504135a00a9cd20fb1b16a71b0b&amp;quot;,&amp;quot;brightness&amp;quot;:230.2},&amp;quot;pass&amp;quot;:true,&amp;quot;thresh</code></td></tr><tr class="pass"><td>PASS</td><td>theme before production kit-fixture-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;surface&amp;quot;:&amp;quot;production&amp;quot;,&amp;quot;route&amp;quot;:&amp;quot;kit-fixture&amp;quot;,&amp;quot;viewport&amp;quot;:&amp;quot;1280&amp;quot;,&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/before/kit-fixture-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;e19ec8513fa5cab7fcb4788ced608108e74dee9badc605e9df3bf07706841980&amp;quot;,&amp;quot;brightness&amp;quot;:43.72},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/before/kit-fixture-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;7413</code></td></tr><tr class="pass"><td>PASS</td><td>theme before production kit-fixture-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;surface&amp;quot;:&amp;quot;production&amp;quot;,&amp;quot;route&amp;quot;:&amp;quot;kit-fixture&amp;quot;,&amp;quot;viewport&amp;quot;:&amp;quot;390&amp;quot;,&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/before/kit-fixture-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;babfb4641a18ae7255b2e4a765a15fde10f4f7d8187cf9797848e6111669886d&amp;quot;,&amp;quot;brightness&amp;quot;:55.99},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/before/kit-fixture-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;82f39d0</code></td></tr><tr class="pass"><td>PASS</td><td>theme before production kit-prod-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;surface&amp;quot;:&amp;quot;production&amp;quot;,&amp;quot;route&amp;quot;:&amp;quot;kit-prod&amp;quot;,&amp;quot;viewport&amp;quot;:&amp;quot;1280&amp;quot;,&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/before/kit-prod-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;8bd7b93885d5ebafba7e788fee10492d3c20fc3af3d43de335c10fd6fb012d0c&amp;quot;,&amp;quot;brightness&amp;quot;:30.26},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/before/kit-prod-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;c60fa63d2bd63</code></td></tr><tr class="pass"><td>PASS</td><td>theme before production kit-prod-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;surface&amp;quot;:&amp;quot;production&amp;quot;,&amp;quot;route&amp;quot;:&amp;quot;kit-prod&amp;quot;,&amp;quot;viewport&amp;quot;:&amp;quot;390&amp;quot;,&amp;quot;phase&amp;quot;:&amp;quot;before&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/before/kit-prod-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;c732fe237850f01e9b9614a10011efcc6f3bdd5b2ee9f73cb9d78c0d2e4af5c6&amp;quot;,&amp;quot;brightness&amp;quot;:34.1},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/before/kit-prod-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;87f73dc007428b018</code></td></tr><tr class="pass"><td>PASS</td><td>theme after Dialog-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Dialog-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;5da63e23605d692ebb9aae47048a8bd0ca7b3475d234242877ebb1018fe1732c&amp;quot;,&amp;quot;brightness&amp;quot;:34.18},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Dialog-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;05fe6d573732a53dd3f2fdcbca0501d4e16f2334b3df0ce1083452d4eb1f1bfd&amp;quot;,&amp;quot;brightness&amp;quot;:225.53},&amp;quot;pass&amp;quot;:true,&amp;quot;threshol</code></td></tr><tr class="pass"><td>PASS</td><td>theme after Dialog-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Dialog-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;b8fb9b04a057f4b80d40bb213fc68658e9a058e76825d05cc8e45ac788b68fc2&amp;quot;,&amp;quot;brightness&amp;quot;:41.9},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Dialog-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;a8cb94f53e14a089dddb665d667f5e328973e937793e4b170ae6d0922cc48e92&amp;quot;,&amp;quot;brightness&amp;quot;:231.46},&amp;quot;pass&amp;quot;:true,&amp;quot;thresholds&amp;</code></td></tr><tr class="pass"><td>PASS</td><td>theme after Popover-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Popover-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;b783cfd2816b9f44a231b6b777a1512abf4623a861f94c42005938083b3f0366&amp;quot;,&amp;quot;brightness&amp;quot;:34.13},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Popover-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;9b6ee7046298dfb5daf44caa37328eafd2f8d268ff6730c51189ddf2d36321e4&amp;quot;,&amp;quot;brightness&amp;quot;:225.63},&amp;quot;pass&amp;quot;:true,&amp;quot;thresh</code></td></tr><tr class="pass"><td>PASS</td><td>theme after Popover-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Popover-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;a2809a6b204d8ca00e34e98cdf0264491f1f844ea80202372bf4852566b038f1&amp;quot;,&amp;quot;brightness&amp;quot;:41.53},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Popover-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;73e411179eac67f9bc8b3c092d3923c23e1a831d51237cdb3a12b04d80148365&amp;quot;,&amp;quot;brightness&amp;quot;:231.25},&amp;quot;pass&amp;quot;:true,&amp;quot;threshol</code></td></tr><tr class="pass"><td>PASS</td><td>theme after Popover-390-margin: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Popover-margin-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;5fa65e14bcc73fed0c50618d2de088e12d303ce8c3abe37be8b6acb1dd2babfe&amp;quot;,&amp;quot;brightness&amp;quot;:40.53},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Popover-margin-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;cc9534148f438eb58cac136bf01796908fe37f51b688f268741c93b059f26b30&amp;quot;,&amp;quot;brightness&amp;quot;:231.99},&amp;quot;pass&amp;quot;:true,</code></td></tr><tr class="pass"><td>PASS</td><td>theme after ContextMenu-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/ContextMenu-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;dd301c83a9bfd37842ad7adfe9f8f3a9e3b1d9f0ae0958c09b14b375af94507b&amp;quot;,&amp;quot;brightness&amp;quot;:38.88},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/ContextMenu-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;06217cdc9619b7eb83ef378897c94439d645a3d67a63487d573ad69d630ceb75&amp;quot;,&amp;quot;brightness&amp;quot;:240.95},&amp;quot;pass&amp;quot;:true,&amp;quo</code></td></tr><tr class="pass"><td>PASS</td><td>theme after ContextMenu-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/ContextMenu-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;c857af1cf49be9546dde6616cabeefe5693c7f0c61478b6d47304889525c5023&amp;quot;,&amp;quot;brightness&amp;quot;:45.58},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/ContextMenu-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;1c5b0664ea362d5aa058330511ffcd869aeb5d8709f83cc2fc0d504e5d2b0cf4&amp;quot;,&amp;quot;brightness&amp;quot;:235.97},&amp;quot;pass&amp;quot;:true,&amp;quot;</code></td></tr><tr class="pass"><td>PASS</td><td>theme after DropdownMenu-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/DropdownMenu-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;f5ea1254c0089a1934d754098f60e63b44e03ae671eea935a92025b2c4814efa&amp;quot;,&amp;quot;brightness&amp;quot;:34.73},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/DropdownMenu-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;8625f4b4972ddda744c8bda2202a7958ce6218583534fcd222bddb26c041398e&amp;quot;,&amp;quot;brightness&amp;quot;:225.22},&amp;quot;pass&amp;quot;:true,&amp;q</code></td></tr><tr class="pass"><td>PASS</td><td>theme after DropdownMenu-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/DropdownMenu-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;67f0d714c769463d6d9f7edc546aa825488676215018d9515fee8eebd778c729&amp;quot;,&amp;quot;brightness&amp;quot;:42.61},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/DropdownMenu-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;2a1762a2a73ac160fa8113504836f4cdbd662a695752e65c3c54fca8e0d18805&amp;quot;,&amp;quot;brightness&amp;quot;:230.39},&amp;quot;pass&amp;quot;:true,&amp;quo</code></td></tr><tr class="pass"><td>PASS</td><td>theme after DropdownMenu-390-margin: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/DropdownMenu-margin-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;22b7ccee190b821027a412c832c13acaf38f11f92edf7926e6195245c10722f2&amp;quot;,&amp;quot;brightness&amp;quot;:41.71},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/DropdownMenu-margin-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;c7edd4369882be13df3496f8a6d60a3a36b0ed079b95ec081417d78a34d0dd9c&amp;quot;,&amp;quot;brightness&amp;quot;:231.15},&amp;quot;pass&amp;q</code></td></tr><tr class="pass"><td>PASS</td><td>theme after Tooltip-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Tooltip-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;144f834380191a39f5e3b6ec42a95aabedbf9f148b1f356bf49625039ba18e3a&amp;quot;,&amp;quot;brightness&amp;quot;:34.51},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Tooltip-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;820333e2a1cc961a04454a880515c710b86edf09464bdc2db7f7c9b3ecdffaf8&amp;quot;,&amp;quot;brightness&amp;quot;:225.1},&amp;quot;pass&amp;quot;:true,&amp;quot;thresho</code></td></tr><tr class="pass"><td>PASS</td><td>theme after Tooltip-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Tooltip-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;eef03cfa0ef8e2401bf473407b18130de212c5d0cbd47d191be227de9aae4241&amp;quot;,&amp;quot;brightness&amp;quot;:41.98},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;screenshots/after/Tooltip-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;b92f46774cbf0368f062b0bfc673789c18dce836f1c8040f06b03d820f3c583e&amp;quot;,&amp;quot;brightness&amp;quot;:230.21},&amp;quot;pass&amp;quot;:true,&amp;quot;threshol</code></td></tr><tr class="pass"><td>PASS</td><td>theme after production kit-fixture-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;surface&amp;quot;:&amp;quot;production&amp;quot;,&amp;quot;route&amp;quot;:&amp;quot;kit-fixture&amp;quot;,&amp;quot;viewport&amp;quot;:&amp;quot;1280&amp;quot;,&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/after/kit-fixture-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;5f14f92bbd045f305e679a45d0c39c811c1d34ced9ccbf480c0d80d6180a3cfa&amp;quot;,&amp;quot;brightness&amp;quot;:43.72},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/after/kit-fixture-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;00ab8af</code></td></tr><tr class="pass"><td>PASS</td><td>theme after production kit-fixture-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;surface&amp;quot;:&amp;quot;production&amp;quot;,&amp;quot;route&amp;quot;:&amp;quot;kit-fixture&amp;quot;,&amp;quot;viewport&amp;quot;:&amp;quot;390&amp;quot;,&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/after/kit-fixture-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;babfb4641a18ae7255b2e4a765a15fde10f4f7d8187cf9797848e6111669886d&amp;quot;,&amp;quot;brightness&amp;quot;:55.99},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/after/kit-fixture-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;82f39d0d23</code></td></tr><tr class="pass"><td>PASS</td><td>theme after production kit-prod-1280: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;surface&amp;quot;:&amp;quot;production&amp;quot;,&amp;quot;route&amp;quot;:&amp;quot;kit-prod&amp;quot;,&amp;quot;viewport&amp;quot;:&amp;quot;1280&amp;quot;,&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/after/kit-prod-1280-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;8bd7b93885d5ebafba7e788fee10492d3c20fc3af3d43de335c10fd6fb012d0c&amp;quot;,&amp;quot;brightness&amp;quot;:30.26},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/after/kit-prod-1280-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;c60fa63d2bd63d36</code></td></tr><tr class="pass"><td>PASS</td><td>theme after production kit-prod-390: dark/light captures render the seeded appearance</td><td><code>{&amp;quot;surface&amp;quot;:&amp;quot;production&amp;quot;,&amp;quot;route&amp;quot;:&amp;quot;kit-prod&amp;quot;,&amp;quot;viewport&amp;quot;:&amp;quot;390&amp;quot;,&amp;quot;phase&amp;quot;:&amp;quot;after&amp;quot;,&amp;quot;dark&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/after/kit-prod-390-dark.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;c732fe237850f01e9b9614a10011efcc6f3bdd5b2ee9f73cb9d78c0d2e4af5c6&amp;quot;,&amp;quot;brightness&amp;quot;:34.1},&amp;quot;light&amp;quot;:{&amp;quot;file&amp;quot;:&amp;quot;production/after/kit-prod-390-light.png&amp;quot;,&amp;quot;sha256&amp;quot;:&amp;quot;87f73dc007428b01859a</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-dark: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-dark: /kit without fixture still resolves away from KitGallery</td><td><code>{&amp;quot;before&amp;quot;:&amp;quot;KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：&amp;quot;,&amp;quot;after&amp;quot;:&amp;quot;KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-1280-light: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:1280,&amp;quot;scrollHeight&amp;quot;:800,&amp;quot;innerWidth&amp;quot;:1280,&amp;quot;innerHeight&amp;quot;:800,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-1280-light: /kit without fixture still resolves away from KitGallery</td><td><code>{&amp;quot;before&amp;quot;:&amp;quot;KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：&amp;quot;,&amp;quot;after&amp;quot;:&amp;quot;KEEL\nWork\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-dark: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-dark: /kit without fixture still resolves away from KitGallery</td><td><code>{&amp;quot;before&amp;quot;:&amp;quot;Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unex&amp;quot;,&amp;quot;after&amp;quot;:&amp;quot;Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unex&amp;quot;}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:true,&amp;quot;kitProdFallback&amp;quot;:false,&amp;quot;loginGate&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-fixture-390-light: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: route marker is true in before and after</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true},&amp;quot;after&amp;quot;:{&amp;quot;kitFixture&amp;quot;:false,&amp;quot;kitProdFallback&amp;quot;:true,&amp;quot;loginGate&amp;quot;:true}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: 0 console/page/HTTP errors after</td><td><code>[]</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: no horizontal overflow after</td><td><code>{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: no horizontal-overflow regression</td><td><code>{&amp;quot;before&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false},&amp;quot;after&amp;quot;:{&amp;quot;scrollWidth&amp;quot;:390,&amp;quot;scrollHeight&amp;quot;:844,&amp;quot;innerWidth&amp;quot;:390,&amp;quot;innerHeight&amp;quot;:844,&amp;quot;overflowX&amp;quot;:false}}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: storage key set unchanged before/after</td><td><code>{&amp;quot;before&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;],&amp;quot;after&amp;quot;:[&amp;quot;keel:appearance&amp;quot;,&amp;quot;nsh:com.fde2e.keel:keel:appearance&amp;quot;]}</code></td></tr><tr class="pass"><td>PASS</td><td>production kit-prod-390-light: /kit without fixture still resolves away from KitGallery</td><td><code>{&amp;quot;before&amp;quot;:&amp;quot;Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unex&amp;quot;,&amp;quot;after&amp;quot;:&amp;quot;Work\n登录 Keel\n用账号和密码进入；Bot 请使用绑定的 API key，不从网页\n登录。\n无法连接 Keel 服务\n无法连接 Keel 服务：Unex&amp;quot;}</code></td></tr></tbody></table></section>
+<section class="file"><h2>Packages / hashes</h2><pre>{
+  &quot;baselineCommit&quot;: &quot;def5b287e673942fbbe709ae63912bccc90dc64c&quot;,
+  &quot;evidenceHeadCommit&quot;: &quot;55dd2fae28103583ff98e4f0e8986fd1deeee2db&quot;,
+  &quot;packages&quot;: {
+    &quot;before&quot;: {
+      &quot;preview&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-before-dist&quot;,
+        &quot;hash&quot;: &quot;dab0d8733c5456b066a08c67f8cfaa6477fa2273057fc3cdc022286b8de9a63e&quot;,
+        &quot;fileCount&quot;: 576,
+        &quot;indexSha256&quot;: &quot;e4bc86130c00612f7ed9ad4f70ea9e0b8b8bc1e6af59bd9964204555d69f0fbd&quot;
+      },
+      &quot;production&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-prod-before/Keel&quot;,
+        &quot;hash&quot;: &quot;1195087e55a90fb7e6d8d1301b7e0b6c431d1ba4efb1f9443cebbbc585a5301d&quot;,
+        &quot;fileCount&quot;: 196,
+        &quot;indexSha256&quot;: &quot;00585a5952d21eca73a8d42d91dde47007c67b7e3c6e67487ffda3dc27ec36d5&quot;
+      },
+      &quot;popoverGapHarness&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-gap-before-11925/KitGallery&quot;,
+        &quot;indexSha256&quot;: &quot;f9798156a418ccc2ba31925440466c25778c1ce2d36826e2871575db3bc13c7e&quot;
+      }
+    },
+    &quot;after&quot;: {
+      &quot;preview&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-after-dist&quot;,
+        &quot;hash&quot;: &quot;a8c03f30e3350edbce18af1ac9e6a474efc4637c648631c0d78a51e923ddf43e&quot;,
+        &quot;fileCount&quot;: 576,
+        &quot;indexSha256&quot;: &quot;e4bc86130c00612f7ed9ad4f70ea9e0b8b8bc1e6af59bd9964204555d69f0fbd&quot;
+      },
+      &quot;production&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-prod-after/Keel&quot;,
+        &quot;hash&quot;: &quot;49dd377dd52251c950cf1d496262ebfb4eddb0a809d08030d7755d0bc5fc71b0&quot;,
+        &quot;fileCount&quot;: 196,
+        &quot;indexSha256&quot;: &quot;fc0d414487975dffa058defe2e5c6988f0a26a0c58b3725bf0194911587b4a49&quot;
+      },
+      &quot;popoverGapHarness&quot;: {
+        &quot;path&quot;: &quot;/tmp/keel-overlay-gap-after-11925/KitGallery&quot;,
+        &quot;indexSha256&quot;: &quot;e949d1eb986eb6bcea9c992b125ca7836afd768c9bfb13ddbcb3116bcc447c15&quot;
+      }
+    }
+  },
+  &quot;sourceHashes&quot;: {
+    &quot;before&quot;: {
+      &quot;web/src/ui/kit/components/dialog.tsx&quot;: &quot;2699ce44fff6e7b2f3a8526080c7818ae5e571215de309623dbdc4dc0f98c673&quot;,
+      &quot;web/src/ui/kit/components/popover.tsx&quot;: &quot;6254db866cce7c76e5a197ad1658fe15e98f7cecd9eee6f83d16b5bf51ce3c2b&quot;,
+      &quot;web/src/ui/kit/components/context-menu.tsx&quot;: &quot;500e9dc15e31baa65cd42409265f62844f266be63cf88d44941b3e01133dedb1&quot;,
+      &quot;web/src/ui/kit/components/dropdown-menu.tsx&quot;: &quot;64d1ecf73a5da873fa77b700fd086326851de28dcc8c6f8891e87baafe7e5f7d&quot;,
+      &quot;web/src/ui/kit/components/tooltip.tsx&quot;: &quot;bd337c8cd568ee0292fc1cc7e35491382ccdd23873f40c8f88a3b51e0b849f2b&quot;
+    },
+    &quot;after&quot;: {
+      &quot;web/src/ui/kit/components/dialog.tsx&quot;: &quot;4e7173da8d35d97b10d22bd5923690d2139d86049ad92223b704af6a9152af23&quot;,
+      &quot;web/src/ui/kit/components/popover.tsx&quot;: &quot;f31e34140e5e6607fb6c031931a123ab06bb22910c3348ee11a80fde4e30fde7&quot;,
+      &quot;web/src/ui/kit/components/context-menu.tsx&quot;: &quot;1ffe58ef535007d44ac2f4af2848cd20f11b2ad37a24167afedc93358e4fe035&quot;,
+      &quot;web/src/ui/kit/components/dropdown-menu.tsx&quot;: &quot;84263b7be721ab63d42820505b274cffa8ba2ba37696f44776f5b91e96ba4933&quot;,
+      &quot;web/src/ui/kit/components/tooltip.tsx&quot;: &quot;7c2be52b4b1cad821dd36ac73be17d47a7f3cbf4f741dd5a6ee01a7114d23047&quot;
+    }
+  },
+  &quot;cleanup&quot;: {
+    &quot;serversClosed&quot;: true,
+    &quot;serverCloses&quot;: [
+      {
+        &quot;ok&quot;: true
+      },
+      {
+        &quot;ok&quot;: true
+      },
+      {
+        &quot;ok&quot;: true
+      },
+      {
+        &quot;ok&quot;: true
+      },
+      {
+        &quot;ok&quot;: true
+      },
+      {
+        &quot;ok&quot;: true
+      },
+      {
+        &quot;ok&quot;: true
+      },
+      {
+        &quot;ok&quot;: true
+      }
+    ],
+    &quot;tempHarnessRemoved&quot;: true,
+    &quot;browserClosed&quot;: true
+  },
+  &quot;residuals&quot;: [
+    &quot;ContextMenu open state is captured from the packaged production workspace (/?fixture=1, real secondary click on a session row) because the standalone preview's ContextMenu trigger is not drawn when a non-null menu is mounted; this is a real open state with real menu rows.&quot;,
+    &quot;The Popover inner content gap is measured in a generated two-child web harness (the canonical preview Popover scenario has one child); the harness uses the real packaged kit Popover and is removed after capture.&quot;,
+    &quot;`/kit` without fixture is a production fallback/auth-gate check only (the packaged app resolves away from KitGallery and shows the login gate); it does not verify the kit surface. The kit surface is covered by `/kit?fixture=1`.&quot;,
+    &quot;ContextMenu and production captures seed both `keel:appearance` and the nsh-namespaced `nsh:com.fde2e.keel:keel:appearance`; the storage-key set is compared before/after and every dark/light pair is brightness-asserted.&quot;,
+    &quot;The click-to-open performance path (feedback latency) is out of scope; this change only verifies spacing geometry.&quot;
+  ]
+}</pre></section>
+</body></html>
