@@ -6,6 +6,7 @@
 // report is generated from the same run; no shot is hand-written.
 import { execSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,9 +33,82 @@ const LOCALES = [
   { tag: "zh-CN", name: "zh" },
   { tag: "en", name: "en" },
 ];
+/** The five-state matrix: each viewport in both appearances (paired, so the
+ * light/dark check compares the same screen and locale), with the phone in
+ * English and the desktop in Chinese — the two faces the previous single-
+ * variant set showed. */
+const STATE_VARIANTS = [
+  { vp: VIEWPORTS[1], theme: "light", locale: "en" },
+  { vp: VIEWPORTS[1], theme: "dark", locale: "en" },
+  { vp: VIEWPORTS[0], theme: "light", locale: "zh-CN" },
+  { vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN" },
+];
 const log = (...parts) => console.log(...parts);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
+/** The appearance the app really reads: nsh namespaces Storage under the app
+ * id (`nsh:<id>:<key>`), and `restoreAppearance` reads this exact key at boot.
+ * CDP `prefers-color-scheme` alone does nothing here because `nsh.json` locks
+ * the launch appearance to dark. */
+const APPEARANCE_KEY = "nsh:com.fde2e.keel:keel:appearance";
+
+/** Average sRGB luma (0–255) of a Chrome PNG screenshot, sampled every 4px.
+ * Chrome writes 8-bit non-interlaced PNGs (RGB or RGBA); this decodes the
+ * filters directly so the evidence can assert the light/dark faces are
+ * actually different instead of trusting the file name. */
+function brightnessOfPng(buf) {
+  let pos = 8;
+  let width = 0, height = 0, colorType = 0;
+  const idat = [];
+  while (pos + 8 <= buf.length) {
+    const length = buf.readUInt32BE(pos);
+    const type = buf.toString("ascii", pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + length);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      const depth = data[8];
+      colorType = data[9];
+      if (depth !== 8 || data[12] !== 0) throw new Error(`unsupported PNG (depth ${depth}, interlace ${data[12]})`);
+    }
+    if (type === "IDAT") idat.push(data);
+    pos += 12 + length;
+  }
+  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1;
+  const stride = width * bpp;
+  const raw = inflateSync(Buffer.concat(idat));
+  const out = Buffer.alloc(stride * height);
+  const paeth = (a, b, c) => {
+    const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const dst = out.subarray(y * stride, (y + 1) * stride);
+    const prev = y > 0 ? out.subarray((y - 1) * stride, y * stride) : null;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? dst[x - bpp] : 0;
+      const b = prev ? prev[x] : 0;
+      const c = prev && x >= bpp ? prev[x - bpp] : 0;
+      let value = src[x];
+      if (filter === 1) value += a;
+      else if (filter === 2) value += b;
+      else if (filter === 3) value += (a + b) >> 1;
+      else if (filter === 4) value += paeth(a, b, c);
+      dst[x] = value & 0xff;
+    }
+  }
+  let sum = 0, count = 0;
+  for (let y = 0; y < height; y += 4) {
+    for (let x = 0; x < width; x += 4) {
+      const i = y * stride + x * bpp;
+      sum += 0.2126 * out[i] + 0.7152 * out[i + 1] + 0.0722 * out[i + 2];
+      count += 1;
+    }
+  }
+  return +(sum / count).toFixed(1);
+}
 
 function resolveBuild(dir) {
   const absolute = path.resolve(dir);
@@ -109,7 +183,7 @@ function startStatic(dir, port) {
   });
 }
 class Chrome {
-  constructor(port) { this.port = port; this.errors = []; this.seq = 0; this.pending = new Map(); this.listeners = new Map(); }
+  constructor(port) { this.port = port; this.errors = []; this.seq = 0; this.pending = new Map(); this.listeners = new Map(); this.currentTheme = "dark"; }
   once(method, timeout = 30000) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`Event timeout: ${method}`)), timeout);
@@ -189,6 +263,7 @@ class Chrome {
     await this.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 768, screenWidth: width, screenHeight: height });
   }
   async media(theme) {
+    this.currentTheme = theme;
     await this.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
   }
   async locale(tag) {
@@ -196,13 +271,21 @@ class Chrome {
     const ua = await this.evaluate("navigator.userAgent");
     await this.cdp("Emulation.setUserAgentOverride", { userAgent: ua, acceptLanguage: `${tag},${tag.split("-")[0]};q=0.9`, locale: tag });
   }
-  async navigate(url) {
+  async navigate(url, theme = this.currentTheme ?? "dark") {
     const loaded = this.once("Page.loadEventFired", 30000);
     await this.cdp("Page.navigate", { url });
     await loaded;
     await this.wait("document.readyState === 'complete'");
-    await this.evaluate("localStorage.clear()");
-    await pause(120);
+    // The app's own mechanism: nsh Storage is namespaced under the bundle id,
+    // and the root restores `keel:appearance` at boot. Clear the fixture's
+    // leftover state first, then store the choice and reboot into it.
+    await this.evaluate(
+      `localStorage.clear(); localStorage.setItem(${JSON.stringify(APPEARANCE_KEY)}, ${JSON.stringify(theme)})`,
+    );
+    await this.media(theme);
+    await this.reload();
+    await this.wait(`!!document.querySelector('.nsh-scheme-${theme}')`, 15000).catch(() => {});
+    await pause(160);
   }
   async reload() {
     const loaded = this.once("Page.loadEventFired", 30000);
@@ -254,6 +337,10 @@ const results = {
   issue: 228,
   generatedAt: new Date().toISOString(),
   outDir: path.relative(REPO, outDir),
+  codeCommit: execSync("git rev-parse HEAD", { cwd: REPO, encoding: "utf8" }).trim(),
+  codeCommitTime: execSync("git show -s --format=%cI HEAD", { cwd: REPO, encoding: "utf8" }).trim(),
+  sourceDirtyAtCapture: execSync("git status --porcelain", { cwd: REPO, encoding: "utf8" })
+    .split("\n").filter(Boolean),
   checks: [], observations: {}, shots: [], overflow: [],
   consoleErrors: {}, fileAudit: [], uncovered: [],
 };
@@ -266,7 +353,8 @@ async function shot(chrome, phase, name) {
   const dims = await chrome.evaluate("({ scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth })");
   const overflow = dims.scrollW > dims.clientW + 1;
   if (overflow) results.overflow.push({ phase, name, ...dims });
-  results.shots.push({ phase, name, path: rel, bytes: info.bytes, sha256: sha256(readFileSync(file)), viewportWidth: dims.clientW, scrollWidth: dims.scrollW });
+  const png = readFileSync(file);
+  results.shots.push({ phase, name, path: rel, bytes: info.bytes, sha256: sha256(png), brightness: brightnessOfPng(png), viewportWidth: dims.clientW, scrollWidth: dims.scrollW });
   if (overflow) check(`${phase}: no horizontal overflow — ${name}`, false, dims);
   return rel;
 }
@@ -395,25 +483,32 @@ async function captureSuccess(chrome, phase, base) {
   }
 }
 
-async function captureStates(chrome, base, name, cases) {
+async function captureStates(chrome, phase, base, name, cases) {
+  const seen = new Set();
   for (const entry of cases) {
-    const vp = entry.vp ?? VIEWPORTS[1];
-    const theme = entry.theme ?? "light";
-    const locale = entry.locale ?? "en";
-    await chrome.viewport(vp.width, vp.height);
-    await chrome.media(theme);
-    await chrome.locale(locale);
-    await chrome.navigate(`${base}/?${entry.query}`);
-    if (entry.wait.startsWith("text:")) {
-      const needle = entry.wait.slice(5);
-      await chrome.wait(`document.body.innerText.includes(${JSON.stringify(needle)})`, 25000);
-    } else {
-      await chrome.wait(`document.querySelector(${JSON.stringify(entry.wait)})`, 25000);
-    }
-    await shot(chrome, "after", `state-${name}-${entry.state}-${vp.name}-${theme}-${locale}`);
-    if (entry.assertText) {
-      const body = await text(chrome);
-      check(`${name} ${entry.state} copy`, body.includes(entry.assertText), body.slice(0, 160));
+    if (seen.has(entry.state)) continue;
+    seen.add(entry.state);
+    for (const variant of STATE_VARIANTS) {
+      await chrome.viewport(variant.vp.width, variant.vp.height);
+      await chrome.media(variant.theme);
+      await chrome.locale(variant.locale);
+      await chrome.navigate(`${base}/?${entry.query}`);
+      const zh = variant.locale.startsWith("zh");
+      const wait = phase === "before"
+        ? (entry.waitBefore ?? entry.wait)
+        : (zh ? (entry.waitZh ?? entry.wait) : entry.wait);
+      if (wait.startsWith("text:")) {
+        const needle = wait.slice(5);
+        await chrome.wait(`document.body.innerText.includes(${JSON.stringify(needle)})`, 25000);
+      } else {
+        await chrome.wait(`document.querySelector(${JSON.stringify(wait)})`, 25000);
+      }
+      const localeName = variant.locale.startsWith("zh") ? "zh" : "en";
+      await shot(chrome, phase, `state-${name}-${entry.state}-${variant.vp.name}-${variant.theme}-${localeName}`);
+      if (entry.assertText) {
+        const body = await text(chrome);
+        check(`${phase} ${name} ${entry.state} copy — ${variant.vp.name}-${variant.theme}-${localeName}`, body.includes(entry.assertText), body.slice(0, 160));
+      }
     }
   }
 }
@@ -432,6 +527,7 @@ function buildFileAudit(shotIndex) {
   add("web/src/screens/board/page.tsx", "board-");
   add("web/src/screens/board/queue.tsx", "board-");
   add("web/src/screens/board/task.tsx", "board-");
+  add("web/src/screens/board/harness.tsx", "state-board-");
   add("web/src/screens/books/bots.tsx", "bots-");
   add("web/src/screens/books/teams.tsx", "teams-");
   add("web/src/screens/plugins.tsx", "plugins-");
@@ -440,6 +536,12 @@ function buildFileAudit(shotIndex) {
   add("web/src/screens/settings-credential.tsx", "settings-models-");
   add("web/src/screens/messages.tsx", "approval-");
   add("web/src/screens/command-palette.tsx", "palette-");
+  add("web/src/screens/conversation.tsx", "approval-");
+  add("web/src/screens/system-bar.tsx", "plugins-");
+  add("web/src/screens/books/common.tsx", "success-");
+  add("web/src/screens/books/plugin-top-panels.tsx", "plugins-");
+  add("web/src/ui/kit/components/field.tsx", "login-");
+  add("web/src/data/permissions.ts", "plugins-");
   add("web/src/data/store.ts", "login-");
   add("web/src/data/fixture.ts", "approval-");
   add("web/src/data/http.ts", "approval-");
@@ -457,6 +559,36 @@ function buildFileAudit(shotIndex) {
   }
   for (const file of production) {
     if (!map.has(file)) results.uncovered.push(file);
+  }
+}
+
+function verifyThemeShots() {
+  // A name is not evidence: every `light` shot must actually be light and
+  // every `dark` shot dark. Then each theme pair (same screen, viewport and
+  // locale) must differ by a wide margin, so a duplicated dark file can never
+  // pass again.
+  for (const shot of results.shots) {
+    const match = shot.name.match(/-(light|dark)-/);
+    if (!match) continue;
+    if (match[1] === "light") {
+      check(`real light face — ${shot.phase} ${shot.name}`, shot.brightness >= 150, shot.brightness);
+    } else {
+      check(`real dark face — ${shot.phase} ${shot.name}`, shot.brightness <= 120, shot.brightness);
+    }
+  }
+  const pairs = new Map();
+  for (const shot of results.shots) {
+    const key = `${shot.phase}|${shot.name.replace(/-(light|dark)-/, "-THEME-")}`;
+    if (!pairs.has(key)) pairs.set(key, {});
+    pairs.get(key)[shot.name.includes("-light-") ? "light" : "dark"] = shot;
+  }
+  for (const [key, pair] of pairs) {
+    if (!pair.light || !pair.dark) continue;
+    check(
+      `theme pair differs — ${key.replace("|", " ")}`,
+      pair.light.brightness - pair.dark.brightness >= 60,
+      { light: pair.light.brightness, dark: pair.dark.brightness },
+    );
   }
 }
 
@@ -483,79 +615,70 @@ async function runPhase(phase, builds, chrome, portBase) {
     const base = `http://127.0.0.1:${portBase + 100}`;
     log(`capturing ${phase} success routes…`);
     await captureSuccess(chrome, phase, base);
-    if (phase === "after") {
-      log("capturing five states…");
-      const board = resolveBuild(builds.board);
-      await startStatic(board, portBase + 101);
-      await captureStates(chrome, `http://127.0.0.1:${portBase + 101}`, "board", [
-        { state: "loading", query: "scenario=loading", wait: "[data-testid=board-queue-skeleton]" },
-        { state: "empty", query: "scenario=empty", wait: "[data-testid=board-queue-empty]" },
-        { state: "error", query: "scenario=error", wait: "[data-testid=board-queue-error]" },
-        { state: "permission", query: "scenario=permission", wait: "[data-testid=board-permission]" },
-        { state: "success", query: "scenario=success", wait: "[data-testid=board-row-798]" },
-        { state: "loading", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=loading", wait: "[data-testid=board-queue-skeleton]" },
-        { state: "empty", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=empty", wait: "[data-testid=board-queue-empty]" },
-        { state: "error", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=error", wait: "[data-testid=board-queue-error]" },
-        { state: "permission", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=permission", wait: "[data-testid=board-permission]" },
-        { state: "success", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=success", wait: "[data-testid=board-row-798]" },
-      ]);
-      const bots = resolveBuild(builds.bots);
-      await startStatic(bots, portBase + 102);
-      await captureStates(chrome, `http://127.0.0.1:${portBase + 102}`, "bots", [
-        { state: "loading", query: "scenario=bot-loading&chapter=bots", wait: "[data-testid=bots-index-loading]" },
-        { state: "empty", query: "scenario=bot-empty&chapter=bots", wait: "[data-testid=bots-index-empty]" },
-        { state: "error", query: "scenario=bot-error&chapter=bots", wait: "[data-testid=bots-index-error]" },
-        { state: "permission", query: "scenario=bot-permission&chapter=bots", wait: "[data-testid=page-permission]" },
-        { state: "loading", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=bot-loading&chapter=bots", wait: "[data-testid=bots-index-loading]" },
-        { state: "empty", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=bot-empty&chapter=bots", wait: "[data-testid=bots-index-empty]" },
-        { state: "error", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=bot-error&chapter=bots", wait: "[data-testid=bots-index-error]" },
-        { state: "permission", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=bot-permission&chapter=bots", wait: "[data-testid=page-permission]" },
-      ]);
-      await captureStates(chrome, `http://127.0.0.1:${portBase + 102}`, "teams", [
-        { state: "loading", query: "scenario=team-loading&chapter=teams", wait: "[data-testid=teams-index-loading]" },
-        { state: "empty", query: "scenario=team-empty&chapter=teams", wait: "[data-testid=teams-index-empty]" },
-        { state: "error", query: "scenario=team-error&chapter=teams", wait: "[data-testid=teams-index-error]" },
-        { state: "permission", query: "scenario=team-permission&chapter=teams", wait: "[data-testid=page-permission]" },
-        { state: "loading", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=team-loading&chapter=teams", wait: "[data-testid=teams-index-loading]" },
-        { state: "empty", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=team-empty&chapter=teams", wait: "[data-testid=teams-index-empty]" },
-        { state: "error", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=team-error&chapter=teams", wait: "[data-testid=teams-index-error]" },
-        { state: "permission", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=team-permission&chapter=teams", wait: "[data-testid=page-permission]" },
-      ]);
-      const models = resolveBuild(builds.models);
-      await startStatic(models, portBase + 103);
-      await captureStates(chrome, `http://127.0.0.1:${portBase + 103}`, "settings-models", [
-        { state: "loading", query: "fixture=1&loading=1", wait: "[data-testid=settings-models-loading]" },
-        { state: "empty", query: "fixture=1&fixtureEmptyProviders=1", wait: "[data-testid=providers-empty]" },
-        { state: "error", query: "fixture=1&settingsError=evidence%20read%20failure", wait: "text:evidence read failure" },
-        { state: "permission", query: "fixture=1&denyModelRead=1", wait: "[data-testid=settings-models-permission]" },
-        { state: "success", query: "fixture=1", wait: "[data-testid=settings-default-model]" },
-      ]);
-      const secrets = resolveBuild(builds.secrets);
-      await startStatic(secrets, portBase + 104);
-      await captureStates(chrome, `http://127.0.0.1:${portBase + 104}`, "settings-secrets", [
-        { state: "loading", query: "fixture=1&scenario=loading", wait: "text:Loading secrets" },
-        { state: "empty", query: "fixture=1&scenario=empty", wait: "text:No secrets yet" },
-        { state: "error", query: "fixture=1&scenario=error", wait: "text:The secret read failed" },
-        { state: "permission", query: "fixture=1&scenario=permission", wait: "text:Secret storage is not enabled" },
-        { state: "success", query: "fixture=1", wait: "[data-testid=settings-secrets]" },
-      ]);
-      const login = resolveBuild(builds.login);
-      await startStatic(login, portBase + 105);
-      await captureStates(chrome, `http://127.0.0.1:${portBase + 105}`, "login", [
-        { state: "loading", query: "scenario=pending", wait: "[data-testid=auth-loading]" },
-        { state: "empty", query: "scenario=bootstrap", wait: "[data-testid=bootstrap-submit]" },
-
-      ]);
-      // The error face needs a refused credential; the success face needs a
-      // signed-in gate plus its logout notice.
-      await chrome.navigate(`http://127.0.0.1:${portBase + 105}/?scenario=login`);
+    log(`capturing ${phase} five states…`);
+    const board = resolveBuild(builds.board);
+    await startStatic(board, portBase + 101);
+    await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 101}`, "board", [
+      { state: "loading", query: "scenario=loading", wait: "[data-testid=board-queue-skeleton]" },
+      { state: "empty", query: "scenario=empty", wait: "[data-testid=board-queue-empty]" },
+      { state: "error", query: "scenario=error", wait: "[data-testid=board-queue-error]" },
+      { state: "permission", query: "scenario=permission", wait: "[data-testid=board-permission]" },
+      { state: "success", query: "scenario=success", wait: "[data-testid=board-row-798]" },
+    ]);
+    const bots = resolveBuild(builds.bots);
+    await startStatic(bots, portBase + 102);
+    await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 102}`, "bots", [
+      { state: "loading", query: "scenario=bot-loading&chapter=bots", wait: "[data-testid=bots-index-loading]" },
+      { state: "empty", query: "scenario=bot-empty&chapter=bots", wait: "[data-testid=bots-index-empty]" },
+      { state: "error", query: "scenario=bot-error&chapter=bots", wait: "[data-testid=bots-index-error]" },
+      { state: "permission", query: "scenario=bot-permission&chapter=bots", wait: "[data-testid=page-permission]" },
+    ]);
+    await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 102}`, "teams", [
+      { state: "loading", query: "scenario=team-loading&chapter=teams", wait: "[data-testid=teams-index-loading]" },
+      { state: "empty", query: "scenario=team-empty&chapter=teams", wait: "[data-testid=teams-index-empty]" },
+      { state: "error", query: "scenario=team-error&chapter=teams", wait: "[data-testid=teams-index-error]" },
+      { state: "permission", query: "scenario=team-permission&chapter=teams", wait: "[data-testid=page-permission]" },
+    ]);
+    const models = resolveBuild(builds.models);
+    await startStatic(models, portBase + 103);
+    await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 103}`, "settings-models", [
+      { state: "loading", query: "fixture=1&loading=1", wait: "[data-testid=settings-models-loading]" },
+      { state: "empty", query: "fixture=1&fixtureEmptyProviders=1", wait: "[data-testid=providers-empty]" },
+      { state: "error", query: "fixture=1&settingsError=evidence%20read%20failure", wait: "text:evidence read failure" },
+      { state: "permission", query: "fixture=1&denyModelRead=1", wait: "[data-testid=settings-models-permission]" },
+      { state: "success", query: "fixture=1", wait: "[data-testid=settings-default-model]" },
+    ]);
+    const secrets = resolveBuild(builds.secrets);
+    await startStatic(secrets, portBase + 104);
+    await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 104}`, "settings-secrets", [
+      { state: "loading", query: "fixture=1&scenario=loading", wait: "text:Loading secrets", waitZh: "text:正在读取密钥", waitBefore: "text:正在读取密钥" },
+      { state: "empty", query: "fixture=1&scenario=empty", wait: "text:No secrets yet", waitZh: "text:还没有密钥", waitBefore: "text:还没有密钥" },
+      { state: "error", query: "fixture=1&scenario=error", wait: "text:The secret read failed" },
+      { state: "permission", query: "fixture=1&scenario=permission", wait: "text:Secret storage is not enabled", waitZh: "text:密钥存储未启用", waitBefore: "text:密钥存储未启用" },
+      { state: "success", query: "fixture=1", wait: "[data-testid=settings-secrets]" },
+    ]);
+    const login = resolveBuild(builds.login);
+    await startStatic(login, portBase + 105);
+    await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 105}`, "login", [
+      { state: "loading", query: "scenario=pending", wait: "[data-testid=auth-loading]" },
+      { state: "empty", query: "scenario=bootstrap", wait: "[data-testid=bootstrap-submit]" },
+    ]);
+    // The refused-credential, signed-out and denied faces: 390 English in
+    // both appearances so the error copy and the touch targets are checked on
+    // the real light palette too.
+    for (const theme of THEMES) {
+      await chrome.viewport(390, 844);
+      await chrome.media(theme);
+      await chrome.locale("en");
+      await chrome.navigate(`http://127.0.0.1:${portBase + 105}/?scenario=login`, theme);
       await chrome.wait("document.querySelector('[data-testid=login-username]')");
       await chrome.typeInto('[data-testid="login-username"]', "admin");
       await chrome.typeInto('[data-testid="login-password"]', "wrong-password");
       await chrome.click('[data-testid="login-submit"]');
-      await chrome.wait("document.body.innerText.includes('Incorrect username or password')", 15000);
-      await shot(chrome, "after", "login-error-390-light-en");
-      await chrome.navigate(`http://127.0.0.1:${portBase + 105}/?scenario=login`);
+      const wrongNeedle = phase === "before" ? "用户名或密码不正确" : "Incorrect username or password";
+      await chrome.wait(`document.body.innerText.includes(${JSON.stringify(wrongNeedle)})`, 15000);
+      await shot(chrome, phase, `login-error-390-${theme}-en`);
+      await chrome.navigate(`http://127.0.0.1:${portBase + 105}/?scenario=login`, theme);
       await chrome.wait("document.querySelector('[data-testid=login-username]')");
       await chrome.typeInto('[data-testid="login-username"]', "admin");
       await chrome.typeInto('[data-testid="login-password"]', "correct-password-123");
@@ -563,26 +686,49 @@ async function runPhase(phase, builds, chrome, portBase) {
       await chrome.wait("document.querySelector('[data-testid=harness-logout]')", 15000);
       await chrome.click('[data-testid="harness-logout"]');
       await chrome.wait("document.querySelector('[data-testid=auth-notice]')", 15000);
-      await shot(chrome, "after", "login-success-390-light-en");
-      await chrome.navigate(`http://127.0.0.1:${portBase + 105}/?scenario=denied`);
+      await shot(chrome, phase, `login-success-390-${theme}-en`);
+      await chrome.navigate(`http://127.0.0.1:${portBase + 105}/?scenario=denied`, theme);
       await chrome.wait("document.querySelector('[data-testid=login-username]')");
       await chrome.typeInto('[data-testid="login-username"]', "admin");
       await chrome.typeInto('[data-testid="login-password"]', "correct-password-123");
       await chrome.click('[data-testid="login-submit"]');
       await chrome.wait("document.querySelector('[data-testid=auth-denied]')", 15000);
-      await shot(chrome, "after", "login-permission-390-light-en");
-      const plugins = resolveBuild(builds.plugins);
-      await startStatic(plugins, portBase + 106);
-      await captureStates(chrome, `http://127.0.0.1:${portBase + 106}`, "plugins", [
-        { state: "permission", query: "fixture=1", wait: "[data-testid=plugins-no-permission]" },
-      ]);
+      await shot(chrome, phase, `login-permission-390-${theme}-en`);
+    }
+    const plugins = resolveBuild(builds.plugins);
+    await startStatic(plugins, portBase + 106);
+    await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 106}`, "plugins", [
+      { state: "permission", query: "fixture=1", wait: "[data-testid=plugins-no-permission]" },
+    ]);
+    // The answered receipt is after-only (the wire's actor/time did not exist
+    // in the before build): real card, both viewports and appearances.
+    if (phase === "after") {
+      const answered = resolveBuild(builds.answered);
+      await startStatic(answered, portBase + 107);
+      for (const variant of [
+        { vp: VIEWPORTS[1], theme: "light", locale: "en", name: "390-light-en" },
+        { vp: VIEWPORTS[1], theme: "dark", locale: "zh-CN", name: "390-dark-zh" },
+        { vp: VIEWPORTS[0], theme: "light", locale: "zh-CN", name: "1280-light-zh" },
+        { vp: VIEWPORTS[0], theme: "dark", locale: "en", name: "1280-dark-en" },
+      ]) {
+        await chrome.viewport(variant.vp.width, variant.vp.height);
+        await chrome.media(variant.theme);
+        await chrome.locale(variant.locale);
+        await chrome.navigate(`http://127.0.0.1:${portBase + 107}/?scenario=answered`, variant.theme);
+        await chrome.wait("document.querySelector('[data-testid=approval-answered-note]')", 20000);
+        await shot(chrome, phase, `approval-answered-${variant.name}`);
+      }
     }
   }
   results.consoleErrors[phase] = [...new Set(chrome.errors)];
 }
 
 (async () => {
-  for (const dir of ["before", "after", "after-board", "after-bots", "after-models", "after-secrets", "after-login", "after-plugins"]) {
+  for (const dir of [
+    "before", "after",
+    "before-board", "before-bots", "before-models", "before-secrets", "before-login", "before-plugins",
+    "after-board", "after-bots", "after-models", "after-secrets", "after-login", "after-plugins", "after-answered",
+  ]) {
     if (!existsSync(path.join(root, dir))) throw new Error(`missing build: ${path.join(root, dir)}`);
   }
   mkdirSync(outDir, { recursive: true });
@@ -594,21 +740,33 @@ async function runPhase(phase, builds, chrome, portBase) {
     secrets: path.join(root, "after-secrets"),
     login: path.join(root, "after-login"),
     plugins: path.join(root, "after-plugins"),
+    answered: path.join(root, "after-answered"),
+  };
+  const beforeBuilds = {
+    main: path.join(root, "before"),
+    board: path.join(root, "before-board"),
+    bots: path.join(root, "before-bots"),
+    models: path.join(root, "before-models"),
+    secrets: path.join(root, "before-secrets"),
+    login: path.join(root, "before-login"),
+    plugins: path.join(root, "before-plugins"),
+    answered: path.join(root, "after-answered"),
   };
   const chrome = await new Chrome(9950).start();
   try {
-    if (arg("skip-before", "") !== "1") await runPhase("before", { ...builds, main: path.join(root, "before") }, chrome, 9600);
+    if (arg("skip-before", "") !== "1") await runPhase("before", beforeBuilds, chrome, 9600);
     await runPhase("after", builds, chrome, 9800);
   } finally {
     await chrome.close();
     for (const server of servers) { try { server.close(); } catch { /* closed */ } }
   }
+  verifyThemeShots();
   buildFileAudit(new Set(results.shots.map((s) => s.path)));
   const failed = results.checks.filter((c) => !c.ok);
-  const report = { ...results, pass: failed.length === 0 && results.uncovered.length === 0 && results.overflow.length === 0 && (results.consoleErrors.before?.length ?? 0) === 0 && (results.consoleErrors.after?.length ?? 0) === 0 };
+  const report = { ...results, pass: failed.length === 0 && results.uncovered.length === 0 && results.overflow.length === 0 && (results.consoleErrors.before?.length ?? 0) === 0 && (results.consoleErrors.after?.length ?? 0) === 0 && results.sourceDirtyAtCapture.length === 0 && new Date(results.generatedAt).getTime() >= new Date(results.codeCommitTime).getTime() };
   writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2) + "\n");
   writeFileSync(path.join(outDir, "report.html"), renderHtml(report));
-  const readme = `# Keel Studio · Slice 3 evidence\n\n- change: ${report.change} · issue #${report.issue} · ${report.slice}\n- base: ${baseRef}\n- checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots: ${report.shots.length} · UNCOVERED: ${report.uncovered.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length} · overflow: ${report.overflow.length}\n- report: [report.html](./report.html) · JSON: [report.json](./report.json)\n\nSuccess routes are before/after pairs; five states are after-only harness captures (the committed harness entries are evidence-only and never shipped). The static server injects \`#nsh-params\` from the page query for harness scenarios; the product app still reads \`?fixture=1\` from \`location.search\`.\n`;
+  const readme = `# Keel Studio · Slice 3 evidence\n\n- change: ${report.change} · issue #${report.issue} · ${report.slice}\n- base: ${baseRef}\n- code commit: ${report.codeCommit} (${report.codeCommitTime}) · capture started clean: ${report.sourceDirtyAtCapture.length === 0} · generated: ${report.generatedAt}\n- checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots: ${report.shots.length} · UNCOVERED: ${report.uncovered.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length} · overflow: ${report.overflow.length}\n- report: [report.html](./report.html) · JSON: [report.json](./report.json)\n\nSuccess routes are before/after pairs; the five states are harness captures for **both phases** (the before harnesses are the same committed fixtures built against the before product) at 390/1280 × light/dark. The light captures boot the real appearance (\`nsh:com.fde2e.keel:keel:appearance\`); the report asserts each light face's luma and each light/dark pair's gap. The static server injects \`#nsh-params\` from the page query for harness scenarios; the product app still reads \`?fixture=1\` from \`location.search\`.\n`;
   writeFileSync(path.join(outDir, "README.md"), readme);
   log(`checks ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots ${report.shots.length} · uncovered ${report.uncovered.length} · overflow ${report.overflow.length}`);
   if (!report.pass || failed.length || results.uncovered.length || results.overflow.length || (results.consoleErrors.before?.length ?? 0) || (results.consoleErrors.after?.length ?? 0)) {

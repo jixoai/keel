@@ -174,12 +174,15 @@ export function SystemBar() {
         <View testID="system-bar-brand" style={{ flexShrink: 0 }}>
           <BrandMark />
         </View>
-        <SystemBreadcrumb />
+        {/* A phone keeps the top band for the plugin panel; the page below
+            already names the route, so the breadcrumb yields instead of both
+            shrinking into clipped words. */}
+        <If when={!isMobile() || !topBandHasContent()}>
+          <SystemBreadcrumb />
+        </If>
         <ConnectionNotice />
         <PluginTopPanels />
-        <If when={!topBandHasContent()}>
-          <View style={{ flex: 1, minWidth: 0 }} />
-        </If>
+        <View style={{ flex: 1, minWidth: 0 }} />
       </View>
       <SystemBarActions />
     </TitleBar>
@@ -252,7 +255,7 @@ function SystemBreadcrumb() {
     <Breadcrumb
       testID="system-bar-breadcrumb"
       accessibilityLabel={t("shell.breadcrumb.location")}
-      style={{ flex: 1, minWidth: 0, overflow: "hidden" }}
+      style={{ minWidth: 0, flexShrink: 1, overflow: "hidden" }}
     >
       <If when={workspaceSession()} else={
         <BreadcrumbList style={crumbsStyle}>

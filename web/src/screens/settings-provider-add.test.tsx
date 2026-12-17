@@ -92,6 +92,10 @@ test("TUI: 添加 Provider——首屏是可搜索的预设网格，含自定义
   await app.press("id:provider-add-custom");
   await app.waitFor("id:provider-add-endpoint");
   expect(app.shows("id:provider-add-protocol")).toBe(true);
+  // The stored token is never the reader's label: the select must show the
+  // localized protocol name, not `settings.models.protocol.*`.
+  expect(app.texts().join("\n")).toContain("OpenAI 兼容");
+  expect(app.texts().join("\n")).not.toContain("settings.models.protocol.");
   expect(app.value("id:provider-add-endpoint")).toBe("");
 });
 

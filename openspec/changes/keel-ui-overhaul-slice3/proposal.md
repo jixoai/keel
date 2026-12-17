@@ -17,7 +17,7 @@ Slice 1–2 已统一外壳、工作列、欢迎/输入面、对话正文与审�
 - Slice 2 遗留：审批已答态没有审批人与时间（wire 已带 `answeredAt` 与
   `answer.answeredBy`，客户端未解析）；390 审批 Pause/Details 触控小于 44px；
   390 英文命令面板占位被截断；审批板在右侧状态栏打开时约 288px 宽；#473 的 390 长会话
-  消息顶进表头（基线既有）仍应在浏览器门修复并纳入 CI。
+  消息顶进表头（基线既有）仍是已知缺陷，该浏览器用例继续排除在 CI 门外。
 
 ## What Changes
 
@@ -34,7 +34,8 @@ Slice 1–2 已统一外壳、工作列、欢迎/输入面、对话正文与审�
 - **审批回执**：解析并显示 wire 的 `answeredAt` 与 `answer.answeredBy`（无字段时退回
   「不可撤销」说明，不编造）；390 Pause/Details 触控 ≥44px；窄板 288px 的标题/说明/选项
   不裁切；390 英文命令面板占位单行省略。
-- **#473**：390 长会话滚动与表头裁剪回归修复，并把该用例纳入 CI 的真实 web target 门。
+- **#473**：本批不修产品裁切；不保留恒真的浏览器断言，该用例继续排除在 CI 门外并
+  在 tasks 取消勾选。#228 记录为已知基线缺陷。
 
 ## Capabilities
 
@@ -58,7 +59,9 @@ Slice 1–2 已统一外壳、工作列、欢迎/输入面、对话正文与审�
   locale 与几何回归；不删既有中文断言。
 - API/DB：**无迁移**。审批人/时间来自既有 wire 字段；若后端暴露面不足，先以
   `DecisionView.answeredAt` + `answer.answeredBy` 的现有契约实现并在 #228 记录。
-- 证据：脚本生成 before/after 1280×900 / 390×844 × dark/light、五态、zh/en 与 per-file audit。
+- 证据：脚本生成 before/after 1280×900 / 390×844 × **真实** dark/light（应用外观设置键）、
+  五态 before/after 双主题、zh/en、逐图亮度断言与 per-file audit；报告记录 `codeCommit`
+  与干净检出状态。
 
 ## Acceptance
 

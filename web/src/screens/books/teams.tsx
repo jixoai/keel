@@ -11,6 +11,7 @@
 // sample row.
 import { effect, signal, Text, View } from "nsh";
 import { t } from "nsh/i18n";
+import { tCount } from "../../ui/locale";
 import {
   AlertDialog,
   Badge,
@@ -199,10 +200,10 @@ export function TeamsIndex() {
           title={t("teams.title")}
           badges={
             <>
-              <Badge variant="secondary" label={t("teams.count", { count: botAccess.teams().length })} />
-              <Badge variant="secondary" label={t("teams.pendingCount", { count: active() })} />
+              <Badge variant="secondary" label={tCount("teams.count", "teams.countOne", botAccess.teams().length)} />
+              <Badge variant="secondary" label={tCount("teams.pendingCount", "teams.pendingCountOne", active())} />
               <If when={todo() > 0}>
-                <Badge variant="warning" icon="alert" label={t("teams.todoCount", { count: todo() })} />
+                <Badge variant="warning" icon="alert" label={tCount("teams.todoCount", "teams.todoCountOne", todo())} />
               </If>
             </>
           }
@@ -356,7 +357,7 @@ function latestRun(teamId: string): StartedRun | undefined {
 
 function TeamsTable(props: { rows: TeamBotView[] }) {
   return (
-    <Table testID="teams-table" bare columns="minmax(0, 1fr) 140px 220px 96px 120px" accessibilityLabel={t("teams.listLabel")}>
+    <Table testID="teams-table" bare columns="minmax(0, 1fr) 140px 200px 84px 168px" accessibilityLabel={t("teams.listLabel")}>
       <TableHeaderRow testID="teams-table-head">
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.title")}</Text>
@@ -440,7 +441,7 @@ function TeamsCards(props: { rows: TeamBotView[] }) {
                   {team().name}
                 </Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                  {t("teams.captainLine", { captain: botAccess.botNameOf(captainSeat(team().roster)?.botId ?? "") || t("teams.captain.unsetShort"), count: team().roster.length })}
+                  {tCount("teams.captainLine", "teams.captainLineOne", team().roster.length, { captain: botAccess.botNameOf(captainSeat(team().roster)?.botId ?? "") || t("teams.captain.unsetShort") })}
                 </Text>
               </View>
               {teamStatusBadge(team())}
@@ -485,13 +486,13 @@ export function TeamPage(props: { teamId: string }) {
           testIDPrefix="team-section"
           kicker={{ icon: "users", text: t("teams.page.kicker") }}
           title={name()}
-          subtitle={team() ? t("teams.captainLine", { captain: captainBot()?.name ?? t("teams.captain.unset"), count: team()!.roster.length }) : ""}
+          subtitle={team() ? tCount("teams.captainLine", "teams.captainLineOne", team()!.roster.length, { captain: captainBot()?.name ?? t("teams.captain.unset") }) : ""}
           description={team()?.mission || undefined}
           facts={
             team()
               ? [
                   { label: t("teams.column.captain"), value: captainBot()?.name ?? t("teams.captain.unset") },
-                  { label: t("teams.section.roster"), value: t("teams.memberCount", { count: team()!.roster.length }) },
+                  { label: t("teams.section.roster"), value: tCount("teams.memberCount", "teams.memberCountOne", team()!.roster.length) },
                   { label: t("teams.fact.lastRun"), value: latestRun(team()!.teamBotId) ? formatWhen(latestRun(team()!.teamBotId)?.startedAt) : t("teams.value.unrecorded") },
                   { label: t("teams.fact.shared"), value: sharedBadgeOf(team()!.sharedCount) ?? t("teams.value.unshared") },
                   { label: t("teams.column.status"), value: team()!.archived ? t("identity.bots.status.archived") : teamStatusLabel(team()!) },
@@ -639,7 +640,7 @@ export function TeamPage(props: { teamId: string }) {
                 title={sectionLabel(teamSection())}
                 right={
                   <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                    {teamSection() === "roster" ? t("teams.memberCount", { count: team()?.roster.length ?? 0 }) : ""}
+                    {teamSection() === "roster" ? tCount("teams.memberCount", "teams.memberCountOne", team()?.roster.length ?? 0) : ""}
                   </Text>
                 }
               />
@@ -689,7 +690,7 @@ function TeamSummary() {
           <Badge variant={status().variant} label={status().label} style={{ alignSelf: "flex-start" }} />
         </View>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-          {t("teams.summaryLine", { captain: captain()?.name ?? t("teams.captain.unsetShort"), count: team()?.roster.length ?? 0, run: latestRun(team()?.teamBotId ?? "") ? formatWhen(latestRun(team()?.teamBotId ?? "")?.startedAt) : t("teams.value.unrecorded") })}
+          {tCount("teams.summaryLine", "teams.summaryLineOne", team()?.roster.length ?? 0, { captain: captain()?.name ?? t("teams.captain.unsetShort"), run: latestRun(team()?.teamBotId ?? "") ? formatWhen(latestRun(team()?.teamBotId ?? "")?.startedAt) : t("teams.value.unrecorded") })}
         </Text>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2 }}>{team()?.mission}</Text>
       </View>
@@ -802,7 +803,7 @@ function TeamRosterSection() {
       />
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>
-          {t("teams.memberCount", { count: roster().length })}
+          {tCount("teams.memberCount", "teams.memberCountOne", roster().length)}
         </Text>
         <View style={{ marginLeft: "auto", flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
           <Button

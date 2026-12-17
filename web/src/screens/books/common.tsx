@@ -763,7 +763,7 @@ export function PageError(props: {
       <EmptyDescription label={props.message} />
       {props.requestId ? (
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {props.requestLabel ?? "请求编号"} {props.requestId}
+          {props.requestLabel ?? t("common.requestId")} {props.requestId}
         </Text>
       ) : null}
       {props.onRetry ? (
@@ -772,9 +772,9 @@ export function PageError(props: {
             testID={props.testID ? `${props.testID}-retry` : undefined}
             variant="outline"
             size={props.buttonSize}
-            label={props.retrying ? (props.retryingLabel ?? "重试中…") : (props.retryLabel ?? "重试")}
+            label={props.retrying ? (props.retryingLabel ?? t("common.retrying")) : (props.retryLabel ?? t("common.retry"))}
             loading={props.retrying}
-            accessibilityLabel={props.retryA11y ?? "重试"}
+            accessibilityLabel={props.retryA11y ?? t("common.retry")}
             onPress={props.onRetry}
             style={touchStyle()}
           />

@@ -384,6 +384,7 @@ export const pluginStateLabels: Record<string, string> = {
   failed: "plugin.state.failed",
   invalid: "plugin.state.invalid",
   uninstalled: "plugin.state.uninstalled",
+  unknown: "plugin.state.unknown",
 };
 
 export function pluginStateLabel(state: string | undefined): string {

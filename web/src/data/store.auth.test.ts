@@ -1,9 +1,13 @@
 // The store's auth stage machine against the real KeelHttp: login loads whoami
 // into `can()`, must-change holds the gate, logout clears every local trace.
 import { expect, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 import { KeelHttp, type FetchLike } from "./http";
 import { can, effectivePermissions } from "./permissions";
 import { store } from "./store";
+
+// The sign-out notice follows the client locale; pin the language asserted.
+setLocale("zh-CN");
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });

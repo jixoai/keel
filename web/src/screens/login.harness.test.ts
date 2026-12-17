@@ -137,7 +137,7 @@ test("登录页：English — the gate and its refusal are English, no Chinese l
   expect(page).toContain("Sign in to Keel");
   expect(page).toContain("Username");
   expect(page).toContain("Password");
-  expect(page).toContain("Enter");
+  expect(page).toContain("Sign in");
   expect(page).not.toContain("用户名");
   await app.type("id:login-username", "admin");
   await app.type("id:login-password", "wrong-password");

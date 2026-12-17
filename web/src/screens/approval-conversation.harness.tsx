@@ -1,3 +1,7 @@
+import { restoreAppearance } from "../ui/appearance";
+
+// Evidence harnesses mount without App.tsx's boot: apply the stored appearance
+// (the app's own key) so a packaged harness can be captured in light or dark.
 // Approval states through the production Conversation path: the store's
 // conversation drives Conversation -> ApprovalCard, not a bare card mount.
 // Scenarios (`host.params.scenario`):
@@ -126,4 +130,5 @@ function Harness() {
   );
 }
 
+void restoreAppearance();
 mount(Harness);

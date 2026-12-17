@@ -1,3 +1,7 @@
+import { restoreAppearance } from "../ui/appearance";
+
+// Evidence harnesses mount without App.tsx's boot: apply the stored appearance
+// (the app's own key) so a packaged harness can be captured in light or dark.
 // TUI harness · settings「密钥」— the section alone, on the fixture transport.
 //
 // `host.params.fixture === true` swaps in the development transport (the same
@@ -36,4 +40,5 @@ function Harness() {
   );
 }
 
+void restoreAppearance();
 mount(Harness);

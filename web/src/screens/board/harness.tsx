@@ -709,7 +709,7 @@ function Harness() {
         <If when={store.route() === "gone"} else={<BoardPage />}>
           <GonePage />
         </If>
-        <Text testID="harness-state">{`route=${store.route()} project=${workNavigation.selectedProjectId() ?? ""} projectActors=${boardStore.projectActors().length}`}</Text>
+        <Text testID="harness-state" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`route=${store.route()} project=${workNavigation.selectedProjectId() ?? ""} projectActors=${boardStore.projectActors().length}`}</Text>
       </View>
     </BooksChrome>
   );

@@ -42,7 +42,7 @@
 import type { JSX } from "nsh";
 import { cleanup, colorScheme, effect, host, openUrl, Picker, platform, signal, Storage, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
-import { applyLocale, localePreference, type LocalePreference } from "../ui/locale";
+import { applyLocale, localePreference, tCount, type LocalePreference } from "../ui/locale";
 import type {
   DeploymentCapabilitiesApi,
   ProbeModelView,
@@ -1494,10 +1494,10 @@ function CurrentModelCard() {
                 <Text
                   style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.warning }}
                 >
-                  还没有默认模型
+                   {t("settings.models.empty.title")}
                 </Text>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  点「更换」选一个服务商与模型；保存后新会话立即使用它。
+                  {t("settings.models.empty.body")}
                 </Text>
               </View>
             }
@@ -1748,38 +1748,38 @@ const discoverEditorModels = async () => {
   const id = editorId().trim();
   if (!id) {
     editorModelInput.set("");
-    editorIdError.set("先填写 Provider ID 并保存一次，服务端才能按它探测模型清单。");
+    editorIdError.set(t("settings.models.probe.needIdSaved"));
     return;
   }
   const configured = new Set(draftProviders().map((row) => row.id));
   if (!configured.has(id)) {
-    editorIdError.set("先保存这个 Provider（可带一个占位模型），再从服务端拉取模型清单。");
+    editorIdError.set(t("settings.models.probe.needSaved"));
     return;
   }
   const probe = await store.probeProvider(id);
   if (!probe) {
     editorIdError.set(
-      `探测没有完成：${store.probeError()?.message ?? "服务端没有返回结果"}`,
+      t("settings.models.probe.incomplete", { message: store.probeError()?.message ?? t("settings.models.probe.noAnswer") }),
     );
     return;
   }
   if (!probe.ok) {
     editorIdError.set(
       probe.error?.trim()
-        ? `探测未通过（${probeStatusLabel(probe.status)}）：${probe.error}`
-        : `探测未通过（${probeStatusLabel(probe.status)}）。`,
+        ? t("settings.models.probe.failedWith", { status: probeStatusLabel(probe.status), error: probe.error })
+        : t("settings.models.probe.failed", { status: probeStatusLabel(probe.status) }),
     );
     return;
   }
   const merged = mergeLiveModels(editorModelIds(), probe.models ?? []);
   editorModelIds.set(merged.models);
   if (merged.added.length === 0) {
-    editorIdError.set("服务端清单与已配置的模型一致，没有新增。");
+    editorIdError.set(t("settings.models.probe.noNew"));
   } else {
     editorIdError.set(null);
     store.flash({
       tone: "success",
-      text: `已从服务端并入 ${merged.added.length} 个模型（${probe.latencyMs ?? 0} ms）`,
+      text: tCount("settings.models.probe.merged", "settings.models.probe.mergedOne", merged.added.length, { latency: probe.latencyMs ?? 0 }),
     });
   }
 };
@@ -1789,15 +1789,15 @@ const discoverEditorModels = async () => {
 const probeStatusLabel = (status: string): string => {
   switch (status) {
     case "ready":
-      return "可用";
+      return t("settings.models.probe.status.ready");
     case "needs_auth":
-      return "凭据不可用";
+      return t("settings.models.probe.status.needsAuth");
     case "unreachable":
-      return "服务端不可达";
+      return t("settings.models.probe.status.unreachable");
     case "invalid_config":
-      return "配置不完整";
+      return t("settings.models.probe.status.invalidConfig");
     default:
-      return status || "未知状态";
+      return status || t("settings.models.probe.status.unknown");
   }
 };
 
@@ -2202,7 +2202,7 @@ function ProviderCard(props: { provider: () => DraftProvider }) {
     const protocol = protocolLabel(provider.apiType) || t("settings.models.protocol.unset");
     return provider.baseUrl
       ? `${protocol} · ${provider.baseUrl}`
-      : `${protocol} · 服务地址未设置`;
+      : `${protocol} · ${t("settings.models.baseUrl.unset")}`;
   };
   // The card's facts come from the resolved settings view, which keeps every
   // member model. /v1/models omits a model whose credential does not resolve or
@@ -2460,27 +2460,29 @@ function ProvidersSection() {
             {t("settings.models.providers.description")}
           </Text>
         </View>
-        <Button
-          testID="provider-add"
-          variant="outline"
-          size="sm"
-          icon="plus"
-          label={t("settings.models.provider.add")}
-          accessibilityLabel={t("settings.models.provider.add")}
-          onPress={() => openAddProvider("preset")}
-          style={touchStyle()}
-        />
+        <If when={!(providers().length === 0 && !!store.settings())}>
+          <Button
+            testID="provider-add"
+            variant="outline"
+            size="sm"
+            icon="plus"
+            label={t("settings.models.provider.add")}
+            accessibilityLabel={t("settings.models.provider.add")}
+            onPress={() => openAddProvider("preset")}
+            style={touchStyle()}
+          />
+        </If>
       </View>
       <If when={!!providerAddCleanup()}>
         <Notice tone="warning" accessibilityLabel={t("settings.models.cleanup.title")} testID="provider-add-cleanup-notice">
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
-            上次添加留下了临时草稿
+            {t("settings.models.cleanup.lead")}
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
             {t("settings.models.cleanup.body", { reason: providerAddCleanup()?.reason ?? "" })}
           </Text>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            {t("settings.models.cleanup.facts", { draft: providerAddCleanup()?.draftId || t("settings.common.none"), secrets: providerAddCleanup()?.secrets.join("、") || t("settings.common.none") })}
+            {t("settings.models.cleanup.facts", { draft: providerAddCleanup()?.draftId || t("settings.common.none"), secrets: providerAddCleanup()?.secrets.join(" · ") || t("settings.common.none") })}
           </Text>
           <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
             <Button
@@ -2541,11 +2543,11 @@ function ProbeStatusLine() {
       <If when={running()}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <Spinner size={iconSize.sm} tint={color.brand} />
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>正在探测服务端模型清单…</Text>
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("settings.models.probe.running")}</Text>
         </View>
       </If>
       <If when={!!failed()}>
-        <Notice tone="danger" accessibilityLabel="探测失败" testID="provider-probe-error">
+        <Notice tone="danger" accessibilityLabel={t("settings.models.probe.failedA11y")} testID="provider-probe-error">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{failed() ?? ""}</Text>
         </Notice>
       </If>
@@ -2559,7 +2561,7 @@ function ProbeStatusLine() {
             label={probeStatusLabel(probe()?.status ?? "")}
           />
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            {`${probe()?.latencyMs ?? 0} ms · 服务端 ${probe()?.modelCount ?? 0} 个模型`}
+            {t("settings.models.probe.latency", { latency: probe()?.latencyMs ?? 0, count: probe()?.modelCount ?? 0 })}
           </Text>
           <If when={!probe()?.ok && !!probe()?.error}>
             <Text
@@ -2593,18 +2595,18 @@ const saveDirectCredential = async () => {
   const id = editorId().trim();
   const value = editorDirectCredential();
   if (!id) {
-    editorIdError.set("先填写 Provider ID。");
+    editorIdError.set(t("settings.models.providerId.required"));
     return;
   }
   if (!value.trim()) return;
   if (!store.secretsAvailable()) {
-    editorCredentialError.set("服务端尚未启用密钥存储；请切换到「凭据引用」，或联系管理员启用后重启。");
+    editorCredentialError.set(t("settings.models.credential.storageOff"));
     return;
   }
   editorCredentialError.set(null);
   const saved = await store.saveProviderCredential(id, value);
   if (!saved) {
-    editorCredentialError.set(`服务密钥没有保存：${store.credentialError()?.message ?? "未知原因"}`);
+    editorCredentialError.set(t("settings.models.credential.saveFailed", { message: store.credentialError()?.message ?? t("settings.models.credential.unknownReason") }));
     return;
   }
   editorCredentialMode.set("service-key");
@@ -4690,7 +4692,7 @@ function ProviderAddDiscoverStep() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <Badge variant={probe()?.ok ? "success" : "warning"} label={probeStatusLabel(probe()?.status ?? "")} />
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-            {`${probe()?.latencyMs ?? 0} ms · 服务端 ${probe()?.modelCount ?? 0} 个模型`}
+            {t("settings.models.probe.latency", { latency: probe()?.latencyMs ?? 0, count: probe()?.modelCount ?? 0 })}
           </Text>
         </View>
       </If>
@@ -6776,7 +6778,7 @@ type CapabilityProbeFailure = "auth" | "unsupported" | "unreachable";
 
 interface CapabilityRowSpec {
   id: string;
-  label: string;
+  labelKey: string;
   /** Wire ids that mean this row (canonicalized before comparison). */
   aliases: string[];
   /** The per-capability model override an operator sets. */
@@ -6789,43 +6791,43 @@ interface CapabilityRowSpec {
 const MEDIA_CAPABILITY_ROWS: CapabilityRowSpec[] = [
   {
     id: "chat",
-    label: "文本对话",
+    labelKey: "settings.capabilities.label.chat",
     aliases: ["chat", "text", "llm", "chat-completions", "text-chat"],
     env: "KEEL_MEDIA_MODEL_CHAT",
   },
   {
     id: "image",
-    label: "图像生成",
+    labelKey: "settings.capabilities.label.image",
     aliases: ["image", "images", "image-generation", "image-generate", "text-to-image"],
     env: "KEEL_MEDIA_MODEL_IMAGE",
   },
   {
     id: "image-edit",
-    label: "图像编辑",
+    labelKey: "settings.capabilities.label.imageEdit",
     aliases: ["image-edit", "image-editing", "edit-image", "image-editor"],
     env: "KEEL_MEDIA_MODEL_IMAGE_EDIT",
   },
   {
     id: "decision",
-    label: "决策",
+    labelKey: "settings.capabilities.label.decision",
     aliases: ["decision", "decisions", "decide", "system-one", "systemone", "noul"],
     env: "KEEL_MEDIA_MODEL_DECISION",
   },
   {
     id: "video",
-    label: "视频",
+    labelKey: "settings.capabilities.label.video",
     aliases: ["video", "videos", "video-generation", "video-generate", "text-to-video"],
     env: "KEEL_MEDIA_MODEL_VIDEO",
   },
   {
     id: "tts",
-    label: "语音合成",
+    labelKey: "settings.capabilities.label.tts",
     aliases: ["tts", "speech", "speech-synthesis", "text-to-speech", "audio-tts"],
     env: "KEEL_MEDIA_MODEL_TTS",
   },
   {
     id: "stt",
-    label: "语音识别",
+    labelKey: "settings.capabilities.label.stt",
     aliases: ["stt", "transcription", "speech-recognition", "speech-to-text", "audio-stt", "transcribe"],
     env: "KEEL_MEDIA_MODEL_STT",
   },
@@ -6833,7 +6835,7 @@ const MEDIA_CAPABILITY_ROWS: CapabilityRowSpec[] = [
 
 const REALTIME_CAPABILITY_ROW: CapabilityRowSpec = {
   id: "realtime",
-  label: "实时语音",
+  labelKey: "settings.capabilities.label.realtime",
   aliases: ["realtime", "real-time", "voice", "live-voice"],
   env: "KEEL_REALTIME_MODEL",
 };
@@ -6862,7 +6864,7 @@ const capabilityRowIdOf = (value: string): string => {
 
 const capabilitiesState = signal<CapabilitiesState>({
   loading: true,
-  rows: CAPABILITY_ROWS.map((row) => ({ id: row.id, label: row.label, status: "unknown", env: [] })),
+  rows: CAPABILITY_ROWS.map((row) => ({ id: row.id, label: "", status: "unknown", env: [] })),
   notice: null,
 });
 
@@ -6897,14 +6899,22 @@ const capabilityFailureOf = (error: unknown): CapabilityProbeFailure => {
   return "unreachable";
 };
 
+const capabilitySpecLabel = (spec: CapabilityRowSpec): string =>
+  t(spec.labelKey as Parameters<typeof t>[0]);
+
+const capabilityLabelOf = (row: CapabilityRowView): string => {
+  const spec = CAPABILITY_ROWS.find((item) => item.id === row.id);
+  return spec ? capabilitySpecLabel(spec) : row.label;
+};
+
 const capabilityFailureRow = (spec: CapabilityRowSpec, failure: CapabilityProbeFailure): CapabilityRowView => {
   if (failure === "auth") {
-    return { id: spec.id, label: spec.label, status: "auth", detail: "需要登录后才能读取。", env: [] };
+    return { id: spec.id, label: capabilitySpecLabel(spec), status: "auth", detail: t("settings.capabilities.detail.auth"), env: [] };
   }
   if (failure === "unsupported") {
-    return { id: spec.id, label: spec.label, status: "unsupported", detail: "当前服务端不支持能力探测。", env: [] };
+    return { id: spec.id, label: capabilitySpecLabel(spec), status: "unsupported", detail: t("settings.capabilities.detail.unsupported"), env: [] };
   }
-  return { id: spec.id, label: spec.label, status: "unknown", detail: "暂时无法读取状态。", env: [] };
+  return { id: spec.id, label: capabilitySpecLabel(spec), status: "unknown", detail: t("settings.capabilities.detail.unknown"), env: [] };
 };
 
 const mediaCapabilityRowViews = (
@@ -6926,31 +6936,33 @@ const mediaCapabilityRowViews = (
       if (view && !view.configured) {
         return {
           id: spec.id,
-          label: spec.label,
+          label: capabilitySpecLabel(spec),
           status: "unconfigured",
-          detail: "未配置；设置以下环境变量后可用。",
+          detail: t("settings.capabilities.detail.unconfigured"),
           env: [...MEDIA_GATEWAY_ENV, spec.env],
         };
       }
       return view
-        ? { id: spec.id, label: spec.label, status: "unsupported", detail: "该部署未提供此能力。", env: [] }
+        ? { id: spec.id, label: capabilitySpecLabel(spec), status: "unsupported", detail: t("settings.capabilities.detail.notProvided"), env: [] }
         : capabilityFailureRow(spec, "unreachable");
     }
     if (capability.status === "available") {
       return {
         id: spec.id,
-        label: spec.label,
+        label: capabilitySpecLabel(spec),
         status: "available",
-        detail: capability.model ? `模型：${capability.model}` : "已配置",
+        detail: capability.model
+          ? t("settings.capabilities.detail.model", { model: capability.model })
+          : t("settings.capabilities.detail.configured"),
         env: [],
       };
     }
     if (capability.status === "unsupported") {
       return {
         id: spec.id,
-        label: spec.label,
+        label: capabilitySpecLabel(spec),
         status: "unsupported",
-        detail: capability.reason ?? "Provider 不支持此能力。",
+        detail: capability.reason ?? t("settings.capabilities.detail.providerUnsupported"),
         env: [],
       };
     }
@@ -6959,7 +6971,7 @@ const mediaCapabilityRowViews = (
       : view && !view.configured
         ? [...MEDIA_GATEWAY_ENV, spec.env]
         : [spec.env];
-    return { id: spec.id, label: spec.label, status: "unconfigured", detail: "未配置；设置以下环境变量后可用。", env };
+    return { id: spec.id, label: capabilitySpecLabel(spec), status: "unconfigured", detail: t("settings.capabilities.detail.unconfigured"), env };
   });
 };
 
@@ -6973,18 +6985,20 @@ const realtimeCapabilityRowView = (
   if (!view.configured) {
     return {
       id: spec.id,
-      label: spec.label,
+      label: capabilitySpecLabel(spec),
       status: "unconfigured",
-      detail: "未配置；设置以下环境变量后可用。",
+      detail: t("settings.capabilities.detail.unconfigured"),
       env: [...REALTIME_ENV],
     };
   }
   const models = view.models.slice(0, 3).join(" / ");
   return {
     id: spec.id,
-    label: spec.label,
+    label: capabilitySpecLabel(spec),
     status: "available",
-    detail: models ? `模型：${models}` : "已配置",
+    detail: models
+      ? t("settings.capabilities.detail.model", { model: models })
+      : t("settings.capabilities.detail.configured"),
     env: [],
   };
 };
@@ -7021,15 +7035,15 @@ const capabilityBadge = (
 ): { variant: "success" | "warning" | "secondary" | "outline"; label: string } => {
   switch (status) {
     case "available":
-      return { variant: "success", label: "可用" };
+      return { variant: "success", label: t("settings.capabilities.status.available") };
     case "unconfigured":
-      return { variant: "warning", label: "未配置" };
+      return { variant: "warning", label: t("settings.capabilities.status.unconfigured") };
     case "unsupported":
-      return { variant: "secondary", label: "不支持" };
+      return { variant: "secondary", label: t("settings.capabilities.status.unsupported") };
     case "auth":
-      return { variant: "outline", label: "需要登录" };
+      return { variant: "outline", label: t("settings.capabilities.status.auth") };
     default:
-      return { variant: "outline", label: "状态未知" };
+      return { variant: "outline", label: t("settings.capabilities.status.unknown") };
   }
 };
 
@@ -7048,7 +7062,7 @@ function CapabilityRow(props: { row: () => CapabilityRowView }) {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
-          {props.row().label}
+          {capabilityLabelOf(props.row())}
         </Text>
         <Badge testID={`capability-status-${props.row().id}`} variant={badge().variant} label={badge().label} />
         <If when={!!props.row().detail}>
@@ -7076,7 +7090,7 @@ function CapabilityRow(props: { row: () => CapabilityRowView }) {
             userSelect: "text",
           }}
         >
-          {`需要设置：${props.row().env.join(" · ")}`}
+          {t("settings.capabilities.envRequired", { env: props.row().env.join(" · ") })}
         </Text>
       </If>
     </View>
@@ -7098,20 +7112,20 @@ export function CapabilitiesSection() {
     <Card testID="settings-capabilities">
       <CardHeader
         title={t("settings.models.enforcement.capability")}
-        description="当前部署实际可用的模型能力（只读）。配置来自服务端进程的环境变量，这里只显示变量名，不显示端点或密钥。"
+        description={t("settings.capabilities.description")}
         action={
           <Button
             variant="outline"
             size="sm"
             label={t("settings.models.reload")}
-            accessibilityLabel="重新读取能力状态"
+            accessibilityLabel={t("settings.capabilities.reloadA11y")}
             onPress={() => void loadDeploymentCapabilities()}
           />
         }
       />
       <CardContent>
         <If when={capabilitiesState().loading}>
-          <LoadingRow text="正在读取部署能力…" />
+          <LoadingRow text={t("settings.capabilities.loading")} />
         </If>
         <If when={!capabilitiesState().loading && capabilitiesState().rows.length === 0}>
           <Empty accessibilityLabel={t("settings.capabilities.emptyTitle")}>
@@ -7128,12 +7142,12 @@ export function CapabilitiesSection() {
               testID="capabilities-summary"
               style={{ fontSize: typeScale.sm, color: color.mutedForeground }}
             >
-              {`${count("available")} 项可用 · ${count("unconfigured")} 项未配置 · ${count("unsupported")} 项不支持${
-                unresolved() > 0 ? ` · ${unresolved()} 项状态未知` : ""
-              }`}
+              {t("settings.capabilities.summary", { available: count("available"), unconfigured: count("unconfigured"), unsupported: count("unsupported") })}{
+                unresolved() > 0 ? t("settings.capabilities.summaryUnknown", { count: unresolved() }) : ""
+              }
             </Text>
             <If when={capabilitiesState().notice === "auth"}>
-              <Notice tone="warning" testID="capabilities-notice-auth" accessibilityLabel="需要登录">
+              <Notice tone="warning" testID="capabilities-notice-auth" accessibilityLabel={t("settings.capabilities.notice.authA11y")}>
                 <Text
                   style={{
                     fontSize: typeScale.sm,
@@ -7141,13 +7155,13 @@ export function CapabilitiesSection() {
                     color: color.foreground,
                   }}
                 >
-                  需要登录后才能读取部署能力。
+                  {t("settings.capabilities.notice.auth")}
                 </Text>
               </Notice>
             </If>
             <If when={capabilitiesState().notice === "unreachable"}>
               <ErrorBlock
-                text="暂时无法读取部署能力，请稍后重试。"
+                text={t("settings.capabilities.notice.unreachable")}
                 onRetry={() => void loadDeploymentCapabilities()}
               />
             </If>
@@ -7156,7 +7170,7 @@ export function CapabilitiesSection() {
                 testID="capabilities-notice-unsupported"
                 style={{ fontSize: typeScale.sm, color: color.mutedForeground }}
               >
-                当前服务端不提供部分能力探测；标注「不支持」的行即该情况。
+                {t("settings.capabilities.notice.unsupported")}
               </Text>
             </If>
             <Each of={capabilitiesState().rows} key={(row) => row.id}>

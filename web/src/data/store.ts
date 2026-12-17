@@ -1607,7 +1607,7 @@ class KeelStore {
     this.clearSessionState();
     this.authError.set(null);
     this.auth.set("required");
-    this.authNotice.set("已安全退出登录。");
+    this.authNotice.set(t("auth.notice.signedOut"));
     return true;
   }
 

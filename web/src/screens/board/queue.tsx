@@ -44,6 +44,7 @@ import {
   activeFilterCount,
   boardActorName,
   boardDeadlineText,
+  boardFailureCopy,
   boardLabelFacets,
   boardLabelFilterTitle,
   boardNeedsText,
@@ -658,15 +659,19 @@ function QueueSkeleton() {
 }
 
 function QueueError(props: { failure: NonNullable<ReturnType<typeof boardStore.queueError>> }) {
+  // The server's own message is not the reader's copy: a 500 carries Chinese
+  // infrastructure prose and would leak it into an English screen. The typed
+  // failure maps to the queue's read sentence; known refusals keep their own.
+  const reason = () => boardFailureCopy(props.failure, "read").description.replace(/[。.]$/, "");
   return (
-    <Empty testID="board-queue-error" accessibilityLabel={props.failure.message}>
+    <Empty testID="board-queue-error" accessibilityLabel={reason()}>
       <EmptyMedia icon="alert" tone="danger" />
       <EmptyTitle label={t("board.queue.errorTitle")} />
       <EmptyDescription
         label={
           boardStore.queueIds().length > 0
-            ? t("board.queue.errorLoaded", { message: props.failure.message.replace(/[。.]$/, "") })
-            : t("board.queue.errorEmpty", { message: props.failure.message.replace(/[。.]$/, "") })
+            ? t("board.queue.errorLoaded", { message: reason() })
+            : t("board.queue.errorEmpty", { message: reason() })
         }
       />
       <If when={props.failure.requestId !== undefined}>

@@ -12,6 +12,7 @@
 //   - this `can(key)` is "does this account hold the permission key?".
 // A screen that needs both asks both.
 import { signal } from "nsh";
+import { t } from "nsh/i18n";
 import type { PermissionScope } from "./identity";
 import { scopeRank } from "./identity";
 
@@ -101,5 +102,5 @@ export function heldRank(key: string): number {
 
 /** The sentence a 403 page shows: what is missing, not a bare "forbidden". */
 export function permissionHint(key: string): string {
-  return key ? `需要 ${key} 权限；请联系管理员授予，或换一个有权限的账号。` : "你的账号没有执行这个操作的权限。";
+  return key ? t("permission.hint", { key }) : t("permission.hintNoKey");
 }
