@@ -32,7 +32,7 @@
   `node scripts/web-tests-shards.mjs --check` 0; `git diff --check` 0;
   strict OpenSpec validation 0.
 - [x] Build the before (`fbb9dc1a` + demo-only commit `b75c2910`) and after
-  (code head `880d7aad`) packaged kit previews; run `evidence/capture.mjs` for
+  (code head `9821086c`) packaged kit previews; run `evidence/capture.mjs` for
   1280×800 / 390×844 × dark/light across the Toolbar variants/states:
   448/448 checks, 17/17 red-path checks observed on the before build, 72
   screenshots, 0 console/page/HTTP errors, no horizontal overflow, dark/light
