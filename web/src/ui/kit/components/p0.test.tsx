@@ -33,35 +33,37 @@ test("TUI: Link reports app open and press; disabled link rejects presses", asyn
   await expect(app.press("label:禁用链接")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
 });
 
-test("TUI: NavStack pushes, pops via header back, honors popOnBack and custom header slot", async () => {
+test("TUI: NavStack routes, page titles, custom header depth and PageHeader back", async () => {
   const app = await open("./harness-p0.tsx", { platform: "macos", reducedMotion: true });
   expect(app.texts()).toContain("routes=首页");
-  expect(app.texts()).toContain("backs=0");
+  expect(app.texts()).toContain("headerBacks=0");
+  expect(app.shows("id:nav-home-content")).toBe(true);
   expect(app.shows("id:nav-page-home >> label:返回")).toBe(false);
 
-  await app.press("id:nav-push-detail");
+  await app.press("id:nav-external-push-detail");
   await app.waitFor("text:routes=首页,详情");
+  await app.waitFor("text:onChange=首页,详情");
+  expect(app.shows("id:nav-detail-content")).toBe(true);
   expect(app.shows("id:nav-page-detail >> label:返回")).toBe(true);
-  await app.press("id:nav-page-detail >> label:返回");
-  await app.waitFor("text:routes=首页");
-  await app.waitFor("text:backs=1");
 
-  await app.press("id:nav-push-detail");
-  await app.waitFor("text:routes=首页,详情");
-  await app.press("id:nav-push-guard");
+  await app.press("id:nav-external-push-guard");
   await app.waitFor("text:routes=首页,详情,拦截");
-  await app.press("id:nav-page-guard >> label:返回");
-  await app.waitFor("text:backs=2");
-  // popOnBack={false} reported the press but kept the page in place.
-  expect(app.texts()).toContain("routes=首页,详情,拦截");
-  await app.press("id:nav-pop-manual");
+  expect(app.shows("id:nav-guard-content")).toBe(true);
+  await app.press("id:nav-external-pop");
   await app.waitFor("text:routes=首页,详情");
+  expect(app.shows("id:nav-detail-content")).toBe(true);
 
-  await app.press("id:nav-page-detail >> label:返回");
+  await app.press("id:nav-external-push-custom");
+  await app.waitFor("text:routes=首页,详情,自定义");
+  expect(app.shows("id:nav-custom-content")).toBe(true);
+  expect(app.texts()).toContain("depth=3");
+  expect(app.texts()).toContain("自定义页头");
+
+  await app.press("id:nav-external-pop");
+  await app.waitFor("text:routes=首页,详情");
+  await app.press("id:nav-external-pop");
   await app.waitFor("text:routes=首页");
-  await app.press("id:nav-push-custom");
-  await app.waitFor("text:routes=首页,自定义");
-  expect(app.shows("id:nav-page-custom >> text:自定义页头内容")).toBe(true);
-  await app.press("label:自定义返回");
-  await app.waitFor("text:routes=首页");
+
+  await app.press("id:standalone-header-back");
+  await app.waitFor("text:headerBacks=1");
 });
