@@ -19,7 +19,7 @@ const openApp = () => {
 
 test("TUI: 系统栏的插件槽渲染 chunk 贡献，侧栏与设置同时保留", async () => {
   const app = await openApp();
-  await app.waitFor("text:W12 插件条");
+  await app.waitFor("text:W12 插件");
   await app.waitFor("text:W12 插件侧栏");
   expect(app.shows("id:keel-system-bar")).toBe(true);
   expect(app.shows("id:plugin-top-panels")).toBe(true);

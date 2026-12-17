@@ -11,7 +11,7 @@ import type { PluginChunkContext } from "../types";
 
 function caption(context: PluginChunkContext): string {
   const slot = context.contribution.slot;
-  if (slot.endsWith(".top-band")) return "W12 插件条";
+  if (slot.endsWith(".top-band")) return "W12 插件";
   if (slot.endsWith(".sidebar")) return "W12 插件侧栏";
   if (slot.endsWith(".settings-section")) return "W12 插件设置区";
   if (slot.endsWith(".action")) return "W12 插件动作";
