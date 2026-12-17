@@ -40,7 +40,7 @@ per-part style overrides.
 
 #### Scenario: Status renders each tone and an empty label honestly
 - **WHEN** a `Status` is rendered with a tone or with an empty label
-- **THEN** the row exposes the `status` role and its label, the dot and word take the tone's ink (neutral stays muted), and the empty label renders a dot with no word
+- **THEN** the row exposes the `status` role and its label, the dot and word take the tone's ink (neutral stays muted), and the empty label renders a dot with no word under the neutral accessible name "状态"
 
 ### Requirement: P1 coverage inventory MUST record the new counts
 

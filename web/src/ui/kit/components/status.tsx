@@ -11,7 +11,7 @@
 // | tone | "neutral" \| "primary" \| "success" \| "warning" \| "destructive" \| "info" | "neutral" | dot + word tint; `destructive` is the theme's danger ink |
 // | dotStyle / labelStyle | StyleProp? | – | per-part overrides |
 // | style | StyleProp<ViewStyle>? | – | overrides the row |
-// | accessibilityLabel | string? | label | what screen readers say |
+// | accessibilityLabel | string? | label; "状态" when the label is empty | what screen readers say |
 // | testID | string? | – | `id:` selector for tests |
 //
 // States: neutral (muted ink) · tinted tone (semantic ink) · empty (a dot with
@@ -57,11 +57,14 @@ export function Status(props: {
 }) {
   const tint = () => statusTint(props.tone ?? "neutral");
   const ink = () => tint() ?? color.mutedForeground;
+  // A dot-only mark still needs a name for assistive tech; an explicit empty
+  // accessibilityLabel stays empty (the caller asked for silence).
+  const name = () => props.label || "状态";
   return (
     <View
       testID={props.testID}
       role="status"
-      accessibilityLabel={props.accessibilityLabel ?? props.label}
+      accessibilityLabel={props.accessibilityLabel ?? name()}
       style={[
         { flexDirection: "row", alignItems: "center", gap: space.sm },
         props.style ?? null,

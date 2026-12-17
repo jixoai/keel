@@ -56,7 +56,8 @@ change's openspec/evidence files. No production screen or route edits.
 
 - A row of a round dot and a one-line word, `role="status"`, using
   `typeScale.caption`, `weight.medium` for a tinted tone and `weight.regular`
-  for neutral.
+  for neutral. A dot-only mark (empty label) keeps the neutral accessible name
+  "状态" for assistive tech.
 - Tones mirror upstream: `neutral` stays on `color.mutedForeground`; `primary`,
   `success`, `warning`, `destructive` (the theme's danger ink) and `info` tint
   both the dot and the word. The dot is a 6px circle from a named constant,

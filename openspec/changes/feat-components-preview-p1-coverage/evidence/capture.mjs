@@ -321,7 +321,7 @@ try {
                 check(`${key}: password value ${expectedValue || "empty"} is ${expectedType}`, probe.inputs.length === 1 && probe.inputs[0].type === expectedType && probe.inputs[0].value === expectedValue, JSON.stringify(probe.inputs));
               }
               if (entry.id === "Status") {
-                const expectedLabel = state === "empty" ? "" : STATUS_LABELS[variant];
+                const expectedLabel = state === "empty" ? "状态" : STATUS_LABELS[variant];
                 check(`${key}: status role carries "${expectedLabel}"`, probe.statuses.length === 1 && (probe.statuses[0].label ?? "") === expectedLabel, JSON.stringify(probe.statuses));
               }
             }
