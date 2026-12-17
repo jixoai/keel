@@ -390,7 +390,10 @@ const capturePackage = async (browser, pkg, dist) => {
     // from the menu; the red checks record whether the before build also lost
     // it from the bar.
     for (const shot of results.shots) {
-      if (!shot.probe || shot.probe.error || shot.state === "empty") continue;
+      // A disabled bar rejects the trigger press, so its overflow cannot be
+      // opened to inspect the rows; the disabled contract is covered by the
+      // TUI test instead.
+      if (!shot.probe || shot.probe.error || shot.state !== "default") continue;
       const missing = FOLDED_TOOLS.filter((label) => !shot.probe.toolbar?.labels.includes(label));
       if (missing.length === 0) continue;
       const context = await browser.newContext({ viewport: { width: VIEWPORTS.find((item) => item.name === shot.viewport).width, height: VIEWPORTS.find((item) => item.name === shot.viewport).height }, deviceScaleFactor: 1, colorScheme: shot.theme });

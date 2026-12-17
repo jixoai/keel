@@ -19,24 +19,25 @@
   test fails on the baseline (red path).
 - [x] Create this OpenSpec change: proposal, design, tasks and the `ui-kit`
   spec deltas for folding eligibility and the 44px touch floor.
-- [ ] Run deterministic gates in the worktree and record exit codes:
-  `cd web && nsh check`; `cd web/kit && nsh check && nsh test`;
-  `cd web && nsh test src/ui/kit/components/toolbar-followup.test.tsx`;
-  `node web/kit/gen-registry.mjs --check`;
-  `node scripts/preview-boundary.mjs --web web --kit web/kit`;
-  `node scripts/kit-imports.mjs --web web`;
-  `node scripts/kit-size-lint.mjs --web web`;
-  `node scripts/kit-icon-lint.mjs --web web`;
-  `node scripts/ui-alignment.mjs --web web`;
-  `node scripts/web-tests-shards.mjs --check`; `git diff --check`;
-  strict OpenSpec validation.
-- [ ] Build the before (`fbb9dc1a` + demo-only commit) and after (code head)
-  packaged kit previews; run `evidence/capture.mjs` for 1280×800 / 390×844 ×
-  dark/light across the Toolbar variants/states with the fold, overflow and
-  390 geometry assertions, 0 console/page/HTTP errors, no horizontal
-  overflow, dark/light screenshot hashes differing, red-path checks failing
-  on the before build, UNCOVERED=0, `sourceDirty=false`, `sourceCommit` bound
-  to the code head, and recorded port/process cleanup.
+- [x] Run deterministic gates in the worktree and record exit codes:
+  `cd web && nsh check` 0; `cd web/kit && nsh check && nsh test` 0
+  (48/48); `cd web && nsh test src/ui/kit/components/toolbar-followup.test.tsx`
+  0 (2/2); `nsh test src/ui/kit/components/p1-batch2.test.tsx` 0 (3/3);
+  `node web/kit/gen-registry.mjs --check` 0;
+  `node scripts/preview-boundary.mjs --web web --kit web/kit` 0;
+  `node scripts/kit-imports.mjs --web web` 0;
+  `node scripts/kit-size-lint.mjs --web web` 0;
+  `node scripts/kit-icon-lint.mjs --web web` 0;
+  `node scripts/ui-alignment.mjs --web web` 0;
+  `node scripts/web-tests-shards.mjs --check` 0; `git diff --check` 0;
+  strict OpenSpec validation 0.
+- [x] Build the before (`fbb9dc1a` + demo-only commit `b75c2910`) and after
+  (code head `880d7aad`) packaged kit previews; run `evidence/capture.mjs` for
+  1280×800 / 390×844 × dark/light across the Toolbar variants/states:
+  448/448 checks, 17/17 red-path checks observed on the before build, 72
+  screenshots, 0 console/page/HTTP errors, no horizontal overflow, dark/light
+  screenshot hashes differ, UNCOVERED=0, `sourceDirty=false`, `sourceCommit`
+  bound to the code head, ports 13600 freed after each capture.
 - [ ] Commit with the 🤖 marker, push `task/kit-toolbar-followup`, open the PR
   (`Refs #466`, `Refs #463`, `Refs #433`), wait for CI green and record it;
   do not merge.
