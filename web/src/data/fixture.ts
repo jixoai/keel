@@ -2136,7 +2136,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
           startedAt: started,
           extensibility: { usable: true, doc: "EXTENSIBILITY.md", schema: "extensibility.json" },
           contributes: [
-            { id: "top-band", slot: "keel.ui.top-band", form: "chunk", entry: "fixture:w12-hello", title: "W12 插件条" },
+            { id: "top-band", slot: "keel.ui.top-band", form: "chunk", entry: "fixture:w12-hello", title: "W12 插件" },
             { id: "sidebar", slot: "keel.ui.sidebar", form: "chunk", entry: "fixture:w12-hello", title: "W12 插件侧栏" },
             {
               id: "settings-section",
