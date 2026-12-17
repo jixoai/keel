@@ -141,6 +141,8 @@ test("work navigation: a shared row offers no delete; an owned row keeps it", as
   expect(app.texts().join("\n")).not.toContain("删除会话");
 
   // An owned row keeps the entry (the gate is ownership, not row presence).
+  // Close the shared row's menu first: its overlay covers another trigger.
+  await app.keyboard.press("escape");
   await app.press("id:session-row-menu-s-work");
   await app.waitFor("id:session-delete-s-work");
 });

@@ -8,6 +8,7 @@
 // message for error/refused/timed-out/cancelled. `/compact` still renders its
 // own compaction divider; this row is the invocation record beside it.
 import { Clipboard, platform, signal, Text, View } from "nsh";
+import { t } from "nsh/i18n";
 import type { CommandInvocationView } from "../data/contract";
 import {
   cleanDisplayText,
@@ -60,7 +61,7 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
       (error: unknown) => {
         store.flash({
           tone: "danger",
-          text: `复制失败：${error instanceof Error ? error.message : String(error)}`,
+          text: t("command.copyError", { message: error instanceof Error ? error.message : String(error) }),
         });
       },
     );
@@ -76,7 +77,10 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
     <Card
       size="sm"
       testID={`command-invocation-${row().requestId}`}
-      accessibilityLabel={`命令 /${row().command} ${commandStatusLabel(status())}`}
+      accessibilityLabel={t("command.a11y", {
+        name: row().command,
+        status: commandStatusLabel(status()),
+      })}
     >
       <View style={{ gap: space.sm }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
@@ -94,19 +98,19 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
           <Badge
             variant="outline"
             label={cleanDisplayText(commandSourceLabel(row().source))}
-            accessibilityLabel={`来源 ${cleanDisplayText(commandSourceLabel(row().source))}`}
+            accessibilityLabel={t("command.sourceA11y", { source: cleanDisplayText(commandSourceLabel(row().source)) })}
           />
           <Badge
             variant={commandStatusTone(status())}
             label={commandStatusLabel(status())}
-            accessibilityLabel={`状态 ${commandStatusLabel(status())}`}
+            accessibilityLabel={t("command.statusA11y", { status: commandStatusLabel(status()) })}
             testID={`command-invocation-status-${row().requestId}`}
           />
           <If when={!!local()}>
             <Badge
               variant="outline"
-              label="本地记录"
-              accessibilityLabel="本地错误：该请求未产生审计行"
+              label={t("command.localRecord")}
+              accessibilityLabel={t("command.localRecordA11y")}
               testID={`command-invocation-local-${row().requestId}`}
             />
           </If>
@@ -122,7 +126,7 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
             </Text>
           </If>
           <If when={!!row().truncated}>
-            <Badge variant="warning" label="已截断" accessibilityLabel="结果已截断" />
+            <Badge variant="warning" label={t("command.truncated")} accessibilityLabel={t("command.truncatedA11y")} />
           </If>
         </View>
         <If when={!!summary()}>
@@ -136,7 +140,7 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
               numberOfLines: 4,
             }}
           >
-            {`结果：${summary()}`}
+            {t("command.result", { summary: summary() })}
           </Text>
         </If>
         <If when={failed()}>
@@ -165,8 +169,8 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
             <Button
               size="sm"
               variant="ghost"
-              label={expanded() ? "收起详情" : "展开详情"}
-              accessibilityLabel={expanded() ? "收起命令详情" : "展开命令详情"}
+              label={expanded() ? t("command.detail.hide") : t("command.detail.show")}
+              accessibilityLabel={expanded() ? t("command.detail.hideA11y") : t("command.detail.showA11y")}
               testID={`command-invocation-toggle-${row().requestId}`}
               focusStyle={focusRingInset()}
               onPress={() => toggleExpanded()}
@@ -175,8 +179,10 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
               <Button
                 size="sm"
                 variant="ghost"
-                label={copiedRow() === row().requestId ? "已复制" : "复制结果"}
-                accessibilityLabel={copiedRow() === row().requestId ? "已复制命令结果" : "复制命令结果"}
+                label={copiedRow() === row().requestId ? t("command.copied") : t("command.copyResult")}
+                accessibilityLabel={
+                  copiedRow() === row().requestId ? t("command.copiedA11y") : t("command.copyResultA11y")
+                }
                 testID={`command-invocation-copy-${row().requestId}`}
                 focusStyle={focusRingInset()}
                 onPress={() => copy()}
@@ -207,8 +213,8 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
             }}
           >
             {status() === "pending_decision"
-              ? "等待审批：允许后自动执行一次；拒绝或超时都不产生副作用。"
-              : "命令正在执行。"}
+              ? t("command.pendingDecisionBody")
+              : t("command.runningBody")}
           </Text>
         </If>
       </View>

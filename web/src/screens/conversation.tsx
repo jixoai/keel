@@ -30,11 +30,12 @@
 // signal/prop is read inside JSX or an `<If>`, never copied into a local at the
 // top of a component (that would freeze the value).
 import { cleanup, effect, keymap, type JSX, List, type ListRef, platform, signal, Text, untracked, View, windowSize } from "nsh";
+import { t } from "nsh/i18n";
 import type { CommandInvocationView, ConversationView, DecisionView, QueueItemView, ScrollState, TurnView } from "../data/contract";
 import { store } from "../data/store";
 import { can } from "../data/capabilities";
 import { localizeDecision } from "../data/commands";
-import { alpha, Badge, color, ComposerDock, ConversationColumn, focusRingInset, row, Skeleton, space, typeScale, zIndex,
+import { alpha, Badge, color, ComposerDock, ConversationColumn, focusRingInset, radius, row, Skeleton, space, typeScale, zIndex,
   box,} from "../ui/kit";
 import { ApprovalCard, EmptyConversation, GuideWaitingRow, OfflineBanner, TurnErrorBanner, TurnRow } from "./messages";
 import { CommandInvocationRow } from "./command-invocation";
@@ -255,7 +256,7 @@ function RowCell(props: { row: () => Row }) {
                     chatViewError({
                       sessionId,
                       phase: "decision",
-                      message: store.notice()?.text ?? "审批答案提交失败",
+                      message: store.notice()?.text ?? t("approval.submitFailed"),
                     });
                   }
                 }
@@ -281,12 +282,38 @@ function RowCell(props: { row: () => Row }) {
 
 /** The snapshot has not arrived yet: the shape of the answer, not a claim about
  * it (the kit's `Skeleton`, which announces "加载中" to screen readers and
- * draws muted cells in the terminal). */
+ * draws muted cells in the terminal). The blocks follow a real turn's rows —
+ * an assistant header, prose lines, and a right-aligned user bubble — so the
+ * loading face does not jump into an unrelated layout when the snapshot lands. */
 function LoadingRows() {
   return (
-    <View style={{ flexDirection: "column", gap: space["2xl"], paddingVertical: space["3xl"] }}>
-      <Skeleton lines={3} />
-      <Skeleton lines={2} />
+    <View
+      testID="conversation-loading"
+      style={{
+        flexDirection: "column",
+        gap: space["2xl"],
+        paddingHorizontal: space.xl,
+        paddingVertical: space["3xl"],
+      }}
+    >
+      <View style={{ flexDirection: "column", gap: space.sm }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <Skeleton width={22} height={22} radius={radius.pill} />
+          <Skeleton width={72} height={12} />
+        </View>
+        <Skeleton lines={3} />
+        <Skeleton width="64%" lines={1} />
+      </View>
+      <View style={{ alignItems: "flex-end" }}>
+        <Skeleton width="58%" lines={2} />
+      </View>
+      <View style={{ flexDirection: "column", gap: space.sm }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <Skeleton width={22} height={22} radius={radius.pill} />
+          <Skeleton width={88} height={12} />
+        </View>
+        <Skeleton lines={2} />
+      </View>
     </View>
   );
 }
@@ -317,15 +344,17 @@ function LoadingRows() {
  * whatever it cuts; a future renderer that exceeds 34px must raise this and the
  * end-to-end bound is re-checked by the web suite (veil height ≥ 34). */
 const TRANSCRIPT_MAX_LINE_BOX = 34;
-const TOP_VEIL_STRONG_STEPS = Math.ceil(TRANSCRIPT_MAX_LINE_BOX / 2);
-/** 17 steps = 34px at 0.98 → 0.958: a 212-luma glyph composites to ≤ 30 in
- * every strong row. Re-derive the endpoint if `TRANSCRIPT_MAX_LINE_BOX` moves:
- * the last step must stay ≥ (glyphLuma - (background + budget)) / (glyphLuma -
- * background) = 0.958 for budget 8. */
+/** The strong section covers a large heading plus one prose line: the header
+ * is a hard edge, so a cut paragraph below the first line must not show
+ * through the taper either. */
+const TOP_VEIL_STRONG_STEPS = Math.ceil((TRANSCRIPT_MAX_LINE_BOX + 24) / 2);
+/** 29 steps = 58px at 0.99 → 0.97: a 212-luma glyph composites to ≤ 7 in
+ * every strong row. The taper below starts at 0.9 so the transition stays
+ * hidden. */
 const TOP_VEIL_STRONG_ALPHAS = Array.from({ length: TOP_VEIL_STRONG_STEPS }, (_, index) =>
-  Math.round((0.98 - ((0.98 - 0.958) * index) / (TOP_VEIL_STRONG_STEPS - 1)) * 1000) / 1000,
+  Math.round((0.99 - ((0.99 - 0.97) * index) / (TOP_VEIL_STRONG_STEPS - 1)) * 1000) / 1000,
 );
-const TOP_VEIL_TAPER_ALPHAS = [0.94, 0.9, 0.84, 0.76, 0.66, 0.55, 0.44, 0.33, 0.22, 0.12, 0.04];
+const TOP_VEIL_TAPER_ALPHAS = [0.9, 0.82, 0.72, 0.6, 0.46, 0.3, 0.14, 0.05];
 const TOP_VEIL_ALPHAS = [...TOP_VEIL_STRONG_ALPHAS, ...TOP_VEIL_TAPER_ALPHAS];
 
 function ConversationTopCollar() {
@@ -534,9 +563,9 @@ function LlmConversation(props: {
           status token, and the sentence that says what happens next. */}
       <If when={store.connection().status === "reconnecting"}>
         <View style={[row(), { gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm }]}>
-          <Badge variant="warning" icon="alert" label="重连中" />
+          <Badge variant="warning" icon="alert" label={t("conversation.reconnecting")} />
           <Text style={{ flex: 1, numberOfLines: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>
-            连接中断，正在续接缺失的事件；缺口会补发且不重复。
+            {t("conversation.reconnect.body")}
           </Text>
         </View>
       </If>
@@ -549,9 +578,9 @@ function LlmConversation(props: {
           testID="conversation-readonly"
           style={[row(), { gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.xs }]}
         >
-          <Badge variant="outline" label="只读" />
+          <Badge variant="outline" label={t("conversation.readonly")} />
           <Text style={{ flex: 1, numberOfLines: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>
-            可以阅读与滚动，不能发送或作答。
+            {t("conversation.readonly.body")}
           </Text>
         </View>
       </If>
@@ -598,8 +627,8 @@ function LlmConversation(props: {
             <View
               testID="transcript-keyboard-hint"
               role="button"
-              accessibilityLabel="聚焦对话历史"
-              accessibilityHint="按 Page Up 或 Page Down 翻页，Home 查看最早消息，End 回到最新消息。"
+              accessibilityLabel={t("conversation.keyboard.focus")}
+              accessibilityHint={t("conversation.history.hint")}
               // The hint is the terminal's focus entry: pressing it puts the
               // keyboard focus on the transcript so the keys it names work
               // without first reaching for a message's copy button.
@@ -607,7 +636,7 @@ function LlmConversation(props: {
               style={{ paddingHorizontal: space.xl, paddingVertical: space.xs }}
             >
               <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                Page Up/Down 翻页 · Home 最早 · End 最新
+                {t("conversation.keyboard.hint")}
               </Text>
             </View>
           </If>
@@ -625,8 +654,8 @@ function LlmConversation(props: {
               testID="conversation-list"
               role="region"
               focusable
-              accessibilityLabel="对话历史"
-              accessibilityHint="Page Up 或 Page Down 翻页，Home 查看最早消息，End 回到最新消息。"
+              accessibilityLabel={t("conversation.history.a11y")}
+              accessibilityHint={t("conversation.history.hint")}
               focusStyle={focusRingInset()}
               each={rows()}
               keyExtractor={(row) => row.id}
@@ -700,7 +729,7 @@ function LlmConversation(props: {
           windowWidthPx={paneWidth()}
           backToBottomVisible={scroll().intent === "detached" && overflowing()}
           onBackToBottom={jumpToEnd}
-          backToBottomLabel="回到底部"
+          backToBottomLabel={t("conversation.backToBottom")}
           testID="composer-dock"
         >
           {/* The failure's reason sits directly above the input it belongs to

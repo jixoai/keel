@@ -11,6 +11,7 @@
 // enum, array of primitives, and a raw-JSON field for anything else. A command
 // whose schema falls outside it still runs — through the JSON field — rather
 // than having its arguments guessed from free text.
+import { t } from "nsh/i18n";
 import type {
   CommandCatalogView,
   CommandDanger,
@@ -244,10 +245,10 @@ export interface CommandGroupView {
   commands: CommandView[];
 }
 
-const SOURCE_ORDER: Array<{ id: CommandSource; label: string }> = [
-  { id: "builtin", label: "内置命令" },
-  { id: "plugin", label: "插件命令" },
-  { id: "skill", label: "技能" },
+const SOURCE_ORDER: Array<{ id: CommandSource; label: () => string }> = [
+  { id: "builtin", label: () => t("command.group.builtin") },
+  { id: "plugin", label: () => t("command.group.plugin") },
+  { id: "skill", label: () => t("command.group.skill") },
 ];
 
 /**
@@ -260,11 +261,11 @@ export function commandGroups(commands: readonly CommandView[]): CommandGroupVie
   const groups: CommandGroupView[] = [];
   for (const source of SOURCE_ORDER) {
     const rows = commands.filter((command) => command.source === source.id);
-    if (rows.length) groups.push({ id: source.id, label: source.label, commands: rows });
+    if (rows.length) groups.push({ id: source.id, label: source.label(), commands: rows });
   }
   const other = commands.filter((command) => !SOURCE_ORDER.some((source) => source.id === command.source));
   if (other.length) {
-    groups.push({ id: "other", label: "其他来源", commands: other });
+    groups.push({ id: "other", label: t("command.source.other"), commands: other });
   }
   return groups;
 }
@@ -274,24 +275,24 @@ export function commandGroups(commands: readonly CommandView[]): CommandGroupVie
 export function commandDangerLabel(danger: string): string {
   switch (danger as CommandDanger) {
     case "read":
-      return "只读";
+      return t("command.danger.read");
     case "destructive":
-      return "破坏性";
+      return t("command.danger.destructive");
     default:
-      return "写入";
+      return t("command.danger.write");
   }
 }
 
 export function commandSourceLabel(source: string): string {
   switch (source as CommandSource) {
     case "builtin":
-      return "内置";
+      return t("command.source.builtin");
     case "skill":
-      return "技能";
+      return t("command.source.skill");
     case "plugin":
-      return "插件";
+      return t("command.source.plugin");
     default:
-      return source || "命令";
+      return source || t("command.source.other");
   }
 }
 
@@ -300,44 +301,48 @@ export function commandAvailabilityText(command: CommandView): string {
   if (command.available) return "";
   switch (command.reason) {
     case "plugin_pending":
-      return "插件仍在装配，暂时不能执行";
+      return t("command.availability.pluginPending");
     case "plugin_failed":
-      return "插件装配失败，暂时不能执行";
+      return t("command.availability.pluginFailed");
     case "missing_permissions": {
       const keys = command.missingPermissions?.length
         ? command.missingPermissions
         : command.requiredPermissions;
-      return keys.length ? `缺少权限：${keys.join("、")}` : "缺少执行权限";
+      return keys.length
+        ? t("command.availability.missingPermissions", { keys: keys.join(" / ") })
+        : t("command.availability.missingPermission");
     }
     case "target_unsupported":
       return command.targets.length
-        ? `当前客户端不支持（仅 ${command.targets.join(" / ")}）`
-        : "当前客户端不支持";
+        ? t("command.availability.targetUnsupported", { targets: command.targets.join(" / ") })
+        : t("command.availability.targetUnsupportedBare");
     case "not_wired":
-      return "此部署未接通命令执行";
+      return t("command.availability.notWired");
     default:
-      return command.reason ? `不可用：${command.reason}` : "不可用";
+      return command.reason
+        ? t("command.availability.unavailableWith", { reason: command.reason })
+        : t("command.availability.unavailable");
   }
 }
 
 export function commandStatusLabel(status: string): string {
   switch (status) {
     case "ok":
-      return "成功";
+      return t("command.status.ok");
     case "error":
-      return "失败";
+      return t("command.status.error");
     case "refused":
-      return "已拒绝";
+      return t("command.status.refused");
     case "timed_out":
-      return "审批超时";
+      return t("command.status.timedOut");
     case "cancelled":
-      return "已取消";
+      return t("command.status.cancelled");
     case "pending_decision":
-      return "等待审批";
+      return t("command.status.pendingDecision");
     case "running":
-      return "执行中";
+      return t("command.status.running");
     default:
-      return status || "未知状态";
+      return status || t("command.status.unknown");
   }
 }
 
@@ -643,31 +648,31 @@ export function commandFieldErrors(issues: readonly SettingsIssue[]): Record<str
 export function commandErrorText(errorCode: string | undefined, error: string | undefined): string {
   switch (errorCode) {
     case "decision_refused":
-      return "审批被拒绝，命令没有执行。";
+      return t("command.error.decisionRefused");
     case "decision_timeout":
-      return "审批超时，命令没有执行。";
+      return t("command.error.decisionTimeout");
     case "decision_cancelled":
-      return "审批已取消，命令没有执行。";
+      return t("command.error.decisionCancelled");
     case "session_busy":
-      return "会话正忙，命令没有执行。";
+      return t("command.error.sessionBusy");
     case "unknown_command":
-      return "命令不在当前目录中。";
+      return t("command.error.unknownCommand");
     case "permission_denied":
-      return "没有执行该命令的权限。";
+      return t("command.error.permissionDenied");
     case "plugin_unavailable":
-      return "插件当前不可用，命令没有执行。";
+      return t("command.error.pluginUnavailable");
     case "tool_error":
-      return "命令执行失败（工具错误）。";
+      return t("command.error.toolError");
     case "not_wired":
-      return "此部署未接通命令执行。";
+      return t("command.error.notWired");
     case "invalid_arguments":
-      return "命令参数不合法。";
+      return t("command.error.invalidArguments");
     case "compaction_disabled":
-      return "压缩策略已关闭，无法手动压缩。";
+      return t("command.error.compactionDisabled");
     case "compaction_conflict":
-      return "当前上下文无法安全压缩。";
+      return t("command.error.compactionConflict");
     default:
-      return cleanDisplayText(error ?? "", true) || "命令执行失败。";
+      return cleanDisplayText(error ?? "", true) || t("command.error.fallback");
   }
 }
 
@@ -680,15 +685,15 @@ export function localizeDecision(decision: DecisionView): DecisionView {
   const name = afterPrefix.split("?", 1)[0] ?? "";
   const argsAt = decision.question.indexOf("Arguments: ");
   const args = argsAt >= 0 ? decision.question.slice(argsAt + "Arguments: ".length) : "";
-  const question = `是否执行破坏性命令 /${cleanDisplayText(name)}？批准后只会执行一次。${
-    args ? `\n参数：${cleanDisplayText(args, true)}` : ""
+  const question = `${t("command.destructive.question", { name: cleanDisplayText(name) })}${
+    args ? `\n${t("command.destructive.args", { args: cleanDisplayText(args, true) })}` : ""
   }`;
   return {
     ...decision,
     question,
     options: decision.options.map((option) => {
-      if (option.optionId === "allow") return { ...option, label: "执行" };
-      if (option.optionId === "deny") return { ...option, label: "取消" };
+      if (option.optionId === "allow") return { ...option, label: t("command.destructive.confirm") };
+      if (option.optionId === "deny") return { ...option, label: t("command.destructive.cancel") };
       return option;
     }),
   };

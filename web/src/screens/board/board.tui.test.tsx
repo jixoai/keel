@@ -168,7 +168,10 @@ test("TUI: Project 筛选缺少 project.read 时给权限面，不显示未过�
   await view.waitFor("id:board-project-permission", { timeout: 20_000 });
   expect(view.shows("id:board-filter-project")).toBe(false);
   expect(view.shows("id:board-row-798")).toBe(false);
-  expect(view.texts().join("\n")).toContain("project.read");
+  // The permission face states the consequence and keeps raw keys out of the
+  // reader's copy; the clear action is the next step.
+  expect(view.texts().join("\n")).toContain("当前账号没有按项目筛选的权限；清除筛选后可继续查看全部任务。");
+  expect(view.texts().join("\n")).not.toContain("project.read");
   await view.press("id:board-project-clear-permission");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
 }, 120_000);

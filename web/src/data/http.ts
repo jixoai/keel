@@ -638,6 +638,22 @@ function parseRetryAfter(value: string | null): number | undefined {
   return Math.max(0, Math.ceil((at - Date.now()) / 1000));
 }
 
+/** A 503 detail that already names service unavailability must not be wrapped
+ * in a second "Service unavailable:" prefix (en) or its Chinese equivalent.
+ * The server's sentence is kept verbatim when it already says it once. */
+function serviceUnavailableMessage(message: string | undefined): string {
+  const detail = (message ?? "").trim();
+  if (!detail || detail === "HTTP 503") return t("error.serviceUnavailable");
+  if (
+    /service\s+(?:is\s+)?(?:temporarily\s+)?unavailable/i.test(detail) ||
+    detail.includes(t("error.serviceUnavailable")) ||
+    detail.includes("服务暂不可用")
+  ) {
+    return detail;
+  }
+  return t("error.serviceUnavailableDetail", { detail });
+}
+
 /** One sentence per refusal status, with the server's own message appended when
  * it adds information (a 403's reason, a 400's field). Never replaces the
  * server's code: the caller still holds the KeelApiError. */
@@ -645,30 +661,30 @@ export function errorMessageOf(error: unknown): string {
   if (!(error instanceof KeelApiError)) {
     return error instanceof Error && error.message ? error.message : String(error);
   }
-  const detail = error.message && error.message !== "HTTP " + error.status ? `：${error.message}` : "";
+  const detail = error.message && error.message !== "HTTP " + error.status
+    ? t("error.detailSuffix", { detail: error.message })
+    : "";
   switch (error.status) {
     case 400:
-      return `提交的内容无效${detail}`;
+      return t("error.invalidInput", { detail });
     case 401:
-      return "登录已失效，请重新登录。";
+      return t("error.authExpired");
     case 403:
       return error.requiredKey
-        ? `权限不足：需要 ${error.requiredKey}${detail}`
-        : `权限不足${detail}`;
+        ? t("error.permissionRequired", { key: error.requiredKey, detail })
+        : t("error.permission", { detail });
     case 404:
-      return "没有找到这条记录，它可能已被删除。";
+      return t("error.notFound");
     case 409:
-      return `操作冲突${detail}`;
+      return t("error.conflict", { detail });
     case 429:
       return error.retryAfterSeconds !== undefined
-        ? `操作太频繁，请在 ${error.retryAfterSeconds} 秒后重试。`
-        : "操作太频繁，请稍后重试。";
+        ? t("error.rateLimitedRetry", { seconds: error.retryAfterSeconds })
+        : t("error.rateLimited");
     case 503:
-      return error.message && error.message !== "HTTP 503"
-        ? t("error.serviceUnavailableDetail", { detail: error.message })
-        : t("error.serviceUnavailable");
+      return serviceUnavailableMessage(error.message);
     default:
-      return error.message || `请求失败（HTTP ${error.status}）`;
+      return error.message || t("error.requestFailed", { status: error.status });
   }
 }
 

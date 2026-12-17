@@ -9,7 +9,12 @@ import { FENCE_PREFIX, FULL_PREFIX, RICH, TABLE_PREFIX } from "./chat-markdown-f
 import { isExternalUrl } from "./message-markdown";
 
 const harness = (params: Record<string, unknown>, width = 760) =>
-  open("./message-markdown.harness.tsx", { width, host: { params } });
+  open("./message-markdown.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width,
+    host: { params },
+  });
 
 const screenOf = (app: { texts: () => string[] }) => app.texts().join("\n");
 

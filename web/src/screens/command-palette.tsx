@@ -42,6 +42,7 @@
 // to close on. A one-press close needs the native command to give Escape up
 // (a prop or an nsh change), which this screen cannot do.
 import { cleanup, effect, keymap, openUrl, platform, signal, View, windowSize } from "nsh";
+import { t } from "nsh/i18n";
 import type { CommandItem } from "../ui/kit";
 import { Command, Dialog, Empty, EmptyDescription, EmptyMedia, EmptyTitle, Spinner, space } from "../ui/kit";
 import { store } from "../data/store";
@@ -77,12 +78,12 @@ const CLOSE_SETTLE_MS = 400;
 
 /** The section headings, in the order the rows appear. */
 const GROUP = {
-  sessions: "会话",
-  tasks: "任务",
-  commands: "命令",
-  model: "模型",
-  settings: "设置",
-  plugins: "插件",
+  get sessions() { return t("palette.group.sessions"); },
+  get tasks() { return t("palette.group.tasks"); },
+  get commands() { return t("palette.group.commands"); },
+  get model() { return t("palette.group.model"); },
+  get settings() { return t("palette.group.settings"); },
+  get plugins() { return t("palette.group.plugins"); },
 } as const;
 
 /** A row and what choosing it does: the one record both the items and the
@@ -134,18 +135,18 @@ const pluginHandlers = (): PluginActionHandlers => ({
   },
   openUrl: (url) => {
     void openUrl(url).catch(() => {
-      store.flash({ tone: "danger", text: `无法打开插件链接：${url}` });
+      store.flash({ tone: "danger", text: t("palette.plugin.openError", { url }) });
     });
   },
   callTool: (entry, tool, args) => {
     void pluginSlots
       .bridgeFor(entry.declaration.pluginId)
       .callTool(tool, args)
-      .then(() => store.flash({ tone: "info", text: `插件动作完成：${tool}` }))
+      .then(() => store.flash({ tone: "info", text: t("palette.plugin.done", { tool }) }))
       .catch((error) => {
         store.flash({
           tone: "danger",
-          text: `插件动作失败：${error instanceof Error ? error.message : String(error)}`,
+          text: t("palette.plugin.failed", { message: error instanceof Error ? error.message : String(error) }),
         });
       });
   },
@@ -161,7 +162,7 @@ const commandActions = (): PaletteAction[] => {
       item: {
         id: "command:status",
         label,
-        keywords: ["命令", "command", "斜杠", "/"],
+        keywords: ["命令", "command", "斜杠", "slash", "/"],
         group: GROUP.commands,
         disabled: true,
       },
@@ -169,23 +170,23 @@ const commandActions = (): PaletteAction[] => {
     },
   ];
   if (!store.activeId() || store.route() !== "workspace") {
-    return status("命令：先选择一个会话");
+    return status(t("palette.command.pickSession"));
   }
   const catalog = store.commandCatalog();
   if (!catalog) {
     if (store.commandCatalogError()) {
-      return status("命令：目录读取失败，打开输入框的 / 菜单重试");
+      return status(t("palette.command.catalogError"));
     }
-    return status(store.commandCatalogLoading() ? "命令：正在读取…" : "命令：输入 / 打开目录");
+    return status(store.commandCatalogLoading() ? t("palette.command.catalogLoading") : t("palette.command.catalogHint"));
   }
-  if (catalog.commands.length === 0) return status("命令：当前会话没有可用命令");
+  if (catalog.commands.length === 0) return status(t("palette.command.none"));
   return catalog.commands.map((command) => ({
     item: {
       id: `command:${command.name}`,
       label: command.available
         ? `/${command.name}  ${command.summary}`
-        : `/${command.name}（不可用：${commandAvailabilityText(command)}）`,
-      keywords: [command.summary, command.source, "命令", "command"],
+        : t("palette.command.unavailable", { name: command.name, reason: commandAvailabilityText(command) }),
+      keywords: [command.summary, command.source, "命令", "command", "slash"],
       group: GROUP.commands,
       disabled: !command.available,
     },
@@ -221,7 +222,7 @@ const paletteActions = (openSession: OpenPaletteSession): PaletteAction[] => {
     {
       item: {
         id: "model:session",
-        label: "切换本会话模型",
+        label: t("palette.switchModel"),
         keywords: ["模型", "model", "provider", "思考档", "reasoning"],
         group: GROUP.model,
         // No open session, no session model: the row reads dimmed and the
@@ -237,8 +238,8 @@ const paletteActions = (openSession: OpenPaletteSession): PaletteAction[] => {
           {
             item: {
               id: "route:board",
-              label: "打开任务队列",
-              keywords: ["任务", "队列", "看板", "board", "同步", "自动化"],
+              label: t("palette.openTasks"),
+              keywords: ["任务", "队列", "看板", "board", "task", "queue", "同步", "sync", "自动化", "automation"],
               group: GROUP.tasks,
             },
             run: () => store.openBoard("queue"),
@@ -248,8 +249,8 @@ const paletteActions = (openSession: OpenPaletteSession): PaletteAction[] => {
     {
       item: {
         id: "route:settings",
-        label: "打开设置",
-        keywords: ["设置", "settings", "偏好", "外观"],
+        label: t("palette.openSettings"),
+        keywords: ["设置", "settings", "偏好", "preferences", "外观", "appearance"],
         group: GROUP.settings,
       },
       run: chooseSettings,
@@ -257,8 +258,8 @@ const paletteActions = (openSession: OpenPaletteSession): PaletteAction[] => {
     {
       item: {
         id: "route:plugins",
-        label: "打开插件页",
-        keywords: ["插件", "plugins", "扩展", "extension"],
+        label: t("palette.openPlugins"),
+        keywords: ["插件", "plugins", "plugin", "扩展", "extension"],
         group: GROUP.plugins,
       },
       run: choosePlugins,
@@ -343,7 +344,7 @@ export function CommandPalette(props: {
       // the header/body gap is cleared so the bar meets the card's top edge.
       showClose={false}
       style={{ padding: 0, margin: "auto", gap: 0 }}
-      accessibilityLabel="命令面板"
+      accessibilityLabel={t("palette.a11y")}
       testID="command-palette"
     >
       <View style={{ flexDirection: "column" }}>
@@ -360,16 +361,16 @@ export function CommandPalette(props: {
         // command's own cancel both end at the same flag. With a query the
         // native command clears it first (the header note).
         onCancel={closePalette}
-        placeholder="搜索会话、命令、模型、设置或插件…"
-        accessibilityLabel="命令面板"
-        searchAccessibilityLabel="搜索命令"
+        placeholder={t("palette.searchPlaceholder")}
+        accessibilityLabel={t("palette.a11y")}
+        searchAccessibilityLabel={t("palette.searchA11y")}
         // The command catalog is the one read this palette performs; while it
         // lands the suffix shows its spinner and the list reports busy. The
         // session rows are local, so they stay readable throughout.
         loading={store.commandCatalogLoading()}
         searchSuffix={
           <If when={store.commandCatalogLoading()}>
-            <Spinner accessibilityLabel="正在读取命令目录" testID="command-palette-loading" />
+            <Spinner accessibilityLabel={t("palette.loading")} testID="command-palette-loading" />
           </If>
         }
         maxHeight={listCap()}
@@ -378,10 +379,10 @@ export function CommandPalette(props: {
         // nothing. The card's own inset is the compact one — the palette is a
         // popup, not a page's empty body.
         empty={
-          <Empty accessibilityLabel="没有匹配的命令" testID="command-palette-empty" style={{ padding: space.xl }}>
+          <Empty accessibilityLabel={t("palette.emptyTitle")} testID="command-palette-empty" style={{ padding: space.xl }}>
             <EmptyMedia icon="search" />
-            <EmptyTitle label="没有匹配的命令" />
-            <EmptyDescription label="换个关键词试试：会话、命令、模型、设置、插件。" />
+            <EmptyTitle label={t("palette.emptyTitle")} />
+            <EmptyDescription label={t("palette.emptyBody")} />
           </Empty>
         }
         // The Dialog is the card; a standalone Command draws its own surface.

@@ -64,7 +64,12 @@ const DESKTOP_FACTS = [
 ];
 
 async function openModels(width: number) {
-  const view = await open("../../App.tsx", { width, host: { params: { fixture: true } } });
+  const view = await open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width,
+    host: { params: { fixture: true } },
+  });
   // The TUI host snaps some widths onto its cell grid (767 → 768), so choose
   // the entry that is actually rendered rather than assuming the viewport.
   // A phone reaches Settings through 更多 (issue #381: four entries + More).

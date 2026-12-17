@@ -68,6 +68,7 @@ import {
   rowHeight,
   workshop,
   touchTarget,
+  touchTargetStyle,
 } from "../ui/kit";
 import { McpAppSlot } from "../surfaces/mcp-app";
 import { currentPluginTarget } from "../plugins/forms";
@@ -78,8 +79,8 @@ import { oarAccess } from "../data/oar";
 import { taskPanelAccess } from "../data/tasks";
 import {
   FAMILY_ICON,
-  FAMILY_LABEL,
   familyDetail,
+  familyLabel,
   groupToolCalls,
   summarizeCalls,
   toolTone,
@@ -115,12 +116,12 @@ const isOpen = (map: Record<string, boolean>, key: string, fallback: boolean) =>
 
 const statusLabel = (status: TurnStatus): string =>
   status === "completed"
-    ? "完成"
+    ? t("conversation.status.completed")
     : status === "running" || status === "settling"
-      ? "运行中"
+      ? t("runState.running")
       : status === "interrupted"
-        ? "已停止"
-        : "失败";
+        ? t("runState.stopped")
+        : t("runState.failed");
 
 /** A run state's tint family, as the kit's one status token. */
 const statusVariant = (status: TurnStatus): BadgeVariant =>
@@ -159,7 +160,11 @@ function UserInputRow(props: {
   const guideState = (): "consumed" | "pending" | "inert" =>
     props.input.consumed ? "consumed" : props.running ? "pending" : "inert";
   const guideLabel = () =>
-    guideState() === "consumed" ? "引导已生效" : guideState() === "pending" ? "引导排队中" : "引导未生效";
+    guideState() === "consumed"
+      ? t("conversation.guide.consumed")
+      : guideState() === "pending"
+        ? t("conversation.guide.pending")
+        : t("conversation.guide.inert");
   const rows = () => uniqueAttachments(props.attachments);
   return (
     <View style={{ alignItems: "flex-end", gap: space.sm, paddingVertical: space.sm }}>
@@ -225,7 +230,7 @@ function UserInputRow(props: {
           <Badge variant={guideVariant(guideState())} icon="external" label={guideLabel()} />
         </If>
         <If when={!!props.input.downgraded}>
-          <Badge variant="warning" icon="clock" label="已降级为队列" />
+          <Badge variant="warning" icon="clock" label={t("conversation.guide.downgraded")} />
         </If>
       </View>
       {/* A user's own message is copyable text too (C3). */}
@@ -273,15 +278,19 @@ export function ReasoningBlock(props: {
     // Chinese surface never mixes "Thinking" / "Thought · 6.4s" in.
     if (props.running) {
       const line = lastLineOf(props.text);
-      return line ? `正在思考 · ${line}` : "正在思考";
+      return line
+        ? t("conversation.thinking.running", { line })
+        : t("conversation.thinking.runningBare");
     }
     const seconds = thinkingSeconds(props.durationMs);
-    return seconds === undefined ? "思考 · 持续了几秒" : `思考 · 持续了 ${seconds} 秒`;
+    return seconds === undefined
+      ? t("conversation.thinking.unknown")
+      : t("conversation.thinking.settled", { seconds });
   };
   return (
     <Collapsible
       open={open()}
-      accessibilityLabel="思考过程"
+      accessibilityLabel={t("conversation.thinking.a11y")}
       testID={`reasoning-${props.turnId}-${props.segmentId}`}
       content={
         <View style={{ flexDirection: "row", gap: space.sm, paddingLeft: space.xs }}>
@@ -307,7 +316,7 @@ export function ReasoningBlock(props: {
       }
     >
       <CollapsibleTrigger
-        accessibilityLabel="思考过程"
+        accessibilityLabel={t("conversation.thinking.a11y")}
         expanded={open()}
         focusStyle={focusRingInset()}
         onPress={() => toggle(expandedThinking, key, false)}
@@ -428,7 +437,7 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
   return (
     <Collapsible
       open={open()}
-      accessibilityLabel={`工具 ${props.call.name}`}
+      accessibilityLabel={t("conversation.tool.a11y", { name: props.call.name })}
       content={
         <View
           style={{
@@ -450,10 +459,10 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
           {/* Result first: what a call did matters more than what it was asked. */}
           <If
             when={props.call.result !== undefined || !!props.call.error}
-            else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>等待结果…</Text>}
+            else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("conversation.tool.waiting")}</Text>}
           >
             <Text style={{ fontSize: typeScale.xs, fontWeight: weight.bold, color: color.mutedForeground }}>
-              结果
+              {t("conversation.tool.result")}
             </Text>
             <Text
               style={{
@@ -474,7 +483,7 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
               marginTop: space.xs,
             }}
           >
-            参数
+            {t("conversation.tool.args")}
           </Text>
           <Text
             style={{
@@ -485,13 +494,13 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
               fontFamily: font.mono,
             }}
           >
-            {argumentBody(props.call.args) || "（无）"}
+            {argumentBody(props.call.args) || t("conversation.tool.none")}
           </Text>
         </View>
       }
     >
       <CollapsibleTrigger
-        accessibilityLabel={`工具 ${props.call.name}`}
+        accessibilityLabel={t("conversation.tool.a11y", { name: props.call.name })}
         expanded={open()}
         focusStyle={focusRingInset()}
         onPress={() => toggle(expandedToolsDetails, key, false)}
@@ -556,7 +565,7 @@ function ToolFamilyGroup(props: {
   return (
     <Collapsible
       open={open()}
-      accessibilityLabel={`工具家族 ${FAMILY_LABEL[props.family]}`}
+      accessibilityLabel={t("conversation.tool.familyA11y", { family: familyLabel(props.family) })}
       content={
         <View style={{ paddingLeft: space.xxs, paddingBottom: space.xxs }}>
           {props.calls.map((call) => (
@@ -567,15 +576,15 @@ function ToolFamilyGroup(props: {
     >
       <CollapsibleTrigger
         icon={FAMILY_ICON[props.family]}
-        label={FAMILY_LABEL[props.family]}
+        label={familyLabel(props.family)}
         expanded={open()}
         onPress={() => toggle(expandedFamilies, key, false)}
-        accessibilityLabel={`工具家族 ${FAMILY_LABEL[props.family]}`}
+        accessibilityLabel={t("conversation.tool.familyA11y", { family: familyLabel(props.family) })}
         focusStyle={focusRingInset()}
       >
         <Badge
           variant={failed() > 0 ? "destructive" : "ghost"}
-          label={`${props.calls.length} 个 · ${familyDetail(props.calls)}`}
+          label={t("conversation.tool.familyCount", { count: props.calls.length, detail: familyDetail(props.calls) })}
         />
       </CollapsibleTrigger>
     </Collapsible>
@@ -603,7 +612,7 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
     <View testID={`activity-group-${key}`} style={{ gap: space.none }}>
       <Collapsible
         open={open()}
-        accessibilityLabel="工具调用组"
+        accessibilityLabel={t("conversation.tool.groupA11y")}
         content={
           <View style={{ paddingBottom: space.xxs }}>
             {groupToolCalls(calls()).map((item) =>
@@ -626,7 +635,7 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
                   paddingVertical: space.md,
                 }}
               >
-                正在准备工具…
+                {t("conversation.tool.preparing")}
               </Text>
             ) : null}
           </View>
@@ -637,17 +646,39 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
           label={summarizeCalls(calls(), props.running)}
           expanded={open()}
           onPress={() => toggle(expandedTools, key, pluginRendered())}
-          accessibilityLabel="工具调用组"
+          accessibilityLabel={t("conversation.tool.groupA11y")}
           focusStyle={focusRingInset()}
         >
           <If when={props.running}>
             <Spinner size={iconSize.xs} tint={color.mutedForeground} />
           </If>
           <If when={!props.running && failed() > 0}>
-            <Badge variant="destructive" icon="alert" label="需要留意" />
+            <Badge variant="destructive" icon="alert" label={t("conversation.tool.attention")} />
           </If>
         </CollapsibleTrigger>
       </Collapsible>
+    </View>
+  );
+}
+
+/** The activity spine: reasoning and tool evidence sit on a quiet 2px rail
+ * beside the answer, so the transcript reads as one narrative instead of a
+ * stack of competing cards. The rail is decorative only (no hit target). */
+function WorkActivityRail(props: { children: JSX.Element }) {
+  return (
+    <View style={{ flexDirection: "row", gap: space.md, paddingLeft: space.xxs }}>
+      <View
+        accessibilityElementsHidden
+        style={{
+          width: box.bar,
+          flexShrink: 0,
+          alignSelf: "stretch",
+          marginVertical: space.xxs,
+          borderRadius: radius.pill,
+          backgroundColor: alpha(color.brand, 0.22),
+        }}
+      />
+      <View style={{ flex: 1, minWidth: 0, gap: space.md }}>{props.children}</View>
     </View>
   );
 }
@@ -681,8 +712,8 @@ function RunSummaryRow(props: { status: TurnStatus; summary?: RunSummary }) {
     if (!summary || props.status !== "completed") return "";
     const reason = summary.stopReason;
     if (!reason || reason === "done" || reason === "end_turn" || reason === "cancelled" || reason === "canceled") return "";
-    if (reason === "length" || reason === "max_tokens") return "达到输出上限";
-    if (reason === "tool_use") return "工具轮继续";
+    if (reason === "length" || reason === "max_tokens") return t("conversation.limit.length");
+    if (reason === "tool_use") return t("conversation.limit.toolUse");
     return reason;
   };
   return (
@@ -718,9 +749,10 @@ function RetryPress(props: { turnId: string; compact?: boolean }) {
       icon="refresh"
       loading={pending()}
       disabled={pending()}
-      label={pending() ? "重试中" : "重试"}
-      accessibilityLabel="重试本回合"
+      label={pending() ? t("conversation.retrying") : t("conversation.retry")}
+      accessibilityLabel={t("conversation.retryA11y")}
       focusStyle={focusRingInset()}
+      style={touchTargetStyle(isMobile() || platform.idiom === "phone")}
       onPress={() => void store.retryTurn(props.turnId)}
     />
   );
@@ -784,7 +816,8 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
         }}
       >
         <Card
-          accessibilityLabel="回合失败"
+          testID="turn-error-banner"
+          accessibilityLabel={t("conversation.error.a11y")}
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -799,7 +832,7 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
           <Icon name="alert" size={iconSize.sm} tint={color.danger} />
           <View style={{ flex: 1, gap: space.xxs }}>
             <Text style={{ fontSize: typeScale.xs, fontWeight: weight.bold, color: color.danger }}>
-              这次运行失败了
+              {t("conversation.error.title")}
             </Text>
             <Text
               style={{
@@ -832,9 +865,11 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
               >
                 <CollapsibleTrigger
                   testID="turn-error-detail"
-                  label={detailOpen() ? "收起详情" : "详情"}
+                  label={detailOpen() ? t("conversation.error.detailClose") : t("conversation.error.detail")}
                   expanded={detailOpen()}
-                  accessibilityLabel={detailOpen() ? "收起原始错误详情" : "查看原始错误详情"}
+                  accessibilityLabel={
+                    detailOpen() ? t("conversation.error.detailA11yClose") : t("conversation.error.detailA11yOpen")
+                  }
                   onPress={() => toggle(expandedTurnErrors, detailKey(), false)}
                 />
               </Collapsible>
@@ -843,7 +878,12 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
           <If when={!!error()?.turnId && !!error()?.retryable}>
             <RetryPress turnId={error()?.turnId ?? ""} compact={props.compact} />
           </If>
-          <IconButton icon="x" label="关闭错误提示" onPress={() => store.dismissTurnError()} />
+          <IconButton
+            icon="x"
+            label={t("conversation.error.close")}
+            style={touchTargetStyle(isMobile() || platform.idiom === "phone")}
+            onPress={() => store.dismissTurnError()}
+          />
         </Card>
       </View>
     </If>
@@ -867,7 +907,7 @@ export function OfflineBanner() {
       >
         <Card
           testID="conversation-offline"
-          accessibilityLabel="当前未连接"
+          accessibilityLabel={t("conversation.offline.title")}
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -882,7 +922,7 @@ export function OfflineBanner() {
           <Icon name="alert" size={iconSize.sm} tint={color.warning} />
           <View style={{ flex: 1, gap: space.xxs }}>
             <Text style={{ fontSize: typeScale.xs, fontWeight: weight.bold, color: color.warning }}>
-              当前未连接
+              {t("conversation.offline.title")}
             </Text>
             <Text
               style={{
@@ -892,7 +932,7 @@ export function OfflineBanner() {
                 numberOfLines: 2,
               }}
             >
-              服务暂时不可达，现在发送会失败；连接恢复后再试一次。
+              {t("conversation.offline.body")}
             </Text>
           </View>
         </Card>
@@ -905,7 +945,7 @@ export function OfflineBanner() {
 function CompactionRow(props: { note?: string }) {
   return (
     <View style={{ paddingVertical: space.sm, gap: space.sm }}>
-      <Separator label="上下文已压缩" />
+      <Separator label={t("conversation.compacted")} />
       <If when={!!props.note}>
         <Text
           style={{
@@ -932,10 +972,18 @@ function AssistantHeader(props: { ordinal: number }) {
         size={20}
         accessibilityLabel=""
         fallback={<Icon name="spark" size={iconSize.xs} tint={color.brand} />}
-        style={{ borderWidth: 1, borderColor: color.border }}
+        style={{ borderWidth: 1, borderColor: color.border, backgroundColor: color.brandTint }}
       />
       <Text style={{ fontSize: typeScale.sm, fontWeight: weight.bold, color: color.foreground }}>Keel</Text>
-      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>#{props.ordinal}</Text>
+      <Text
+        style={{
+          fontSize: typeScale.xs,
+          color: color.mutedForeground,
+          fontVariant: ["tabular-nums"],
+        }}
+      >
+        #{props.ordinal}
+      </Text>
     </View>
   );
 }
@@ -964,10 +1012,12 @@ function thinkingDurationMs(turn: TurnView, segment: WorkSegment): number | unde
 /** `12 秒` / `1 分 20 秒` — a work segment's own words (C10). */
 function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 60) return `${seconds} 秒`;
+  if (seconds < 60) return t("conversation.elapsed.seconds", { seconds });
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  return rest ? `${minutes} 分 ${rest} 秒` : `${minutes} 分`;
+  return rest
+    ? t("conversation.elapsed.minutesSeconds", { minutes, seconds: rest })
+    : t("conversation.elapsed.minutes", { minutes });
 }
 
 /** A segment's settled span from the ledger, with the run's duration as the
@@ -1062,7 +1112,7 @@ function CopyPress(props: { id: string; text: string; label?: string }) {
       (error: unknown) => {
         store.flash({
           tone: "danger",
-          text: `复制失败：${error instanceof Error ? error.message : String(error)}`,
+          text: t("conversation.copyFailed", { message: error instanceof Error ? error.message : String(error) }),
         });
       },
     );
@@ -1072,8 +1122,8 @@ function CopyPress(props: { id: string; text: string; label?: string }) {
       variant="ghost"
       size="sm"
       icon={copied() ? "check" : "file"}
-      label={copied() ? "已复制" : props.label ?? "复制"}
-      accessibilityLabel={props.label ?? "复制"}
+      label={copied() ? t("conversation.copied") : props.label ?? t("conversation.copy")}
+      accessibilityLabel={props.label ?? t("conversation.copy")}
       focusStyle={focusRingInset()}
       onPress={copy}
     />
@@ -1129,7 +1179,7 @@ const OAR_RECORD_NOTE = "oar.record";
 function ExternalEventRow(props: { note: string }) {
   return (
     <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-      外部事件 · {props.note}
+      {t("conversation.external.event", { note: props.note })}
     </Text>
   );
 }
@@ -1159,8 +1209,8 @@ const openOarTask = (sessionId: string, taskId: string): void => {
     store.flash({
       tone: found ? "info" : "warn",
       text: found
-        ? `已定位任务卡 ${taskId}`
-        : `任务图里没有 ${taskId}：外部运行只归属已有任务卡，不新建卡。`,
+        ? t("conversation.external.located", { taskId })
+        : t("conversation.external.missing", { taskId }),
     });
   });
 };
@@ -1319,45 +1369,73 @@ export function TurnRow(props: {
                 if (isLast() && turn.status === "running") {
                   // A parked question is not work in progress (C2): the clock
                   // is not running while the run waits on the human.
-                  if (props.waiting()) return "等待确认";
+                  if (props.waiting()) return t("conversation.segment.waiting");
                   const elapsed = segment.startedAt !== undefined ? formatElapsed(props.now() - segment.startedAt) : "";
-                  return elapsed ? `工作中 ${elapsed}` : "工作中";
+                  return elapsed
+                    ? t("conversation.segment.working", { elapsed })
+                    : t("conversation.segment.workingBare");
                 }
-                if (isLast() && turn.status === "interrupted") return "已停止";
+                if (isLast() && turn.status === "interrupted") return t("runState.stopped");
                 const duration = segmentDurationMs(turn, segment, isLast());
-                return duration !== undefined ? `已工作 ${formatElapsed(duration)}` : "已工作";
+                return duration !== undefined
+                  ? t("conversation.segment.worked", { elapsed: formatElapsed(duration) })
+                  : t("conversation.segment.workedBare");
               };
               const segmentPreview = () =>
                 foldOpen()
                   ? ""
                   : firstLineOf(segment.assistantText) ||
                     firstLineOf(segment.assistantThinking) ||
-                    (segment.toolCalls.length ? `${segment.toolCalls.length} 个工具` : "");
+                    (segment.toolCalls.length
+                      ? segment.toolCalls.length === 1
+                        ? t("conversation.segment.toolsOne")
+                        : t("conversation.segment.tools", { count: segment.toolCalls.length })
+                      : "");
               const headerVisible = () =>
                 props.turn().workSegments.length > 1 || (isLast() && props.turn().status === "running");
               return (
                 <View style={{ gap: space.md }}>
                   <If when={index > 0 && !!segment.triggerInput}>
-                    <Separator label="引导生效 · 新工作段" />
+                    <Separator label={t("conversation.segment.guideDivider")} />
                   </If>
                   <Collapsible
                     open={foldOpen()}
                     content={
                       <View style={{ gap: space.md }}>
-                        <If when={!!segment.assistantThinking}>
-                          <ReasoningBlock
-                            turnId={props.turn().turnId}
-                            segmentId={segment.segmentId}
-                            text={segment.assistantThinking ?? ""}
-                            durationMs={thinkingDurationMs(props.turn(), segment)}
-                            running={
-                              props.turn().status === "running" &&
-                              !props.waiting() &&
-                              isLast() &&
-                              !segment.assistantText &&
-                              segment.toolCalls.length === 0
-                            }
-                          />
+                        {/* The spine belongs to evidence only: a text-only
+                            answer keeps the plain reading rhythm, so a long
+                            transcript's row heights do not gain an empty rail. */}
+                        <If when={!!segment.assistantThinking || segment.toolCalls.length > 0}>
+                          <WorkActivityRail>
+                            <View style={{ gap: space.md }}>
+                              <If when={!!segment.assistantThinking}>
+                                <ReasoningBlock
+                                  turnId={props.turn().turnId}
+                                  segmentId={segment.segmentId}
+                                  text={segment.assistantThinking ?? ""}
+                                  durationMs={thinkingDurationMs(props.turn(), segment)}
+                                  running={
+                                    props.turn().status === "running" &&
+                                    !props.waiting() &&
+                                    isLast() &&
+                                    !segment.assistantText &&
+                                    segment.toolCalls.length === 0
+                                  }
+                                />
+                              </If>
+                              <If when={segment.toolCalls.length > 0}>
+                                <ToolGroup
+                                  segment={segment}
+                                  waiting={props.waiting()}
+                                  running={
+                                    props.turn().status === "running" &&
+                                    !props.waiting() &&
+                                    segment.toolCalls.some((call) => call.result === undefined && !call.error)
+                                  }
+                                />
+                              </If>
+                            </View>
+                          </WorkActivityRail>
                         </If>
                         {/* A plugin may draw a part of the assistant segment
                             (a task card, a deliverable). It renders before the
@@ -1370,17 +1448,6 @@ export function TurnRow(props: {
                             text: segment.assistantText,
                           }}
                         />
-                        <If when={segment.toolCalls.length > 0}>
-                          <ToolGroup
-                            segment={segment}
-                            waiting={props.waiting()}
-                            running={
-                              props.turn().status === "running" &&
-                              !props.waiting() &&
-                              segment.toolCalls.some((call) => call.result === undefined && !call.error)
-                            }
-                          />
-                        </If>
                         <If when={!!segment.assistantText && !isLast()}>
                           <AssistantText text={segment.assistantText ?? ""} streaming={false} />
                         </If>
@@ -1411,20 +1478,22 @@ export function TurnRow(props: {
             <If when={streaming() && props.turn().workSegments.length === 0}>
               <AssistantText text={props.partialText() ?? ""} streaming />
             </If>
-            {/* A failed turn keeps its reason in history: the banner above the
-                composer is the actionable one, this is the ledger's own. While
-                that banner shows this turn, the bubble carries one guidance
-                sentence instead of repeating the reason; an older failure (no
-                banner) shows the human summary, never the raw provider text. */}
-            <If when={props.turn().status === "failed" && !!props.turn().error}>
-              <InlineError
-                text={
+            {/* A failed turn's reason belongs in one place: the failure card
+                above the composer. While that card shows this turn, the
+                transcript keeps only its own "Failed" status row — no
+                self-referential "see the banner" paragraph. An older failure
+                (no active card) keeps its human summary here. */}
+            <If
+              when={
+                props.turn().status === "failed" &&
+                !!props.turn().error &&
+                !(
                   store.turnError()?.sessionId === props.sessionId() &&
                   store.turnError()?.turnId === props.turn().turnId
-                    ? "这次运行没有完成；原因与重试见失败横幅。"
-                    : turnErrorCopy(props.turn().error ?? "").summary
-                }
-              />
+                )
+              }
+            >
+              <InlineError text={turnErrorCopy(props.turn().error ?? "").summary} />
             </If>
             <If when={waitingForWords()}>
               {/* Loading is motion only (C7): no "thinking…" words. */}
@@ -1435,7 +1504,7 @@ export function TurnRow(props: {
             {props.turn().postTurnEvents.map((event) => {
               if (event.kind === "compaction") return <CompactionRow note={event.note} />;
               if (event.kind === "assistant.error") {
-                return <InlineError text={event.note ?? "模型返回错误"} />;
+                return <InlineError text={event.note ?? t("conversation.model.error")} />;
               }
               if (event.kind === "external.event") {
                 if (event.note === OAR_RECORD_NOTE) {
@@ -1454,7 +1523,7 @@ export function TurnRow(props: {
               {/* 复制/重试/时间 for the turn's answer (C3). */}
               <ActionLine turnId={props.turn().turnId} time={settledTime()}>
                 <If when={!!copyText()}>
-                  <CopyPress id={`turn-${props.turn().turnId}`} text={copyText()} label="复制回答" />
+                  <CopyPress id={`turn-${props.turn().turnId}`} text={copyText()} label={t("conversation.copyAnswer")} />
                 </If>
                 <If when={retryable()}>
                   <RetryPress turnId={props.turn().turnId} />
@@ -1525,7 +1594,7 @@ function BatchQuestionRow(props: {
   const answerText = () => {
     const stored = answer();
     if (!stored) return "";
-    if (stored.skipped === true) return "已跳过";
+    if (stored.skipped === true) return t("approval.answer.skipped");
     const label = question()?.options.find((option) => option.optionId === stored.optionId)?.label;
     return stored.text || label || stored.optionId || "";
   };
@@ -1587,29 +1656,29 @@ function BatchQuestionRow(props: {
             <View style={{ gap: space.sm }}>
               <Input
                 testID={`approval-question-${props.questionId}-input`}
-                accessibilityLabel={`问题 ${props.questionId} 回答`}
+                accessibilityLabel={t("approval.batchQuestionA11y", { id: props.questionId })}
                 value={draft()}
                 onChange={(value) => draft.set(value)}
                 onSubmit={submit}
-                placeholder="输入回答…"
+                placeholder={t("approval.input.placeholder")}
                 disabled={disabled()}
                 maxLength={2000}
               />
               <Button
                 testID={`approval-question-${props.questionId}-submit`}
-                accessibilityLabel="提交该题回答"
+                accessibilityLabel={t("approval.batchSubmitA11y")}
                 disabled={disabled() || draft().trim() === ""}
                 onPress={submit}
               >
-                提交
+                {t("approval.submit")}
               </Button>
             </View>
           </If>
           <If when={question()?.skipAllowed === true && props.canSkip?.() !== false}>
             <Button
               testID={`approval-question-${props.questionId}-skip`}
-              accessibilityLabel="跳过该题"
-              label="跳过"
+              accessibilityLabel={t("approval.batchSkipA11y")}
+              label={t("approval.skip")}
               variant="ghost"
               size="sm"
               disabled={disabled()}
@@ -1695,14 +1764,19 @@ export function ApprovalCard(props: {
       return row.questions!
         .map((question) => {
           const stored = row.answers?.[question.questionId];
-          if (!stored) return `${question.prompt}：未答`;
-          if (stored.skipped === true) return `${question.prompt}：跳过`;
-          const label = question.options.find((option) => option.optionId === stored.optionId)?.label;
-          return `${question.prompt}：${stored.text || label || stored.optionId || "已答"}`;
+          const answer = !stored
+            ? t("approval.answer.notAnswered")
+            : stored.skipped === true
+              ? t("approval.answer.skippedShort")
+              : (() => {
+                  const label = question.options.find((option) => option.optionId === stored.optionId)?.label;
+                  return stored.text || label || stored.optionId || t("approval.answer.answered");
+                })();
+          return t("approval.answer.pair", { prompt: question.prompt, answer });
         })
-        .join("；");
+        .join(t("approval.answer.separator"));
     }
-    return answerLabel() || "已选择";
+    return answerLabel() || t("approval.answer.selected");
   };
   const promptDraft = signal("");
   /** The server declared the free-text answer secret; only this marker masks
@@ -1723,7 +1797,7 @@ export function ApprovalCard(props: {
   const answerLabel = () => {
     const answer = props.decision().answer;
     if (!answer) return "";
-    if (typeof answer === "object" && answer.skipped === true) return "已跳过";
+    if (typeof answer === "object" && answer.skipped === true) return t("approval.answer.skipped");
     const optionId = typeof answer === "string" ? answer : answer.optionId;
     const text = typeof answer === "string" ? undefined : answer.text || undefined;
     const optionLabel = props.decision().options.find((option) => option.optionId === optionId)?.label;
@@ -1897,7 +1971,13 @@ export function ApprovalCard(props: {
   }
 
   const title = () =>
-    answered() ? "已确认" : cancelled() ? "已取消" : timedOut() || expired() ? "已超时" : "需要你的确认";
+    answered()
+      ? t("approval.title.confirmed")
+      : cancelled()
+        ? t("approval.title.cancelled")
+        : timedOut() || expired()
+          ? t("approval.title.timedOut")
+          : t("approval.title.pending");
   /** Waiting — the card is parked on the human — is the warning family: this
    * theme has no `interaction-confirmation-*` pair (zcode's green waiting
    * treatment), so the warning tokens carry it. Registered deviation. */
@@ -1912,18 +1992,23 @@ export function ApprovalCard(props: {
     // The row's `px-4`, as the turns have it: the message column carries the
     // column inset/cap but no inner pad, while the composer's dock carries 16
     // (`COMPOSER_DOCK_INSET_PX`), so the card keeps the same left/right edge.
+    // The decision board is a bounded panel: one surface, one border, one
+    // 16px inset — the options inside are its actions, not floating pills.
     <Card
-      accessibilityLabel={`审批 ${props.decision().question}`}
+      testID="approval-card"
+      accessibilityLabel={t("approval.a11y", {
+        question: props.decision().question || t("approval.question.fallback"),
+      })}
       style={{
-        gap: space.lg,
+        gap: space.md,
         marginHorizontal: space.xl,
-        borderWidth: 0,
-        borderRadius: 0,
-        backgroundColor: "transparent",
-        boxShadow: "none",
+        borderRadius: radius.xl, ...corners(),
+        borderWidth: 1,
+        borderColor: alpha(ink(), 0.28),
+        backgroundColor: color.card,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
         <View
           style={{
             width: box.mark,
@@ -1936,13 +2021,19 @@ export function ApprovalCard(props: {
         >
           <Icon name={icon()} size={iconSize.sm} tint={ink()} />
         </View>
-        <Text style={{ fontSize: typeScale.caption, fontWeight: weight.bold, color: color.foreground }}>
+        <Text
+          testID="approval-state-title"
+          style={{ fontSize: typeScale.caption, fontWeight: weight.bold, color: color.foreground }}
+        >
           {title()}
         </Text>
         <If when={batch()}>
           <Badge
             variant="secondary"
-            label={`共 ${props.decision().questions?.length ?? 0} 题 · 剩余 ${batchRemaining()} 题`}
+            label={t("approval.batch", {
+              total: props.decision().questions?.length ?? 0,
+              remaining: batchRemaining(),
+            })}
           />
         </If>
         <View style={{ flex: 1 }} />
@@ -1951,21 +2042,22 @@ export function ApprovalCard(props: {
               waiting time is a token, not a progress bar. While paused the
               remaining time is frozen at `pausedAt` and the badge says so. */}
           <Badge
+            testID="approval-deadline"
             variant="warning"
             icon={paused() ? "pause" : "clock"}
             label={
               expired()
-                ? "已超时"
+                ? t("approval.deadline.expired")
                 : paused()
-                  ? `已暂停 · 剩余 ${remaining()}`
-                  : `剩余 ${remaining()}`
+                  ? t("approval.deadline.paused", { remaining: remaining() })
+                  : t("approval.deadline.remaining", { remaining: remaining() })
             }
             accessibilityLabel={
               expired()
-                ? "剩余时间已超时"
+                ? t("approval.deadline.expiredA11y")
                 : paused()
-                  ? `倒计时已暂停，剩余 ${remaining()}`
-                  : `剩余 ${remaining()}`
+                  ? t("approval.deadline.pausedA11y", { remaining: remaining() })
+                  : t("approval.deadline.remainingA11y", { remaining: remaining() })
             }
           />
         </If>
@@ -1980,27 +2072,44 @@ export function ApprovalCard(props: {
           color: answered() ? color.mutedForeground : color.foreground,
         }}
       >
-        {batch() && !props.decision().question ? "请回答以下问题" : props.decision().question}
+        {batch() && !props.decision().question
+          ? t("approval.batchPrompt")
+          : props.decision().question || (batch() ? t("approval.batchPrompt") : t("approval.question.fallback"))}
       </Text>
+      <If when={open()}>
+        {/* The decision's consequence, next to the question: the filled
+            recommended option is a hierarchy mark, not a promise of safety. */}
+        <Text
+          testID="approval-risk"
+          style={{
+            fontSize: typeScale.xs,
+            lineHeight: Math.round(typeScale.xs * lineHeight.normal),
+            color: color.warning,
+          }}
+        >
+          {t("approval.risk")}
+        </Text>
+      </If>
       <If when={open() && props.timeoutAt() !== undefined && props.canAdjust?.() !== false}>
         {/* Owner request (#299): a stop-countdown control. It maps to the
             server pause mode, which freezes the durable countdown without
             cancelling the decision; the label says exactly that. */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+        {/* Stacked, not a squeezed row: with the status pane open the board can
+            be ~285px wide, and a row turns the hint into a 4–5 line 11px
+            column beside the button. The hint gets the card's full width. */}
+        <View style={{ flexDirection: "column", alignItems: "flex-start", gap: space.xxs }}>
           <Button
             testID={paused() ? "approval-deadline-resume" : "approval-deadline-pause"}
-            accessibilityLabel={paused() ? "继续倒计时" : "暂停倒计时"}
-            label={paused() ? "继续倒计时" : "暂停倒计时"}
+            accessibilityLabel={paused() ? t("approval.resume") : t("approval.pause")}
+            label={paused() ? t("approval.resume") : t("approval.pause")}
             variant="outline"
             size="sm"
             icon={paused() ? "play" : "pause"}
             disabled={locked() || props.adjusting?.() === true}
             onPress={toggleCountdown}
           />
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-            {paused()
-              ? "审批仍可作答；服务端计时已暂停。"
-              : "暂停只停止计时，不会取消审批。"}
+          <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
+            {paused() ? t("approval.resumeHint") : t("approval.pauseHint")}
           </Text>
         </View>
       </If>
@@ -2011,6 +2120,32 @@ export function ApprovalCard(props: {
         >
           {props.conflict?.() ?? ""}
         </Text>
+      </If>
+      {/* Permission state: the decision stays visible, but this surface cannot
+          answer it. The reason and the next step are stated instead of leaving
+          a silently disabled option list. */}
+      <If when={open() && props.readOnly === true}>
+        <View
+          testID="approval-readonly"
+          style={{
+            flexDirection: "row",
+            alignItems: "flex-start",
+            gap: space.sm,
+            padding: space.md,
+            borderRadius: radius.md, ...corners(),
+            backgroundColor: color.muted,
+          }}
+        >
+          <Icon name="lock" size={iconSize.sm} tint={color.mutedForeground} />
+          <View style={{ flex: 1, gap: space.xxs }}>
+            <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+              {t("approval.readOnly.title")}
+            </Text>
+            <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
+              {t("approval.readOnly.body")}
+            </Text>
+          </View>
+        </View>
       </If>
       <If
         when={answered()}
@@ -2041,12 +2176,12 @@ export function ApprovalCard(props: {
                       <View style={{ gap: space.sm }}>
                         <Input
                           testID="approval-prompt-input"
-                          accessibilityLabel={sensitive() ? "审批敏感回答" : "审批自由文本回答"}
+                          accessibilityLabel={sensitive() ? t("approval.sensitiveA11y") : t("approval.freeTextA11y")}
                           value={promptDraft()}
                           onChange={changeDraft}
                           onSubmit={submitPrompt}
                           onBlur={resumeOnLeave}
-                          placeholder={sensitive() ? "输入敏感回答…" : "输入回答…"}
+                          placeholder={sensitive() ? t("approval.input.sensitivePlaceholder") : t("approval.input.placeholder")}
                           masked={sensitive() && !revealed()}
                           disabled={locked()}
                           maxLength={2000}
@@ -2055,33 +2190,35 @@ export function ApprovalCard(props: {
                           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
                             <Button
                               testID="approval-sensitive-toggle"
-                              accessibilityLabel={revealed() ? "隐藏输入" : "显示输入"}
-                              label={revealed() ? "隐藏输入" : "显示输入"}
+                              accessibilityLabel={revealed() ? t("approval.sensitive.hide") : t("approval.sensitive.show")}
+                              label={revealed() ? t("approval.sensitive.hide") : t("approval.sensitive.show")}
                               variant="outline"
                               size="sm"
                               icon={revealed() ? "lock" : "key"}
                               disabled={locked()}
                               onPress={() => revealed.set(!revealed())}
                             />
-                            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                            <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground }}>
                               {revealed()
-                                ? "输入内容当前可见，提交后不再回显。"
-                                : "输入内容已掩码；仅提交后由服务端记录。"}
+                                ? t("approval.sensitive.revealedHint")
+                                : t("approval.sensitive.maskedHint")}
                             </Text>
                           </View>
                         </If>
                         <Button
                           testID="approval-prompt-submit"
-                          accessibilityLabel="提交审批回答"
+                          accessibilityLabel={t("approval.submitA11y")}
                           disabled={locked() || promptDraft().trim() === ""}
                           onPress={() => void submitPrompt()}
-                        >提交</Button>
+                        >{t("approval.submit")}</Button>
                       </View>
                     </If>
                     <If when={props.decision().options.length > 0}>
                     {/* Approval choices are actions, not a persistent toggle set. */}
                     <View
-                      accessibilityLabel={`审批操作：${props.decision().question}`}
+                      accessibilityLabel={t("approval.optionsA11y", {
+                        question: props.decision().question || t("approval.question.fallback"),
+                      })}
                       style={{ flexDirection: "column", gap: space.sm }}
                     >
                       {props.decision().options.map((option, index) => {
@@ -2101,7 +2238,7 @@ export function ApprovalCard(props: {
                             }}
                           >
                           <Button
-                            variant={recommended() ? "default" : index < 2 ? "outline" : "ghost"}
+                            variant={recommended() ? "default" : "outline"}
                             selected={onCursor()}
                             disabled={locked()}
                             accessibilityLabel={option.label}
@@ -2125,7 +2262,7 @@ export function ApprovalCard(props: {
                               paddingHorizontal: space.lg,
                               paddingVertical: space.xs,
                               borderRadius: radius.md, ...corners(),
-                              borderWidth: onCursor() ? 2 : recommended() || index < 2 ? 1 : 0,
+                              borderWidth: onCursor() ? 2 : 1,
                               borderColor: recommended()
                                 ? onCursor() ? color.primaryForeground : color.primary
                                 : onCursor() ? color.primary : color.border,
@@ -2158,7 +2295,7 @@ export function ApprovalCard(props: {
                               </If>
                             </View>
                             <If when={recommended()}>
-                              <Badge variant="secondary" label="推荐" />
+                              <Badge variant="secondary" label={t("approval.recommended")} />
                             </If>
                           </Button>
                           </View>
@@ -2169,8 +2306,8 @@ export function ApprovalCard(props: {
                     <If when={props.decision().skipAllowed === true && props.canSkip?.() !== false}>
                       <Button
                         testID="approval-skip"
-                        accessibilityLabel="跳过此题"
-                        label="跳过"
+                        accessibilityLabel={t("approval.skipA11y")}
+                        label={t("approval.skip")}
                         variant="outline"
                         size="sm"
                         disabled={locked()}
@@ -2182,24 +2319,30 @@ export function ApprovalCard(props: {
                     </If>
                     <If when={platform.idiom === "terminal" && props.decision().options.length > 0}>
                       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                        ↑↓ 选择 · Enter 确认
+                        {t("approval.keyboardHint")}
                       </Text>
                     </If>
                     </If>
                     <If when={props.submitting()}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                      <View testID="approval-submitting" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
                         <Spinner size={iconSize.sm} tint={color.brand} />
-                        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>提交中…</Text>
+                        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("approval.submitting")}</Text>
                       </View>
                     </If>
                   </View>
                 }
               >
-                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>审批已取消。</Text>
+                <View testID="approval-cancelled" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                  <Icon name="x" size={iconSize.sm} tint={color.mutedForeground} />
+                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("approval.cancelledBody")}</Text>
+                </View>
               </If>
             }
           >
-            <Text style={{ fontSize: typeScale.sm, color: color.warning }}>已超时，选项不再可用。</Text>
+            <View testID="approval-timed-out" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+              <Icon name="clock" size={iconSize.sm} tint={color.warning} />
+              <Text style={{ fontSize: typeScale.sm, color: color.warning }}>{t("approval.timedOutBody")}</Text>
+            </View>
           </If>
         }
       >
@@ -2217,24 +2360,37 @@ export function ApprovalCard(props: {
             paddingHorizontal: space.md,
             minHeight: space["3xl"],
             borderRadius: radius.md, ...corners(),
-            backgroundColor: color.muted,
+            backgroundColor: color.successTint,
+            borderWidth: 1,
+            borderColor: alpha(color.success, 0.25),
             alignSelf: "flex-start",
             maxWidth: "100%",
           }}
         >
-          <Icon name="check" size={iconSize.sm} tint={color.mutedForeground} />
-          <Text
-            testID="approval-answered-status"
-            style={{
-              flexShrink: 1,
-              minWidth: 0,
-              fontSize: typeScale.sm,
-              fontWeight: weight.semibold,
-              color: color.foreground,
-            }}
-          >
-            {answerSummary()} · 已记录你的选择
-          </Text>
+          <Icon name="check" size={iconSize.sm} tint={color.success} />
+          <View style={{ flexShrink: 1, minWidth: 0, gap: space.xxs }}>
+            <Text
+              testID="approval-answered-status"
+              style={{
+                flexShrink: 1,
+                minWidth: 0,
+                fontSize: typeScale.sm,
+                fontWeight: weight.semibold,
+                color: color.foreground,
+              }}
+            >
+              {t("approval.answer.recorded", { answer: answerSummary() })}
+            </Text>
+            {/* The durable answer's consequence. Who/when come from the
+                server's decision events; until the API carries them this card
+                states the one fact it owns. */}
+            <Text
+              testID="approval-answered-note"
+              style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+            >
+              {t("approval.answer.irreversible")}
+            </Text>
+          </View>
         </View>
       </If>
     </Card>
@@ -2249,7 +2405,7 @@ export function GuideWaitingRow(props: { item: QueueItemView; stopping: boolean 
   return (
     // The row's `px-4`, like the turns and the approval card beside it.
     <Card
-      accessibilityLabel="等待引导当前任务"
+      accessibilityLabel={t("conversation.guide.a11y")}
       style={{
         alignSelf: "flex-start",
         maxWidth: "86%",
@@ -2268,7 +2424,7 @@ export function GuideWaitingRow(props: { item: QueueItemView; stopping: boolean 
           <Spinner size={iconSize.sm} tint={ink()} />
         )}
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: ink() }}>
-          {props.stopping ? "停止中 · 引导将转为队列" : "等待引导当前任务…"}
+          {props.stopping ? t("conversation.guide.stopping") : t("conversation.guide.waiting")}
         </Text>
       </View>
       <Text
@@ -2283,7 +2439,7 @@ export function GuideWaitingRow(props: { item: QueueItemView; stopping: boolean 
         {props.item.text}
       </Text>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-        {props.stopping ? "任务结束后按顺序入队" : "将在工具轮边界注入当前任务"}
+        {props.stopping ? t("conversation.guide.queuedHint") : t("conversation.guide.hint")}
       </Text>
     </Card>
   );
@@ -2294,14 +2450,14 @@ export function QueuePanel(props: { queue: QueueItemView[]; onRemove?: (requestI
   const items = () => props.queue.filter((item) => item.delivery !== "guide");
   return (
     <If when={items().length > 0}>
-      <Card size="sm" accessibilityLabel="队列" style={{ gap: space.sm }}>
+      <Card size="sm" accessibilityLabel={t("conversation.queue.a11y")} style={{ gap: space.sm }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Icon name="clock" size={iconSize.sm} tint={color.mutedForeground} />
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.bold, color: color.mutedForeground }}>
-            {`队列 · ${items().length}`}
+            {t("conversation.queue.title", { count: items().length })}
           </Text>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-            当前任务结束后按顺序发送
+          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {t("conversation.queue.description")}
           </Text>
         </View>
         {items().map((item, index) => (
@@ -2329,7 +2485,7 @@ export function QueuePanel(props: { queue: QueueItemView[]; onRemove?: (requestI
             <If when={!!props.onRemove}>
               <IconButton
                 icon="x"
-                label="移出队列"
+                label={t("conversation.queue.remove")}
                 size="sm"
                 focusStyle={focusRingInset()}
                 onPress={() => props.onRemove?.(item.requestId)}
@@ -2391,9 +2547,10 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
           </Text>
         </View>
         <Text
+          testID="conversation-welcome-title"
           style={{
-            fontSize: typeScale["3xl"],
-            lineHeight: Math.round(typeScale["3xl"] * lineHeight.tight),
+            fontSize: isMobile() ? typeScale["2xl"] : typeScale["3xl"],
+            lineHeight: Math.round((isMobile() ? typeScale["2xl"] : typeScale["3xl"]) * lineHeight.tight),
             fontWeight: weight.semibold,
             color: color.foreground,
             textAlign: "left",

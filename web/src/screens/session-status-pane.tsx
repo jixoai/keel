@@ -23,6 +23,7 @@
 // (or in an `<If>`), never in a body-level local.
 import { Clipboard, cleanup, effect, Text, View } from "nsh";
 import { t } from "nsh/i18n";
+import { tCount } from "../ui/locale";
 import { store } from "../data/store";
 import { formatTokens, reasoningLabel, selectionDisplay } from "../data/wire";
 import {
@@ -268,7 +269,7 @@ function DeliverablesSection() {
         </Text>
         <If when={rows().length > 0}>
           <Text testID="deliverables-count" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-            {t("deliverable.count", { count: rows().length })}
+            {tCount("deliverable.count", "deliverable.countOne", rows().length)}
           </Text>
         </If>
         <Button
@@ -488,7 +489,7 @@ export function SessionStatusPane() {
             />
           </If>
           <If when={toolCallCount() > 0}>
-            <StatusFact label={t("status.fact.tools")} value={t("status.tools.value", { count: toolCallCount() })} />
+            <StatusFact label={t("status.fact.tools")} value={tCount("status.tools.value", "status.tools.valueOne", toolCallCount())} />
           </If>
           <If when={store.pluginsLoading() && !store.plugins()}>
             <Skeleton testID="session-status-plugins-loading" lines={2} accessibilityLabel={t("status.plugins.loading")} />
@@ -524,9 +525,17 @@ export function SessionStatusPane() {
           <If when={!store.pluginsError() && !!store.plugins()}>
             <StatusFact
               label={t("status.fact.plugins")}
-              value={t("status.plugins.value", {
-                plugins: (store.plugins()?.plugins ?? []).length,
-                tools: (store.plugins()?.tools ?? []).length,
+              value={t("status.plugins.combined", {
+                plugins: tCount(
+                  "status.plugins.pluginCount",
+                  "status.plugins.pluginCountOne",
+                  (store.plugins()?.plugins ?? []).length,
+                ),
+                tools: tCount(
+                  "status.plugins.toolCount",
+                  "status.plugins.toolCountOne",
+                  (store.plugins()?.tools ?? []).length,
+                ),
               })}
             />
           </If>

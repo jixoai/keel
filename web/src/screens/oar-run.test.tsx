@@ -15,7 +15,13 @@ import { demoOarProjection } from "../data/fixture-oar";
 import { store } from "../data/store";
 
 const harness = (scenario: string) =>
-  open("./oar-run.harness.tsx", { width: 900, host: { params: { scenario } } });
+  open("./oar-run.harness.tsx", {
+    width: 900,
+    // The card's copy is asserted in Chinese; the host default is en-US.
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario } },
+  });
 
 /** The app on its fixture transport, asking for the OAR sample session. */
 const app = () => open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true, oar: true } } });

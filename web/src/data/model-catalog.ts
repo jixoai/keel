@@ -13,6 +13,7 @@
 //  3. merge a live provider line-up into a configured model list without
 //     deleting anything and preserving display order.
 
+import { t } from "nsh/i18n";
 import type { ModelPricingView, ModelView, ProviderView } from "./contract";
 
 /** One model's editable metadata, as the model editor reads it. Every field is
@@ -435,24 +436,28 @@ const decimalsOf = (value: number): number => {
 export function outputPriceSummary(model: ModelView | undefined): string {
   const metadata = metadataOf(model);
   const output =
-    metadata.maxOutputTokens === undefined ? "输出未声明" : `输出上限 ${formatTokens(metadata.maxOutputTokens)}`;
+    metadata.maxOutputTokens === undefined
+      ? t("model.catalog.outputUndeclared")
+      : t("model.catalog.outputLimit", { tokens: formatTokens(metadata.maxOutputTokens) });
   return `${output} · ${priceSummary(model?.pricing)}`;
 }
 
 /** The one-line price summary the picker row and the default-model dialog
  * show: 免费 / 价格未声明 / "输入 $0.27 · 输出 $1.10 （每 1M tokens）". */
 export function priceSummary(pricing: ModelPricingView | undefined): string {
-  if (!pricing) return "价格未声明";
-  if (pricing.free) return "免费";
+  if (!pricing) return t("model.catalog.priceUndeclared");
+  if (pricing.free) return t("model.catalog.free");
   const input = pricing.input;
   const output = pricing.output;
   if (input === undefined && output === undefined) {
-    return pricing.notes?.trim() ? `价格未声明（${pricing.notes.trim()}）` : "价格未声明";
+    return pricing.notes?.trim()
+      ? t("model.catalog.priceWithNotes", { notes: pricing.notes.trim() })
+      : t("model.catalog.priceUndeclared");
   }
   const parts: string[] = [];
-  if (input !== undefined) parts.push(`输入 ${formatPrice(input, pricing.currency)}`);
-  if (output !== undefined) parts.push(`输出 ${formatPrice(output, pricing.currency)}`);
-  return `${parts.join(" · ")} / 1M tokens`;
+  if (input !== undefined) parts.push(t("model.catalog.inputPrice", { price: formatPrice(input, pricing.currency) }));
+  if (output !== undefined) parts.push(t("model.catalog.outputPrice", { price: formatPrice(output, pricing.currency) }));
+  return t("model.catalog.perMillion", { parts: parts.join(" · ") });
 }
 
 /** A compact context/max-output line: `128K 上下文 · 8K 输出`, with 未声明 for
@@ -462,8 +467,14 @@ export function windowSummary(model: ModelView | undefined): string {
   const metadata = metadataOf(model);
   const window = metadata.contextWindow;
   const maxOutput = metadata.maxOutputTokens;
-  const windowText = window === undefined ? "上下文未声明" : `${formatTokens(window)} 上下文`;
-  const outputText = maxOutput === undefined ? "输出未声明" : `${formatTokens(maxOutput)} 输出`;
+  const windowText =
+    window === undefined
+      ? t("model.catalog.contextUndeclared")
+      : t("model.catalog.context", { tokens: formatTokens(window) });
+  const outputText =
+    maxOutput === undefined
+      ? t("model.catalog.outputUndeclared")
+      : t("model.catalog.output", { tokens: formatTokens(maxOutput) });
   return `${windowText} · ${outputText}`;
 }
 

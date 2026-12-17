@@ -3,6 +3,7 @@
 // loader is injected, so the five states and the local degradation are pinned
 // without a server.
 import { expect, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 import type { AttachmentPart } from "./contract";
 import {
   appendWebTicket,
@@ -24,6 +25,10 @@ import {
 } from "./attachments";
 import { thumbnailSource, uniqueAttachments } from "../screens/attachment-row";
 import { KeelApiError } from "./http";
+
+// The local-degradation and refusal reasons are product copy; the pure suite
+// pins the Chinese wording it asserts instead of the host's default language.
+setLocale("zh-CN");
 
 const part: AttachmentPart = {
   fileId: "11111111-1111-4111-8111-111111111111",

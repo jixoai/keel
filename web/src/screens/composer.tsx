@@ -15,6 +15,7 @@
 // and everything either draws with is a token.
 import { cleanup, effect, host, Picker, platform, signal, Text, type InputRef, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
+import { tCount } from "../ui/locale";
 import { createRichEditor, Input, markdown, RichEditor, type RichEditorSession, starterKit } from "nsh/base";
 import type { CommandRunOutcome, CommandView, ConversationView, Delivery, QueueItemView } from "../data/contract";
 import type { CommandValues } from "../data/commands";
@@ -61,6 +62,7 @@ import {
   Tooltip,
   typeScale,
   weight,
+  touchTarget,
   touchTargetStyle,
 } from "../ui/kit";
 
@@ -174,8 +176,8 @@ function QueueCard(props: { queue: QueueItemView[] }) {
           action={
             <Badge
               variant="secondary"
-              label={t("composer.queueCount", { count: items().length })}
-              accessibilityLabel={t("composer.queueCountA11y", { count: items().length })}
+              label={tCount("composer.queueCount", "composer.queueCountOne", items().length)}
+              accessibilityLabel={tCount("composer.queueCountA11y", "composer.queueCountA11yOne", items().length)}
               testID="composer-queue-count"
             />
           }
@@ -308,11 +310,22 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   // shortcut hint stays reachable through the send button's tooltip. The
   // column can also be narrow while the window is not (the right status pane
   // is open), so the measured width drops the hint too.
-  const showHint = () => !props.compact && (composerWidth() === 0 || composerWidth() >= 460);
+  // The busy placeholder already says where the message goes ("sends after
+  // the current task" / "guides the current run"); a hint repeating it in the
+  // toolbar is noise. Keep the hint only for a host-supplied placeholder that
+  // does not carry the delivery fact itself.
+  const showHint = () => !props.compact && (composerWidth() === 0 || composerWidth() >= 460) && !!options().placeholder;
   /** A narrow composer (the right status pane open at 1280, or a phone while
-   * a run is active) stacks the toolbar into two rows so Stop and Send stay
-   * inside the writing surface instead of pushing Send past its edge. */
+   * a run is active) keeps one action row: the mode tabs go icon-only so Stop
+   * and Send stay inside the writing surface without a third line. */
   const stackedToolbar = () => busy() && composerWidth() > 0 && composerWidth() < 420;
+  /** Inside the one-row narrow toolbar the mode labels stay when they fit; the
+   * status pane's ~285px column only has room for icons. */
+  const iconOnlyModes = () => stackedToolbar() && composerWidth() < 320;
+  const compactTabStyle = () =>
+    stackedToolbar()
+      ? { ...(touchLayout() ? { minWidth: touchTarget, minHeight: touchTarget } : {}), paddingHorizontal: space.sm }
+      : touchTargetStyle(touchLayout());
   const fieldHeight = () => Math.min(Math.max(inputHeight(), oneLine()), fieldCeiling());
   const touchLayout = () => props.compact === true || platform.idiom === "phone";
 
@@ -384,9 +397,9 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     if (outcome.status === "error") {
       if (outcome.fields) commandErrors.set(outcome.fields);
       if (commandFormCommand()?.name === command.name) {
-        commandFormError.set(outcome.message ?? "命令执行失败");
+        commandFormError.set(outcome.message ?? t("composer.command.executionFailed"));
       } else {
-        store.flash({ tone: "danger", text: outcome.message ?? "命令执行失败" });
+        store.flash({ tone: "danger", text: outcome.message ?? t("composer.command.executionFailed") });
       }
       return outcome;
     }
@@ -402,7 +415,10 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     if (!command.available) {
       store.flash({
         tone: "warn",
-        text: `/${command.name} 不可用：${commandAvailabilityText(command)}`,
+        text: t("composer.command.unavailable", {
+          name: command.name,
+          reason: commandAvailabilityText(command),
+        }),
       });
       return;
     }
@@ -462,7 +478,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
       // drop the hand-off instead of firing it if the name ever returns.
       if (store.commandCatalog()) {
         untracked(() => commandLaunch.set(null));
-        store.flash({ tone: "warn", text: `/${request.name} 已不在命令目录中。` });
+        store.flash({ tone: "warn", text: t("composer.command.notInCatalog", { name: request.name }) });
       }
       return;
     }
@@ -518,7 +534,9 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     } catch (error) {
       store.flash({
         tone: "warn",
-        text: `无法打开附件选择器：${error instanceof Error ? error.message : String(error)}`,
+        text: t("composer.command.attachmentPicker", {
+          message: error instanceof Error ? error.message : String(error),
+        }),
       });
     }
   };
@@ -552,43 +570,46 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
       const catalog = store.commandCatalog();
       if (!catalog) {
         if (store.commandCatalogLoading()) {
-          store.flash({ tone: "info", text: "正在读取命令目录，稍后重试。" });
+          store.flash({ tone: "info", text: t("composer.command.catalogLoading") });
           return;
         }
         if (store.commandCatalogError()) {
           store.flash({
             tone: "danger",
-            text: `命令目录不可用：${store.commandCatalogError() ?? ""} 点“重试”后再发送。`,
+            text: t("composer.command.catalogUnavailable", { message: store.commandCatalogError() ?? "" }),
           });
           return;
         }
         void store.loadCommands({ force: true });
-        store.flash({ tone: "info", text: "正在读取命令目录，稍后重试。" });
+        store.flash({ tone: "info", text: t("composer.command.catalogLoading") });
         return;
       }
       const command = catalog.commands.find((candidate) => candidate.name === word.name);
       if (!command) {
-        store.flash({ tone: "warn", text: `命令 /${word.name || "?"} 不在当前目录中。` });
+        store.flash({ tone: "warn", text: t("composer.command.notInCatalog", { name: word.name || "?" }) });
         return;
       }
       if (!command.available) {
         store.flash({
           tone: "warn",
-          text: `/${command.name} 不可用：${commandAvailabilityText(command)}`,
+          text: t("composer.command.unavailable", {
+          name: command.name,
+          reason: commandAvailabilityText(command),
+        }),
         });
         return;
       }
       if (commandNeedsForm(command)) {
         openCommandForm(command);
         if (word.rest) {
-          store.flash({ tone: "info", text: `/${command.name} 的参数请在表单中填写。` });
+          store.flash({ tone: "info", text: t("composer.command.fillForm", { name: command.name }) });
         }
         return;
       }
       const fields = commandFields(command);
       if (fields.length === 0) {
         if (word.rest) {
-          store.flash({ tone: "warn", text: `/${command.name} 不接受参数。` });
+          store.flash({ tone: "warn", text: t("composer.command.noArgs", { name: command.name }) });
           return;
         }
         sending.set(true);
@@ -643,7 +664,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     inputHeight.set(0);
     sending.set(true);
     if (learn) {
-      store.flash({ tone: "info", text: "已发送沉淀请求；以 Agent 的 skills 工具结果为准。" });
+      store.flash({ tone: "info", text: t("composer.command.learnSent") });
     }
     if (sessionId) chatViewMention({ sessionId, text, mentions });
     const hostHandled =
@@ -676,7 +697,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     if (sessionId && (await chatViewStop({ sessionId }))) return;
     const ok = await store.stop();
     if (!ok && sessionId) {
-      chatViewError({ sessionId, phase: "stop", message: store.notice()?.text ?? "停止失败" });
+      chatViewError({ sessionId, phase: "stop", message: store.notice()?.text ?? t("composer.command.stopFailed") });
     }
   };
 
@@ -691,15 +712,26 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     cleanup(off);
   });
 
-  const placeholder = () =>
-    options().placeholder ??
-    (stopping()
-      ? t("composer.placeholder.stopping")
-      : busy()
-        ? mode() === "guide"
-          ? t("composer.placeholder.guide")
-          : t("composer.placeholder.queue")
-        : t("composer.placeholder.idle"));
+  const placeholder = () => {
+    const custom = options().placeholder;
+    if (custom) return custom;
+    if (stopping()) {
+      return stackedToolbar()
+        ? t("composer.placeholder.stoppingNarrow")
+        : t("composer.placeholder.stopping");
+    }
+    if (busy()) {
+      if (mode() === "guide") {
+        return stackedToolbar()
+          ? t("composer.placeholder.guideNarrow")
+          : t("composer.placeholder.guide");
+      }
+      return stackedToolbar()
+        ? t("composer.placeholder.queueNarrow")
+        : t("composer.placeholder.queue");
+    }
+    return t("composer.placeholder.idle");
+  };
   const hint = () =>
     stopping()
       ? t("composer.hint.stopping")
@@ -732,7 +764,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                 variant="secondary"
                 icon="image"
                 label={chipName(item.name)}
-                accessibilityLabel={`附件 ${item.name}`}
+                accessibilityLabel={t("composer.attachmentA11y", { name: item.name })}
               />
               <IconButton
                 icon="x"
@@ -914,6 +946,8 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
                   fontSize: typeScale.base,
                   lineHeight: Math.round(typeScale.base * lineHeight.relaxed),
                   color: color.mutedForeground,
+                  numberOfLines: 1,
+                  textOverflow: "ellipsis",
                   pointerEvents: "none",
                 }}
               >
@@ -922,8 +956,8 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
             </If>
           </View>
         </If>
-        <View style={{ flexDirection: stackedToolbar() ? "column" : "row", alignItems: "center", gap: space.sm }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", flexShrink: 0 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "nowrap", flexShrink: 0 }}>
           <If when={options().attachments}>
             {/* A terminal draws no icon-only action: the same attach action
                 becomes a short text button there. */}
@@ -955,28 +989,30 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
               <If when={options().queue}>
                 <Tab
                   testID="composer-mode-queue"
-                  label={t("composer.mode.queue")}
-                  icon="clock"
+                  label={iconOnlyModes() ? undefined : t("composer.mode.queue")}
+                  icon={iconOnlyModes() ? "clock" : undefined}
                   selected={effectiveMode() === "queue"}
-                  style={touchTargetStyle(touchLayout())}
+                  accessibilityLabel={t("composer.mode.queue")}
+                  style={compactTabStyle()}
                   onPress={() => mode.set("queue")}
                 />
               </If>
               <If when={options().guide}>
                 <Tab
                   testID="composer-mode-guide"
-                  label={t("composer.mode.guide")}
-                  icon="external"
+                  label={iconOnlyModes() ? undefined : t("composer.mode.guide")}
+                  icon={iconOnlyModes() ? "external" : undefined}
                   selected={effectiveMode() === "guide"}
                   disabled={!busy()}
-                  style={touchTargetStyle(touchLayout())}
+                  accessibilityLabel={t("composer.mode.guide")}
+                  style={compactTabStyle()}
                   onPress={() => mode.set("guide")}
                 />
               </If>
             </Tabs>
           </If>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "flex-end", ...(stackedToolbar() ? { alignSelf: "stretch" } : { flex: 1, minWidth: 0 }) }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "flex-end", flex: 1, minWidth: 0 }}>
           <If when={showHint() && busy()}>
             <Text
               testID="composer-hint"
@@ -988,10 +1024,10 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
           <If when={busy() && options().stop}>
             <Button
               testID="composer-stop"
-              variant="destructive"
-              size="sm"
+              variant="outline"
+              size={stackedToolbar() ? "icon" : "sm"}
               icon="stop"
-              label={stopping() ? t("composer.stopping") : t("composer.stop")}
+              label={stackedToolbar() ? undefined : stopping() ? t("composer.stopping") : t("composer.stop")}
               loading={stopping()}
               disabled={stopping()}
               accessibilityLabel={stopping() ? t("composer.stoppingA11y") : t("composer.stopA11y")}

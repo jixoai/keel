@@ -6,7 +6,7 @@
 // The stored value is the *preference*, not the resolved tag: "system" must
 // keep following the OS when the user's languages change between launches.
 import { signal, Storage } from "nsh";
-import { setLocale } from "nsh/i18n";
+import { setLocale, t } from "nsh/i18n";
 
 export type LocalePreference = "system" | "zh-CN" | "en";
 
@@ -43,4 +43,13 @@ export async function restoreLocale() {
   }
   preference.set(stored);
   setLocale(stored === "system" ? null : stored);
+}
+
+/** A count-phrased key with English singular support: the caller passes the
+ * plural key and its `.one` sibling (`status.tools.value` /
+ * `status.tools.valueOne`). Chinese translations are identical in both keys;
+ * English uses the singular only at exactly one. */
+export function tCount(key: string, oneKey: string, count: number, vars: Record<string, unknown> = {}): string {
+  const translate = t as unknown as (key: string, options?: Record<string, unknown>) => string;
+  return translate(count === 1 ? oneKey : key, { ...vars, count });
 }

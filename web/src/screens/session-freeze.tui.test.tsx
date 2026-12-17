@@ -17,7 +17,14 @@ async function waitUntil(predicate: () => boolean, timeoutMs = 4000): Promise<vo
 const screenOf = (view: { texts: () => string[] }) => view.texts().join("\n");
 
 const openHarness = (scenario: string) =>
-  open("./session-freeze.harness.tsx", { width: 1200, host: { params: { scenario } } });
+  open("./session-freeze.harness.tsx", {
+    width: 1200,
+    // The suite drives the product by its Chinese labels; the host default is
+    // en-US, so pin the copy under test instead of matching either language.
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario } },
+  });
 
 test("冻结空会话：空态仍在，锁在下方，不出现 composer", async () => {
   const app = await openHarness("frozen");

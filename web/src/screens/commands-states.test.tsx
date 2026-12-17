@@ -4,8 +4,15 @@
 import { expect, open, test } from "nsh/test";
 
 const HARNESS = "./commands-states.harness.tsx";
+// The five states assert the Chinese product copy; pin it so the host's
+// default language (en-US on CI) cannot change what the suite is testing.
 const openState = (scenario: string, width?: number) =>
-  open(HARNESS, { ...(width ? { width } : {}), host: { params: { scenario } } });
+  open(HARNESS, {
+    ...(width ? { width } : {}),
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario } },
+  });
 
 test("TUI: 命令菜单五态——加载", async () => {
   const app = await openState("loading");

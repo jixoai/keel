@@ -11,7 +11,13 @@
 import { expect, open, test } from "nsh/test";
 
 const openAt = (width: number) =>
-  open("../../App.tsx", { width, height: 900, host: { params: { fixture: true, longTitles: true } } });
+  open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width,
+    height: 900,
+    host: { params: { fixture: true, longTitles: true } },
+  });
 
 const openPalette = async (width: number) => {
   const app = await openAt(width);

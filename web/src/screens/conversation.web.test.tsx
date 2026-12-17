@@ -44,7 +44,19 @@ const bottom = (box: { y: number; height: number }) => box.y + box.height;
 const right = (box: { x: number; width: number }) => box.x + box.width;
 
 async function openSession(view: Awaited<ReturnType<typeof open>>, title: string) {
-  await view.waitFor(`label:打开会话 ${title}`, { timeout: 30_000 });
+  // Most fixture sessions are visible in the restored Bots projection; only a
+  // session that projection hides needs the Sessions index. Keep the original
+  // path when the row is already there: the extra mode switch changes the
+  // post-layout settle enough to move the bottom row by one pixel.
+  try {
+    await view.waitFor(`label:打开会话 ${title}`, { timeout: 5000 });
+  } catch {
+    if (!view.shows("id:session-list") && view.shows("id:work-mode-sessions")) {
+      await view.press("id:work-mode-sessions");
+      await view.waitFor("id:session-list", { timeout: 30_000 });
+    }
+    await view.waitFor(`label:打开会话 ${title}`, { timeout: 30_000 });
+  }
   await view.press(`label:打开会话 ${title}`);
   // The list exists on both sides of this change; waiting for the new
   // viewport here would make an old build fail before the bleed assertion.
@@ -92,6 +104,8 @@ function expectNoHeaderBleed(
     }
     visible += 1;
     // P11-01: an on-screen leaf may not intersect the header's rectangle.
+    // No rounding tolerance: the clip box's top edge is the header's bottom
+    // edge, so any row painted above it is a real bleed.
     if (box.y < bottom(header!) && bottom(box) > header!.y) {
       bleeding.push({ text, y: box.y, bottom: bottom(box) });
     }
@@ -342,17 +356,27 @@ test("WEB: 失败横幅——视口下移而不把正文顶进表头", async () 
   expect(viewport!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
   if (banners) expect(banners.y).toBeGreaterThanOrEqual(bottom(viewport!) - 1);
   expect(view.texts()).toContain("这次运行失败了");
-  // The banner and the history sentence are below the clip box; nothing the
-  // reader can read sits between the header's bottom and the viewport's top.
-  for (const text of ["模型服务限流，约 30 秒后可重试。", "这次运行没有完成；原因与重试见失败横幅。"]) {
+  // The failure reason lives in one place: the failure card above the composer.
+  // The transcript no longer renders the self-referential "see the banner"
+  // sentence, so the old text lookup must not be resurrected.
+  expect(view.texts()).not.toContain("这次运行没有完成；原因与重试见失败横幅。");
+  const errorBanner = view.layout("id:turn-error-banner");
+  expect(errorBanner).toBeDefined();
+  expect(bottom(errorBanner!)).toBeGreaterThanOrEqual(viewport!.y);
+  // The summary and the card are below the clip box; nothing the reader can
+  // read sits between the header's bottom and the viewport's top.
+  for (const text of ["模型服务限流，约 30 秒后可重试。"]) {
     const box = view.layout(`text:${text}`);
     expect(box).toBeDefined();
     expect(box!.y).toBeGreaterThanOrEqual(viewport!.y - 1);
   }
+  expect(errorBanner!.y).toBeGreaterThanOrEqual(bottom(viewport!) - 1);
 }, 120_000);
 
 test("WEB: 只读会话——裁剪盒与滚动照常，表头下显示只读徽标", async () => {
   const view = await open("../embed/chat-view.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     width: 390,
     height: 844,
     host: { params: { scenario: "readonly", session: "stress-1000", fixture: true, stress: 1000 } },
@@ -379,10 +403,9 @@ test("WEB: 只读会话——裁剪盒与滚动照常，表头下显示只读徽
     expect(box.y).toBeGreaterThanOrEqual(headerLike.y + headerLike.height - 1);
   }
   // Script-generated evidence for the one changed surface that only exists in
-  // the embed host (the app never mounts a read-only session).
-  await view.screenshot(
-    "../openspec/changes/keel-conversation-clipping/evidence/shots/after/readonly-390.png",
-  );
+  // the embed host (the app never mounts a read-only session). A local test
+  // artifact under the ignored `.nsh/`, never an archived change directory.
+  await view.screenshot(".nsh/readonly-390.png");
 }, 120_000);
 
 test("WEB: PageUp/PageDown 阅读历史，Home/End 跳转但不接管编辑器", async () => {
@@ -435,9 +458,17 @@ test("WEB: 1280 右侧状态栏打开——忙碌输入区仍显示发送按钮�
   const composer = view.layout("id:composer-surface");
   const send = view.layout("id:composer-send");
   const stop = view.layout("id:composer-stop");
+  const placeholder = view.layout("id:composer-placeholder");
+  const mode = view.layout("id:composer-mode");
   expect(composer).toBeDefined();
   expect(send).toBeDefined();
   expect(stop).toBeDefined();
+  expect(placeholder).toBeDefined();
+  expect(mode).toBeDefined();
+  // #457: the one-line placeholder must end above the Queue/Guide row; a
+  // wrapped second line used to be cut by that control at the narrow column.
+  expect(bottom(placeholder!)).toBeLessThanOrEqual(mode!.y + 1);
+  expect(placeholder!.height).toBeLessThanOrEqual(28);
   expect(send!.width).toBeGreaterThan(0);
   expect(send!.height).toBeGreaterThan(0);
   expect(send!.clipped).toBe(false);
@@ -455,9 +486,13 @@ test("WEB: 390 欢迎/输入区共用 20px gutter，项目 chip 满足 44px 触�
     host: { params: { fixture: true } },
   });
   if (!(await browserTarget(view))) return;
+  if (!view.shows("id:session-list") && view.shows("id:work-mode-sessions")) {
+    await view.press("id:work-mode-sessions");
+    await view.waitFor("id:session-list", { timeout: 30_000 });
+  }
   await view.waitFor("id:session-row-demo-approval", { timeout: 30_000 });
   const row = view.layout("id:session-row-demo-approval");
-  const chip = view.layout("label:打开项目 发布准备");
+  const chip = view.layout("id:project-chip-685a2d53-1111-4111-8111-685a2d53685a >> nth=0");
   expect(row).toBeDefined();
   expect(chip).toBeDefined();
   expect(row!.x).toBeGreaterThanOrEqual(19);

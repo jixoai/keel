@@ -57,6 +57,8 @@ test("TUI: kind=prompt with allowFreeText=false still offers no text input", asy
   // boolean is (issue #313). A fallback like `allowFreeText || kind === "prompt"`
   // would wrongly draw the editor here.
   const app = await open("./approval-sensitive.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "prompt-no-text" } },
   });
   await app.waitFor("id:approval-sensitive-harness");
@@ -82,6 +84,8 @@ async function screenshotText(app: Awaited<ReturnType<typeof open>>): Promise<st
 
 test("TUI: sensitive decision masks the free-text input", async () => {
   const app = await open("./approval-sensitive.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "sensitive" } },
   });
   await app.waitFor("id:approval-prompt-input");
@@ -96,6 +100,8 @@ test("TUI: sensitive decision masks the free-text input", async () => {
 
 test("TUI: sensitive decision has an accessible show/hide toggle", async () => {
   const app = await open("./approval-sensitive.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "sensitive" } },
   });
   await app.waitFor("id:approval-prompt-input");
@@ -114,6 +120,8 @@ test("TUI: sensitive decision has an accessible show/hide toggle", async () => {
 
 test("TUI: answered sensitive decision never echoes the value", async () => {
   const app = await open("./approval-sensitive.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "sensitive" } },
   });
   await app.waitFor("id:approval-prompt-input");
@@ -128,6 +136,8 @@ test("TUI: answered sensitive decision never echoes the value", async () => {
 
 test("TUI: a password-looking kind without the marker stays plain", async () => {
   const app = await open("./approval-sensitive.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "kind-password" } },
   });
   await app.waitFor("id:approval-prompt-input");

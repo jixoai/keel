@@ -25,6 +25,7 @@
 // NSH components run once: every reactive read lives in the vnode getters (JSX
 // or an `<If>`), never in a body-level `if` or a local.
 import { effect, mount, platform, signal, Storage, Text, View, windowSize } from "nsh";
+import { t } from "nsh/i18n";
 import { Scrollbar } from "nsh/base";
 
 import type { SessionSummary } from "./src/data/contract";
@@ -160,13 +161,13 @@ installDesktopShell({
     void store.openSession(link.sessionId).then(
       () => {
         if (link.kind === "decision") {
-          store.flash({ tone: "info", text: "已打开会话；审批卡在对话中。" });
+          store.flash({ tone: "info", text: t("workspace.link.opened") });
         }
       },
-      () => store.flash({ tone: "warn", text: "链接里的会话无法打开。" }),
+      () => store.flash({ tone: "warn", text: t("workspace.link.notFound") }),
     );
   },
-  invalidLink: (raw) => store.flash({ tone: "warn", text: `无法打开链接：${raw.slice(0, 120)}` }),
+  invalidLink: (raw) => store.flash({ tone: "warn", text: t("workspace.link.invalid", { raw: raw.slice(0, 120) }) }),
 });
 
 /** The plugin inventory is one read per boot: the top band, the sidebar and
@@ -334,8 +335,8 @@ function WorkspaceHeader() {
         <HeaderAction
           testID="workspace-header-back"
           icon="chevron-left"
-          text="返回"
-          label="返回会话列表"
+          text={t("workspace.back")}
+          label={t("workspace.backA11y")}
           onPress={showSessionList}
         />
       </If>
@@ -394,8 +395,8 @@ function WorkspaceHeader() {
         <HeaderAction
           testID="workspace-header-share"
           icon="users"
-          text="共享"
-          label="共享这个会话"
+          text={t("workspace.share")}
+          label={t("workspace.shareA11y")}
           onPress={() => {
             const row = activeRow();
             if (row) openSessionShare(row.sessionId, sessionTitle(row));
@@ -406,8 +407,8 @@ function WorkspaceHeader() {
         <HeaderAction
           testID="workspace-header-side-pane"
           icon="panel"
-          text={paneOpen() ? "收起右栏" : "展开右栏"}
-          label={paneOpen() ? "收起右侧状态栏" : "展开右侧状态栏"}
+          text={paneOpen() ? t("workspace.sidePane.hide") : t("workspace.sidePane.show")}
+          label={paneOpen() ? t("workspace.sidePane.hideA11y") : t("workspace.sidePane.showA11y")}
           selected={paneOpen()}
           onPress={() => chooseSidePane(!paneOpen())}
         />
@@ -614,16 +615,16 @@ function NoticeToasts() {
 function DeleteConfirm() {
   const confirmText = () => {
     const item = deleteRequest();
-    return item ? `「${item.title}」及其消息将被删除，此操作不可撤销。` : "";
+    return item ? t("workspace.delete.description", { title: item.title }) : "";
   };
   return (
     <AlertDialog
       testID="delete-session-dialog"
       open={!!deleteRequest()}
-      title="删除会话？"
+      title={t("workspace.delete.title")}
       description={confirmText()}
-      confirmLabel="删除"
-      cancelLabel="取消"
+      confirmLabel={t("workspace.delete.confirm")}
+      cancelLabel={t("workspace.delete.cancel")}
       destructive
       onConfirm={() => {
         const item = deleteRequest();

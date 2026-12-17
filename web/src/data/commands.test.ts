@@ -29,7 +29,11 @@ import {
   commandErrorText,
   localizeDecision,
 } from "./commands";
+import { setLocale } from "nsh/i18n";
 
+// These cases pin the Chinese product vocabulary; the UI follows the
+// interface language, so the file fixes it before asserting literals.
+setLocale("zh-CN");
 const command = (patch: Partial<CommandView> & { name: string }): CommandView => ({
   source: "plugin",
   summary: "summary",
@@ -41,7 +45,6 @@ const command = (patch: Partial<CommandView> & { name: string }): CommandView =>
   available: true,
   ...patch,
 });
-
 const CATALOG = {
   commands: [
     command({ name: "compact", source: "builtin", summary: "压缩当前会话", danger: "write" }),
@@ -56,7 +59,6 @@ const CATALOG = {
   truncated: false,
   generation: 7,
 };
-
 test("parseCommandCatalog: 保持服务端顺序，缺省安全，未知来源不隐藏", () => {
   const parsed = parseCommandCatalog(CATALOG);
   expect(parsed.commands.map((row) => row.name)).toEqual([
@@ -77,7 +79,6 @@ test("parseCommandCatalog: 保持服务端顺序，缺省安全，未知来源�
   expect(unknown.commands[0]!.source).toBe("future");
   expect(parseCommand(null)).toBeNull();
 });
-
 test("applyTargetAvailability: 只降级不升级，也不重排", () => {
   const parsed = parseCommandCatalog({
     commands: [
@@ -92,7 +93,6 @@ test("applyTargetAvailability: 只降级不升级，也不重排", () => {
   expect(tui.commands[0]!.reason).toBe("target_unsupported");
   expect(tui.commands[2]!.reason).toBe("plugin_failed");
 });
-
 test("commandDraft: 只有首 token `/` 是命令；未知名字/正文里的斜杠不是", () => {
   const rows = parseCommandCatalog(CATALOG).commands;
   expect(commandDraft("/", rows)).toEqual({ kind: "menu", query: "" });
@@ -108,7 +108,6 @@ test("commandDraft: 只有首 token `/` 是命令；未知名字/正文里的斜
   expect(commandDraft("请看 /compact", rows)).toBeNull();
   expect(commandDraft("普通消息", rows)).toBeNull();
 });
-
 test("matchingCommands/commandGroups: 同一顺序，按来源分组，空组不画", () => {
   const rows = parseCommandCatalog(CATALOG).commands;
   expect(matchingCommands(rows, "").map((row) => row.name)).toEqual(rows.map((row) => row.name));
@@ -123,7 +122,6 @@ test("matchingCommands/commandGroups: 同一顺序，按来源分组，空组不
   const unknown = commandGroups([command({ name: "x:y", source: "future" })]);
   expect(unknown.map((group) => group.label)).toEqual(["其他来源"]);
 });
-
 test("可用性/状态文案：每种稳定原因都有一句话", () => {
   expect(commandAvailabilityText(command({ name: "a", available: false, reason: "plugin_pending" }))).toContain("装配");
   expect(commandAvailabilityText(command({ name: "a", available: false, reason: "plugin_failed" }))).toContain("失败");
@@ -145,7 +143,6 @@ test("可用性/状态文案：每种稳定原因都有一句话", () => {
   expect(commandStatusTone("error")).toBe("destructive");
   expect(commandStatusTone("ok")).toBe("success");
 });
-
 test("commandFields: 受控子集（字符串/数字/布尔/枚举/数组/JSON）与默认值", () => {
   const fields = commandFields(
     command({
@@ -176,7 +173,6 @@ test("commandFields: 受控子集（字符串/数字/布尔/枚举/数组/JSON�
   expect(fields[1]!.defaultValue).toBe("3");
   expect(fields[4]!.itemsKind).toBe("string");
 });
-
 test("buildCommandArgs: 空可选项不发送，必填/类型/范围是字段级错误", () => {
   const fields = commandFields(
     command({
@@ -197,13 +193,11 @@ test("buildCommandArgs: 空可选项不发送，必填/类型/范围是字段级
   );
   const values = initialCommandValues(fields);
   expect(values.dryRun).toBe(false);
-
   const bad = buildCommandArgs(fields, { ...values, path: "a", text: "", depth: "0", mode: "nope" });
   expect(bad.errors.path).toBe("至少 2 个字符");
   expect(bad.errors.text).toBe("必填");
   expect(bad.errors.depth).toBe("不得小于 1");
   expect(bad.errors.mode).toBe("不在允许的取值内");
-
   const good = buildCommandArgs(fields, {
     path: "docs",
     text: "hello",
@@ -222,7 +216,6 @@ test("buildCommandArgs: 空可选项不发送，必填/类型/范围是字段级
     tags: ["a", "b"],
   });
 });
-
 test("buildCommandArgs: 数组项类型与原始 JSON 字段", () => {
   const fields = commandFields(
     command({
@@ -242,7 +235,6 @@ test("buildCommandArgs: 数组项类型与原始 JSON 字段", () => {
   const good = buildCommandArgs(fields, { nums: "1\n2", doc: '{"a":1}' });
   expect(good.args).toEqual({ nums: [1, 2], doc: { a: 1 } });
 });
-
 test("buildCommandArgs: enum 保留 schema 的原始类型（数字/布尔）", () => {
   const fields = commandFields(
     command({
@@ -260,7 +252,6 @@ test("buildCommandArgs: enum 保留 schema 的原始类型（数字/布尔）", 
   expect(built.errors).toEqual({});
   expect(built.args).toEqual({ count: 2, flag: true });
 });
-
 test("自由文本映射：只有单个 text 字符串属性时把剩余文本当 args.text", () => {
   const textOnly = command({
     name: "vendor.notes:add",
@@ -276,7 +267,6 @@ test("自由文本映射：只有单个 text 字符串属性时把剩余文本�
   expect(commandNeedsForm(twoFields)).toBe(true);
   expect(commandNeedsForm(command({ name: "compact" }))).toBe(false);
 });
-
 test("控制字符/ANSI：目录与结果展示前净化，不伪造终端行", () => {
   const parsed = parseCommandCatalog({
     commands: [
@@ -292,7 +282,6 @@ test("控制字符/ANSI：目录与结果展示前净化，不伪造终端行", 
   expect(cleanDisplayText("a\nb")).toBe("a b");
   expect(cleanDisplayText("a\nb", true)).toBe("a\nb");
 });
-
 test("破坏性命令审批与错误文案中文化，参数预览保留", () => {
   const localized = localizeDecision({
     decisionId: "d1",
@@ -322,7 +311,6 @@ test("破坏性命令审批与错误文案中文化，参数预览保留", () =>
   );
   expect(commandErrorText("custom", "custom failure")).toBe("custom failure");
 });
-
 test("服务端 400 字段路径映射到表单字段", () => {
   expect(commandFieldName("args.path")).toBe("path");
   expect(commandFieldName("args.tags[0]")).toBe("tags");
@@ -332,7 +320,6 @@ test("服务端 400 字段路径映射到表单字段", () => {
     path: "is required",
   });
 });
-
 test("commandResultSummary: 有界、插件信封取结构化结果、不编造空结果", () => {
   expect(commandResultSummary(undefined)).toBe("");
   expect(commandResultSummary({ indexed: 42 })).toBe('{"indexed":42}');
