@@ -2,11 +2,15 @@
 // keel-provider-add-ux, independent review P2): a reference is a NAME, never a
 // value, and a pasted value is never echoed back.
 import { expect, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 import {
   credentialReferenceDisplay,
   credentialReferenceError,
   parseCredentialReference,
 } from "./settings-credential";
+
+// The refusal sentence follows the client locale; pin the language asserted.
+setLocale("zh-CN");
 
 test("凭据引用：env/secret 名字按文档语法校验，裸值被拒", () => {
   expect(credentialReferenceError("env:MISSING_KEY")).toBe(null);

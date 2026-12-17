@@ -2843,7 +2843,7 @@ function ProviderConfigDialog() {
               accessibilityLabel="接口协议"
               size="field"
               height={fieldHeightProp()}
-              items={API_PROTOCOLS}
+              items={API_PROTOCOLS.map((item) => ({ ...item, title: protocolLabel(item.value) }))}
               value={editorApiType()}
               placeholder="选择协议"
               onChange={(value) => {
@@ -4427,7 +4427,7 @@ function ProviderAddEndpointStep() {
               accessibilityLabel="接口协议"
               size="field"
               height={fieldHeightProp()}
-              items={API_PROTOCOLS}
+              items={API_PROTOCOLS.map((item) => ({ ...item, title: protocolLabel(item.value) }))}
               value={providerAddApiType()}
               placeholder="选择协议"
               onChange={(value) => {

@@ -5,9 +5,14 @@
 // follows the whoami answer, so these cases assert the admin set through the
 // same gate the product uses.
 import { expect, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 import { KeelHttp, currentSessionToken, rememberLocalLogoutPending, type FetchLike } from "./http";
 import { can } from "./permissions";
 import { store } from "./store";
+
+// The refusal sentences are user-facing copy and follow the client locale;
+// pin the language this suite's assertions are written in.
+setLocale("zh-CN");
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });

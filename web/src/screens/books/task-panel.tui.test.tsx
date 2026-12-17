@@ -7,9 +7,14 @@
 // panel stays one column with no squeezed row.
 import { expect, open, test } from "nsh/test";
 
-const app = (width = 1440) => open("../../../App.tsx", { width, host: { params: { fixture: true } } });
+const locale: NonNullable<Parameters<typeof open>[1]> = {
+  locale: "zh-CN",
+  localeSettings: { languages: ["zh-CN"] },
+};
+const app = (width = 1440) =>
+  open("../../../App.tsx", { ...locale, width, host: { params: { fixture: true } } });
 const harness = (width: number, scenario: string) =>
-  open("./task-panel.harness.tsx", { width, host: { params: { scenario } } });
+  open("./task-panel.harness.tsx", { ...locale, width, host: { params: { scenario } } });
 
 /** Open the fixture's 客服团队 run (the design board's sample) and wait for the
  * run page's own views. */
