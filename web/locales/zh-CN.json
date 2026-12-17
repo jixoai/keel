@@ -2911,5 +2911,8 @@
   "auth.error.localAdminFailed": "无法以本机管理员进入：%{message}。请重试。",
   "auth.error.offline": "还没有连接到 Keel 服务，请刷新页面后重试。",
   "auth.error.logoutOffline": "还没有连接到 Keel 服务，无法退出登录。请刷新后重试。",
-  "auth.error.logoutFailed": "退出登录没有完成：%{message}。请重试。"
+  "auth.error.logoutFailed": "退出登录没有完成：%{message}。请重试。",
+  "settings.models.protocol.openaiCompat": "OpenAI 兼容",
+  "settings.models.protocol.openaiResponses": "OpenAI Responses",
+  "settings.models.protocol.anthropicMessages": "Anthropic Messages"
 }

@@ -694,15 +694,17 @@ const providerStatusOf = (provider: DraftProvider): ProviderStatus => {
  * carries a token outside this list keeps its raw text (the「高级」editor is
  * where it is changed). */
 const API_PROTOCOLS: SelectItem[] = [
-  { value: "openai-chat-completions", title: "OpenAI 兼容" },
-  { value: "openai-responses", title: "OpenAI Responses" },
-  { value: "anthropic-messages", title: "Anthropic Messages" },
+  { value: "openai-chat-completions", title: "settings.models.protocol.openaiCompat" },
+  { value: "openai-responses", title: "settings.models.protocol.openaiResponses" },
+  { value: "anthropic-messages", title: "settings.models.protocol.anthropicMessages" },
 ];
 
 /** A protocol token in the reader's words; an unknown token is shown as it is
  * (never mapped onto a made-up name). */
-const protocolLabel = (value: string | undefined): string =>
-  API_PROTOCOLS.find((item) => item.value === value)?.title ?? (value ?? "");
+const protocolLabel = (value: string | undefined): string => {
+  const key = API_PROTOCOLS.find((item) => item.value === value)?.title;
+  return key ? t(key as Parameters<typeof t>[0]) : (value ?? "");
+};
 
 // ---- shared pieces --------------------------------------------------------
 

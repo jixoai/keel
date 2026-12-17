@@ -2911,5 +2911,8 @@
   "auth.error.localAdminFailed": "Could not enter as the local administrator: %{message}. Retry.",
   "auth.error.offline": "Not connected to the Keel service yet; refresh the page and retry.",
   "auth.error.logoutOffline": "Not connected to the Keel service, so sign-out cannot complete. Refresh and retry.",
-  "auth.error.logoutFailed": "Sign-out did not complete: %{message}. Retry."
+  "auth.error.logoutFailed": "Sign-out did not complete: %{message}. Retry.",
+  "settings.models.protocol.openaiCompat": "OpenAI compatible",
+  "settings.models.protocol.openaiResponses": "OpenAI Responses",
+  "settings.models.protocol.anthropicMessages": "Anthropic Messages"
 }
