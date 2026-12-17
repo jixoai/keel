@@ -25,6 +25,7 @@ export * from "./item";
 export * from "./kbd";
 export * from "./label";
 export * from "./link";
+export * from "./listbox";
 export * from "./nav-stack";
 export * from "./number-input";
 export * from "./pagination";
