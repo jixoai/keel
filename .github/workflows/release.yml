@@ -697,11 +697,12 @@ jobs:
 
       - name: size report and guardrails
         env:
-          # One product archive per platform. v0.22.0's 60 MiB ceiling predates
-          # NSH 0.10: the Windows native client now bundles dxcompiler.dll
-          # (client zip 23.0 MB -> 35.8 MB), so the v0.23.0 Windows archive
-          # measured 63,142,287 B. 64 MiB keeps a real regression guard with
-          # ~3.8 MiB headroom; Linux/macOS and the web zip stay far below.
+          # One product archive per platform. The 60 MiB ceiling (since v0.11.0)
+          # predates NSH 0.10: the Windows native client now bundles
+          # dxcompiler.dll (client zip 23.0 MB -> 35.8 MB), so the v0.23.0
+          # Windows archive measured 63,142,287 B. 64 MiB keeps a real
+          # regression guard with ~3.8 MiB headroom; Linux/macOS and the web zip
+          # stay far below.
           MAX_KEEL_MB: "64"
         run: |
           set -euo pipefail
