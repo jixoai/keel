@@ -1,0 +1,593 @@
+#!/usr/bin/env node
+// Evidence generator for change keel-ui-overhaul-slice3 (issue #228, Slice 3).
+// Drives the packaged web app and committed evidence harnesses through
+// headless Chrome over CDP. Captures before/after success routes and after-only
+// five-state surfaces at 1280×900 / 390×844 × dark/light × zh/en. The HTML
+// report is generated from the same run; no shot is hand-written.
+import { execSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, "../../../..");
+const args = process.argv.slice(2);
+const arg = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
+};
+const root = path.resolve(arg("root", "/tmp/keel-slice3"));
+const outDir = path.resolve(REPO, arg("out", "openspec/changes/keel-ui-overhaul-slice3/evidence/20261218-slice3"));
+const baseRef = arg("base", "origin/main");
+const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const VIEWPORTS = [
+  { width: 1280, height: 900, name: "1280" },
+  { width: 390, height: 844, name: "390" },
+];
+const THEMES = ["dark", "light"];
+const LOCALES = [
+  { tag: "zh-CN", name: "zh" },
+  { tag: "en", name: "en" },
+];
+const log = (...parts) => console.log(...parts);
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
+
+function resolveBuild(dir) {
+  const absolute = path.resolve(dir);
+  if (existsSync(path.join(absolute, "index.html"))) return absolute;
+  for (const entry of existsSync(absolute) ? readdirSync(absolute) : []) {
+    const candidate = path.join(absolute, entry, "index.html");
+    if (existsSync(candidate)) return path.dirname(candidate);
+  }
+  throw new Error(`no index.html under ${absolute}`);
+}
+function packageHash(dir) {
+  const files = [];
+  const walk = (current, prefix = "") => {
+    for (const entry of readdirSync(current).sort()) {
+      const full = path.join(current, entry);
+      const rel = prefix ? `${prefix}/${entry}` : entry;
+      if (statSync(full).isDirectory()) walk(full, rel);
+      else if (!/\.(br|gz)$/.test(entry)) files.push(rel);
+    }
+  };
+  walk(dir);
+  const hash = createHash("sha256");
+  for (const rel of files) hash.update(rel).update("\0").update(readFileSync(path.join(dir, rel))).update("\0");
+  return { sha256: hash.digest("hex"), files: files.length };
+}
+const MIME = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
+  ".wasm": "application/wasm", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".bin": "application/octet-stream",
+};
+const typed = (value) => {
+  if (value === "1" || value === "true") return true;
+  if (value === "0" || value === "false") return false;
+  if (/^-?\d+(\.\d+)?$/.test(value)) return Number(value);
+  return value;
+};
+const servers = [];
+function startStatic(dir, port) {
+  return new Promise((resolve, reject) => {
+    const server = createServer((req, res) => {
+      let pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+      if (pathname.endsWith("/")) pathname += "index.html";
+      const resolved = path.normalize(path.join(dir, pathname));
+      let file = resolved.startsWith(dir) && existsSync(resolved) && !statSync(resolved).isDirectory() ? resolved : null;
+      if (!file) {
+        if (pathname.startsWith("/v1/")) {
+          res.writeHead(404, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "not found" }));
+          return;
+        }
+        file = path.join(dir, "index.html");
+      }
+      let body = readFileSync(file);
+      if (path.extname(file) === ".html") {
+        const params = Object.fromEntries([...new URL(req.url, "http://127.0.0.1").searchParams].map(([k, v]) => [k, typed(v)]));
+        const inject = `<script type="application/json" id="nsh-params">${JSON.stringify(params)}</script>`;
+        body = Buffer.from(body.toString("utf8").replace('<div id="app"></div>', `${inject}<div id="app"></div>`));
+      }
+      res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      res.end(body);
+    });
+    server.on("error", reject);
+    server.listen(port, "127.0.0.1", () => { servers.push(server); resolve(server); });
+  });
+}
+class Chrome {
+  constructor(port) { this.port = port; this.errors = []; this.seq = 0; this.pending = new Map(); this.listeners = new Map(); }
+  once(method, timeout = 30000) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Event timeout: ${method}`)), timeout);
+      (this.listeners.get(method) ?? this.listeners.set(method, []).get(method)).push({ resolve, reject, timer });
+    });
+  }
+  async start() {
+    this.profile = mkdtempSync(path.join(tmpdir(), "keel-slice3-evidence-"));
+    this.proc = spawn(CHROME, [
+      "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
+      `--remote-debugging-port=${this.port}`, `--user-data-dir=${this.profile}`, "about:blank",
+    ], { stdio: "ignore" });
+    let target;
+    for (let i = 0; i < 120; i++) {
+      try { target = (await (await fetch(`http://127.0.0.1:${this.port}/json/list`)).json()).find((t) => t.type === "page"); } catch { /* starting */ }
+      if (target) break;
+      await pause(100);
+    }
+    if (!target) throw new Error("Chrome did not start");
+    this.ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener("open", resolve, { once: true });
+      this.ws.addEventListener("error", reject, { once: true });
+    });
+    this.ws.addEventListener("message", (event) => {
+      const msg = JSON.parse(event.data);
+      const listeners = this.listeners.get(msg.method);
+      if (listeners?.length) {
+        this.listeners.delete(msg.method);
+        for (const waiter of listeners) { clearTimeout(waiter.timer); waiter.resolve(msg.params); }
+      }
+      if (msg.method === "Runtime.exceptionThrown") {
+        this.errors.push(`exception: ${msg.params.exceptionDetails?.exception?.description || msg.params.exceptionDetails?.text || "unknown"}`.slice(0, 400));
+        return;
+      }
+      if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") {
+        this.errors.push(`console.error: ${(msg.params.args || []).map((a) => a.value ?? a.description ?? "").join(" ")}`.slice(0, 400));
+        return;
+      }
+      if (msg.method === "Log.entryAdded" && msg.params.entry?.level === "error") {
+        this.errors.push(`log: ${msg.params.entry.text}`.slice(0, 400));
+        return;
+      }
+      const waiter = this.pending.get(msg.id);
+      if (!waiter) return;
+      this.pending.delete(msg.id);
+      clearTimeout(waiter.timer);
+      msg.error ? waiter.reject(new Error(`${waiter.method}: ${JSON.stringify(msg.error)}`)) : waiter.resolve(msg.result);
+    });
+    await this.cdp("Page.enable");
+    await this.cdp("Runtime.enable");
+    await this.cdp("Log.enable");
+    return this;
+  }
+  cdp(method, params = {}, timeout = 20000) {
+    return new Promise((resolve, reject) => {
+      const id = ++this.seq;
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, timeout);
+      this.pending.set(id, { resolve, reject, timer, method });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async evaluate(expression) {
+    const result = await this.cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(`evaluate failed: ${JSON.stringify(result.exceptionDetails).slice(0, 400)}`);
+    return result.result.value;
+  }
+  async wait(expression, timeout = 20000) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      if (await this.evaluate(`(() => { try { return !!(${expression}); } catch { return false; } })()`)) return true;
+      await pause(80);
+    }
+    throw new Error(`Timed out waiting for: ${expression}`);
+  }
+  async viewport(width, height) {
+    await this.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 768, screenWidth: width, screenHeight: height });
+  }
+  async media(theme) {
+    await this.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "reduce" }] });
+  }
+  async locale(tag) {
+    await this.cdp("Emulation.setLocaleOverride", { locale: tag }).catch(() => {});
+    const ua = await this.evaluate("navigator.userAgent");
+    await this.cdp("Emulation.setUserAgentOverride", { userAgent: ua, acceptLanguage: `${tag},${tag.split("-")[0]};q=0.9`, locale: tag });
+  }
+  async navigate(url) {
+    const loaded = this.once("Page.loadEventFired", 30000);
+    await this.cdp("Page.navigate", { url });
+    await loaded;
+    await this.wait("document.readyState === 'complete'");
+    await this.evaluate("localStorage.clear()");
+    await pause(120);
+  }
+  async reload() {
+    const loaded = this.once("Page.loadEventFired", 30000);
+    await this.cdp("Page.reload", { ignoreCache: true });
+    await loaded;
+    await this.wait("document.readyState === 'complete'");
+  }
+  async click(selector) {
+    const point = await this.evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return null;
+      el.scrollIntoView({ block: "center", inline: "nearest" });
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+    if (!point) throw new Error(`Missing click target: ${selector}`);
+    await this.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
+    await this.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
+  }
+  async typeInto(selector, text) {
+    const focused = await this.evaluate(`(() => {
+      const root = document.querySelector(${JSON.stringify(selector)});
+      const el = root && (root.matches("input,textarea") ? root : root.querySelector("input,textarea"));
+      if (!el) return false;
+      el.focus();
+      return document.activeElement === el;
+    })()`);
+    if (!focused) throw new Error(`No focusable field: ${selector}`);
+    await this.cdp("Input.insertText", { text });
+  }
+  async screenshot(file) {
+    await this.evaluate("document.fonts.ready.then(() => true)");
+    await pause(120);
+    const { data } = await this.cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, Buffer.from(data, "base64"));
+    return { bytes: Buffer.byteLength(data, "base64") };
+  }
+  async close() {
+    try { this.ws?.close(); } catch { /* closed */ }
+    try { this.proc?.kill("SIGKILL"); } catch { /* gone */ }
+    try { rmSync(this.profile, { recursive: true, force: true }); } catch { /* temp */ }
+  }
+}
+
+const results = {
+  change: "keel-ui-overhaul-slice3",
+  slice: "Slice 3 · Board / Bots / Teams / settings content / plugins / login",
+  issue: 228,
+  generatedAt: new Date().toISOString(),
+  outDir: path.relative(REPO, outDir),
+  checks: [], observations: {}, shots: [], overflow: [],
+  consoleErrors: {}, fileAudit: [], uncovered: [],
+};
+const check = (name, ok, actual) => { results.checks.push({ name, ok: !!ok, actual }); log(ok ? "PASS" : "FAIL", name, JSON.stringify(actual)); };
+const observe = (phase, key, value) => { (results.observations[phase] ??= {})[key] = value; };
+async function shot(chrome, phase, name) {
+  const rel = `${phase}/${name}.png`;
+  const file = path.join(outDir, rel);
+  const info = await chrome.screenshot(file);
+  const dims = await chrome.evaluate("({ scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth })");
+  const overflow = dims.scrollW > dims.clientW + 1;
+  if (overflow) results.overflow.push({ phase, name, ...dims });
+  results.shots.push({ phase, name, path: rel, bytes: info.bytes, sha256: sha256(readFileSync(file)), viewportWidth: dims.clientW, scrollWidth: dims.scrollW });
+  if (overflow) check(`${phase}: no horizontal overflow — ${name}`, false, dims);
+  return rel;
+}
+const text = (chrome) => chrome.evaluate("document.body.innerText");
+const has = async (chrome, needle) => (await text(chrome)).includes(needle);
+const heightOf = (chrome, selector) => chrome.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; return Math.round(el.getBoundingClientRect().height); })()`);
+
+async function openWorkspace(chrome, base) {
+  await chrome.navigate(`${base}/?fixture=1`);
+  await chrome.wait("document.querySelector('[data-testid=work-mode-sessions]')");
+  await chrome.wait("document.querySelector('[data-testid=session-list]')");
+}
+async function openChapter(chrome, base, id) {
+  await openWorkspace(chrome, base);
+  for (const selector of [`[data-testid="books-chapter-${id}"]`, `[data-testid="books-nav-${id}"]`]) {
+    if (await chrome.evaluate(`!!document.querySelector(${JSON.stringify(selector)})`)) {
+      await chrome.click(selector);
+      break;
+    }
+  }
+  const waitFor = id === "board" ? "board-page" : id === "bots" ? "bots-chapter" : "teams-chapter";
+  await chrome.wait(`document.querySelector('[data-testid="${waitFor}"]')`, 20000);
+}
+async function openSettings(chrome, base, section) {
+  await chrome.navigate(`${base}/settings/${section}?fixture=1`);
+  await chrome.wait("document.querySelector('[data-testid=settings-section-body]')", 20000);
+}
+
+async function captureSuccess(chrome, phase, base) {
+  for (const vp of VIEWPORTS) {
+    for (const theme of THEMES) {
+      for (const locale of LOCALES) {
+        await chrome.viewport(vp.width, vp.height);
+        await chrome.media(theme);
+        await chrome.locale(locale.tag);
+        const suffix = `${vp.name}-${theme}-${locale.name}`;
+
+        await openChapter(chrome, base, "board");
+        await chrome.wait("document.querySelector('[data-testid=board-row-798]')", 20000);
+        await shot(chrome, phase, `board-success-${suffix}`);
+        const boardText = await text(chrome);
+        observe(phase, `board-${suffix}`, { hasQueue: boardText.includes("任务队列") || boardText.includes("Task queue"), hasChinese: /[\u4e00-\u9fff]/.test(boardText) });
+        if (locale.name === "en") check(`en board copy — ${suffix}`, !/任务队列|频道|新建任务/.test(boardText), boardText.slice(0, 160));
+        if (vp.name === "390") {
+          const rowHeight = await heightOf(chrome, "[data-testid=board-row-798]");
+          const filterHeight = await heightOf(chrome, "[data-testid=board-filter-open]");
+          check(`390 board touch — ${suffix}`, rowHeight >= 44 && filterHeight >= 44, { rowHeight, filterHeight });
+        }
+
+        await openChapter(chrome, base, "bots");
+        await chrome.wait("document.querySelector('[data-testid=bots-index]')", 20000);
+        await chrome.wait("document.querySelector('[data-testid^=bot-row-], [data-testid^=bot-card-]')", 20000);
+        await shot(chrome, phase, `bots-success-${suffix}`);
+        const botsText = await text(chrome);
+        if (locale.name === "en") check(`en bots copy — ${suffix}`, !/最近活动|员工|模型类型/.test(botsText), botsText.slice(0, 160));
+        check(`bots no empty activity column — ${suffix}`, !botsText.includes("最近活动") && !botsText.includes("Last activity"), botsText.slice(0, 120));
+
+        await openChapter(chrome, base, "teams");
+        await chrome.wait("document.querySelector('[data-testid=teams-head]')", 20000);
+        await chrome.wait("document.querySelector('[data-testid^=team-row-], [data-testid^=team-card-]')", 20000);
+        await shot(chrome, phase, `teams-success-${suffix}`);
+        const teamsText = await text(chrome);
+        if (locale.name === "en") check(`en teams copy — ${suffix}`, !/团队|使命|队长|待启动/.test(teamsText), teamsText.slice(0, 160));
+        if (vp.name === "390") {
+          const card = await chrome.evaluate("(() => { const el = document.querySelector('[data-testid^=team-card-]'); return el ? Math.round(el.getBoundingClientRect().height) : null; })()");
+          check(`390 team card touch — ${suffix}`, card >= 44, card);
+        }
+
+        await openSettings(chrome, base, "models");
+        await chrome.wait("document.querySelector('[data-testid=settings-default-model], [data-testid=settings-models-permission]')", 20000);
+        await shot(chrome, phase, `settings-models-success-${suffix}`);
+        const modelsText = await text(chrome);
+        if (locale.name === "en") check(`en models copy — ${suffix}`, modelsText.includes("Model access") && !/当前默认模型|添加 Provider/.test(modelsText), modelsText.slice(0, 160));
+
+        await openSettings(chrome, base, "secrets");
+        await chrome.wait("document.querySelector('[data-testid=settings-secrets]')", 20000);
+        await shot(chrome, phase, `settings-secrets-success-${suffix}`);
+        if (vp.name === "390") {
+          const save = await heightOf(chrome, "[data-testid=settings-secret-save]");
+          check(`390 secret save touch — ${suffix}`, save >= 44, save);
+        }
+
+        await chrome.navigate(`${base}/plugins?fixture=1&plugins=1`);
+        await chrome.wait("document.querySelector('[data-testid=plugins-page]')", 20000);
+        await chrome.wait("document.querySelector('[data-testid=plugins-inventory]')", 20000);
+        await shot(chrome, phase, `plugins-success-${suffix}`);
+        const pluginsText = await text(chrome);
+        if (locale.name === "en") check(`en plugins copy — ${suffix}`, pluginsText.includes("Plugins") && !/已装插件|插件清单/.test(pluginsText), pluginsText.slice(0, 160));
+
+        await chrome.navigate(`${base}/?fixture=1`);
+        await chrome.wait("document.querySelector('[data-testid=session-row-demo-approval]')", 20000);
+        await chrome.click('[data-testid="session-row-demo-approval"]');
+        await chrome.wait("document.querySelector('[data-testid=approval-card]')", 20000);
+        await pause(250);
+        await shot(chrome, phase, `approval-open-${suffix}`);
+        if (vp.name === "390") {
+          const pauseHeight = await heightOf(chrome, "[data-testid=approval-deadline-pause]");
+          check(`390 approval pause touch — ${suffix}`, pauseHeight >= 44, pauseHeight);
+        }
+        await chrome.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+        await chrome.cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+        await pause(150);
+
+        if (vp.name === "390") {
+          await chrome.click('[data-testid="system-bar-command"]');
+          await chrome.wait("document.querySelector('[data-testid=command-palette]')", 20000);
+          await shot(chrome, phase, `palette-390-${theme}-${locale.name}`);
+          const placeholder = await chrome.evaluate("(() => { const el = document.querySelector('[data-testid=command-palette] input, [data-testid=command-palette] textarea'); return el ? el.placeholder : ''; })()");
+          check(`390 palette placeholder fits — ${theme}-${locale.name}`, placeholder.length > 0 && placeholder.length <= 12, placeholder);
+          await chrome.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+          await chrome.cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+          await pause(150);
+        }
+      }
+    }
+  }
+}
+
+async function captureStates(chrome, base, name, cases) {
+  for (const entry of cases) {
+    const vp = entry.vp ?? VIEWPORTS[1];
+    const theme = entry.theme ?? "light";
+    const locale = entry.locale ?? "en";
+    await chrome.viewport(vp.width, vp.height);
+    await chrome.media(theme);
+    await chrome.locale(locale);
+    await chrome.navigate(`${base}/?${entry.query}`);
+    if (entry.wait.startsWith("text:")) {
+      const needle = entry.wait.slice(5);
+      await chrome.wait(`document.body.innerText.includes(${JSON.stringify(needle)})`, 25000);
+    } else {
+      await chrome.wait(`document.querySelector(${JSON.stringify(entry.wait)})`, 25000);
+    }
+    await shot(chrome, "after", `${name}-${entry.state}-${vp.name}-${theme}-${locale}`);
+    if (entry.assertText) {
+      const body = await text(chrome);
+      check(`${name} ${entry.state} copy`, body.includes(entry.assertText), body.slice(0, 160));
+    }
+  }
+}
+
+function buildFileAudit(shotIndex) {
+  const tracked = execSync("git rev-parse HEAD", { cwd: REPO, encoding: "utf8" }).trim();
+  const base = baseRef;
+  const changed = execSync(`git diff --name-only ${base}...${tracked}`, { cwd: REPO, encoding: "utf8" })
+    .split("\n").filter(Boolean);
+  const production = changed.filter((file) =>
+    (file.startsWith("web/src/") || file === "web/App.tsx" || file.startsWith("packages/chat-surface/src/")) &&
+    !/\.test\.|\.harness\.|\.fixture\.|evidence/.test(file)
+  );
+  const map = new Map();
+  const add = (file, pattern) => { if (!map.has(file)) map.set(file, []); map.get(file).push(...results.shots.filter((s) => s.phase === "after" && s.path.includes(pattern)).map((s) => s.path)); };
+  add("web/src/screens/board/page.tsx", "board-");
+  add("web/src/screens/board/queue.tsx", "board-");
+  add("web/src/screens/board/task.tsx", "board-");
+  add("web/src/screens/books/bots.tsx", "bots-");
+  add("web/src/screens/books/teams.tsx", "teams-");
+  add("web/src/screens/plugins.tsx", "plugins-");
+  add("web/src/screens/login.tsx", "login-");
+  add("web/src/screens/settings.tsx", "settings-");
+  add("web/src/screens/settings-credential.tsx", "settings-models-");
+  add("web/src/screens/messages.tsx", "approval-");
+  add("web/src/screens/command-palette.tsx", "palette-");
+  add("web/src/data/store.ts", "login-");
+  add("web/src/data/fixture.ts", "approval-");
+  add("web/src/data/http.ts", "approval-");
+  add("web/src/data/wire.ts", "plugins-");
+  add("web/src/data/model-catalog.ts", "settings-");
+  add("web/locales/en.json", "success-");
+  add("web/locales/zh-CN.json", "success-");
+  add("packages/chat-surface/src/types.ts", "approval-");
+  for (const file of production) {
+    if (map.has(file)) map.set(file, [...new Set(map.get(file))]);
+  }
+  for (const [file, shots] of map) {
+    results.fileAudit.push({ file, shots: [...new Set(shots)].slice(0, 4), covered: shots.length > 0 });
+    if (production.includes(file) && shots.length === 0) results.uncovered.push(file);
+  }
+  for (const file of production) {
+    if (!map.has(file)) results.uncovered.push(file);
+  }
+}
+
+function renderHtml(report) {
+  const rows = report.checks.map((c) => `<tr class="${c.ok ? "ok" : "bad"}"><td>${c.ok ? "PASS" : "FAIL"}</td><td>${c.name}</td><td><code>${JSON.stringify(c.actual).slice(0, 400)}</code></td></tr>`).join("");
+  const shots = report.shots.map((s) => `<figure><img src="./${s.path}" loading="lazy"><figcaption>${s.path}<br><code>${s.sha256.slice(0, 16)}…</code></figcaption></figure>`).join("");
+  const audit = report.fileAudit.map((a) => `<tr><td><code>${a.file}</code></td><td>${a.shots.map((s) => `<a href="./${s}">${s.split("/").pop()}</a>`).join("<br>")}</td></tr>`).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Keel Slice 3 evidence</title>
+<style>body{font:14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;margin:32px;background:#f7f8f5;color:#1b211c}img{max-width:100%;border:1px solid #ccd3ca;border-radius:8px}figure{margin:0 0 24px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border-bottom:1px solid #d8dfd5;padding:6px 8px;text-align:left;vertical-align:top}tr.bad{background:#fbe4e4}code{font-size:12px}section{margin:40px 0}</style></head><body>
+<h1>Keel Studio · Slice 3 evidence</h1>
+<p>${report.slice} · issue #${report.issue} · generated ${report.generatedAt}</p>
+<p><strong>${report.checks.filter((c) => c.ok).length}/${report.checks.length}</strong> checks · <strong>${report.shots.length}</strong> shots · UNCOVERED ${report.uncovered.length} · overflow ${report.overflow.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length}</p>
+<section><h2>Checks</h2><table>${rows}</table></section>
+<section><h2>Changed production files → after shots</h2><table>${audit}</table></section>
+<section><h2>Screenshots</h2>${shots}</section>
+</body></html>`;
+}
+
+async function runPhase(phase, builds, portBase) {
+  const chrome = await new Chrome(portBase).start();
+  try {
+    const main = resolveBuild(builds.main);
+    await startStatic(main, portBase + 100);
+    const base = `http://127.0.0.1:${portBase + 100}`;
+    log(`capturing ${phase} success routes…`);
+    await captureSuccess(chrome, phase, base);
+    if (phase === "after") {
+      log("capturing five states…");
+      const board = resolveBuild(builds.board);
+      await startStatic(board, portBase + 101);
+      await captureStates(chrome, `http://127.0.0.1:${portBase + 101}`, "board", [
+        { state: "loading", query: "scenario=loading", wait: "[data-testid=board-queue-skeleton]" },
+        { state: "empty", query: "scenario=empty", wait: "[data-testid=board-queue-empty]" },
+        { state: "error", query: "scenario=error", wait: "[data-testid=board-queue-error]" },
+        { state: "permission", query: "scenario=permission", wait: "[data-testid=board-permission]" },
+        { state: "success", query: "scenario=success", wait: "[data-testid=board-row-798]" },
+        { state: "loading", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=loading", wait: "[data-testid=board-queue-skeleton]" },
+        { state: "empty", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=empty", wait: "[data-testid=board-queue-empty]" },
+        { state: "error", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=error", wait: "[data-testid=board-queue-error]" },
+        { state: "permission", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=permission", wait: "[data-testid=board-permission]" },
+        { state: "success", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=success", wait: "[data-testid=board-row-798]" },
+      ]);
+      const bots = resolveBuild(builds.bots);
+      await startStatic(bots, portBase + 102);
+      await captureStates(chrome, `http://127.0.0.1:${portBase + 102}`, "bots", [
+        { state: "loading", query: "scenario=bot-loading&chapter=bots", wait: "[data-testid=bots-index-loading]" },
+        { state: "empty", query: "scenario=bot-empty&chapter=bots", wait: "[data-testid=bots-index-empty]" },
+        { state: "error", query: "scenario=bot-error&chapter=bots", wait: "[data-testid=bots-index-error]" },
+        { state: "permission", query: "scenario=bot-permission&chapter=bots", wait: "[data-testid=page-permission]" },
+        { state: "loading", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=bot-loading&chapter=bots", wait: "[data-testid=bots-index-loading]" },
+        { state: "empty", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=bot-empty&chapter=bots", wait: "[data-testid=bots-index-empty]" },
+        { state: "error", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=bot-error&chapter=bots", wait: "[data-testid=bots-index-error]" },
+        { state: "permission", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=bot-permission&chapter=bots", wait: "[data-testid=page-permission]" },
+      ]);
+      await captureStates(chrome, `http://127.0.0.1:${portBase + 102}`, "teams", [
+        { state: "loading", query: "scenario=team-loading&chapter=teams", wait: "[data-testid=teams-index-loading]" },
+        { state: "empty", query: "scenario=team-empty&chapter=teams", wait: "[data-testid=teams-index-empty]" },
+        { state: "error", query: "scenario=team-error&chapter=teams", wait: "[data-testid=teams-index-error]" },
+        { state: "permission", query: "scenario=team-permission&chapter=teams", wait: "[data-testid=page-permission]" },
+        { state: "loading", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=team-loading&chapter=teams", wait: "[data-testid=teams-index-loading]" },
+        { state: "empty", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=team-empty&chapter=teams", wait: "[data-testid=teams-index-empty]" },
+        { state: "error", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=team-error&chapter=teams", wait: "[data-testid=teams-index-error]" },
+        { state: "permission", vp: VIEWPORTS[0], theme: "dark", locale: "zh-CN", query: "scenario=team-permission&chapter=teams", wait: "[data-testid=page-permission]" },
+      ]);
+      const models = resolveBuild(builds.models);
+      await startStatic(models, portBase + 103);
+      await captureStates(chrome, `http://127.0.0.1:${portBase + 103}`, "settings-models", [
+        { state: "loading", query: "fixture=1&loading=1", wait: "[data-testid=settings-models-loading]" },
+        { state: "empty", query: "fixture=1&emptyProviders=1", wait: "[data-testid=providers-empty]" },
+        { state: "error", query: "fixture=1&settingsError=evidence%20read%20failure", wait: "text:evidence read failure" },
+        { state: "permission", query: "fixture=1&denyModelRead=1", wait: "[data-testid=settings-models-permission]" },
+        { state: "success", query: "fixture=1", wait: "[data-testid=settings-default-model]" },
+      ]);
+      const secrets = resolveBuild(builds.secrets);
+      await startStatic(secrets, portBase + 104);
+      await captureStates(chrome, `http://127.0.0.1:${portBase + 104}`, "settings-secrets", [
+        { state: "loading", query: "fixture=1&scenario=loading", wait: "text:Loading secrets" },
+        { state: "empty", query: "fixture=1&scenario=empty", wait: "text:No secrets yet" },
+        { state: "error", query: "fixture=1&scenario=error", wait: "text:The secret read failed" },
+        { state: "permission", query: "fixture=1&scenario=permission", wait: "text:Secret storage is not enabled" },
+        { state: "success", query: "fixture=1", wait: "[data-testid=settings-secrets]" },
+      ]);
+      const login = resolveBuild(builds.login);
+      await startStatic(login, portBase + 105);
+      await captureStates(chrome, `http://127.0.0.1:${portBase + 105}`, "login", [
+        { state: "loading", query: "scenario=pending", wait: "[data-testid=auth-loading]" },
+        { state: "empty", query: "scenario=bootstrap", wait: "[data-testid=bootstrap-submit]" },
+        { state: "permission", query: "scenario=denied", wait: "[data-testid=auth-denied]" },
+      ]);
+      // The error face needs a refused credential; the success face needs a
+      // signed-in gate plus its logout notice.
+      await chrome.navigate(`http://127.0.0.1:${portBase + 105}/?scenario=login`);
+      await chrome.wait("document.querySelector('[data-testid=login-username]')");
+      await chrome.typeInto('[data-testid="login-username"]', "admin");
+      await chrome.typeInto('[data-testid="login-password"]', "wrong-password");
+      await chrome.click('[data-testid="login-submit"]');
+      await chrome.wait("document.querySelector('[data-testid=auth-denied], text:/Incorrect username or password/')", 15000);
+      await shot(chrome, "after", "login-error-390-light-en");
+      await chrome.navigate(`http://127.0.0.1:${portBase + 105}/?scenario=login`);
+      await chrome.wait("document.querySelector('[data-testid=login-username]')");
+      await chrome.typeInto('[data-testid="login-username"]', "admin");
+      await chrome.typeInto('[data-testid="login-password"]', "correct-password-123");
+      await chrome.click('[data-testid="login-submit"]');
+      await chrome.wait("document.querySelector('[data-testid=harness-logout]')", 15000);
+      await chrome.click('[data-testid="harness-logout"]');
+      await chrome.wait("document.querySelector('[data-testid=auth-notice]')", 15000);
+      await shot(chrome, "after", "login-success-390-light-en");
+      const plugins = resolveBuild(builds.plugins);
+      await startStatic(plugins, portBase + 106);
+      await captureStates(chrome, `http://127.0.0.1:${portBase + 106}`, "plugins", [
+        { state: "permission", query: "fixture=1", wait: "[data-testid=plugins-no-permission]" },
+      ]);
+    }
+  } finally {
+    results.consoleErrors[phase] = [...new Set(chrome.errors)];
+    await chrome.close();
+  }
+}
+
+(async () => {
+  for (const dir of ["before", "after", "after-board", "after-bots", "after-models", "after-secrets", "after-login", "after-plugins"]) {
+    if (!existsSync(path.join(root, dir))) throw new Error(`missing build: ${path.join(root, dir)}`);
+  }
+  mkdirSync(outDir, { recursive: true });
+  const builds = {
+    main: path.join(root, "after"),
+    board: path.join(root, "after-board"),
+    bots: path.join(root, "after-bots"),
+    models: path.join(root, "after-models"),
+    secrets: path.join(root, "after-secrets"),
+    login: path.join(root, "after-login"),
+    plugins: path.join(root, "after-plugins"),
+  };
+  try {
+    await runPhase("before", { ...builds, main: path.join(root, "before") }, 9400);
+    await runPhase("after", builds, 9500);
+  } finally {
+    for (const server of servers) { try { server.close(); } catch { /* closed */ } }
+  }
+  buildFileAudit(new Set(results.shots.map((s) => s.path)));
+  const failed = results.checks.filter((c) => !c.ok);
+  const report = { ...results, pass: failed.length === 0 && results.uncovered.length === 0 && results.overflow.length === 0 && (results.consoleErrors.before?.length ?? 0) === 0 && (results.consoleErrors.after?.length ?? 0) === 0 };
+  writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2) + "\n");
+  writeFileSync(path.join(outDir, "report.html"), renderHtml(report));
+  const readme = `# Keel Studio · Slice 3 evidence\n\n- change: ${report.change} · issue #${report.issue} · ${report.slice}\n- base: ${baseRef}\n- checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots: ${report.shots.length} · UNCOVERED: ${report.uncovered.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length} · overflow: ${report.overflow.length}\n- report: [report.html](./report.html) · JSON: [report.json](./report.json)\n\nSuccess routes are before/after pairs; five states are after-only harness captures (the committed harness entries are evidence-only and never shipped). The static server injects \`#nsh-params\` from the page query for harness scenarios; the product app still reads \`?fixture=1\` from \`location.search\`.\n`;
+  writeFileSync(path.join(outDir, "README.md"), readme);
+  log(`checks ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots ${report.shots.length} · uncovered ${report.uncovered.length} · overflow ${report.overflow.length}`);
+  if (!report.pass || failed.length || results.uncovered.length || results.overflow.length || (results.consoleErrors.before?.length ?? 0) || (results.consoleErrors.after?.length ?? 0)) {
+    console.error("evidence gate failed", { failed: failed.map((c) => c.name), uncovered: results.uncovered, overflow: results.overflow, consoleErrors: results.consoleErrors });
+    process.exitCode = 1;
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -59,8 +59,12 @@ function Harness() {
     if (!forcedSettingsError) return;
     if (store.settingsError() !== forcedSettingsError) store.settingsError.set(forcedSettingsError);
   });
+  const loadingHold = host.params?.loading === true;
   effect(() => {
-    if (store.mode() === "checking") return;
+    if (loadingHold) store.settingsLoading.set(true);
+  });
+  effect(() => {
+    if (store.mode() === "checking" || loadingHold) return;
     const timer = setTimeout(() => {
       void store.loadModelsPanel();
       void store.loadSecrets().then(() => {

@@ -4,14 +4,29 @@
 // switch App.tsx's tests use), so the assertions exercise the real store and the
 // real `SecretsSection`. The demo seeds one long-preview row, one fixed-mask row
 // and one legacy row with no preview (the 「已保存」 state).
-import { cleanup, effect, mount, View } from "nsh";
+import { cleanup, effect, host, mount, View } from "nsh";
 import { store } from "../data/store";
 import { SecretsSection } from "./settings";
+
+const scenario = (): string => String(host.params?.scenario ?? "success");
 
 function Harness() {
   effect(() => {
     if (store.mode() === "checking") return;
-    const timer = setTimeout(() => void store.loadSecrets(), 0);
+    if (scenario() === "loading") {
+      store.secretsLoading.set(true);
+      return;
+    }
+    const timer = setTimeout(() => {
+      void store.loadSecrets().then(() => {
+        if (scenario() === "error") store.secretsError.set("The secret read failed (evidence).");
+        if (scenario() === "empty") store.secrets.set([]);
+        if (scenario() === "permission") {
+          store.secretsAvailable.set(false);
+          store.secretsReason.set("tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured");
+        }
+      });
+    }, 0);
     cleanup(() => clearTimeout(timer));
   });
   return (
