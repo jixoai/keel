@@ -250,6 +250,8 @@ function PickerModelRow(props: { model: () => ModelView }) {
         <Text
           testID={`picker-model-facts-${props.model().providerId}-${props.model().modelId}`}
           style={{
+            flexShrink: 1,
+            minWidth: 0,
             fontSize: typeScale.xs,
             lineHeight: Math.round(typeScale.xs * lineHeight.normal),
             color: color.mutedForeground,

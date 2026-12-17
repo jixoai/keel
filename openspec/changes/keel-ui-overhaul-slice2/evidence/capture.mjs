@@ -496,6 +496,22 @@ async function captureRoutes(chrome, phase, baseUrl) {
         observe(phase, `workspace390welcome-${theme}`, welcome390);
         await shot(chrome, phase, `workspace-welcome-390-${theme}`);
       }
+      // Command palette: rows, placeholder and empty search follow locale.
+      await chrome.click('[data-testid="system-bar-command"]');
+      await chrome.wait("document.querySelector('[data-testid=command-palette]')");
+      await pause(200);
+      await shot(chrome, phase, `command-palette-${vp.name}-${theme}`);
+      observe(phase, `palette${vp.name}-${theme}`, await chrome.evaluate(`(() => {
+        const text = document.body.innerText;
+        return {
+          hasOpenSettings: text.includes("Open settings"),
+          hasZhOpenSettings: text.includes("打开设置"),
+          hasEmptyHint: text.includes("No matching command") || text.includes("没有匹配的命令"),
+        };
+      })()`));
+      await chrome.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+      await chrome.cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+      await pause(250);
       // ── Conversation, approval board, model picker ───────────────────────
       await openWorkspace(chrome, baseUrl);
       await ensureTheme(chrome, theme);
@@ -551,6 +567,12 @@ async function captureRoutes(chrome, phase, baseUrl) {
           hasReasoning: text.includes("Reasoning"),
           hasZhCurrent: text.includes("本会话当前"),
           emptyAction: !!document.querySelector('[data-testid="model-picker-empty-action"]'),
+          factsInside: (() => {
+            const card = document.querySelector('[data-testid="session-model-picker"]');
+            if (!card) return false;
+            const right = card.getBoundingClientRect().right;
+            return [...document.querySelectorAll('[data-testid^="picker-model-facts-"]')].every((el) => el.getBoundingClientRect().right <= right + 1);
+          })(),
         };
       })()`);
       observe(phase, `modelPicker${vp.name}-${theme}`, picker);
@@ -771,6 +793,8 @@ function buildFileAudit(shotIndex) {
     "web/src/data/model-catalog.ts": { before: ["model-picker-1280-dark", "conversation-status-1280-dark"], after: ["model-picker-1280-dark", "conversation-status-1280-dark"], note: "Price/window facts read through t(): free/undeclared and price labels follow the interface language; the picker and status pane show the result." },
     "web/src/data/wire.ts": { before: ["conversation-tools-1280-dark", "conversation-status-1280-dark"], after: ["conversation-tools-1280-dark", "conversation-status-1280-dark"], note: "formatTime follows the interface language (Just now / N min ago / month-day) and model facts/reasoning are localized." },
     "web/src/screens/command-invocation.tsx": { before: ["conversation-approval-1280-dark"], after: ["conversation-approval-1280-dark"], note: "The command row's labels, status/source a11y, result/error copy and copy actions are localized; the fixture has no command row, covered by command TUI tests." },
+    "web/src/screens/books/shell.tsx": { before: ["workspace-list-390-dark", "workspace-welcome-390-dark"], after: ["workspace-list-390-dark", "workspace-welcome-390-dark"], note: "The phone tab bar's More trigger rests on muted ink like every unselected chapter while its sheet is closed (#458); selected chapters keep the brand ink." },
+    "web/src/screens/command-palette.tsx": { before: ["command-palette-1280-dark", "command-palette-390-light"], after: ["command-palette-1280-dark", "command-palette-390-light"], note: "Palette groups, rows, search placeholder, loading and empty copy follow the interface language; the English capture has no hard-coded Chinese row labels." },
     "web/src/screens/composer.tsx": { before: ["conversation-approval-1280-dark", "workspace-welcome-390-dark"], after: ["conversation-approval-1280-dark", "workspace-welcome-390-dark", "conversation-status-1280-dark"], note: "Queue count uses English singular at one; command-path flashes are localized; Stop is a secondary outline while Send stays the only filled primary action." },
     "web/src/screens/conversation.tsx": { before: ["conversation-approval-1280-dark", "conversation-status-1280-dark"], after: ["conversation-approval-1280-dark", "conversation-status-1280-dark", "conversation-failed-1280-dark"], note: "Reconnect/read-only/keyboard copy is localized, the loading face is row-shaped, and the panel keeps its clip box and dock geometry." },
     "web/src/screens/messages.tsx": { before: ["conversation-approval-1280-dark", "conversation-tools-1280-dark"], after: ["conversation-approval-1280-dark", "conversation-tools-1280-dark", "approval-answered-1280-dark", "approval-answered-1280-dark", "conversation-failed-1280-dark"], note: "One bounded decision board with five states; transcript hierarchy and the evidence-only activity spine; all visible copy keyed, Chinese literals preserved." },
@@ -848,6 +872,7 @@ function buildChecks() {
     for (const theme of themes) {
       const p = a[`modelPicker${vp}-${theme}`] ?? {};
       check(`after: model picker facts are English (${vp}/${theme})`, p.hasThisSession === true && p.hasTenant === true && p.hasReset === true && p.hasReasoning === true && p.hasZhCurrent === false, { before: b[`modelPicker${vp}-${theme}`], after: p });
+      check(`after: model picker facts stay inside the dialog (${vp}/${theme})`, p.factsInside === true, p);
     }
   }
   // 1280 status pane: one tool call is "1 call" (not "1 calls").
@@ -864,6 +889,12 @@ function buildChecks() {
     const w = a[`workspace390welcome-${theme}`] ?? {};
     check(`after: 390 welcome composer keeps its bottom inset (${theme})`, !!w.composer && !!w.panel && w.panel.bottom - w.composer.bottom >= 12, { before: b[`workspace390welcome-${theme}`], after: w });
     check(`after: 390 welcome suggestions stay inside the gutter (${theme})`, !!w.suggestion && w.suggestion.x >= 20 && w.suggestion.right <= 371, w.suggestion);
+  }
+  for (const vp of ["1280", "390"]) {
+    for (const theme of themes) {
+      const p = a[`palette${vp}-${theme}`] ?? {};
+      check(`after: command palette rows are English (${vp}/${theme})`, p.hasOpenSettings === true && p.hasZhOpenSettings === false, { before: b[`palette${vp}-${theme}`], after: p });
+    }
   }
   check("after: English welcome title is one phrase (no orphan token assert)", a.workspace1280?.englishCopy?.hasWelcome === true, a.workspace1280?.englishCopy);
   // zh parity.
@@ -890,7 +921,8 @@ function renderHtml(report) {
     ["Conversation · tools expanded (1280)", "conversation-tools-1280"],
     ["Conversation · failed turn (1280)", "conversation-failed-1280"],
     ["Approval · answered (1280)", "approval-answered-1280"],
-        ["Model picker (1280)", "model-picker-1280"],
+        ["Command palette (1280)", "command-palette-1280"],
+    ["Model picker (1280)", "model-picker-1280"],
     ["Conversation + status pane (1280)", "conversation-status-1280"],
     ["Conversation · approval board (390)", "conversation-approval-390"],
     ["Model picker (390)", "model-picker-390"],
