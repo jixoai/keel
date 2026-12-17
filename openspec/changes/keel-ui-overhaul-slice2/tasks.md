@@ -50,3 +50,19 @@
 - 证据：`evidence/20261217-conversation-approval/`，**66/66 checks、117 shots、UNCOVERED=0、console 0/0、overflow 0**（code `a66aed8b`，`sourceDirtyAtCapture=false`）；1280/390 × dark/light，审批开放/已答、工具展开、失败横幅、模型选择器、命令面板、work 五态、zh/en。审批 loading/permission/timeout 由 `approval-batch` harness 三态用例覆盖（截图不易稳定注入，报告已注明）。
 - 基线豁免：1280 无 `session.read` 时双 WorkNavigation 是 `fbb9dc1a` 既有问题，本 slice 不修、不作为通过证据；permission 证据统一先展开侧栏并记录 `sidebarExpanded`。
 - 未覆盖：真实后端/DB、原生窗口材质、真机触控；Board/Bots/Teams/Settings 内容页与 Projects 深层留待 Slice 3–5。
+
+## 9. 复核轮修正（2026-12-17，head `5b8164bd` 起）
+
+- [x] 9.1 CI locale 红：`commands-local-error`、`commands-states`、`oar-run`、`session-freeze` 统一 pin `locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }`；未回退本地化、未改产品行为。session-freeze 冻结态探针确认屏幕上无 Retry（`messages.tsx` 的 `retryable()` 已由 `sessionFreeze().frozen` 门控），失败仅是英文默认下 `Retry this turn` 与中文 label 不匹配。
+- [x] 9.2 `conversation.web.test.tsx`：P11-01 去掉 `-1` 容差与恒真字段；只读截图改写到被忽略的 `.nsh/readonly-390.png`，干净 worktree 10/10（不再依赖未跟踪目录）。
+- [x] 9.3 新增 `approval-conversation.harness.tsx` + `conversation-i18n.tui.test.tsx` 英文用例：timeout / read-only / submitting 走真实 `Conversation -> ApprovalCard` 路径（submitting 用真实 `KeelHttp` + 悬挂 fetch）。
+- [x] 9.4 P1 窄板：暂停按钮与说明改纵向堆叠；证据 `approval-narrow-1280-*` + 位置断言。
+- [x] 9.5 P1 失败态：删除自我指向的内联句；失败原因只留在失败卡（顶部仅 Failed 状态行 + 卡），证据 `conversation-failed-*` 断言 `inlineSelfReference=false`、原因出现 1 次。
+- [x] 9.6 P1 权限证据：接受证据改为 390（单导航、人话原因、管理员下一步、无 `session.read`）；1280 双导航仅保留 `diagnostic-permission-1280-*`，不进 pair、不进 check、不声称修复。
+- [x] 9.7 P2：已答态不可撤销说明；开放态风险说明；模型选择器高亮生效模型（session/tenant 徽标）、底部 fade/inset、390 事实行改为带 chevron 的按钮；390 忙碌条单行（Stop 图标化、模式标签在放得下时保留）；侧栏标题/状态间距 8px；顶部字透加强为 58px 强区；中文 tabs 智能体/项目/会话；附件状态/下载/投递原因与 a11y 全量双语；工作区/项目权限文案去掉裸 key 并给管理员下一步；Retry/关闭/重置/单选触控 44px。
+- [ ] 9.8 已答态审批人/时间：`DecisionView` 无 actor/answeredAt 字段，需后端投影；本 PR 只显示“不可撤销”，不改 API。
+- [ ] 9.9 `settings-checkpoints.tsx` 仍打印 `session.read/session.write`：设置分区不在本 slice 证据面，保持基线；已在 #458 登记。
+- [x] 9.10 证据重跑：`evidence/20261217-review-r2/`，**94/94 checks、125 shots、UNCOVERED=0、console 0/0、overflow 0**，code `5b8164bd`、`sourceDirtyAtCapture=false`；README 写明 head↔codeCommit、权限证据取舍、对话面五态映射。
+- [x] 9.11 规范/代码对齐：活动脊统一为 2px 装饰轨（无节点）；capture 宁缺勿滥：欢迎标题改为按 Range 行顶计数的真实几何断言，不再只查 `hasWelcome`。
+- [ ] 9.12 CI/PR 正文：`gh pr checks` 全绿后把 run 链接/结论写入 PR 正文与 #228（report.json 的 testScope 指向 PR 正文）。
+- [ ] 9.13 基线失败（`fbb9dc1a` 复现，非本 PR 引入）：`conversation.tui` 4 例（64/93 行高、键盘提示、approval 光标）与 `attachment-row.tui` 4 例需要 TUI target；`settings-models` 2 例（provider logo、scroll 0）；`App.tui` 1 例（项目图标提示）。CI 为最终判据。

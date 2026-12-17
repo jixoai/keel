@@ -1,17 +1,21 @@
 # Keel Studio · Slice 2 evidence (2026-12-17)
 
 - change: `keel-ui-overhaul-slice2` · issue #228 · Slice 2 · Conversation, approval board and busy composer
-- base: `fbb9dc1a` @ `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · before build: `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · code: `c5a4eca4505166ea9c491bcc5888d48bdc081311` · sourceDirtyAtCapture: `true`
+- base: `fbb9dc1a` @ `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · before build: `fbb9dc1a84ae472292e3a35a72b024efe7dd0075` · code: `5b8164bd4a08ba3fe065d2449f6f7b453d34e948` · sourceDirtyAtCapture: `false`
 - before package: `2a76b8804ad11713d1d1901ee8ae9ef537d8fa5c6d03e5fb3b578c175980933f` (82 files)
 - after package: `8f6bc6bf4bf568fdd9dcce783f4853f812248dca6e6b67ef3a2d40f879f3c605` (82 files)
 - checks: **94/94** · shots: **125** · UNCOVERED: **0** · console errors: before 0 / after 0 · overflow: 0
 - report: [report.html](./report.html) · machine JSON: [report.json](./report.json)
+- **head vs code**: `code` above (`5b8164bd`) is the source snapshot both packages were
+  built from. This report is committed in the following docs-only commit on the same
+  branch; the PR head may be that evidence commit. CI results for the code head are in
+  the PR body, not in this file.
 
 ## Regenerate
 
 ```bash
 # before = package from origin/main baseline; after = package from this branch
-node openspec/changes/keel-ui-overhaul-slice2/evidence/capture.mjs   --before /tmp/keel-slice2/before --after /tmp/keel-slice2/after   --out openspec/changes/keel-ui-overhaul-slice2/evidence/20261217-review-r2
+node openspec/changes/keel-ui-overhaul-slice2/evidence/capture.mjs   --before /tmp/keel-slice2-r2/before --after /tmp/keel-slice2-r2/after   --out openspec/changes/keel-ui-overhaul-slice2/evidence/20261217-review-r2
 ```
 
 The script starts its own loopback static servers, drives headless Chrome over CDP for
@@ -22,10 +26,21 @@ backend, native window or device is claimed.
 
 English coherence verified in this slice covers the conversation transcript, approval
 board, failure banner, model picker and count plurals. The approval five states are open,
-submitting, success, plus read-only/timeout covered by the TUI/visibility suites. Deferred
-later-slice copy and layouts (Projects deep list/Project form, Board/Bots/Teams/Settings
-content) are listed in `tasks.md`. Known baseline issue out of scope: 1280 permission
-state renders the work navigation twice without session.read (pre-exists baseline; not
-claimed fixed). The changed-test-file list above is only this PR's touched tests; full test
-and CI-run results live in the PR body / tasks.md. Static alpha hosting has no SPA deep-link
+submitting, success, plus read-only/timeout covered by the TUI/visibility suites and the
+new Conversation-path English tests. The conversation-area five faces map to shots as:
+empty `conversation-state-empty-390-*`, error `conversation-failed-*`, permission
+`state-permission-390-*`, success `conversation-approval-*`, loading the row-shaped
+`state-loading-*` / conversation.web skeleton assertion. Deferred later-slice copy and
+layouts (Projects deep list/Project form, Board/Bots/Teams/Settings content) are listed in
+`tasks.md`.
+
+**Permission evidence**: the accepted permission face is the 390 capture
+(`state-permission-390-*`): one navigation, the human reason, the admin next step and no
+raw permission key. At 1280 the baseline still renders WorkNavigation twice without
+`session.read` (issue #458; pre-exists `fbb9dc1a`); that frame is kept only as
+`diagnostic-permission-1280-*`, is excluded from the state pairs and from every check, and
+is not acceptance evidence. Neither side claims the duplicate fixed.
+
+The changed-test-file list above is only this PR's touched tests; full test and CI-run
+results live in the PR body and tasks.md. Static alpha hosting has no SPA deep-link
 fallback: start from the root and navigate.

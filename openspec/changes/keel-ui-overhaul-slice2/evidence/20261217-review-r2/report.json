@@ -2,7 +2,7 @@
   "change": "keel-ui-overhaul-slice2",
   "slice": "Slice 2 · Conversation, approval board and busy composer",
   "issue": 228,
-  "generatedAt": "2026-12-17T14:19:19.143Z",
+  "generatedAt": "2026-12-17T14:23:19.303Z",
   "outDir": "openspec/changes/keel-ui-overhaul-slice2/evidence/20261217-review-r2",
   "checks": [
     {
@@ -2721,7 +2721,7 @@
         "title": "Needs your confirmation",
         "risk": "Submitting this decision takes effect immediately and is recorded in the audit trail.",
         "question": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
-        "deadline": "2:00 left",
+        "deadline": "1:59 left",
         "options": [
           {
             "id": "approval-option-approve-row",
@@ -3649,8 +3649,8 @@
       "phase": "before",
       "name": "approval-answered-1280-dark",
       "path": "before/approval-answered-1280-dark.png",
-      "bytes": 224246,
-      "sha256": "f8dbe77567611e83c6369029e2f8260e51116a62c4707fe6843ff3cc0de04d82",
+      "bytes": 224257,
+      "sha256": "288d5869578719d9ccf6dd69feffe4bdb100126474521ba13b6417c3cd60db63",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3676,8 +3676,8 @@
       "phase": "before",
       "name": "approval-narrow-1280-dark",
       "path": "before/approval-narrow-1280-dark.png",
-      "bytes": 252722,
-      "sha256": "d40facc6c607ccaf66550ac99910a304d36985f78685079e3784fbf43635111b",
+      "bytes": 253768,
+      "sha256": "a4c5c70b252c5ad14416b3977d1cc569d81c32a349215ccdd55514cdc0cf968d",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3685,8 +3685,8 @@
       "phase": "before",
       "name": "conversation-status-1280-dark",
       "path": "before/conversation-status-1280-dark.png",
-      "bytes": 252623,
-      "sha256": "a5c3bd80a0970c2890b4fd31d33362ed4cca5e9a9779db096f193082db878f04",
+      "bytes": 253685,
+      "sha256": "17677e52695d27a0e0faf11d41d4903bef833d14de778c61445e98b29fe316c8",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3739,8 +3739,8 @@
       "phase": "before",
       "name": "conversation-tools-1280-light",
       "path": "before/conversation-tools-1280-light.png",
-      "bytes": 188548,
-      "sha256": "28cfbef227bbf0c42f037560d1fcb8d6ccf09af429fd9cf535a8306a1356cafe",
+      "bytes": 188810,
+      "sha256": "70dd88ad0386e1dbd6e3ed2f36636fb8bba41545190d3e083670342e687f079e",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3757,8 +3757,8 @@
       "phase": "before",
       "name": "approval-narrow-1280-light",
       "path": "before/approval-narrow-1280-light.png",
-      "bytes": 253067,
-      "sha256": "757c9b4098f7bf4b323c8f9567a965e5106996a9afbb18d2ad236bf4fcce7dea",
+      "bytes": 253157,
+      "sha256": "9c6cda912a69b12441b722b5755874379e8891a397530a87ca68d8e464c21143",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3971,8 +3971,8 @@
     },
     {
       "phase": "before",
-      "name": "state-permission-baseline-1280-dark",
-      "path": "before/state-permission-baseline-1280-dark.png",
+      "name": "diagnostic-permission-1280-dark",
+      "path": "before/diagnostic-permission-1280-dark.png",
       "bytes": 63341,
       "sha256": "1b7e4bb9ea4e9a2c7d5e501f53418836f480f974ca664deb05ecd8d5e4610982",
       "viewportWidth": 1280,
@@ -4016,8 +4016,8 @@
     },
     {
       "phase": "before",
-      "name": "state-permission-baseline-1280-light",
-      "path": "before/state-permission-baseline-1280-light.png",
+      "name": "diagnostic-permission-1280-light",
+      "path": "before/diagnostic-permission-1280-light.png",
       "bytes": 60837,
       "sha256": "04eafffd9b09677e9529968c62add1635410bbb77c2dc69c2af22f9cf7ee18c5",
       "viewportWidth": 1280,
@@ -4135,8 +4135,8 @@
       "phase": "after",
       "name": "workspace-welcome-1280-dark",
       "path": "after/workspace-welcome-1280-dark.png",
-      "bytes": 184263,
-      "sha256": "0ab3de6b80f9f6279b3b490fdc2166158aa9441b3e21d5ae722c30dee163abf8",
+      "bytes": 185745,
+      "sha256": "5e54b4ac9f3fb1da84594bb78e023d652a3dcdff7326c750391134cb41566846",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4144,8 +4144,8 @@
       "phase": "after",
       "name": "command-palette-1280-dark",
       "path": "after/command-palette-1280-dark.png",
-      "bytes": 201644,
-      "sha256": "d02f8296d61a86392b8c484a4238f9f0049d62ca74a0dc611e53e0333fe5d5b2",
+      "bytes": 198244,
+      "sha256": "13424aad05564b2e574da2fbf0647be1ea50b9891532085f727a39eaaa663716",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4180,8 +4180,8 @@
       "phase": "after",
       "name": "conversation-tools-1280-dark",
       "path": "after/conversation-tools-1280-dark.png",
-      "bytes": 223502,
-      "sha256": "19a508fbeb2845c9d620a4500e43a82a9b86f9aa07a836c7d9532539f7a4da59",
+      "bytes": 223503,
+      "sha256": "9d95b289109b0a5daf4a47eaac98c96cd70a849c982fb0c36070d45d4cec6811",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4252,8 +4252,8 @@
       "phase": "after",
       "name": "approval-answered-1280-light",
       "path": "after/approval-answered-1280-light.png",
-      "bytes": 221110,
-      "sha256": "a6fa375a784be8d91531ae48abf998ae124c1aa211e2f880f1f3f18e8a7caf87",
+      "bytes": 221099,
+      "sha256": "c75980d090c161bd0e2306cff6c76692e50e72efc109845755349215180c72f7",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -4297,8 +4297,8 @@
       "phase": "after",
       "name": "workspace-list-390-dark",
       "path": "after/workspace-list-390-dark.png",
-      "bytes": 88821,
-      "sha256": "72eea4d5692c071d1fc843b13479451776b7c02f66ad54240a130fbbe3fd9cab",
+      "bytes": 88843,
+      "sha256": "835d0f33f474514849833d2049180a1d715d1c526a5181c342a5efa889e30446",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4378,8 +4378,8 @@
       "phase": "after",
       "name": "workspace-list-390-light",
       "path": "after/workspace-list-390-light.png",
-      "bytes": 88871,
-      "sha256": "f68672258644668c26e108a8bad29d78673f6bcff85772cc54b1c8e23c3dc7ac",
+      "bytes": 88857,
+      "sha256": "2b166503409b44ad60531db8a1df6b17ea52919a84d0f29277b8917cddc1ad51",
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4493,8 +4493,8 @@
     },
     {
       "phase": "after",
-      "name": "state-permission-baseline-1280-dark",
-      "path": "after/state-permission-baseline-1280-dark.png",
+      "name": "diagnostic-permission-1280-dark",
+      "path": "after/diagnostic-permission-1280-dark.png",
       "bytes": 71604,
       "sha256": "eeb47ba11caea59f14afe5bef5570fc935feee972cca8ade4efba79b8736900d",
       "viewportWidth": 1280,
@@ -4538,8 +4538,8 @@
     },
     {
       "phase": "after",
-      "name": "state-permission-baseline-1280-light",
-      "path": "after/state-permission-baseline-1280-light.png",
+      "name": "diagnostic-permission-1280-light",
+      "path": "after/diagnostic-permission-1280-light.png",
       "bytes": 68791,
       "sha256": "2ba3e6ebdd731b01d7fae26052edba8f4a714b424b7c967cb8712b310b39b570",
       "viewportWidth": 1280,
@@ -4729,8 +4729,8 @@
       "phase": "after",
       "name": "zh-conversation-tools-1280-dark",
       "path": "after/zh-conversation-tools-1280-dark.png",
-      "bytes": 220048,
-      "sha256": "e12d4991eb71ead1024345a797e6d6c97321209aa11dea3638b18320d5d21c07",
+      "bytes": 219760,
+      "sha256": "f4b962fbb7d3f8afa512f3287e53f68908df0eb0bd6ed3d79c5854b0be33243b",
       "viewportWidth": 1280,
       "scrollWidth": 1280
     }
@@ -5095,8 +5095,8 @@
   "baseRef": "fbb9dc1a",
   "baseCommit": "fbb9dc1a84ae472292e3a35a72b024efe7dd0075",
   "beforeBuildCommit": "fbb9dc1a84ae472292e3a35a72b024efe7dd0075",
-  "codeCommit": "c5a4eca4505166ea9c491bcc5888d48bdc081311",
-  "sourceDirtyAtCapture": true,
+  "codeCommit": "5b8164bd4a08ba3fe065d2449f6f7b453d34e948",
+  "sourceDirtyAtCapture": false,
   "before": {
     "dist": "/tmp/keel-slice2-r2/before/Keel",
     "sha256": "2a76b8804ad11713d1d1901ee8ae9ef537d8fa5c6d03e5fb3b578c175980933f"

@@ -802,7 +802,7 @@ async function captureStates(chrome, phase, baseUrl) {
         await shot(chrome, phase, `conversation-state-empty-${vp.name}-${theme}`);
         observe(phase, `conversationStateEmpty-${vp.name}-${theme}`, await chrome.evaluate("document.body.innerText.slice(0, 400)"));
       } else {
-        await shot(chrome, phase, `state-permission-baseline-${vp.name}-${theme}`);
+        await shot(chrome, phase, `diagnostic-permission-${vp.name}-${theme}`);
         observe(phase, `statePermissionBaseline-${vp.name}-${theme}`, permission);
       }
     }
