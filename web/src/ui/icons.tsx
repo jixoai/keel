@@ -55,6 +55,8 @@ export type IconName =
   | "activity"
   | "download"
   | "lock"
+  | "eye"
+  | "eye-off"
   | "inbox"
   | "user-plus"
   | "database";
@@ -151,6 +153,18 @@ const paths: Record<Exclude<IconName, "stop" | "dots">, string[]> = {
   download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
   // lucide's `lock` (a narrowed/omitted capability).
   lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4"],
+  // lucide's `eye` and `eye-off` (the password toggle): the open eye, and the
+  // eye cut by a slash.
+  eye: [
+    "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+    "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  ],
+  "eye-off": [
+    "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
+    "M14.084 14.158a3 3 0 0 1-4.242-4.242",
+    "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+    "M2 2l20 20",
+  ],
   // lucide's `user-plus` (加入权限组).
   "user-plus": [
     "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",

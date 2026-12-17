@@ -21,6 +21,7 @@
 // | placeholder | string? | – | shown while empty |
 // | rows | number? | 3 | textarea only: minimum visible lines |
 // | masked / maxLength / readonly / autoFocus | boolean/number? | – | native pass-through |
+// | autoComplete | AutoComplete \| TextContentType? | – | autofill contract (a password's `current-password`) |
 // | submitBehavior | "submit" \| "blurAndSubmit" \| "newline"? | – | Return's behavior |
 // | onChange | (value: string) => void? | – | every edit |
 // | onSubmit | (text: string) => void? | – | Return (with `submitBehavior`) |
@@ -62,7 +63,7 @@
 // edge + ring) · disabled (dimmed, no presses). TUI: the group is one row; a
 // press on a text addon puts the keys in the control, a press on a button is the
 // button's alone.
-import type { InputRef, InputStyle, JSX, Signal, StyleProp, ViewStyle } from "nsh";
+import type { AutoComplete, InputRef, InputStyle, JSX, Signal, StyleProp, TextContentType, ViewStyle } from "nsh";
 import { context, signal, Text, View } from "nsh";
 import { Input as NativeInput } from "nsh/base";
 import type { IconName } from "../../icons";
@@ -174,6 +175,7 @@ export function InputGroupInput(props: {
   defaultValue?: string;
   placeholder?: string;
   masked?: boolean;
+  autoComplete?: AutoComplete | TextContentType;
   disabled?: boolean;
   maxLength?: number;
   readonly?: boolean;
@@ -194,6 +196,7 @@ export function InputGroupInput(props: {
       defaultValue={props.defaultValue}
       placeholder={props.placeholder}
       masked={props.masked}
+      autoComplete={props.autoComplete}
       disabled={props.disabled || group.disabled()}
       maxLength={props.maxLength}
       readonly={props.readonly}
