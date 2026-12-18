@@ -10,7 +10,7 @@
 // outside the app. `TextView` supplies the blocks, syntax highlighting and
 // copy behavior; this module supplies the chat normalization, the theme
 // tokens and the streaming caret.
-import { openUrl, View } from "nsh";
+import { openUrl, reduceMotion, View } from "nsh";
 import { TextView } from "nsh/base";
 import { store } from "../data/store";
 import { color, font, lineHeight, radius, space, typeScale } from "../ui/kit";
@@ -54,9 +54,9 @@ function StreamCaret() {
         marginLeft: space.xxs,
         borderRadius: radius.pill,
         backgroundColor: color.brand,
-        animationName: "pulse",
-        animationDuration: 900,
-        animationIterationCount: "infinite",
+        animationName: reduceMotion() ? undefined : "pulse",
+        animationDuration: reduceMotion() ? 0 : 900,
+        animationIterationCount: reduceMotion() ? undefined : "infinite",
       }}
     />
   );

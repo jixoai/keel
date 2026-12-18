@@ -277,7 +277,22 @@ export function SheetHead(props: {
         </Text>
         {props.badges}
         {props.actions ? (
-          <View style={{ marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <View
+            testID={props.testID ? `${props.testID}-actions` : undefined}
+            style={{
+              // A phone gives the page's primary actions their own row: the
+              // title keeps its full width instead of competing with a button
+              // for the same line.
+              marginLeft: isMobile() ? 0 : "auto",
+              width: isMobile() ? "100%" : undefined,
+              flexBasis: isMobile() ? "100%" : undefined,
+              flexDirection: "row",
+              alignItems: "center",
+              flexWrap: "wrap",
+              justifyContent: isMobile() ? "flex-end" : "flex-start",
+              gap: space.sm,
+            }}
+          >
             {props.actions}
           </View>
         ) : null}
@@ -716,9 +731,12 @@ export function StateNote(props: { tone: "info" | "warning" | "danger" | "succes
 
 // ---- the five states ------------------------------------------------------
 
-/** Loading: a paper-shaped skeleton (rows matching the table's own rhythm). */
+/** Loading: a paper-shaped skeleton whose head and rows match the table's own
+ * structure (a column-label band, then one block per column on each row). A
+ * single text bar is not a table skeleton: it cannot show the row rhythm the
+ * real data will take. */
 export function PageLoading(props: { rows?: number; label?: string; testID?: string }) {
-  const rows = () => props.rows ?? 6;
+  const rows = () => Math.max(5, props.rows ?? 6);
   const label = () => props.label ?? t("common.loading");
   return (
     <View
@@ -730,7 +748,25 @@ export function PageLoading(props: { rows?: number; label?: string; testID?: str
         <Skeleton width={180} height={22} accessibilityLabel={label()} />
         <Skeleton width="55%" height={12} accessibilityLabel={label()} />
       </View>
-      <View style={{ flexDirection: "column", gap: 0 }}>
+      <View testID="skeleton-table" style={{ flexDirection: "column", gap: 0 }}>
+        <View
+          testID="skeleton-head"
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.md,
+            height: rowHeight.compact,
+            paddingHorizontal: space.md,
+            backgroundColor: color.muted,
+            borderBottomWidth: 1,
+            borderBottomColor: color.border,
+          }}
+        >
+          <Skeleton width="18%" height={10} accessibilityLabel={label()} />
+          <Skeleton width="42%" height={10} accessibilityLabel={label()} />
+          <Skeleton width="16%" height={10} accessibilityLabel={label()} />
+          <Skeleton width="12%" height={10} accessibilityLabel={label()} />
+        </View>
         <Each of={Array.from({ length: rows() }, (_, index) => index)} key={(index) => index}>
           {(index) => (
             <View
@@ -740,6 +776,7 @@ export function PageLoading(props: { rows?: number; label?: string; testID?: str
                 alignItems: "center",
                 gap: space.md,
                 height: rowHeight.base,
+                paddingHorizontal: space.md,
                 borderBottomWidth: 1,
                 borderBottomColor: color.border,
               }}

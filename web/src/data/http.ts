@@ -2,7 +2,7 @@
 // `SurfaceCommands` that write through it. Same origin by default (`keel
 // serve` hosts the web build, the API and the stream), so no CORS and no
 // tenant headers in the browser; a dev origin can be passed explicitly.
-import { platform, Storage } from "nsh";
+import { locale, platform, Storage } from "nsh";
 import { t } from "nsh/i18n";
 import type {
   AttachmentPart,
@@ -661,12 +661,31 @@ function serviceUnavailableMessage(message: string | undefined): string {
 /** One sentence per refusal status, with the server's own message appended when
  * it adds information (a 403's reason, a 400's field). Never replaces the
  * server's code: the caller still holds the KeelApiError. */
+/** Backend sentences are Chinese today. An English surface must not paste one
+ * into an otherwise English error: the localized status sentence carries the
+ * meaning and the request id/code carry the trace. Chinese keeps its detail. */
+const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+export function localizedServerDetail(message: string | undefined): string {
+  const detail = (message ?? "").trim();
+  if (!detail) return "";
+  return locale().toLowerCase().startsWith("en") && CJK.test(detail) ? "" : detail;
+}
+
+/** A server message when it is safe to show on the current locale, otherwise
+ * the caller's localized fallback. */
+export function localizedServerMessage(message: string | undefined, fallback: string): string {
+  return localizedServerDetail(message) || fallback;
+}
+
 export function errorMessageOf(error: unknown): string {
   if (!(error instanceof KeelApiError)) {
-    return error instanceof Error && error.message ? error.message : String(error);
+    const message = error instanceof Error && error.message ? error.message : String(error);
+    if (!localizedServerDetail(message)) return message ? t("error.unexpected") : String(error);
+    return message;
   }
-  const detail = error.message && error.message !== "HTTP " + error.status
-    ? t("error.detailSuffix", { detail: error.message })
+  const serverDetail = localizedServerDetail(error.message);
+  const detail = serverDetail && error.message !== "HTTP " + error.status
+    ? t("error.detailSuffix", { detail: serverDetail })
     : "";
   switch (error.status) {
     case 400:
@@ -686,9 +705,9 @@ export function errorMessageOf(error: unknown): string {
         ? t("error.rateLimitedRetry", { seconds: error.retryAfterSeconds })
         : t("error.rateLimited");
     case 503:
-      return serviceUnavailableMessage(error.message);
+      return serviceUnavailableMessage(localizedServerDetail(error.message));
     default:
-      return error.message || t("error.requestFailed", { status: error.status });
+      return localizedServerMessage(error.message, t("error.requestFailed", { status: error.status }));
   }
 }
 

@@ -115,6 +115,15 @@ test("English: queue labels are translated and contain no Chinese fallback", asy
   expect(text).toContain("Claimed");
   expect(text).toContain("Dependencies");
   expect(text).toContain("Oldest first");
+  // One applied filter is singular: `1 filters` was the shipped bug.
+  await view.press("id:board-filter-archive");
+  await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+  await view.press("id:board-filter-done");
+  await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+  const filtered = view.texts().join("\n");
+  expect(filtered).toContain("Filters · 1");
+  expect(filtered).toContain("1 filter");
+  expect(filtered).not.toContain("1 filters");
   expect(text).not.toContain("任务队列");
   expect(text).not.toContain("新建任务");
   expect(text).not.toContain("正在连接实时更新");

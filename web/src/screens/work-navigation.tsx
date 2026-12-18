@@ -1,5 +1,5 @@
 // #228 Phase 3 · 2026-12-14：一份 Session 索引，三种工作投影；项目与 Pin 仅读写既有服务端契约。
-import { Clipboard, cleanup, effect, LayoutAnimation, platform, signal, Text, View } from "nsh";
+import { Clipboard, cleanup, effect, LayoutAnimation, platform, reduceMotion, signal, Text, View } from "nsh";
 import { t } from "nsh/i18n";
 import { tCount } from "../ui/locale";
 import type { SessionSummary } from "../data/contract";
@@ -996,12 +996,27 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
   );
 }
 
+/** The session list's only layout animation. Reduced motion removes it rather
+ * than shortening it: a reorder is information, not feedback, and the new
+ * order is already final in the same frame. Exported so the rule is pinned by
+ * a test instead of only living in an effect. */
+export const sessionListAnimation = (reduced: boolean) =>
+  reduced
+    ? null
+    : {
+        duration: 220,
+        create: { type: "linear" as const, property: "opacity" as const },
+        update: { type: "easeInEaseOut" as const },
+        delete: { type: "linear" as const, property: "opacity" as const },
+      };
+
 export function WorkNavigation(props: { onSelect: (id: string) => void; activeId: string | null; wide: boolean }) {
   let sessionOrder = "";
   effect(() => {
     const next = store.sessions().map((row) => `${row.sessionId}:${row.updatedAt ?? row.lastMessageAt ?? ""}`).join("|");
     if (sessionOrder && next !== sessionOrder) {
-      LayoutAnimation.configureNext({ duration: 220, create: { type: "linear", property: "opacity" }, update: { type: "easeInEaseOut" }, delete: { type: "linear", property: "opacity" } });
+      const animation = sessionListAnimation(reduceMotion());
+      if (animation) LayoutAnimation.configureNext(animation);
     }
     sessionOrder = next;
   });

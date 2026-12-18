@@ -757,7 +757,11 @@ test("TUI: Slice 4 P2 — Bots 表头合并模型列；Teams 使命在 1280 完�
   await view.waitFor("id:teams-table-head");
   // The fixture mission is longer than the old 200px column; the table must
   // carry the whole sentence, not a 12-character ellipsis.
-  expect(view.texts().join("\n")).toContain("先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。");
+  const mission = "先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。";
+  expect(view.texts().join("\n")).toContain(mission);
+  // The table cell keeps two lines and the full sentence is still rendered
+  // there; the tooltip/accessibility wrapper is asserted by the component
+  // wiring (the kit's Tooltip tests), not by a TUI label lookup.
 }, 120_000);
 
 test("TUI: Slice 4 P2 — Bots 英文表头不折行，错误/空态不伪造计数与重复 Add", async () => {

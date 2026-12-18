@@ -544,6 +544,9 @@ export interface FixtureIdentityOptions {
   navigationDelayMs?: number;
   navigationFailOnce?: boolean;
   deniedPermissions?: Array<"session.read" | "project.read" | "project.manage" | "session.pin">;
+  /** Evidence-only audit read face for the five-state capture in the real App
+   * shell (`?fixture=1&recordsState=error`). A product launch never sets it. */
+  recordsState?: "loading" | "empty" | "error" | "forbidden" | "unavailable";
 }
 
 export class FixtureIdentity implements IdentityApi {
@@ -2044,6 +2047,12 @@ export class FixtureIdentity implements IdentityApi {
   // ---- records -------------------------------------------------------------
 
   async listAuditEvents(query: AuditQuery = {}): Promise<IdentityPage<AuditEventView>> {
+    const face = this.options.recordsState;
+    if (face === "loading") return new Promise(() => {});
+    if (face === "empty") return { items: [], limit: query.limit ?? 100, hasMore: false };
+    if (face === "error") throw new KeelApiError(500, "服务暂时没有响应", [], undefined, "fixture_records_error", {}, "req-records");
+    if (face === "forbidden") throw new KeelApiError(403, t("error.permission", { detail: "" }), [], undefined, "fixture_records_forbidden", { requiredKey: "audit.read" }, "req-records");
+    if (face === "unavailable") throw new KeelApiError(501, "audit read is not served", [], undefined, "fixture_records_unavailable", {}, "req-records");
     const limit = Math.max(1, Math.min(500, query.limit ?? 100));
     const since = query.since ? Date.parse(query.since) : Number.NEGATIVE_INFINITY;
     const kinds = query.kind ? new Set(query.kind.split(",")) : null;

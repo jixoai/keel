@@ -4,7 +4,7 @@
 // first (the server's order, never re-sorted), a row per task with its state,
 // needs, owner and lease/outcome. The five states keep the tabs and filters
 // visible, so a retry never loses the reader's place.
-import { signal, Text, View, keymap, type ViewRef } from "nsh";
+import { Text, View, keymap, platform, type ViewRef } from "nsh";
 import { t } from "nsh/i18n";
 import {
   Badge,
@@ -29,11 +29,13 @@ import {
   weight,
   type BadgeVariant,
   corners,
+  iconSize,
   rowHeight,
   column,
   touchTarget,
   touchTargetStyle,
 } from "../../ui/kit";
+import { Icon } from "../../ui/icons";
 import {
   BOARD_OPEN_SUB_TABS,
   BOARD_PRIMARY_STATE_TABS,
@@ -43,6 +45,7 @@ import {
   boardStateTabLabel,
   activeFilterCount,
   boardActorName,
+  boardChannelSwitcherItems,
   boardDeadlineText,
   boardFailureCopy,
   boardLabelFacets,
@@ -67,7 +70,18 @@ import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import { workNavigation } from "../../data/work-navigation";
 import { copyText, fieldHeightProp, isMobile, PageEmpty, PressRow, StateNote, touchStyle } from "../books/common";
-import { boardDialog, filterSheetOpen, newTaskOpen, projectFilterRetry, queueCursor } from "./state";
+import {
+  boardDialog,
+  channelManageOpen,
+  filterSheetOpen,
+  newChannelOpen,
+  newChannelPath,
+  newTaskOpen,
+  projectFilterRetry,
+  queueCursor,
+  requestFilterSheetClose,
+  takeFilterCloseQuery,
+} from "./state";
 
 const toneVariant = (tone: BoardTone): BadgeVariant =>
   tone === "destructive"
@@ -83,12 +97,6 @@ const toneVariant = (tone: BoardTone): BadgeVariant =>
             : tone === "default"
               ? "default"
               : "secondary";
-
-/** The query to restore after the Filters sheet closes. NSH gives the sheet a
- * history entry and pops it on close; an address written while it was open can
- * be the entry that pop removes, which used to revert a filter chosen in the
- * sheet the moment Done/backdrop closed it. */
-const filterCloseQuery = signal<BoardQuery | null>(null);
 
 /** The phone filter sheet's height: enough for the five Selects and the
  * archive toggle on the 844px phone. */
@@ -250,16 +258,67 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
   );
 }
 
+/** The Filters sheet's channel control (issue #187, Slice 5). The active
+ * channel is the queue's channel filter, so switching here changes the same
+ * query the filter controls and the new-task sheet read. The old header
+ * 「频道与视图」 disclosure repeated this control; the sheet is now the one
+ * place. Readers can switch; only board.manage sees the management entry. */
+function ChannelSwitcher() {
+  const active = () => boardStore.activeChannel();
+  const items = () =>
+    boardChannelSwitcherItems(
+      boardStore.channels(),
+      boardStore.channelAdmin(),
+      boardStore.canManageChannels() && boardStore.channelAdminPhase() === "ready",
+      active(),
+      (path: string) => boardStore.channelLabel(path),
+    );
+  const canCreate = () => (can("board.write") || can("board.manage")) && boardStore.canCreateChannel();
+  return (
+    <View testID="board-channel-switcher" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
+      <Icon name="layers" size={iconSize.md} tint={color.mutedForeground} />
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.channel.current")}</Text>
+      <View style={{ minWidth: isMobile() ? "100%" : column.node, flexGrow: 1, maxWidth: isMobile() ? "100%" : column.nodemax }}>
+        <Select
+          testID="board-filter-channel"
+          items={items()}
+          value={active()}
+          placeholder={t("board.channel.all")}
+          size="field"
+          height={fieldHeightProp()}
+          accessibilityLabel={t("board.channel.switchA11y")}
+          onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
+        />
+      </View>
+      <If when={boardStore.canManageChannels() || canCreate()}>
+        <Button
+          testID="board-channel-manage"
+          variant="outline"
+          size="field"
+          icon={boardStore.canManageChannels() ? "settings" : "plus"}
+          label={boardStore.canManageChannels() ? t("board.channel.manage") : t("board.channel.create")}
+          accessibilityLabel={boardStore.canManageChannels() ? t("board.channel.manage") : t("board.channel.create")}
+          onPress={() => {
+            if (boardStore.canManageChannels()) {
+              // The route-entry preload already has the list; opening the
+              // sheet must not fire a second read (review P3).
+              void boardStore.ensureChannelAdmin();
+              channelManageOpen.set(true);
+            } else {
+              newChannelPath.set("");
+              newChannelOpen.set(true);
+            }
+          }}
+          style={touchStyle()}
+        />
+      </If>
+    </View>
+  );
+}
+
 function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
-  // Archived channels are not offered as a new filter; the one already being
-  // filtered stays visible by path so the page is not silently lying.
-  const channels = () => boardStore.channelChoices(props.query.channel);
   const facets = () => boardLabelFacets(boardStore.cache());
   const actors = () => boardStore.actors();
-  const channelItems = () => [
-    { value: "", title: t("board.channel.all") },
-    ...channels().map((channel) => ({ value: channel.path, title: boardStore.channelLabel(channel.path) })),
-  ];
   const labelItems = () => {
     const items = [{ value: "", title: t("board.filter.allLabels") }];
     for (const facet of facets()) {
@@ -298,19 +357,6 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
       testID="board-filter-bar"
       style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}
     >
-      <View style={{ minWidth: isMobile() ? "100%" : column.filterWide, flexGrow: 1 }}>
-        <Select
-          testID="board-filter-channel"
-          items={channelItems()}
-          value={props.query.channel}
-          placeholder={t("board.channel.all")}
-          disabled={props.disabled}
-          size="field"
-          height={fieldHeightProp()}
-          accessibilityLabel={t("board.filter.channelA11y")}
-          onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
-        />
-      </View>
       <If when={projectFilterAvailable()}>
         <View style={{ minWidth: isMobile() ? "100%" : column.filter, flexGrow: 1 }}>
           <Select
@@ -537,7 +583,9 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
         else={
           <>
             <View style={{ width: column.boardId, flexShrink: 0, flexDirection: "column", gap: space.xxs }}>
-              <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>#{props.row.id}</Text>
+              <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.foreground }}>
+                {platform.idiom === "terminal" && props.selected ? "› " : ""}#{props.row.id}
+              </Text>
               <StateBadge state={state()} testID={`board-row-state-${props.row.id}`} />
             </View>
             <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
@@ -590,7 +638,9 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
             prefix on the state line, not a left rail that squeezes the title
             into three lines. */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}>
-          <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>#{props.row.id}</Text>
+          <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+            {platform.idiom === "terminal" && props.selected ? "› " : ""}#{props.row.id}
+          </Text>
           <StateBadge state={state()} testID={`board-row-state-${props.row.id}`} />
           <View style={{ flex: 1 }} />
           <Text
@@ -927,13 +977,9 @@ export function BoardQueue(props: {
     queueCursor.set(next);
   };
   const guard = () => !boardDialog() && !newTaskOpen() && !filterSheetOpen();
-  const closeFilterSheet = () => {
-    filterCloseQuery.set(query());
-    filterSheetOpen.set(false);
-  };
+  const closeFilterSheet = () => requestFilterSheetClose(query());
   const afterFilterSheetClosed = () => {
-    const kept = filterCloseQuery();
-    filterCloseQuery.set(null);
+    const kept = takeFilterCloseQuery();
     if (kept === null) return;
     // Let the overlay's own history pop settle, then put the chosen query
     // back if that pop reverted it. Applying it twice is harmless: the store
@@ -984,6 +1030,20 @@ export function BoardQueue(props: {
   return (
     <View testID="board-queue" style={{ flexDirection: "column", flex: 1, minHeight: 0 }}>
       <StateTabs query={query()} onOpenFilters={() => filterSheetOpen.set(true)} filterCount={activeFilterCount(query())} />
+      <If when={platform.idiom === "terminal"}>
+        {/* The terminal draws no hover and no background on a selected row:
+            the hint is the focus entry and its text names the keys that work
+            before a pointer ever touches the list. */}
+        <View
+          testID="board-keyboard-hint"
+          role="button"
+          accessibilityLabel={t("board.keyboardHintA11y")}
+          onPress={() => move(0)}
+          style={{ paddingTop: space.xs }}
+        >
+          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("board.keyboardHint")}</Text>
+        </View>
+      </If>
       <ProjectFilterNote />
       {/* Applied conditions stay visible as chips; the five Select controls
           themselves live behind Filters at every width. */}
@@ -1034,6 +1094,7 @@ export function BoardQueue(props: {
         }
       >
         <ScrollArea testID="board-filter-sheet-body" style={{ flex: 1, minHeight: 0 }}>
+          <ChannelSwitcher />
           <ActiveFilterChips query={query()} />
           <FilterBar query={query()} />
         </ScrollArea>

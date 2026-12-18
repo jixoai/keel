@@ -18,6 +18,21 @@ test("503: an already-prefixed English detail is not wrapped twice", () => {
   }
 });
 
+test("English errors drop a Chinese server detail", () => {
+  setLocale("en");
+  try {
+    expect(errorMessageOf(new KeelApiError(500, "服务暂时没有响应"))).toBe("Request failed (HTTP 500).");
+    expect(errorMessageOf(new KeelApiError(503, "维护窗口"))).toBe("Service unavailable");
+    expect(errorMessageOf(new KeelApiError(403, "缺少权限", [], undefined, undefined, { requiredKey: "audit.read" }))).toBe(
+      "Permission denied: audit.read",
+    );
+    // An English detail is still useful and stays.
+    expect(errorMessageOf(new KeelApiError(500, "upstream timed out"))).toContain("upstream timed out");
+  } finally {
+    setLocale("zh-CN");
+  }
+});
+
 test("503: Chinese detail keeps one prefix", () => {
   setLocale("zh-CN");
   expect(errorMessageOf(new KeelApiError(503, "服务暂不可用，请稍后重试。"))).toBe("服务暂不可用，请稍后重试。");

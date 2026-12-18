@@ -7,6 +7,7 @@
 // state (the filters live in its search).
 import { effect, keymap, Text, View } from "nsh";
 import { t } from "nsh/i18n";
+import { tCount } from "../../ui/locale";
 import {
   Badge,
   Button,
@@ -22,7 +23,6 @@ import {
   radius,
   space,
   typeScale,
-  iconSize,
   column,
   corners,
   rowHeight,
@@ -30,7 +30,6 @@ import {
 } from "../../ui/kit";
 import {
   activeFilterCount,
-  boardChannelSwitcherItems,
   boardClock,
   boardFailureCopy,
   boardQueryFromSearch,
@@ -57,17 +56,16 @@ import {
   navigateAfterDialogClose,
   touchStyle,
 } from "../books/common";
-import { Icon } from "../../ui/icons";
 import { BoardPermission } from "./permission";
 import { BoardQueue, applyBoardQuery } from "./queue";
 import { BoardTaskPage, TaskDialogs, bindTaskKeys } from "./task";
 import { BoardSyncStatus } from "./sync";
 import { BoardAutomation } from "./automation";
-import { BoardContextDisclosure } from "./layout";
 import {
   boardDialog,
   closeDialog,
   filterSheetOpen,
+  requestFilterSheetClose,
   newTaskChannel,
   newTaskClaim,
   newTaskFor,
@@ -125,69 +123,15 @@ const sameQuery = (left: BoardQuery, right: BoardQuery): boolean =>
   left.archived === right.archived &&
   left.project === right.project;
 
-// ---- channel switcher -----------------------------------------------------
-
-/** The header's channel control (issue #187). The active channel is the queue's
- * channel filter, so switching here changes the same query the filter bar and
- * the new-task sheet read. Readers can switch; only board.manage sees the
- * management entry. */
-function ChannelSwitcher() {
-  const active = () => boardStore.activeChannel();
-  const items = () =>
-    boardChannelSwitcherItems(
-      boardStore.channels(),
-      boardStore.channelAdmin(),
-      boardStore.canManageChannels() && boardStore.channelAdminPhase() === "ready",
-      active(),
-      (path: string) => boardStore.channelLabel(path),
-    );
-  const canCreate = () => (can("board.write") || can("board.manage")) && boardStore.canCreateChannel();
-  return (
-    <View testID="board-channel-switcher" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
-      <Icon name="layers" size={iconSize.md} tint={color.mutedForeground} />
-      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.channel.current")}</Text>
-      <View style={{ minWidth: isMobile() ? "100%" : column.node, flexGrow: 1, maxWidth: isMobile() ? "100%" : column.nodemax }}>
-        <Select
-          testID="board-channel-select"
-          items={items()}
-          value={active()}
-          placeholder={t("board.channel.all")}
-          size="field"
-          height={fieldHeightProp()}
-          accessibilityLabel={t("board.channel.switchA11y")}
-          onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
-        />
-      </View>
-      <If when={boardStore.canManageChannels() || canCreate()}>
-        <Button
-          testID="board-channel-manage"
-          variant="outline"
-          size="field"
-          icon={boardStore.canManageChannels() ? "settings" : "plus"}
-          label={boardStore.canManageChannels() ? t("board.channel.manage") : t("board.channel.create")}
-          accessibilityLabel={boardStore.canManageChannels() ? t("board.channel.manage") : t("board.channel.create")}
-          onPress={() => {
-            if (boardStore.canManageChannels()) {
-              // The route-entry preload already has the list; opening the
-              // sheet must not fire a second read (review P3).
-              void boardStore.ensureChannelAdmin();
-              channelManageOpen.set(true);
-            } else {
-              newChannelPath.set("");
-              newChannelOpen.set(true);
-            }
-          }}
-          style={touchStyle()}
-        />
-      </If>
-    </View>
-  );
-}
-
 // ---- header ---------------------------------------------------------------
 
 function LiveBadge() {
-  const status = () => boardStore.liveStatus();
+  // A queue read that failed with no rows on screen is not "live": the green
+  // badge claimed a stream while the page showed an error. The data state wins
+  // over the transport state for that face; a stale list with rows keeps its
+  // own stale banner.
+  const blankError = () => boardStore.queueError() !== null && boardStore.queueIds().length === 0;
+  const status = () => (blankError() ? "disconnected" : boardStore.liveStatus());
   const label = () =>
     status() === "live"
       ? t("board.live.live")
@@ -200,7 +144,7 @@ function LiveBadge() {
             : t("board.live.disconnected");
   const variant = () =>
     status() === "live" ? "success" : status() === "offline" ? "destructive" : status() === "reconnecting" ? "warning" : "info";
-  const icon = () => (status() === "offline" ? "wifi-off" : status() === "live" ? "wifi" : "refresh");
+  const icon = () => (status() === "offline" || status() === "disconnected" ? "wifi-off" : status() === "live" ? "wifi" : "refresh");
   return <Badge testID="board-live" variant={variant()} icon={icon()} label={label()} />;
 }
 
@@ -430,16 +374,9 @@ function BoardHeader(props: {
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
         <ViewTabs view={props.view} manage={canManage()} />
         <If when={props.view === "queue" && filtered() > 0}>
-          <Badge variant="outline" label={t("board.filter.count", { count: filtered() })} />
+          <Badge variant="outline" label={tCount("board.filter.count", "board.filter.countOne", filtered())} />
         </If>
       </View>
-      <If when={!isMobile()}>
-        <BoardContextDisclosure>
-          <View style={{ flexDirection: "column", gap: space.sm }}>
-            <ChannelSwitcher />
-          </View>
-        </BoardContextDisclosure>
-      </If>
     </SheetHead>
 
   );
@@ -1324,7 +1261,7 @@ export function BoardPage() {
         return;
       }
       if (filterSheetOpen()) {
-        filterSheetOpen.set(false);
+        requestFilterSheetClose(boardStore.query());
         return;
       }
       if (view() !== "queue") store.openBoard("queue", null, boardSearchOf(boardStore.query()));

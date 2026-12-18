@@ -276,6 +276,13 @@ test("TUI: 记录——默认打开首条，详情写缺什么/归属/可授予�
   await openManagement(view, "records");
   await view.waitFor("id:records-head");
   await view.waitFor("id:record-detail");
+  // Terminal readability: the selected row has a glyph marker, and the page
+  // names its keys in the same muted hint style as the conversation.
+  expect(view.texts().join("\n")).toContain("› 今天");
+  expect(view.texts().join("\n")).toContain("↑↓ 选择 · Enter 打开 · Tab 进入筛选");
+  // The three row targets are keyboard-reachable buttons, not decorative text.
+  expect(view.accessibility("id:record-time-ev-4")?.role).toBe("button");
+  expect(view.accessibility("id:record-result-ev-4")?.role).toBe("button");
   expect(view.texts().join("\n")).toContain("调用 Bot 被拒");
   const first = view.texts().join("\n");
   expect(first).toContain("缺少能力");
@@ -292,7 +299,14 @@ test("TUI: 记录——默认打开首条，详情写缺什么/归属/可授予�
   await view.waitFor("id:record-detail");
   expect(view.texts().join("\n")).toContain("打开权限组");
   // 团队事件给「打开运行」。
+  // Time and result are the same target as the event cell, not dead ends.
+  await view.press("id:record-time-ev-4");
+  await view.waitFor("id:record-detail");
+  expect(view.texts().join("\n")).toContain("打开权限组");
   await view.press("id:record-row-ev-12 >> text:启动团队");
+  await view.waitFor("id:record-detail");
+  expect(view.texts().join("\n")).toContain("打开运行");
+  await view.press("id:record-result-ev-12");
   await view.waitFor("id:record-detail");
   expect(view.texts().join("\n")).toContain("打开运行");
   // 超管操作有「超管」徽标。
@@ -303,6 +317,29 @@ test("TUI: 记录——默认打开首条，详情写缺什么/归属/可授予�
   await view.press("id:records-export");
   await view.waitFor("text:/已复制 12 行 CSV|复制失败/");
 });
+
+test("TUI: 390 页头主操作独占一行，不挤压标题", async () => {
+  const phone = await app(390);
+  await phone.press("id:books-more");
+  await phone.waitFor("id:books-mobile-settings");
+  await phone.press("id:books-mobile-settings");
+  await phone.waitFor("id:settings-page");
+  if (phone.shows("id:settings-back-section")) await phone.press("id:settings-back-section");
+  await phone.press("id:settings-group-team");
+  if (phone.shows("id:settings-section-team")) await phone.press("id:settings-section-team");
+  await phone.waitFor("id:settings-chapters");
+  await phone.press("id:books-chapter-records");
+  await phone.waitFor("id:records-head");
+  const title = phone.layout("id:records-head-title");
+  const actions = phone.layout("id:records-head-actions");
+  expect(title).toBeDefined();
+  expect(actions).toBeDefined();
+  // The action row starts below the title's box and spans the content width.
+  expect(actions!.y).toBeGreaterThanOrEqual(title!.y + title!.height - 1);
+  expect(actions!.x).toBeGreaterThanOrEqual(0);
+  expect(actions!.x + actions!.width).toBeLessThanOrEqual(390);
+  expect(phone.shows("id:records-export")).toBe(true);
+}, 120_000);
 
 test("TUI: 记录筛选行——范围、类型、结果与搜索同排可用（390 走筛选纸）", async () => {
   const wide = await app(1440);
@@ -443,6 +480,20 @@ test("TUI: 权限矩阵五态——加载 / 空 / 错 / 只读", async () => {
 });
 
 test("TUI: 记录五态——空 / 错 / 权限不足", async () => {
+  const loading = await harness(1440, { scenario: "records-loading", chapter: "records" });
+  await loading.waitFor("id:records-loading");
+  // The skeleton mirrors the table: a column-label band plus at least five
+  // rows, not one detached text bar.
+  expect(loading.shows("id:skeleton-head")).toBe(true);
+  for (const index of [0, 1, 2, 3, 4]) {
+    expect(loading.shows(`id:skeleton-row-${index}`)).toBe(true);
+  }
+  const head = loading.layout("id:skeleton-head");
+  const firstRow = loading.layout("id:skeleton-row-0");
+  expect(head).toBeDefined();
+  expect(firstRow).toBeDefined();
+  expect(firstRow!.y).toBeGreaterThan(head!.y);
+
   const empty = await harness(1440, { scenario: "empty", chapter: "records" });
   await empty.waitFor("id:records-empty");
   expect(empty.texts()).toContain("还没有需要记录的操作");

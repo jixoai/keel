@@ -14,7 +14,7 @@
 // Tool families are *derived* from the tool's own name (`./tool-families`):
 // `ToolCallView` is a frozen contract with no family field, so the words and
 // the counts the summary line says them with live in that pure module.
-import { Clipboard, cleanup, effect, type JSX, keymap, lifecycle, platform, signal, Text, View, windowSize } from "nsh";
+import { Clipboard, cleanup, effect, type JSX, keymap, lifecycle, platform, reduceMotion, signal, Text, View, windowSize } from "nsh";
 import { TextView } from "nsh/base";
 import { t } from "nsh/i18n";
 import { isMobile } from "./books/common";
@@ -1151,7 +1151,7 @@ function ActionLine(props: { turnId: string; time?: number; children: JSX.Elemen
           opacity: revealed() ? 1 : 0,
           pointerEvents: revealed() ? "auto" : "none",
           transitionProperty: "opacity",
-          transitionDuration: motion.base,
+          transitionDuration: reduceMotion() ? motion.instant : motion.base,
         },
       ]}
     >
@@ -2305,6 +2305,14 @@ export function ApprovalCard(props: {
                                 : onCursor() ? color.selected : "transparent",
                             }}
                           >
+                            <If when={platform.idiom === "terminal" && onCursor()}>
+                              <Text
+                                testID={`approval-option-marker-${option.optionId}`}
+                                style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: recommended() ? color.primaryForeground : color.primary }}
+                              >
+                                ›
+                              </Text>
+                            </If>
                             <View style={{ flex: 1, minWidth: 0, gap: space.xxs, justifyContent: "center" }}>
                               <Text
                                 style={{

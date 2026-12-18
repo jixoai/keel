@@ -12,6 +12,7 @@ import { cleanup, effect, host, mount, View } from "nsh";
 import { color } from "../ui/kit";
 import { store } from "../data/store";
 import { SecretsSection } from "./settings";
+import { SystemBar } from "./system-bar";
 
 const scenario = (): string => String(host.params?.scenario ?? "success");
 
@@ -37,8 +38,11 @@ function Harness() {
     cleanup(() => clearTimeout(timer));
   });
   return (
-    <View style={{ flex: 1, flexDirection: "column", padding: 8, backgroundColor: color.background }}>
-      <SecretsSection />
+    <View style={{ flex: 1, flexDirection: "column", backgroundColor: color.background }}>
+      <SystemBar />
+      <View style={{ flex: 1, minHeight: 0, flexDirection: "column", padding: 8 }}>
+        <SecretsSection />
+      </View>
     </View>
   );
 }

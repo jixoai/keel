@@ -7,7 +7,6 @@
 // visible text/accessibility state or a real transition, never on sample data.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
-import { boardContextControls } from "./layout";
 
 const zh = () => setLocale("zh-CN");
 afterEach(() => setLocale(null));
@@ -122,6 +121,15 @@ test("TUI: 任务队列——状态 tabs、最早优先、行内状态/依赖/�
   expect(view.shows("id:board-row-818")).toBe(false);
   expect(view.accessibility("id:board-row-state-812")?.label).toBe("已认领");
   expect(view.accessibility("id:board-row-state-798")?.label).toBe("等待依赖");
+  // The terminal has no hover or background wash: the selected row carries a
+  // glyph prefix, and the keyboard hint names the keys.
+  expect(texts).toContain("› #798");
+  expect(texts).toContain("j/k 移动 · Enter 打开 · / 筛选");
+  expect(view.accessibility("id:board-keyboard-hint")?.role).toBe("button");
+  await view.keyboard.press("j");
+  await view.waitFor("text:/› #809/", { timeout: 20_000 });
+  await view.keyboard.press("k");
+  await view.waitFor("text:/› #798/", { timeout: 20_000 });
   expect(texts).toContain("前置 0/2");
   expect(texts).toContain("已认领");
   // The claimed row's countdown is local text, not a server "live" claim.
@@ -242,52 +250,27 @@ test("TUI: 冷启动 ?project= 先显示加载面，读取完成后才显示筛�
   expect(view.shows("id:board-project-error")).toBe(false);
 }, 120_000);
 
-test("TUI: 1280 次要频道栏默认收起并可通过键盘按钮展开", async () => {
+test("TUI: 1280 频道入口只在 Filters 内，页头不再有「频道与视图」折叠行", async () => {
   const view = await openBoardAt(1280, 900);
   await view.waitFor("id:board-queue");
-  expect(view.shows("id:board-context-content")).toBe(false);
-  expect(view.shows("id:board-channel-select")).toBe(false);
   expect(view.shows("id:board-view-queue")).toBe(true);
-  expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
-  expect(view.accessibility("id:board-context-toggle")?.label).toBe("展开频道与视图");
-  await view.press("id:board-context-toggle");
-  await view.waitFor("id:board-context-content");
-  expect(view.shows("id:board-channel-select")).toBe(true);
-  expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
-  expect(view.accessibility("id:board-context-toggle")?.label).toBe("收起频道与视图");
-  await view.press("id:board-context-toggle");
-  await view.waitFor("id:board-context-content", { state: "gone" });
-  expect(view.shows("id:board-channel-select")).toBe(false);
-  expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+  expect(view.shows("id:board-context-disclosure")).toBe(false);
+  expect(view.shows("id:board-context-toggle")).toBe(false);
+  expect(view.shows("id:board-channel-switcher")).toBe(false);
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-channel-switcher", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("全部频道");
+  await view.press("text:完成");
+  await view.waitFor("id:board-channel-switcher", { state: "gone", timeout: 20_000 });
 }, 120_000);
 
-test("TUI: 频道栏 disclosure——accessibilityControls 仅在展开时指向内容区", () => {
-  // The wrapper exposes ARIA aria-controls through ViewProps.accessibilityControls;
-  // the mapping is the contract: collapsed names no region, expanded names the
-  // mounted board-context-content ref. AccessibilityNode does not carry the
-  // relation, so the pure mapping is the pin.
-  const content = { id: "board-context-content" } as unknown as Parameters<typeof boardContextControls>[1];
-  expect(boardContextControls(false, content)).toBeNull();
-  expect(boardContextControls(true, null)).toBeNull();
-  expect(boardContextControls(true, content)).toBe(content);
-});
-
-test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队列高度且无溢出", async () => {
-  // The work surface must own the first screen at both accepted sizes. Each
-  // width has its own floor (the phone header wraps more), and expanding the
-  // secondary channel panel must measurably take height away from the queue;
-  // a threshold that also passes with the panel moved out of the disclosure
-  // would not prove the layout. The drop is in points on both widths: CI's
-  // terminal font metrics made the 390 share drop 0.039 (about 27px), so a
-  // share threshold would encode the host's metrics rather than the product's.
-  // The browser test in board.web.test.tsx carries the #304 revert
-  // discriminator (its share is red on the before app). This TUI case stays a
-  // layout smoke: the terminal host gives the task page a much larger share
-  // (~0.875/0.86) on both widths, so copying the browser floor here would be
-  // vacuous and a floor above the TUI values cannot distinguish the revert.
-  for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop, hasContext] of [
-    [1280, 900, 0.65, 0.58, 4, true],
-    [390, 844, 0.58, 0.5, 8, false],
+test("TUI: 1280/390 首屏——工作区占比达标，频道入口在 Filters 内且无溢出", async () => {
+  // The work surface must own the first screen at both accepted sizes. The
+  // channel control moved from a second header disclosure to the one Filters
+  // sheet; the first screen gains that band back instead of losing it.
+  for (const [width, height, queueShareFloor] of [
+    [1280, 900, 0.65],
+    [390, 844, 0.58],
   ] as const) {
     const view = await openBoardAt(width, height);
     await view.waitFor("id:board-queue", { timeout: 20_000 });
@@ -307,53 +290,19 @@ test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队
     expect(queue!.x).toBeGreaterThanOrEqual(0);
     expect(right(queue!)).toBeLessThanOrEqual(edgeLimit);
     expect(right(queue!)).toBeLessThanOrEqual(right(page!));
-    const collapsedShare = queue!.height / page!.height;
-    expect(collapsedShare).toBeGreaterThanOrEqual(queueShareFloor);
-    if (hasContext) {
-      // The secondary channel select is not in the tree until the disclosure is
-      // opened, and the disclosure reports its state to assistive technologies.
-      expect(view.shows("id:board-context-content")).toBe(false);
-      expect(view.shows("id:board-channel-select")).toBe(false);
-      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+    expect(queue!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
 
-      await view.press("id:board-context-toggle");
-      await view.waitFor("id:board-context-content", { timeout: 20_000 });
-      expect(view.shows("id:board-channel-select")).toBe(true);
-      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
-      const expandedPage = view.layout("id:board-page");
-      const expandedQueue = view.layout("id:board-queue");
-      expect(expandedPage).toBeDefined();
-      expect(expandedQueue).toBeDefined();
-      expect(expandedQueue!.clipped).toBe(false);
-      expect(right(expandedQueue!)).toBeLessThanOrEqual(edgeLimit);
-      expect(right(expandedQueue!)).toBeLessThanOrEqual(right(expandedPage!));
-      const expandedShare = expandedQueue!.height / expandedPage!.height;
-      // The panel is mounted and visible above; it must also consume space.
-      expect(expandedShare).toBeLessThan(collapsedShare);
-      expect(expandedQueue!.height).toBeLessThanOrEqual(queue!.height - minHeightDrop);
-      expect(expandedShare).toBeGreaterThanOrEqual(expandedShareFloor);
-
-      await view.press("id:board-context-toggle");
-      await view.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
-      expect(view.shows("id:board-channel-select")).toBe(false);
-      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
-      const restored = view.layout("id:board-queue");
-      expect(restored).toBeDefined();
-      expect(restored!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
-    } else {
-      // 390: the channel context is not a permanent tool row. The filter sheet
-      // owns the channel control, so the first screen keeps one less band.
-      expect(view.shows("id:board-context-disclosure")).toBe(false);
-      expect(view.shows("id:board-channel-select")).toBe(false);
-      await view.press("id:board-filter-open");
-      await view.waitFor("id:board-filter-channel", { timeout: 20_000 });
-      expect(view.shows("id:board-filter-channel")).toBe(true);
-      await view.press("text:完成");
-      await view.waitFor("id:board-filter-channel", { state: "gone", timeout: 20_000 });
-      const restored = view.layout("id:board-queue");
-      expect(restored).toBeDefined();
-      expect(restored!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
-    }
+    // The header has no second channel disclosure at either width.
+    expect(view.shows("id:board-context-disclosure")).toBe(false);
+    expect(view.shows("id:board-channel-switcher")).toBe(false);
+    await view.press("id:board-filter-open");
+    await view.waitFor("id:board-filter-channel", { timeout: 20_000 });
+    expect(view.shows("id:board-channel-switcher")).toBe(true);
+    await view.press("text:完成");
+    await view.waitFor("id:board-filter-channel", { state: "gone", timeout: 20_000 });
+    const restored = view.layout("id:board-queue");
+    expect(restored).toBeDefined();
+    expect(restored!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
 
     // The task page is the other work surface: it must not clip, and the
     // 390 card's copy-link stays a complete target inside the card and page
@@ -380,41 +329,6 @@ test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队
     expect(copyLink!.x).toBeGreaterThanOrEqual(taskCard!.x);
     expect(right(copyLink!)).toBeLessThanOrEqual(right(taskCard!));
     expect(bottom(copyLink!)).toBeLessThanOrEqual(bottom(taskCard!) + 1);
-  }
-}, 180_000);
-
-test("TUI: 频道栏偏好——展开后写入设备存储，重新打开保持；坏值回退为收起", async () => {
-  const view = await openBoardAt(1280, 900);
-  await view.waitFor("id:board-queue", { timeout: 20_000 });
-  await view.press("id:board-context-toggle");
-  await view.waitFor("id:board-context-content", { timeout: 20_000 });
-  await view.waitUntil(() => view.storage()["keel.board.layout.v1"] === '{"context":true}', { timeout: 20_000 });
-  const stored = view.storage();
-
-  // A launch with the stored value opens expanded.
-  const reopened = await openBoardAt(1280, 900, stored);
-  await reopened.waitFor("id:board-queue", { timeout: 20_000 });
-  await reopened.waitFor("id:board-context-content", { timeout: 20_000 });
-  expect(reopened.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
-  expect(reopened.shows("id:board-channel-select")).toBe(true);
-
-  // Collapsing persists the other way and the next launch starts collapsed.
-  await reopened.press("id:board-context-toggle");
-  await reopened.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
-  await reopened.waitUntil(() => reopened.storage()["keel.board.layout.v1"] === '{"context":false}', { timeout: 20_000 });
-  const collapsed = await openBoardAt(1280, 900, reopened.storage());
-  await collapsed.waitFor("id:board-queue", { timeout: 20_000 });
-  expect(collapsed.shows("id:board-context-content")).toBe(false);
-  expect(collapsed.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
-
-  // Bad preferences never enter state: wrong type, non-boolean, JSON garbage
-  // and an array all fall back to the work-first default.
-  for (const bad of ['{"context":"yes"}', '{"context":1}', "not-json", "[]"]) {
-    const badView = await openBoardAt(1280, 900, { "keel.board.layout.v1": bad });
-    await badView.waitFor("id:board-queue", { timeout: 20_000 });
-    await badView.wait(100);
-    expect(badView.shows("id:board-context-content")).toBe(false);
-    expect(badView.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
   }
 }, 180_000);
 
@@ -741,6 +655,10 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   // error is inside it rather than replacing the page.
   expect(error.shows("id:board-state-tablist")).toBe(true);
   expect(error.shows("id:board-filter-open")).toBe(true);
+  // A blank read failure is not a live connection: the green Live badge used
+  // to contradict the error face.
+  expect(error.accessibility("id:board-live")?.label).not.toBe("实时");
+  expect(error.accessibility("id:board-live")?.label).toBe("未连接");
   await openFilters(error);
   expect(error.shows("id:board-filter-bar")).toBe(true);
   await closeFilters(error);
@@ -1122,9 +1040,9 @@ test("TUI: 同步未启用与自动化创建入口 (issue #187)", async () => {
 
 test("TUI: 首屏频道元数据——别名与已归档不出现在切换器 (issue #187 review P1-A)", async () => {
   const view = await harness(1440, "channel-meta");
-  await view.waitFor("id:board-context-toggle");
-  await view.press("id:board-context-toggle");
-  await view.waitFor("id:board-channel-select", { timeout: 20_000 });
+  await view.waitFor("id:board-filter-open");
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-channel", { timeout: 20_000 });
   // The active channel is work and its alias comes from the admin read that the
   // route effect now preloads; opening 管理频道 is not required.
   await view.waitFor("text:/前台/", { timeout: 20_000 });
@@ -1132,7 +1050,7 @@ test("TUI: 首屏频道元数据——别名与已归档不出现在切换器 (i
   expect(header).toContain("前台");
   // The archived channel's alias is not offered. Opening the picker proves the
   // option list, not just the selected label.
-  await view.press("id:board-channel-select");
+  await view.press("id:board-filter-channel");
   await view.waitFor("text:/全部频道/", { timeout: 20_000 });
   const options = view.texts().join("\n");
   expect(options).not.toContain("运营归档");
@@ -1152,11 +1070,11 @@ test("TUI: 改名失败在表单里可见，不留下卡住的 sheet (issue #187
 
 test("TUI: 只读者首屏也使用别名并隐藏归档频道 (issue #187 review P1-A)", async () => {
   const view = await harness(1440, "channel-meta-reader");
-  await view.waitFor("id:board-context-toggle");
-  await view.press("id:board-context-toggle");
-  await view.waitFor("id:board-channel-select", { timeout: 20_000 });
+  await view.waitFor("id:board-filter-open");
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-channel", { timeout: 20_000 });
   await view.waitFor("text:/前台/", { timeout: 20_000 });
-  await view.press("id:board-channel-select");
+  await view.press("id:board-filter-channel");
   await view.waitFor("text:/全部频道/", { timeout: 20_000 });
   const options = view.texts().join("\n");
   expect(options).not.toContain("运营归档");

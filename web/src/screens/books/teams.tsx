@@ -45,7 +45,9 @@ import {
   column,
   corners,
   overlayHeight,
-  overlay,} from "../../ui/kit";
+  overlay,
+  Tooltip,
+} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
@@ -407,9 +409,16 @@ function TeamsTable(props: { rows: TeamBotView[] }) {
               </Text>
             </Td>
             <Td>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                {team().mission}
-              </Text>
+              <View
+                testID={`team-mission-cell-${team().teamBotId}`}
+                accessibilityLabel={team().mission}
+                tooltip={<Tooltip label={team().mission} />}
+                style={{ minWidth: 0 }}
+              >
+                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>
+                  {team().mission}
+                </Text>
+              </View>
             </Td>
             <Td align="end">
               <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{team().roster.length}</Text>
@@ -455,9 +464,15 @@ function TeamsCards(props: { rows: TeamBotView[] }) {
               </View>
               {teamStatusBadge(team())}
             </View>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2 }}>
-              {team().mission}
-            </Text>
+            <View
+              testID={`team-mission-card-${team().teamBotId}`}
+              accessibilityLabel={team().mission}
+              tooltip={<Tooltip label={team().mission} />}
+            >
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>
+                {team().mission}
+              </Text>
+            </View>
           </PressRow>
         )}
       </Each>
@@ -701,7 +716,13 @@ function TeamSummary() {
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
           {tCount("teams.summaryLine", "teams.summaryLineOne", team()?.roster.length ?? 0, { captain: captain()?.name ?? t("teams.captain.unsetShort"), run: latestRun(team()?.teamBotId ?? "") ? formatWhen(latestRun(team()?.teamBotId ?? "")?.startedAt) : t("teams.value.unrecorded") })}
         </Text>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2 }}>{team()?.mission}</Text>
+        <View
+          testID={team() ? `team-mission-summary-${team()!.teamBotId}` : undefined}
+          accessibilityLabel={team()?.mission ?? ""}
+          tooltip={<Tooltip label={team()?.mission ?? ""} />}
+        >
+          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>{team()?.mission}</Text>
+        </View>
       </View>
       <Segmented
         testID="team-segment"

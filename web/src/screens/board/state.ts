@@ -2,6 +2,7 @@
 // the reply draft and the two sheets. Module-level so a refresh does not throw
 // away text the reader typed; `resetBoardUi()` runs when the route leaves.
 import { signal } from "nsh";
+import type { BoardQuery } from "../../data/board";
 
 /** The one task dialog open. `taskId` names the row; the task itself is read
  * live from the cache so the copy never freezes a stale title. */
@@ -50,6 +51,29 @@ export const newScheduleChannel = signal("");
 export const newScheduleText = signal("");
 export const newScheduleEvery = signal(3600);
 export const filterSheetOpen = signal(false);
+/** The query to restore after the Filters sheet closes. NSH gives the sheet a
+ * history entry and pops it on close; an address written while it was open can
+ * be the entry that pop removes, which used to revert a filter chosen in the
+ * sheet the moment Done/backdrop closed it. Every close path (the sheet's own
+ * Escape/backdrop, the Done button and the page Escape) goes through
+ * `requestFilterSheetClose`, so no path can skip the restore. */
+export const filterCloseQuery = signal<BoardQuery | null>(null);
+
+/** Close the Filters sheet while remembering the query to restore. The first
+ * close wins: a second close signal from the native overlay must not overwrite
+ * the query with a value the overlay's history pop already reverted. */
+export const requestFilterSheetClose = (query: BoardQuery): void => {
+  if (filterCloseQuery() === null) filterCloseQuery.set(query);
+  filterSheetOpen.set(false);
+};
+
+/** Read and clear the pending restore (the sheet's `onClose` uses it after the
+ * overlay's own history pop settles). */
+export const takeFilterCloseQuery = (): BoardQuery | null => {
+  const kept = filterCloseQuery();
+  filterCloseQuery.set(null);
+  return kept;
+};
 /** Re-run the Project filter resolution (the Board filter's retry). The
  * resolver lives in the page's route effect; this token only asks it to read
  * again. */
@@ -108,6 +132,7 @@ export function resetBoardUi(): void {
   newScheduleText.set("");
   newScheduleEvery.set(3600);
   filterSheetOpen.set(false);
+  filterCloseQuery.set(null);
   projectFilterRetry.set(0);
   shortcutHelpOpen.set(false);
   moreSheetOpen.set(false);

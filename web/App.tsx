@@ -641,7 +641,7 @@ function DeleteConfirm() {
 // freeze the decision made before the async probe finished.
 let windowMaterialApplied = false;
 
-function App() {
+export function App() {
   // The window's own material (issue #381): `nsh/desktop` reads the current
   // window while the app renders, so this runs in the body once, not at module
   // load (where there is no window) and not in an effect (which is outside the
@@ -814,4 +814,7 @@ function App() {
   );
 }
 
-mount(App);
+// A harness may import this module and mount App itself (the TUI evidence
+// entry needs to set the launch query before the store boots). The product
+// entry still mounts here; the flag is set only by such a harness.
+if ((globalThis as { __KEEL_APP_EMBEDDED__?: boolean }).__KEEL_APP_EMBEDDED__ !== true) mount(App);
