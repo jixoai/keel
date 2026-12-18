@@ -58,12 +58,16 @@ const ownerToolDescription = "Owner administration over a closed action set: cre
 	"each grant must be within the caller's own set; the Bot's profile/account must be exclusive, because a profile " +
 	"shared with another Bot is refused (replacing its account grants would revoke the other Bot's). " +
 	"archive_bot {botId} retires a mis-created identity one-way; archived Bots stay readable and refuse new Sessions. " +
-	"configure_cu {idempotencyKey?, expectedRevision?} initializes the computer-use workspace baseline as one idempotent " +
-	"step: the Owner Bot must resolve to a real text model (modelKind text, provider family llm; the fake/fake placeholder " +
-	"is visibility only) and the caller needs cu.configure. It never executes screen/input actions; execution stays on the " +
-	"computer-use tool surface. This harness slice validates permission, arguments and the text-model baseline, then " +
-	"reports not_implemented with status configuration_not_wired because the Keel+Desk configuration engine is " +
-	"not wired yet; no configuration is written. " +
+	"configure_cu {idempotencyKey?, runId?, expectedRevision?, deskProfiles?, teamBotId?, name?, mission?, roster?} " +
+	"initializes the computer-use workspace baseline as one idempotent step. The Owner Bot must resolve to a real " +
+	"text model (modelKind text, provider family llm; the fake/fake placeholder is visibility only) and the caller " +
+	"needs cu.configure. It reconciles the Owner Bot's model-facing tool surface, ensures the default TeamBot " +
+	"(default id cu-workspace; default roster seats the Owner Bot as captain; an explicit roster follows the same " +
+	"captain/member rules as create_team), reports local ASR/TTS readiness from the existing tts/stt model views and " +
+	"speech tools, and ensures Desk App Profiles through the local Desk CU API with mode ensure and revision-bearing " +
+	"idempotency keys. deskProfiles defaults to [\"default\"]; built-in example ids may be requested and are read with " +
+	"GET /profiles/examples first. A Desk failure restores each Desk profile this run changed and then rolls the Keel " +
+	"writes back; a repeated run with the same runId and unchanged state is a no-op. It never executes screen/input actions. " +
 	"create_team {name, mission, roster:[{botId, role}], teamBotId?} seals a roster of existing, invocable Bots " +
 	"(role is captain or member; at least one captain); an omitted roster seats the calling Bot as captain. " +
 	"create_team returns per-member diagnostics {botId, effectiveTools, unusableTools, missingPermissions} and refuses " +
@@ -80,6 +84,8 @@ const ownerSchemaExtra = `, "name":{"type":"string"}, "instruction":{"type":"str
 	`"required":["botId","role"]}}, "teamBotId":{"type":"string"}, "expectedRevision":{"type":"integer","minimum":0}, ` +
 	`"held":{"type":"boolean","description":"list_permissions: return only the caller's own held keys."}, ` +
 	`"idempotencyKey":{"type":"string","description":"configure_cu: caller-supplied idempotency key for the whole initialization."}, ` +
+	`"runId":{"type":"string","description":"configure_cu: stable run identity (max 24 chars) used in Desk idempotency keys; omitted means idempotencyKey, then a deterministic per-tenant id."}, ` +
+	`"deskProfiles":{"type":"array","items":{"type":"string"},"description":"configure_cu: Desk profile ids to ensure; omit for [\"default\"]. Built-in example ids are read from GET /profiles/examples first."}, ` +
 	`"includeArchived":{"type":"boolean"}, "limit":{"type":"integer","minimum":0}`
 
 func ownerSchema() json.RawMessage {

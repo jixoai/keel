@@ -17,6 +17,7 @@ import (
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/captain"
+	"github.com/jixoai/keel/internal/deskcu"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/toolsurface"
@@ -41,6 +42,9 @@ type ownerToolBackend struct {
 	// captain's default model must resolve to an executable llm model; nil keeps
 	// the domain-only captain policy.
 	modelViews func() []modelcfg.ModelView
+	// deskFactory builds the Desk CU Profile client. nil uses the production
+	// environment discovery; tests inject an httptest-backed client.
+	deskFactory func(context.Context) (deskcu.Client, error)
 
 	// Test seams (nil in production). beforeGrantWrite runs after a request is
 	// fully resolved and immediately before the live authority re-check, so a
@@ -1309,123 +1313,6 @@ func (b *ownerToolBackend) listPermissions(ctx context.Context, principal access
 		fmt.Sprintf("Returned %d permission key(s); the caller holds %d.", len(entries), len(heldKeys)),
 		[]string{},
 		map[string]any{"count": len(entries), "heldCount": len(heldKeys), "catalogSize": len(access.All())}))
-}
-
-type ownerConfigureCUInput struct {
-	IdempotencyKey   string `json:"idempotencyKey"`
-	ExpectedRevision *int64 `json:"expectedRevision"`
-}
-
-// configureCU validates the local half of the CU initialization contract before
-// any write: the caller's cu.configure authority, the request shape and the
-// Owner Bot text-model baseline. The Keel+Desk configuration engine lands in
-// tasks 1.3/1.4, so a fully valid request ends in not_implemented with a
-// readable status instead of pretending a configuration was written. The
-// shared Desk endpoints are deliberately not called: they are not frozen yet.
-func (b *ownerToolBackend) configureCU(ctx context.Context, tenantID uuid.UUID, principal access.Principal, raw json.RawMessage) (agentcore.AgentToolResult, error) {
-	// Permission is checked before the request body is even decoded: an
-	// unauthorized caller learns nothing about the baseline and no write path is
-	// reachable.
-	if result, allowed := b.authorizeTenantWithContext(ctx, principal, access.KeyCUConfigure,
-		map[string]any{"permission": access.KeyCUConfigure}); !allowed {
-		return result, nil
-	}
-	var input ownerConfigureCUInput
-	if err := json.Unmarshal(raw, &input); err != nil {
-		return ownerRefusal(toolsurface.CodeInvalidArguments, "arguments are not valid JSON: "+err.Error(), nil)
-	}
-	input.IdempotencyKey = strings.TrimSpace(input.IdempotencyKey)
-	if input.ExpectedRevision != nil && *input.ExpectedRevision < 0 {
-		return ownerRefusal(toolsurface.CodeInvalidArguments,
-			"expectedRevision must not be negative", map[string]any{"expectedRevision": *input.ExpectedRevision})
-	}
-	if principal.BotID == "" {
-		return ownerRefusal(toolsurface.CodeInvalidArguments,
-			"configure_cu must run as a Bot session: the Owner Bot is the CU configuration baseline", nil)
-	}
-	if principal.BotID != ownerBotID {
-		return ownerRefusal(toolsurface.CodePermissionDenied,
-			fmt.Sprintf("configure_cu is reserved for the Owner Bot (%q); caller %q is not the CU configuration baseline",
-				ownerBotID, principal.BotID),
-			map[string]any{"permission": access.KeyCUConfigure, "reason": "owner_bot_reserved"})
-	}
-	record, err := b.store.GetBot(ctx, tenantID, principal.BotID)
-	if err != nil {
-		return ownerStoreResultExtra("read caller bot", err, map[string]any{"botId": principal.BotID})
-	}
-	if record.Archived {
-		return ownerRefusal(toolsurface.CodeConflict,
-			fmt.Sprintf("bot %q is archived; an archived Bot cannot be the CU configuration baseline", principal.BotID),
-			map[string]any{"botId": principal.BotID})
-	}
-	bot := botDomainOfRecord(record)
-	extra := map[string]any{
-		"botId": record.ID, "modelKind": string(bot.ModelKind), "permission": access.KeyCUConfigure,
-	}
-	if input.IdempotencyKey != "" {
-		extra["idempotencyKey"] = input.IdempotencyKey
-	}
-	if input.ExpectedRevision != nil {
-		extra["expectedRevision"] = *input.ExpectedRevision
-	}
-	// The Owner Bot always carries modelKind=text (seed/reconcile enforce it),
-	// but a direct store edit could bypass that. Fail closed with the same
-	// readable refusal a configuration action deserves.
-	if bot.ModelKind != botteam.ModelKindText {
-		return ownerRefusal(toolsurface.CodeInvalidArguments,
-			fmt.Sprintf("CU configuration initialization requires a text model Bot, but %q has modelKind %q; set modelKind to %q and retry",
-				record.ID, bot.ModelKind, botteam.ModelKindText), extra)
-	}
-	model := bot.DefaultModel
-	extra["defaultModel"] = model
-	if !model.Complete() {
-		return ownerRefusal(toolsurface.CodeInvalidArguments,
-			fmt.Sprintf("CU configuration initialization requires a real text model, but %q has no complete default model", record.ID), extra)
-	}
-	if isPlaceholderModel(model) {
-		// The zero-config placeholder exists so the first agent is visible; it is
-		// not an executable CU baseline. This is a readable status, not a silent
-		// success and not a write.
-		extra["status"] = "real_text_model_required"
-		return ownerRefusal(toolsurface.CodeNotImplemented,
-			fmt.Sprintf("CU configuration initialization requires a real text model; %q still uses the zero-config fake/fake placeholder. Configure a text provider/model (provider family %q), let the Owner Bot reconcile, then retry. No Keel or Desk configuration was written.",
-				record.ID, modelcfg.ProviderTypeLLM), extra)
-	}
-	views, available := b.modelViewSnapshot()
-	if !available {
-		extra["status"] = "model_catalog_unavailable"
-		return ownerRefusal(toolsurface.CodeNotWired,
-			"the live model catalog is not wired, so the CU text-model baseline cannot be verified; no configuration was written", extra)
-	}
-	view, found := findOwnerModelView(views, model)
-	if !found {
-		extra["status"] = "real_text_model_required"
-		return ownerRefusal(toolsurface.CodeInvalidArguments,
-			fmt.Sprintf("CU configuration initialization requires an executable text model, but %s/%s does not exist in the tenant's model catalog", model.ProviderID, model.ModelID), extra)
-	}
-	family := strings.ToLower(strings.TrimSpace(view.ProviderType))
-	if family == "" {
-		family = modelcfg.ProviderTypeLLM
-	}
-	if family != modelcfg.ProviderTypeLLM {
-		extra["status"] = "real_text_model_required"
-		extra["providerType"] = family
-		return ownerRefusal(toolsurface.CodeInvalidArguments,
-			fmt.Sprintf("CU configuration initialization requires a text model (provider family %q), but %s/%s is %q", modelcfg.ProviderTypeLLM, model.ProviderID, model.ModelID, family), extra)
-	}
-	if !view.Enabled || !view.Executable {
-		extra["status"] = "real_text_model_required"
-		extra["enabled"] = view.Enabled
-		extra["executable"] = view.Executable
-		return ownerRefusal(toolsurface.CodeInvalidArguments,
-			fmt.Sprintf("CU configuration initialization requires an enabled, executable text model; %s/%s is not usable (enabled=%t, executable=%t)",
-				model.ProviderID, model.ModelID, view.Enabled, view.Executable), extra)
-	}
-	// Everything local validated; the cross-service engine is tasks 1.3/1.4.
-	extra["status"] = "configuration_not_wired"
-	return ownerRefusal(toolsurface.CodeNotImplemented,
-		"CU configuration initialization is not wired in this harness slice; the caller, arguments and text-model baseline were validated and no Keel or Desk configuration was written",
-		extra)
 }
 
 // modelViewSnapshot reads the live model projection and distinguishes "no

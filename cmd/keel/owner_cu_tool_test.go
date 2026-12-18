@@ -12,6 +12,7 @@ import (
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/demo"
+	"github.com/jixoai/keel/internal/deskcu"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/toolsurface"
@@ -222,24 +223,23 @@ func TestOwnerToolConfigureCURequiresLLMTextBaseline(t *testing.T) {
 		t.Fatalf("message does not name the llm family: %q", message)
 	}
 
-	// The valid text/llm baseline passes validation and then reports the honest
-	// not-wired state instead of faking a configuration success.
+	// The valid text/llm baseline passes validation and then runs the real
+	// Keel+Desk engine against the test's in-memory Desk.
 	setOwnerBotDefaultModelForTest(t, backend, ctx, tenant,
 		botteam.ModelRef{ProviderID: demo.ProviderID, ModelID: demo.ModelLLM})
+	fake := newFakeDesk()
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
 	result, err = backend.Invoke(ctx, toolsurface.ActionConfigureCU,
 		json.RawMessage(`{"action":"configure_cu","idempotencyKey":"cu-init-2","expectedRevision":0}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	problem = decodeOwnerError(t, result.StructuredContent)
-	if result.IsError == nil || !*result.IsError || problem["code"] != toolsurface.CodeNotImplemented {
-		t.Fatalf("valid baseline did not report not_implemented: %+v", result.StructuredContent)
+	document := ownerResultDocument(t, result)
+	if document["error"] != nil {
+		t.Fatalf("valid baseline did not initialize: %+v", document)
 	}
-	if problem["status"] != "configuration_not_wired" {
-		t.Fatalf("status = %v, want configuration_not_wired", problem["status"])
-	}
-	if hint := ownerString(t, problem, "hint"); !containsAll(hint, "not wired", "nothing was written") {
-		t.Fatalf("hint is not readable: %q", hint)
+	if document["runId"] != "cu-init-2" {
+		t.Fatalf("runId = %v, want the idempotency key", document["runId"])
 	}
 }
 
