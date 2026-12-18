@@ -108,6 +108,9 @@ func ownerBotModelFromSelection(selection modelcfg.Selection) (botteam.ModelRef,
 // ownerBotTools snapshots the model-facing tool names of the current assembly.
 // The Harness is a whitelist; an empty registry is allowed and yields a Bot
 // with no tools, which is the honest representation of an assembly with none.
+// This is the raw assembly snapshot: seeded Owner Bot persistence filters the
+// CU execution surface, while the owner tool validates requested Bot tools
+// against the full served set (captains and members may use CU tools).
 func ownerBotTools(rt *servicehost.Runtime) []string {
 	if rt == nil {
 		return nil
@@ -124,7 +127,7 @@ func ownerBotTools(rt *servicehost.Runtime) []string {
 		}
 		names = append(names, tool.Name())
 	}
-	return normalizeOwnerBotTools(withoutOwnerBotCUTools(names))
+	return normalizeOwnerBotTools(names)
 }
 
 // ownerBotCUToolPrefixes are the computer-use tool spellings the Owner Bot must

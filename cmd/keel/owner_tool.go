@@ -1343,6 +1343,12 @@ func (b *ownerToolBackend) configureCU(ctx context.Context, tenantID uuid.UUID, 
 		return ownerRefusal(toolsurface.CodeInvalidArguments,
 			"configure_cu must run as a Bot session: the Owner Bot is the CU configuration baseline", nil)
 	}
+	if principal.BotID != ownerBotID {
+		return ownerRefusal(toolsurface.CodePermissionDenied,
+			fmt.Sprintf("configure_cu is reserved for the Owner Bot (%q); caller %q is not the CU configuration baseline",
+				ownerBotID, principal.BotID),
+			map[string]any{"permission": access.KeyCUConfigure})
+	}
 	record, err := b.store.GetBot(ctx, tenantID, principal.BotID)
 	if err != nil {
 		return ownerStoreResultExtra("read caller bot", err, map[string]any{"botId": principal.BotID})
@@ -1376,7 +1382,7 @@ func (b *ownerToolBackend) configureCU(ctx context.Context, tenantID uuid.UUID, 
 		return ownerRefusal(toolsurface.CodeInvalidArguments,
 			fmt.Sprintf("CU configuration initialization requires a real text model, but %q has no complete default model", record.ID), extra)
 	}
-	if model.ProviderID == "fake" && model.ModelID == "fake" {
+	if strings.EqualFold(strings.TrimSpace(model.ProviderID), "fake") && strings.EqualFold(strings.TrimSpace(model.ModelID), "fake") {
 		// The zero-config placeholder exists so the first agent is visible; it is
 		// not an executable CU baseline. This is a readable status, not a silent
 		// success and not a write.

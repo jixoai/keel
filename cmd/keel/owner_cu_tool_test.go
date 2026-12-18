@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/demo"
 	"github.com/jixoai/keel/internal/modelcfg"
@@ -259,5 +260,44 @@ func TestOwnerToolConfigureCUWithoutModelCatalogIsNotWired(t *testing.T) {
 	}
 	if problem["status"] != "model_catalog_unavailable" {
 		t.Fatalf("status = %v, want model_catalog_unavailable", problem["status"])
+	}
+}
+
+func TestOwnerToolConfigureCUIsReservedForOwnerBot(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	workerID := createBotForTest(t, backend, ctx,
+		`{"name":"Worker","botId":"worker","tools":["read"],"permissions":["file.read","cu.configure"]}`)
+	worker, err := backend.store.GetBot(ctx, tenant, workerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := backend.store.GetProfile(ctx, tenant, worker.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionID := uuid.New()
+	if err := backend.store.CreateOwnedSession(ctx, store.SessionOwnership{
+		TenantID: tenant, SessionID: sessionID, BotID: workerID,
+		AccountID: profile.AccountID, CreatedByAccountID: profile.AccountID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	workerCtx := agentcore.WithToolRunScope(context.Background(), agentcore.ToolRunScope{
+		TenantID: tenant.String(), SessionID: sessionID.String(),
+	})
+	result, err := backend.Invoke(workerCtx, toolsurface.ActionConfigureCU,
+		json.RawMessage(`{"action":"configure_cu","idempotencyKey":"cu-init-worker","expectedRevision":0}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError == nil || !*result.IsError {
+		t.Fatal("configure_cu ran as a non-Owner Bot")
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", problem["code"])
+	}
+	if message := ownerString(t, problem, "message"); !strings.Contains(message, ownerBotID) {
+		t.Fatalf("message does not name the Owner Bot: %q", message)
 	}
 }
