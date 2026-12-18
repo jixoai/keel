@@ -54,9 +54,9 @@ import {
   glassPrimary,
   glassStateFill,
   glassTabsTray,
-  TouchTargetContext,
   touchTargetStyle,
 } from "./styles";
+import { TouchTargetContext } from "./touch-target";
 
 export type ToggleSize = "sm" | "default" | "lg";
 export type ToggleVariant = "default" | "outline" | "tint";

@@ -41,11 +41,11 @@ import {
   glassControl,
   glassPrimary,
   invalidRing,
-  TouchTargetContext,
   touchTargetStyle,
   withoutUndefined,
   type ControlSize,
 } from "./styles";
+import { TouchTargetContext } from "./touch-target";
 import { Spinner } from "./spinner";
 
 export type ButtonVariant = "default" | "secondary" | "ghost" | "outline" | "destructive" | "link";
