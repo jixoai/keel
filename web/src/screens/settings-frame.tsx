@@ -348,7 +348,17 @@ function SettingsContentCard(props: {
         </If>
       </View>
 
-      <If when={!props.threeColumn() && props.activeSection() !== null}>
+      {/* One section needs no second tab row on a phone: the breadcrumb
+          already names the page and the content repeats its title. A
+          single-chip strip read as a third “Model access” at 390. Tablets
+          keep the strip (it is their section nav). */}
+      <If
+        when={
+          !props.threeColumn() &&
+          props.activeSection() !== null &&
+          (!props.phone() || settingsSectionsOfGroup(props.activeGroup()).length > 1)
+        }
+      >
         <SectionTabs
           sections={settingsSectionsOfGroup(props.activeGroup())}
           activeSection={props.activeSection}

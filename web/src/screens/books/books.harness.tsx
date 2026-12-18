@@ -17,7 +17,7 @@
 // (`?fixture=1` / `host.params.fixture`), not here.
 import { effect, host, mount, signal, View } from "nsh";
 import { setEffectivePermissions } from "../../data/permissions";
-import { applyAppearance } from "../../ui/appearance";
+import { restoreAppearance } from "../../ui/appearance";
 import { KeelApiError } from "../../data/http";
 import type { IdentityApi } from "../../data/identity-api";
 import type { AccountView, AuditEventView, PermissionGroupSummary, PermissionScope } from "../../data/identity";
@@ -226,7 +226,9 @@ function configure(p: HarnessParams): void {
   // every await).
   store.skipBootForTest();
   store.setIdentityTransport(apiFor(scenarioOf(p)));
-  applyAppearance("dark");
+  // The evidence host boots the app's own appearance key; a hard-coded dark
+  // call would make every “light” state screenshot a dark face.
+  void restoreAppearance();
   store.identity.set({
     tenantId: "tenant-harness",
     accountId: "acc-lina",

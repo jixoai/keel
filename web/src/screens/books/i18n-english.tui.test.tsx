@@ -26,6 +26,16 @@ const openIdentity = async (view: Awaited<ReturnType<typeof app>>) => {
   await view.waitFor("id:identity-index");
 };
 
+const openRecords = async (view: Awaited<ReturnType<typeof app>>) => {
+  await view.press("id:books-settings");
+  await view.waitFor("id:settings-page");
+  await view.press("id:settings-group-team");
+  await view.press("id:settings-section-team");
+  await view.waitFor("id:settings-chapters");
+  await view.press("id:books-chapter-records");
+  await view.waitFor("id:records-head");
+};
+
 /** Fixture data that stays verbatim in either locale: people and custom group
  * names, the Bot and its persona, and the fixture's key labels. */
 const FIXTURE_DATA = [
@@ -277,3 +287,58 @@ test("English: phone Bot capability rows translate scope and grant titles", asyn
   expect(page).not.toContain("Bot 授权");
   expectNoChineseUi(view);
 });
+
+test("English: Records page, table, detail and five-state copy are translated", async () => {
+  const view = await app(1440);
+  await openRecords(view);
+  const text = view.texts().join("\n");
+  for (const label of [
+    "Records",
+    "Export CSV",
+    "Today",
+    "7 days",
+    "30 days",
+    "All events",
+    "All results",
+    "Showing",
+    "Facts",
+    "Denial",
+    "Missing capability",
+    "Object owner",
+    "Can grant",
+    "Open Bot",
+  ]) {
+    expect({ label, present: text.includes(label) }).toEqual({ label, present: true });
+  }
+  // Product chrome never falls back to the Chinese literals.
+  for (const chinese of ["导出 CSV", "全部事件", "全部结果", "搜索操作者或对象", "缺少能力", "对象归属", "按操作者筛选"]) {
+    expect({ chinese, present: text.includes(chinese) }).toEqual({ chinese, present: false });
+  }
+  expect(view.count("id:records-table-head >> text:Event")).toBe(1);
+  expect(view.count("id:records-table-head >> text:Result")).toBe(1);
+});
+
+test("English: 390 Records cards and the detail sheet are translated", async () => {
+  const view = await app(390);
+  await view.press("id:books-more");
+  await view.waitFor("id:books-mobile-settings");
+  await view.press("id:books-mobile-settings");
+  await view.waitFor("id:settings-page");
+  if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
+  await view.press("id:settings-group-team");
+  if (view.shows("id:settings-section-team")) await view.press("id:settings-section-team");
+  await view.waitFor("id:settings-chapters");
+  await view.press("id:books-chapter-records");
+  await view.waitFor("id:records-head");
+  await view.waitFor("text:/Showing/");
+  const cards = view.texts().join("\n");
+  expect(cards).toContain("Showing");
+  const card = view.texts().find((line) => line.includes("调用 Bot 被拒"));
+  expect(card).toBeDefined();
+  await view.press("id:record-card-ev-1");
+  await view.waitFor("id:record-detail");
+  const sheet = view.texts().join("\n");
+  expect(sheet).toContain("Record detail");
+  expect(sheet).toContain("Facts");
+  expect(sheet).toContain("Close");
+}, 120_000);

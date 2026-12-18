@@ -195,7 +195,9 @@ const scanWeb = (web) => {
     }
     if (screen.name === "bots") {
       const tokens = splitTracks(columns);
-      const status = tokens?.[4] ?? "";
+      // Bots dropped the Model kind column (Slice 4): the status track is the
+      // last one, not a fixed fifth slot.
+      const status = tokens?.[tokens.length - 1] ?? "";
       const pixels = /^(\d+(?:\.\d+)?)px$/.exec(status);
       if (!pixels || Number(pixels[1]) < MIN_STATUS_TRACK) {
         fail(
@@ -254,20 +256,20 @@ function runSelfTest() {
       rule: "screen-template",
       label: "a table without columns",
       mutations: [
-        { file: SCREENS[0].file, from: 'columns="minmax(0, 1fr) 150px 86px 170px 136px"', to: "" },
+        { file: SCREENS[0].file, from: 'columns="minmax(0, 1fr) 150px minmax(0, 240px) 136px"', to: "" },
       ],
     },
     {
       rule: "track-count",
       label: "a track list with one cell too few",
       mutations: [
-        { file: SCREENS[0].file, from: "150px 86px 170px 136px", to: "150px 86px 170px" },
+        { file: SCREENS[0].file, from: "150px minmax(0, 240px) 136px", to: "150px minmax(0, 240px)" },
       ],
     },
     {
       rule: "status-width",
       label: "the old 90px status track",
-      mutations: [{ file: SCREENS[0].file, from: "170px 136px", to: "170px 90px" }],
+      mutations: [{ file: SCREENS[0].file, from: "minmax(0, 240px) 136px", to: "minmax(0, 240px) 90px" }],
     },
     {
       rule: "width-conflict",

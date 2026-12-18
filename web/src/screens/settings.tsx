@@ -1391,21 +1391,23 @@ function ModelFactsBlock(props: { facts: ModelFacts; testID?: string; hint?: boo
             style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space.sm, rowGap: space.xxs, minWidth: 0 }}
           >
             <Text style={{ ...factStyle(), flexShrink: 0 }}>{`${props.facts.capability} ·`}</Text>
-            <Text style={{ ...factStyle(), flexShrink: 0 }}>
-              {props.facts.unit !== "" ? `${props.facts.price} ·` : props.facts.price}
-            </Text>
+            <Text style={{ ...factStyle(), flexShrink: 0 }}>{props.facts.price}</Text>
             <If when={props.facts.unit !== ""}>
-              <Text style={{ ...factStyle(), flexShrink: 0 }}>{`（${props.facts.unit}）`}</Text>
+              {/* The separator belongs to the unit box: a wrapped line then
+                  starts with “· （…）”, never an orphaned trailing “·”. */}
+              <Text style={{ ...factStyle(), flexShrink: 0 }}>{`· （${props.facts.unit}）`}</Text>
             </If>
           </View>
         }
       >
         <View style={{ flexDirection: "column", gap: space.xxs, minWidth: 0 }}>
           <Text style={factStyle()}>{props.facts.capability}</Text>
-          <Text style={factStyle()}>{props.facts.price}</Text>
-          <If when={props.facts.unit !== ""}>
-            <Text style={factStyle()}>{props.facts.unit}</Text>
-          </If>
+          {/* Narrow layout: the unit is part of the price sentence, not a
+              third block of its own. A lone “per 1M tokens” line read like an
+              orphaned fact even though it only qualifies the price above. */}
+          <Text style={factStyle()}>
+            {props.facts.unit === "" ? props.facts.price : `${props.facts.price} · ${props.facts.unit}`}
+          </Text>
         </View>
       </If>
       <If when={props.hint === true && props.facts.unknown}>
@@ -6156,46 +6158,98 @@ function SecretRow(props: { secret: () => SecretMeta }) {
   return (
     <View
       style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: space.md,
+        flexDirection: "column",
+        gap: space.sm,
         padding: space.md,
         borderRadius: radius.md, ...corners(),
         borderWidth: 1,
         borderColor: color.border,
-        flexWrap: "wrap",
       }}
     >
-      <Icon name="key" size={iconSize.sm} tint={color.mutedForeground} />
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.xs, flexWrap: "wrap" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap", minWidth: 0 }}>
+        <Icon name="key" size={iconSize.sm} tint={color.mutedForeground} />
         <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground }}>
           {props.secret().name}
         </Text>
+        {/* The masked preview: first6…last6 for a long credential, the fixed
+            mask otherwise, 「已保存」 for a row that predates the column. Never
+            a value and never a length. */}
+        <Badge
+          testID={`secret-preview-${props.secret().name}`}
+          variant="secondary"
+          label={secretPreviewLabel(props.secret().preview)}
+        />
+        <View style={{ flex: 1 }} />
+        {/* Delete lives on the name line, not under the timestamps: at 390 the
+            timestamps plus a labelled Delete do not share a row, and the
+            destructive action used to wrap onto its own third line. The phone
+            keeps the 44px icon-only form; a pointer layout keeps the word. */}
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="trash"
+          label={isMobile() ? undefined : t("settings.secrets.delete")}
+          accessibilityLabel={t("settings.secrets.deleteA11y", { name: props.secret().name })}
+          disabled={store.secretsBusy()}
+          onPress={() => confirmingSecret.set(props.secret().name)}
+          style={[{ flexShrink: 0 }, isMobile() ? touchSquare() : null]}
+        />
+      </View>
+      <View style={{ flexDirection: isMobile() ? "column" : "row", alignItems: isMobile() ? "flex-start" : "baseline", gap: space.xs, flexWrap: "wrap", minWidth: 0 }}>
+        {/* The reference is what a model document writes: dropping it as
+            “redundant” made the row stop saying how to use the secret. It
+            stays on the meta line so the name line never wraps at 390; the
+            phone stacks it above the timestamps, and the separator travels
+            with the timestamps instead of ending a wrapped line alone. */}
         <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
           secret:{props.secret().name}
         </Text>
+        <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          {isMobile()
+            ? t("settings.secrets.rowTimes", { created: formatTime(props.secret().createdAt), updated: formatTime(props.secret().updatedAt) })
+            : `· ${t("settings.secrets.rowTimes", { created: formatTime(props.secret().createdAt), updated: formatTime(props.secret().updatedAt) })}`}
+        </Text>
       </View>
-      {/* The masked preview: first6…last6 for a long credential, the fixed
-          mask otherwise, 「已保存」 for a row that predates the column. Never
-          a value and never a length. */}
-      <Badge
-        testID={`secret-preview-${props.secret().name}`}
-        variant="secondary"
-        label={secretPreviewLabel(props.secret().preview)}
-      />
-      <View style={{ flex: 1 }} />
-      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-        {t("settings.secrets.rowTimes", { created: formatTime(props.secret().createdAt), updated: formatTime(props.secret().updatedAt) })}
-      </Text>
-      <Button
-        variant="ghost"
-        size="sm"
-        icon="trash"
-        label={t("settings.secrets.delete")}
-        accessibilityLabel={t("settings.secrets.deleteA11y", { name: props.secret().name })}
-        disabled={store.secretsBusy()}
-        onPress={() => confirmingSecret.set(props.secret().name)}
-      />
+    </View>
+  );
+}
+
+/** The loading face of the list: the same two-line card a real row renders,
+ * so the section does not jump when the read lands. A spinner would put the
+ * promise in a different shape from the answer. */
+function SecretRowsSkeleton() {
+  return (
+    <View
+      testID="settings-secrets-loading"
+      accessibilityLabel={t("settings.secrets.loading")}
+      style={{ flexDirection: "column", gap: space.sm }}
+    >
+      <Each of={[0, 1, 2]} key={(index) => index}>
+        {(index) => (
+          <View
+            testID={`settings-secrets-skeleton-${index()}`}
+            style={{
+              flexDirection: "column",
+              gap: space.sm,
+              padding: space.md,
+              borderRadius: radius.md, ...corners(),
+              borderWidth: 1,
+              borderColor: color.border,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+              <Skeleton width={16} height={16} accessibilityLabel={t("settings.secrets.loading")} />
+              <Skeleton width="36%" height={14} accessibilityLabel={t("settings.secrets.loading")} />
+              <Skeleton width={96} height={18} radius={radius.pill} accessibilityLabel={t("settings.secrets.loading")} />
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+              <Skeleton width="54%" height={10} accessibilityLabel={t("settings.secrets.loading")} />
+              <View style={{ flex: 1 }} />
+              <Skeleton width={64} height={12} accessibilityLabel={t("settings.secrets.loading")} />
+            </View>
+          </View>
+        )}
+      </Each>
     </View>
   );
 }
@@ -6254,7 +6308,7 @@ export function SecretsSection() {
             </Notice>
           </If>
           <If when={store.secretsLoading()}>
-            <LoadingRow text={t("settings.secrets.loading")} />
+            <SecretRowsSkeleton />
           </If>
           <If when={!!store.secretsError()}>
             <ErrorBlock text={store.secretsError() ?? ""} onRetry={() => void store.loadSecrets()} />

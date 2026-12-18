@@ -296,6 +296,9 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
   await view.press("id:board-state-tab-all");
   await view.waitFor("id:board-row-822", { timeout: 20_000 });
   expect(view.shows("id:board-state-chips")).toBe(false);
+  // Terminal tabs keep the one Filters entry (the pre-capture regression hid
+  // it with the open-only chips).
+  expect(view.shows("id:board-filter-open")).toBe(true);
   await view.press("id:board-state-tab-open");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
   expect(view.shows("id:board-state-chips")).toBe(true);
@@ -339,8 +342,9 @@ test("WEB: 1280——5 主 tab 单行 + 子 chips、同步失败行单行，无�
   const tablist = view.layout("id:board-state-tablist");
   expect(strip).toBeDefined();
   expect(tablist).toBeDefined();
-  // A single 38px primary row; the chips sit below it at 32px.
-  expect(strip!.height).toBeGreaterThan(44);
+  // One toolbar row at 1280: the tabs and the open sub-chips share the row,
+  // and the five Select controls are not laid out until Filters opens.
+  expect(strip!.height).toBeLessThanOrEqual(48);
   expect(tablist!.height).toBeLessThanOrEqual(44);
   const rows = new Set<number>();
   for (const state of PRIMARY_STATES) {
@@ -355,15 +359,22 @@ test("WEB: 1280——5 主 tab 单行 + 子 chips、同步失败行单行，无�
   const chips = view.layout("id:board-state-chips");
   expect(chips).toBeDefined();
   expect(chips!.clipped).toBe(false);
+  expect(Math.abs(centerY(chips!) - centerY(tablist!))).toBeLessThanOrEqual(6);
+  expect(chips!.x).toBeGreaterThanOrEqual(right(tablist!) - 1);
   for (const state of SUB_STATES) {
     expect(view.layout(`id:board-state-chip-${state}`)).toBeDefined();
   }
+  expect(view.shows("id:board-filter-bar")).toBe(false);
+  expect(view.shows("id:board-filter-open")).toBe(true);
   // Desktop keeps the native indicator: no per-tab underline or tray.
   expect(view.shows("id:board-state-tab-open-underline")).toBe(false);
   expect(view.viewStyle("id:board-state-tab-open")?.backgroundColor).toBeUndefined();
   await view.press("id:board-state-tab-all");
   await view.waitFor("id:board-row-822", { timeout: 20_000 });
   expect(view.shows("id:board-state-chips")).toBe(false);
+  // Terminal tabs keep the one Filters entry (the pre-capture regression hid
+  // it with the open-only chips).
+  expect(view.shows("id:board-filter-open")).toBe(true);
   await view.press("id:board-state-tab-open");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
   expect(view.shows("id:board-state-chips")).toBe(true);
@@ -388,6 +399,52 @@ test("WEB: 1280——5 主 tab 单行 + 子 chips、同步失败行单行，无�
   expect(retry!.clipped).toBe(false);
 }, 120_000);
 
+/** A/B/C P1: base kept the desktop filter controls on every primary tab.
+ * Collapsing them behind one entry must not gate that entry on 打开 — after
+ * the first pass, 已完成/已失败/已取消/全部 had no visible filter affordance
+ * (only `/`). Each tab must both show the entry and open the sheet. */
+async function expectFiltersOnEveryTab(width: number) {
+  const view = await openBoard(width);
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("id:board-queue");
+  for (const state of PRIMARY_STATES) {
+    await view.press(`id:board-state-tab-${state}`);
+    await view.waitUntil(() => view.accessibility(`id:board-state-tab-${state}`)?.selected === true, { timeout: 20_000 });
+    expect(view.shows("id:board-filter-open")).toBe(true);
+    await view.press("id:board-filter-open");
+    await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+    expect(view.shows("id:board-filter-channel")).toBe(true);
+    await view.press("id:board-filter-done");
+    await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+  }
+}
+
+test("WEB: 1280——每个主 tab 都保留 Filters 入口并能打开 Sheet", async () => {
+  await expectFiltersOnEveryTab(1280);
+}, 120_000);
+
+test("WEB: 390——每个主 tab 都保留 Filters 入口并能打开 Sheet", async () => {
+  await expectFiltersOnEveryTab(390);
+}, 120_000);
+
+test("WEB: 在 Sheet 里选的筛选，关闭后仍保留（1280 + 390）", async () => {
+  for (const width of [1280, 390]) {
+    const view = await openBoard(width);
+    if (!(await browserTarget(view))) return;
+    await view.waitFor("id:board-queue");
+    await view.press("id:board-filter-open");
+    await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+    await view.press("id:board-filter-archive");
+    await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+    expect(view.texts().join("\n")).toContain("筛选 · 1");
+    await view.press("id:board-filter-done");
+    await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+    // The overlay's history pop must not take the address written inside it.
+    await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+    expect(view.texts().join("\n")).toContain("筛选 · 1");
+  }
+}, 120_000);
+
 // ---- issue #191: role → kit size tokens ------------------------------------
 
 const heightOf = (view: Awaited<ReturnType<typeof openBoard>>, selector: string): number => {
@@ -400,10 +457,16 @@ test("WEB: 1440 控件按角色落到 kit 尺寸令牌（按钮 34 / tabs 38 / d
   const view = await openBoard(1440);
   if (!(await browserTarget(view))) return;
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
-  // Standard actions and form fields share the 34px field shell.
+  // Standard actions and form fields share the 34px field shell. The five
+  // Selects are mounted by the Filters sheet, so measure them there.
   expect(heightOf(view, "id:board-new-task")).toBe(34);
+  expect(heightOf(view, "id:board-filter-open")).toBe(34);
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
   expect(heightOf(view, "id:board-filter-channel")).toBe(34);
   expect(heightOf(view, "id:board-filter-archive")).toBe(34);
+  await view.press("id:board-filter-done");
+  await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
   // View tabs are the 38px tab line; dense chrome (shortcut icon) stays 28.
   expect(heightOf(view, "id:board-view-queue")).toBe(38);
   expect(heightOf(view, "id:board-state-tab-open")).toBe(38);

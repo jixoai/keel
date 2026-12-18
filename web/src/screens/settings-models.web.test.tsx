@@ -48,19 +48,19 @@ async function scrollIntoView(
  * padding, 1px border, 16px card padding). The design asserts `right <= 356`. */
 const PHONE_CARD_CONTENT_RIGHT = 356;
 
-/** The 390 default card's three leaf texts, in the two-segment layout. */
+/** The 390 default card's two leaf texts: capability, then the price sentence
+ * with its unit attached (the unit is never its own orphaned line). */
 const PHONE_FACTS = [
   "上下文 128K · 输出上限 8,192",
-  "输入价 USD 0.27 · 输出价 USD 1.10",
-  "每 1M tokens",
+  "输入价 USD 0.27 · 输出价 USD 1.10 · 每 1M tokens",
 ];
 
 /** The desktop's wrapping line: three segment boxes, so the unit never breaks
  * between 每 and 1M. */
 const DESKTOP_FACTS = [
   "上下文 128K · 输出上限 8,192 ·",
-  "输入价 USD 0.27 · 输出价 USD 1.10 ·",
-  "（每 1M tokens）",
+  "输入价 USD 0.27 · 输出价 USD 1.10",
+  "· （每 1M tokens）",
 ];
 
 async function openModels(width: number) {
@@ -296,7 +296,7 @@ for (const width of [1024, 1280, 1440]) {
       expect(right(providerLeaf!)).toBeLessThanOrEqual(right(providerCard!));
     }
     // The unit box stays one line (no 每 / 1M tokens break).
-    const unit = view.layout(`id:settings-default-facts >> text:（每 1M tokens）`);
+    const unit = view.layout(`id:settings-default-facts >> text:· （每 1M tokens）`);
     expect(unit).toBeDefined();
     expect(unit!.height).toBeLessThanOrEqual(20);
 

@@ -10,6 +10,7 @@
 // comparison against the last server answer, and a save re-reads the group.
 import { effect, signal, Text, View } from "nsh";
 import { t } from "nsh/i18n";
+import { tCount } from "../../ui/locale";
 import {
   AlertDialog,
   Avatar,
@@ -110,6 +111,9 @@ export const preferredGroupId = (): string | null => {
   return (rows.find((group) => !group.builtin) ?? rows[0])?.groupId ?? null;
 };
 
+const membersText = (count: number): string =>
+  tCount("identity.groups.membersCount", "identity.groups.membersCountOne", count);
+
 const groupGrantText = (group: PermissionGroupSummary): string => {
   const row = identityAccess.groups().find((entry) => entry.groupId === group.groupId);
   if (!row || row.grantCount === undefined) return t("identity.accounts.membersUnread");
@@ -125,7 +129,7 @@ const groupCountsOf = (group: PermissionGroupSummary): string => {
   if (loading && (row === undefined || row.grantCount === undefined)) return t("identity.groups.reading");
   if (!row || row.memberCount === undefined) return t("identity.accounts.membersUnread");
   const unsaved = group.groupId === identityAccess.groupDetailId() ? identityAccess.groupChanges().length : 0;
-  return t("identity.groups.grantSummary", { grants: groupGrantText(group), members: t("identity.groups.membersCount", { count: row.memberCount }), unsaved: unsaved ? t("identity.groups.unsavedPart", { count: unsaved }) : "" });
+  return t("identity.groups.grantSummary", { grants: groupGrantText(group), members: membersText(row.memberCount), unsaved: unsaved ? t("identity.groups.unsavedPart", { count: unsaved }) : "" });
 };
 
 function GroupIndexRow(props: { group: PermissionGroupSummary; selected: boolean }) {
@@ -375,7 +379,7 @@ function GroupsTable() {
               </Td>
               <Td align="end">
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                  {row()?.memberCount !== undefined ? t("identity.groups.membersCount", { count: row()?.memberCount ?? 0 }) : "—"}
+                  {row()?.memberCount !== undefined ? membersText(row()?.memberCount ?? 0) : "—"}
                 </Text>
               </Td>
               <Td align="end">
