@@ -60,7 +60,7 @@
   390 卡片带计数页脚；Identity 账号表删重复类型列并在副行显示 kind、标题改 Accounts、
   组员复数、SectionLabel 在 390 换行；Bots 合并 Model kind 与 Default model、Teams 使命列
   加宽、错误态无 0 计数、空态单一 Add；Board 1280 状态行 + Filters 渐进披露、无依赖噪声
-  清理；设置 390 单 section 不重复、价格单位整体、密钥骨架/两行/场景命名；审批回执去重。
+  清理；设置 390 单 section 不重复、价格单位整体、密钥骨架/两行（引用串留在次行）/场景命名；审批回执去重。
 - 测试（本地实跑）：`web nsh check` 0；`web/kit nsh check` 0；kit 48/48；kit lints
   （ui-alignment / kit-size / kit-icon / kit-imports 含 self-test）clean；
   `git diff --check` clean；`openspec validate keel-ui-overhaul-slice4 --strict` valid。
@@ -69,7 +69,7 @@
   settings-ia 9/9、approval receipt 2/2、approval prompt 15/15、approval batch 6/6、
   conversation TUI 18/18、conversation web 1280 3/3 + failure banner 1/1、App TUI 28/28。
 - 证据：`evidence/20261218-slice4/` 473/473 checks、288 shots（276 unique by sha256）、
-  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit `645afd2b`（capture source）、
+  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit 见 `report.json`、
   `captureStartedAt`/`generatedAt`、`sourceDirtyAtCapture=[]`；成功面 1280/390 ×
   light/dark × zh/en before/after，五态 after-only 4 变体矩阵；light/dark luma 与配对
   断言通过；12 组 before/after 同图均为整页未变的 390 卡片/组成功面（状态保留，不是差异）。

@@ -6193,9 +6193,21 @@ function SecretRow(props: { secret: () => SecretMeta }) {
           style={[{ flexShrink: 0 }, isMobile() ? touchSquare() : null]}
         />
       </View>
-      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-        {t("settings.secrets.rowTimes", { created: formatTime(props.secret().createdAt), updated: formatTime(props.secret().updatedAt) })}
-      </Text>
+      <View style={{ flexDirection: isMobile() ? "column" : "row", alignItems: isMobile() ? "flex-start" : "baseline", gap: space.xs, flexWrap: "wrap", minWidth: 0 }}>
+        {/* The reference is what a model document writes: dropping it as
+            “redundant” made the row stop saying how to use the secret. It
+            stays on the meta line so the name line never wraps at 390; the
+            phone stacks it above the timestamps, and the separator travels
+            with the timestamps instead of ending a wrapped line alone. */}
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.xs, color: color.mutedForeground }}>
+          secret:{props.secret().name}
+        </Text>
+        <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+          {isMobile()
+            ? t("settings.secrets.rowTimes", { created: formatTime(props.secret().createdAt), updated: formatTime(props.secret().updatedAt) })
+            : `· ${t("settings.secrets.rowTimes", { created: formatTime(props.secret().createdAt), updated: formatTime(props.secret().updatedAt) })}`}
+        </Text>
+      </View>
     </View>
   );
 }
