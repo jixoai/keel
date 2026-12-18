@@ -77,10 +77,10 @@
   reduced-motion 2/2、slice5 TUI evidence 4/4、teams.web tooltip 1/1。
   新增：Board Escape 在 `--target web` 与 TUI 都真实关闭并保留筛选；Teams tooltip
   hover 集成用例；Records export 44px 由浏览器证据断言。
-- 证据：`evidence/20261218-slice5/` — **776/776 checks、308 shots（286 unique）、5 组
+- 证据：`evidence/20261218-slice5/` — **824/824 checks、324 shots（304 unique）、5 组
   真实 nsh TUI cell dump、UNCOVERED=0、console 0/0、overflow 0**；成功面
   1280/390 × light/dark × zh/en before/after；Records 五态真实 App 壳（系统栏 + 一级
-  导航）after-only；`baseCommit=da24a604`（最新 main）、`codeCommit=f35e6979`、
+  导航）after-only；`baseCommit=de26c850`（最新 main）、`codeCommit=5ab11829`、
   `sourceDirtyAtCapture=[]`；fail-before
   日志证明 Live/频道行/英文中文兜底/`1 filters`/TUI 字形五条断言在基线失败。
 - 取舍：Board/Bots/Teams/Identity/Secrets 的非成功态由场景 harness 驱动（真实 fixture
@@ -144,3 +144,19 @@
 - GroupsPage 加载使用 5 列轨道 + 手机卡片；AccountsPage 手机自动卡片；明细页加载改为
  卡片骨架（不是表格）。
 - 快捷键提示补 `focusable`；Tab/焦点仍无测试 API 可断言，按 §2.2 登记为手测项。
+
+## 10. 第四轮 vision + A/B/C 复核修复（2026-12-18）
+
+- ≥1440 索引列骨架改 `shape="rows"`：AccountsIndex/GroupsIndex 在 280px 栏内画单列行列表，
+  capture 断言 index=280、rows=271、行首存在，四变体均 PASS；补 1440 截图。
+- Board 的 bind/unbind 测试计数只在 fixture 启动时挂到 `accessibilityDescription`，
+  生产读屏不再朗读 `filters-escape:0`。
+- Records 390 卡片骨架尊重 `leading="none"`：无头像，标题两行 + 结果 pill + 元信息行；
+  与真实 RecordsCards 同形。
+- 卡片骨架补 `cardLines` 与 `minHeight: rowHeight.tall`：Teams/Accounts 2 行、Bots/Groups/
+  Records 1 行；capture 在 390 对每族比较骨架卡与真实卡高度（差 ≤8px）。
+- 右对齐列骨架条在 65% 盒内右对齐（Teams 成员、Groups 成员/能力）。
+- Teams 使命 tooltip 最大宽度改为 `column.aside`，避免末行孤字。
+- Board 空白错误副标题去掉重复的 retry 句。
+- 390 明细（Bot/Team/Account/Group）loading 截图与卡片断言。
+- Records 1280 loading 预留 `column.aside` 详情栏；骨架表与成功表三列 x 逐列相等。
