@@ -176,6 +176,10 @@ type Config struct {
 	// `keel start` hands the stop to its own drain/shutdown path. Nil keeps the
 	// route answering 501.
 	Stop func(context.Context, string) error
+	// MediaJobs is the external media job surface (POST /v1/media/jobs and the
+	// status/cancel reads). Nil answers 503: the deployment has no durable job
+	// journal wired, and an in-memory fallback would lose queued work.
+	MediaJobs MediaJobService
 }
 
 // errKernelUnwired is the explicit failure of an edge write endpoint when the
@@ -294,6 +298,7 @@ func (s *Server) routes() {
 	// only reaches capability endpoints (503 until the provider is configured).
 	s.registerMediaRoutes()
 	s.registerMediaAudioRoutes()
+	s.registerMediaJobRoutes()
 	s.registerDemoAssetRoutes()
 	s.registerDecisionRoutes()
 	s.mux.HandleFunc("POST /v1/files", s.upload)

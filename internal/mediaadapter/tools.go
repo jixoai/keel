@@ -340,12 +340,16 @@ type VideoToolArgs struct {
 	Audio              *bool    `json:"audio,omitempty"`
 }
 
-// VideoToolOutput is the success envelope. It carries references only.
+// VideoToolOutput is the success envelope. It carries references only. TaskID
+// is the provider's asynchronous job handle; it is internal (json:"-") because
+// the model-facing tool result does not need it, while the external media job
+// surface persists it for crash recovery.
 type VideoToolOutput struct {
 	Success bool       `json:"success"`
 	Model   string     `json:"model,omitempty"`
 	Videos  []Artifact `json:"videos"`
 	Usage   Usage      `json:"usage"`
+	TaskID  string     `json:"-"`
 }
 
 // VideoTool exposes the video adapter under the Hermes tool shape
@@ -427,7 +431,7 @@ func (t *VideoTool) Execute(ctx context.Context, callID string, args json.RawMes
 	if err != nil {
 		return toolFailureFromError(FamilyVideo, err, echo), nil
 	}
-	output := VideoToolOutput{Success: true, Model: result.Model, Videos: result.Videos, Usage: result.Usage}
+	output := VideoToolOutput{Success: true, Model: result.Model, Videos: result.Videos, Usage: result.Usage, TaskID: result.TaskID}
 	raw, _ := json.Marshal(output)
 	details := mediaDetails(FamilyVideo, output.Usage, output.Videos...)
 	if result.BodyBytes > 0 {

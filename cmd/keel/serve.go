@@ -1728,6 +1728,25 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// session instead of denying for lack of a transport.
 	sandboxGuardian.Bind(product.decisions, product.approvals, log)
 	closers = append(closers, func(ctx context.Context) { product.close(ctx) })
+	// External media jobs (jixoai/keel#487): a durable, tenant-scoped job
+	// journal whose worker runs the current generation's video_generate tool.
+	// The builder is called per attempt, so a model settings write reaches the
+	// next job without a restart. Its closer is appended after the product
+	// closer, so LIFO teardown stops job workers before the product services.
+	mediaJobService, err := newMediaJobService(opts, func() (*mediaadapter.VideoTool, error) {
+		result := mediawiring.Build(mediaOptions(rt.TenantConfig()))
+		for _, tool := range result.Tools {
+			if video, ok := tool.(*mediaadapter.VideoTool); ok {
+				return video, nil
+			}
+		}
+		return nil, errors.New("no video model is configured for this tenant")
+	}, log)
+	if err != nil {
+		return fmt.Errorf("media jobs: %w", err)
+	}
+	mediaJobService.Start(ctx)
+	closers = append(closers, func(context.Context) { mediaJobService.Close() })
 	if opts.teardownCloser != nil {
 		closers = append(closers, opts.teardownCloser)
 	}
@@ -1828,8 +1847,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 		Logger:          log,
 		CASDir:          opts.CASDir,
 		Product:         product.api,
-		SessionOwner:    newSessionOwner(st, product.access),
-		SessionCreator:  newAccountSessionOwner(st, product.access),
+		// External media jobs (jixoai/keel#487): the same process-wide durable
+		// journal the serve layer started; nil would answer 503.
+		MediaJobs:      mediaJobService,
+		SessionOwner:   newSessionOwner(st, product.access),
+		SessionCreator: newAccountSessionOwner(st, product.access),
 		// Plugin approvals live in a per-tenant derived session; a client must
 		// not be able to create that row and mint questions there.
 		ReservedSessionID: func(tenantID, sessionID uuid.UUID) bool {

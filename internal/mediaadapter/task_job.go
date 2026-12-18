@@ -1242,6 +1242,7 @@ func (p *TaskJobVideoProvider) finish(ctx context.Context, req VideoRequest, tas
 		Model:  firstNonEmpty(result.Model, p.model),
 		Assets: []ProviderAsset{{URL: result.AssetURL}},
 		Usage:  result.Usage,
+		TaskID: taskID,
 	}, nil
 }
 

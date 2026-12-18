@@ -383,6 +383,7 @@ func (p *OpenAIVideoProvider) finishJob(ctx context.Context, job openAIVideoJob,
 			InputTokens:  firstPositive(job.Usage.InputTokens, job.Usage.PromptTokens),
 			OutputTokens: job.Usage.OutputTokens,
 		},
+		TaskID: job.ID,
 	}, nil
 }
 
