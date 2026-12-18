@@ -215,7 +215,7 @@ const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "secret", label: "密钥", icon: "key" },
   { id: "plugin", label: "插件", icon: "layers" },
   { id: "model", label: "模型", icon: "brain" },
-  { id: "cu", label: "计算机使用", icon: "mouse-pointer" },
+  { id: "cu", label: "计算机使用", icon: "keyboard" },
   { id: "trigger", label: "触发器", icon: "clock" },
   { id: "role", label: "人设", icon: "spark" },
   { id: "profile", label: "身份档案", icon: "file" },
