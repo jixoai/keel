@@ -36,7 +36,7 @@ Captain（模型可配置；默认 no-thinking 文本，固定 reasoningLevel=of
 ### D1. OwnerBot 是文本模型基线
 
 - OwnerBot MUST 由文本模型（可 no-thinking 或低 reasoning）驱动，是 Team 运行前的基础能力。
-- OwnerBot 为用户自动完成配置初始化：模型 Provider/API key 引用与模型工具、本地 ASR/TTS、TeamBot/Roster/Captain、Desk App Profile 默认项等。
+- Owner 2026-12-18 确认自动初始化范围为 **Keel + Desk 全量**：模型 Provider/API key 引用与模型工具、本地 ASR/TTS、TeamBot/Roster/Captain，以及通过 Desk API 初始化/更新 Desk App Profile 默认项。
 - 初始化必须幂等、可重复执行、有版本/差异/审计，可回滚；凭据只引用安全存储，不落日志/响应明文。
 - OwnerBot 自身不执行 CU 动作，只配置、校验并把配置结果交给 Team/Captain。
 
@@ -51,7 +51,7 @@ Captain（模型可配置；默认 no-thinking 文本，固定 reasoningLevel=of
 
 - Captain 默认采用低延迟 **no-thinking 文本模型**（`reasoningLevel=off`），作为快速调度/编排；用户可改配置换模型。
 - 为固定 no-thinking，Bot/Team/Turn 配置 MUST 能绑定 `reasoningLevel`（补齐 `ModelRef` 只有 provider/model 的缺口）；解析后为模型请求 patch `thinking/off` 等能力，不支持 off 的模型给出可读配置错误。
-- 文本队长的语音体验由本地小模型封装：前置本地 ASR（音频→文本）与后置本地 TTS（文本→音频）；无需 realtime 模型即可获得低延迟语音。
+- 文本队长的语音体验由本地小模型封装：前置本地 ASR（音频→文本）与后置本地 TTS（文本→音频）；Owner 2026-12-18 确认该基线放在 **Keel 语音适配层**，无需 realtime 模型即可获得低延迟语音。
 - Realtime 模型作为可选 Provider；如启用，仍遵守同一 Captain 工具/编排契约，不成为语音或队长的强依赖。
 
 ### D4. Decision 模型只做能力工具
