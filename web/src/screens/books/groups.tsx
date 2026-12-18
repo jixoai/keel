@@ -294,7 +294,7 @@ export function GroupsPage() {
           />
         </SheetHead>
         <If when={identityAccess.groupsLoading() && all().length === 0}>
-          <PageLoading rows={6} columns={GROUPS_COLUMNS} cells={5} aligns={["start", "start", "end", "end", "start"]} cardLines={1} testID="groups-loading" />
+          <PageLoading rows={6} columns={GROUPS_COLUMNS} cells={5} aligns={["start", "start", "end", "end", "start"]} cardLines={1} avatarLines={1} testID="groups-loading" />
         </If>
         <If when={!identityAccess.groupsLoading() && identityAccess.groupsError() !== null}>
           <If when={identityAccess.groupsError()?.status === 403}>
