@@ -1,9 +1,10 @@
 package mcphost
 
-// Theme mapping: the host's design tokens (web/theme.json) projected onto the
-// MCP Apps standard CSS variables (design §3.4). The View keeps its own
-// defaults for variables the host does not provide: an unknown token is
-// omitted, never invented.
+// Theme mapping: the host's design tokens (theme.json, copied by
+// scripts/package-web.sh from web/theme.solid-glass.json; web/theme.json is
+// rollback-only) projected onto the MCP Apps standard CSS variables
+// (design §3.4). The View keeps its own defaults for variables the host does
+// not provide: an unknown token is omitted, never invented.
 
 import (
 	"encoding/json"

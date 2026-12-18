@@ -69,7 +69,7 @@ rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.129
 固定 Rust 1.100.1。0.10 对本仓影响最大的 breaking change 是 `nsh package --target macos`
 只在 `--sign` 时签名（配置 `updater` 时才写更新包；本仓未配置，脚本用 `--sign -` 保留 ad-hoc）、`Combobox`/`Slider` 的 ref
 变成组件 ref（本仓未用其 `focus()`）、主题 `radius-*`/`text-*` 步骤令牌驱动 Tailwind
-（本仓 `theme.json` 未定义这些步骤令牌）。`nsh-testing` 的 wasm32 cfg 缺陷随 0.10.0 修复，
+（本仓 `web/theme.solid-glass.json` 未定义这些步骤令牌）。`nsh-testing` 的 wasm32 cfg 缺陷随 0.10.0 修复，
 临时 patch 已删除。需要新特性直接向作者提。
 
 ## 5. 内置 Open Intelligent 组件库
@@ -78,7 +78,8 @@ rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.129
 `UPSTREAM.md`）携带 open-intelligent-nsh 的 52 个已移植组件、15 个布局原语与 6 个内容部件。
 它作为客户端 builtin UI 插件 `keel.open-intelligent` 默认启用（不经过服务端 inventory，也不起
 外部进程），在 Plugins 页有默认可见入口；路由是 `keel.ui.route` chunk，web/native/tui 同源渲染，
-终端显示完整清单、五态词汇与关键组件示例。组件只读宿主 `web/theme.json` 令牌，不引入第二套
+终端显示完整清单、五态词汇与关键组件示例。组件只读宿主 `theme.json` 令牌（由
+`scripts/package-web.sh` 从 `web/theme.solid-glass.json` 复制；`web/theme.json` 仅回滚），不引入第二套
 主题。`web/src/open-intelligent/components.ts` 导出 IUI 名称到 NSH 组件的 `components` map；
 prop/事件翻译留给未来的 IUI 渲染器。视觉与五态证据见 change
 `openspec/changes/keel-open-intelligent-plugin/evidence/`。
