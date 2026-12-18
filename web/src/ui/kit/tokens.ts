@@ -16,8 +16,9 @@
 import type { StyleProp, ViewStyle } from "nsh";
 import { reduceMotion, token } from "nsh";
 
-/** Appearance-dependent colors, one getter per
- * `web/theme.solid-glass.json` key. */
+/** Appearance-dependent colors. Every getter reads a stock Solid Glass token
+ * from `web/theme.solid-glass.json`; the few legacy names map onto the stock
+ * semantic that replaced them. */
 export const color = {
   get accent() {
     return token("accent");
@@ -41,7 +42,8 @@ export const color = {
     return token("brand-muted");
   },
   get brandTint() {
-    return token("brand-tint");
+    // Stock Solid Glass has no separate tint key; `brand-muted` is its wash.
+    return token("brand-muted");
   },
   get card() {
     return token("card");
@@ -68,16 +70,16 @@ export const color = {
     return token("code-inline");
   },
   get danger() {
-    return token("danger");
+    return token("destructive");
   },
   get dangerTint() {
-    return token("danger-tint");
+    return token("muted");
   },
   get destructive() {
     return token("destructive");
   },
   get destructiveForeground() {
-    return token("destructive-foreground");
+    return token("primary-foreground");
   },
   get field() {
     return token("field");
@@ -130,15 +132,15 @@ export const color = {
   get glassStateRim() {
     return token("glass-state-rim");
   },
-  /** The muted ink a chrome surface uses over a system material: darker in the
-   * light appearance and lighter in the dark one than `mutedForeground`, so
-   * the text clears WCAG AA over the material tint composited on a white or
-   * black backdrop (measured by `materials.test.ts`). */
+  /** The muted ink a chrome surface uses over a system material. Stock Solid
+   * Glass carries one secondary ink level, so this is `muted-foreground`; the
+   * shell-material test still measures it over the material tint composited on
+   * a white or black backdrop. */
   get shellMaterialMuted() {
-    return token("shell-material-muted");
+    return token("muted-foreground");
   },
   get headerBorder() {
-    return token("header-border");
+    return token("border");
   },
   get hover() {
     return token("hover");
@@ -147,10 +149,10 @@ export const color = {
     return token("hover-faint");
   },
   get info() {
-    return token("info");
+    return token("link");
   },
   get infoTint() {
-    return token("info-tint");
+    return token("muted");
   },
   get input() {
     return token("input");
@@ -165,10 +167,10 @@ export const color = {
     return token("link");
   },
   get mark() {
-    return token("mark");
+    return token("brand-muted");
   },
   get markForeground() {
-    return token("mark-foreground");
+    return token("foreground");
   },
   get muted() {
     return token("muted");
@@ -223,7 +225,7 @@ export const color = {
   /** The selected-surface wash (a keyboard cursor, a chosen row): the
    * reference's `bg-menu-hover`, one step above `hover` so it stays legible. */
   get selected() {
-    return token("selected");
+    return token("accent");
   },
   get sidebar() {
     return token("sidebar");
@@ -262,13 +264,13 @@ export const color = {
     return token("success");
   },
   get successTint() {
-    return token("success-tint");
+    return token("muted");
   },
   get warning() {
-    return token("warning");
+    return token("status-interrupted");
   },
   get warningTint() {
-    return token("warning-tint");
+    return token("muted");
   },
   /** A groove cut into the surface (an unchecked box, an empty switch track):
    * shade under the upper lip, light along the lower one. */

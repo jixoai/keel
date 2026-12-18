@@ -189,8 +189,9 @@ test("relative luminance and contrast are WCAG's", () => {
 test("the gradient fallback keeps foreground and muted text at WCAG AA", () => {
   for (const scheme of ["light", "dark"] as const) {
     setColorScheme(scheme);
-    const from = token("shell-surface-from");
-    const to = token("shell-surface-to");
+    // Stock Solid Glass chrome surfaces: the sidebar stop and the popover stop.
+    const from = token("sidebar");
+    const to = token("popover");
     for (const ink of [token("foreground"), token("muted-foreground")]) {
       expect(contrastRatio(ink, from)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(ink, to)).toBeGreaterThanOrEqual(4.5);
@@ -207,7 +208,7 @@ test("the gradient fallback keeps foreground and muted text at WCAG AA", () => {
 test("the material tint keeps the chrome ink at WCAG AA over white and black", () => {
   for (const scheme of ["light", "dark"] as const) {
     setColorScheme(scheme);
-    const tint = token("shell-surface-tint");
+    const tint = token("popover");
     // `token()` normalizes the theme's rgba() to 8-digit hex (#rrggbbaa).
     const value = tint.replace("#", "");
     expect(value.length === 6 || value.length === 8).toBe(true);
@@ -215,7 +216,7 @@ test("the material tint keeps the chrome ink at WCAG AA over white and black", (
     const alpha = value.length === 8 ? parseInt(value.slice(6, 8), 16) / 255 : 1;
     for (const backdrop of [[255, 255, 255], [0, 0, 0]]) {
       const composed = `rgb(${[r, g, b].map((channel, index) => Math.round(alpha * channel + (1 - alpha) * backdrop[index])).join(", ")})`;
-      for (const ink of [token("foreground"), token("shell-material-muted")]) {
+      for (const ink of [token("foreground"), token("muted-foreground")]) {
         expect(contrastRatio(ink, composed)).toBeGreaterThanOrEqual(4.5);
       }
     }

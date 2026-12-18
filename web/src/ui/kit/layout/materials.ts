@@ -24,11 +24,11 @@
 // requested here.
 //
 // Fallback: web and Linux get a two-stop gradient, not an opaque colour and not
-// a blur pretending to be glass. The stops are theme tokens
-// (`shell-surface-from` / `shell-surface-to`); the shell-material test measures
-// the foreground and muted-foreground contrast against both stops in both
-// appearances (WCAG AA, 4.5:1), so a future retune fails the gate instead of
-// silently shipping an unreadable sidebar.
+// a blur pretending to be glass. The stops are stock Solid Glass tokens
+// (`sidebar` / `popover`); the shell-material test measures the foreground and
+// muted-foreground contrast against both stops in both appearances (WCAG AA,
+// 4.5:1), so a future retune fails the gate instead of silently shipping an
+// unreadable sidebar.
 //
 // Native never declares `backdropFilter`: the native renderer samples the
 // window material for a backdrop blur and washes every glass surface toward
@@ -169,7 +169,7 @@ export function shellSurfaceStyle(plan: ShellMaterialPlan): StyleProp<ViewStyle>
   if (plan.gradient) {
     return {
       backgroundColor: "transparent",
-      backgroundImage: `linear-gradient(180deg, ${token("shell-surface-from")} 0%, ${token("shell-surface-to")} 100%)`,
+      backgroundImage: `linear-gradient(180deg, ${token("sidebar")} 0%, ${token("popover")} 100%)`,
     };
   }
   if (plan.kind === "liquid-glass") {
@@ -179,16 +179,16 @@ export function shellSurfaceStyle(plan: ShellMaterialPlan): StyleProp<ViewStyle>
     // was not enough on macOS 27 (measured: a white backdrop came through at
     // ~#b0b0b0 with light ink).
     return {
-      backgroundColor: token("shell-surface-tint"),
+      backgroundColor: token("popover"),
       glassEffect: plan.glassEffect ?? "regular",
-      glassTintColor: token("shell-surface-tint"),
+      glassTintColor: token("popover"),
     };
   }
   // Vibrancy and Mica are drawn by the system behind the view; the tint is the
   // legibility floor over an arbitrary wallpaper. Native never asks for a
   // backdrop blur (see the header note).
   return {
-    backgroundColor: token("shell-surface-tint"),
+    backgroundColor: token("popover"),
     backdropFilter: undefined,
   };
 }

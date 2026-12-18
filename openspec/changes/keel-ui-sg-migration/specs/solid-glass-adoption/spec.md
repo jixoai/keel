@@ -4,7 +4,7 @@
 
 Keel consumes `jixoai/nsh-solid-glass` from one pinned, versioned surface. This
 capability defines that surface and the gates that keep it single: the submodule
-pin, the one barrel, the consumer theme override, the import gate, CI/release
+pin, the one barrel, stock theme consumption, the import gate, CI/release
 submodule fetch and the smoke proof. Issue #485, slice 1 / issue #488.
 
 ## ADDED Requirements
@@ -73,20 +73,28 @@ No other file under `web/src` (or `web/App.tsx`) may import
 - **THEN** its violating fixture is rejected, its clean twin passes, and the
   command exits 0 only if both happened
 
-### Requirement: Keel theme over the Solid Glass base
+### Requirement: The stock Solid Glass theme, plus technical tokens only
 
-`web/theme.solid-glass.json` MUST contain the complete theme from the pinned
-tag's `theme/solid-glass.json`, with Keel overrides for `brand`,
-`brand-foreground`, `brand-muted`, `link` and the existing `status-*` (plus
-`success`) tokens. `glass-*` material tokens MUST remain the upstream values,
-and the radii MUST remain 14 (card) / 11 (control) so `R` and `corners()` stay
-consistent.
+`web/theme.solid-glass.json` MUST copy the pinned tag's
+`theme/solid-glass.json` `cssVars` verbatim. It MUST NOT override any color
+token and MUST NOT add a Keel-only color key. `cssVars.theme` MAY add only the
+non-color technical tokens `radius-card`, `radius-pill`, `font-sans` and
+`font-mono`. `glass-*` values and the 14/11 radii MUST remain upstream.
 
-#### Scenario: Keel brand is live
+#### Scenario: the stock brand is live
 
 - **WHEN** the app renders with the default appearance
-- **THEN** `token("brand")` resolves to Keel's brand (`#286247` light /
-  `#b5d8bf` dark), not the upstream oklch value
+- **THEN** `token("brand")` resolves to the upstream oklch value
+  (`oklch(0.68 0.13 165)` light / `oklch(0.78 0.13 166)` dark), nsh-normalized
+  to `#2eb184` / `#54d2a4`
+- **AND** no Keel brand override remains in the theme
+
+#### Scenario: only technical tokens are added
+
+- **WHEN** the theme is diffed against the pinned tag's file
+- **THEN** `cssVars.light` and `cssVars.dark` are identical to upstream
+- **AND** the only added `cssVars.theme` keys are `radius-card`, `radius-pill`,
+  `font-sans` and `font-mono`
 
 #### Scenario: radii and materials stay Solid Glass
 
@@ -114,16 +122,22 @@ the app.
 - **WHEN** `cd web/kit && nsh check` runs
 - **THEN** the gallery resolves its tokens from `../theme.solid-glass.json`
 
-### Requirement: Legacy tokens survive until their migration slice
+### Requirement: Legacy readers map onto stock tokens
 
-Token keys the old kit still reads MUST be carried from `web/theme.json` into
-the consumer theme so the old component layer keeps rendering (and
-type-checking) until slice 5 deletes it.
+The old kit's legacy token getters MUST read stock Solid Glass token names; the
+consumer theme MUST NOT carry a Keel-only color key. The exact mapping is the
+scenario below.
 
-#### Scenario: the old kit still type-checks
+#### Scenario: the old kit still type-checks against the stock theme
 
 - **WHEN** `cd web && nsh check` compiles the existing screens and kit
 - **THEN** every token key they read exists in `web/theme.solid-glass.json`
+- **AND** the legacy getters map as follows: `brand-tint`→`brand-muted`,
+  `danger`→`destructive`, `danger-tint`→`muted`,
+  `destructive-foreground`→`primary-foreground`, `header-border`→`border`,
+  `info`→`link`, `info-tint`/`success-tint`/`warning-tint`→`muted`,
+  `mark`→`brand-muted`, `mark-foreground`→`foreground`, `selected`→`accent`,
+  `warning`→`status-interrupted`, shell stops → `sidebar`/`popover`
 
 ### Requirement: CI and release fetch the pin
 
@@ -141,9 +155,9 @@ including its self-test.
 
 A headless smoke test MUST render at least one vendored primitive (`Btn` and
 `Panel`) through the barrel and assert visible text plus the live theme facts
-(Keel brand, 14/11 radii). When the pinned tag exports a layout entry from
-`src/sg/index`, the smoke MAY additionally assert that the export exists, but
-MUST NOT duplicate or render a replacement app shell in this slice.
+(stock Solid Glass brand, 14/11 radii). When the pinned tag exports a layout
+entry from `src/sg/index`, the smoke MAY additionally assert that the export
+exists, but MUST NOT duplicate or render a replacement app shell in this slice.
 
 #### Scenario: the smoke renders through the barrel
 
@@ -154,11 +168,14 @@ MUST NOT duplicate or render a replacement app shell in this slice.
 ### Requirement: No component replacement in slice 1
 
 Slice 1 MUST NOT delete or migrate old kit components, rewrite business pages,
-or hand-write a shell. The old kit and its theme remain the rendering layer
-until slices 2–5.
+or hand-write a shell. The old kit remains the rendering layer until slices 2–5.
+Slice 1b's token-getter remapping is a theme-consumption change, not a component
+replacement.
 
 #### Scenario: the old layer is untouched
 
 - **WHEN** slice 1 is reviewed
 - **THEN** no `web/src/ui/kit/**` component implementation is replaced
 - **AND** no business screen changes its rendering path
+- **AND** the only kit changes are token getters and the shell material's stock
+  token names
