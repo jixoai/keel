@@ -82,6 +82,13 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          # `third_party/nsh-solid-glass` is the pinned Solid Glass submodule;
+          # `nsh check` below compiles its `src/sg/**` through the barrel.
+          submodules: true
+          # The upstream repo is private; set the repo secret
+          # NSH_SOLID_GLASS_TOKEN (PAT with read on keel + nsh-solid-glass)
+          # or make it public. Falls back to github.token.
+          token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
       - uses: actions/setup-go@v7.1.0
         with:
           go-version: "1.27.3"
@@ -150,6 +157,11 @@ jobs:
           node scripts/kit-icon-lint.mjs --web web
           node scripts/kit-imports.mjs --self-test
           node scripts/kit-imports.mjs --web web
+          # Issue #488: only web/src/ui/solid-glass.ts may reach the pinned
+          # nsh-solid-glass submodule. The self-test first proves both a direct
+          # import and a drifted barrel fail.
+          node scripts/solid-glass-imports.mjs --self-test
+          node scripts/solid-glass-imports.mjs --web web
       # The packaging step's version injection is Node-only: a fixture tree
       # covers version drift, idempotency, the external fact file and the
       # index gz/br rewrite without an NSH install. The real web build stays
@@ -403,6 +415,14 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # `nsh test` bundles the app, so it needs the pinned Solid Glass
+          # submodule behind `web/src/ui/solid-glass.ts` (issue #488).
+          submodules: true
+          # The upstream repo is private; set the repo secret
+          # NSH_SOLID_GLASS_TOKEN (PAT with read on keel + nsh-solid-glass)
+          # or make it public. Falls back to github.token.
+          token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
       # Same pin as every other NSH install site (issue #181/#183). A wrong
       # runtime is a failed PR, not a silently different toolchain.
       - uses: native-shell/setup-nsh@v1
@@ -576,6 +596,14 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The browser and headless cases bundle the app, which imports the
+          # pinned Solid Glass submodule through its barrel (issue #488).
+          submodules: true
+          # The upstream repo is private; set the repo secret
+          # NSH_SOLID_GLASS_TOKEN (PAT with read on keel + nsh-solid-glass)
+          # or make it public. Falls back to github.token.
+          token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
@@ -701,6 +729,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The kit gallery and the product package are bundled with NSH; both
+          # need the pinned Solid Glass submodule (issue #488).
+          submodules: true
+          # The upstream repo is private; set the repo secret
+          # NSH_SOLID_GLASS_TOKEN (PAT with read on keel + nsh-solid-glass)
+          # or make it public. Falls back to github.token.
+          token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
       # Same pin as every other NSH install site (issue #181/#183).
       - uses: native-shell/setup-nsh@v1
         id: nsh

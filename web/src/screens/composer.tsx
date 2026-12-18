@@ -7,7 +7,7 @@
 // kit/layout/composer-dock.tsx:165-213), the dock draws its own 16px insets and
 // the conversation column's caps, so nothing here writes a column width. The
 // toolbar's faces are kit Buttons / Tabs / Badges and every value below is a
-// token read (`web/theme.json` through kit/tokens.ts).
+// token read (`web/theme.solid-glass.json` through kit/tokens.ts).
 //
 // The web target edits with `nsh/base` RichEditor (Markdown shortcuts, HTML
 // paste, formatted text); the terminal and native/phone hosts keep the plain

@@ -1,7 +1,8 @@
 // Legacy theme projection for the pre-kit screens.
 //
-// The single source of design values is now the kit: `web/theme.json` (colors,
-// named radii, font stacks) read through `./kit/tokens`. This module only keeps
+// The single source of design values is now the kit:
+// `web/theme.solid-glass.json` (colors, named radii, font stacks) read through
+// `./kit/tokens`. This module only keeps
 // the old names alive so `web/src/screens/**` keeps rendering while it migrates
 // to `web/src/ui/kit` — it holds no values of its own. New code imports the kit
 // (`./kit/tokens`, `./kit/layout`), never this file.

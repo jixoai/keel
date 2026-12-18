@@ -385,6 +385,11 @@ step kit-icon-self-test node "$ROOT/scripts/kit-icon-lint.mjs" --self-test
 step kit-icon-web node "$ROOT/scripts/kit-icon-lint.mjs" --web "$WEB"
 step kit-imports-self-test node "$ROOT/scripts/kit-imports.mjs" --self-test
 step kit-imports-web node "$ROOT/scripts/kit-imports.mjs" --web "$WEB"
+# The vendored Solid Glass layer (issue #488): one barrel, one door. The
+# self-test must reject a direct submodule import and a drifted barrel before
+# the tree itself is allowed to pass.
+step solid-glass-imports-self-test node "$ROOT/scripts/solid-glass-imports.mjs" --self-test
+step solid-glass-imports-web node "$ROOT/scripts/solid-glass-imports.mjs" --web "$WEB"
 
 # 3. Both apps type-check, plus the Apple preview player. web/tsconfig.json
 #    excludes kit/** so the production check never pulls kit-only dependencies;

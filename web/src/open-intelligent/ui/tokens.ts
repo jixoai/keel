@@ -1,4 +1,5 @@
-// The library's design-token surface. Every value comes from theme.json through
+// The library's design-token surface. Every value comes from the product theme
+// (web/theme.solid-glass.json) through
 // token(), so the whole catalog follows one appearance switch. Scale constants
 // (space / type / radius / motion) live here because they never vary by theme.
 //

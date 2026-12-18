@@ -1,0 +1,124 @@
+# Tasks — keel-ui-sg-migration (slice 1)
+
+Issue #488 under #485. Slice 1 is infrastructure only: submodule, barrel, theme,
+import gate, CI fetch and smoke. Slices 2–5 (component migration, shell,
+old-kit deletion) are tracked on #485 and are NOT part of this change.
+
+## 1. Pin and vendoring
+
+- [x] 1.1 Added `third_party/nsh-solid-glass` as a git submodule at
+  `https://github.com/jixoai/nsh-solid-glass.git`, checked out public tag
+  `sg-v1.2.0` (commit `30b40c0b288a7a722705fcdc6e00dc097309d5dd`, superseding
+  `sg-v1.1.1`), committed `.gitmodules` and the gitlink. Upstream PR
+  jixoai/nsh-solid-glass#31 (issues #17/#22/#30) adds the public
+  `AppShell`/`NativeShell` layout entry, the native sidebar material fix and the
+  generic component kit.
+- [x] 1.2 `git submodule status` reports `30b40c0… third_party/nsh-solid-glass
+  (sg-v1.2.0)`; a fresh `git submodule update --init` checks out that commit.
+- [x] 1.3 No `.gitignore` exception: `third_party/` is tracked normally. The
+  location is deliberately not a root `vendor/`: any root vendor/ flips Go into
+  vendor mode and `go vet ./...` fails with a missing `vendor/modules.txt`.
+- [x] 1.4 Place the submodule at `third_party/nsh-solid-glass`, not under
+  `web/`: `nsh test` discovers every `*.test.ts(x)` under an app root regardless
+  of tsconfig or `.gitignore`, so `web/vendor` would run upstream demo tests in
+  Keel's suite and make `scripts/web-tests-shards.mjs --check` report untracked
+  files. `nsh check` still compiles `src/sg/**` by following the barrel import.
+
+## 2. One barrel
+
+- [x] 2.1 Add `web/src/ui/solid-glass.ts` exporting only
+  `../../../third_party/nsh-solid-glass/src/sg/index`.
+- [x] 2.2 Add `scripts/solid-glass-imports.mjs`: reject every direct
+  `third_party/nsh-solid-glass/src/sg/**` importer outside the barrel and a barrel
+  that exports any other path; include a negative-control `--self-test`.
+- [x] 2.3 Wire the gate into `scripts/kit-gate.sh` (self-test + web scan) and the
+  CI `kit hygiene lint` step.
+
+## 3. Theme
+
+- [x] 3.1 Generate `web/theme.solid-glass.json` from the pinned tag's
+  `theme/solid-glass.json`: full base plus Keel `brand`, `brand-foreground`,
+  `brand-muted`, `link`, `status-*`/`success` overrides. Do not change
+  `glass-*`; keep radii 14/11. The v1.1.1 tag leaves the theme and
+  `src/sg/index.ts` unchanged from v1.1.0; only INTEGRATION.md and the native
+  shell/material implementation changed.
+- [x] 3.2 Carry the legacy tokens the old kit still reads
+  (`brand-tint`, `success-tint`, `header-border`, `mark*`, `danger*`, `info*`,
+  `warning*`, `selected`, `shell-*`, `radius-card`, `radius-pill`, `font-sans`,
+  `font-mono`) from `web/theme.json` until slice 5 deletes the old layer.
+- [x] 3.3 Point `web/nsh.json` and the independent `web/kit/nsh.json` gallery at
+  `theme.solid-glass.json`; keep `web/theme.json` as rollback. The kit gallery's
+  `nsh check` (61 tests) is green on the new theme because the legacy token keys
+  are carried. The four preview canvas apps
+  (`web/kit/preview/canvas/{apple,shell,world,chrome,presentation}`) stay on
+  `../theme.json` until their own slice; they are isolated harnesses, not the
+  product shell.
+
+- [x] 3.4 Update `scripts/package-web.sh` to publish
+  `web/theme.solid-glass.json` as `Keel/theme.json`, the document
+  `loadHostTheme` hands to plugin/MCP UIs; the destination name stays
+  `theme.json` so the Go bridge contract is unchanged. Verify the packaged
+  document carries the Keel brand and 14px radius.
+
+## 4. CI and smoke
+
+- [x] 4.1 `submodules: true` on the CI checkouts that run NSH (`gates`,
+  `web-tests`, `web-extras`, `kit`) and on the release jobs that package the
+  web/native client (`web-client`, `native-macos`, `native-windows`).
+- [x] 4.2 Add `web/src/ui/solid-glass.smoke.test.tsx` + harness: render
+  `Btn`/`Panel` through the barrel, assert the label, Keel brand and 14/11 radii.
+- [x] 4.3 `sg-v1.2.0` exports `AppShell`, `NativeShell`, `groupItems`, the layout
+  types and the generic kit (`Button`, `Badge`, …) from `src/sg/index`. The
+  smoke imports `AppShell`/`NativeShell` and the new `Button`/`Badge` composites
+  through the barrel and asserts they are functions; it does not render or
+  replace either shell (slice 3) and does not migrate components (slice 2).
+- [x] 4.4 Ran and recorded the gates below; exact commands/results are in the
+  PR body.
+
+- [ ] 4.5 When Slice 3 adopts `NativeShell`/`AppShell`, set
+  `window.transparent: true` in the consumer `nsh.json` for the Windows system
+  blur. Slice 1 only imports the exports, so it must not change the current
+  window chrome.
+
+## 2+ scope (recorded for #485)
+
+Slice 2+ replaces the old kit with sg's base primitives and generic composites;
+Keel keeps only business composites (composer dock, workspace/settings shells,
+conversation column, DataTable/editor wrappers). Slice 1 only vendors and proves
+the import surface.
+
+## 5. Delivery
+
+- [x] 5.1 Commit with `🤖jixoai/keel@dune105⌨️`, open PR #490 referencing #488
+  and #485, and do not merge before independent review returns P0/P1 = 0.
+  CI is blocked at submodule checkout because the upstream repo is private; the
+  PR body records the two access remediations.
+
+## Verification record (2026-12-18, worktree `keel-488-sg-slice1`)
+
+- `cd web && nsh check` — exit 0 on the `sg-v1.2.0` pin.
+- `cd web && nsh test src/ui/solid-glass.smoke.test.tsx` — 1 passed, 0 failed.
+- `cd web && nsh test --target tui src/ui/solid-glass.smoke.test.tsx` — 1 passed, 0 failed.
+- `cd web/kit && nsh check` — exit 0; `nsh test` — 61 passed, 0 failed.
+- `cd web/kit/preview/canvas/apple && nsh check` — exit 0.
+- `node scripts/solid-glass-imports.mjs --self-test` — PASS; `--web web` — clean.
+  An injected direct import exits 1 with `web/src/ui/_gate-probe.ts:1`.
+- `node scripts/kit-imports.mjs --web web` and the size/icon/alignment/table/
+  preview-boundary/registry gates — clean.
+- `node scripts/web-tests-shards.mjs --check` — 183 files (a=60, b=62, c=61),
+  union matches `git ls-files` and the tree.
+- Full `cd web && nsh test --target tui` (same theme, before the v1.1.0+ layout
+  and component-kit implementation; those tags change only `src/sg/**` and
+  INTEGRATION.md) — 1407 tests:
+  1397 passed, 0 failed, 10 skipped (28m14s).
+- `./scripts/package-web.sh <tmp>` — exit 0; published `Keel/theme.json` carries
+  `#286247`/`#b5d8bf` and `14px`/`11px`.
+- Theme audit against the tag base — 0 `glass-*` changes, 0 missing base keys.
+- `cd web && nsh test --target web src/screens/board/board.web.test.tsx` —
+  14 passed, 0 failed; the 390 underline color now derives from
+  `token("foreground")`, and the old hardcoded palette was removed.
+- `cd web && nsh test src/screens/conversation.mounts.test.tsx` — 1 passed.
+- `go vet ./...` and `go build ./...` — exit 0 (the submodule is at
+  `third_party/`, so Go does not flip into vendor mode).
+- `pnpm exec openspec validate keel-ui-sg-migration --strict` — valid;
+  `git diff --check` — clean.

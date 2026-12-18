@@ -19,6 +19,7 @@
 // fixed by #5115), so both the CI and local gate run without the removed 0.9.0
 // patch.
 import { afterEach, expect, open, test } from "nsh/test";
+import { token } from "nsh";
 import { setLocale } from "nsh/i18n";
 
 const zh = () => setLocale("zh-CN");
@@ -314,8 +315,15 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
   expect(underline!.x).toBeGreaterThanOrEqual(selected!.x);
   expect(right(underline!)).toBeLessThanOrEqual(right(selected!));
   expect(bottom(underline!)).toBeLessThanOrEqual(bottom(selected!) + 1);
-  // The underline reads the theme foreground; accept both shipped palettes.
-  expect(["#d4d4d4ff", "#e7ece7ff"]).toContain(view.viewStyle("id:board-state-tab-open-underline")?.backgroundColor);
+  // The underline reads the loaded theme foreground. Compare through the
+  // token, not a transcribed palette: the Solid Glass theme retunes it.
+  const normalizeHex = (value: string | null | undefined) => {
+    const hex = (value ?? "").toLowerCase();
+    return hex.length === 9 && hex.endsWith("ff") ? hex.slice(0, 7) : hex;
+  };
+  expect(normalizeHex(view.viewStyle("id:board-state-tab-open-underline")?.backgroundColor)).toBe(
+    normalizeHex(String(token("foreground"))),
+  );
   // Only the selected tab has one.
   expect(view.shows("id:board-state-tab-all-underline")).toBe(false);
 }, 120_000);

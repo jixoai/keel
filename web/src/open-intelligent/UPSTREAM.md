@@ -21,7 +21,7 @@ not a local component fork.
 ## What is not vendored
 
 - upstream `src/demo/` (the demo app shell) and `App.tsx`;
-- upstream `theme.json` — Keel's `web/theme.json` is the only token source;
+- upstream `theme.json` — Keel's `web/theme.solid-glass.json` is the only token source;
 - `node_modules/`, `dist/`, `.nsh/` caches and screenshots.
 
 The catalog in `catalog/` is Keel-owned. It reuses upstream demo section

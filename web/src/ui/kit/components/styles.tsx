@@ -146,8 +146,8 @@ export const disabledOpacity = 0.5;
 //
 // The vendor stylesheet (`solid-glass.css`) paints the finish at the edge:
 // a line of light along the top, a hairline round the outside, a shadow
-// gathered underneath. Keel reads those values from `theme.json` (no colour
-// is written here) and paints the same four legs through NSH's style props.
+// gathered underneath. Keel reads those values from `theme.solid-glass.json` (no
+// colour is written here) and paints the same four legs through NSH's style props.
 // The order is always rim → inner edge → contact → shade, so every pane in
 // the app belongs to one material.
 
