@@ -16,8 +16,8 @@ Keel 语音适配层 SHALL 在现有 `speech_tts` / `speech_stt` 工具与 `/v1/
 #### Scenario: 语音输出
 
 - **WHEN** Captain 生成最终文本回复且本地 TTS 可用
-- **THEN** 本地 TTS 播放该回复
-- **AND** 播放/合成失败时返回文本回复与可读错误，不伪造播放成功
+- **THEN** 本地 TTS 合成并生成 audio artifact 交客户端播放
+- **AND** 合成失败或客户端播放失败时返回文本回复与可读错误，不伪造播放成功
 
 #### Scenario: 未新增第二套语音工具
 

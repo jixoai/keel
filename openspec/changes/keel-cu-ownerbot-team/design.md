@@ -52,14 +52,14 @@ Captain（首期必须是文本 Bot；默认可用 no-thinking：modelKind=text 
 - TeamBot 保留至少一个 captain；除 captain 外的 **Bot** 成员可自由增删/替换；Roster 仍只引用 Bot（裸模型先包装成 Bot，保留 Account ∩ Harness 权限与审计）；不引入绕过权限模型的裸模型执行路径。
 - 非 captain Bot 成员 MUST 以统一工具形式暴露给 Captain：名称、描述、参数 schema、结构化结果/错误/用量、可停止；成员调用仍按自身 Account ∩ Harness 权限执行。
 - Captain 只负责编排（路由、调用、验证、停止、汇总）；重推理可委托 thinking 文本成员/工具。
-- 多 captain 语义：保留现有“至少一个 captain”schema，但 Team 启动 MUST 明确活动 captain（若多个按 roster 顺序选第一个，或拒绝多 captain；实现任务选定并测试，不得含糊）。
+- 多 captain 语义：保留现有“至少一个 captain”schema，但 Team 启动 MUST 明确活动 captain（多个 captain 时按 roster 顺序选择第一个作为活动 captain，其余 captain 仅作为普通成员工具，并在 session/trace 记录）。
 
 ### D3. Captain 文本模型与 no-thinking
 
 - 复用现有 `Bot.DefaultReasoning` 与输入 `reasoningLevel`，**不改 `ModelRef`**；不重复实现已有思考档解析。
 - Captain 默认配置为低延迟文本 Bot：`modelKind=text`、`defaultReasoning=off`（若模型声明支持 off）；用户可在 Bot 配置中改模型/档位。
 - 启动前 MUST 校验 Captain 默认模型支持 `off`；不支持时返回可读配置错误，不创建半启动会话。
-- 首期 Captain 必须是文本模型；realtime 模型不能担任 Captain，只作为可选语音 surface。若未来要 realtime Captain，另立 change 做 realtime↔agent loop/停止桥。
+- 首期 Captain 必须是文本模型；默认模板 MUST 配置 no-thinking（`defaultReasoning=off`），用户可显式覆盖；realtime 模型不能担任 Captain，只作为可选语音 surface。若未来要 realtime Captain，另立 change 做 realtime↔agent loop/停止桥。
 
 ### D4. Decision/Jev 只做能力工具
 
@@ -72,6 +72,8 @@ Captain（首期必须是文本 Bot；默认可用 no-thinking：modelKind=text 
 - 旧参考执行核 `fde2e-cu` 保留迁移/回滚说明：通过 `KEEL_CU_BIN/KEEL_CU_ARGS` 切换；迁移验证失败可切回；插件自身不打包执行核。
 - Captain/事件桥订阅 Desk `user_takeover`/`stop`；收到后取消当前 Captain/Team 动作并返回可读停止结果。
 - 共享 CU contract（Desk↔Keel）在实现前冻结：端点、JSON schema、配对 token、错误码、事件、版本、幂等键、截图传输。
+- Captain/工具层提供视觉 grounding 工具：输入 Desk 帧/图像引用与问题，调用配置的视觉 Provider（视觉大模型/Jev/本地小视觉模型）返回归一化 bbox/动作；输出进入 Desk `act` 做坐标换算与验证。
+- Keel 负责配对 token 客户端：同机配对获取/安全存储/轮换/撤销，并在启动 Desk adapter 时注入；兼容 Desk tasks 2.5 `computer-adapter/0.1`。
 
 ### D6. 语音复用现有 speech 工具/路由
 

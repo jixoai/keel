@@ -11,7 +11,7 @@
 ## 1. Owner Bot 扩展与自动配置初始化
 
 - [ ] 1.1 复核并扩展现有 seeded Owner Bot（不重复 seed、不覆盖 operator-created、保留无模型/占位模型语义）：默认模型为文本模型，CU 配置初始化需要真实文本模型 reconcile；OwnerBot Harness 默认排除 `computer_use` 等 CU 执行工具；验收：单测/回归现有 owner-bot/identity-access 场景
-- [ ] 1.2 新增 `owner.configure_cu` 闭合动作与 permission registry key（如 `cu.configure`）：扩展 `internal/toolsurface/owner.go` 与 `cmd/keel/owner_tool.go`，校验/权限检查先于写入；验收：schema/hint/permission 测试
+- [ ] 1.2 新增 `owner.configure_cu` 闭合动作与 permission registry key `cu.configure`：扩展 `internal/toolsurface/owner.go` 与 `cmd/keel/owner_tool.go`，校验/权限检查先于写入；验收：schema/hint/permission 测试
 - [ ] 1.3 `configure_cu` 自动初始化 Keel 配置：模型 Provider/模型工具、TeamBot/Roster/Captain、本地 ASR/TTS；保留现有 create/update 动作规则；验收：幂等/重复执行/无变化测试
 - [ ] 1.4 通过 Desk API 初始化/更新 App Profile 默认项：每步幂等键/期望版本（乐观并发）；Desk 不可用返回可读状态；失败补偿顺序（Desk Profile 回滚到 previous version → Keel 配置回滚）；审计 before/after/actor；验收：Desk 中途不可用/版本冲突/回滚/重复执行测试
 - [ ] 1.5 Web/TUI/CLI 初始化入口与失败可读提示；未配置项可补跑；验收：UI/CLI 测试 + 文档更新
@@ -19,7 +19,7 @@
 
 ## 2. 自由 Team 与成员 Bot 工具化
 
-- [ ] 2.1 TeamBot 保留至少一个 captain；非 captain Bot 成员支持自由增删/替换；Roster 仍只引用 Bot（裸模型先包装为 Bot）；明确多 captain 处理（如拒绝或按 roster 选活动 captain）并测试
+- [ ] 2.1 TeamBot 保留至少一个 captain；非 captain Bot 成员支持自由增删/替换；Roster 仍只引用 Bot（裸模型先包装为 Bot）；多 captain 处理定为按 roster 顺序选择第一个作为活动 captain（其余作为普通成员工具），并测试
 - [ ] 2.2 非 captain Bot 成员统一暴露为 Captain 可调用工具（schema、结果、错误、用量、停止）；成员仍按自身 Account ∩ Harness 授权；验收：单测/权限隔离/取消测试
 - [ ] 2.3 工具调用会话/审计与权限隔离；禁止工具化绕过 Bot 权限；验收：负向权限测试
 - [ ] 2.4 测试：自由编队增删、Captain 调用多个成员、权限不足、成员失败结构化返回、停止/取消
@@ -34,10 +34,12 @@
 ## 4. Decision/Jev、Desk 工具桥与事件
 
 - [ ] 4.1 Decision 模型作为工具调用（bbox/分类），不经会话 picker、不作为 captain；验收：工具/端点测试
-- [ ] 4.2 Desk `computer-adapter/0.1` 适配器接入现有 `keel.computer-use` sidecar（单一 CU 工具面；不新增第二条桥）；保留 `fde2e-cu` 切换/回滚说明；验收：sidecar 回归 + Desk adapter 集成测试
+- [ ] 4.2 Desk `computer-adapter/0.1` 适配器接入现有 `keel.computer-use` sidecar（单一 CU 工具面；不新增第二条桥）；保留 `fde2e-cu` 切换/回滚说明；验收：sidecar 回归 + Desk adapter 集成测试（Depends on Desk 2.5）
+- [ ] 4.2a 视觉 grounding 工具：输入 Desk 帧/图像引用，调用配置的视觉 Provider（视觉大模型/Jev/本地小视觉模型），输出归一化 bbox/动作；验收：Provider mock/实机框选测试，输出可被 Desk act 执行
+- [ ] 4.2b Keel 配对 token 客户端：同机配对获取、安全存储、轮换/撤销，启动 adapter 时注入；验收：token 缺失/轮换/撤销负向测试
 - [ ] 4.3 Captain 通过现有 `computer_use` 调用 Desk observe/act/profile；保持流式/有界内存，不把整图 base64 进内存；错误映射/重试边界；验收：契约/大截图内存测试
 - [ ] 4.4 订阅 Desk `user_takeover` / `stop` 事件：收到后取消当前 Captain/Team 动作、标记任务停止、返回可读结果；验收：接管/停止负向测试
-- [ ] 4.5 Depends on Desk tasks 0.5 与 Desk 2.x/4.x 完成；Desk 不可用时 Captain 可读错误并停止
+- [ ] 4.5 Depends on Desk tasks 0.5、2.5 与 Desk 2.x/4.x 完成；Desk 不可用时 Captain 可读错误并停止
 
 ## 5. 本地 ASR/TTS 与可选 Realtime
 
