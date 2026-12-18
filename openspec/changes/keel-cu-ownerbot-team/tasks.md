@@ -13,7 +13,7 @@
 - [ ] 1.1 复核并扩展现有 seeded Owner Bot（不重复 seed、不覆盖 operator-created、保留无模型/占位模型语义）：默认模型为文本模型，CU 配置初始化需要真实文本模型 reconcile；OwnerBot Harness 默认排除 `computer_use` 等 CU 执行工具；验收：单测/回归现有 owner-bot/identity-access 场景
 - [ ] 1.2 新增 `owner.configure_cu` 闭合动作与 permission registry key `cu.configure`：扩展 `internal/toolsurface/owner.go` 与 `cmd/keel/owner_tool.go`，校验/权限检查先于写入；验收：schema/hint/permission 测试
 - [ ] 1.3 `configure_cu` 自动初始化 Keel 配置：模型 Provider/模型工具、TeamBot/Roster/Captain、本地 ASR/TTS；保留现有 create/update 动作规则；验收：幂等/重复执行/无变化测试
-- [ ] 1.4 通过 Desk API 初始化/更新 App Profile 默认项：每步幂等键/期望版本（乐观并发）；Desk 不可用返回可读状态；失败补偿顺序（Desk Profile 回滚到 previous version → Keel 配置回滚）；审计 before/after/actor；验收：Desk 中途不可用/版本冲突/回滚/重复执行测试
+- [ ] 1.4 通过 Desk API 初始化/更新 App Profile 默认项：每步幂等键/期望版本（乐观并发）；Desk 不可用返回可读状态；失败补偿顺序（Desk Profile 恢复 previous revision 内容并作为新 revision/version 写入（逐条补偿，不覆盖并发修改） → Keel 配置回滚）；审计 before/after/actor；验收：Desk 中途不可用/版本冲突/回滚/重复执行测试
 - [ ] 1.5 Web/TUI/CLI 初始化入口与失败可读提示；未配置项可补跑；验收：UI/CLI 测试 + 文档更新
 - [ ] 1.6 测试：首次初始化、重复幂等、冲突回滚、未授权/缺失凭据、日志脱敏、OwnerBot 不暴露 CU 工具
 

@@ -98,7 +98,7 @@
 #### Scenario: configure_cu cross-service failure rolls back
 - **GIVEN** Keel model/Team config is written and the Desk Profile update fails or conflicts on version
 - **WHEN** `configure_cu` aborts
-- **THEN** it restores the Desk Profile to its previous version and rolls back the Keel config
+- **THEN** it restores each changed Desk Profile entry to its previous revision content as a new revision/version (without overwriting concurrent edits) and rolls back the Keel config
 - **AND** returns a readable failure with the audit trail
 
 #### Scenario: configure_cu repeated run is idempotent

@@ -45,7 +45,7 @@ Captain（首期必须是文本 Bot；默认可用 no-thinking：modelKind=text 
 - Owner Bot MUST 使用文本模型（`modelKind: text`），可配置 `defaultReasoning=off`；它是 Team/自动配置的基线。
 - 新增 `owner` 工具闭合动作 `configure_cu`（加入 `toolsurface.OwnerActions` 与 permission registry，如 `cu.configure`）；范围 = **Keel + Desk 全量**：模型 Provider/工具、TeamBot/Roster/Captain、本地 ASR/TTS、通过 Desk API 初始化/更新 App Profile 默认项。既有 `create_bot/update_bot/create_team/...` 动作与权限规则不变。
 - Owner Bot 默认 Harness MUST 排除 CU 执行工具（`computer_use` 等），只做配置；不能因安装 `keel.computer-use` 自动获得执行权。
-- 跨服务初始化：每步带幂等键与期望版本（乐观并发）；Desk 不可用时返回可读状态（不伪成功）；失败按补偿顺序回滚（先 Desk Profile 到 previous version，再 Keel 配置）；审计记录每步 before/after/actor；测试覆盖 Desk 中途不可用、版本冲突、重复执行。
+- 跨服务初始化：每步带幂等键与期望版本（乐观并发）；Desk 不可用时返回可读状态（不伪成功）；失败按补偿顺序回滚（先逐条恢复 Desk Profile 被改动条目到 previous revision 内容（作为新 revision/version 写入，不覆盖并发修改），再回滚 Keel 配置）；审计记录每步 before/after/actor；测试覆盖 Desk 中途不可用、版本冲突、重复执行。
 
 ### D2. 自由 Team 且成员 Bot 工具化
 
