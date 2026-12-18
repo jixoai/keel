@@ -1,8 +1,9 @@
 // Keel UI kit tokens — the single typed surface every kit component reads.
 //
 // Two sources, and only two:
-//   1. `web/theme.json` — anything that changes with appearance (colors) or is a
-//      named radius. Read through `token()`, so appearance switches re-render
+//   1. `web/theme.solid-glass.json` — anything that changes with appearance
+//      (colors) or is a named radius. Read through `token()`, so appearance
+//      switches re-render
 //      with no per-component light/dark branch. Numeric keys of the theme's
 //      `theme` section are design lengths; the rest are colors.
 //   2. This file — the scale constants (space / typeScale / zIndex / motion /
@@ -15,7 +16,8 @@
 import type { StyleProp, ViewStyle } from "nsh";
 import { reduceMotion, token } from "nsh";
 
-/** Appearance-dependent colors, one getter per `web/theme.json` key. */
+/** Appearance-dependent colors, one getter per
+ * `web/theme.solid-glass.json` key. */
 export const color = {
   get accent() {
     return token("accent");
@@ -643,8 +645,8 @@ export const overlay = {
 
 /**
  * Radius has two layers: the plain ladder for kit components, and the three
- * semantic roles that `web/theme.json` owns (so the design can retune the
- * finishes without touching components).
+ * semantic roles that `web/theme.solid-glass.json` owns (so the design can
+ * retune the finishes without touching components).
  */
 export const radius = {
   none: 0,

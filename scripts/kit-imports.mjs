@@ -13,7 +13,8 @@
 //      45% / 65%) — the shell's numbers live in the kit's blocks (zcode's
 //      parameters), never in a page.
 //   4. Raw colours (hex, rgb()/rgba(), hsl(), oklch()) — colours come from the
-//      kit's tokens (`web/src/ui/kit/tokens.ts`, i.e. web/theme.json). Pass
+//      kit's tokens (`web/src/ui/kit/tokens.ts`, i.e.
+//      web/theme.solid-glass.json). Pass
 //      `--no-colors` to skip this rule; `kit-imports: allow-color` on the line
 //      excuses one occurrence (a fixture's own bitmap). Harnesses are fixtures and
 // are not scanned.
@@ -70,7 +71,7 @@ const RULES = [
     match: (code, text) =>
       // #rgb / #rgba / #rrggbb / #rrggbbaa, or a colour function
       /(?:^|[^\w])#[0-9a-fA-F]{3,8}\b/.test(text) || /\b(?:rgb|rgba|hsl|hsla|oklch|oklab)\(/.test(text),
-    reason: "writes a raw colour — colours come from web/theme.json through the kit tokens",
+    reason: "writes a raw colour — colours come from web/theme.solid-glass.json through the kit tokens",
     excuse: /kit-imports:\s*allow-color/,
   },
 ];
@@ -191,8 +192,8 @@ function scanAppEntry(webDir, options) {
 /** <web>/src/ui/kit/** — the kit's own sources. Only the raw-colour rule
  * applies inside the kit: its layout blocks are exactly where the shell's
  * numbers (264/320/480/360) belong, while a hard-coded colour bypasses
- * web/theme.json there just as it would in a screen — the kit is where the
- * tokens are read, so it must not carry ink of its own. */
+ * web/theme.solid-glass.json there just as it would in a screen — the kit is
+ * where the tokens are read, so it must not carry ink of its own. */
 function scanKit(webDir, options) {
   const root = path.join(webDir, "src", "ui", "kit");
   if (!fs.existsSync(root)) return [];
