@@ -155,7 +155,9 @@ func (j *journal) releaseStaleClaim(path string) error {
 	// Rename over a unique, already-removed temp path; a random CreateTemp name
 	// makes another actor's collision practically impossible.
 	_ = os.Remove(tempName)
-	if err := os.Rename(path, tempName); err != nil {
+	// Rename is the compare-and-swap; a Windows reader holding the stale claim
+	// can surface the same transient sharing violation as a job commit.
+	if err := renameWithRetry(path, tempName); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			// Another reclaimer won the race; the caller retries and sees the
 			// winner's claim (or claims a fresh record itself).
@@ -237,7 +239,7 @@ func (j *journal) put(job Job) error {
 	if err := temp.Close(); err != nil {
 		return fmt.Errorf("close media job: %w", err)
 	}
-	if err := os.Rename(tempName, path); err != nil {
+	if err := renameWithRetry(tempName, path); err != nil {
 		return fmt.Errorf("commit media job: %w", err)
 	}
 	syncDir(dir)
