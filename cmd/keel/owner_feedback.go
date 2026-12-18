@@ -142,6 +142,11 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 
 	case toolsurface.CodePermissionDenied:
 		switch {
+		case reason == "owner_bot_reserved":
+			feedback.Hint = "configure_cu is reserved for the seeded Owner Bot; the caller is not the Owner Bot. " +
+				"Granting cu.configure or retrying as this Bot cannot change the identity: invoke configure_cu " +
+				"from the Owner Bot session. list_bots shows the stored Owner Bot handle."
+			setNext(ownerNext(toolsurface.ActionListBots, map[string]any{}))
 		case reason == string(access.ReasonMissingRelation) || reason == string(access.ReasonUnresolvedSubject):
 			// The key grant is present; the refusal is about a resource
 			// relation. Telling the caller to grant the key again would be

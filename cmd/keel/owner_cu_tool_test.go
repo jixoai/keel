@@ -300,4 +300,52 @@ func TestOwnerToolConfigureCUIsReservedForOwnerBot(t *testing.T) {
 	if message := ownerString(t, problem, "message"); !strings.Contains(message, ownerBotID) {
 		t.Fatalf("message does not name the Owner Bot: %q", message)
 	}
+	if hint := ownerString(t, problem, "hint"); !strings.Contains(hint, "Owner Bot") ||
+		strings.Contains(hint, "ask a tenant owner to grant cu.configure") {
+		t.Fatalf("hint misdirects the caller: %q", hint)
+	}
+}
+
+func TestOwnerToolCanAssignCUToolToWorkerButNotOwnerBot(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setServedTools([]string{"bash", "read", "write", "edit", "owner", "keel_computer-use_computer_use"})
+	// A worker (future Captain/member) may be configured with a CU tool: the
+	// owner tool validates against the full served tool set, not the filtered
+	// Owner Bot Harness.
+	result, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
+		`{"name":"Captain","botId":"captain","tools":["read","keel_computer-use_computer_use"],"permissions":["file.read","plugin.invoke"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError != nil && *result.IsError {
+		t.Fatalf("create_bot could not assign a CU tool to a worker: %+v", result.StructuredContent)
+	}
+	// The seeded Owner Bot cannot grant itself CU execution tools through
+	// update_bot between reconciles.
+	ownerBefore, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"owner","tools":["read","keel_computer-use_computer_use"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused.IsError == nil || !*refused.IsError {
+		t.Fatalf("update_bot gave the seeded Owner Bot a CU tool: %+v", refused.StructuredContent)
+	}
+	problem := decodeOwnerError(t, refused.StructuredContent)
+	if problem["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("code = %v, want invalid_arguments", problem["code"])
+	}
+	if message := ownerString(t, problem, "message"); !containsAll(message, "Owner Bot", "keel_computer-use_computer_use") {
+		t.Fatalf("message does not explain the Owner Bot CU restriction: %q", message)
+	}
+	ownerAfter, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(ownerAfter.Harness) != string(ownerBefore.Harness) {
+		t.Fatalf("refused update changed the Owner Bot harness")
+	}
 }

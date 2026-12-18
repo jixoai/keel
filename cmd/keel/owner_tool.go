@@ -1347,7 +1347,7 @@ func (b *ownerToolBackend) configureCU(ctx context.Context, tenantID uuid.UUID, 
 		return ownerRefusal(toolsurface.CodePermissionDenied,
 			fmt.Sprintf("configure_cu is reserved for the Owner Bot (%q); caller %q is not the CU configuration baseline",
 				ownerBotID, principal.BotID),
-			map[string]any{"permission": access.KeyCUConfigure})
+			map[string]any{"permission": access.KeyCUConfigure, "reason": "owner_bot_reserved"})
 	}
 	record, err := b.store.GetBot(ctx, tenantID, principal.BotID)
 	if err != nil {
@@ -1382,7 +1382,7 @@ func (b *ownerToolBackend) configureCU(ctx context.Context, tenantID uuid.UUID, 
 		return ownerRefusal(toolsurface.CodeInvalidArguments,
 			fmt.Sprintf("CU configuration initialization requires a real text model, but %q has no complete default model", record.ID), extra)
 	}
-	if strings.EqualFold(strings.TrimSpace(model.ProviderID), "fake") && strings.EqualFold(strings.TrimSpace(model.ModelID), "fake") {
+	if isPlaceholderModel(model) {
 		// The zero-config placeholder exists so the first agent is visible; it is
 		// not an executable CU baseline. This is a readable status, not a silent
 		// success and not a write.
@@ -1515,6 +1515,19 @@ func (b *ownerToolBackend) updateBot(ctx context.Context, tenantID uuid.UUID, pr
 			return *refusal, nil
 		}
 		harness.Tools = tools
+		if botID == ownerBotID {
+			// The seeded Owner Bot is the configuration identity, never a CU
+			// executor. CU tools belong on a Captain/member Bot; the Owner Bot
+			// must not be able to grant itself execution authority via update_bot
+			// between reconciles.
+			for _, tool := range harness.Tools {
+				if isOwnerBotCUTool(tool) {
+					return ownerRefusal(toolsurface.CodeInvalidArguments,
+						fmt.Sprintf("the seeded Owner Bot is a configuration identity and cannot use CU execution tool %q; assign CU tools to a Captain or member Bot instead", tool),
+						map[string]any{"botId": botID, "tool": tool})
+				}
+			}
+		}
 	}
 	// A supplied tool list with omitted permissions keeps the stored narrowing.
 	// A tool outside the builtin catalog has no derivable key, so the new

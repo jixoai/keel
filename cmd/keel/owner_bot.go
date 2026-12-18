@@ -460,8 +460,7 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 	if len(defaultModel) > 0 {
 		_ = json.Unmarshal(defaultModel, &current)
 	}
-	if !current.Complete() || (current.ProviderID == "fake" && current.ModelID == "fake" &&
-		(model.ProviderID != "fake" || model.ModelID != "fake")) {
+	if !current.Complete() || (isPlaceholderModel(current) && !isPlaceholderModel(model)) {
 		encoded, err := json.Marshal(model)
 		if err != nil {
 			return fmt.Errorf("owner bot seed: encode reconciled model: %w", err)
@@ -495,6 +494,15 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 	log.Info("owner bot reconciled", "bot", updated.ID, "tools", len(harness.Tools),
 		"permissions", len(harness.Context.Permissions))
 	return nil
+}
+
+// isPlaceholderModel reports whether a model reference is the zero-config
+// fake/fake placeholder. Provider and model ids are identifiers; match them
+// case-insensitively and trimmed so a manual variant cannot bypass the
+// placeholder handling.
+func isPlaceholderModel(model botteam.ModelRef) bool {
+	return strings.EqualFold(strings.TrimSpace(model.ProviderID), "fake") &&
+		strings.EqualFold(strings.TrimSpace(model.ModelID), "fake")
 }
 
 func sameStrings(left, right []string) bool {
