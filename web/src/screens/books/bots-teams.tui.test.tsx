@@ -591,12 +591,17 @@ test("TUI: 员工五态——加载 / 空 / 错 / 权限不足", async () => {
   const loading = await harness(1440, { scenario: "bot-loading", chapter: "bots" });
   await loading.waitFor("id:bots-index-loading");
   // The Bot table is four tracks with an avatar in the first; the skeleton
-  // uses the same four, so a lost text bar is visible to this test.
-  for (const width of [220, 150, 240, 136]) {
-    expect(loading.shows(`id:skeleton-head-bar-${width}`)).toBe(true);
-    expect(loading.shows(`id:skeleton-row-0-bar-${width}`)).toBe(true);
+  // renders the same tracks, so a lost text bar is visible to this test.
+  for (const index of [0, 1, 2, 3]) {
+    expect(loading.shows(`id:skeleton-head-bar-${index}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${index}`)).toBe(true);
   }
   expect(loading.shows("id:skeleton-row-0-lead")).toBe(true);
+  const loadedBots = await harness(1440, { scenario: "bots-success", chapter: "bots" });
+  await loadedBots.waitFor("id:bots-table-head", { timeout: 20_000 });
+  for (const index of [0, 1, 2, 3]) {
+    expect(loading.layout(`id:skeleton-head-cell-${index}`)?.x).toBe(loadedBots.layout(`id:bots-head-cell-${index}`)?.x);
+  }
 
   const empty = await harness(1440, { scenario: "bot-empty", chapter: "bots" });
   await empty.waitFor("id:bots-index-empty");
@@ -616,14 +621,19 @@ test("TUI: 团队五态——加载 / 空 / 错 / 权限不足", async () => {
   const loading = await harness(1440, { scenario: "team-loading", chapter: "teams" });
   await loading.waitFor("id:teams-index-loading");
   // The real table has five tracks (team, captain, mission, roster, status);
-  // the loading band and its rows use the same five, so the table does not
+  // the loading band and its rows use the same tracks, so the table does not
   // appear to grow a column when data arrives.
   expect(loading.shows("id:skeleton-head")).toBe(true);
-  for (const width of [220, 130, 300, 64, 140]) {
-    expect(loading.shows(`id:skeleton-head-bar-${width}`)).toBe(true);
-    expect(loading.shows(`id:skeleton-row-0-bar-${width}`)).toBe(true);
+  for (const index of [0, 1, 2, 3, 4]) {
+    expect(loading.shows(`id:skeleton-head-bar-${index}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${index}`)).toBe(true);
   }
   expect(loading.shows("id:skeleton-row-0-lead")).toBe(true);
+  const loadedTeams = await harness(1440, { scenario: "teams-success", chapter: "teams" });
+  await loadedTeams.waitFor("id:teams-table-head", { timeout: 20_000 });
+  for (const index of [0, 1, 2, 3, 4]) {
+    expect(loading.layout(`id:skeleton-head-cell-${index}`)?.x).toBe(loadedTeams.layout(`id:teams-head-cell-${index}`)?.x);
+  }
 
   const phone = await harness(390, { scenario: "team-loading", chapter: "teams" });
   await phone.waitFor("id:teams-index-loading");

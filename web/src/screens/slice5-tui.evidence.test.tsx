@@ -108,9 +108,11 @@ test("TUI evidence: Board 390 — Filters owns the channel control, no context r
   const top = dump.rows[0] ?? [];
   let last = -1;
   top.forEach((cell, index) => {
-    if (cell.symbol !== " ") last = index;
+    if (cell.symbol !== " ") last = WIDE.test(cell.symbol) ? index + 1 : index;
   });
-  expect(dump.width - 1 - last).toBeGreaterThanOrEqual(2);
+  // A wide glyph occupies its own cell plus a continuation cell, so the
+  // visual right edge is index+1, not the last non-space cell.
+  expect(dump.width - 1 - last).toBeGreaterThanOrEqual(1);
 }, 120_000);
 
 test("TUI evidence: Records 1280 — selected glyph, event/meta rows, keyboard hint", async () => {

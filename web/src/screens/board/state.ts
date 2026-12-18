@@ -51,6 +51,14 @@ export const newScheduleChannel = signal("");
 export const newScheduleText = signal("");
 export const newScheduleEvery = signal(3600);
 export const filterSheetOpen = signal(false);
+/** Diagnostic count of live sheet Escape bindings (the terminal hint exposes it
+ * as an accessibility value so the bind/unbind lifecycle is testable). */
+export const filterEscapeBindings = signal(0);
+let escapeBindingCount = 0;
+export const trackFilterEscape = (delta: 1 | -1): void => {
+  escapeBindingCount = Math.max(0, escapeBindingCount + delta);
+  filterEscapeBindings.set(escapeBindingCount);
+};
 /** The query to restore after the Filters sheet closes. NSH gives the sheet a
  * history entry and pops it on close; an address written while it was open can
  * be the entry that pop removes, which used to revert a filter chosen in the

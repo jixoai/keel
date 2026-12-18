@@ -99,6 +99,10 @@ const modelKindLabel = (kind: string | undefined): string => {
 
 const captainSeat = (roster: RosterEntry[]): RosterEntry | undefined => roster.find((seat) => seat.role === "captain");
 
+/** The one track list both the loaded Teams table and its loading skeleton
+ * use; the skeleton renders a real <Table columns={TEAMS_COLUMNS}>. */
+export const TEAMS_COLUMNS = "minmax(0, 1fr) 130px minmax(0, 1.6fr) 64px 140px";
+
 const accountLabelOf = (bot: BotView | undefined): string =>
   bot ? botAccess.accountNameOf(bot.accountId) || t("identity.bots.accountNameUnread") : t("teams.accountNotVisible");
 
@@ -265,7 +269,7 @@ export function TeamsIndex() {
         </View>
 
         <If when={loading()}>
-          <PageLoading rows={6} columns={5} shape={isNarrow() ? "cards" : "table"} testID="teams-index-loading" />
+          <PageLoading rows={6} columns={TEAMS_COLUMNS} cells={5} aligns={["start", "start", "start", "end", "start"]} testID="teams-index-loading" />
         </If>
         <If when={failed() && !loading()}>
           <If when={error()?.status === 403} else={<PageError
@@ -368,23 +372,13 @@ function latestRun(teamId: string): StartedRun | undefined {
 
 function TeamsTable(props: { rows: TeamBotView[] }) {
   return (
-    <Table testID="teams-table" bare columns="minmax(0, 1fr) 130px minmax(0, 1.6fr) 64px 140px" accessibilityLabel={t("teams.listLabel")}>
+    <Table testID="teams-table" bare columns={TEAMS_COLUMNS} accessibilityLabel={t("teams.listLabel")}>
       <TableHeaderRow testID="teams-table-head">
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.title")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.column.captain")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.section.mission")}</Text>
-        </Th>
-        <Th align="end">
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.section.roster")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.column.status")}</Text>
-        </Th>
+        <Th><View testID="teams-head-cell-0" style={{ width: "100%", }}><Text testID="teams-head-col-0" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.title")}</Text></View></Th>
+        <Th><View testID="teams-head-cell-1" style={{ width: "100%", }}><Text testID="teams-head-col-1" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.column.captain")}</Text></View></Th>
+        <Th><View testID="teams-head-cell-2" style={{ width: "100%", }}><Text testID="teams-head-col-2" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.section.mission")}</Text></View></Th>
+        <Th align="end"><View testID="teams-head-cell-3" style={{ width: "100%", alignItems: "flex-end", }}><Text testID="teams-head-col-3" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.section.roster")}</Text></View></Th>
+        <Th><View testID="teams-head-cell-4" style={{ width: "100%", }}><Text testID="teams-head-col-4" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.column.status")}</Text></View></Th>
       </TableHeaderRow>
       <Each of={props.rows} key={(team) => team.teamBotId}>
         {(team) => (
@@ -607,7 +601,7 @@ export function TeamPage(props: { teamId: string }) {
               <TeamSummary />
             </If>
             <If when={loading()}>
-              <PageLoading rows={6} testID="team-loading" />
+              <PageLoading rows={6} shape="cards" testID="team-loading" />
             </If>
             <If when={failed() && !loading()}>
               <If when={error()?.status === 403} else={<PageError

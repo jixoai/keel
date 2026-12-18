@@ -268,14 +268,19 @@ test("TUI: Filters 的 Escape 关闭后保留已选筛选（1280 + 390）", asyn
 test("TUI: closed Filters releases Escape — Sync Escape returns to the queue", async () => {
   const view = await openBoardAt(1280, 900);
   await view.waitFor("id:board-queue", { timeout: 20_000 });
+  const bindings = () => view.accessibility("id:board-keyboard-hint")?.description?.split("filters-escape:")[1];
+  expect(bindings()).toBe("0");
   await view.press("id:board-filter-open");
   await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+  expect(bindings()).toBe("1");
   await view.press("id:board-filter-archive");
   await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
   await view.press("id:board-filter-done");
   await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
-  // The native sheet pops history and the close restores the query after that
-  // settles; let it finish before the next view opens its own state.
+  // The sheet's Escape binding must be removed with the sheet, not left behind
+  // to own the key in another view. The hidden accessibility value is the live
+  // bind count, so a missing cleanup turns this red.
+  expect(bindings()).toBe("0");
   await new Promise((resolve) => setTimeout(resolve, 400));
   await view.press("id:board-view-sync");
   await view.waitFor("id:board-sync", { timeout: 20_000 });
@@ -284,6 +289,7 @@ test("TUI: closed Filters releases Escape — Sync Escape returns to the queue",
   await view.keyboard.press("escape");
   await view.waitFor("id:board-queue", { timeout: 20_000 });
   expect(view.shows("id:board-sync")).toBe(false);
+  expect(bindings()).toBe("0");
 }, 120_000);
 
 test("TUI: 1280 频道入口只在 Filters 内，页头不再有「频道与视图」折叠行", async () => {
@@ -702,6 +708,9 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   // because the read failed, so the empty-state line must not appear at all.
   expect(error.texts().join("\n")).not.toContain("等待事件");
   expect(error.texts().join("\n")).not.toContain("Waiting for events");
+  // Pin the gate itself: the last-event line is not rendered at all on a blank
+  // read failure, rather than merely choosing a neutral sentence.
+  expect(error.shows("id:board-last-event")).toBe(false);
   await openFilters(error);
   expect(error.shows("id:board-filter-bar")).toBe(true);
   await closeFilters(error);

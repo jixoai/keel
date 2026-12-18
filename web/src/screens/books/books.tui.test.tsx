@@ -430,16 +430,39 @@ test("TUI: 从 Bot 页新建精灵——同一个账号对话框固定类型，�
 });
 
 test("TUI: 五态·加载——账号读未返回时是骨架，不是空态", async () => {
-  const loading = await harness(1440, { scenario: "loading", chapter: "identity" });
-  await loading.waitFor("id:accounts-index-loading");
-  expect(loading.shows("id:accounts-index-loading")).toBe(true);
-  // Four real tracks, not a header with three loose bars: the row's first
+  const loading = await harness(1280, { scenario: "loading", chapter: "identity" });
+  await loading.waitFor("id:accounts-loading");
+  expect(loading.shows("id:accounts-loading")).toBe(true);
+  // Four real tracks rendered from the loaded table's own template: the first
   // track holds the avatar and its name bar, the other three line up with it.
-  for (const width of [220, 200, 110, 120]) {
-    expect(loading.shows(`id:skeleton-head-bar-${width}`)).toBe(true);
-    expect(loading.shows(`id:skeleton-row-0-bar-${width}`)).toBe(true);
+  for (const index of [0, 1, 2, 3]) {
+    expect(loading.shows(`id:skeleton-head-bar-${index}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${index}`)).toBe(true);
   }
   expect(loading.shows("id:skeleton-row-0-lead")).toBe(true);
+  const loaded = await harness(1280, { scenario: "identity-only", chapter: "identity" });
+  await loaded.waitFor("id:accounts-table-head", { timeout: 20_000 });
+  for (const index of [0, 1, 2, 3]) {
+    expect(loading.layout(`id:skeleton-head-cell-${index}`)?.x).toBe(loaded.layout(`id:accounts-head-cell-${index}`)?.x);
+  }
+});
+
+test("TUI: 权限组加载骨架与真实表共用列轨道", async () => {
+  const loading = await harness(1280, { scenario: "groups-loading", chapter: "identity", section: "groups" });
+  await loading.waitFor("id:groups-loading", { timeout: 20_000 });
+  for (const index of [0, 1, 2, 3, 4]) {
+    expect(loading.shows(`id:skeleton-head-bar-${index}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${index}`)).toBe(true);
+  }
+  const loaded = await harness(1280, { scenario: "identity-only", chapter: "identity", section: "groups" });
+  await loaded.waitFor("id:groups-table-head", { timeout: 20_000 });
+  for (const index of [0, 1, 2, 3, 4]) {
+    expect(loading.layout(`id:skeleton-head-cell-${index}`)?.x).toBe(loaded.layout(`id:groups-head-cell-${index}`)?.x);
+  }
+  const phone = await harness(390, { scenario: "groups-loading", chapter: "identity", section: "groups" });
+  await phone.waitFor("id:groups-loading", { timeout: 20_000 });
+  expect(phone.shows("id:skeleton-cards")).toBe(true);
+  expect(phone.shows("id:skeleton-head")).toBe(false);
 });
 
 test("TUI: 五态·空——账号索引给下一步，不是「暂无数据」", async () => {
@@ -495,7 +518,7 @@ test("TUI: 权限矩阵五态——加载 / 空 / 错 / 只读", async () => {
 });
 
 test("TUI: 记录五态——空 / 错 / 权限不足", async () => {
-  const loading = await harness(1440, { scenario: "records-loading", chapter: "records" });
+  const loading = await harness(1280, { scenario: "records-loading", chapter: "records" });
   await loading.waitFor("id:records-loading");
   // The skeleton mirrors the table: a column-label band plus at least five
   // rows, not one detached text bar.
@@ -505,15 +528,22 @@ test("TUI: 记录五态——空 / 错 / 权限不足", async () => {
   }
   // Each column bar is a real laid-out body, not a collapsed percentage: a
   // header band alone or a row of separators must not pass.
-  for (const width of [140, 560, 120]) {
-    expect(loading.shows(`id:skeleton-head-bar-${width}`)).toBe(true);
-    expect(loading.shows(`id:skeleton-row-0-bar-${width}`)).toBe(true);
+  for (const index of [0, 1, 2]) {
+    expect(loading.shows(`id:skeleton-head-bar-${index}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${index}`)).toBe(true);
   }
   const head = loading.layout("id:skeleton-head");
   const firstRow = loading.layout("id:skeleton-row-0");
   expect(head).toBeDefined();
   expect(firstRow).toBeDefined();
   expect(firstRow!.y).toBeGreaterThan(head!.y);
+
+  const phone = await harness(390, { scenario: "records-loading", chapter: "records" });
+  await phone.waitFor("id:records-loading");
+  // A phone renders Records as cards, so its loading face is the same flow.
+  expect(phone.shows("id:skeleton-cards")).toBe(true);
+  expect(phone.shows("id:skeleton-card-0")).toBe(true);
+  expect(phone.shows("id:skeleton-head")).toBe(false);
 
   const empty = await harness(1440, { scenario: "empty", chapter: "records" });
   await empty.waitFor("id:records-empty");

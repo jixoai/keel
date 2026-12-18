@@ -74,6 +74,7 @@ import {
   boardDialog,
   channelManageOpen,
   filterCloseQuery,
+  filterEscapeBindings,
   filterSheetOpen,
   newChannelOpen,
   newChannelPath,
@@ -82,6 +83,7 @@ import {
   queueCursor,
   requestFilterSheetClose,
   takeFilterCloseQuery,
+  trackFilterEscape,
 } from "./state";
 
 const toneVariant = (tone: BoardTone): BadgeVariant =>
@@ -958,7 +960,11 @@ function ProjectFilterNote() {
 function FilterSheetEscape(props: { onClose: () => void }) {
   effect(() => {
     const unbind = keymap.bind("escape", () => props.onClose(), { when: "notEditing" });
-    cleanup(() => unbind());
+    trackFilterEscape(1);
+    cleanup(() => {
+      unbind();
+      trackFilterEscape(-1);
+    });
   });
   return null;
 }
@@ -1077,6 +1083,7 @@ export function BoardQueue(props: {
           role="button"
           focusable
           accessibilityLabel={t("board.keyboardHintA11y")}
+          accessibilityDescription={`filters-escape:${filterEscapeBindings()}`}
           onPress={() => move(0)}
           style={{ paddingTop: space.xs }}
         >

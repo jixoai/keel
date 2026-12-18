@@ -69,6 +69,9 @@ import {
 // The phone ledger's detail sheet: 72% of the window, never shorter than
 // 520px, so the facts, the denial explanation and the related actions get one
 // scroll below the header (the old 460px sheet cut Related at the footer).
+/** The one track list the Records table and its loading skeleton share. */
+export const RECORDS_COLUMNS = "144px minmax(0, 1fr) 104px";
+
 const RECORD_SHEET_HEIGHT = 0.72;
 const RECORD_SHEET_MIN_HEIGHT = 520;
 
@@ -446,7 +449,7 @@ export function RecordsChapter() {
               </PageUnavailable>
             </If>
             <If when={!identityAccess.recordsUnavailable() && identityAccess.recordsLoading() && identityAccess.records().length === 0}>
-              <PageLoading rows={7} leading="none" columns={3} testID="records-loading" />
+              <PageLoading rows={7} leading="none" columns={RECORDS_COLUMNS} cells={3} testID="records-loading" />
             </If>
             <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() !== null && identityAccess.recordsError()?.status !== 403}>
               <PageError
@@ -580,17 +583,11 @@ function RecordsGrid(props: { selectedId: () => string | null; cursorId?: () => 
   return (
     <View style={{ flexDirection: "row", gap: space.lg, minHeight: 0 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Table testID="records-table" bare columns="144px minmax(0, 1fr) 104px" accessibilityLabel={t("records.table.a11y")}>
+        <Table testID="records-table" bare columns={RECORDS_COLUMNS} accessibilityLabel={t("records.table.a11y")}>
           <TableHeaderRow testID="records-table-head">
-            <Th>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.time")}</Text>
-            </Th>
-            <Th>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.event")}</Text>
-            </Th>
-            <Th>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.result")}</Text>
-            </Th>
+            <Th><View testID="records-head-cell-0" style={{ width: "100%", }}><Text testID="records-head-col-0" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.time")}</Text></View></Th>
+            <Th><View testID="records-head-cell-1" style={{ width: "100%", }}><Text testID="records-head-col-1" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.event")}</Text></View></Th>
+            <Th><View testID="records-head-cell-2" style={{ width: "100%", }}><Text testID="records-head-col-2" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.result")}</Text></View></Th>
           </TableHeaderRow>
           <Each of={events()} key={(event) => event.eventId}>
             {(event) => {

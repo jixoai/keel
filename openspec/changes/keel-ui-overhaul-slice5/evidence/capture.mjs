@@ -747,6 +747,32 @@ async function captureSuccess(chrome, phase, base) {
   }
 }
 
+/** The loading skeleton renders the loaded table's own `columns` template, so
+ * its header bars must start where that table's header labels start. Each pair
+ * is measured in the same 1280 variant: success first, then the loading face. */
+async function captureSkeletonAlignment(chrome, base, name, success, loading) {
+  const xs = (selector) => chrome.evaluate(
+    `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).map((el) => Math.round(el.getBoundingClientRect().x))`,
+  );
+  for (const variant of STATE_MATRIX.filter((entry) => entry.vp.name === "1280")) {
+    await chrome.viewport(variant.vp.width, variant.vp.height);
+    await chrome.media(variant.theme);
+    await chrome.locale(variant.locale);
+    await chrome.navigate(`${base}/?${success.query}`);
+    await chrome.wait(`document.querySelector(${JSON.stringify(success.wait)})`, 25000);
+    const real = await xs(success.selector);
+    await chrome.navigate(`${base}/?${loading.query}`);
+    await chrome.wait("document.querySelector('[data-testid=skeleton-head-bar-0]')", 25000);
+    const skeleton = await xs("[data-testid^=skeleton-head-cell-]");
+    const localeName = variant.locale.startsWith("zh") ? "zh" : "en";
+    check(
+      `${name} loading columns share the real table tracks — ${variant.vp.name}-${variant.theme}-${localeName}`,
+      real.length === skeleton.length && real.length > 0 && real.every((x, index) => Math.abs(x - skeleton[index]) <= 1),
+      { real, skeleton },
+    );
+  }
+}
+
 async function captureStates(chrome, phase, base, name, cases) {
   const seen = new Set();
   for (const entry of cases) {
@@ -835,27 +861,18 @@ async function captureStates(chrome, phase, base, name, cases) {
         }
       }
       if (name === "teams" && stateName === "loading" && variant.vp.name === "1280") {
-        const geometry = await chrome.evaluate(`(() => {
-          const bars = Array.from(document.querySelectorAll('[data-testid^=skeleton-head-bar-]'));
-          const lead = document.querySelector('[data-testid=skeleton-row-0-lead]');
-          const rowBars = Array.from(document.querySelectorAll('[data-testid^=skeleton-row-0-bar-]'));
-          return {
-            head: bars.map((el) => Math.round(el.getBoundingClientRect().width)),
-            row: lead ? [Math.round(lead.getBoundingClientRect().width), ...rowBars.slice(1).map((el) => Math.round(el.getBoundingClientRect().width))] : rowBars.map((el) => Math.round(el.getBoundingClientRect().width)),
-            lead: !!lead,
-          };
-        })()`);
+        const geometry = await chrome.evaluate(`(() => ({
+          head: document.querySelectorAll('[data-testid^=skeleton-head-bar-]').length,
+          row: document.querySelectorAll('[data-testid^=skeleton-row-0-bar-]').length,
+          lead: !!document.querySelector('[data-testid=skeleton-row-0-lead]'),
+        }))()`);
         check(
-          `teams loading skeleton has five aligned columns — ${variant.vp.name}-${variant.theme}-${localeName}`,
-          geometry.head.length === 5 &&
-            geometry.row.length === 5 &&
-            geometry.lead &&
-            geometry.head.join(",") === "220,130,300,64,140" &&
-            geometry.row.join(",") === geometry.head.join(","),
+          `teams loading skeleton has five tracks — ${variant.vp.name}-${variant.theme}-${localeName}`,
+          geometry.head === 5 && geometry.row === 5 && geometry.lead,
           geometry,
         );
       }
-      if ((name === "teams" || name === "bots") && stateName === "loading" && variant.vp.name === "390") {
+      if ((name === "teams" || name === "bots" || name === "identity" || name === "groups") && stateName === "loading" && variant.vp.name === "390") {
         const cards = await chrome.evaluate(
           "document.querySelectorAll('[data-testid^=skeleton-card-]').length",
         );
@@ -914,15 +931,24 @@ async function captureRecordsStates(chrome, phase, base) {
         );
       }
       if (state === "loading") {
-        const head = await exists(chrome, "[data-testid=skeleton-head]");
-        const rows = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-row-]').length");
-        const headBars = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-head-bar-]').length");
-        const rowBars = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-row-0-bar-]').length");
-        check(
-          `after records loading skeleton mirrors the table — ${variant.vp.name}-${variant.theme}-${localeName}`,
-          head && rows >= 5 && headBars >= 3 && rowBars >= 3,
-          { head, rows, headBars, rowBars },
-        );
+        if (variant.vp.name === "390") {
+          const cards = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-card-]').length");
+          check(
+            `after records phone loading is a card flow — ${variant.vp.name}-${variant.theme}-${localeName}`,
+            cards >= 3 && !(await exists(chrome, "[data-testid=skeleton-head]")),
+            { cards, tableHead: await exists(chrome, "[data-testid=skeleton-head]") },
+          );
+        } else {
+          const head = await exists(chrome, "[data-testid=skeleton-head]");
+          const rows = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-row-]').length");
+          const headBars = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-head-bar-]').length");
+          const rowBars = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-row-0-bar-]').length");
+          check(
+            `after records loading skeleton mirrors the table — ${variant.vp.name}-${variant.theme}-${localeName}`,
+            head && rows >= 5 && headBars >= 3 && rowBars >= 3,
+            { head, rows, headBars, rowBars },
+          );
+        }
       }
     }
   }
@@ -1125,6 +1151,10 @@ async function runPhase(phase, builds, chrome, portBase) {
       { state: "permission", query: "scenario=permission&chapter=identity", wait: "[data-testid=page-permission]" },
       { state: "success", query: "scenario=identity-only&chapter=identity", wait: "[data-testid=accounts-table], [data-testid^=account-card-]" },
     ]);
+    await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 103}`, "groups", [
+      { state: "loading", query: "scenario=groups-loading&chapter=identity&section=groups", wait: "[data-testid=groups-loading]" },
+      { state: "success", query: "scenario=identity-only&chapter=identity&section=groups", wait: "[data-testid=groups-table], [data-testid^=group-card-]" },
+    ]);
     // Records' five states are captured in the real App shell (main build);
     // the remaining scenario harnesses keep the same top bar + chapter rail.
     await captureRecordsStates(chrome, phase, base);
@@ -1137,6 +1167,20 @@ async function runPhase(phase, builds, chrome, portBase) {
       { state: "storage-disabled", query: "fixture=1&scenario=storage-disabled", wait: "text:Secret storage is not enabled", waitZh: "text:密钥存储未启用" },
       { state: "success", query: "fixture=1", wait: "[data-testid=settings-secrets]" },
     ]);
+    const botsBase = `http://127.0.0.1:${portBase + 102}`;
+    const booksBase = `http://127.0.0.1:${portBase + 103}`;
+    await captureSkeletonAlignment(chrome, botsBase, "teams",
+      { query: "scenario=teams-success&chapter=teams", wait: "[data-testid=teams-table-head]", selector: "[data-testid^=teams-head-cell-]" },
+      { query: "scenario=team-loading&chapter=teams" });
+    await captureSkeletonAlignment(chrome, botsBase, "bots",
+      { query: "scenario=bots-success&chapter=bots", wait: "[data-testid=bots-table-head]", selector: "[data-testid^=bots-head-cell-]" },
+      { query: "scenario=bot-loading&chapter=bots" });
+    await captureSkeletonAlignment(chrome, booksBase, "accounts",
+      { query: "scenario=identity-only&chapter=identity", wait: "[data-testid=accounts-table-head]", selector: "[data-testid^=accounts-head-cell-]" },
+      { query: "scenario=loading&chapter=identity" });
+    await captureSkeletonAlignment(chrome, booksBase, "groups",
+      { query: "scenario=identity-only&chapter=identity&section=groups", wait: "[data-testid=groups-table-head]", selector: "[data-testid^=groups-head-cell-]" },
+      { query: "scenario=groups-loading&chapter=identity&section=groups" });
   }
   results.consoleErrors[phase] = [...new Set(chrome.errors)];
 }

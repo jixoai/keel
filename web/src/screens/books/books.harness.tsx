@@ -128,6 +128,7 @@ const apiFor = (name: string): IdentityApi => ({
     return { account: account("lina", "李娜"), groups: [group] };
   },
   async listPermissionGroups() {
+    if (name === "groups-loading") return new Promise(() => {});
     if (name === "error") throw new KeelApiError(500, "服务暂时没有响应", [], undefined, undefined, {}, "req-42");
     if (name === "preset-missing-detail") {
       return pageOf([{ groupId: "grp-super", name: "super-admin", builtin: true, description: "Deployment-wide authority." }]);
