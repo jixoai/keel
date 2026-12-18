@@ -102,6 +102,20 @@ non-color technical tokens `radius-card`, `radius-pill`, `font-sans` and
 - **THEN** `token("radius")` is 14 and `token("radius-control")` is 11
 - **AND** every `glass-*` value equals the pinned tag's value
 
+### Requirement: Static brand assets derive from the stock theme
+
+`scripts/keel-brand.mjs` MUST read `web/theme.solid-glass.json` and regenerate
+the brand SVGs, PNGs, tray mark and `web/icon.png` from stock mint. The assets
+and the packaged build MUST NOT contain the old Keel palette (`#286247`,
+`#b5d8bf`, `#303c32`); `keel-mono.svg` MUST stay monochrome.
+
+#### Scenario: logo pixels are stock mint
+
+- **WHEN** the brand PNGs and `web/icon.png` are sampled
+- **THEN** they contain the stock mint pixel (`#2eb184` light / `#54d2a4` dark)
+  and no old-palette pixel
+- **AND** `node scripts/keel-brand.mjs --check` exits 0
+
 ### Requirement: One theme pointer and one published document
 
 `web/nsh.json` and the independent `web/kit/nsh.json` gallery MUST point at
@@ -133,11 +147,12 @@ scenario below.
 - **WHEN** `cd web && nsh check` compiles the existing screens and kit
 - **THEN** every token key they read exists in `web/theme.solid-glass.json`
 - **AND** the legacy getters map as follows: `brand-tint`→`brand-muted`,
-  `danger`→`destructive`, `danger-tint`→`muted`,
-  `destructive-foreground`→`primary-foreground`, `header-border`→`border`,
-  `info`→`link`, `info-tint`/`success-tint`/`warning-tint`→`muted`,
-  `mark`→`brand-muted`, `mark-foreground`→`foreground`, `selected`→`accent`,
-  `warning`→`status-interrupted`, shell stops → `sidebar`/`popover`
+  `danger`→`destructive`, `destructive-foreground`→`primary-foreground`,
+  `header-border`→`border`, `info`→`link`, `mark`→`brand-muted`,
+  `mark-foreground`→`foreground`, `selected`→`accent`,
+  `warning`→`status-interrupted`, shell stops → `sidebar`/`popover`; the
+  semantic tints use `alpha()` color-mix over `destructive`/`link`/`success`/
+  `status-interrupted`
 
 ### Requirement: CI and release fetch the pin
 

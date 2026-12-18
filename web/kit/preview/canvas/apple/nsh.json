@@ -7,7 +7,7 @@
   "locales": [
     "en-US"
   ],
-  "theme": "../../../../theme.json",
+  "theme": "../../../../theme.solid-glass.json",
   "capabilities": {
     "host": [
       "preview.*"

@@ -16,7 +16,7 @@ Owner's creative brief is authoritative: independent design, no OpenDesign, no o
 - **Paper** is a soft off-white, with pale mineral navigation and true dark ink. Light mode is a deliberately composed palette, never an inverted screenshot.
 - **Jade** is the sole identity accent: a soft, desaturated green in dark mode and a deep botanical green on paper. Use it for the primary action, current navigation and keyboard focus—not every icon or line.
 - Status hues remain semantic: amber needs attention, red means a failed/destructive action, green confirms a completed action, blue means information. A status always has words or an icon as well as color.
-- All colors live in `web/theme.json`; the typed kit surface is the only consumer API. No inline color literals in screens.
+- All colors live in `web/theme.solid-glass.json`; the typed kit surface is the only consumer API. No inline color literals in screens.
 
 ### Typography
 
@@ -50,7 +50,7 @@ Keel is the load-bearing spine that lets independent Agent work become one trust
 | Dock joint | Two open brackets slide into a central negative-space socket | Expresses plug-in composition and a stable runtime, but reads too much like generic developer tooling at 16px |
 | Delivery bed | Three small modules sit on one broad foundation line | Expresses safe delivery and orchestration, but the tiny modules lose identity in a tray and resemble a dashboard chart |
 
-**Selected geometry.** A 32-unit square; the center spine runs from (16,4) to (16,28); ribs run from (6,7) through (6,15), (16,23), (26,15) to (26,7). A single 3-unit rounded stroke makes the joint visible without a decorative border. The form has no letterform, star, face or implied “AI magic.” Source geometry and asset derivation live in `scripts/keel-brand.mjs`; palette values are read from `web/theme.json` rather than duplicated.
+**Selected geometry.** A 32-unit square; the center spine runs from (16,4) to (16,28); ribs run from (6,7) through (6,15), (16,23), (26,15) to (26,7). A single 3-unit rounded stroke makes the joint visible without a decorative border. The form has no letterform, star, face or implied “AI magic.” Source geometry and asset derivation live in `scripts/keel-brand.mjs`; palette values are read from `web/theme.solid-glass.json` rather than duplicated.
 
 - **16px**: three strong vertical starts, two clean diagonals and one centered keel; no text or fine inset. Tray is a transparent black-alpha template. Small-size exports are checked visually at 1× and 2×.
 - **24 / 32px**: same silhouette and open counters, suitable for header and favicon. Header marks use theme-specific monochrome jade/green exports; UI icons remain lucide.

@@ -48,13 +48,20 @@ slices 2–5.
   `web/kit/nsh.json` gallery at it. Keep `web/theme.json` as the rollback
   reference.
 - Map the old kit's legacy token getters onto the stock tokens they now mean:
-  `brand-tint`→`brand-muted`, `danger`/`danger-tint`→`destructive`/`muted`,
+  `brand-tint`→`brand-muted`, `danger`→`destructive`,
   `destructive-foreground`→`primary-foreground`, `header-border`→`border`,
-  `info`/`info-tint`→`link`/`muted`, `mark`/`mark-foreground`→
-  `brand-muted`/`foreground`, `selected`→`accent`, `success-tint`/
-  `warning-tint`→`muted`, `warning`→`status-interrupted`, and the shell
-  material stops to `sidebar`/`popover`. The theme file therefore holds no
-  Keel-only color keys, and `nsh check` stays green.
+  `info`→`link`, `mark`/`mark-foreground`→`brand-muted`/`foreground`,
+  `selected`→`accent`, `warning`→`status-interrupted`, and the shell material
+  stops to `sidebar`/`popover`. The semantic tints (`dangerTint`, `infoTint`,
+  `successTint`, `warningTint`) use the existing `alpha()` color-mix helper over
+  `destructive`/`link`/`success`/`status-interrupted` instead of collapsing to
+  `muted`. The theme file therefore holds no Keel-only color keys, and
+  `nsh check` stays green.
+- Regenerate the static brand layer from the stock theme: `scripts/keel-brand.mjs`
+  reads `web/theme.solid-glass.json` (stock mint #2eb184 / #54d2a4, stock dark
+  brand-foreground) and rewrites `web/assets/brand/*`, `web/assets/tray-star.svg`
+  and `web/icon.png`; `keel-mono.svg` stays monochrome. No old Keel hex remains
+  in the assets or the packaged build.
 - Fetch the submodule in the CI and release checkouts that bundle or type-check
   the web app, so `nsh check`, `nsh test` and `nsh package` compile the vendored
   layer.

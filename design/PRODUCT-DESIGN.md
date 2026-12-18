@@ -97,7 +97,7 @@ TeamBot 只是一句 Mission + 一份 Roster。它不拥有会话，不向成员
 |---|---|---|---|
 | 账号/Bot/TeamBot 的边界与权限不变量 | `design.md` §1、`spec.md` 全部 Requirement | A（一手需求，已冻结） | 设计不得改变模型，只能解释模型 |
 | 五态、四档 viewport、文案、组件来源 | `acceptance.md` §3、`fde2e-frontend-standards`、`ui-experience-gate` | A（项目验收判据） | 硬门 |
-| 现有视觉语言（深色、14px、1px、白色主操作） | `web/theme.json`、`web/src/ui/kit/`、`web/src/screens/login.tsx` | A（现有代码） | 设计沿用，不另起一套 |
+| 现有视觉语言（深色、14px、1px、白色主操作） | `web/theme.solid-glass.json`、`web/src/ui/kit/`、`web/src/screens/login.tsx` | A（现有代码） | 设计沿用，不另起一套 |
 | 权限组按域分组、搜索优先、风险可聚合 | Hive 权限选择器（同组织既有设计） | B（同组织一手设计） | 采纳组头与搜索；不采纳三态复选（scope 使其歧义） |
 | Bot/agent 作为一级可授权对象；设置内「组」是权限主面 | Retool / ClickHouse Agents / HighLevel 文档 | B（公开产品文档，二手） | 支持「员工」为一级对象 + 「权限组」为唯一授权面 |
 | DAG 用分层布局、选中同步、失败优先、成本归因 | OpenSearch / Langfuse / Honeycomb / Knowns 文档 | B（公开产品文档，二手） | 采纳分层与失败优先；不采纳力导向图 |
@@ -931,7 +931,7 @@ Bot 没有浏览器。它的拒绝体验发生在会话里：
 
 - **组件**：shadcn/ui 官方件（经 `web/src/ui/kit/` 收编）；禁止页面内手写仿制。
 - **图标**：lucide 单色线性，24×24 网格，1.8pt 描边，圆头圆角；颜色只取主题令牌。
-- **颜色**：`web/theme.json` 的 Keel Zai Dark；正文 `foreground #d4d4d4`，底 `background #161616`，面 `panel #202020`，卡 `card #2b2b2b`，主操作 `primary #ffffff`。
+- **颜色**：`web/theme.solid-glass.json`（stock Solid Glass，pinned `sg-v1.2.0`）；正文、底、面、卡、主操作都从该文件取，不在设计稿里另写 hex。
 - **材质**：solid-glass 家族令牌（`glass-rim` / `glass-inner` / `glass-edge` / `glass-shade` / `glass-lift`），只用于浮层、粘性条、选中态与需要分层的面板；不做彩色发光、渐变按钮、玻璃叠玻璃。
 - **圆角**：卡 12、控件 6、胶囊 999；不混用 8/16。
 - **字号地板（视觉评审后定）**：对象标题 30–32（唯一 H1）／节标题 18–20／正文 13–14／元数据 12／mono key 11／标签 ≥11；**禁止 10px 中文**（mono 编号、单位可 10）。非 disabled 文本对比度 ≥4.5:1；宁可删文案，不缩小字号。B 的层级靠字号对比与 hairline，不靠卡片；A baseline 用 20/13/11 + 卡片。
@@ -940,7 +940,7 @@ Bot 没有浏览器。它的拒绝体验发生在会话里：
 
 ### 9.2 结构语法（B · 账簿）
 
-> 方向 B 改的是结构语法，不是组件来源、令牌或图标语言。所有元素仍映射回 shadcn 官方件与 `web/theme.json`。
+> 方向 B 改的是结构语法，不是组件来源、令牌或图标语言。所有元素仍映射回 shadcn 官方件与 `web/theme.solid-glass.json`。
 
 | 元素 | 规格 | 令牌 / 组件 |
 |---|---|---|
@@ -1045,7 +1045,7 @@ Bot 没有浏览器。它的拒绝体验发生在会话里：
 - 至少一个破品类套路：B 不用左栏/卡片/页签；C 不用对象分类做首页；D 不用常驻 chrome。**通过**。
 - 双栏工作台一轮最多一次：A 用了，B/C/D 不用。**通过**。
 - 盲看：A = 熟悉的 SaaS 后台；B = 一本可签记的账簿；C = 一张值班台；D = 一张票据。**通过**。
-- 品牌硬约束例外：字体族不换，色彩只从 `web/theme.json` 取；差异靠字号、留白、分隔、结构。**写明例外**。
+- 品牌硬约束例外：字体族不换，色彩只从 `web/theme.solid-glass.json` 取；差异靠字号、留白、分隔、结构。**写明例外**。
 
 ### 10.4 参考与采纳/不采纳
 

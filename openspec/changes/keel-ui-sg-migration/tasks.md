@@ -44,13 +44,14 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
   the native shell/material implementation changed.
 - [x] 3.2 No Keel color keys and no legacy color tokens are carried. The old
   kit's legacy getters now read the stock token they mean
-  (`brand-tint`→`brand-muted`, `danger`→`destructive`, `danger-tint`→`muted`,
+  (`brand-tint`→`brand-muted`, `danger`→`destructive`,
   `destructive-foreground`→`primary-foreground`, `header-border`→`border`,
-  `info`→`link`, `info-tint`/`success-tint`/`warning-tint`→`muted`,
-  `mark`→`brand-muted`, `mark-foreground`→`foreground`, `selected`→`accent`,
-  `warning`→`status-interrupted`), and the shell material paints from
-  `sidebar`/`popover`. The theme file keeps only the non-color technical
-  tokens `radius-card`, `radius-pill`, `font-sans` and `font-mono`.
+  `info`→`link`, `mark`→`brand-muted`, `mark-foreground`→`foreground`,
+  `selected`→`accent`, `warning`→`status-interrupted`), and the shell material
+  paints from `sidebar`/`popover`. The semantic tints use `alpha()` color-mix
+  over `destructive`/`link`/`success`/`status-interrupted` instead of `muted`.
+  The theme file keeps only the non-color technical tokens `radius-card`,
+  `radius-pill`, `font-sans` and `font-mono`.
 - [x] 3.3 Point `web/nsh.json` and the independent `web/kit/nsh.json` gallery at
   `theme.solid-glass.json`; keep `web/theme.json` as rollback. The kit gallery's
   `nsh check` (61 tests) is green on the new theme because the old kit's getters
@@ -74,6 +75,15 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
   and `font-mono` remain in `cssVars.theme`. The smoke test now asserts the
   stock brand, and the old-kit token getters were remapped to stock tokens so
   `nsh check` and the kit suites stay green.
+
+- [x] 3.6 Vision review P1/P2 (2026-12-19). Regenerated every brand SVG, PNG,
+  `web/assets/tray-star.svg` and `web/icon.png` from the stock mint through
+  `scripts/keel-brand.mjs` (which now reads `web/theme.solid-glass.json`);
+  removed the old hex from the generator. Pointed every preview canvas,
+  `web/evidence-nav/nsh.json` and the brand manifest at
+  `theme.solid-glass.json`; `theme.json` remains rollback-only. Restored the
+  semantic alert/status tints with the existing `alpha()` color-mix helper over
+  stock tokens. Evidence re-recorded with static-asset text and pixel assertions.
 
 ## 4. CI and smoke
 

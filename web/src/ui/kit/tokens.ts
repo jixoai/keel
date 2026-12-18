@@ -73,7 +73,7 @@ export const color = {
     return token("destructive");
   },
   get dangerTint() {
-    return token("muted");
+    return alpha(token("destructive"), 0.12);
   },
   get destructive() {
     return token("destructive");
@@ -152,7 +152,7 @@ export const color = {
     return token("link");
   },
   get infoTint() {
-    return token("muted");
+    return alpha(token("link"), 0.12);
   },
   get input() {
     return token("input");
@@ -264,13 +264,13 @@ export const color = {
     return token("success");
   },
   get successTint() {
-    return token("muted");
+    return alpha(token("success"), 0.12);
   },
   get warning() {
     return token("status-interrupted");
   },
   get warningTint() {
-    return token("muted");
+    return alpha(token("status-interrupted"), 0.12);
   },
   /** A groove cut into the surface (an unchecked box, an empty switch track):
    * shade under the upper lip, light along the lower one. */
