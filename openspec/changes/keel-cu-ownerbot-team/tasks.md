@@ -18,10 +18,10 @@
 
 ## 2. 自由 Team 与成员 Bot 工具化
 
-- [ ] 2.1 TeamBot 保留至少一个 captain；非 captain Bot 成员支持自由增删/替换；Roster 仍只引用 Bot（裸模型先包装为 Bot）；多 captain 处理定为按 roster 顺序选择第一个作为活动 captain（其余作为普通成员工具），并测试
-- [ ] 2.2 非 captain Bot 成员统一暴露为 Captain 可调用工具（schema、结果、错误、用量、停止）；成员仍按自身 Account ∩ Harness 授权；验收：单测/权限隔离/取消测试
-- [ ] 2.3 工具调用会话/审计与权限隔离；禁止工具化绕过 Bot 权限；验收：负向权限测试
-- [ ] 2.4 测试：自由编队增删、Captain 调用多个成员、权限不足、成员失败结构化返回、停止/取消
+- [x] 2.1 TeamBot 保留至少一个 captain；非 captain Bot 成员支持自由增删/替换；Roster 仍只引用 Bot（裸模型先包装为 Bot）；多 captain 处理定为按 roster 顺序选择第一个作为活动 captain（其余作为普通成员工具），并测试；证据：PR #497（squash `c3aeb32`，head `05672b6`），`botteam.ActiveCaptainID/MemberSeats/HasMemberSeat` 单一来源、三处调用统一、自由 roster/多 captain 单测通过；P2 见 jixoai/keel#498
+- [x] 2.2 非 captain Bot 成员统一暴露为 Captain 可调用工具（schema、结果、错误、用量、停止）；成员仍按自身 Account ∩ Harness 授权；验收：单测/权限隔离/取消测试；证据：PR #497，复用既有 `agent.spawn {botId,task}`/`agent.cancel`，结果带 botId/sessionId/usage/结构化 error，不新增第二套工具名；P2（fork/resume 补齐 roster seam 等）见 jixoai/keel#498
+- [x] 2.3 工具调用会话/审计与权限隔离；禁止工具化绕过 Bot 权限；验收：负向权限测试；证据：PR #497，`TeamMemberCheck` 在 `bot.invoke` 后/child 创建前校验，拒绝写 `collab.subagent.spawn_refused` 审计并映射结构化 `permission_denied`，成员仍走 Account ∩ Harness；负向/审计测试通过；剩余 P2 见 jixoai/keel#498
+- [x] 2.4 测试：自由编队增删、Captain 调用多个成员、权限不足、成员失败结构化返回、停止/取消；证据：PR #497，聚焦 Go 测试（botteam/servicehost/harnessapi/harnessext/toolsurface/cmd/keel）通过，复用既有 `agent.cancel`/取消传播测试；CI 10 jobs 绿；P2 测试缺口见 jixoai/keel#498
 
 ## 3. Captain 文本模型与 no-thinking 策略
 
