@@ -555,6 +555,7 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
               const rowFill = () => (isSelected() ? { backgroundColor: color.selected } : null);
               return (
               <TableBodyRow testID={`record-row-${event().eventId}`} striped={isSelected()}>
+                {/* kit-size: allow-raw-hairline the selected row's 3px accent bar */}
                 <Td style={[rowFill(), isSelected() ? { borderLeftWidth: 3, borderLeftColor: color.primary } : null]}>
                   <Text
                     testID={isSelected() ? `record-row-selected-${event().eventId}` : undefined}

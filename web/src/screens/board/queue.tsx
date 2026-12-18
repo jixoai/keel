@@ -90,6 +90,10 @@ const toneVariant = (tone: BoardTone): BadgeVariant =>
  * sheet the moment Done/backdrop closed it. */
 const filterCloseQuery = signal<BoardQuery | null>(null);
 
+/** The phone filter sheet's height: enough for the five Selects and the
+ * archive toggle on the 844px phone. */
+const PHONE_FILTER_SHEET_MIN_HEIGHT = 520;
+
 /** Apply a query patch to both the data layer and the address bar. Opening the
  * archive switches the state tab to all: archived rows are terminal history,
  * so an `open` state would hide the very rows the filter asks for. */
@@ -993,7 +997,7 @@ export function BoardQueue(props: {
         // A phone bottom sheet sized by its content showed one Select and hid
         // the rest behind a 200px scroll window; 520px keeps the five
         // controls and the archive toggle in view on the 844px phone.
-        style={isMobile() ? { minHeight: 520 } : undefined}
+        style={isMobile() ? { minHeight: PHONE_FILTER_SHEET_MIN_HEIGHT } : undefined}
         title={t("board.filter.sheetTitle")}
         description={t("board.filter.sheetDescription")}
         onOpenChange={(event) => !event.open && closeFilterSheet()}
