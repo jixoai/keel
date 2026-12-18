@@ -53,9 +53,6 @@
 - [x] 7.4 提交（`🤖jixoai/keel@quarry49⌨️`）、push、开 PR（不合并）；在 #228 写
   证据/取舍/未覆盖项。
 
-## 8. 结果记录
-- [x] 8.1 记录实际结果、测试输出、证据路径与未覆盖项。
-
 ## 8. 结果记录（2026-12-18）
 
 - 代码：Records 全量双语（标题/筛选/表头/事件与结果词/五态/详情/CSV/a11y），表格收敛为
@@ -72,7 +69,7 @@
   settings-ia 9/9、approval receipt 2/2、approval prompt 15/15、approval batch 6/6、
   conversation TUI 18/18、conversation web 1280 3/3 + failure banner 1/1、App TUI 28/28。
 - 证据：`evidence/20261218-slice4/` 473/473 checks、288 shots（276 unique by sha256）、
-  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit 见 `report.json`、
+  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit `645afd2b`（capture source）、
   `captureStartedAt`/`generatedAt`、`sourceDirtyAtCapture=[]`；成功面 1280/390 ×
   light/dark × zh/en before/after，五态 after-only 4 变体矩阵；light/dark luma 与配对
   断言通过；12 组 before/after 同图均为整页未变的 390 卡片/组成功面（状态保留，不是差异）。
