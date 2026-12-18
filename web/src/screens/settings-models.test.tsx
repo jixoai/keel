@@ -710,3 +710,32 @@ test("TUI: 模型分区——读取失败后「重新读取」才出现", async 
   expect(app.texts().join("\n")).toContain("上游 502");
   expect(app.shows("id:settings-change-default")).toBe(true);
 });
+test("TUI: 模型分区 English — current default, Provider cards and errors are English", async () => {
+  const app = await open(HARNESS, {
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:settings-default-model");
+  const page = app.texts().join("\n");
+  expect(page).toContain("Model access");
+  expect(page).toContain("Current default model");
+  expect(page).toContain("Change");
+  expect(page).toContain("Provider");
+  expect(page).toContain("Add provider");
+  expect(page).toContain("Configured");
+  expect(page).toContain("Executable");
+  expect(page).not.toContain("当前默认模型");
+  expect(page).not.toContain("添加 Provider");
+
+  // The metadata editor's capability hint is product chrome too: it must
+  // follow the locale even though the dialog is below the card.
+  await app.press("id:provider-model-edit-s2api-deepseek-v4.1-flash");
+  await app.waitFor("id:model-metadata-dialog");
+  await app.press("id:model-advanced");
+  await app.waitFor("id:model-family");
+  await app.scroll("id:model-metadata-dialog-scroll", 4000);
+  const dialog = app.texts().join("\n");
+  expect(dialog).toContain("These declarations are enforced at runtime.");
+  expect(dialog).not.toContain("运行时按这些声明执行能力门。");
+}, 120_000);

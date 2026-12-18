@@ -347,13 +347,12 @@ const TRANSCRIPT_MAX_LINE_BOX = 34;
 /** The strong section covers a large heading plus one prose line: the header
  * is a hard edge, so a cut paragraph below the first line must not show
  * through the taper either. */
-const TOP_VEIL_STRONG_STEPS = Math.ceil((TRANSCRIPT_MAX_LINE_BOX + 24) / 2);
-/** 29 steps = 58px at 0.99 → 0.97: a 212-luma glyph composites to ≤ 7 in
- * every strong row. The taper below starts at 0.9 so the transition stays
- * hidden. */
-const TOP_VEIL_STRONG_ALPHAS = Array.from({ length: TOP_VEIL_STRONG_STEPS }, (_, index) =>
-  Math.round((0.99 - ((0.99 - 0.97) * index) / (TOP_VEIL_STRONG_STEPS - 1)) * 1000) / 1000,
-);
+const TOP_VEIL_STRONG_STEPS = Math.ceil((TRANSCRIPT_MAX_LINE_BOX + 48) / 2);
+/** 29 steps = 58px at 1.0: the strong section is the theme background, not a
+ * translucent scrim. A tall approval card can pull a previous line close to
+ * the hard header edge, and alpha alone still let its glyphs read through on
+ * the phone; the opaque part makes the cut invisible. */
+const TOP_VEIL_STRONG_ALPHAS = Array.from({ length: TOP_VEIL_STRONG_STEPS }, () => 1);
 const TOP_VEIL_TAPER_ALPHAS = [0.9, 0.82, 0.72, 0.6, 0.46, 0.3, 0.14, 0.05];
 const TOP_VEIL_ALPHAS = [...TOP_VEIL_STRONG_ALPHAS, ...TOP_VEIL_TAPER_ALPHAS];
 
@@ -700,7 +699,7 @@ function LlmConversation(props: {
               press (the clip box does the real work). */}
           <If
             when={
-              platform.idiom !== "terminal" && overflowing() && scroll().offset > 0 && !transcriptFocused()
+              platform.idiom !== "terminal" && overflowing() && scroll().offset > 0
             }
           >
             <ConversationTopCollar />

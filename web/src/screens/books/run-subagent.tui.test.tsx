@@ -14,7 +14,7 @@
 import { expect, open, test } from "nsh/test";
 
 const harness = (width: number, scenario: string) =>
-  open("./run-subagent.harness.tsx", { width, host: { params: { scenario } } });
+  open("./run-subagent.harness.tsx", { width, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { scenario } } });
 
 test("TUI: 子代理树五态——加载 / 空 / 错误 / 无权限 / 成功（含 depth 文案）", async () => {
   const loading = await harness(1440, "run-loading");

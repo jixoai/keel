@@ -378,17 +378,19 @@ export function selectionDisplay(selection: ModelSelection | null | undefined): 
  * enabled|disabled|failed|invalid|uninstalled; a token this build does not
  * know keeps its raw text and is never mapped onto a made-up state. */
 export const pluginStateLabels: Record<string, string> = {
-  enabled: "已启用",
-  installed: "已安装",
-  disabled: "已停用",
-  failed: "失败",
-  invalid: "无效",
-  uninstalled: "已卸载",
+  enabled: "plugin.state.enabled",
+  installed: "plugin.state.installed",
+  disabled: "plugin.state.disabled",
+  failed: "plugin.state.failed",
+  invalid: "plugin.state.invalid",
+  uninstalled: "plugin.state.uninstalled",
+  unknown: "plugin.state.unknown",
 };
 
 export function pluginStateLabel(state: string | undefined): string {
-  if (!state) return "未知状态";
-  return pluginStateLabels[state] ?? state;
+  if (!state) return t("plugin.state.unknown");
+  const key = pluginStateLabels[state];
+  return key ? t(key as Parameters<typeof t>[0]) : state;
 }
 
 /** The first model identity of a `/v1/models` row. */

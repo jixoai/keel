@@ -9,7 +9,7 @@ import { expect, open, test } from "nsh/test";
 const HARNESS = "./settings-secrets.harness.tsx";
 
 const openSecrets = (width?: number) =>
-  open(HARNESS, { ...(width ? { width } : {}), host: { params: { fixture: true } } });
+  open(HARNESS, { ...(width ? { width } : {}), locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
 
 test("TUI: 密钥——每行显示掩码预览；老行（没有预览）显示「已保存」", async () => {
   const app = await openSecrets();
@@ -54,3 +54,22 @@ test("TUI: 密钥——390 宽度下名字、预览与时间仍在同一行内�
   expect(text).toContain("创建");
   expect(app.shows("id:secret-preview-s2api")).toBe(true);
 });
+test("TUI: 密钥 English — list, form, preview and empty copy are English", async () => {
+  const app = await open(HARNESS, {
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:settings-secrets");
+  const page = app.texts().join("\n");
+  expect(page).toContain("Secrets");
+  expect(page).toContain("Write / overwrite");
+  expect(page).toContain("Save secret");
+  expect(page).toContain("Created");
+  expect(page).not.toContain("密钥存储");
+  await app.type("id:secret-name", "fresh-key");
+  await app.type("id:secret-value", "sk-live-0123456789-abcdefghijklmnop");
+  await app.press("label:Save secret");
+  await app.waitFor("id:secret-preview-fresh-key");
+  expect(app.texts().join("\n")).toContain("sk-liv…klmnop");
+}, 120_000);

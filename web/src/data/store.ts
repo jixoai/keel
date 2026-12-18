@@ -3,6 +3,7 @@
 // the data layer talks to fetch. The fixture transport exists for development
 // only (`?fixture=1` on the page, `host.params.fixture` elsewhere): a failed
 // connection is an offline face with a retry, never a demo standing in for it.
+import { t } from "nsh/i18n";
 import { UrlScheme, host, platform, signal } from "nsh";
 import { resetFileTickets } from "./attachments";
 import { createCoreEngine, type CoreEngine } from "./core";
@@ -326,7 +327,7 @@ const messageOf = (error: unknown): string => {
 const retrySentenceOf = (error: KeelApiError, fallback: string): string =>
   error.status === 429
     ? error.retryAfterSeconds !== undefined
-      ? `尝试次数过多，请在 ${error.retryAfterSeconds} 秒后重试。`
+      ? t("auth.error.rateLimitSeconds", { seconds: error.retryAfterSeconds })
       : fallback
     : fallback;
 
@@ -337,14 +338,14 @@ const loginErrorOf = (error: unknown): string => {
   if (!(error instanceof KeelApiError)) return errorMessageOf(error);
   switch (error.code) {
     case "invalid_credentials":
-      return "用户名或密码不正确。请检查后重试。";
+      return t("auth.error.invalidCredentials");
     case "bootstrap_required":
-      return "这个部署还没有管理员，请先完成初始化。";
+      return t("auth.error.bootstrapRequired");
     case "tenant_not_configured":
     case "auth_unavailable":
-      return "服务还没有配置好账号登录，请联系超级管理员。";
+      return t("auth.error.authUnavailable");
     case "rate_limited":
-      return retrySentenceOf(error, "尝试次数过多，请稍后重试。");
+      return retrySentenceOf(error, t("auth.error.rateLimited"));
     default:
       return errorMessageOf(error);
   }
@@ -354,15 +355,15 @@ const bootstrapErrorOf = (error: unknown): string => {
   if (!(error instanceof KeelApiError)) return errorMessageOf(error);
   switch (error.code) {
     case "invalid_setup_token":
-      return "设置令牌无效、已过期或已经用过。请在服务器上重新运行 keel admin bootstrap。";
+      return t("auth.error.invalidSetupToken");
     case "bootstrap_complete":
-      return "这个部署已经有管理员了，请直接登录。";
+      return t("auth.error.bootstrapComplete");
     case "username_taken":
-      return "这个用户名已被占用，请换一个。";
+      return t("auth.error.usernameTaken");
     case "weak_password":
-      return "密码不符合要求：至少 8 个字符，最多 1024 字节。";
+      return t("auth.error.weakPassword");
     case "tenant_not_configured":
-      return "服务还没有配置租户，请联系超级管理员。";
+      return t("auth.error.tenantMissing");
     default:
       return errorMessageOf(error);
   }
@@ -372,15 +373,15 @@ const passwordChangeErrorOf = (error: unknown): string => {
   if (!(error instanceof KeelApiError)) return errorMessageOf(error);
   switch (error.code) {
     case "invalid_credentials":
-      return "当前密码不正确。";
+      return t("auth.error.currentPasswordWrong");
     case "weak_password":
-      return "新密码不符合要求：至少 8 个字符，最多 1024 字节。";
+      return t("auth.error.newPasswordWeak");
     case "password_reused":
-      return "新密码不能和当前密码相同。";
+      return t("auth.error.passwordReused");
     case "invalid_session":
       return "登录已失效，请重新登录后再改密码。";
     case "rate_limited":
-      return retrySentenceOf(error, "尝试次数过多，请稍后重试。");
+      return retrySentenceOf(error, t("auth.error.rateLimited"));
     default:
       return errorMessageOf(error);
   }
@@ -1241,7 +1242,7 @@ class KeelStore {
         if (!session) {
           this.mode.set("http");
           this.auth.set("required");
-          this.authNotice.set("会话已过期，请重新登录。");
+          this.authNotice.set(t("auth.notice.sessionExpired"));
           this.sessionsLoading.set(false);
           setDeploymentCapabilities(null);
           return;
@@ -1251,7 +1252,7 @@ class KeelStore {
           this.localMode.set(session.mode === "local-only" || session.mode === "off");
           this.localEntryAvailable.set(session.localEntryAvailable === true);
           this.auth.set("required");
-          this.authNotice.set("会话已过期，请重新登录。");
+          this.authNotice.set(t("auth.notice.sessionExpired"));
           this.sessionsLoading.set(false);
           setDeploymentCapabilities(null);
           this.identity.set(null);
@@ -1356,7 +1357,7 @@ class KeelStore {
       this.localAdmin.set(false);
       resetPermissions();
       this.auth.set("required");
-      this.authError.set(`无法以本机管理员进入：${errorMessageOf(error)}。请重试。`);
+      this.authError.set(t("auth.error.localAdminFailed", { message: errorMessageOf(error) }));
     }
   }
 
@@ -1528,7 +1529,7 @@ class KeelStore {
   async changePassword(currentPassword: string, newPassword: string): Promise<boolean> {
     const http = this.http;
     if (!http) {
-      this.authError.set("还没有连接到 Keel 服务，请刷新页面后重试。");
+      this.authError.set(t("auth.error.offline"));
       return false;
     }
     this.authError.set(null);
@@ -1589,7 +1590,7 @@ class KeelStore {
       // successful logout or close the local state on a request that was not
       // sent.
       this.authNotice.set(null);
-      this.authError.set("还没有连接到 Keel 服务，无法退出登录。请刷新后重试。");
+      this.authError.set(t("auth.error.logoutOffline"));
       return false;
     }
     try {
@@ -1598,7 +1599,7 @@ class KeelStore {
       this.localLogoutPending.set(true);
       rememberLocalLogoutPending(true);
       this.authNotice.set(null);
-      this.authError.set(`退出登录没有完成：${errorMessageOf(error)}。请重试。`);
+      this.authError.set(t("auth.error.logoutFailed", { message: errorMessageOf(error) }));
       return false;
     }
     this.localLogoutPending.set(false);
@@ -1606,7 +1607,7 @@ class KeelStore {
     this.clearSessionState();
     this.authError.set(null);
     this.auth.set("required");
-    this.authNotice.set("已安全退出登录。");
+    this.authNotice.set(t("auth.notice.signedOut"));
     return true;
   }
 
@@ -1688,7 +1689,7 @@ class KeelStore {
       if (this.auth() === "unknown") return; // the boot probe owns that answer
       this.clearSessionState();
       this.auth.set("required");
-      this.authNotice.set("会话已过期，请重新登录。");
+      this.authNotice.set(t("auth.notice.sessionExpired"));
     });
   }
 
@@ -3715,7 +3716,7 @@ class KeelStore {
     if (this.auth() === "unknown") return;
     this.clearSessionState();
     this.auth.set("required");
-    this.authNotice.set("会话已过期，请重新登录。");
+    this.authNotice.set(t("auth.notice.sessionExpired"));
   }
 
   /** Test/host seam: answer the local self-update surface without a network.

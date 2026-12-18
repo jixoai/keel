@@ -10,10 +10,15 @@ import { expect, open, test } from "nsh/test";
 
 const HARNESS = "./settings-capabilities.harness.tsx";
 
+// The section's copy and the retry label follow the client locale; pin the
+// language these assertions are written in.
+const openCapabilities = (options: Parameters<typeof open>[1] = {}) =>
+  open(HARNESS, { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, ...options });
+
 const joinedTexts = (app: { texts(): string[] }): string => app.texts().join("\n");
 
 test("TUI: 能力分区——可用/未配置/不支持三态并存，原因与地址经净化", async () => {
-  const app = await open(HARNESS, { host: { params: { scenario: "mixed" } } });
+  const app = await openCapabilities({ host: { params: { scenario: "mixed" } } });
 
   await app.waitFor("id:capability-row-chat");
   const texts = app.texts();
@@ -48,7 +53,7 @@ test("TUI: 能力分区——可用/未配置/不支持三态并存，原因与�
 });
 
 test("TUI: 能力分区——401 显示登录态，不回显鉴权错误原文", async () => {
-  const app = await open(HARNESS, { host: { params: { scenario: "auth" } } });
+  const app = await openCapabilities({ host: { params: { scenario: "auth" } } });
 
   await app.waitFor("id:capabilities-notice-auth");
   const joined = joinedTexts(app);
@@ -60,7 +65,7 @@ test("TUI: 能力分区——401 显示登录态，不回显鉴权错误原文",
 });
 
 test("TUI: 能力分区——服务端无探测端点时降级为「不支持」，不回显 404 原文", async () => {
-  const app = await open(HARNESS, { host: { params: { scenario: "missing" } } });
+  const app = await openCapabilities({ host: { params: { scenario: "missing" } } });
 
   await app.waitFor("id:capabilities-notice-unsupported");
   const joined = joinedTexts(app);
@@ -71,7 +76,7 @@ test("TUI: 能力分区——服务端无探测端点时降级为「不支持」
 });
 
 test("TUI: 能力分区——网络不可达时给出可重试的中性提示，不回显传输错误", async () => {
-  const app = await open(HARNESS, { host: { params: { scenario: "offline" } } });
+  const app = await openCapabilities({ host: { params: { scenario: "offline" } } });
 
   await app.waitFor("text:/暂时无法读取部署能力/");
   const joined = joinedTexts(app);
@@ -82,7 +87,7 @@ test("TUI: 能力分区——网络不可达时给出可重试的中性提示，
 });
 
 test("TUI: 能力分区——媒体网关 503 是「未配置」而非错误，实时语音已配置即可用", async () => {
-  const app = await open(HARNESS, { width: 1440, host: { params: { scenario: "media-unconfigured" } } });
+  const app = await openCapabilities({ width: 1440, host: { params: { scenario: "media-unconfigured" } } });
 
   await app.waitFor("id:capability-row-chat");
   const joined = joinedTexts(app);
@@ -102,7 +107,7 @@ test("TUI: 能力分区——网关扁平形状（llm/image/decision 为真）�
   // stt, realtime, models}`. Before the flat-shape branch this parsed to zero
   // rows and the page claimed every capability was unsupported on a deployment
   // whose chat and image paths demonstrably worked.
-  const app = await open(HARNESS, { host: { params: { scenario: "flat" } } });
+  const app = await openCapabilities({ host: { params: { scenario: "flat" } } });
   await app.waitFor("id:capability-row-chat");
   const joined = joinedTexts(app);
   expect(joined).toContain("4 项可用");

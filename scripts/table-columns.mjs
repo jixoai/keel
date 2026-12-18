@@ -254,20 +254,20 @@ function runSelfTest() {
       rule: "screen-template",
       label: "a table without columns",
       mutations: [
-        { file: SCREENS[0].file, from: 'columns="minmax(0, 1fr) 150px 86px 170px 136px 110px"', to: "" },
+        { file: SCREENS[0].file, from: 'columns="minmax(0, 1fr) 150px 86px 170px 136px"', to: "" },
       ],
     },
     {
       rule: "track-count",
       label: "a track list with one cell too few",
       mutations: [
-        { file: SCREENS[0].file, from: "150px 86px 170px 136px 110px", to: "150px 86px 170px 110px" },
+        { file: SCREENS[0].file, from: "150px 86px 170px 136px", to: "150px 86px 170px" },
       ],
     },
     {
       rule: "status-width",
       label: "the old 90px status track",
-      mutations: [{ file: SCREENS[0].file, from: "170px 136px 110px", to: "170px 90px 110px" }],
+      mutations: [{ file: SCREENS[0].file, from: "170px 136px", to: "170px 90px" }],
     },
     {
       rule: "width-conflict",

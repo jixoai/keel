@@ -1,3 +1,7 @@
+import { restoreAppearance } from "../ui/appearance";
+
+// Evidence harnesses mount without App.tsx's boot: apply the stored appearance
+// (the app's own key) so a packaged harness can be captured in light or dark.
 // TUI harness · the Plugins inventory's 403 recovery (issue #312).
 //
 // Mounts the real `PluginsScreen` with the store's plugin-read seam
@@ -60,9 +64,10 @@ host.on("plugins-harness:serve-inventory", () => {
   serveInventory = true;
 });
 
+void restoreAppearance();
 mount(() => (
   <View style={{ flex: 1 }}>
-    <Text testID="plugins-403-probes">{`probes=${probes()}`}</Text>
+    <Text testID="plugins-403-probes" style={{ opacity: 0 }}>{`probes=${probes()}`}</Text>
     <PluginsScreen />
   </View>
 ));

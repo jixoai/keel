@@ -433,11 +433,13 @@ function BoardHeader(props: {
           <Badge variant="outline" label={t("board.filter.count", { count: filtered() })} />
         </If>
       </View>
-      <BoardContextDisclosure>
-        <View style={{ flexDirection: "column", gap: space.sm }}>
-          <ChannelSwitcher />
-        </View>
-      </BoardContextDisclosure>
+      <If when={!isMobile()}>
+        <BoardContextDisclosure>
+          <View style={{ flexDirection: "column", gap: space.sm }}>
+            <ChannelSwitcher />
+          </View>
+        </BoardContextDisclosure>
+      </If>
     </SheetHead>
 
   );

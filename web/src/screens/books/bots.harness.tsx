@@ -1,3 +1,7 @@
+import { restoreAppearance } from "../../ui/appearance";
+
+// Evidence harnesses mount without App.tsx's boot: apply the stored appearance
+// (the app's own key) so a packaged harness can be captured in light or dark.
 // TUI harness · the 员工 / 团队 / 运行 chapters in their non-success states —
 // change keel-bot-identity-access, A4.4b.
 //
@@ -237,7 +241,7 @@ setIconUploaderForTest(async (blob) => ({ fileId: blob.type === "image/svg+xml" 
 function Harness() {
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-      <Text testID="harness-bot-avatar">{`avatar=${JSON.stringify(botAccess.botDetail()?.avatar ?? null)}`}</Text>
+      <Text testID="harness-bot-avatar" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`avatar=${JSON.stringify(botAccess.botDetail()?.avatar ?? null)}`}</Text>
       <BooksChrome>
         <BooksChapterRoute />
       </BooksChrome>
@@ -245,4 +249,5 @@ function Harness() {
   );
 }
 
+void restoreAppearance();
 mount(Harness);

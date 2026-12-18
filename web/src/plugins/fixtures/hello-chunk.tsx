@@ -11,7 +11,7 @@ import type { PluginChunkContext } from "../types";
 
 function caption(context: PluginChunkContext): string {
   const slot = context.contribution.slot;
-  if (slot.endsWith(".top-band")) return "W12 插件条";
+  if (slot.endsWith(".top-band")) return "W12 插件";
   if (slot.endsWith(".sidebar")) return "W12 插件侧栏";
   if (slot.endsWith(".settings-section")) return "W12 插件设置区";
   if (slot.endsWith(".action")) return "W12 插件动作";
@@ -129,6 +129,7 @@ export function render(context: PluginChunkContext): JSX.Element {
       </View>
     );
   }
+  const topBand = slot.endsWith(".top-band");
   return (
     <View
       testID={`plugin-chunk-${context.contribution.id}`}
@@ -154,27 +155,31 @@ export function render(context: PluginChunkContext): JSX.Element {
           backgroundColor: color.brand,
         }}
       />
-      <View style={{ minWidth: 0, flexDirection: "column", gap: 1 }}>
+      <View style={{ minWidth: 0, flex: 1, flexDirection: "column", gap: 1 }}>
         <Text
           style={{
             fontSize: typeScale.sm,
             fontWeight: weight.semibold,
             color: color.foreground,
             numberOfLines: 1,
+            textOverflow: "ellipsis",
           }}
         >
           {context.contribution.title ?? caption(context)}
         </Text>
-        <Text
-          style={{
-            fontFamily: font.mono,
-            fontSize: typeScale.xs,
-            color: color.mutedForeground,
-            numberOfLines: 1,
-          }}
-        >
-          {detail(context)}
-        </Text>
+        {topBand ? null : (
+          <Text
+            style={{
+              fontFamily: font.mono,
+              fontSize: typeScale.xs,
+              color: color.mutedForeground,
+              numberOfLines: 1,
+              textOverflow: "ellipsis",
+            }}
+          >
+            {detail(context)}
+          </Text>
+        )}
       </View>
     </View>
   );

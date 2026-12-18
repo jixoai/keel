@@ -6,7 +6,12 @@
 // local entry must show an honest retry face, still without credential fields.
 import { expect, open, test } from "nsh/test";
 
-const openGate = (scenario: string) => open("./auth-gate.harness.tsx", { host: { params: { scenario } } });
+const openGate = (scenario: string) =>
+  open("./auth-gate.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario } },
+  });
 
 test("原生壳：登录门不渲染，自动以本机管理员进入", async () => {
   const app = await openGate("native");

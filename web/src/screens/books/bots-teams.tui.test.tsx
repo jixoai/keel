@@ -682,3 +682,64 @@ test("TUI: 内联 Bot 创建四键门控；新建精灵同样需要 bot.create",
   await spriteCreator.waitFor("id:account-create-dialog");
   expect(spriteCreator.texts().join("\n")).toContain("从 Bot 页打开：类型固定为精灵。");
 });
+test("TUI: Teams English — index, table and detail are coherent English", async () => {
+  const view = await open("../../../App.tsx", {
+    width: 1280,
+    height: 900,
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    host: { params: { fixture: true } },
+  });
+  await view.press("id:books-chapter-teams");
+  await view.waitFor("id:teams-head", { timeout: 20_000 });
+  const index = view.texts().join("\n");
+  expect(index).toContain("Teams");
+  expect(index).toContain("New team");
+  expect(index).toContain("All statuses");
+  expect(index).toContain("Captain");
+  expect(index).toContain("Mission");
+  expect(index).toContain("Status");
+  expect(index).not.toContain("给团队一句使命");
+  await view.press("label:Open team 客服团队");
+  await view.waitFor("id:team-page", { timeout: 20_000 });
+  await view.waitFor("id:team-roster", { timeout: 20_000 });
+  const detail = view.texts().join("\n");
+  expect(detail).toContain("Mission");
+  expect(detail).toContain("Members");
+  expect(detail).toContain("Preflight");
+  expect(detail).toContain("Start team");
+  expect(detail).not.toContain("团队本身不拥有权限");
+}, 120_000);
+
+test("TUI: Bots/Teams permission faces are English and stay inside 390", async () => {
+  const enHarness = (params: Record<string, string>) =>
+    open("./bots.harness.tsx", {
+      width: 390,
+      height: 844,
+      locale: "en",
+      localeSettings: { languages: ["en"] },
+      host: { params },
+    });
+  const check = async (params: Record<string, string>, capability: string) => {
+    const denied = await enHarness(params);
+    await denied.waitFor("id:page-permission");
+    const text = denied.texts().join("\n");
+    expect(text).toContain("You do not have permission to view this page");
+    expect(text).toContain(capability);
+    expect(text).toContain("Copy request");
+    expect(text).toContain("Back to workspace");
+    expect(text).not.toContain("你没有");
+    expect(text).not.toContain("复制申请说明");
+    const page = denied.layout("id:page-permission");
+    const back = denied.layout("id:page-permission-back");
+    const copy = denied.layout("id:page-permission-copy");
+    for (const [label, box] of [["page", page], ["back", back], ["copy", copy]] as const) {
+      expect({ label, inside: !!box && box.x >= 0 && box.x + box.width <= 390 + 4 && box.y >= 0 }).toEqual({
+        label,
+        inside: true,
+      });
+    }
+  };
+  await check({ scenario: "bot-permission", chapter: "bots" }, "View Bots");
+  await check({ scenario: "team-permission", chapter: "teams" }, "View teams");
+}, 120_000);

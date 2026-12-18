@@ -83,7 +83,7 @@ for (const width of [1280, 1024, 1440]) {
     await app.press("id:books-chapter-bots");
     await app.waitFor("id:bots-table");
     const botRow = "id:bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e";
-    assertAligned(app, `${width} bots Bot`, "id:bots-table-head >> role:columnheader[Bot]", `${botRow} >> role:cell[客服一号 ee6e29c9-1111-4111-8111-ee6e29c9ee6e]`);
+    assertAligned(app, `${width} bots Bot`, "id:bots-table-head >> role:columnheader[Bot]", `${botRow} >> role:cell[客服一号]`);
     assertAligned(app, `${width} bots account`, "id:bots-table-head >> role:columnheader[所属账号]", `${botRow} >> role:cell[李娜]`);
     assertAligned(app, `${width} bots kind`, "id:bots-table-head >> role:columnheader[模型类型]", `${botRow} >> role:cell[文本]`);
     assertAligned(app, `${width} bots model`, "id:bots-table-head >> role:columnheader[默认模型]", `${botRow} >> role:cell[DeepSeek V4.1 Flash s2api]`);
@@ -111,7 +111,7 @@ for (const width of [1280, 1024, 1440]) {
     await app.press("id:books-chapter-teams");
     await app.waitFor("id:teams-table");
     const teamRow = "id:team-row-bfb7f85f-1111-4111-8111-bfb7f85fbfb7";
-    assertAligned(app, `${width} teams name`, "id:teams-table-head >> role:columnheader[团队]", `${teamRow} >> role:cell[客服团队 bfb7f85f-1111-4111-8111-bfb7f85fbfb7]`);
+    assertAligned(app, `${width} teams name`, "id:teams-table-head >> role:columnheader[团队]", `${teamRow} >> role:cell[客服团队]`);
     assertAligned(app, `${width} teams captain`, "id:teams-table-head >> role:columnheader[队长]", `${teamRow} >> role:cell[客服一号]`);
     assertAligned(app, `${width} teams mission`, "id:teams-table-head >> role:columnheader[使命]", `${teamRow} >> role:cell[在 4 小时内解决客户问题。先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。]`);
     assertAligned(app, `${width} teams members`, "id:teams-table-head >> role:columnheader[成员]", `${teamRow} >> role:cell[5]`);

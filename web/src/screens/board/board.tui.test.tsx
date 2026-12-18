@@ -218,8 +218,8 @@ test("TUI: 冷启动 ?project= 先显示加载面，读取完成后才显示筛�
   expect(view.shows("id:board-project-error")).toBe(false);
 }, 120_000);
 
-test("TUI: board 次要频道栏默认收起并可通过键盘按钮展开", async () => {
-  const view = await openBoardAt(390, 844);
+test("TUI: 1280 次要频道栏默认收起并可通过键盘按钮展开", async () => {
+  const view = await openBoardAt(1280, 900);
   await view.waitFor("id:board-queue");
   expect(view.shows("id:board-context-content")).toBe(false);
   expect(view.shows("id:board-channel-select")).toBe(false);
@@ -261,9 +261,9 @@ test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队
   // layout smoke: the terminal host gives the task page a much larger share
   // (~0.875/0.86) on both widths, so copying the browser floor here would be
   // vacuous and a floor above the TUI values cannot distinguish the revert.
-  for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop] of [
-    [1280, 900, 0.65, 0.58, 4],
-    [390, 844, 0.58, 0.5, 8],
+  for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop, hasContext] of [
+    [1280, 900, 0.65, 0.58, 4, true],
+    [390, 844, 0.58, 0.5, 8, false],
   ] as const) {
     const view = await openBoardAt(width, height);
     await view.waitFor("id:board-queue", { timeout: 20_000 });
@@ -285,36 +285,51 @@ test("TUI: 1280/390 首屏——工作区占比达标，频道栏开合改变队
     expect(right(queue!)).toBeLessThanOrEqual(right(page!));
     const collapsedShare = queue!.height / page!.height;
     expect(collapsedShare).toBeGreaterThanOrEqual(queueShareFloor);
-    // The secondary channel select is not in the tree until the disclosure is
-    // opened, and the disclosure reports its state to assistive technologies.
-    expect(view.shows("id:board-context-content")).toBe(false);
-    expect(view.shows("id:board-channel-select")).toBe(false);
-    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+    if (hasContext) {
+      // The secondary channel select is not in the tree until the disclosure is
+      // opened, and the disclosure reports its state to assistive technologies.
+      expect(view.shows("id:board-context-content")).toBe(false);
+      expect(view.shows("id:board-channel-select")).toBe(false);
+      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
 
-    await view.press("id:board-context-toggle");
-    await view.waitFor("id:board-context-content", { timeout: 20_000 });
-    expect(view.shows("id:board-channel-select")).toBe(true);
-    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
-    const expandedPage = view.layout("id:board-page");
-    const expandedQueue = view.layout("id:board-queue");
-    expect(expandedPage).toBeDefined();
-    expect(expandedQueue).toBeDefined();
-    expect(expandedQueue!.clipped).toBe(false);
-    expect(right(expandedQueue!)).toBeLessThanOrEqual(edgeLimit);
-    expect(right(expandedQueue!)).toBeLessThanOrEqual(right(expandedPage!));
-    const expandedShare = expandedQueue!.height / expandedPage!.height;
-    // The panel is mounted and visible above; it must also consume space.
-    expect(expandedShare).toBeLessThan(collapsedShare);
-    expect(expandedQueue!.height).toBeLessThanOrEqual(queue!.height - minHeightDrop);
-    expect(expandedShare).toBeGreaterThanOrEqual(expandedShareFloor);
+      await view.press("id:board-context-toggle");
+      await view.waitFor("id:board-context-content", { timeout: 20_000 });
+      expect(view.shows("id:board-channel-select")).toBe(true);
+      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
+      const expandedPage = view.layout("id:board-page");
+      const expandedQueue = view.layout("id:board-queue");
+      expect(expandedPage).toBeDefined();
+      expect(expandedQueue).toBeDefined();
+      expect(expandedQueue!.clipped).toBe(false);
+      expect(right(expandedQueue!)).toBeLessThanOrEqual(edgeLimit);
+      expect(right(expandedQueue!)).toBeLessThanOrEqual(right(expandedPage!));
+      const expandedShare = expandedQueue!.height / expandedPage!.height;
+      // The panel is mounted and visible above; it must also consume space.
+      expect(expandedShare).toBeLessThan(collapsedShare);
+      expect(expandedQueue!.height).toBeLessThanOrEqual(queue!.height - minHeightDrop);
+      expect(expandedShare).toBeGreaterThanOrEqual(expandedShareFloor);
 
-    await view.press("id:board-context-toggle");
-    await view.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
-    expect(view.shows("id:board-channel-select")).toBe(false);
-    expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
-    const restored = view.layout("id:board-queue");
-    expect(restored).toBeDefined();
-    expect(restored!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
+      await view.press("id:board-context-toggle");
+      await view.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
+      expect(view.shows("id:board-channel-select")).toBe(false);
+      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
+      const restored = view.layout("id:board-queue");
+      expect(restored).toBeDefined();
+      expect(restored!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
+    } else {
+      // 390: the channel context is not a permanent tool row. The filter sheet
+      // owns the channel control, so the first screen keeps one less band.
+      expect(view.shows("id:board-context-disclosure")).toBe(false);
+      expect(view.shows("id:board-channel-select")).toBe(false);
+      await view.press("id:board-filter-open");
+      await view.waitFor("id:board-filter-channel", { timeout: 20_000 });
+      expect(view.shows("id:board-filter-channel")).toBe(true);
+      await view.press("text:完成");
+      await view.waitFor("id:board-filter-channel", { state: "gone", timeout: 20_000 });
+      const restored = view.layout("id:board-queue");
+      expect(restored).toBeDefined();
+      expect(restored!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
+    }
 
     // The task page is the other work surface: it must not clip, and the
     // 390 card's copy-link stays a complete target inside the card and page

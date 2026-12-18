@@ -62,11 +62,13 @@ export function Field(props: {
           <View
             role="alert"
             accessibilityLabel={props.error}
-            style={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingTop: space.xs }}
+            style={{ flexDirection: "row", alignItems: "flex-start", gap: space.xs, paddingTop: space.xs }}
           >
             <Icon name="alert" size={12} tint={color.destructive} />
             <Text
               style={{
+                flex: 1,
+                minWidth: 0,
                 fontSize: typeScale.sm,
                 // A hint or an error is prose that wraps: at least 1.4 (the
                 // host's default lands near 1.25), so a two-line message stays

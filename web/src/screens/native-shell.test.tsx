@@ -40,7 +40,10 @@ nativeSuite("native-only（KEEL_AGENT_URL + --target macos）", () => {
           "A skipped native suite is not evidence.",
       );
     }
-    const app = await open("./native-shell.harness.tsx");
+    const app = await open("./native-shell.harness.tsx", {
+      locale: "zh-CN",
+      localeSettings: { languages: ["zh-CN"] },
+    });
     const page = () => app.texts().join("\n");
 
     await app.waitFor("id:settings-account");
@@ -59,7 +62,10 @@ webFallbackSuite("Web 回退（TUI/headless 非原生宿主）", () => {
           "`env -u KEEL_AGENT_URL` so the Web fallback is exercised.",
       );
     }
-    const app = await open("./native-shell.harness.tsx");
+    const app = await open("./native-shell.harness.tsx", {
+      locale: "zh-CN",
+      localeSettings: { languages: ["zh-CN"] },
+    });
     const page = () => app.texts().join("\n");
 
     await app.waitFor("id:login-gate");

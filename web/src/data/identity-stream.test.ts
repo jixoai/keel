@@ -6,10 +6,14 @@
 // heartbeats do not cause requests, and a 401 closes the stream for good (no
 // reconnect with the old cookie) while returning to the login gate.
 import { expect, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 import { botAccess } from "./bots";
 import { KeelApiError, KeelHttp, currentSessionToken, type FetchLike } from "./http";
 import { identityAccess } from "./identity-access";
 import { identityStream, resetIdentityStreamForTest } from "./identity-stream";
+
+// The session-expiry notice follows the client locale; pin the language asserted.
+setLocale("zh-CN");
 import { can, setEffectivePermissions } from "./permissions";
 import { resetSharesForTest } from "./shares";
 import { store } from "./store";

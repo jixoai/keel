@@ -1736,6 +1736,10 @@ export function ApprovalCard(props: {
 }) {
   const open = () => props.decision().status === "open";
   const answered = () => props.decision().status === "answered";
+  // With the status pane open the decision board is ~288px wide. Shave the
+  // outer gutter in that pane so the question and options keep their text
+  // width; the card is still inset from the turns' edge.
+  const cardNarrow = signal(false);
   const timedOut = () => props.decision().status === "timeout";
   const cancelled = () => props.decision().status === "cancelled";
   const paused = () => open() && props.decision().paused === true;
@@ -1970,6 +1974,28 @@ export function ApprovalCard(props: {
     keymap.bind("enter", () => keyboardReady() && answerCursor(), { when: "notEditing" });
   }
 
+  /** The server's own answer receipt: when `answeredAt`/`answeredBy` are on
+   * the wire, show them; otherwise the card states only what it owns. Never
+   * invent an actor or a time from the local clock. */
+  const answeredActor = () => {
+    const answer = props.decision().answer;
+    return typeof answer === "object" && answer !== null ? answer.answeredBy : undefined;
+  };
+  const answeredAtValue = () => {
+    const answer = props.decision().answer;
+    const raw = typeof answer === "object" && answer !== null ? answer.at : undefined;
+    const parsed = raw !== undefined ? Date.parse(raw) : Number.NaN;
+    return Number.isFinite(parsed) ? parsed : props.decision().answeredAt;
+  };
+  const answeredReceipt = () => {
+    const actor = answeredActor();
+    const when = formatTime(answeredAtValue());
+    if (actor && when) return t("approval.answer.actorAt", { actor, when });
+    if (actor) return t("approval.answer.actor", { actor });
+    if (when) return t("approval.answer.at", { when });
+    return t("approval.answer.irreversible");
+  };
+
   const title = () =>
     answered()
       ? t("approval.title.confirmed")
@@ -1989,11 +2015,18 @@ export function ApprovalCard(props: {
     waiting() || timedOut() || expired() || cancelled() ? color.warningTint : color.muted;
 
   return (
-    // The row's `px-4`, as the turns have it: the message column carries the
-    // column inset/cap but no inner pad, while the composer's dock carries 16
-    // (`COMPOSER_DOCK_INSET_PX`), so the card keeps the same left/right edge.
-    // The decision board is a bounded panel: one surface, one border, one
-    // 16px inset — the options inside are its actions, not floating pills.
+    <View
+      onLayout={(event) => {
+        const narrow = event.bounds.size.width < 340;
+        if (narrow !== cardNarrow()) cardNarrow.set(narrow);
+      }}
+      style={{ flexDirection: "column" }}
+    >
+    {/* The row's `px-4`, as the turns have it: the message column carries the
+        column inset/cap but no inner pad, while the composer's dock carries 16
+        (`COMPOSER_DOCK_INSET_PX`), so the card keeps the same left/right edge.
+        The decision board is a bounded panel: one surface, one border, one
+        16px inset — the options inside are its actions, not floating pills. */}
     <Card
       testID="approval-card"
       accessibilityLabel={t("approval.a11y", {
@@ -2001,7 +2034,7 @@ export function ApprovalCard(props: {
       })}
       style={{
         gap: space.md,
-        marginHorizontal: space.xl,
+        marginHorizontal: cardNarrow() ? space.md : space.xl,
         borderRadius: radius.xl, ...corners(),
         borderWidth: 1,
         borderColor: alpha(ink(), 0.28),
@@ -2107,6 +2140,7 @@ export function ApprovalCard(props: {
             icon={paused() ? "play" : "pause"}
             disabled={locked() || props.adjusting?.() === true}
             onPress={toggleCountdown}
+            style={touchTargetStyle(isMobile() || platform.idiom === "phone")}
           />
           <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
             {paused() ? t("approval.resumeHint") : t("approval.pauseHint")}
@@ -2388,12 +2422,13 @@ export function ApprovalCard(props: {
               testID="approval-answered-note"
               style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
             >
-              {t("approval.answer.irreversible")}
+              {answeredReceipt()}
             </Text>
           </View>
         </View>
       </If>
     </Card>
+    </View>
   );
 }
 

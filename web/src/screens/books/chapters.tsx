@@ -7,6 +7,7 @@
 // chapter gates on its own capability, so a deep link to a page the account
 // may not read renders the four-part permission page instead of a blank shell.
 import { Text, View } from "nsh";
+import { capabilityLabel } from "../../data/permission-catalog";
 import { Button, EmptyContent, color, lineHeight, space, typeScale,
   column,} from "../../ui/kit";
 import { store } from "../../data/store";
@@ -24,7 +25,7 @@ import { BoardPage, GonePage } from "../board/page";
 /** 04 团队 — the chapter's own capability gate when the chapter component is
  * not mounted (kept for the route router below). */
 function TeamsDenied() {
-  return <PagePermission capability="查看团队" capabilityKey="team_bot.read" />;
+  return <PagePermission capability={capabilityLabel("team_bot.read")} capabilityKey="team_bot.read" />;
 }
 
 /** The route's chapter body (the workspace and the settings/plugin/kit pages are

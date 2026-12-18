@@ -16,7 +16,7 @@
 // sideways at 390/768/1024/1440.
 import type { JSX } from "nsh";
 import { signal, Text, View } from "nsh";
-import { color, radius, space, typeScale, rowHeight, corners, tracking, weight, iconSize } from "../../ui/kit";
+import { color, column, radius, space, typeScale, rowHeight, corners, tracking, weight, iconSize } from "../../ui/kit";
 import { KeelMark } from "../../ui/keel-brand";
 import { currentPluginTarget } from "../../plugins/forms";
 import { pluginSlots } from "../../plugins";
@@ -66,7 +66,9 @@ export function PluginTopPanels(props: { testID?: string }) {
         testID={props.testID ?? "plugin-top-panels"}
         accessibilityLabel="插件面板"
         style={{
-          flex: 1,
+          flexGrow: 0,
+          flexShrink: 1,
+          maxWidth: isMobile() ? "46%" : column.aside,
           minWidth: 0,
           flexDirection: "row",
           alignItems: "center",
