@@ -8,12 +8,13 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
 
 - [x] 1.1 Added `third_party/nsh-solid-glass` as a git submodule at
   `https://github.com/jixoai/nsh-solid-glass.git`, checked out public tag
-  `sg-v1.1.1` (commit `6ef07f0033b3185fdefd8b3709141a48af6b883d`, superseding
-  `sg-v1.1.0`), committed `.gitmodules` and the gitlink. Upstream PR
-  jixoai/nsh-solid-glass#27 (issues #17/#22) adds the public
-  `AppShell`/`NativeShell` layout entry and the native sidebar material fix.
-- [x] 1.2 `git submodule status` reports `6ef07f0… third_party/nsh-solid-glass
-  (sg-v1.1.1)`; a fresh `git submodule update --init` checks out that commit.
+  `sg-v1.2.0` (commit `30b40c0b288a7a722705fcdc6e00dc097309d5dd`, superseding
+  `sg-v1.1.1`), committed `.gitmodules` and the gitlink. Upstream PR
+  jixoai/nsh-solid-glass#31 (issues #17/#22/#30) adds the public
+  `AppShell`/`NativeShell` layout entry, the native sidebar material fix and the
+  generic component kit.
+- [x] 1.2 `git submodule status` reports `30b40c0… third_party/nsh-solid-glass
+  (sg-v1.2.0)`; a fresh `git submodule update --init` checks out that commit.
 - [x] 1.3 No `.gitignore` exception: `third_party/` is tracked normally. The
   location is deliberately not a root `vendor/`: any root vendor/ flips Go into
   vendor mode and `go vet ./...` fails with a missing `vendor/modules.txt`.
@@ -66,10 +67,11 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
   web/native client (`web-client`, `native-macos`, `native-windows`).
 - [x] 4.2 Add `web/src/ui/solid-glass.smoke.test.tsx` + harness: render
   `Btn`/`Panel` through the barrel, assert the label, Keel brand and 14/11 radii.
-- [x] 4.3 `sg-v1.1.1` exports `AppShell`, `NativeShell`, `groupItems` and the
-  layout types from `src/sg/index`. The smoke imports `AppShell` and
-  `NativeShell` through the barrel and asserts both are functions; it does not
-  render or replace either shell (slice 3).
+- [x] 4.3 `sg-v1.2.0` exports `AppShell`, `NativeShell`, `groupItems`, the layout
+  types and the generic kit (`Button`, `Badge`, …) from `src/sg/index`. The
+  smoke imports `AppShell`/`NativeShell` and the new `Button`/`Badge` composites
+  through the barrel and asserts they are functions; it does not render or
+  replace either shell (slice 3) and does not migrate components (slice 2).
 - [x] 4.4 Ran and recorded the gates below; exact commands/results are in the
   PR body.
 
@@ -77,6 +79,13 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
   `window.transparent: true` in the consumer `nsh.json` for the Windows system
   blur. Slice 1 only imports the exports, so it must not change the current
   window chrome.
+
+## 2+ scope (recorded for #485)
+
+Slice 2+ replaces the old kit with sg's base primitives and generic composites;
+Keel keeps only business composites (composer dock, workspace/settings shells,
+conversation column, DataTable/editor wrappers). Slice 1 only vendors and proves
+the import surface.
 
 ## 5. Delivery
 
@@ -87,7 +96,7 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
 
 ## Verification record (2026-12-18, worktree `keel-488-sg-slice1`)
 
-- `cd web && nsh check` — exit 0 on the `sg-v1.1.1` pin.
+- `cd web && nsh check` — exit 0 on the `sg-v1.2.0` pin.
 - `cd web && nsh test src/ui/solid-glass.smoke.test.tsx` — 1 passed, 0 failed.
 - `cd web && nsh test --target tui src/ui/solid-glass.smoke.test.tsx` — 1 passed, 0 failed.
 - `cd web/kit && nsh check` — exit 0; `nsh test` — 61 passed, 0 failed.
@@ -98,9 +107,9 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
   preview-boundary/registry gates — clean.
 - `node scripts/web-tests-shards.mjs --check` — 183 files (a=60, b=62, c=61),
   union matches `git ls-files` and the tree.
-- Full `cd web && nsh test --target tui` (same theme, before the v1.1.0/v1.1.1
-  layout implementation; those tags change only `src/sg/index.ts`, layout files
-  and INTEGRATION.md) — 1407 tests:
+- Full `cd web && nsh test --target tui` (same theme, before the v1.1.0+ layout
+  and component-kit implementation; those tags change only `src/sg/**` and
+  INTEGRATION.md) — 1407 tests:
   1397 passed, 0 failed, 10 skipped (28m14s).
 - `./scripts/package-web.sh <tmp>` — exit 0; published `Keel/theme.json` carries
   `#286247`/`#b5d8bf` and `14px`/`11px`.

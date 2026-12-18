@@ -18,7 +18,7 @@ slices 2–5.
 ## What Changes
 
 - Vendor `jixoai/nsh-solid-glass` as a git submodule at `third_party/nsh-solid-glass`
-  pinned to tag `sg-v1.1.1` (commit `6ef07f0`, recorded by the gitlink). It sits at
+  pinned to tag `sg-v1.2.0` (commit `30b40c0`, recorded by the gitlink). It sits at
   `third_party/`, not under `web/`: `nsh test` discovers every `*.test.ts(x)`
   under an app root regardless of tsconfig or `.gitignore`, so a copy under
   `web/` would run the upstream demo tests in Keel's suite and break
@@ -26,10 +26,12 @@ slices 2–5.
   treats any root `vendor/` as a vendored module tree and fails `go vet`/`go
   build` without `modules.txt`. The public `src/sg/**` is still compiled because
   `nsh check` follows the barrel import; the demo pages, shell and preview are
-  never imported. `sg-v1.1.1` supersedes `sg-v1.1.0`: the layouts draw the native
-  sidebar material on macOS/Windows/iOS and the token fill + blur only on
-  web/Linux/Android/terminal. The Windows `window.transparent: true`
-  requirement applies when a layout is adopted in slice 3, not in this slice.
+  never imported. `sg-v1.2.0` adds the generic component kit (base primitives + mark composed
+  controls) and keeps the v1.1.1 native-sidebar material behavior. The Windows
+  `window.transparent: true` requirement applies when a layout is adopted in
+  slice 3, not in this slice. Slices 2+ adopt sg's base + generic composites and
+  keep only Keel's business composites (composer dock, workspace/settings
+  shells, conversation column, etc.).
 - Add exactly one barrel, `web/src/ui/solid-glass.ts`, re-exporting
   `third_party/nsh-solid-glass/src/sg/index`. No other file may import
   `third_party/nsh-solid-glass/src/sg/**`.
