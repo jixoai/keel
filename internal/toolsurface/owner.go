@@ -17,7 +17,7 @@ type OwnerBackend interface {
 var ownerActions = []string{
 	ActionCreateBot, ActionUpdateBot, ActionArchiveBot,
 	ActionCreateTeam, ActionUpdateTeam, ActionArchiveTeam,
-	ActionListBots, ActionListTeams, ActionListPermissions,
+	ActionListBots, ActionListTeams, ActionListPermissions, ActionConfigureCU,
 }
 
 // OwnerActions returns the owner tool's closed action set. It is exported for
@@ -28,11 +28,12 @@ func OwnerActions() []string {
 }
 
 const ownerToolDescription = "Owner administration over a closed action set: create_bot, update_bot, archive_bot, " +
-	"create_team, update_team, archive_team, list_bots, list_teams, list_permissions. These are the ONLY supported " +
+	"create_team, update_team, archive_team, list_bots, list_teams, list_permissions, configure_cu. These are the ONLY supported " +
 	"operations. Not supported -> use: delete/remove a Bot or Team -> archive_bot/archive_team; modify an existing " +
 	"Bot (name, instruction, tools, permissions, model) -> update_bot, NEVER create_bot with an existing botId; rename " +
 	"or re-seal a team -> update_team; grant or revoke a permission -> update_bot/create_bot with permissions; discover " +
-	"permission keys -> list_permissions; find a Bot/Team handle -> list_bots/list_teams. " +
+	"permission keys -> list_permissions; find a Bot/Team handle -> list_bots/list_teams; initialize the computer-use " +
+	"workspace baseline -> configure_cu (it configures, it never executes screen or input actions). " +
 	"Every refusal the tool composes carries hint and, when another action can fix it, next_action {tool, action, " +
 	"example} with a complete example object; schema-shape errors rejected before the tool runs carry only the " +
 	"field-level message. Every successful mutation carries state {changed, values}: create_bot/update_bot include " +
@@ -57,6 +58,12 @@ const ownerToolDescription = "Owner administration over a closed action set: cre
 	"each grant must be within the caller's own set; the Bot's profile/account must be exclusive, because a profile " +
 	"shared with another Bot is refused (replacing its account grants would revoke the other Bot's). " +
 	"archive_bot {botId} retires a mis-created identity one-way; archived Bots stay readable and refuse new Sessions. " +
+	"configure_cu {idempotencyKey?, expectedRevision?} initializes the computer-use workspace baseline as one idempotent " +
+	"step: the Owner Bot must resolve to a real text model (modelKind text, provider family llm; the fake/fake placeholder " +
+	"is visibility only) and the caller needs cu.configure. It never executes screen/input actions; execution stays on the " +
+	"computer-use tool surface. This harness slice validates permission, arguments and the text-model baseline, then " +
+	"reports not_implemented with status configuration_not_wired because the Keel+Desk configuration engine is " +
+	"not wired yet; no configuration is written. " +
 	"create_team {name, mission, roster:[{botId, role}], teamBotId?} seals a roster of existing, invocable Bots " +
 	"(role is captain or member; at least one captain); an omitted roster seats the calling Bot as captain. " +
 	"create_team returns per-member diagnostics {botId, effectiveTools, unusableTools, missingPermissions} and refuses " +
@@ -72,6 +79,7 @@ const ownerSchemaExtra = `, "name":{"type":"string"}, "instruction":{"type":"str
 	`"roster":{"type":"array","items":{"type":"object","properties":{"botId":{"type":"string"},"role":{"type":"string"}},` +
 	`"required":["botId","role"]}}, "teamBotId":{"type":"string"}, "expectedRevision":{"type":"integer","minimum":0}, ` +
 	`"held":{"type":"boolean","description":"list_permissions: return only the caller's own held keys."}, ` +
+	`"idempotencyKey":{"type":"string","description":"configure_cu: caller-supplied idempotency key for the whole initialization."}, ` +
 	`"includeArchived":{"type":"boolean"}, "limit":{"type":"integer","minimum":0}`
 
 func ownerSchema() json.RawMessage {

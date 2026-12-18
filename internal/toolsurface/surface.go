@@ -94,6 +94,10 @@ const (
 	// own held subset: the discoverability entry the model needs before it can
 	// ask for or grant a key.
 	ActionListPermissions = "list_permissions"
+	// ActionConfigureCU initializes the computer-use workspace baseline (Keel
+	// model/team configuration plus the Desk App Profile defaults). It is a
+	// configuration action, never a CU execution path.
+	ActionConfigureCU = "configure_cu"
 )
 
 // Typed error codes carried in a failed tool result's structured content.

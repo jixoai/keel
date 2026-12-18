@@ -242,6 +242,117 @@ func TestEnsureOwnerBotReconcilePreservesMediaSQLite(t *testing.T) {
 	}
 }
 
+// TestEnsureOwnerBotExcludesCUToolsAndEnforcesTextBaseline pins the two facts
+// the CU workspace depends on: the seeded Owner Bot never inherits the
+// computer-use execution tools, and a seeded row reconciled from an older
+// assembly converges back to modelKind=text. A nil tools snapshot must still
+// strip CU tools that an earlier assembly stored.
+func TestEnsureOwnerBotExcludesCUToolsAndEnforcesTextBaseline(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "owner-bot-cu.db"),
+	})
+	if err != nil {
+		t.Fatalf("open sqlite store: %v", err)
+	}
+	t.Cleanup(st.Close)
+	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "owner-bot-cu-"+tenant.String()[:8]); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
+	if err := accesswire.EnsureBuiltinGroups(ctx, st, tenant); err != nil {
+		t.Fatal(err)
+	}
+	admin := ownerTestAdmin(t, st, tenant)
+	model := botteam.ModelRef{ProviderID: "fixture", ModelID: "fixture-model"}
+	tools := []string{
+		"read", "owner",
+		"keel_computer-use_computer_use",
+		"keel_computer-use_computer_capabilities",
+		"computer_use",
+		"computer_status",
+	}
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, tools, nil, nil); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	bot, err := st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bot.ModelKind != string(botteam.ModelKindText) {
+		t.Fatalf("seeded model kind = %q, want text", bot.ModelKind)
+	}
+	var harness botteam.Harness
+	if err := json.Unmarshal(bot.Harness, &harness); err != nil {
+		t.Fatal(err)
+	}
+	if len(harness.Tools) != 2 || harness.Tools[0] != "owner" || harness.Tools[1] != "read" {
+		t.Fatalf("seeded tools = %v, want owner+read only", harness.Tools)
+	}
+	// Simulate a row seeded by an older assembly that kept the CU tools and a
+	// non-text model kind.
+	bot.ModelKind = "realtime"
+	legacyHarness := botteam.Harness{
+		Tools:   append(append([]string(nil), harness.Tools...), "keel_computer-use_computer_use"),
+		Context: harness.Context,
+	}
+	encoded, err := json.Marshal(legacyHarness)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot.Harness = encoded
+	if _, err := st.UpdateBot(ctx, bot, false); err != nil {
+		t.Fatalf("write legacy owner bot: %v", err)
+	}
+	// A nil snapshot is the "assembly unavailable" case: the reconcile must
+	// still remove CU tools and restore the text baseline without wiping the
+	// remaining tools.
+	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, nil, nil, nil); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	reconciled, err := st.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reconciled.ModelKind != string(botteam.ModelKindText) {
+		t.Fatalf("reconciled model kind = %q, want text", reconciled.ModelKind)
+	}
+	if err := json.Unmarshal(reconciled.Harness, &harness); err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range harness.Tools {
+		if isOwnerBotCUTool(tool) {
+			t.Fatalf("reconciled harness kept CU tool %q: %v", tool, harness.Tools)
+		}
+	}
+	if !containsString(harness.Tools, "owner") || !containsString(harness.Tools, "read") {
+		t.Fatalf("reconcile wiped non-CU tools: %v", harness.Tools)
+	}
+}
+
+func TestOwnerBotCUToolFilterCoversPublishedAndBareNames(t *testing.T) {
+	cases := map[string]bool{
+		"keel_computer-use_computer_use":          true,
+		"keel_computer-use_computer_capabilities": true,
+		"keel.computer-use_computer_use":          true,
+		"computer_use":                            true,
+		"computer_status":                         true,
+		"read":                                    false,
+		"owner":                                   false,
+		"computer":                                false,
+	}
+	for name, want := range cases {
+		if got := isOwnerBotCUTool(name); got != want {
+			t.Fatalf("isOwnerBotCUTool(%q) = %v, want %v", name, got, want)
+		}
+	}
+	filtered := withoutOwnerBotCUTools([]string{"read", "computer_use", "owner"})
+	if len(filtered) != 2 || filtered[0] != "read" || filtered[1] != "owner" {
+		t.Fatalf("filtered = %v, want [read owner]", filtered)
+	}
+}
+
 func TestEnsureOwnerBotReconcilesAPartialRole(t *testing.T) {
 	st := testStore(t)
 	ctx := context.Background()

@@ -143,6 +143,10 @@ var toolPermissionCatalog = []ToolPermission{
 	{Tool: Owner, Action: ActionListBots, Key: access.KeyBotRead},
 	{Tool: Owner, Action: ActionListTeams, Key: access.KeyTeamBotRead},
 	{Tool: Owner, Action: ActionListPermissions, Key: access.KeyPermissionRead},
+	// configure_cu writes the CU workspace baseline (Keel config + Desk Profile
+	// defaults). It is its own capability key: CU execution remains behind the
+	// approved computer-use tool surface, never this configuration action.
+	{Tool: Owner, Action: ActionConfigureCU, Key: access.KeyCUConfigure},
 
 	{Tool: ImageGenerate, Key: access.KeyMediaInvoke},
 	{Tool: VideoGenerate, Key: access.KeyMediaInvoke},

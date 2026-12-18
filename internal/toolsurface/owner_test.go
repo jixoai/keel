@@ -51,7 +51,7 @@ func TestOwnerToolDispatchesItsClosedActions(t *testing.T) {
 	if tool.Name() != Owner {
 		t.Fatalf("name = %q", tool.Name())
 	}
-	for _, action := range []string{ActionCreateBot, ActionCreateTeam, ActionListBots, ActionListTeams} {
+	for _, action := range []string{ActionCreateBot, ActionCreateTeam, ActionListBots, ActionListTeams, ActionConfigureCU} {
 		args, _ := json.Marshal(map[string]any{"action": action, "name": "x"})
 		if _, err := tool.Execute(context.Background(), "call-1", args, nil); err != nil {
 			t.Fatalf("%s: %v", action, err)
@@ -108,5 +108,35 @@ func TestOwnerToolWithoutBackendIsNotWired(t *testing.T) {
 	}
 	if result.IsError == nil || !*result.IsError {
 		t.Fatal("nil backend did not fail closed")
+	}
+}
+
+// TestOwnerToolSchemaAndDescriptionExposeConfigureCU pins the closed action set
+// at the model boundary: the enum, the description and the permission registry
+// must all name configure_cu, and no second builtin tool may appear.
+func TestOwnerToolSchemaAndDescriptionExposeConfigureCU(t *testing.T) {
+	tool := NewOwnerTool(nil)
+	schema := string(tool.Schema())
+	if !strings.Contains(schema, `"`+ActionConfigureCU+`"`) {
+		t.Fatalf("owner schema does not expose %q: %s", ActionConfigureCU, schema)
+	}
+	if !strings.Contains(tool.Description(), ActionConfigureCU) {
+		t.Fatalf("owner description does not mention %q", ActionConfigureCU)
+	}
+	if _, ok := RequiredKey(Owner, ActionConfigureCU); !ok {
+		t.Fatalf("owner.%s has no permission declaration", ActionConfigureCU)
+	}
+	if got := len(BuiltinNames()); got != 11 {
+		t.Fatalf("builtin tool count = %d, want the constant 11; configure_cu must stay an owner action", got)
+	}
+	actions := OwnerActions()
+	found := false
+	for _, action := range actions {
+		if action == ActionConfigureCU {
+			found = true
+		}
+	}
+	if !found || len(actions) != 10 {
+		t.Fatalf("owner actions = %v, want the nine existing actions plus %q", actions, ActionConfigureCU)
 	}
 }

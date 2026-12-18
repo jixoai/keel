@@ -108,6 +108,9 @@ func ownerBotModelFromSelection(selection modelcfg.Selection) (botteam.ModelRef,
 // ownerBotTools snapshots the model-facing tool names of the current assembly.
 // The Harness is a whitelist; an empty registry is allowed and yields a Bot
 // with no tools, which is the honest representation of an assembly with none.
+// This is the raw assembly snapshot: seeded Owner Bot persistence filters the
+// CU execution surface, while the owner tool validates requested Bot tools
+// against the full served set (captains and members may use CU tools).
 func ownerBotTools(rt *servicehost.Runtime) []string {
 	if rt == nil {
 		return nil
@@ -125,6 +128,53 @@ func ownerBotTools(rt *servicehost.Runtime) []string {
 		names = append(names, tool.Name())
 	}
 	return normalizeOwnerBotTools(names)
+}
+
+// ownerBotCUToolPrefixes are the computer-use tool spellings the Owner Bot must
+// never inherit. Installing keel.computer-use publishes its tools as
+// keel_computer-use_<local>; the bare local names are covered too so a
+// differently-namespaced assembly cannot smuggle execution authority into the
+// configuration baseline.
+var ownerBotCUToolPrefixes = []string{
+	"keel_computer-use_",
+	"keel.computer-use_",
+	"computer_",
+}
+
+// isOwnerBotCUTool reports whether a tool name belongs to the CU execution
+// surface. The Owner Bot configures the workspace; it never observes the screen
+// or sends input.
+func isOwnerBotCUTool(name string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(name))
+	if normalized == "" {
+		return false
+	}
+	if normalized == "keel.computer-use" {
+		return true
+	}
+	for _, prefix := range ownerBotCUToolPrefixes {
+		if strings.HasPrefix(normalized, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// withoutOwnerBotCUTools drops CU execution tools from a Harness snapshot. It
+// keeps order and duplicates so normalizeOwnerBotTools stays the single
+// canonicalizer.
+func withoutOwnerBotCUTools(tools []string) []string {
+	if len(tools) == 0 {
+		return tools
+	}
+	kept := make([]string, 0, len(tools))
+	for _, tool := range tools {
+		if isOwnerBotCUTool(tool) {
+			continue
+		}
+		kept = append(kept, tool)
+	}
+	return kept
 }
 
 func normalizeOwnerBotTools(tools []string) []string {
@@ -248,7 +298,9 @@ func ensureOwnerBot(
 	}
 
 	permissions := ownerTenantPermissions()
-	tools = normalizeOwnerBotTools(tools)
+	// The Owner Bot is a configuration identity, never a CU executor. The
+	// snapshot is filtered even when the plugin is installed.
+	tools = normalizeOwnerBotTools(withoutOwnerBotCUTools(tools))
 	harness := botteam.Harness{
 		Tools: tools,
 		Context: botteam.HarnessContext{
@@ -376,7 +428,14 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 		}
 	}
 	changed := false
-	if normalized := normalizeOwnerBotTools(tools); len(normalized) > 0 && !sameStrings(harness.Tools, normalized) {
+	// A seeded Owner Bot from an earlier assembly may have inherited the CU
+	// plugin's tools. Remove them even when the live snapshot is unavailable, so
+	// the configuration identity never keeps execution authority.
+	if stored := normalizeOwnerBotTools(withoutOwnerBotCUTools(harness.Tools)); !sameStrings(harness.Tools, stored) {
+		harness.Tools = stored
+		changed = true
+	}
+	if normalized := normalizeOwnerBotTools(withoutOwnerBotCUTools(tools)); len(normalized) > 0 && !sameStrings(harness.Tools, normalized) {
 		harness.Tools = normalized
 		changed = true
 	}
@@ -388,13 +447,20 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 		harness.Context.Instruction = ownerBotRoleInstruction
 		changed = true
 	}
+	// The Owner Bot is the CU configuration baseline, so a seeded row always
+	// converges to a text model kind. An operator-created owner never reaches
+	// this path; its model kind stays whatever the operator chose.
+	modelKind := existing.ModelKind
+	if strings.TrimSpace(modelKind) != string(botteam.ModelKindText) {
+		modelKind = string(botteam.ModelKindText)
+		changed = true
+	}
 	defaultModel := existing.DefaultModel
 	var current botteam.ModelRef
 	if len(defaultModel) > 0 {
 		_ = json.Unmarshal(defaultModel, &current)
 	}
-	if !current.Complete() || (current.ProviderID == "fake" && current.ModelID == "fake" &&
-		(model.ProviderID != "fake" || model.ModelID != "fake")) {
+	if !current.Complete() || (isPlaceholderModel(current) && !isPlaceholderModel(model)) {
 		encoded, err := json.Marshal(model)
 		if err != nil {
 			return fmt.Errorf("owner bot seed: encode reconciled model: %w", err)
@@ -411,13 +477,13 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 	}
 	updated, err := st.UpdateBot(ctx, store.BotRecord{
 		TenantID: tenantID, ID: existing.ID, Name: existing.Name,
-		ProfileID: existing.ProfileID, ModelKind: existing.ModelKind,
+		ProfileID: existing.ProfileID, ModelKind: modelKind,
 		DefaultModel: defaultModel, Harness: encodedHarness,
-		// The reconcile owns tools, permissions and the default model only. The
-		// row's identity facts (the default thinking level and the avatar) and
-		// the media references travel verbatim: UpdateBot overwrites every
-		// content column, so a field omitted here would be silently cleared on
-		// every snapshot change.
+		// The reconcile owns tools, permissions, the model kind and the default
+		// model only. The row's identity facts (the default thinking level and the
+		// avatar) and the media references travel verbatim: UpdateBot overwrites
+		// every content column, so a field omitted here would be silently cleared
+		// on every snapshot change.
 		DefaultReasoning: existing.DefaultReasoning,
 		Avatar:           existing.Avatar,
 		MediaModels:      existing.MediaModels,
@@ -428,6 +494,15 @@ func reconcileSeededOwnerBot(ctx context.Context, st *store.Store, tenantID, act
 	log.Info("owner bot reconciled", "bot", updated.ID, "tools", len(harness.Tools),
 		"permissions", len(harness.Context.Permissions))
 	return nil
+}
+
+// isPlaceholderModel reports whether a model reference is the zero-config
+// fake/fake placeholder. Provider and model ids are identifiers; match them
+// case-insensitively and trimmed so a manual variant cannot bypass the
+// placeholder handling.
+func isPlaceholderModel(model botteam.ModelRef) bool {
+	return strings.EqualFold(strings.TrimSpace(model.ProviderID), "fake") &&
+		strings.EqualFold(strings.TrimSpace(model.ModelID), "fake")
 }
 
 func sameStrings(left, right []string) bool {
