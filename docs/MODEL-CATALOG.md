@@ -68,6 +68,35 @@ schema 不新增 `wire`/`model` 参数（wire 是部署配置，不是模型选�
 `enforcement.media` 因此为 `true`（与 modality-input 车道对齐），客户端不再
 把它当"仅记录"。
 
+### 1.2 `decision` 族：能力端点，不是会话模型
+
+`type: decision`（System One 0.2.0：`state` + 类型化 `questions` → `answers`）是
+**能力端点**，不是对话模型：
+
+- 配置后模型是 executable 的，但 `selectable` 恒为 `false`：模型选择器不提供它
+  （`internal/modelcfg` 的 `sessionSelectableFamily`）。
+- 它不能担任 Captain：Captain gate 要求文本模型（`Bot.ModelKind=text` 且默认模型
+  family=`llm`），decision 家族与 `modelKind=decision` 都被拒绝。decision Bot 也
+  不能成为任何会话的主体：generic session create、trigger fire、sub-agent spawn
+  与继承子会话共用所有权 seam，在写 session 行前按大小写不敏感比较（兼容历史
+  `"Decision"`/`"DECISION"` 行）拒绝，返回 typed
+  `decision_model_not_session_subject`；`POST /v1/bots/{id}/invoke` 另在入口提前
+  返回同一 typed 400。
+- Captain/worker 通过 `decision_ask` 工具调用：问题类型 `noul|choice|score`
+  （TypeSafe 额外支持 `box`）。`box` 要求 `top`/`bottom`/`left`/`right` 四个边
+  全部显式出现且为非退化矩形（`top < bottom`、`left < right`），并显式携带
+  `0..1` 的 `confidence`；缺边、越界、零面积/倒置或缺失 confidence 都是契约
+  错误，不会被补成默认框。策略（`mode`/`failPolicy`/`threshold`）来自绑定，
+  模型不能改写。`/v1/decisions/ask`（mediagw 归一化端点）只接受
+  `choice|predicate|score`；bbox 能力仅存在于 `decision_ask` 的 TypeSafe
+  System One 路径，该端点对 `box` 返回可读 400。
+- 该工具需要权限 `decision.ask`；无凭据 fail-closed（typed
+  `missing_credentials`）。远程 http(s) 图像 URL 在保存/调用前拒绝；`state`
+  里的 data URL 原样进入请求内存（不在此解码），工具结果只保留 provider 的
+  typed answers，不写回图像或凭据。
+- 4.1 不含 Desk 帧/layerfs 引用解析，也不提供有界流式图像读取：这些是 4.2a
+  视觉 grounding 工具的范围。本节只描述 `decision_ask` 当前的引用/内存边界。
+
 ## 2. 默认值与"未声明"
 
 - 字段缺失 = 继承（规则层）或未声明（最终视图）。界面把后者显示为

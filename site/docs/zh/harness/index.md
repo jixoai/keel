@@ -66,7 +66,7 @@ keel serve（单进程）
 │   ├─ 插件 UI          GET /plugins/{id}/*, /v1/plugins/{id}/bridge/* cmd/keel/plugins_ui.go:17
 │   ├─ 触发器           GET/POST/PATCH/DELETE /v1/triggers[/{id}]、
 │   │                   POST …/{id}/fire                            internal/harnessapi/ext.go:63
-│   └─ 子代理           GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:485
+│   └─ 子代理           GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:488
 ├─ 扩展面（harnessext）
 │   ├─ 插件运行时       声明式插件、generation、反序卸载            internal/harnessext/plugin.go:216
 │   ├─ 插件管理器       清单包、生命周期、权限、审计                internal/harnessext/plugin_manager_ops.go:504
@@ -148,9 +148,9 @@ keel serve（单进程）
 | 创造模式（`keel.creation`） | 动作/模板已实现；端到端门 G8 为 Deferred | [创造模式](/zh/harness/creation-mode) |
 | 官方插件套件覆盖矩阵 | 已实现（catalog + CI 门）；逐插件状态以矩阵自己的词表为准 | [插件总览](/zh/harness/plugins/) |
 
-输入的状态码真值在 `internal/httpapi/server.go:565`：新建为 `201`、同一 `requestId` 重放为
+输入的状态码真值在 `internal/httpapi/server.go:570`：新建为 `201`、同一 `requestId` 重放为
 `200`、输入已落账但 run 在等组槽位为 `202`，`429` 只用于租户配额或内存上限
-（`internal/httpapi/server.go:946`）。
+（`internal/httpapi/server.go:951`）。
 
 ## 6. 接下来读什么
 

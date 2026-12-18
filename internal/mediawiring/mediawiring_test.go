@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -523,6 +524,92 @@ func TestBuildWiresDecisionToolWithSavedBindingAndPolicy(t *testing.T) {
 	for _, forbidden := range []string{"cost", "1.25", "decision-key", server.server.URL} {
 		if strings.Contains(string(raw), forbidden) {
 			t.Fatalf("decision output leaked %q: %s", forbidden, raw)
+		}
+	}
+}
+
+// D4 (task 4.1): a configured decision provider is a callable capability tool.
+// A box (visual grounding/classification) question over an inline image returns
+// the provider's structured bbox + confidence through decision_ask, keeps the
+// TypeSafe danger-zone header, and never puts the image or credential into the
+// tool result.
+func TestDecisionAskBoxQuestionReturnsStructuredBBox(t *testing.T) {
+	var mu sync.Mutex
+	var dangerZone, wireBody string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		dangerZone = r.Header.Get("TypeSafe-Danger-Zone-Images")
+		wireBody = string(raw)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"id":"box-req-1","model":"judge-1",`+
+			`"answers":{"target":{"type":"box","box":{"top":0.1,"bottom":0.4,"left":0.2,"right":0.6},"confidence":0.87}},`+
+			`"usage":{"input_tokens":9,"output_tokens":1,"cost":0.5}}`)
+	}))
+	defer server.Close()
+
+	document := json.RawMessage(`{
+	  "providers": [
+	    {"id": "judge", "type": "decision",
+	     "api": {"type": "openai-chat-completions", "baseUrl": "` + server.URL + `"},
+	     "access": {"type": "api-key", "env": "DECISION_KEY"},
+	     "modelIds": ["judge-1"],
+	     "decision": {"adapter": "typesafe", "binding": {
+	       "state": {"image_url": "data:image/png;base64,AAAA"},
+	       "questions": {"target": {"type": "box", "instructions": "locate the send button"}},
+	       "mode": "enforce"}}}
+	  ]
+	}`)
+	result := Build(Options{
+		Models:     document,
+		Credential: credentialLookup(map[string]string{"DECISION_KEY": "decision-key"}),
+		HTTPClient: server.Client(),
+	})
+	if state := result.Families[FamilyDecision]; !state.Configured || !state.Wired {
+		t.Fatalf("decision state = %+v", state)
+	}
+	outcome := runTool(t, result.Tools, "decision_ask", `{}`, "session-box")
+	if outcome.IsError {
+		t.Fatalf("decision_ask failed: %s", contentText(t, outcome.Result))
+	}
+	var output mediaadapter.DecisionToolOutput
+	if err := json.Unmarshal([]byte(contentText(t, outcome.Result)), &output); err != nil {
+		t.Fatal(err)
+	}
+	if !output.Success || !output.Answered || output.Mode != "enforce" || output.Shadow {
+		t.Fatalf("decision output = %+v", output)
+	}
+	answer := string(output.Answers["target"])
+	if !strings.Contains(answer, `"box"`) || !strings.Contains(answer, `"confidence":0.87`) ||
+		!strings.Contains(answer, `"top":0.1`) || !strings.Contains(answer, `"right":0.6`) {
+		t.Fatalf("box answer = %s", answer)
+	}
+	if output.Usage.InputTokens != 9 || output.Usage.OutputTokens != 1 || output.Usage.Questions != 1 {
+		t.Fatalf("usage = %+v", output.Usage)
+	}
+
+	mu.Lock()
+	header, body := dangerZone, wireBody
+	mu.Unlock()
+	if header != "true" {
+		t.Fatalf("danger-zone header = %q, want true", header)
+	}
+	for _, want := range []string{
+		`"state":{"image_url":"data:image/png;base64,AAAA"}`,
+		`"questions":{"target"`,
+		`"type":"box"`,
+		`"model":"judge-1"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("decision wire body missing %s: %s", want, body)
+		}
+	}
+	// The result carries the typed answer, never the image bytes or credential.
+	text := contentText(t, outcome.Result)
+	for _, forbidden := range []string{"base64,", "decision-key", server.URL, "cost"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("decision output leaked %q: %s", forbidden, text)
 		}
 	}
 }

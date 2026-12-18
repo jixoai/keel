@@ -201,6 +201,37 @@ func TestCreationInstallNeedsLifecycleKey(t *testing.T) {
 	}
 }
 
+// decision_ask spends the decision-model credential, so the authorizer must
+// require decision.ask. A caller without it is a typed permission refusal (the
+// tool never runs); holding it lets the same call proceed (task 4.1).
+func TestDecisionAskRequiresTheDecisionAskPermission(t *testing.T) {
+	denied := access.KeyDecisionAsk + "/" + testSession.String()
+	fake := &fakeAccess{
+		principal: access.Principal{TenantID: testTenant, AccountID: testAccount},
+		decisions: map[string]access.Decision{
+			denied: {
+				Allow: false, Key: access.KeyDecisionAsk, Reason: access.ReasonMissingKey,
+				Detail: "harness holds no decision.ask",
+			},
+		},
+	}
+	auth := newTestAuthorizer(t, fake)
+	refusal := wantAccessError(t, auth.AuthorizeToolCall(context.Background(), testScope,
+		call("decision_ask", `{}`)), agent.ToolAccessPermissionDenied)
+	if refusal.Key != access.KeyDecisionAsk || refusal.Reason != "missing_key" {
+		t.Fatalf("decision refusal = %+v", refusal)
+	}
+
+	// The same call with the key granted reaches the provider seam.
+	fake.decisions = nil
+	if err := auth.AuthorizeToolCall(context.Background(), testScope, call("decision_ask", `{}`)); err != nil {
+		t.Fatalf("decision.ask grant refused: %v", err)
+	}
+	if len(fake.authorized) != 2 || fake.authorized[1].Key != access.KeyDecisionAsk {
+		t.Fatalf("authorize calls = %+v", fake.authorized)
+	}
+}
+
 func TestNamedSessionIsTheResource(t *testing.T) {
 	other := uuid.MustParse("44444444-4444-4444-4444-444444444444")
 	fake := &fakeAccess{principal: access.Principal{TenantID: testTenant, AccountID: testAccount}}

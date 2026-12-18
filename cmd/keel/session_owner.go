@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
@@ -52,6 +53,19 @@ func newSessionOwner(st *store.Store, bridge *accesswire.Bridge) httpapi.Session
 		if archived {
 			return &httpapi.SessionOwnerError{
 				Status: 409, Code: "bot_archived", Message: "an archived bot refuses new sessions",
+			}
+		}
+		// A decision model is a capability endpoint, not a session subject. The
+		// store write re-checks this in the ownership transaction; this early
+		// read gives the generic create route the same typed refusal as invoke.
+		bot, err := st.GetBot(ctx, tenantID, botID)
+		if err != nil {
+			return err
+		}
+		if strings.EqualFold(strings.TrimSpace(bot.ModelKind), "decision") {
+			return &httpapi.SessionOwnerError{
+				Status: 400, Code: "decision_model_not_session_subject",
+				Message: "a decision model cannot own a session; call it through the decision_ask tool",
 			}
 		}
 		return st.CreateOwnedSession(ctx, store.SessionOwnership{

@@ -169,6 +169,9 @@ func (s *Server) fireTrigger(w http.ResponseWriter, r *http.Request) {
 			// The trigger exists but its Bot (or the pinned session) can no
 			// longer own a new session.
 			writeErr(w, http.StatusConflict, err)
+		case errors.Is(err, store.ErrDecisionModelSessionSubject):
+			// A decision model is a capability endpoint, never a session subject.
+			writeRefusal(w, http.StatusBadRequest, "decision_model_not_session_subject", err)
 		case errors.Is(err, harnessext.ErrTriggerBotMissing),
 			errors.Is(err, harnessext.ErrTriggerBotTenant):
 			// A fire whose Bot cannot be resolved in this tenant is forbidden;
@@ -806,6 +809,10 @@ func (s *Server) spawnSubagent(w http.ResponseWriter, r *http.Request) {
 func writeSubagentError(w http.ResponseWriter, err error) {
 	var capacity *placement.CapacityError
 	switch {
+	case errors.Is(err, store.ErrDecisionModelSessionSubject):
+		// A spawned child belongs to the named member Bot. A decision model can
+		// never be that subject: it is called through decision_ask instead.
+		writeRefusal(w, http.StatusBadRequest, "decision_model_not_session_subject", err)
 	case errors.Is(err, harnessext.ErrSubagentDepthExceeded):
 		writeRefusal(w, http.StatusConflict, "subagent_depth_exceeded", err)
 	case errors.Is(err, harnessext.ErrSubagentChildrenExceeded):

@@ -21,6 +21,14 @@ import (
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
+// isDecisionModelKind reports whether a stored Bot model kind names the
+// decision family. It is deliberately case-insensitive and trims whitespace:
+// rows written before the HTTP write path normalized modelKind may still hold
+// "Decision", "DECISION" or a padded value, and those are the same model.
+func isDecisionModelKind(kind string) bool {
+	return strings.EqualFold(strings.TrimSpace(kind), "decision")
+}
+
 // SessionOwnership is the ownership tuple of one session.
 type SessionOwnership struct {
 	TenantID uuid.UUID
@@ -370,13 +378,14 @@ func verifySessionOwnerTargets(ctx context.Context, tx storage.Tx, ownership Ses
 	var (
 		archived  bool
 		ownerAcct uuid.UUID
+		modelKind string
 	)
 	err := tx.QueryRow(ctx,
-		`SELECT b.archived, p.account_id
+		`SELECT b.archived, p.account_id, b.model_kind
 		   FROM bots b
 		   JOIN profiles p ON p.tenant_id = b.tenant_id AND p.profile_id = b.profile_id
 		  WHERE b.tenant_id = $1 AND b.bot_id = $2`,
-		ownership.TenantID, ownership.BotID).Scan(&archived, &ownerAcct)
+		ownership.TenantID, ownership.BotID).Scan(&archived, &ownerAcct, &modelKind)
 	if errors.Is(err, ErrNotFound) {
 		return identityWriteError("create owned session", err)
 	}
@@ -385,6 +394,10 @@ func verifySessionOwnerTargets(ctx context.Context, tx storage.Tx, ownership Ses
 	}
 	if archived {
 		return fmt.Errorf("%w: bot %q is archived and refuses new sessions", ErrConflict, ownership.BotID)
+	}
+	if isDecisionModelKind(modelKind) {
+		return fmt.Errorf("%w: bot %q is a decision model; call it through the decision_ask tool",
+			ErrDecisionModelSessionSubject, ownership.BotID)
 	}
 	if ownerAcct != ownership.AccountID {
 		return conflictIdentity("create owned session",

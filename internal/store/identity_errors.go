@@ -30,6 +30,13 @@ import (
 // taxonomy every backend produces.
 var ErrInvalid = errors.New("store: invalid input")
 
+// ErrDecisionModelSessionSubject reports a session-ownership write whose Bot is
+// a decision model. A decision model is a capability endpoint (called through
+// the decision_ask tool), not a conversation, so it can never own or inherit a
+// session. The match is case-insensitive because rows written before the write
+// path normalized modelKind may carry "Decision"/"DECISION".
+var ErrDecisionModelSessionSubject = errors.New("store: a decision model cannot own a session")
+
 // sqliteConstraintInvalid reports a SQLite CHECK/NOT NULL violation, which is
 // caller input the store's validation did not catch. The SQLite build installs
 // this hook (sqlite_identity_errors.go); the indirection keeps the

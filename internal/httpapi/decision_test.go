@@ -331,3 +331,35 @@ func TestDecisionAskDoesNotLeakKey(t *testing.T) {
 		t.Fatalf("error = %q, want the credential redacted", message)
 	}
 }
+
+// TestDecisionAskRejectsBoxQuestionWithReadableError pins the task 4.1 boundary:
+// /v1/decisions/ask is the normalized gateway endpoint (choice/predicate/score).
+// Image bbox is a System One TypeSafe capability exposed by the decision_ask
+// tool, not by this endpoint. The rejection is a readable 400 before any
+// provider call, so a client cannot mistake a box request for a working path.
+func TestDecisionAskRejectsBoxQuestionWithReadableError(t *testing.T) {
+	upstream := newDecisionUpstream(t, func(w http.ResponseWriter, _ map[string]any) {
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	setDecisionEnv(t, upstream.server.URL, decisionTestKey, "")
+	server := newDecisionServer(t)
+
+	var out struct {
+		Error string `json:"error"`
+	}
+	code := doJSON(t, server.Client(), "POST", server.URL+"/v1/decisions/ask", decisionTestTenantID, map[string]any{
+		"input": "locate the send button",
+		"questions": []any{
+			map[string]any{"type": "box", "predicate": "where is the send button?"},
+		},
+	}, &out)
+	if code != http.StatusBadRequest {
+		t.Fatalf("box ask = %d, want 400", code)
+	}
+	if !strings.Contains(out.Error, "choice, predicate or score") {
+		t.Fatalf("box refusal = %q, want the supported types named", out.Error)
+	}
+	if got := len(upstream.snapshot()); got != 0 {
+		t.Fatalf("box question reached the provider %d times", got)
+	}
+}

@@ -473,6 +473,11 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, status, body)
 			case errors.Is(err, store.ErrNotFound):
 				writeErr(w, http.StatusNotFound, errors.New("bot not found"))
+			case errors.Is(err, store.ErrDecisionModelSessionSubject):
+				writeJSON(w, http.StatusBadRequest, map[string]any{
+					"error": "a decision model cannot own a session; call it through the decision_ask tool",
+					"code":  "decision_model_not_session_subject",
+				})
 			case errors.Is(err, store.ErrConflict):
 				writeErr(w, http.StatusConflict, errors.New("the bot refuses a new session"))
 			default:

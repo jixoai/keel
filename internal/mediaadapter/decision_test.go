@@ -468,3 +468,76 @@ func TestDecisionBoxSendsTheTypeSafeDangerZoneHeader(t *testing.T) {
 		t.Fatalf("answers = %+v", outcome.Answers)
 	}
 }
+
+// A box answer is a normalized [0,1] rectangle with all four edges and a
+// confidence. A provider that returns a missing edge, an out-of-range edge, a
+// degenerate/inverted rectangle or no confidence is a contract violation, not a
+// decision the host may pass to an executor (task 4.1 structured validation).
+func TestDecisionBoxAnswerValidation(t *testing.T) {
+	cases := []struct {
+		name   string
+		answer string
+		field  string
+	}{
+		{
+			name:   "edge outside the unit square",
+			answer: `{"type":"box","box":{"top":-0.1,"bottom":0.4,"left":0.2,"right":0.6},"confidence":0.9}`,
+			field:  "answers.target.box.top",
+		},
+		{
+			name:   "missing edge",
+			answer: `{"type":"box","box":{"top":0.1,"bottom":0.4,"left":0.2},"confidence":0.9}`,
+			field:  "answers.target.box.right",
+		},
+		{
+			name:   "inverted edges",
+			answer: `{"type":"box","box":{"top":0.5,"bottom":0.4,"left":0.2,"right":0.6},"confidence":0.9}`,
+			field:  "answers.target.box",
+		},
+		{
+			name:   "zero-area rectangle",
+			answer: `{"type":"box","box":{"top":0.4,"bottom":0.4,"left":0.2,"right":0.6},"confidence":0.9}`,
+			field:  "answers.target.box",
+		},
+		{
+			name:   "missing confidence",
+			answer: `{"type":"box","box":{"top":0.1,"bottom":0.4,"left":0.2,"right":0.6}}`,
+			field:  "answers.target.confidence",
+		},
+		{
+			name:   "confidence outside the unit interval",
+			answer: `{"type":"box","box":{"top":0.1,"bottom":0.4,"left":0.2,"right":0.6},"confidence":1.5}`,
+			field:  "answers.target.confidence",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprint(w, `{"model":"jev-1.14","answers":{"target":`+tc.answer+`}}`)
+			}))
+			defer server.Close()
+			client, err := NewDecisionClient(DecisionConfig{
+				Adapter: DecisionAdapterTypeSafe, BaseURL: server.URL, APIKey: "k", Model: "jev-1.14",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = client.Decide(context.Background(), DecisionRequest{
+				State: json.RawMessage(`{"image_url":"data:image/png;base64,AAAA"}`),
+				Questions: map[string]DecisionQuestion{
+					"target": {Type: QuestionBox, Instructions: json.RawMessage(`"find the button in the image"`)},
+				},
+			})
+			if !errors.Is(err, ErrDecisionUnavailable) {
+				t.Fatalf("error = %v, want decision unavailable", err)
+			}
+			if !strings.Contains(err.Error(), tc.field) {
+				t.Fatalf("error %q does not name %s", err, tc.field)
+			}
+			// No default box is synthesized on a contract violation.
+			if strings.Contains(err.Error(), `"top":0`) || strings.Contains(err.Error(), `"left":0`) {
+				t.Fatalf("error fabricated a box: %v", err)
+			}
+		})
+	}
+}

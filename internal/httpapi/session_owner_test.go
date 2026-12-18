@@ -54,6 +54,8 @@ func TestCreateSessionWithBotIDFailures(t *testing.T) {
 			case "archived":
 				return &SessionOwnerError{Status: http.StatusConflict, Code: "bot_archived",
 					Message: "an archived bot refuses new sessions"}
+			case "decision":
+				return store.ErrDecisionModelSessionSubject
 			default:
 				return nil
 			}
@@ -82,6 +84,18 @@ func TestCreateSessionWithBotIDFailures(t *testing.T) {
 	if code := doJSON(t, hc, "POST", hs.URL+"/v1/sessions", tenant,
 		map[string]string{"botId": "archived"}, nil); code != http.StatusConflict {
 		t.Fatalf("archived bot create: %d", code)
+	}
+	// A decision model is a capability endpoint, not a session subject. The
+	// store sentinel maps to a typed 400 without inventing a session.
+	var decision struct {
+		Code string `json:"code"`
+	}
+	if code := doJSON(t, hc, "POST", hs.URL+"/v1/sessions", tenant,
+		map[string]string{"botId": "decision"}, &decision); code != http.StatusBadRequest {
+		t.Fatalf("decision bot create: %d", code)
+	}
+	if decision.Code != "decision_model_not_session_subject" {
+		t.Fatalf("decision bot body = %+v", decision)
 	}
 	// A session that names no bot keeps the pre-A4 unowned path.
 	var plain struct {
