@@ -1231,7 +1231,7 @@ async function runPhase(phase, builds, chrome, portBase) {
   chrome.errors = [];
   const main = resolveBuild(builds.main);
   results.packageHashes ??= {};
-  const phaseBuilds = phase === "after" ? builds : { main: beforeBuilds.main };
+  const phaseBuilds = phase === "after" ? builds : { main: builds.main };
   results.packageHashes[phase] = Object.fromEntries(
     Object.entries(phaseBuilds).map(([name, dir]) => [name, packageHash(resolveBuild(dir))]),
   );
