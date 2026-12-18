@@ -38,3 +38,11 @@ entry:
     - KEEL_CU_MAX_OUTPUT_BYTES
     # Names added to the CU child's environment allowlist (comma separated).
     - KEEL_CU_ENV_ALLOW
+    # Desk computer-adapter/0.1 configuration Keel resolves and injects at
+    # launch: the loopback endpoint, Keel's user-level token file path, the
+    # optional single-task default, and the adapter HTTP timeout. The token
+    # *value* is never one of these names; the adapter reads the file.
+    - DESK_CU_ENDPOINT
+    - DESK_CU_TOKEN_FILE
+    - DESK_CU_TASK_ID
+    - DESK_CU_REQUEST_TIMEOUT_MS

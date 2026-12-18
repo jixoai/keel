@@ -123,6 +123,52 @@ Python 侧注意：`fde2e-cu` 是个真终端程序，人读日志走 stderr/ric
 **stdout 的 JSON**，因此 stdout 上出现的任何非 JSON 前导（profile banner 等）都靠「取最外层
 `{…}`」兜底，兜不住就回 `E_BRIDGE_INVALID_OUTPUT`（不猜）。
 
+## Desk 适配器（`computer-adapter/0.1`）
+
+Desk 提供同机回环 CU API 和一个 `computer-adapter/0.1` 兼容 CLI（`desk-cu`）。它接在本插件
+后面，因此模型面仍然只有 `computer_use` / `computer_capabilities` / `computer_status` /
+`computer_grant` 四个工具，不存在第二条 Desk 专用桥。
+
+```sh
+# Desk 侧先配对（用户在本机执行；一次性码 10 分钟、单次使用）
+desk cu pair --for keel --scopes cu.observe,cu.act,cu.events,cu.profile.read,cu.profile.write
+
+# Keel 侧领取并把 token 写进用户级安全存储（不打印 secret）
+keel desk pair --code 7Q3M-9WKD
+keel desk status          # id / scopes / token 文件路径，永远不显示 secret
+keel desk rotate          # 原子换新 token 并替换存储
+keel desk revoke          # 撤销并删除本地 token
+
+# 指向 Desk 适配器
+export KEEL_CU_BIN=desk-cu
+# 包装器/解释器形态（例如 node sidecar 脚本）用显式标记：
+# export KEEL_CU_ADAPTER=desk
+```
+
+- token 只存在用户级文件里：`DESK_CU_TOKEN_FILE`，缺省
+  `<configDir>/fde2e-desk/cu/keel-token.json`；目录/文件在 Unix 是 `0700/0600`，Windows 用
+  仅当前用户的等价 DACL。它**独立于** Keel provider key、Desk engine token / `lan.key` /
+  relay 凭据。
+- Keel 启动 sidecar 时注入 `DESK_CU_ENDPOINT`、`DESK_CU_TOKEN_FILE`、可选的
+  `DESK_CU_TASK_ID`（仅单任务部署）和 `DESK_CU_REQUEST_TIMEOUT_MS`；本插件只把变量名透传给
+  CU 子进程（值来自宿主），绝不把 token **值**写进日志、模型上下文或命令对象。
+  `DESK_CU_TOKEN`（直接给 token）只用于测试，默认不转发；需要时由操作者显式加入
+  `KEEL_CU_ENV_ALLOW`。
+- 任务/幂等身份：Desk adapter 要求 `observe.*` / `act.*` 携带稳定 `task_id`（任务 + 应用/
+  阶段），`act.*` 还要求每个逻辑动作稳定的 `idempotency_key`（8..128）。Keel 工具层在
+  `command.task_id` 缺失时依次取执行上下文 / `DESK_CU_TASK_ID`，并为每个逻辑动作按
+  `(task_id, 工具调用 id)` 生成确定性 UUIDv5 key；自动重试复用同一 key，**不**按命令内容
+  哈希生成，也**不**用 `session_id`/`run_id`/`request_id` 冒充 task。模型主动重放同一逻辑动作
+  时应显式带上原来的 `command.idempotency_key`（跨工具调用 id 的自动复用不在本层保证）。没有
+  身份时不伪造：adapter 会 fail-closed 回可读的 `INVALID_ARGS/task_id_required`（缺 key 时
+  `idempotency_key_required`），不要把失败当成成功或盲重放。
+- 回滚到旧参考核：取消/设置 `KEEL_CU_ADAPTER=fde2e`，并把 `KEEL_CU_BIN` 指回 `fde2e-cu`
+  （或保留 `desk-cu` 适配器）。旧核的封闭命令 union 不识别 `task_id`/`idempotency_key`，
+  Keel 只在检测到 Desk adapter 时注入这两个扩展字段。
+- 未配对/服务不可达：`keel desk status` 报 `unpaired`；`configure_cu` 侧的 Desk 客户端返回
+  `desk_auth_missing` / `desk_unavailable`。运行时经过 adapter 时按共享契约映射为可读的
+  `E_PERMISSION_MISSING` / `E_OFFLINE`，不会伪成功。
+
 ## 安装 / 卸载 / 列举本插件
 
 官方插件随仓库 `plugins/` 分发，由宿主的插件管理面安装（同一 durable 审批路径）：
@@ -254,14 +300,20 @@ CU 执行核自身要的授权由 CU 负责，本插件**不申请也不代理**
 | `KEEL_CU_TIMEOUT_MS` | `60000` | 每次调用的缺省预算；>300000 会被钳到 300000 |
 | `KEEL_CU_MAX_OUTPUT_BYTES` | `2097152`（2 MiB） | stdout 上限；超出即杀进程组 |
 | `KEEL_CU_ENV_ALLOW` | 空 | 逗号分隔的**变量名**清单，追加到 CU 子进程的环境白名单 |
+| `KEEL_CU_ADAPTER` | 自动 | `desk` 显式启用 Desk adapter 身份注入；`fde2e` 强制旧核路径。缺省按 `KEEL_CU_BIN` 名字/argv 里的 `desk-cu` 判定 |
+| `DESK_CU_ENDPOINT` | 发现文件 | 回环 Desk CU 地址；Keel 发现后注入 CU 子进程 |
+| `DESK_CU_TOKEN_FILE` | `<config>/fde2e-desk/cu/keel-token.json` | Keel 自己写的 token 文件路径（不是 token 值）；Keel 注入 CU 子进程 |
+| `DESK_CU_TASK_ID` | 空 | 仅单任务部署的进程级默认任务身份；`command.task_id` 优先 |
+| `DESK_CU_REQUEST_TIMEOUT_MS` | adapter 侧 | Desk adapter 的 HTTP 超时；Keel 原样注入 |
 
 `KEEL_CU_ARGS` / `KEEL_CU_ENV_ALLOW` 解析失败不会让插件崩：协议面照常应答，每次 CU 调用回
 `E_BRIDGE_SPAWN`（`computer_use`）或 `E_CU_CLI_UNAVAILABLE`（三个只读探针，含
 `computer_capabilities`）并在 `detail.configurationError` 说明原因。
 
-`plugin.yaml` 的 `entry.env` 只声明上面五个 `KEEL_CU_*` 名字（宿主按名字透传、值一律来自宿主
-环境）。它**不**声明 `ELECTRON_RUN_AS_NODE`：宿主不生成该值，其余官方 sidecar 也都不声明；
-Node 运行时/桌面启动壳属于宿主部署面，不由本插件清单声明。
+`plugin.yaml` 的 `entry.env` 声明五个 `KEEL_CU_*` 名字和四个 `DESK_CU_*` 合同名字（宿主按名字
+透传、值一律来自宿主环境）。它**不**声明 `ELECTRON_RUN_AS_NODE`：宿主不生成该值，其余官方
+sidecar 也都不声明；Node 运行时/桌面启动壳属于宿主部署面，不由本插件清单声明。`DESK_CU_TOKEN`
+（直接 token 值）也**不**声明/不默认转发，只用于测试时的显式 `KEEL_CU_ENV_ALLOW` 放行。
 
 ## 手工验证（不装宿主也能跑）
 

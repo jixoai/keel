@@ -1,0 +1,254 @@
+// CU command identity injection for the Desk adapter (shared contract
+// docs/cu-contract.md sections 11.7 and 11.8).
+//
+// The sidecar is a transport: it writes the model's command object verbatim.
+// Keel's tool dispatch is the layer that knows the logical call and the
+// deployment's single-task fallback, so it fills:
+//
+//   - command.task_id: the model-provided value wins; otherwise a task id
+//     stamped on the execution context; otherwise DESK_CU_TASK_ID (a
+//     single-task deployment). Keel never invents one from session_id,
+//     run_id or request_id.
+//   - command.idempotency_key (act.* only): the model-provided value wins;
+//     otherwise a deterministic UUIDv5 over (task_id, logical action id). The
+//     executor retries a failed call with the same tool-call id, so a retry
+//     reuses the key while a genuinely new logical action gets a new one. The
+//     key is NOT derived from the command contents.
+//
+// When no task identity exists, nothing is injected: the Desk adapter then
+// fails closed with a readable INVALID_ARGS/task_id_required. There is no
+// fallback that fabricates identity.
+
+package deskcu
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/google/uuid"
+)
+
+// getenv is the environment seam; production reads the process environment.
+var getenv = os.Getenv
+
+const (
+	maxTaskIDLength         = 128
+	maxIdempotencyKeyLength = 128
+	minIdempotencyKeyLength = 8
+	// idempotencyNamespace seeds action keys. It is Keel's own logical-action
+	// namespace, not a content hash and not Desk's request_id derivation.
+	idempotencyNamespace = "https://desk.fde2e.local/cu/action/"
+)
+
+type taskIDKey struct{}
+type actionIDKey struct{}
+
+// WithTaskID stamps the stable "task + application/segment" identity on a tool
+// execution context. Callers that own a task must set it; a zero value is a
+// no-op, matching the contract's "no task identity" fail-closed state.
+func WithTaskID(ctx context.Context, taskID string) context.Context {
+	taskID = strings.TrimSpace(taskID)
+	if taskID == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, taskIDKey{}, taskID)
+}
+
+// TaskIDFromContext returns the stamped task identity, empty when absent.
+func TaskIDFromContext(ctx context.Context) string {
+	value, _ := ctx.Value(taskIDKey{}).(string)
+	return strings.TrimSpace(value)
+}
+
+// WithActionID stamps a logical action identity. The agent tool executor always
+// provides the tool-call id, so this is for callers that dispatch a CU command
+// outside that loop (for example a future Captain wrapper).
+func WithActionID(ctx context.Context, actionID string) context.Context {
+	actionID = strings.TrimSpace(actionID)
+	if actionID == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, actionIDKey{}, actionID)
+}
+
+// ActionIDFromContext returns the stamped action identity, empty when absent.
+func ActionIDFromContext(ctx context.Context) string {
+	value, _ := ctx.Value(actionIDKey{}).(string)
+	return strings.TrimSpace(value)
+}
+
+// DeskAdapterConfigured reports whether the deployment's CU core is the Desk
+// adapter, which is the only core that accepts command.task_id and
+// command.idempotency_key. The legacy fde2e-cu reference core has a closed
+// command union and must not receive these extension fields (contract section
+// 11.7). Detection is explicit first (KEEL_CU_ADAPTER=desk|fde2e), then the
+// configured binary name, then an argv mention of desk-cu for wrapper
+// launches.
+func DeskAdapterConfigured(lookup func(string) string) bool {
+	if lookup == nil {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(lookup("KEEL_CU_ADAPTER"))) {
+	case "desk", "desk-cu", "desk_cu":
+		return true
+	case "fde2e", "fde2e-cu", "legacy":
+		return false
+	}
+	bin := strings.TrimSpace(lookup("KEEL_CU_BIN"))
+	if bin != "" {
+		base := strings.ToLower(filepath.Base(bin))
+		base = strings.TrimSuffix(base, ".exe")
+		if base == "desk-cu" {
+			return true
+		}
+	}
+	args := strings.ToLower(lookup("KEEL_CU_ARGS"))
+	return strings.Contains(args, "desk-cu")
+}
+
+// InjectToolArguments applies identity injection to the arguments of the
+// keel.computer-use `computer_use` tool ({command, timeoutMs}). Arguments that
+// are not shaped that way are returned untouched, so the sidecar keeps its
+// single validation authority.
+func InjectToolArguments(ctx context.Context, args json.RawMessage, callID string) (json.RawMessage, bool, error) {
+	object, ok := decodeJSONObject(args)
+	if !ok {
+		return args, false, nil
+	}
+	command, ok := object["command"].(map[string]any)
+	if !ok || command == nil {
+		return args, false, nil
+	}
+	changed, err := injectIdentity(ctx, command, callID)
+	if err != nil || !changed {
+		return args, false, err
+	}
+	encoded, err := json.Marshal(object)
+	if err != nil {
+		return args, false, err
+	}
+	return encoded, true, nil
+}
+
+// InjectCommandIdentity applies identity injection to a bare CU command object.
+func InjectCommandIdentity(ctx context.Context, command json.RawMessage, callID string) (json.RawMessage, bool, error) {
+	object, ok := decodeJSONObject(command)
+	if !ok {
+		return command, false, nil
+	}
+	changed, err := injectIdentity(ctx, object, callID)
+	if err != nil || !changed {
+		return command, false, err
+	}
+	encoded, err := json.Marshal(object)
+	if err != nil {
+		return command, false, err
+	}
+	return encoded, true, nil
+}
+
+// decodeJSONObject preserves number precision (json.Number) so re-encoding a
+// command cannot corrupt an int64 window id or a large timestamp.
+func decodeJSONObject(raw json.RawMessage) (map[string]any, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil, false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(trimmed))
+	decoder.UseNumber()
+	var object map[string]any
+	if err := decoder.Decode(&object); err != nil || object == nil {
+		return nil, false
+	}
+	return object, true
+}
+
+func injectIdentity(ctx context.Context, command map[string]any, callID string) (bool, error) {
+	name, _ := command["name"].(string)
+	name = strings.TrimSpace(name)
+	if name == "" || (!strings.HasPrefix(name, "observe.") && !strings.HasPrefix(name, "act.")) {
+		return false, nil
+	}
+	taskID := ""
+	if raw, present := command["task_id"]; present {
+		text, ok := raw.(string)
+		if !ok {
+			// A present non-string value is a malformed caller input; leave it
+			// for the adapter's INVALID_ARGS instead of masking it.
+			return false, nil
+		}
+		text = strings.TrimSpace(text)
+		if text != "" {
+			if !validTaskID(text) {
+				return false, nil
+			}
+			taskID = text
+		}
+	}
+	if taskID == "" {
+		taskID = TaskIDFromContext(ctx)
+	}
+	if taskID == "" {
+		taskID = strings.TrimSpace(getenv(EnvTaskID))
+	}
+	if !validTaskID(taskID) {
+		// No usable identity: leave the command exactly as written so the
+		// adapter fails closed with task_id_required. Never fabricate.
+		return false, nil
+	}
+	changed := false
+	if commandTaskID(command) == "" {
+		command["task_id"] = taskID
+		changed = true
+	}
+	if !strings.HasPrefix(name, "act.") {
+		return changed, nil
+	}
+	if raw, present := command["idempotency_key"]; present {
+		switch typed := raw.(type) {
+		case string:
+			if strings.TrimSpace(typed) != "" {
+				return changed, nil
+			}
+			// An empty string is "absent", not a caller decision worth keeping.
+		default:
+			// A malformed value is the adapter's INVALID_ARGS to report; do not
+			// overwrite a caller's explicit (even wrong) input.
+			return changed, nil
+		}
+	}
+	actionID := strings.TrimSpace(callID)
+	if actionID == "" {
+		actionID = ActionIDFromContext(ctx)
+	}
+	if actionID == "" {
+		return changed, nil
+	}
+	command["idempotency_key"] = actionKey(taskID, actionID)
+	return true, nil
+}
+
+func commandTaskID(command map[string]any) string {
+	value, _ := command["task_id"].(string)
+	return strings.TrimSpace(value)
+}
+
+func validTaskID(taskID string) bool {
+	return taskID != "" && len(taskID) <= maxTaskIDLength
+}
+
+// actionKey returns the stable UUIDv5 idempotency key for one logical action.
+func actionKey(taskID, actionID string) string {
+	return uuid.NewSHA1(uuid.NameSpaceURL, []byte(idempotencyNamespace+taskID+"/"+actionID)).String()
+}
+
+// ValidIdempotencyKey reports the contract's 8..128 character range. It is used
+// by tests and by a caller that wants to explain a pre-flight rejection; the
+// adapter remains the authority that fails closed.
+func ValidIdempotencyKey(key string) bool {
+	return len(key) >= minIdempotencyKeyLength && len(key) <= maxIdempotencyKeyLength
+}

@@ -16,6 +16,7 @@
 | 单次预算 | `KEEL_CU_TIMEOUT_MS` / 调用参数 `timeoutMs` | 缺省 60s，硬上限 300s（超出钳制） |
 | 回执体量 | `KEEL_CU_MAX_OUTPUT_BYTES` | stdout 上限，缺省 2 MiB；超出杀进程组 |
 | 子进程环境 | `KEEL_CU_ENV_ALLOW` | 逗号分隔的变量**名**清单，只传名不传值 |
+| Desk 身份 | `KEEL_CU_ADAPTER` + `DESK_CU_ENDPOINT` / `DESK_CU_TOKEN_FILE` / `DESK_CU_TASK_ID` | `KEEL_CU_ADAPTER=desk` 显式启用；endpoint/token 文件路径由 Keel 解析并注入子进程，token 值从不经过这里 |
 | 执行后端 | `providers[].port: computer.execute` | 同端口可换实现（例如换成一个常驻 mux 客户端），工具名与信封不变 |
 
 槽位与贡献：
@@ -25,8 +26,9 @@
 "contributes": []
 ```
 
-`plugin.yaml` 的 `entry.env` 只声明五个 `KEEL_CU_*` 名字（宿主按名字透传、值来自宿主环境）；
-不声明 `ELECTRON_RUN_AS_NODE` 等宿主不生成的运行时变量——Node 运行时/桌面启动壳属于宿主部署面。
+`plugin.yaml` 的 `entry.env` 声明五个 `KEEL_CU_*` 名字与四个 `DESK_CU_*` 合同名字（宿主按名字
+透传、值来自宿主环境）；不声明 `ELECTRON_RUN_AS_NODE` 等宿主不生成的运行时变量——Node 运行时/
+桌面启动壳属于宿主部署面。`DESK_CU_TOKEN`（直接 token 值）不默认转发。
 
 ## 调用示例
 

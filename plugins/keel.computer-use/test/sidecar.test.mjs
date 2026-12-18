@@ -556,12 +556,22 @@ test("argument validation is the bridge's own 32602, never the CU core's", async
 test("the CU child receives only the process basics, never the host environment", async () => {
   const dir = tempDir();
   const dump = path.join(dir, "env.json");
+  const tokenFile = path.join(dir, "keel-token.json");
   const secretName = "KEEL_TEST_HOST_SECRET";
   const { frame } = await runOne({
     env: {
       [secretName]: "super-secret-value",
       KEEL_PLUGIN_ID: "keel.computer-use",
       DATABASE_URL: "postgres://user:password@host/db",
+      // The shared contract's own adapter configuration: an endpoint, the
+      // token *file path*, task identity and the adapter timeout. None of these
+      // is the token value, so they cross the CU boundary by default.
+      DESK_CU_ENDPOINT: "http://127.0.0.1:51342",
+      DESK_CU_TOKEN_FILE: tokenFile,
+      DESK_CU_TASK_ID: "task-20261219-001/wechat",
+      DESK_CU_REQUEST_TIMEOUT_MS: "65000",
+      // The direct token form is test-only and must stay opt-in.
+      DESK_CU_TOKEN: "dcu1_direct_secret_must_not_arrive",
       FAKE_CU_ENV_DUMP: dump,
     },
     name: "computer_use",
@@ -575,8 +585,37 @@ test("the CU child receives only the process basics, never the host environment"
   assert.equal(childEnv.PATH !== undefined, true, "PATH is required to resolve the CLI");
   // The allowlisted name is passed through; its value came from the host.
   assert.equal(childEnv.FAKE_CU_ENV_DUMP, dump);
+  // Desk adapter configuration reaches the child...
+  assert.equal(childEnv.DESK_CU_ENDPOINT, "http://127.0.0.1:51342");
+  assert.equal(childEnv.DESK_CU_TOKEN_FILE, tokenFile);
+  assert.equal(childEnv.DESK_CU_TASK_ID, "task-20261219-001/wechat");
+  assert.equal(childEnv.DESK_CU_REQUEST_TIMEOUT_MS, "65000");
+  // ...but the direct token never does without an explicit allowlist opt-in.
+  assert.equal(childEnv.DESK_CU_TOKEN, undefined);
+  assert.equal(
+    JSON.stringify(childEnv).includes("dcu1_direct_secret_must_not_arrive"),
+    false,
+    "the direct token value reached the CU child",
+  );
   // KEEL_* identity is host-injected; the bridge does not echo it by default.
   assert.equal(childEnv.KEEL_PLUGIN_ID, undefined);
+});
+
+test("DESK_CU_TOKEN is forwarded only when KEEL_CU_ENV_ALLOW names it", async () => {
+  const dir = tempDir();
+  const dump = path.join(dir, "env.json");
+  const { frame } = await runOne({
+    env: {
+      KEEL_CU_ENV_ALLOW: `${FAKE_ALLOW},DESK_CU_TOKEN`,
+      DESK_CU_TOKEN: "explicit-test-token",
+      FAKE_CU_ENV_DUMP: dump,
+    },
+    name: "computer_use",
+    args: { command: { name: "meta.capabilities" } },
+  });
+  assert.equal(frame.result.structuredContent.ok, true);
+  const childEnv = JSON.parse(fs.readFileSync(dump, "utf8"));
+  assert.equal(childEnv.DESK_CU_TOKEN, "explicit-test-token");
 });
 
 test("a bad KEEL_CU_ARGS degrades to a structured spawn failure, not a crash", async () => {
