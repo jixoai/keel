@@ -782,6 +782,34 @@ async function captureIndexLoading(chrome, base) {
   }
 }
 
+/** A phone's detail page is a card summary, so its cold loading face is the
+ * card skeleton — one real shot per entity, not an inferred rule. */
+async function captureDetailLoading(chrome, botsBase, booksBase) {
+  const entries = [
+    { name: "bot", base: botsBase, query: "scenario=bot-detail-loading&chapter=bots&object=bot-1", wait: "[data-testid=bot-loading]" },
+    { name: "team", base: botsBase, query: "scenario=team-detail-loading&chapter=teams&object=team-1", wait: "[data-testid=team-loading]" },
+    { name: "account", base: booksBase, query: "scenario=account-detail-loading&chapter=identity&object=acc-lina", wait: "[data-testid=account-loading]" },
+    { name: "group", base: booksBase, query: "scenario=group-detail-loading&chapter=identity&section=groups&object=grp-support", wait: "[data-testid=group-loading]" },
+  ];
+  for (const variant of STATE_MATRIX.filter((entry) => entry.vp.name === "390")) {
+    await chrome.viewport(variant.vp.width, variant.vp.height);
+    await chrome.media(variant.theme);
+    await chrome.locale(variant.locale);
+    const localeName = variant.locale.startsWith("zh") ? "zh" : "en";
+    for (const entry of entries) {
+      await chrome.navigate(`${entry.base}/?${entry.query}`);
+      await chrome.wait(`document.querySelector(${JSON.stringify(entry.wait)})`, 25000);
+      await shot(chrome, "after", `state-detail-loading-${entry.name}-390-${variant.theme}-${localeName}`);
+      const cards = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-card-]').length");
+      check(
+        `${entry.name} phone detail loading is a card summary — ${variant.theme}-${localeName}`,
+        cards >= 1 && !(await exists(chrome, "[data-testid=skeleton-head]")),
+        { cards, tableHead: await exists(chrome, "[data-testid=skeleton-head]") },
+      );
+    }
+  }
+}
+
 /** A phone card's loading skeleton must keep the fixture card's own height, so
  * data arriving does not jump the list. Both faces are measured at 390: the
  * success face is the same fixture DOM the evidence screenshots show. */
