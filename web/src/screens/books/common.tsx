@@ -770,8 +770,8 @@ export function PageLoading(props: {
   // Center on the row without centering horizontally: the Skeleton itself
   // stretches (alignSelf: stretch), so a fixed-height wrapper keeps its bar at
   // the track's left edge and the row's vertical middle.
-  const bar = (testID: string, align: "start" | "end" = "start") => (
-    <View style={{ height: 10, alignSelf: "stretch", justifyContent: "center", alignItems: align === "end" ? "flex-end" : "flex-start" }}>
+  const bar = (testID: string, align: "start" | "end" = "start", height: number = rowHeight.base) => (
+    <View style={{ height, alignSelf: "stretch", justifyContent: "center", alignItems: align === "end" ? "flex-end" : "flex-start" }}>
       <Skeleton testID={testID} width="65%" height={10} accessibilityLabel={label()} />
     </View>
   );
@@ -788,7 +788,7 @@ export function PageLoading(props: {
               {(index) => (
                 <Th align={props.aligns?.[index()]}>
                   <View testID={`skeleton-head-cell-${index()}`} style={{ width: "100%" }}>
-                    {bar(`skeleton-head-bar-${index()}`, props.aligns?.[index()])}
+                    {bar(`skeleton-head-bar-${index()}`, props.aligns?.[index()], rowHeight.compact)}
                   </View>
                 </Th>
               )}
