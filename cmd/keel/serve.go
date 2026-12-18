@@ -1473,6 +1473,16 @@ func runServe(parent context.Context, opts serveOptions) error {
 		Bindings: servicehost.BindingsOptions{
 			Reader:   st,
 			TenantID: opts.TenantID,
+			// A team captain is not just a label: its default model must be an
+			// executable llm model. The closure reads the current generation, so
+			// a settings write changes the gate without a restart.
+			Models: func() []modelcfg.ModelView {
+				current := liveCheckpointRuntime.Load()
+				if current == nil || current.Models() == nil {
+					return nil
+				}
+				return current.Models().ModelViews()
+			},
 		},
 		External: servicehost.ExternalOptions{
 			LookupEnv: os.LookupEnv,
@@ -1570,6 +1580,14 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// instead of a snapshot keeps validation correct after plugin install or a
 	// tenant reassembly.
 	ownerToolBackend.setServedSource(func() []string { return ownerBotTools(rt) })
+	// The captain preflight reads the same live projection the start gate uses:
+	// a team captain must resolve to an executable llm default model.
+	ownerToolBackend.setModelViews(func() []modelcfg.ModelView {
+		if rt == nil || rt.Models() == nil {
+			return nil
+		}
+		return rt.Models().ModelViews()
+	})
 	closers = append(closers, func(ctx context.Context) {
 		closeCtx, closeCancel := context.WithTimeout(ctx, serveShutdownTimeout)
 		defer closeCancel()
@@ -1854,8 +1872,11 @@ func runServe(parent context.Context, opts serveOptions) error {
 		// The execution binding (botId/teamBotId) is part of that same gate: the
 		// submit path resolves it exactly as an attempt would (existence, archive,
 		// seal) and merges the agent's default model into a fact that named none,
-		// so "what the edge accepts" stays "what the next attempt runs".
-		ValidateSelection: selectFromCurrentGeneration(rt),
+		// so "what the edge accepts" stays "what the next attempt runs". The
+		// session-aware form resolves against the session's own owner/captain,
+		// which is what the attempt will actually run.
+		ValidateSelection:        selectFromCurrentGeneration(rt),
+		ValidateSessionSelection: selectSessionFromCurrentGeneration(rt),
 	})
 	// A4.2a route permission coverage: enumerate both muxes (the runtime edge
 	// and the nested product API) plus the A2 auth surface and refuse to start
@@ -3910,6 +3931,19 @@ func selectFromCurrentGeneration(rt *servicehost.Runtime) func(json.RawMessage) 
 			return errors.New("selection is not supported by this server")
 		}
 		return rt.ValidateSelection(context.Background(), selection)
+	}
+}
+
+// selectSessionFromCurrentGeneration is the session-aware input gate: it resolves
+// the selection against the session's own binding (the owner Bot is the team's
+// captain) exactly as the next attempt will, so a submit-time acceptance cannot
+// drift from the run.
+func selectSessionFromCurrentGeneration(rt *servicehost.Runtime) func(context.Context, uuid.UUID, uuid.UUID, json.RawMessage) error {
+	return func(ctx context.Context, tenantID, sessionID uuid.UUID, selection json.RawMessage) error {
+		if rt == nil {
+			return errors.New("selection is not supported by this server")
+		}
+		return rt.ValidateSessionSelection(ctx, tenantID, sessionID, selection)
 	}
 }
 

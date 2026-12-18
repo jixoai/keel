@@ -17,6 +17,8 @@ import (
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/demo"
+	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/toolsurface"
 )
@@ -1626,5 +1628,117 @@ func TestOwnerToolUpdateBotKeepsIdentityFacts(t *testing.T) {
 				t.Fatalf("%s: avatar changed: %s", name, updated.Avatar)
 			}
 		})
+	}
+}
+
+// ownerDemoModelViews is the demo provider projection the captain preflight
+// reads in these tests.
+func ownerDemoModelViews() []modelcfg.ModelView {
+	levels := modelcfg.OptionSpecs{ReasoningLevel: modelcfg.EnumSpec{Values: []string{"off", "low", "high"}}}
+	return []modelcfg.ModelView{
+		{ProviderID: demo.ProviderID, ModelID: demo.ModelLLM, ProviderType: modelcfg.ProviderTypeLLM, Enabled: true, Executable: true, Options: levels},
+		{ProviderID: demo.ProviderID, ModelID: demo.ModelDecision, ProviderType: modelcfg.ProviderTypeDecision, Enabled: true, Executable: true, Options: levels},
+		{ProviderID: demo.ProviderID, ModelID: demo.ModelRealtime, ProviderType: modelcfg.ProviderTypeRealtime, Enabled: true, Executable: true, Options: levels},
+	}
+}
+
+// P1-2: create_team must judge the captain's real model family, not just the
+// Bot's modelKind label.
+func TestOwnerToolRefusesNonLLMCaptainOnCreate(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return ownerDemoModelViews() })
+
+	for _, modelID := range []string{demo.ModelDecision, demo.ModelRealtime} {
+		botID := "captain-" + modelID
+		createBotForTest(t, backend, ctx, fmt.Sprintf(
+			`{"name":%q,"botId":%q,"modelKind":"text","providerId":%q,"modelId":%q}`,
+			botID, botID, demo.ProviderID, modelID))
+		teamID := "team-" + modelID
+		result, err := backend.Invoke(ctx, toolsurface.ActionCreateTeam, json.RawMessage(fmt.Sprintf(
+			`{"teamBotId":%q,"name":"Team","mission":"m","roster":[{"botId":%q,"role":"captain"}]}`,
+			teamID, botID)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.IsError == nil || !*result.IsError {
+			t.Fatalf("%s captain was accepted", modelID)
+		}
+		problem := decodeOwnerError(t, result.StructuredContent)
+		if problem["code"] != toolsurface.CodeInvalidArguments {
+			t.Fatalf("%s code = %v, want invalid_arguments", modelID, problem["code"])
+		}
+		if message := ownerString(t, problem, "message"); !strings.Contains(message, botteam.CodeCaptainRequiresTextModel) ||
+			!strings.Contains(message, botID) {
+			t.Fatalf("%s message = %q", modelID, message)
+		}
+		if _, err := backend.store.GetTeamBot(ctx, tenant, teamID); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("%s refused captain still created a team: %v", modelID, err)
+		}
+	}
+}
+
+// P1-2/P2-3: update_team judges the captain only when the roster changes. A
+// rename with a now-unresolvable captain model still succeeds; a roster swap to
+// a non-llm captain is refused and leaves the stored roster untouched.
+func TestOwnerToolCaptainPolicyOnRosterUpdate(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return ownerDemoModelViews() })
+
+	captainID := createBotForTest(t, backend, ctx,
+		`{"name":"Captain","botId":"captain","providerId":"demo","modelId":"demo-llm","tools":["read","write"],"permissions":["file.read","file.write"]}`)
+	judgeID := createBotForTest(t, backend, ctx,
+		`{"name":"Judge","botId":"judge","modelKind":"text","providerId":"demo","modelId":"demo-decision"}`)
+
+	created, err := backend.Invoke(ctx, toolsurface.ActionCreateTeam, json.RawMessage(
+		`{"name":"Team","mission":"m","roster":[{"botId":"`+captainID+`","role":"captain"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.IsError != nil && *created.IsError {
+		t.Fatalf("create_team refused a valid captain: %+v", created.StructuredContent)
+	}
+	document, _ := created.StructuredContent.(map[string]any)
+	teamView, _ := document["teamBot"].(map[string]any)
+	teamID, _ := teamView["teamBotId"].(string)
+
+	// A name-only update must not re-judge a captain whose model disappeared.
+	backend.setModelViews(func() []modelcfg.ModelView { return nil })
+	renamed, err := backend.Invoke(ctx, toolsurface.ActionUpdateTeam, json.RawMessage(
+		`{"teamBotId":"`+teamID+`","name":"Renamed"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if renamed.IsError != nil && *renamed.IsError {
+		t.Fatalf("name-only update re-judged the captain: %+v", renamed.StructuredContent)
+	}
+
+	// A roster update with a non-llm captain is refused.
+	backend.setModelViews(func() []modelcfg.ModelView { return ownerDemoModelViews() })
+	refused, err := backend.Invoke(ctx, toolsurface.ActionUpdateTeam, json.RawMessage(
+		`{"teamBotId":"`+teamID+`","roster":[{"botId":"`+judgeID+`","role":"captain"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused.IsError == nil || !*refused.IsError {
+		t.Fatal("a decision-family captain was accepted by update_team")
+	}
+	problem := decodeOwnerError(t, refused.StructuredContent)
+	if problem["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("code = %v, want invalid_arguments", problem["code"])
+	}
+	if message := ownerString(t, problem, "message"); !strings.Contains(message, botteam.CodeCaptainRequiresTextModel) ||
+		!strings.Contains(message, judgeID) {
+		t.Fatalf("message = %q", message)
+	}
+	stored, err := backend.store.GetTeamBot(ctx, tenant, teamID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var roster []botteam.RosterEntry
+	if err := json.Unmarshal(stored.Roster, &roster); err != nil {
+		t.Fatal(err)
+	}
+	if len(roster) != 1 || roster[0].BotID != captainID {
+		t.Fatalf("refused roster update changed the roster: %+v", roster)
 	}
 }

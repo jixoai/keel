@@ -24,6 +24,7 @@ import (
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/auth"
 	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/captain"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -240,6 +241,20 @@ func (s *Server) validateBotReasoning(bot botteam.Bot) error {
 		}}}
 	}
 	return nil
+}
+
+// validateCaptain is the captain gate of the configuration edges (roster
+// write) and start. It applies the no-thinking template to a Bot that names no
+// level, then checks the shared captain contract: a text model whose default
+// model is an enabled, executable llm model declaring the configured level.
+// It reads only the captain facts: a roster member's stale media document must
+// not block a team, which is why the loader ignores it too.
+func (s *Server) validateCaptain(bot botteam.Bot) error {
+	var catalog *captain.Catalog
+	if current := s.catalog(); current != nil {
+		catalog = &captain.Catalog{Views: current.ModelViews()}
+	}
+	return captain.Validate(captain.ApplyDefaults(bot), catalog)
 }
 
 // validateBotAvatar proves an image avatar references a real file of this

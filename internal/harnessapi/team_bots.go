@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -208,6 +209,9 @@ func (s *Server) createTeamBot(w http.ResponseWriter, r *http.Request) {
 	if !s.requireRosterInvoke(w, r, principal, tenantID, team.Roster) {
 		return
 	}
+	if !s.validateRosterCaptain(w, r, tenantID, team.Roster) {
+		return
+	}
 	record, err := teamBotRecord(tenantID, *team)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
@@ -318,6 +322,13 @@ func (s *Server) updateTeamBotContent(w http.ResponseWriter, r *http.Request, ro
 		return
 	}
 	if !s.requireRosterInvoke(w, r, principal, tenantID, team.Roster) {
+		return
+	}
+	// P2-3: only a roster change re-runs the captain configuration gate. A
+	// rename or mission edit must not fail because the stored captain's model
+	// was disabled after the roster was written; the start gate is the final
+	// defense for that state.
+	if body.Roster != nil && !s.validateRosterCaptain(w, r, tenantID, team.Roster) {
 		return
 	}
 	if body.Archived != nil && !*body.Archived && record.Archived {
@@ -448,6 +459,13 @@ func (s *Server) startTeamBot(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusConflict, "bot_archived", "the captain bot is archived")
 		return
 	}
+	// The start gate runs before StartBotSession writes the session row, so a
+	// captain whose model cannot run the captain contract leaves no
+	// half-started session behind.
+	if err := s.validateCaptain(botDomainOf(botRecord)); err != nil {
+		writeValidationError(w, err)
+		return
+	}
 	profile, err := s.cfg.Identity.GetProfile(r.Context(), tenantID, botRecord.ProfileID)
 	if err != nil {
 		writeStoreError(w, err)
@@ -494,7 +512,8 @@ func (s *Server) startTeamBot(w http.ResponseWriter, r *http.Request) {
 
 // requireRosterInvoke checks every seat: the Bot must exist and the caller must
 // hold bot.invoke on it. The denial is the engine's structured 403; it never
-// names another account's Bot.
+// names another account's Bot. The captain contract is a separate gate
+// (validateRosterCaptain) because a mission-only update must not re-judge it.
 func (s *Server) requireRosterInvoke(w http.ResponseWriter, r *http.Request, principal access.Principal, tenantID uuid.UUID, roster []botteam.RosterEntry) bool {
 	for _, seat := range roster {
 		// Authorize before the existence read: a caller without bot.invoke gets one
@@ -522,4 +541,42 @@ func (s *Server) requireRosterInvoke(w http.ResponseWriter, r *http.Request, pri
 		}
 	}
 	return true
+}
+
+// validateRosterCaptain validates only the roster's first captain: that is the
+// active captain (design D2/task 2.1). A later captain seat is a member tool and
+// is not judged here.
+func (s *Server) validateRosterCaptain(w http.ResponseWriter, r *http.Request, tenantID uuid.UUID, roster []botteam.RosterEntry) bool {
+	for index, seat := range roster {
+		if seat.Role != botteam.RosterRoleCaptain {
+			continue
+		}
+		member, err := s.cfg.Identity.GetBot(r.Context(), tenantID, seat.BotID)
+		if err != nil {
+			writeStoreError(w, err)
+			return false
+		}
+		if err := s.validateCaptain(botDomainOf(member)); err != nil {
+			writeValidationError(w, captainSeatError(err, index, seat.BotID))
+			return false
+		}
+		return true
+	}
+	return true
+}
+
+// captainSeatError adds the roster position and bot id to every field error, so
+// the settings view can point at the seat that made the roster invalid.
+func captainSeatError(err error, index int, botID string) error {
+	fields := botteam.FieldErrors(err)
+	if fields == nil {
+		return err
+	}
+	out := make([]botteam.FieldError, len(fields))
+	for position, field := range fields {
+		field.Field = fmt.Sprintf("roster[%d].%s", index, field.Field)
+		field.Message = fmt.Sprintf("seat %q: %s", botID, field.Message)
+		out[position] = field
+	}
+	return &botteam.ValidationError{Errors: out}
 }

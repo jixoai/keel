@@ -16,6 +16,8 @@ import (
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/captain"
+	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/toolsurface"
 )
@@ -35,6 +37,10 @@ type ownerToolBackend struct {
 	// servedSource is the live registry read (assembly refresh, plugin
 	// install/uninstall). When set, it wins over the frozen test snapshot.
 	servedSource func() []string
+	// modelViews is the live executable model projection. When set, a team
+	// captain's default model must resolve to an executable llm model; nil keeps
+	// the domain-only captain policy.
+	modelViews func() []modelcfg.ModelView
 
 	// Test seams (nil in production). beforeGrantWrite runs after a request is
 	// fully resolved and immediately before the live authority re-check, so a
@@ -76,6 +82,34 @@ func (b *ownerToolBackend) setServedSource(source func() []string) {
 	b.mu.Lock()
 	b.servedSource = source
 	b.mu.Unlock()
+}
+
+// setModelViews makes the captain preflight read the live model projection. It
+// runs after Boot, where the runtime's current generation is available.
+func (b *ownerToolBackend) setModelViews(source func() []modelcfg.ModelView) {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	b.modelViews = source
+	b.mu.Unlock()
+}
+
+func (b *ownerToolBackend) captainModelViews() *captain.Catalog {
+	if b == nil {
+		return nil
+	}
+	b.mu.RLock()
+	source := b.modelViews
+	b.mu.RUnlock()
+	if source == nil {
+		return nil
+	}
+	views := source()
+	if views == nil {
+		views = []modelcfg.ModelView{}
+	}
+	return &captain.Catalog{Views: views}
 }
 
 func (b *ownerToolBackend) servedTools() ([]string, bool) {
@@ -632,6 +666,35 @@ func botHarness(record store.BotRecord) botteam.Harness {
 	return harness
 }
 
+// botDomainOfRecord maps the facts the captain policy reads. The default
+// reasoning and default model are the only fields it looks at; a malformed
+// document is left for the policy to refuse (incomplete model) instead of being
+// guessed.
+func botDomainOfRecord(record store.BotRecord) botteam.Bot {
+	bot := botteam.Bot{
+		ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
+		ModelKind:        botteam.ModelKind(record.ModelKind),
+		DefaultReasoning: botteam.ReasoningLevel(record.DefaultReasoning),
+	}
+	if len(record.DefaultModel) > 0 {
+		_ = json.Unmarshal(record.DefaultModel, &bot.DefaultModel)
+	}
+	return bot.Normalized()
+}
+
+// validateCaptainSeat applies the no-thinking default and the shared captain
+// policy, returning the same structured owner refusal the rest of the preflight
+// uses. The message carries the seat and Bot id.
+func (b *ownerToolBackend) validateCaptainSeat(record store.BotRecord, seat botteam.RosterEntry) *agentcore.AgentToolResult {
+	bot := captain.ApplyDefaults(botDomainOfRecord(record))
+	if err := captain.Validate(bot, b.captainModelViews()); err != nil {
+		return ownerRefusalPtr(toolsurface.CodeInvalidArguments,
+			fmt.Sprintf("invalid team captain seat %q: %v", seat.BotID, err),
+			map[string]any{"botId": seat.BotID, "role": string(seat.Role)})
+	}
+	return nil
+}
+
 // effectiveBotPermissions is the Bot's effective narrowing: its account grants
 // ∩ its Harness permissions. It returns an error when the authority source
 // cannot be read: callers must not substitute the Harness list, because an
@@ -763,7 +826,8 @@ func (b *ownerToolBackend) createTeam(ctx context.Context, tenantID uuid.UUID, p
 		return ownerRefusal(toolsurface.CodeInvalidArguments, "invalid team bot: "+err.Error(),
 			map[string]any{"teamBotId": teamID})
 	}
-	diagnostics, refusal := b.preflightRoster(ctx, tenantID, principal, team.Roster)
+	// A create always judges the captain: this is the configuration moment.
+	diagnostics, refusal := b.preflightRoster(ctx, tenantID, principal, team.Roster, true)
 	if refusal != nil {
 		return *refusal, nil
 	}
@@ -891,7 +955,10 @@ func (b *ownerToolBackend) updateTeam(ctx context.Context, tenantID uuid.UUID, p
 		return ownerRefusal(toolsurface.CodeInvalidArguments, "invalid team bot: "+err.Error(),
 			map[string]any{"teamBotId": teamBotID})
 	}
-	diagnostics, refusal := b.preflightRoster(ctx, tenantID, principal, team.Roster)
+	// P2-3: only a roster change re-judges the captain; a rename/mission update
+	// must not fail on a model disabled after the roster was written. Start is
+	// the final defense.
+	diagnostics, refusal := b.preflightRoster(ctx, tenantID, principal, team.Roster, input.Roster != nil)
 	if refusal != nil {
 		return *refusal, nil
 	}
@@ -997,10 +1064,12 @@ type teamMemberDiagnostic struct {
 // preflightRoster authorizes every seat, refuses an archived member, and
 // reports per-member tool usability. If every member is unusable the roster is
 // refused outright, so a team cannot be sealed around members that can do
-// nothing.
-func (b *ownerToolBackend) preflightRoster(ctx context.Context, tenantID uuid.UUID, principal access.Principal, roster []botteam.RosterEntry) ([]teamMemberDiagnostic, *agentcore.AgentToolResult) {
+// nothing. checkCaptain judges the roster's first (active) captain against the
+// shared captain policy; a later captain seat is an ordinary member tool.
+func (b *ownerToolBackend) preflightRoster(ctx context.Context, tenantID uuid.UUID, principal access.Principal, roster []botteam.RosterEntry, checkCaptain bool) ([]teamMemberDiagnostic, *agentcore.AgentToolResult) {
 	diagnostics := make([]teamMemberDiagnostic, 0, len(roster))
 	usable := 0
+	captainChecked := false
 	for _, seat := range roster {
 		decision, err := b.bridge.Authorize(ctx, principal, access.KeyBotInvoke, access.Resource{
 			TenantID: tenantID, Type: "bot", ID: seat.BotID,
@@ -1028,6 +1097,12 @@ func (b *ownerToolBackend) preflightRoster(ctx context.Context, tenantID uuid.UU
 			refusal := ownerRefusalPtr(toolsurface.CodeConflict,
 				fmt.Sprintf("roster member %q is archived", seat.BotID), map[string]any{"botId": seat.BotID})
 			return nil, refusal
+		}
+		if checkCaptain && seat.Role == botteam.RosterRoleCaptain && !captainChecked {
+			captainChecked = true
+			if refusal := b.validateCaptainSeat(member, seat); refusal != nil {
+				return nil, refusal
+			}
 		}
 		harness := botHarness(member)
 		// Effective usability is account grants ∩ Harness narrowing, not the

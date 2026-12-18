@@ -30,6 +30,7 @@ import (
 	"github.com/jixoai/keel/internal/agent"
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/captain"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
@@ -67,6 +68,41 @@ type BindingsOptions struct {
 	// one tenant, so the resolution does not need the request scope; a zero id
 	// keeps the binding disabled (nothing can be looked up).
 	TenantID uuid.UUID
+	// Models, when set, resolves the current executable model projection. Team
+	// captain resolution then requires an enabled, executable llm default model;
+	// nil keeps the domain-only policy (text kind + level vocabulary).
+	Models func() []modelcfg.ModelView
+}
+
+// CaptainValidator is the captain gate a binding resolution applies. The
+// binding package default checks the domain policy only; the hosting process
+// supplies the catalog-aware form so a team selection can never run a captain
+// whose default model is a decision/realtime/unavailable model.
+type CaptainValidator func(botteam.Bot) error
+
+// captainValidator builds the gate this deployment's binding resolution uses.
+func (o BindingsOptions) captainValidator() CaptainValidator {
+	if o.Models == nil {
+		return func(bot botteam.Bot) error { return captain.Validate(bot, nil) }
+	}
+	return func(bot botteam.Bot) error {
+		views := o.Models()
+		if views == nil {
+			// A wired catalog with no resolved model is a refusal, not "unknown".
+			views = []modelcfg.ModelView{}
+		}
+		return captain.Validate(bot, &captain.Catalog{Views: views})
+	}
+}
+
+// firstCaptainValidator returns the caller's gate or the domain-only default.
+func firstCaptainValidator(checks []CaptainValidator) CaptainValidator {
+	for _, check := range checks {
+		if check != nil {
+			return check
+		}
+	}
+	return func(bot botteam.Bot) error { return captain.Validate(bot, nil) }
 }
 
 // RunBinding is one attempt's resolved execution binding: the Bot answering the
@@ -187,7 +223,7 @@ func bindingNamingSelection(raw json.RawMessage) (bool, error) {
 // Errors are the submit-time refusals: a missing/archived Bot, a
 // missing/archived/unsealed TeamBot, or a team whose captain/member is missing.
 // They are reported with the field path the settings view and the CLI render.
-func LoadBinding(ctx context.Context, reader BindingReader, tenantID uuid.UUID, selection json.RawMessage) (RunBinding, error) {
+func LoadBinding(ctx context.Context, reader BindingReader, tenantID uuid.UUID, selection json.RawMessage, captains ...CaptainValidator) (RunBinding, error) {
 	if reader == nil {
 		return RunBinding{}, nil
 	}
@@ -199,7 +235,7 @@ func LoadBinding(ctx context.Context, reader BindingReader, tenantID uuid.UUID, 
 		return RunBinding{}, nil
 	}
 	if teamBotID != "" {
-		return loadTeamBotBinding(ctx, reader, tenantID, teamBotID, "")
+		return loadTeamBotBinding(ctx, reader, tenantID, teamBotID, "", firstCaptainValidator(captains))
 	}
 	return loadBotBinding(ctx, reader, tenantID, botID, "")
 }
@@ -213,7 +249,7 @@ func LoadBinding(ctx context.Context, reader BindingReader, tenantID uuid.UUID, 
 // delegated child session keeps its parent's ownership (A4.2a) while the
 // selected member Bot supplies the prompt/tools for that attempt. Ownership is
 // never moved by a selection fact.
-func LoadSessionBinding(ctx context.Context, reader BindingReader, tenantID, sessionID uuid.UUID, selection json.RawMessage) (RunBinding, error) {
+func LoadSessionBinding(ctx context.Context, reader BindingReader, tenantID, sessionID uuid.UUID, selection json.RawMessage, captains ...CaptainValidator) (RunBinding, error) {
 	if reader == nil {
 		return RunBinding{}, nil
 	}
@@ -234,13 +270,28 @@ func LoadSessionBinding(ctx context.Context, reader BindingReader, tenantID, ses
 	if err != nil {
 		return RunBinding{}, err
 	}
+	check := firstCaptainValidator(captains)
 	if teamBotID != "" {
-		return loadTeamBotBinding(ctx, reader, tenantID, teamBotID, ownership.BotID)
+		return loadTeamBotBinding(ctx, reader, tenantID, teamBotID, ownership.BotID, check)
 	}
 	if botID != "" {
+		// A selection naming a member Bot is a delegation: the selected Bot is
+		// the effective agent for this attempt and is not the captain.
 		return loadBotBinding(ctx, reader, tenantID, botID, ownership.TeamBotID)
 	}
-	return loadBotBinding(ctx, reader, tenantID, ownership.BotID, ownership.TeamBotID)
+	binding, err := loadBotBinding(ctx, reader, tenantID, ownership.BotID, ownership.TeamBotID)
+	if err != nil {
+		return RunBinding{}, err
+	}
+	if ownership.TeamBotID != "" {
+		// The session owner is the team's captain: apply the no-thinking
+		// template and judge it exactly as loadTeamBotBinding does.
+		binding.Bot = captain.ApplyDefaults(binding.Bot)
+		if err := check(binding.Bot); err != nil {
+			return RunBinding{}, fmt.Errorf("teamBotId %q captain %q: %w", ownership.TeamBotID, binding.Bot.ID, err)
+		}
+	}
+	return binding, nil
 }
 
 // loadBotBinding resolves one Bot plus its Profile and Role. teamBotID is the
@@ -288,29 +339,38 @@ func loadBotBinding(ctx context.Context, reader BindingReader, tenantID uuid.UUI
 }
 
 // loadTeamBotBinding resolves a team selection: the stored TeamBot, its seal,
-// its roster members, and the captain unless ownerBotID pins another Bot.
-func loadTeamBotBinding(ctx context.Context, reader BindingReader, tenantID uuid.UUID, teamBotID, ownerBotID string) (RunBinding, error) {
+// its roster members, and the captain unless ownerBotID pins another Bot. The
+// captain contract is judged here, after the no-thinking default is applied, so
+// every team attempt and submit-time validation shares one rule.
+func loadTeamBotBinding(ctx context.Context, reader BindingReader, tenantID uuid.UUID, teamBotID, ownerBotID string, check CaptainValidator) (RunBinding, error) {
 	team, revision, hash, err := loadTeamBot(ctx, reader, tenantID, teamBotID)
 	if err != nil {
 		return RunBinding{}, err
 	}
-	captain := ownerBotID
-	if captain == "" {
+	captainID := ownerBotID
+	if captainID == "" {
 		for _, seat := range team.Roster {
 			if seat.Role == botteam.RosterRoleCaptain {
-				captain = strings.TrimSpace(seat.BotID)
+				captainID = strings.TrimSpace(seat.BotID)
 				break
 			}
 		}
 	}
-	if captain == "" {
+	if captainID == "" {
 		return RunBinding{}, fmt.Errorf("%w: teamBotId %q has no captain", ErrBindingMissing, teamBotID)
 	}
-	binding, err := loadBotBinding(ctx, reader, tenantID, captain, "")
+	binding, err := loadBotBinding(ctx, reader, tenantID, captainID, "")
 	if err != nil {
 		return RunBinding{}, fmt.Errorf("teamBotId %q: %w", teamBotID, err)
 	}
-	members, err := teamMembers(ctx, reader, tenantID, team, captain)
+	binding.Bot = captain.ApplyDefaults(binding.Bot)
+	if check == nil {
+		check = func(bot botteam.Bot) error { return captain.Validate(bot, nil) }
+	}
+	if err := check(binding.Bot); err != nil {
+		return RunBinding{}, fmt.Errorf("teamBotId %q captain %q: %w", teamBotID, binding.Bot.ID, err)
+	}
+	members, err := teamMembers(ctx, reader, tenantID, team, captainID)
 	if err != nil {
 		return RunBinding{}, fmt.Errorf("teamBotId %q: %w", teamBotID, err)
 	}
@@ -501,7 +561,36 @@ func (r *Runtime) ValidateSelection(ctx context.Context, selection json.RawMessa
 		}
 		return service.ValidateSelection(selection)
 	}
-	binding, err := LoadBinding(ctx, r.cfg.Bindings.Reader, r.cfg.Bindings.TenantID, selection)
+	binding, err := LoadBinding(ctx, r.cfg.Bindings.Reader, r.cfg.Bindings.TenantID, selection,
+		r.cfg.Bindings.captainValidator())
+	if err != nil {
+		return err
+	}
+	if !binding.Bound() {
+		return service.ValidateSelection(selection)
+	}
+	merged := agent.MergeSelectionDefaults(selection, commandModelBinding(binding.effectiveDefaultModel(), binding.Bot.DefaultReasoning))
+	return service.ValidateSelection(merged)
+}
+
+// ValidateSessionSelection is the session-aware form of ValidateSelection: the
+// binding resolves exactly as the next attempt's LoadSessionBinding does, so a
+// team session whose owner Bot is the captain validates THAT Bot (not the
+// roster's first captain) and a member selection stays a delegation. The HTTP
+// input edge uses this form when the session is known.
+func (r *Runtime) ValidateSessionSelection(ctx context.Context, tenantID, sessionID uuid.UUID, selection json.RawMessage) error {
+	if r == nil {
+		return errors.New("servicehost: runtime closed")
+	}
+	service := r.Models()
+	if service == nil {
+		return errors.New("selection is not supported by this server")
+	}
+	if r.cfg.Bindings.Reader == nil || tenantID == uuid.Nil || sessionID == uuid.Nil {
+		return r.ValidateSelection(ctx, selection)
+	}
+	binding, err := LoadSessionBinding(ctx, r.cfg.Bindings.Reader, tenantID, sessionID, selection,
+		r.cfg.Bindings.captainValidator())
 	if err != nil {
 		return err
 	}
@@ -521,6 +610,9 @@ func (r *Runtime) ValidateSelection(ctx context.Context, selection json.RawMessa
 type bindingResolver struct {
 	reader   BindingReader
 	tenantID uuid.UUID
+	// captain is the shared captain gate (domain + catalog). Nil falls back to
+	// the domain-only rule.
+	captain CaptainValidator
 }
 
 var _ agent.BindingResolver = (*bindingResolver)(nil)
@@ -534,7 +626,7 @@ func (r *bindingResolver) ResolveBinding(ctx context.Context, scope kernel.Scope
 	if tenantID == uuid.Nil {
 		tenantID = r.tenantID
 	}
-	binding, err := LoadSessionBinding(ctx, r.reader, tenantID, scope.SessionID, selection)
+	binding, err := LoadSessionBinding(ctx, r.reader, tenantID, scope.SessionID, selection, r.captain)
 	if err != nil {
 		return agent.RunSurface{}, err
 	}
