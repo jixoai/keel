@@ -69,7 +69,7 @@ in that order, and it owns every shutdown order (`cmd/keel/serve.go:79`,
 ```
 keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
-│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:275
+│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:282
 ├─ Product API (Harness API)
 │   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:849
 │   ├─ sessions         GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:601
@@ -170,10 +170,10 @@ This site uses three tiers, and every row below names the tier it is in:
 | Creation mode (`keel.creation`) | Implemented actions/template; end-to-end gate G8 Deferred | [Creation mode](/harness/creation-mode) |
 | Official plugin suite coverage matrix | Implemented (catalog + CI gate); per-plugin status is the matrix's own vocabulary | [Plugins overview](/harness/plugins/) |
 
-`internal/httpapi/server.go:558` is the status-code truth for input: `201` when
+`internal/httpapi/server.go:565` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:934`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:946`).
 
 ## 6. Where to go next
 
