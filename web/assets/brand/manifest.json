@@ -36,17 +36,17 @@
       ]
     ]
   },
-  "themeSource": "web/theme.json",
+  "themeSource": "web/theme.solid-glass.json",
   "assets": [
     {
       "path": "web/assets/brand/keel-light.svg",
       "bytes": 389,
-      "sha256": "cf27846132e1f84303dd252101f98abe50ebbb2ed1bc367dc183d5a8ec33205f"
+      "sha256": "c00830c3fd77266bd74a1521df5672c82ab3f9e8b1ed66f5ab023c8075467325"
     },
     {
       "path": "web/assets/brand/keel-dark.svg",
       "bytes": 389,
-      "sha256": "0705dd69adbdce52cde69fff10a7dbe8220d32bc94065f23cecebdc568edf36f"
+      "sha256": "cec2466f17d57f2fcd503dd11995822053d10a7a036b046165fb450fb0a5555c"
     },
     {
       "path": "web/assets/brand/keel-mono.svg",
@@ -56,72 +56,72 @@
     {
       "path": "web/assets/brand/keel-app.svg",
       "bytes": 489,
-      "sha256": "227b953c9a5b70e039a7e778d7ea91da8de92210e81176a3e8f8e021c965db6c"
+      "sha256": "c3183607314a74f174cb3021d3eb7c42913b00c73d2229a497518f85348ecb4b"
     },
     {
       "path": "web/assets/tray-star.svg",
       "bytes": 389,
-      "sha256": "6fe70298bf56091d88acc671efd1af104d778aef6d228fb7fe0307201d00f994"
+      "sha256": "9bdeb1d72f1b7a7bf1d116bb66238fea78c925bc1982dd2336ac8ecdbeb3c8e0"
     },
     {
       "path": "web/assets/brand/keel-app-16.png",
-      "bytes": 218,
-      "sha256": "4d137d663ed0122e2466c6023c2df83d8a44e718102bde8004c16454f68c12fd"
+      "bytes": 217,
+      "sha256": "1d02216c2eb72f484cf768e158074aa29e4b47d622e595fd77a6117f33fe6515"
     },
     {
       "path": "web/assets/brand/keel-light-16.png",
-      "bytes": 171,
-      "sha256": "a1bb41e5fb9f42a87794295e7091a9c7129fb40f7b1ec616bd9d1c4f442fe724"
+      "bytes": 172,
+      "sha256": "3ed0a2f8d0aad04d6c1869cbe594054f2d3ae573cd991425a54070462ffd6ea7"
     },
     {
       "path": "web/assets/brand/keel-dark-16.png",
       "bytes": 173,
-      "sha256": "d7357eae816d75c5eab52e3613f4fd5ee08c022b87d5c3bdc2acb808c464ed3e"
+      "sha256": "c548353bd0d08daf133308137e44f9d145c1bdd86590dd79dc76424b1667bd5c"
     },
     {
       "path": "web/assets/brand/keel-app-24.png",
-      "bytes": 270,
-      "sha256": "646276db6e8732e39340cdd7aef609f56e122f17930784af2e877d96327e7bce"
+      "bytes": 269,
+      "sha256": "f39fefe0358518b179200695b9a236d918cb81a63c846528572f10eab9ee2a70"
     },
     {
       "path": "web/assets/brand/keel-light-24.png",
       "bytes": 226,
-      "sha256": "861f1f90c90f7a87a20a5bc8e9f315b7979581cf25e149409330eb2bc6bc030f"
+      "sha256": "af3ce824c1210cf69a2fb92f07b8ca7c5a486c765124568b3d1cd646a921019e"
     },
     {
       "path": "web/assets/brand/keel-dark-24.png",
-      "bytes": 227,
-      "sha256": "96a480ed3e4664eee62dc14081098a371d7d614e6d80fb3d37f46e2447835e20"
+      "bytes": 226,
+      "sha256": "ea94da0457a541c7a8142ca65baf370896f05a09ad37a5fbd055b83349f07364"
     },
     {
       "path": "web/assets/brand/keel-app-32.png",
-      "bytes": 352,
-      "sha256": "6454b7b8d67db380d51352845436f0802b158b26fda4c45242ac65dfc0eb9493"
+      "bytes": 351,
+      "sha256": "96bd72d6bec9eba8993628dac29325d892ed66d369d04fc475fa322650a4b977"
     },
     {
       "path": "web/assets/brand/keel-light-32.png",
-      "bytes": 253,
-      "sha256": "9efb874c8b53bef849333850d999dc775591f8a90227653cb41289d691760340"
+      "bytes": 252,
+      "sha256": "a96a47ac79fde115e021de079ec923bf7caf053dac568e3d7f238c2de60efad3"
     },
     {
       "path": "web/assets/brand/keel-dark-32.png",
-      "bytes": 251,
-      "sha256": "ceb0e4ed5f21ee98fbc30adf30a4c1a944d2f2f7311be9d0a6c60c6ecd1c15c4"
+      "bytes": 253,
+      "sha256": "3889189ff805766fea693a5798c4abf31f24f134db8e2199a74f5d6c58b81e41"
     },
     {
       "path": "web/assets/brand/keel-app-512.png",
-      "bytes": 5765,
-      "sha256": "0bc0d37eee1b2b93f9a33277258fd8947503927875498c70b8e6a0a816a7440a"
+      "bytes": 5779,
+      "sha256": "456254d1ea1a0f51b9e675cf11e8bbc4061d1f3a91973028c57426fb576ec8b6"
     },
     {
       "path": "web/assets/brand/keel-app-1024.png",
-      "bytes": 14839,
-      "sha256": "ba6ff3cfede4635dc65c2be6066ba02c47e396931f3d3a7654cf32f050ad207f"
+      "bytes": 14859,
+      "sha256": "c84669b32377ef84d37250de9197d3a6a1e0824a68bf8d921e0145c9a70592ca"
     },
     {
       "path": "web/icon.png",
-      "bytes": 14839,
-      "sha256": "ba6ff3cfede4635dc65c2be6066ba02c47e396931f3d3a7654cf32f050ad207f"
+      "bytes": 14859,
+      "sha256": "c84669b32377ef84d37250de9197d3a6a1e0824a68bf8d921e0145c9a70592ca"
     }
   ],
   "native": "NSH derives favicon and platform icons from web/icon.png; cmd/keel/assets/icon.png is ignored release staging."

@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keel stock Solid Glass theme — evidence</title>
+<style>
+  :root { color-scheme: dark; --bg:#111; --panel:#1a1a1a; --ink:#eee; --muted:#999; --line:#333; --ok:#6cc48f; --bad:#e8837a; }
+  body { margin:0; padding:28px; background:var(--bg); color:var(--ink); font:14px/1.5 ui-sans-serif,system-ui,sans-serif; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { margin-top:34px; font-size:16px; border-top:1px solid var(--line); padding-top:18px; }
+  .muted { color:var(--muted); } .cards { display:flex; gap:12px; flex-wrap:wrap; margin:18px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 16px; min-width:150px; }
+  .card b { display:block; font-size:18px; } code { background:#222; padding:1px 4px; border-radius:4px; }
+  table { width:100%; border-collapse:collapse; } th,td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line); padding:8px; }
+  th { color:var(--muted); font-weight:500; } .pass td:first-child { color:var(--ok); } .fail td:first-child { color:var(--bad); }
+  figure { margin:0; } img { width:100%; max-width:1280px; border:1px solid var(--line); border-radius:4px; display:block; }
+  figcaption { color:var(--muted); font-size:11px; margin-top:4px; }
+  td:first-child { width:28%; } td:nth-child(2), td:nth-child(3) { width:36%; }
+</style></head>
+<body>
+<h1>Keel — stock Solid Glass theme</h1>
+<p class="muted">Slice 1b (Owner 2026-12-19): remove every Keel green override and use the upstream <code>theme/solid-glass.json</code> verbatim; only <code>radius-card</code>, <code>radius-pill</code>, <code>font-sans</code>, <code>font-mono</code> are added. Before = <code>10dd30ad</code> (visual baseline), after = <code>ca060784</code>; changed-file audit against the branch point <code>b7f0d02d3dc29129fd1311e1b043fd652314da6f</code>; 2026-12-18T20:07:37.263Z.</p>
+<div class="cards">
+  <div class="card"><span class="muted">captures</span><b>64</b></div>
+  <div class="card"><span class="muted">assertions failed</span><b>0</b></div>
+  <div class="card"><span class="muted">stock brand light/dark</span><b>#2eb184 / #54d2a4</b></div>
+  <div class="card"><span class="muted">old brand light/dark</span><b>#286247 / #b5d8bf</b></div>
+  <div class="card"><span class="muted">UNCOVERED</span><b>0</b></div>
+  <div class="card"><span class="muted">logo pixel samples</span><b>16</b></div>
+</div>
+<p class="muted">Matrix: 1280x900 + 390x844 · light/dark · en/zh · board, records, settings-models, teams. Source dirty at capture: [].</p>
+<h2>Assertions (all passed)</h2>
+<table><thead><tr><th>result</th><th>assertion</th><th>detail</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>before theme brand is the Keel override</td><td>before brands=#286247, #b5d8bf</td></tr>
+<tr class="pass"><td>PASS</td><td>after theme brand is the stock sg value</td><td>after brands=oklch(0.68 0.13 165), oklch(0.78 0.13 166)</td></tr>
+<tr class="pass"><td>PASS</td><td>computed stock brand hex</td><td>computed={&quot;light&quot;:&quot;#2eb184&quot;,&quot;dark&quot;:&quot;#54d2a4&quot;} expected={&quot;light&quot;:&quot;#2eb184&quot;,&quot;dark&quot;:&quot;#54d2a4&quot;}</td></tr>
+<tr class="pass"><td>PASS</td><td>after bundle has no Keel brand hex</td><td>found=[]</td></tr>
+<tr class="pass"><td>PASS</td><td>before bundle carries the Keel brand hex</td><td>found=[&quot;#286247&quot;,&quot;#b5d8bf&quot;]</td></tr>
+<tr class="pass"><td>PASS</td><td>after web/assets text has no old brand hex</td><td>none</td></tr>
+<tr class="pass"><td>PASS</td><td>after build text has no old brand hex</td><td>none</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-light-16.png = #2eb184</td><td>exact=76 old=0 colors=1</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-dark-16.png = #54d2a4</td><td>exact=76 old=0 colors=1</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-light-24.png = #2eb184</td><td>exact=166 old=0 colors=1</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-dark-24.png = #54d2a4</td><td>exact=166 old=0 colors=1</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-light-32.png = #2eb184</td><td>exact=268 old=0 colors=1</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-dark-32.png = #54d2a4</td><td>exact=268 old=0 colors=1</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-app-16.png = #54d2a4</td><td>exact=192 old=0 colors=10</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-app-24.png = #54d2a4</td><td>exact=470 old=0 colors=11</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-app-32.png = #54d2a4</td><td>exact=802 old=0 colors=14</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-app-512.png = #54d2a4</td><td>exact=217936 old=0 colors=17</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels assets/brand/keel-app-1024.png = #54d2a4</td><td>exact=873652 old=0 colors=17</td></tr>
+<tr class="pass"><td>PASS</td><td>after logo pixels icon.png = #54d2a4</td><td>exact=873652 old=0 colors=17</td></tr>
+<tr class="pass"><td>PASS</td><td>after build icon icons/180.24edbecf87.png = #54d2a4</td><td>exact=25182 old=0 colors=137</td></tr>
+<tr class="pass"><td>PASS</td><td>after build icon icons/192.278f13a7e9.png = #54d2a4</td><td>exact=28610 old=0 colors=148</td></tr>
+<tr class="pass"><td>PASS</td><td>after build icon icons/32.cc360e5480.png = #54d2a4</td><td>exact=514 old=0 colors=82</td></tr>
+<tr class="pass"><td>PASS</td><td>after build icon icons/512.f61e6956ca.png = #54d2a4</td><td>exact=213114 old=0 colors=205</td></tr>
+<tr class="pass"><td>PASS</td><td>after build SVGs carry stock mint and no old hex</td><td>stock=#2eb184, #54d2a4 old=none</td></tr>
+<tr class="pass"><td>PASS</td><td>before build still carries the old brand palette</td><td>textHits=6 iconOld=267462</td></tr>
+<tr class="pass"><td>PASS</td><td>keel-mono.svg stays monochrome</td><td>stroke=#000000</td></tr>
+<tr class="pass"><td>PASS</td><td>light theme keys and values equal the pinned tag</td><td>keys=83 changed=none</td></tr>
+<tr class="pass"><td>PASS</td><td>dark theme keys and values equal the pinned tag</td><td>keys=82 changed=none</td></tr>
+<tr class="pass"><td>PASS</td><td>theme extras are only radius-card/radius-pill/font-sans/font-mono</td><td>extra=font-mono, font-sans, radius-card, radius-pill changed=none</td></tr>
+<tr class="pass"><td>PASS</td><td>theme file has no old brand hex</td><td>none</td></tr>
+<tr class="pass"><td>PASS</td><td>tone swatches captured for light and dark</td><td>count=2</td></tr>
+<tr class="pass"><td>PASS</td><td>light tone swatch covers danger/info/success/warning</td><td>danger=color(srgb 0.906415 -0.0958511 0.0423579 / 0.12); info=color(srgb -0.0382986 0.378171 0.755014 / 0.12); success=color(srgb 0.0394671 0.573933 0.293093 / 0.12); warning=color(srgb 0.847869 0.456055 -0.0323923 / 0.12)</td></tr>
+<tr class="pass"><td>PASS</td><td>dark tone swatch covers danger/info/success/warning</td><td>danger=color(srgb 1.0055 0.391199 0.403904 / 0.12); info=color(srgb 0.451985 0.71507 0.981928 / 0.12); success=color(srgb 0.290286 0.779636 0.464861 / 0.12); warning=color(srgb 0.969038 0.611444 0.251438 / 0.12)</td></tr>
+<tr class="pass"><td>PASS</td><td>light and dark tone swatches are different renders</td><td>light:d758272c6c vs dark:6f3e000d6c</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/light/en: screen rendered</td><td>textLength=930 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/light/en: screen rendered</td><td>textLength=479 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/light/en: screen rendered</td><td>textLength=1972 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/light/en: screen rendered</td><td>textLength=488 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/dark/en: screen rendered</td><td>textLength=930 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/dark/en: screen rendered</td><td>textLength=479 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/dark/en: screen rendered</td><td>textLength=1972 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/dark/en: screen rendered</td><td>textLength=488 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/light/zh: screen rendered</td><td>textLength=564 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/light: zh-CN copy</td><td>cjk=303 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/light/zh: screen rendered</td><td>textLength=188 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/light: zh-CN copy</td><td>cjk=124 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/light/zh: screen rendered</td><td>textLength=1250 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/light: zh-CN copy</td><td>cjk=325 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/light/zh: screen rendered</td><td>textLength=312 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/light: zh-CN copy</td><td>cjk=213 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/dark/zh: screen rendered</td><td>textLength=564 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/dark: zh-CN copy</td><td>cjk=303 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/dark/zh: screen rendered</td><td>textLength=188 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/dark: zh-CN copy</td><td>cjk=124 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/dark/zh: screen rendered</td><td>textLength=1250 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/dark: zh-CN copy</td><td>cjk=325 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/dark/zh: screen rendered</td><td>textLength=312 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/dark: zh-CN copy</td><td>cjk=213 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/light/en: screen rendered</td><td>textLength=779 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/light/en: screen rendered</td><td>textLength=459 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/light/en: screen rendered</td><td>textLength=1664 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/light/en: screen rendered</td><td>textLength=484 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/dark/en: screen rendered</td><td>textLength=779 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/dark/en: screen rendered</td><td>textLength=459 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/dark/en: screen rendered</td><td>textLength=1664 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/dark/en: screen rendered</td><td>textLength=484 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/light/zh: screen rendered</td><td>textLength=511 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/light: zh-CN copy</td><td>cjk=265 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/light/zh: screen rendered</td><td>textLength=182 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/light: zh-CN copy</td><td>cjk=122 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/light/zh: screen rendered</td><td>textLength=1122 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/light: zh-CN copy</td><td>cjk=255 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/light/zh: screen rendered</td><td>textLength=318 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/light: zh-CN copy</td><td>cjk=216 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/dark/zh: screen rendered</td><td>textLength=511 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/dark: zh-CN copy</td><td>cjk=265 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/dark/zh: screen rendered</td><td>textLength=182 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/dark: zh-CN copy</td><td>cjk=122 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/dark/zh: screen rendered</td><td>textLength=1122 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/dark: zh-CN copy</td><td>cjk=255 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/dark/zh: screen rendered</td><td>textLength=318 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/dark: zh-CN copy</td><td>cjk=216 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/light/en: screen rendered</td><td>textLength=930 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/light/en: screen rendered</td><td>textLength=479 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/light/en: screen rendered</td><td>textLength=1972 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/light/en: screen rendered</td><td>textLength=488 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/dark/en: screen rendered</td><td>textLength=930 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/dark/en: screen rendered</td><td>textLength=479 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/dark/en: screen rendered</td><td>textLength=1972 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/dark/en: screen rendered</td><td>textLength=488 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/light/zh: screen rendered</td><td>textLength=564 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/light: zh-CN copy</td><td>cjk=303 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/light/zh: screen rendered</td><td>textLength=188 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/light: zh-CN copy</td><td>cjk=124 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/light/zh: screen rendered</td><td>textLength=1250 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/light: zh-CN copy</td><td>cjk=325 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/light/zh: screen rendered</td><td>textLength=312 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/light: zh-CN copy</td><td>cjk=213 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/dark/zh: screen rendered</td><td>textLength=564 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/dark: zh-CN copy</td><td>cjk=303 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/dark/zh: screen rendered</td><td>textLength=188 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/dark: zh-CN copy</td><td>cjk=124 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/dark/zh: screen rendered</td><td>textLength=1250 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/dark: zh-CN copy</td><td>cjk=325 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/dark/zh: screen rendered</td><td>textLength=312 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/dark: zh-CN copy</td><td>cjk=213 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/light/en: screen rendered</td><td>textLength=779 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/light/en: screen rendered</td><td>textLength=459 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/light/en: screen rendered</td><td>textLength=1664 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/light/en: screen rendered</td><td>textLength=484 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/dark/en: screen rendered</td><td>textLength=779 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/dark/en: screen rendered</td><td>textLength=459 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/dark/en: screen rendered</td><td>textLength=1664 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/dark/en: screen rendered</td><td>textLength=484 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/light/zh: screen rendered</td><td>textLength=511 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/light: zh-CN copy</td><td>cjk=265 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/light/zh: screen rendered</td><td>textLength=182 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/light: zh-CN copy</td><td>cjk=122 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/light/zh: screen rendered</td><td>textLength=1122 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/light: zh-CN copy</td><td>cjk=255 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/light/zh: screen rendered</td><td>textLength=318 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/light: zh-CN copy</td><td>cjk=216 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/dark/zh: screen rendered</td><td>textLength=511 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/dark: zh-CN copy</td><td>cjk=265 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/dark/zh: screen rendered</td><td>textLength=182 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/dark: zh-CN copy</td><td>cjk=122 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/dark/zh: screen rendered</td><td>textLength=1122 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/dark: zh-CN copy</td><td>cjk=255 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/dark/zh: screen rendered</td><td>textLength=318 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/dark: zh-CN copy</td><td>cjk=216 lang=en</td></tr>
+<tr class="pass"><td>PASS</td><td>board/1280/light/en: before hash differs from after</td><td>76f9e21a9e5e != d6da63503f31 (luma 0.7878 vs 0.7806)</td></tr>
+<tr class="pass"><td>PASS</td><td>records/1280/light/en: before hash differs from after</td><td>c8593aef5537 != 22aa6cb842b4 (luma 0.808 vs 0.8072)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/1280/light/en: before hash differs from after</td><td>1dde1e61d407 != e3dbba26f3ea (luma 0.8565 vs 0.8562)</td></tr>
+<tr class="pass"><td>PASS</td><td>teams/1280/light/en: before hash differs from after</td><td>c28ee1c9fe5c != 84d54bde81fb (luma 0.797 vs 0.796)</td></tr>
+<tr class="pass"><td>PASS</td><td>board/1280/dark/en: before hash differs from after</td><td>844db2b06afd != 6a4960058e05 (luma 0.0289 vs 0.0247)</td></tr>
+<tr class="pass"><td>PASS</td><td>records/1280/dark/en: before hash differs from after</td><td>f6ad323bf230 != 0dc424284dc6 (luma 0.0119 vs 0.01)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/1280/dark/en: before hash differs from after</td><td>d77269686e13 != a25f5d0d843a (luma 0.0299 vs 0.0294)</td></tr>
+<tr class="pass"><td>PASS</td><td>teams/1280/dark/en: before hash differs from after</td><td>cf9241d1141c != 645e800c68bf (luma 0.0163 vs 0.0142)</td></tr>
+<tr class="pass"><td>PASS</td><td>board/1280/light/zh: before hash differs from after</td><td>92a468e2ac4a != 672ea35cccf3 (luma 0.7878 vs 0.7806)</td></tr>
+<tr class="pass"><td>PASS</td><td>records/1280/light/zh: before hash differs from after</td><td>fb0808736325 != 232a7347b9d3 (luma 0.8085 vs 0.8078)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/1280/light/zh: before hash differs from after</td><td>0ba9621efc80 != 8aa9f8ce2345 (luma 0.8593 vs 0.8591)</td></tr>
+<tr class="pass"><td>PASS</td><td>teams/1280/light/zh: before hash differs from after</td><td>4a0d6d85c23a != 849e0161fd08 (luma 0.7977 vs 0.797)</td></tr>
+<tr class="pass"><td>PASS</td><td>board/1280/dark/zh: before hash differs from after</td><td>95fdc5b99118 != ef308ef74f19 (luma 0.0285 vs 0.0244)</td></tr>
+<tr class="pass"><td>PASS</td><td>records/1280/dark/zh: before hash differs from after</td><td>1a1d0d475ad7 != 8bb220df8e2a (luma 0.0116 vs 0.0097)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/1280/dark/zh: before hash differs from after</td><td>c6081b6fcf0a != 1d1d9f4b3705 (luma 0.0284 vs 0.0279)</td></tr>
+<tr class="pass"><td>PASS</td><td>teams/1280/dark/zh: before hash differs from after</td><td>370016a5efe6 != 4f44ee301d8e (luma 0.0155 vs 0.0135)</td></tr>
+<tr class="pass"><td>PASS</td><td>board/390/light/en: before hash differs from after</td><td>a96ae7882798 != 1deb409bb019 (luma 0.7503 vs 0.7357)</td></tr>
+<tr class="pass"><td>PASS</td><td>records/390/light/en: before hash differs from after</td><td>47d435b81d99 != cc4d0633bebf (luma 0.7885 vs 0.7868)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/390/light/en: before hash differs from after</td><td>bcf5e4f9789c != d08090f2f4b8 (luma 0.8471 vs 0.8469)</td></tr>
+<tr class="pass"><td>PASS</td><td>teams/390/light/en: before hash differs from after</td><td>3d81c37596a4 != c80c11f6de0f (luma 0.7657 vs 0.7634)</td></tr>
+<tr class="pass"><td>PASS</td><td>board/390/dark/en: before hash differs from after</td><td>5119ac1a0591 != b6538f3f58e1 (luma 0.061 vs 0.0546)</td></tr>
+<tr class="pass"><td>PASS</td><td>records/390/dark/en: before hash differs from after</td><td>20a12cbcb1e8 != 6205acd5ea3c (luma 0.0225 vs 0.0207)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/390/dark/en: before hash differs from after</td><td>48b0756d355f != d01c5951ec20 (luma 0.0525 vs 0.0519)</td></tr>
+<tr class="pass"><td>PASS</td><td>teams/390/dark/en: before hash differs from after</td><td>b8829d24912f != f205a1fa71fc (luma 0.0394 vs 0.0372)</td></tr>
+<tr class="pass"><td>PASS</td><td>board/390/light/zh: before hash differs from after</td><td>d0868452c425 != 899c0370570c (luma 0.7507 vs 0.7366)</td></tr>
+<tr class="pass"><td>PASS</td><td>records/390/light/zh: before hash differs from after</td><td>b3cc981d08da != 028567a5e498 (luma 0.7897 vs 0.7884)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/390/light/zh: before hash differs from after</td><td>399fbefe953d != 96c7bcfd041a (luma 0.8552 vs 0.8551)</td></tr>
+<tr class="pass"><td>PASS</td><td>teams/390/light/zh: before hash differs from after</td><td>098c26f5652f != f2663d814e2e (luma 0.7683 vs 0.767)</td></tr>
+<tr class="pass"><td>PASS</td><td>board/390/dark/zh: before hash differs from after</td><td>c4da482765c8 != 571e561c1dfb (luma 0.0594 vs 0.0532)</td></tr>
+<tr class="pass"><td>PASS</td><td>records/390/dark/zh: before hash differs from after</td><td>88d9c9feae1b != afb2fad8600b (luma 0.0218 vs 0.0202)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/390/dark/zh: before hash differs from after</td><td>5aa2520ee448 != 56eb3cc36a3d (luma 0.0488 vs 0.0482)</td></tr>
+<tr class="pass"><td>PASS</td><td>teams/390/dark/zh: before hash differs from after</td><td>576d69e1cecd != 7418fe370cdc (luma 0.0365 vs 0.0346)</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/en: light is brighter than dark</td><td>light=0.7878 dark=0.0289</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/en: light luminance is correct</td><td>light=0.7878</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/en: dark luminance is correct</td><td>dark=0.0289</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/en: light is brighter than dark</td><td>light=0.808 dark=0.0119</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/en: light luminance is correct</td><td>light=0.808</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/en: dark luminance is correct</td><td>dark=0.0119</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/en: light is brighter than dark</td><td>light=0.8565 dark=0.0299</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/en: light luminance is correct</td><td>light=0.8565</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/en: dark luminance is correct</td><td>dark=0.0299</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/en: light is brighter than dark</td><td>light=0.797 dark=0.0163</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/en: light luminance is correct</td><td>light=0.797</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/en: dark luminance is correct</td><td>dark=0.0163</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/zh: light is brighter than dark</td><td>light=0.7878 dark=0.0285</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/zh: light luminance is correct</td><td>light=0.7878</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/zh: dark luminance is correct</td><td>dark=0.0285</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/zh: light is brighter than dark</td><td>light=0.8085 dark=0.0116</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/zh: light luminance is correct</td><td>light=0.8085</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/zh: dark luminance is correct</td><td>dark=0.0116</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/zh: light is brighter than dark</td><td>light=0.8593 dark=0.0284</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/zh: light luminance is correct</td><td>light=0.8593</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/zh: dark luminance is correct</td><td>dark=0.0284</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/zh: light is brighter than dark</td><td>light=0.7977 dark=0.0155</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/zh: light luminance is correct</td><td>light=0.7977</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/zh: dark luminance is correct</td><td>dark=0.0155</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/en: light is brighter than dark</td><td>light=0.7503 dark=0.061</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/en: light luminance is correct</td><td>light=0.7503</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/en: dark luminance is correct</td><td>dark=0.061</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/en: light is brighter than dark</td><td>light=0.7885 dark=0.0225</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/en: light luminance is correct</td><td>light=0.7885</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/en: dark luminance is correct</td><td>dark=0.0225</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/en: light is brighter than dark</td><td>light=0.8471 dark=0.0525</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/en: light luminance is correct</td><td>light=0.8471</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/en: dark luminance is correct</td><td>dark=0.0525</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/en: light is brighter than dark</td><td>light=0.7657 dark=0.0394</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/en: light luminance is correct</td><td>light=0.7657</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/en: dark luminance is correct</td><td>dark=0.0394</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/zh: light is brighter than dark</td><td>light=0.7507 dark=0.0594</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/zh: light luminance is correct</td><td>light=0.7507</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/zh: dark luminance is correct</td><td>dark=0.0594</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/zh: light is brighter than dark</td><td>light=0.7897 dark=0.0218</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/zh: light luminance is correct</td><td>light=0.7897</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/zh: dark luminance is correct</td><td>dark=0.0218</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/zh: light is brighter than dark</td><td>light=0.8552 dark=0.0488</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/zh: light luminance is correct</td><td>light=0.8552</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/zh: dark luminance is correct</td><td>dark=0.0488</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/zh: light is brighter than dark</td><td>light=0.7683 dark=0.0365</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/zh: light luminance is correct</td><td>light=0.7683</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/zh: dark luminance is correct</td><td>dark=0.0365</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/en: light is brighter than dark</td><td>light=0.7806 dark=0.0247</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/en: light luminance is correct</td><td>light=0.7806</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/en: dark luminance is correct</td><td>dark=0.0247</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/en: light is brighter than dark</td><td>light=0.8072 dark=0.01</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/en: light luminance is correct</td><td>light=0.8072</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/en: dark luminance is correct</td><td>dark=0.01</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/en: light is brighter than dark</td><td>light=0.8562 dark=0.0294</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/en: light luminance is correct</td><td>light=0.8562</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/en: dark luminance is correct</td><td>dark=0.0294</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/en: light is brighter than dark</td><td>light=0.796 dark=0.0142</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/en: light luminance is correct</td><td>light=0.796</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/en: dark luminance is correct</td><td>dark=0.0142</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/zh: light is brighter than dark</td><td>light=0.7806 dark=0.0244</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/zh: light luminance is correct</td><td>light=0.7806</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/zh: dark luminance is correct</td><td>dark=0.0244</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/zh: light is brighter than dark</td><td>light=0.8078 dark=0.0097</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/zh: light luminance is correct</td><td>light=0.8078</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/zh: dark luminance is correct</td><td>dark=0.0097</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/zh: light is brighter than dark</td><td>light=0.8591 dark=0.0279</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/zh: light luminance is correct</td><td>light=0.8591</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/zh: dark luminance is correct</td><td>dark=0.0279</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/zh: light is brighter than dark</td><td>light=0.797 dark=0.0135</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/zh: light luminance is correct</td><td>light=0.797</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/zh: dark luminance is correct</td><td>dark=0.0135</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/en: light is brighter than dark</td><td>light=0.7357 dark=0.0546</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/en: light luminance is correct</td><td>light=0.7357</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/en: dark luminance is correct</td><td>dark=0.0546</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/en: light is brighter than dark</td><td>light=0.7868 dark=0.0207</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/en: light luminance is correct</td><td>light=0.7868</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/en: dark luminance is correct</td><td>dark=0.0207</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/en: light is brighter than dark</td><td>light=0.8469 dark=0.0519</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/en: light luminance is correct</td><td>light=0.8469</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/en: dark luminance is correct</td><td>dark=0.0519</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/en: light is brighter than dark</td><td>light=0.7634 dark=0.0372</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/en: light luminance is correct</td><td>light=0.7634</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/en: dark luminance is correct</td><td>dark=0.0372</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/zh: light is brighter than dark</td><td>light=0.7366 dark=0.0532</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/zh: light luminance is correct</td><td>light=0.7366</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/zh: dark luminance is correct</td><td>dark=0.0532</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/zh: light is brighter than dark</td><td>light=0.7884 dark=0.0202</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/zh: light luminance is correct</td><td>light=0.7884</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/zh: dark luminance is correct</td><td>dark=0.0202</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/zh: light is brighter than dark</td><td>light=0.8551 dark=0.0482</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/zh: light luminance is correct</td><td>light=0.8551</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/zh: dark luminance is correct</td><td>dark=0.0482</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/zh: light is brighter than dark</td><td>light=0.767 dark=0.0346</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/zh: light luminance is correct</td><td>light=0.767</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/zh: dark luminance is correct</td><td>dark=0.0346</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/1280/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/1280/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/1280/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/1280/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/board/390/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/records/390/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/settings-models/390/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>before/teams/390/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/1280/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/1280/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/1280/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/1280/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/light/en: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/dark/en: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/light/zh: theme applied</td><td>label=切换到深色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/board/390/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/records/390/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/390/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>after/teams/390/dark/zh: theme applied</td><td>label=切换到浅色主题</td></tr>
+<tr class="pass"><td>PASS</td><td>changed files covered (UNCOVERED=0)</td><td>0 uncovered</td></tr>
+<tr class="pass"><td>PASS</td><td>source tree clean at capture</td><td>no tracked changes</td></tr></tbody></table>
+<h2>Static brand assets (logo pixels sampled, exact stock mint)</h2>
+<p class="muted">Text scan old-hex hits: web/assets 0, after build 0, before build 6. keel-mono.svg monochrome: yes.</p>
+<table><thead><tr><th>where</th><th>file</th><th>size</th><th>expected</th><th>exact pixels</th><th>old-hex pixels</th></tr></thead><tbody><tr><td>web/assets</td><td><code>assets/brand/keel-light-16.png</code></td><td>16×16</td><td>#2eb184</td><td>76</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-dark-16.png</code></td><td>16×16</td><td>#54d2a4</td><td>76</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-light-24.png</code></td><td>24×24</td><td>#2eb184</td><td>166</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-dark-24.png</code></td><td>24×24</td><td>#54d2a4</td><td>166</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-light-32.png</code></td><td>32×32</td><td>#2eb184</td><td>268</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-dark-32.png</code></td><td>32×32</td><td>#54d2a4</td><td>268</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-app-16.png</code></td><td>16×16</td><td>#54d2a4</td><td>192</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-app-24.png</code></td><td>24×24</td><td>#54d2a4</td><td>470</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-app-32.png</code></td><td>32×32</td><td>#54d2a4</td><td>802</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-app-512.png</code></td><td>512×512</td><td>#54d2a4</td><td>217936</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>assets/brand/keel-app-1024.png</code></td><td>1024×1024</td><td>#54d2a4</td><td>873652</td><td>0</td></tr>
+<tr><td>web/assets</td><td><code>icon.png</code></td><td>1024×1024</td><td>#54d2a4</td><td>873652</td><td>0</td></tr>
+<tr><td>after build</td><td><code>icons/180.24edbecf87.png</code></td><td>180×180</td><td>#54d2a4</td><td>25182</td><td>0</td></tr>
+<tr><td>after build</td><td><code>icons/192.278f13a7e9.png</code></td><td>192×192</td><td>#54d2a4</td><td>28610</td><td>0</td></tr>
+<tr><td>after build</td><td><code>icons/32.cc360e5480.png</code></td><td>32×32</td><td>#54d2a4</td><td>514</td><td>0</td></tr>
+<tr><td>after build</td><td><code>icons/512.f61e6956ca.png</code></td><td>512×512</td><td>#54d2a4</td><td>213114</td><td>0</td></tr></tbody></table>
+<h2>Theme equivalence (web/theme.solid-glass.json vs the pinned tag)</h2>
+<p class="muted">light: identical (83 keys); dark: identical (82 keys); extra theme keys: font-mono, font-sans, radius-card, radius-pill; old hex in theme: none.</p>
+<h2>Semantic tone swatches (danger / info / success / warning)</h2>
+<table><thead><tr><th>scheme</th><th>swatch</th><th>computed tone faces</th></tr></thead><tbody><tr><td>light</td><td><img src="shots/tone-swatch-light.png" style="max-width:640px"></td><td>danger: color(srgb 0.906415 -0.0958511 0.0423579 / 0.12) · info: color(srgb -0.0382986 0.378171 0.755014 / 0.12) · success: color(srgb 0.0394671 0.573933 0.293093 / 0.12) · warning: color(srgb 0.847869 0.456055 -0.0323923 / 0.12)</td></tr>
+<tr><td>dark</td><td><img src="shots/tone-swatch-dark.png" style="max-width:640px"></td><td>danger: color(srgb 1.0055 0.391199 0.403904 / 0.12) · info: color(srgb 0.451985 0.71507 0.981928 / 0.12) · success: color(srgb 0.290286 0.779636 0.464861 / 0.12) · warning: color(srgb 0.969038 0.611444 0.251438 / 0.12)</td></tr></tbody></table>
+<h2>Before / after (same screen, viewport, theme and locale)</h2>
+<table><thead><tr><th>configuration</th><th>before — Keel overrides</th><th>after — stock Solid Glass</th></tr></thead><tbody><tr>
+        <td>board/1280/light/en</td>
+        <td><figure><img src="shots/before/board-1280-light-en.png" loading="lazy"><figcaption>76f9e21a9e · luma 0.7878</figcaption></figure></td>
+        <td><figure><img src="shots/after/board-1280-light-en.png" loading="lazy"><figcaption>d6da63503f · luma 0.7806</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>records/1280/light/en</td>
+        <td><figure><img src="shots/before/records-1280-light-en.png" loading="lazy"><figcaption>c8593aef55 · luma 0.808</figcaption></figure></td>
+        <td><figure><img src="shots/after/records-1280-light-en.png" loading="lazy"><figcaption>22aa6cb842 · luma 0.8072</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>settings-models/1280/light/en</td>
+        <td><figure><img src="shots/before/settings-models-1280-light-en.png" loading="lazy"><figcaption>1dde1e61d4 · luma 0.8565</figcaption></figure></td>
+        <td><figure><img src="shots/after/settings-models-1280-light-en.png" loading="lazy"><figcaption>e3dbba26f3 · luma 0.8562</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>teams/1280/light/en</td>
+        <td><figure><img src="shots/before/teams-1280-light-en.png" loading="lazy"><figcaption>c28ee1c9fe · luma 0.797</figcaption></figure></td>
+        <td><figure><img src="shots/after/teams-1280-light-en.png" loading="lazy"><figcaption>84d54bde81 · luma 0.796</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>board/1280/dark/en</td>
+        <td><figure><img src="shots/before/board-1280-dark-en.png" loading="lazy"><figcaption>844db2b06a · luma 0.0289</figcaption></figure></td>
+        <td><figure><img src="shots/after/board-1280-dark-en.png" loading="lazy"><figcaption>6a4960058e · luma 0.0247</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>records/1280/dark/en</td>
+        <td><figure><img src="shots/before/records-1280-dark-en.png" loading="lazy"><figcaption>f6ad323bf2 · luma 0.0119</figcaption></figure></td>
+        <td><figure><img src="shots/after/records-1280-dark-en.png" loading="lazy"><figcaption>0dc424284d · luma 0.01</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>settings-models/1280/dark/en</td>
+        <td><figure><img src="shots/before/settings-models-1280-dark-en.png" loading="lazy"><figcaption>d77269686e · luma 0.0299</figcaption></figure></td>
+        <td><figure><img src="shots/after/settings-models-1280-dark-en.png" loading="lazy"><figcaption>a25f5d0d84 · luma 0.0294</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>teams/1280/dark/en</td>
+        <td><figure><img src="shots/before/teams-1280-dark-en.png" loading="lazy"><figcaption>cf9241d114 · luma 0.0163</figcaption></figure></td>
+        <td><figure><img src="shots/after/teams-1280-dark-en.png" loading="lazy"><figcaption>645e800c68 · luma 0.0142</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>board/1280/light/zh</td>
+        <td><figure><img src="shots/before/board-1280-light-zh.png" loading="lazy"><figcaption>92a468e2ac · luma 0.7878</figcaption></figure></td>
+        <td><figure><img src="shots/after/board-1280-light-zh.png" loading="lazy"><figcaption>672ea35ccc · luma 0.7806</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>records/1280/light/zh</td>
+        <td><figure><img src="shots/before/records-1280-light-zh.png" loading="lazy"><figcaption>fb08087363 · luma 0.8085</figcaption></figure></td>
+        <td><figure><img src="shots/after/records-1280-light-zh.png" loading="lazy"><figcaption>232a7347b9 · luma 0.8078</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>settings-models/1280/light/zh</td>
+        <td><figure><img src="shots/before/settings-models-1280-light-zh.png" loading="lazy"><figcaption>0ba9621efc · luma 0.8593</figcaption></figure></td>
+        <td><figure><img src="shots/after/settings-models-1280-light-zh.png" loading="lazy"><figcaption>8aa9f8ce23 · luma 0.8591</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>teams/1280/light/zh</td>
+        <td><figure><img src="shots/before/teams-1280-light-zh.png" loading="lazy"><figcaption>4a0d6d85c2 · luma 0.7977</figcaption></figure></td>
+        <td><figure><img src="shots/after/teams-1280-light-zh.png" loading="lazy"><figcaption>849e0161fd · luma 0.797</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>board/1280/dark/zh</td>
+        <td><figure><img src="shots/before/board-1280-dark-zh.png" loading="lazy"><figcaption>95fdc5b991 · luma 0.0285</figcaption></figure></td>
+        <td><figure><img src="shots/after/board-1280-dark-zh.png" loading="lazy"><figcaption>ef308ef74f · luma 0.0244</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>records/1280/dark/zh</td>
+        <td><figure><img src="shots/before/records-1280-dark-zh.png" loading="lazy"><figcaption>1a1d0d475a · luma 0.0116</figcaption></figure></td>
+        <td><figure><img src="shots/after/records-1280-dark-zh.png" loading="lazy"><figcaption>8bb220df8e · luma 0.0097</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>settings-models/1280/dark/zh</td>
+        <td><figure><img src="shots/before/settings-models-1280-dark-zh.png" loading="lazy"><figcaption>c6081b6fcf · luma 0.0284</figcaption></figure></td>
+        <td><figure><img src="shots/after/settings-models-1280-dark-zh.png" loading="lazy"><figcaption>1d1d9f4b37 · luma 0.0279</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>teams/1280/dark/zh</td>
+        <td><figure><img src="shots/before/teams-1280-dark-zh.png" loading="lazy"><figcaption>370016a5ef · luma 0.0155</figcaption></figure></td>
+        <td><figure><img src="shots/after/teams-1280-dark-zh.png" loading="lazy"><figcaption>4f44ee301d · luma 0.0135</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>board/390/light/en</td>
+        <td><figure><img src="shots/before/board-390-light-en.png" loading="lazy"><figcaption>a96ae78827 · luma 0.7503</figcaption></figure></td>
+        <td><figure><img src="shots/after/board-390-light-en.png" loading="lazy"><figcaption>1deb409bb0 · luma 0.7357</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>records/390/light/en</td>
+        <td><figure><img src="shots/before/records-390-light-en.png" loading="lazy"><figcaption>47d435b81d · luma 0.7885</figcaption></figure></td>
+        <td><figure><img src="shots/after/records-390-light-en.png" loading="lazy"><figcaption>cc4d0633be · luma 0.7868</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>settings-models/390/light/en</td>
+        <td><figure><img src="shots/before/settings-models-390-light-en.png" loading="lazy"><figcaption>bcf5e4f978 · luma 0.8471</figcaption></figure></td>
+        <td><figure><img src="shots/after/settings-models-390-light-en.png" loading="lazy"><figcaption>d08090f2f4 · luma 0.8469</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>teams/390/light/en</td>
+        <td><figure><img src="shots/before/teams-390-light-en.png" loading="lazy"><figcaption>3d81c37596 · luma 0.7657</figcaption></figure></td>
+        <td><figure><img src="shots/after/teams-390-light-en.png" loading="lazy"><figcaption>c80c11f6de · luma 0.7634</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>board/390/dark/en</td>
+        <td><figure><img src="shots/before/board-390-dark-en.png" loading="lazy"><figcaption>5119ac1a05 · luma 0.061</figcaption></figure></td>
+        <td><figure><img src="shots/after/board-390-dark-en.png" loading="lazy"><figcaption>b6538f3f58 · luma 0.0546</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>records/390/dark/en</td>
+        <td><figure><img src="shots/before/records-390-dark-en.png" loading="lazy"><figcaption>20a12cbcb1 · luma 0.0225</figcaption></figure></td>
+        <td><figure><img src="shots/after/records-390-dark-en.png" loading="lazy"><figcaption>6205acd5ea · luma 0.0207</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>settings-models/390/dark/en</td>
+        <td><figure><img src="shots/before/settings-models-390-dark-en.png" loading="lazy"><figcaption>48b0756d35 · luma 0.0525</figcaption></figure></td>
+        <td><figure><img src="shots/after/settings-models-390-dark-en.png" loading="lazy"><figcaption>d01c5951ec · luma 0.0519</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>teams/390/dark/en</td>
+        <td><figure><img src="shots/before/teams-390-dark-en.png" loading="lazy"><figcaption>b8829d2491 · luma 0.0394</figcaption></figure></td>
+        <td><figure><img src="shots/after/teams-390-dark-en.png" loading="lazy"><figcaption>f205a1fa71 · luma 0.0372</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>board/390/light/zh</td>
+        <td><figure><img src="shots/before/board-390-light-zh.png" loading="lazy"><figcaption>d0868452c4 · luma 0.7507</figcaption></figure></td>
+        <td><figure><img src="shots/after/board-390-light-zh.png" loading="lazy"><figcaption>899c037057 · luma 0.7366</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>records/390/light/zh</td>
+        <td><figure><img src="shots/before/records-390-light-zh.png" loading="lazy"><figcaption>b3cc981d08 · luma 0.7897</figcaption></figure></td>
+        <td><figure><img src="shots/after/records-390-light-zh.png" loading="lazy"><figcaption>028567a5e4 · luma 0.7884</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>settings-models/390/light/zh</td>
+        <td><figure><img src="shots/before/settings-models-390-light-zh.png" loading="lazy"><figcaption>399fbefe95 · luma 0.8552</figcaption></figure></td>
+        <td><figure><img src="shots/after/settings-models-390-light-zh.png" loading="lazy"><figcaption>96c7bcfd04 · luma 0.8551</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>teams/390/light/zh</td>
+        <td><figure><img src="shots/before/teams-390-light-zh.png" loading="lazy"><figcaption>098c26f565 · luma 0.7683</figcaption></figure></td>
+        <td><figure><img src="shots/after/teams-390-light-zh.png" loading="lazy"><figcaption>f2663d814e · luma 0.767</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>board/390/dark/zh</td>
+        <td><figure><img src="shots/before/board-390-dark-zh.png" loading="lazy"><figcaption>c4da482765 · luma 0.0594</figcaption></figure></td>
+        <td><figure><img src="shots/after/board-390-dark-zh.png" loading="lazy"><figcaption>571e561c1d · luma 0.0532</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>records/390/dark/zh</td>
+        <td><figure><img src="shots/before/records-390-dark-zh.png" loading="lazy"><figcaption>88d9c9feae · luma 0.0218</figcaption></figure></td>
+        <td><figure><img src="shots/after/records-390-dark-zh.png" loading="lazy"><figcaption>afb2fad860 · luma 0.0202</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>settings-models/390/dark/zh</td>
+        <td><figure><img src="shots/before/settings-models-390-dark-zh.png" loading="lazy"><figcaption>5aa2520ee4 · luma 0.0488</figcaption></figure></td>
+        <td><figure><img src="shots/after/settings-models-390-dark-zh.png" loading="lazy"><figcaption>56eb3cc36a · luma 0.0482</figcaption></figure></td>
+      </tr>
+<tr>
+        <td>teams/390/dark/zh</td>
+        <td><figure><img src="shots/before/teams-390-dark-zh.png" loading="lazy"><figcaption>576d69e1ce · luma 0.0365</figcaption></figure></td>
+        <td><figure><img src="shots/after/teams-390-dark-zh.png" loading="lazy"><figcaption>7418fe370c · luma 0.0346</figcaption></figure></td>
+      </tr></tbody></table>
+<h2>Changed-file coverage</h2>
+<table><thead><tr><th>file</th><th>screens</th><th>note</th></tr></thead><tbody><tr><td><code>design/PRODUCT-DESIGN.md</code></td><td>non-visual</td><td>documentation: color source points at theme.solid-glass.json; theme.json is rollback only.</td></tr>
+<tr><td><code>design/UI-DIRECTION.md</code></td><td>non-visual</td><td>documentation: palette and asset source now theme.solid-glass.json.</td></tr>
+<tr><td><code>openspec/changes/keel-ui-sg-migration/evidence/2026-12-19-stock-theme/capture.mjs</code></td><td>non-visual</td><td>non-visual: this generator; its output is report.json/report.html plus the shots.</td></tr>
+<tr><td><code>openspec/changes/keel-ui-sg-migration/proposal.md</code></td><td>non-visual</td><td>documentation: openspec validate --strict.</td></tr>
+<tr><td><code>openspec/changes/keel-ui-sg-migration/specs/solid-glass-adoption/spec.md</code></td><td>non-visual</td><td>documentation: openspec validate --strict.</td></tr>
+<tr><td><code>openspec/changes/keel-ui-sg-migration/tasks.md</code></td><td>non-visual</td><td>documentation: openspec validate --strict.</td></tr>
+<tr><td><code>scripts/keel-brand.mjs</code></td><td>board, records, settings-models, teams</td><td>brand generator now reads theme.solid-glass.json; the top-left logo and icon pixels are in every shot and in the static audit.</td></tr>
+<tr><td><code>scripts/theme-stock-equivalence.test.mjs</code></td><td>non-visual</td><td>non-visual: token-by-token theme equivalence, run separately (1 passed).</td></tr>
+<tr><td><code>web/README.md</code></td><td>non-visual</td><td>documentation: names theme.solid-glass.json as runtime and theme.json as rollback.</td></tr>
+<tr><td><code>web/assets/brand/keel-app-1024.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-app-16.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-app-24.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-app-32.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-app-512.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-app.svg</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-dark-16.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-dark-24.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-dark-32.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-dark.svg</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-light-16.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-light-24.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-light-32.png</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/keel-light.svg</code></td><td>board, records, settings-models, teams</td><td>brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint.</td></tr>
+<tr><td><code>web/assets/brand/manifest.json</code></td><td>non-visual</td><td>generated inventory; themeSource points at theme.solid-glass.json, hashes match the regenerated assets.</td></tr>
+<tr><td><code>web/assets/tray-star.svg</code></td><td>non-visual</td><td>single-file tray mark; stock dark mint #54d2a4 for the dark menu bar, verified by the static scan.</td></tr>
+<tr><td><code>web/evidence-nav/nsh.json</code></td><td>non-visual</td><td>preview-only theme pointer; now theme.solid-glass.json, no runtime theme.json reference.</td></tr>
+<tr><td><code>web/icon.png</code></td><td>non-visual</td><td>app icon/tray source; PNG pixel audit equals stock mint, no old hex.</td></tr>
+<tr><td><code>web/kit/preview/canvas/apple/nsh.json</code></td><td>non-visual</td><td>preview-only theme pointer; nsh check compiles it against theme.solid-glass.json.</td></tr>
+<tr><td><code>web/kit/preview/canvas/chrome/nsh.json</code></td><td>non-visual</td><td>preview-only theme pointer; nsh check compiles it against theme.solid-glass.json.</td></tr>
+<tr><td><code>web/kit/preview/canvas/presentation/nsh.json</code></td><td>non-visual</td><td>preview-only theme pointer; nsh check compiles it against theme.solid-glass.json.</td></tr>
+<tr><td><code>web/kit/preview/canvas/shell/nsh.json</code></td><td>non-visual</td><td>preview-only theme pointer; nsh check compiles it against theme.solid-glass.json.</td></tr>
+<tr><td><code>web/kit/preview/canvas/world/nsh.json</code></td><td>non-visual</td><td>preview-only theme pointer; nsh check compiles it against theme.solid-glass.json.</td></tr>
+<tr><td><code>web/src/open-intelligent/ui/tokens.ts</code></td><td>non-visual</td><td>non-visual: catalog token surface; covered by nsh check and the plugin render tests, no product route changes.</td></tr>
+<tr><td><code>web/src/ui/kit/layout/materials.test.ts</code></td><td>non-visual</td><td>non-visual: contrast regression test, run separately (13 passed).</td></tr>
+<tr><td><code>web/src/ui/kit/layout/materials.ts</code></td><td>board, records, settings-models, teams</td><td>shell gradient/tint now uses sidebar/popover; visible on every screenshot's chrome.</td></tr>
+<tr><td><code>web/src/ui/kit/tokens.ts</code></td><td>board, records, settings-models, teams</td><td>legacy getters read stock tokens; the same four screens render through them.</td></tr>
+<tr><td><code>web/src/ui/solid-glass.smoke.test.tsx</code></td><td>non-visual</td><td>non-visual: asserts stock brand in both schemes (#2eb184 light / #54d2a4 dark), run separately (1 passed).</td></tr>
+<tr><td><code>web/src/ui/theme.ts</code></td><td>non-visual</td><td>comment only: legacy projection names theme.solid-glass.json as the source.</td></tr>
+<tr><td><code>web/theme.solid-glass.json</code></td><td>board, records, settings-models, teams</td><td>stock cssVars plus four technical tokens; the four-screen matrix proves the result.</td></tr></tbody></table>
+<p class="muted">Generated by <code>capture.mjs</code>; screenshots and numbers are not hand-written.</p>
+</body></html>

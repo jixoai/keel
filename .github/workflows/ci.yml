@@ -168,6 +168,11 @@ jobs:
       # in release.yml; this makes sure the injector is not first run at tag.
       - name: inject-web-version test
         run: node scripts/inject-web-version.test.mjs
+      # The consumer theme must stay the pinned submodule's cssVars plus only
+      # the four technical tokens; any Keel color override fails here. The
+      # gates job checks out the submodule above, so the stock file is present.
+      - name: theme stock equivalence test
+        run: node scripts/theme-stock-equivalence.test.mjs
       # The table-column gate is Node-only too: a row back on flex, a cell width
       # beside `columns`, a missing/short template, or a status track too narrow
       # for its badges must fail before the screen files are read.

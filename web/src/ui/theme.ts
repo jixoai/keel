@@ -7,10 +7,10 @@
 // to `web/src/ui/kit` — it holds no values of its own. New code imports the kit
 // (`./kit/tokens`, `./kit/layout`), never this file.
 //
-// The values themselves moved to the zcode `theme-zai-dark` scale (14/12/10/9
-// type, 6/12/16 radii, #161616/#202020/#2b2b2b surfaces, 10% white border,
-// brand #fff, accent #001d3d, 5/10% surface/hover/selected washes) when
-// `theme.json` was switched; every name below is a projection of that file.
+// The values themselves moved to the stock Solid Glass tokens (14/12/10/9
+// type, 6/12/16 radii, stock surfaces, stock mint brand) when
+// `theme.solid-glass.json` was adopted; every name below is a projection of
+// that file.
 import { token } from "nsh";
 import { alpha, color, font, motion as kitMotion, radius as kitRadius, space as kitSpace } from "./kit/tokens";
 

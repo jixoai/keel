@@ -39,27 +39,48 @@ slices 2–5.
   barrel that exports anything but the public index, with a negative-control
   self-test. It runs in `scripts/kit-gate.sh` and the CI kit-hygiene step.
 - Generate `web/theme.solid-glass.json` from the tag's `theme/solid-glass.json`
-  (complete base plus Keel overrides: `brand`, `brand-foreground`,
-  `brand-muted`, `link`, `status-*`; `glass-*` unchanged; radii stay 14/11).
-  Point `web/nsh.json` and the independent `web/kit/nsh.json` gallery at it.
-  Keep `web/theme.json` as the rollback reference.
+  as a verbatim copy of `cssVars` (stock Solid Glass colors, including the stock
+  `brand`, `brand-foreground`, `brand-muted`, `link`, `status-*` and `success`
+  tokens; `glass-*` unchanged; radii stay 14/11). Add ONLY the non-color
+  technical tokens Keel code still reads in `cssVars.theme`: `radius-card`
+  (12px), `radius-pill` (999px), `font-sans` and `font-mono`. No Keel color
+  override of any kind remains. Point `web/nsh.json` and the independent
+  `web/kit/nsh.json` gallery at it. Keep `web/theme.json` as the rollback
+  reference.
+- Map the old kit's legacy token getters onto the stock tokens they now mean:
+  `brand-tint`→`brand-muted`, `danger`→`destructive`,
+  `destructive-foreground`→`primary-foreground`, `header-border`→`border`,
+  `info`→`link`, `mark`/`mark-foreground`→`brand-muted`/`foreground`,
+  `selected`→`accent`, `warning`→`status-interrupted`, and the shell material
+  stops to `sidebar`/`popover`. The semantic tints (`dangerTint`, `infoTint`,
+  `successTint`, `warningTint`) use the existing `alpha()` color-mix helper over
+  `destructive`/`link`/`success`/`status-interrupted` instead of collapsing to
+  `muted`. The theme file therefore holds no Keel-only color keys, and
+  `nsh check` stays green.
+- Regenerate the static brand layer from the stock theme: `scripts/keel-brand.mjs`
+  reads `web/theme.solid-glass.json` (stock mint #2eb184 / #54d2a4, stock dark
+  brand-foreground) and rewrites `web/assets/brand/*`, `web/assets/tray-star.svg`
+  and `web/icon.png`; `keel-mono.svg` stays monochrome. No old Keel hex remains
+  in the assets or the packaged build.
 - Fetch the submodule in the CI and release checkouts that bundle or type-check
   the web app, so `nsh check`, `nsh test` and `nsh package` compile the vendored
   layer.
 - Add `web/src/ui/solid-glass.smoke.test.tsx` + harness: render `Btn`/`Panel`
-  through the barrel and assert the Keel brand and 14/11 radii are live.
+  through the barrel and assert the stock Solid Glass brand and 14/11 radii are
+  live.
 
 ## Capabilities
 
 ### New Capabilities
 
 - `solid-glass-adoption`: the pinned consumer surface for the upstream Solid
-  Glass layer — submodule pin, single barrel, theme override, import gate, CI
-  fetch and smoke proof.
+  Glass layer — submodule pin, single barrel, stock theme consumption, import
+  gate, CI fetch and smoke proof.
 
 ### Modified Capabilities
 
-None. Behaviour of existing screens and the old kit is unchanged in this slice.
+None. The old kit keeps its component API and rendering paths; only its token
+getters now resolve the stock Solid Glass colors (slice 1b).
 
 ## Impact
 
@@ -71,6 +92,10 @@ None. Behaviour of existing screens and the old kit is unchanged in this slice.
 - Gates: `scripts/solid-glass-imports.mjs`, `scripts/kit-gate.sh`,
   `.github/workflows/ci.yml`, `.github/workflows/release.yml`.
 - Tests: the barrel smoke test and harness.
+- Token surfaces: `web/src/ui/kit/tokens.ts` and
+  `web/src/open-intelligent/ui/tokens.ts` now read stock Solid Glass tokens for
+  the legacy names; `web/src/ui/kit/layout/materials.ts` paints from
+  `sidebar`/`popover`.
 - No API, schema, database, component or shell change. No old kit file is
   deleted or migrated here.
 

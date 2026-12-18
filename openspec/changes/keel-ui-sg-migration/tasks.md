@@ -37,19 +37,25 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
 ## 3. Theme
 
 - [x] 3.1 Generate `web/theme.solid-glass.json` from the pinned tag's
-  `theme/solid-glass.json`: full base plus Keel `brand`, `brand-foreground`,
-  `brand-muted`, `link`, `status-*`/`success` overrides. Do not change
-  `glass-*`; keep radii 14/11. The v1.1.1 tag leaves the theme and
-  `src/sg/index.ts` unchanged from v1.1.0; only INTEGRATION.md and the native
-  shell/material implementation changed.
-- [x] 3.2 Carry the legacy tokens the old kit still reads
-  (`brand-tint`, `success-tint`, `header-border`, `mark*`, `danger*`, `info*`,
-  `warning*`, `selected`, `shell-*`, `radius-card`, `radius-pill`, `font-sans`,
-  `font-mono`) from `web/theme.json` until slice 5 deletes the old layer.
+  `theme/solid-glass.json`: copy every `cssVars` value verbatim (stock
+  `brand`, `brand-foreground`, `brand-muted`, `link`, `status-*`/`success`
+  included). Do not change `glass-*`; keep radii 14/11. The v1.1.1 tag leaves
+  the theme and `src/sg/index.ts` unchanged from v1.1.0; only INTEGRATION.md and
+  the native shell/material implementation changed.
+- [x] 3.2 No Keel color keys and no legacy color tokens are carried. The old
+  kit's legacy getters now read the stock token they mean
+  (`brand-tint`→`brand-muted`, `danger`→`destructive`,
+  `destructive-foreground`→`primary-foreground`, `header-border`→`border`,
+  `info`→`link`, `mark`→`brand-muted`, `mark-foreground`→`foreground`,
+  `selected`→`accent`, `warning`→`status-interrupted`), and the shell material
+  paints from `sidebar`/`popover`. The semantic tints use `alpha()` color-mix
+  over `destructive`/`link`/`success`/`status-interrupted` instead of `muted`.
+  The theme file keeps only the non-color technical tokens `radius-card`,
+  `radius-pill`, `font-sans` and `font-mono`.
 - [x] 3.3 Point `web/nsh.json` and the independent `web/kit/nsh.json` gallery at
   `theme.solid-glass.json`; keep `web/theme.json` as rollback. The kit gallery's
-  `nsh check` (61 tests) is green on the new theme because the legacy token keys
-  are carried. The four preview canvas apps
+  `nsh check` (61 tests) is green on the new theme because the old kit's getters
+  map onto stock tokens. The four preview canvas apps
   (`web/kit/preview/canvas/{apple,shell,world,chrome,presentation}`) stay on
   `../theme.json` until their own slice; they are isolated harnesses, not the
   product shell.
@@ -58,7 +64,26 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
   `web/theme.solid-glass.json` as `Keel/theme.json`, the document
   `loadHostTheme` hands to plugin/MCP UIs; the destination name stays
   `theme.json` so the Go bridge contract is unchanged. Verify the packaged
-  document carries the Keel brand and 14px radius.
+  document carries the stock Solid Glass brand and 14px radius, with no Keel
+  brand override.
+
+- [x] 3.5 Slice 1b: 使用 sg 开箱即用主题（Owner 2026-12-19）. Replaced the
+  Keel brand overrides with the upstream `theme/solid-glass.json` verbatim
+  (stock brand `oklch(0.68 0.13 165)` light / `oklch(0.78 0.13 166)` dark,
+  nsh-normalized to `#2eb184` / `#54d2a4`), deleting every Keel color override
+  and every Keel-only color key. Only `radius-card`, `radius-pill`, `font-sans`
+  and `font-mono` remain in `cssVars.theme`. The smoke test now asserts the
+  stock brand, and the old-kit token getters were remapped to stock tokens so
+  `nsh check` and the kit suites stay green.
+
+- [x] 3.6 Vision review P1/P2 (2026-12-19). Regenerated every brand SVG, PNG,
+  `web/assets/tray-star.svg` and `web/icon.png` from the stock mint through
+  `scripts/keel-brand.mjs` (which now reads `web/theme.solid-glass.json`);
+  removed the old hex from the generator. Pointed every preview canvas,
+  `web/evidence-nav/nsh.json` and the brand manifest at
+  `theme.solid-glass.json`; `theme.json` remains rollback-only. Restored the
+  semantic alert/status tints with the existing `alpha()` color-mix helper over
+  stock tokens. Evidence re-recorded with static-asset text and pixel assertions.
 
 ## 4. CI and smoke
 
@@ -66,7 +91,8 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
   `web-tests`, `web-extras`, `kit`) and on the release jobs that package the
   web/native client (`web-client`, `native-macos`, `native-windows`).
 - [x] 4.2 Add `web/src/ui/solid-glass.smoke.test.tsx` + harness: render
-  `Btn`/`Panel` through the barrel, assert the label, Keel brand and 14/11 radii.
+  `Btn`/`Panel` through the barrel, assert the label, stock Solid Glass brand and
+  14/11 radii.
 - [x] 4.3 `sg-v1.2.0` exports `AppShell`, `NativeShell`, `groupItems`, the layout
   types and the generic kit (`Button`, `Badge`, …) from `src/sg/index`. The
   smoke imports `AppShell`/`NativeShell` and the new `Button`/`Badge` composites
@@ -111,8 +137,8 @@ the import surface.
   and component-kit implementation; those tags change only `src/sg/**` and
   INTEGRATION.md) — 1407 tests:
   1397 passed, 0 failed, 10 skipped (28m14s).
-- `./scripts/package-web.sh <tmp>` — exit 0; published `Keel/theme.json` carries
-  `#286247`/`#b5d8bf` and `14px`/`11px`.
+- `./scripts/package-web.sh <tmp>` — exit 0; the 2026-12-18 build published the
+  then-current Keel-branded theme, superseded by slice 1b.
 - Theme audit against the tag base — 0 `glass-*` changes, 0 missing base keys.
 - `cd web && nsh test --target web src/screens/board/board.web.test.tsx` —
   14 passed, 0 failed; the 390 underline color now derives from
@@ -122,3 +148,52 @@ the import surface.
   `third_party/`, so Go does not flip into vendor mode).
 - `pnpm exec openspec validate keel-ui-sg-migration --strict` — valid;
   `git diff --check` — clean.
+
+## Verification record (2026-12-19, worktree `keel-stock-theme`)
+
+- Stock theme audit — every `cssVars.light`/`cssVars.dark` key and value equals
+  the pinned tag's `theme/solid-glass.json`; the only extra keys are
+  `radius-card`, `radius-pill`, `font-sans` and `font-mono` in `cssVars.theme`.
+  No Keel brand or legacy color key remains.
+- `cd web && nsh check` — exit 0.
+- `cd web && nsh test src/ui/solid-glass.smoke.test.tsx` — 1 passed, 0 failed;
+  stock brand normalizes to `#2eb184` (light) / `#54d2a4` (dark).
+- `cd web && nsh test src/ui/kit/layout/materials.test.ts` — 13 passed,
+  0 failed.
+- `node scripts/solid-glass-imports.mjs --self-test` — PASS; `--web web` —
+  clean.
+- `pnpm exec openspec validate keel-ui-sg-migration --strict` — valid.
+- Evidence: `openspec/changes/keel-ui-sg-migration/evidence/2026-12-19-stock-theme/`.
+
+## Verification record (2026-12-19, P1/P2 after vision review)
+
+- Brand assets: `node scripts/keel-brand.mjs --self-test` and `--check` pass;
+  the generator reads `web/theme.solid-glass.json`, so SVG/PNG/tray/icon are
+  stock mint (`#2eb184` light / `#54d2a4` dark) and the app tile uses
+  `#54d2a4` with the stock dark foreground `#071a13`. `keel-mono.svg` stays
+  `#000000`.
+- `node --test scripts/theme-stock-equivalence.test.mjs` — 1 passed; light
+  (83 keys) and dark (82 keys) are token-identical to the pinned tag, and the
+  only extra `cssVars.theme` keys are `radius-card`, `radius-pill`,
+  `font-sans`, `font-mono`.
+- `cd web && nsh test src/ui/solid-glass.smoke.test.tsx` — 1 passed; both
+  schemes are asserted (`#2eb184` light, `#54d2a4` dark), so a single-scheme
+  regression cannot pass.
+- `cd web && nsh check` — exit 0; `web/kit` `nsh check` — exit 0.
+- `cd web && nsh test src/ui/kit/layout/materials.test.ts` — 13 passed.
+- `./scripts/package-web.sh <tmp>` — published `Keel/theme.json` is
+  byte-identical to `web/theme.solid-glass.json`.
+- Runtime theme refs: every preview canvas, `web/evidence-nav/nsh.json` and
+  `web/assets/brand/manifest.json` point at `theme.solid-glass.json`;
+  `theme.json` is rollback-only.
+- Evidence re-recorded: 64 matrix captures + 2 tone swatches; 324 assertions,
+  0 failed, UNCOVERED=0, `sourceDirtyAtCapture=[]`. Whole-build-root scan: 0 old
+  hex in `web/assets` and the after build; the before build still has 6 hits.
+  Logo pixel samples: 16 source/build samples equal stock mint; after build
+  icons have 0 old-hex pixels, before build icons have 267,462.
+- Tone swatches cover danger/info/success/warning in light/dark with distinct
+  12% `alpha()` faces (not `muted`).
+- CI/local wiring: the `gates` job checks out the pinned submodule
+  (`fetch-depth: 0` + `submodules: true`) and runs
+  `node scripts/theme-stock-equivalence.test.mjs`; `scripts/kit-gate.sh` has
+  the same deterministic step, so the test is not dead.
