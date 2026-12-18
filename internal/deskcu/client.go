@@ -2,10 +2,11 @@
 // docs/cu-contract.md, sections 2, 3, 8 and 12.1).
 //
 // This package is deliberately small: it discovers the loopback endpoint,
-// resolves the Keel-issued Bearer token, and performs the Profile reads/writes
-// configure_cu needs. It never executes observe/act, never logs a token, and
-// never follows a redirect. The pairing/token issuance flow is task 4.2b; until
-// it lands a deployment without a token fails closed with ErrAuthMissing.
+// resolves the Keel-issued Bearer token from the raw DESK_CU_TOKEN_FILE (or
+// DESK_CU_TOKEN), performs the Profile reads/writes configure_cu needs, and
+// (pairing.go) claims/rotates/revokes the token. It never executes observe/act,
+// never logs a token, and never follows a redirect. A deployment without a
+// paired token fails closed with ErrAuthMissing.
 package deskcu
 
 import (
@@ -28,12 +29,9 @@ import (
 // Contract version this client speaks.
 const ContractVersion = 1
 
-// Environment discovery names. DESK_CU_TOKEN is the Keel client's own paired
-// token; it is never a Desk engine token, relay key or Keel provider key.
-const (
-	EnvEndpoint = "DESK_CU_ENDPOINT"
-	EnvToken    = "DESK_CU_TOKEN"
-)
+// Environment discovery names live in token.go. DESK_CU_TOKEN is the Keel
+// client's own paired token; it is never a Desk engine token, relay key or Keel
+// provider key.
 
 // ErrAuthMissing means no paired Desk CU token is available. It is a fail-closed
 // state, not an empty credential to retry with.
@@ -72,26 +70,16 @@ type EnvironmentToken struct{}
 // Token implements TokenSource.
 func (EnvironmentToken) Token(context.Context) (string, error) {
 	if value := strings.TrimSpace(os.Getenv(EnvToken)); value != "" {
+		if err := validateRawToken(value); err != nil {
+			return "", fmt.Errorf("%w: %v", ErrTokenMalformed, err)
+		}
 		return value, nil
 	}
-	path, err := tokenFilePath()
+	stored, err := LoadStoredToken()
 	if err != nil {
-		return "", ErrAuthMissing
+		return "", err
 	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return "", ErrAuthMissing
-	}
-	var document struct {
-		Token string `json:"token"`
-	}
-	if err := json.Unmarshal(raw, &document); err != nil {
-		return "", ErrAuthMissing
-	}
-	if value := strings.TrimSpace(document.Token); value != "" {
-		return value, nil
-	}
-	return "", ErrAuthMissing
+	return stored.Secret, nil
 }
 
 // Profile is one CuProfile draft or stored profile. Version/UpdatedAt/UpdatedBy
@@ -618,7 +606,11 @@ func applyRetryAfter(err error, header http.Header) error {
 
 func endpointFilePath() (string, error) {
 	stateDir := strings.TrimSpace(os.Getenv("XDG_STATE_HOME"))
-	if stateDir == "" {
+	if stateDir != "" {
+		if !filepath.IsAbs(stateDir) {
+			return "", ErrRelativeTokenPath
+		}
+	} else {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", err
@@ -626,16 +618,4 @@ func endpointFilePath() (string, error) {
 		stateDir = filepath.Join(home, ".local", "state")
 	}
 	return filepath.Join(stateDir, "fde2e-desk", "cu", "endpoint.json"), nil
-}
-
-func tokenFilePath() (string, error) {
-	configDir := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME"))
-	if configDir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		configDir = filepath.Join(home, ".config")
-	}
-	return filepath.Join(configDir, "fde2e-desk", "cu", "keel-token.json"), nil
 }

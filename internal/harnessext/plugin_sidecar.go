@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/deskcu"
 	"github.com/jixoai/keel/internal/gateway"
 	"github.com/jixoai/keel/internal/netbridge"
 	"github.com/jixoai/keel/internal/plugincontext"
@@ -123,6 +124,18 @@ type SidecarOptions struct {
 	// host restrict a process-lifetime credential to the one component it was
 	// derived for; nil accepts every fully declaring manifest.
 	HostEnvGroupConsumer func(*pluginpkg.Manifest) bool
+	// SuppliedEnv carries host-resolved values injected only when the manifest
+	// declares the same *name* in entry.env. Unlike HostEnv it is not tied to
+	// the trusted-context audience: these are process configuration values (for
+	// example the local CU adapter's endpoint and token file path), never a
+	// secret Keel generated. A same-named process variable is replaced so the
+	// host's resolved value wins.
+	SuppliedEnv map[string]string
+	// InjectCUIdentity enables stable task/action identity injection into the
+	// keel.computer-use `computer_use` command for the Desk adapter. It stays
+	// off for the legacy fde2e-cu reference core, whose closed command union
+	// must not receive Desk's extension fields.
+	InjectCUIdentity bool
 	// DataRoots resolves the one data-root path/marker a sidecar may receive.
 	// Nil means the project exposes no product file root. A backend without a
 	// local path fails this plugin closed (typed), because a process cannot be
@@ -616,6 +629,17 @@ func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gatewa
 				l.refuseInvocation(call, plugincontext.CodeOf(err))
 				return agentcore.AgentToolResult{}, err
 			}
+			// Desk adapter identity (change keel-cu-ownerbot-team, tasks 4.2b
+			// and 4.3): fill the stable task id and the deterministic per-action
+			// idempotency key before the command reaches the transport. The
+			// sidecar still passes the object through verbatim, and a missing
+			// task identity is left missing so the adapter fails closed rather
+			// than Keel inventing one.
+			if injected, changed, injectErr := applyCUCommandIdentity(ctx, l.opts.InjectCUIdentity, manifest.ID, local, cleanArgs, id); injectErr != nil {
+				return agentcore.AgentToolResult{}, fmt.Errorf("plugin %s tool %s: CU identity: %w", manifest.ID, local, injectErr)
+			} else if changed {
+				cleanArgs = injected
+			}
 			var envelope plugincontext.Envelope
 			var meta json.RawMessage
 			if trusted {
@@ -660,6 +684,28 @@ func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gatewa
 			return sidecarToolResult(redactSidecarResult(result, envelope, meta)), nil
 		},
 	}
+}
+
+// applyCUCommandIdentity is the single gate for CU command identity. With the
+// Desk adapter it fills task/action identity; with any legacy core it strips
+// the Desk-only extension fields so a model that was told about them cannot
+// make the closed command union fail. Every other sidecar tool is untouched.
+//
+// There is no production task-identity stamp in Keel yet: the run scope carries
+// tenant/session only, and the shared contract forbids deriving task_id from
+// session_id/run_id/request_id. The production path is therefore a model-supplied
+// command.task_id (the tool description asks for a stable task + app segment) or
+// DESK_CU_TASK_ID for a single-task deployment; deskcu.WithTaskID is the seam a
+// future Captain/task layer must use. Absent identity is left absent so the
+// adapter fails closed rather than Keel fabricating one.
+func applyCUCommandIdentity(ctx context.Context, deskAdapter bool, pluginID, local string, args json.RawMessage, callID string) (json.RawMessage, bool, error) {
+	if pluginID != "keel.computer-use" || local != "computer_use" {
+		return args, false, nil
+	}
+	if deskAdapter {
+		return deskcu.InjectToolArguments(ctx, args, callID)
+	}
+	return deskcu.StripDeskExtensionFields(args)
 }
 
 // refuseInvocation records a refused dispatch. The reason is the typed code,
@@ -982,6 +1028,11 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 		// variable; the value is reserved for trusted manifests.
 		base = withoutEnvNames(base, hostEnv)
 	}
+	if len(l.opts.SuppliedEnv) > 0 {
+		// A host-resolved value replaces a same-named process variable, so a
+		// stale deployment value cannot shadow the CU token path Keel resolved.
+		base = withoutEnvNames(base, l.opts.SuppliedEnv)
+	}
 	if dataRoot != nil {
 		base = withoutEnvNames(base, map[string]string{
 			projectroot.EnvDataRoot:       "",
@@ -1037,6 +1088,20 @@ func (l *SidecarLoader) environment(pkg pluginpkg.Package, manifest *pluginpkg.M
 		for _, name := range names {
 			env = append(env, name+"="+bridgeEnv[name])
 		}
+	}
+	// Host-resolved process configuration (the CU adapter endpoint/token-file
+	// path) is injected for exactly the names the manifest declared. The values
+	// are configuration, not generated credentials, so this path is open to a
+	// legacy sidecar too.
+	if len(l.opts.SuppliedEnv) > 0 {
+		supplied := make([]string, 0, len(l.opts.SuppliedEnv))
+		for _, name := range manifest.Entry.Env {
+			if value, ok := l.opts.SuppliedEnv[name]; ok && value != "" {
+				supplied = append(supplied, name+"="+value)
+			}
+		}
+		sort.Strings(supplied)
+		env = append(env, supplied...)
 	}
 	// The callback URL/service secret are host-generated authority. Inject them
 	// only into a package that actually declares a trusted-context tool; a

@@ -16,6 +16,8 @@
 | 单次预算 | `KEEL_CU_TIMEOUT_MS` / 调用参数 `timeoutMs` | 缺省 60s，硬上限 300s（超出钳制） |
 | 回执体量 | `KEEL_CU_MAX_OUTPUT_BYTES` | stdout 上限，缺省 2 MiB；超出杀进程组 |
 | 子进程环境 | `KEEL_CU_ENV_ALLOW` | 逗号分隔的变量**名**清单，只传名不传值 |
+| Desk 身份 | `KEEL_CU_ADAPTER` + `DESK_CU_ENDPOINT` / `DESK_CU_TOKEN_FILE` / `DESK_CU_TASK_ID` | `KEEL_CU_ADAPTER=desk` 显式启用（包装器必须显式；只按 `KEEL_CU_BIN` 精确 basename 自动判定）；token 文件路径由 Keel 注入子进程，token 值从不经过这里 |
+| 发现目录 | `XDG_STATE_HOME` / `XDG_CONFIG_HOME` | 随 sidecar 传给 CU 子进程，自定义目录时 `endpoint.json`/token 发现保持一致 |
 | 执行后端 | `providers[].port: computer.execute` | 同端口可换实现（例如换成一个常驻 mux 客户端），工具名与信封不变 |
 
 槽位与贡献：
@@ -25,8 +27,11 @@
 "contributes": []
 ```
 
-`plugin.yaml` 的 `entry.env` 只声明五个 `KEEL_CU_*` 名字（宿主按名字透传、值来自宿主环境）；
-不声明 `ELECTRON_RUN_AS_NODE` 等宿主不生成的运行时变量——Node 运行时/桌面启动壳属于宿主部署面。
+`plugin.yaml` 的 `entry.env` 声明五个 `KEEL_CU_*` 名字、四个 `DESK_CU_*` 合同名字与两个 XDG
+发现目录（宿主按名字透传、值来自宿主环境）；不声明 `ELECTRON_RUN_AS_NODE` 等宿主不生成的运行时
+变量——Node 运行时/桌面启动壳属于宿主部署面。`DESK_CU_TOKEN`（直接 token 值）也不声明：Keel
+宿主按清单过滤 sidecar 环境，生产部署无法经 `KEEL_CU_ENV_ALLOW` 放行它；该变量仅用于脱离宿主
+的直接测试。
 
 ## 调用示例
 

@@ -39,6 +39,7 @@ import (
 	"github.com/jixoai/keel/internal/compaction"
 	"github.com/jixoai/keel/internal/configfile"
 	"github.com/jixoai/keel/internal/deploymentconfig"
+	"github.com/jixoai/keel/internal/deskcu"
 	"github.com/jixoai/keel/internal/fetchurl"
 	"github.com/jixoai/keel/internal/fileplugin"
 	"github.com/jixoai/keel/internal/handoff"
@@ -3604,6 +3605,16 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				// after Boot; during Boot the unique-match check is the gate.
 				HostEnvGroupConsumer: browserPortConsumer.Allows,
 				DataRoots:            sidecarRoots,
+				// The Desk CU adapter discovers its endpoint and reads its
+				// Bearer token from Keel's user-level token file. Keel injects
+				// those process-configuration values only into manifests that
+				// declare the names (keel.computer-use does), never into the
+				// model context. The token value itself never travels here.
+				SuppliedEnv: deskcu.AdapterEnvironment(),
+				// Stable task/idempotency identity is a Desk-adapter extension.
+				// The legacy fde2e-cu reference core has a closed command union
+				// and must not receive the fields.
+				InjectCUIdentity: deskcu.DeskAdapterConfigured(os.Getenv),
 				// The platform-owned HTTP surface: a sidecar that declares
 				// provides.network_bridge gets a loopback port and the public
 				// base of this deployment, injected in its environment. Empty

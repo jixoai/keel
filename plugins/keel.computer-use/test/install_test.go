@@ -55,11 +55,18 @@ func TestOfficialPackagePassesTheReleaseGate(t *testing.T) {
 	if err := pkg.Manifest.CheckEngines("0.1.0"); err != nil {
 		t.Errorf("engines.keel does not admit the host: %v", err)
 	}
-	// entry.env declares only the five KEEL_CU_* names. In particular it must
-	// not declare Electron's ELECTRON_RUN_AS_NODE: the host does not generate
-	// that value and no other official sidecar declares it, so listing it here
-	// would only suggest an injection the manifest cannot perform.
-	wantEnv := []string{"KEEL_CU_BIN", "KEEL_CU_ARGS", "KEEL_CU_TIMEOUT_MS", "KEEL_CU_MAX_OUTPUT_BYTES", "KEEL_CU_ENV_ALLOW"}
+	// entry.env declares the five KEEL_CU_* launch names plus the four
+	// Desk adapter names the shared CU contract requires Keel to inject
+	// (endpoint, token file path, single-task default and adapter timeout).
+	// It must not declare Electron's ELECTRON_RUN_AS_NODE: the host does not
+	// generate that value and no other official sidecar declares it, so listing
+	// it here would only suggest an injection the manifest cannot perform. The
+	// token *value* names (DESK_CU_TOKEN) are deliberately absent.
+	wantEnv := []string{
+		"KEEL_CU_BIN", "KEEL_CU_ARGS", "KEEL_CU_TIMEOUT_MS", "KEEL_CU_MAX_OUTPUT_BYTES", "KEEL_CU_ENV_ALLOW",
+		"DESK_CU_ENDPOINT", "DESK_CU_TOKEN_FILE", "DESK_CU_TASK_ID", "DESK_CU_REQUEST_TIMEOUT_MS",
+		"XDG_STATE_HOME", "XDG_CONFIG_HOME",
+	}
 	if !slices.Equal(pkg.Manifest.Entry.Env, wantEnv) {
 		t.Errorf("entry.env = %v, want %v", pkg.Manifest.Entry.Env, wantEnv)
 	}
