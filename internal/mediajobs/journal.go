@@ -52,57 +52,94 @@ func (j *journal) idemPath(tenant, clientJobID string) string {
 	return filepath.Join(j.tenantDir(tenant), "idem-"+hex.EncodeToString(sum[:])+".json")
 }
 
+// idempotencyStaleAfter releases a claim whose job was never written (a crash
+// between the O_EXCL claim and the job rename). A live claim is never older
+// than this: Submit writes the job immediately after the claim.
+const idempotencyStaleAfter = 10 * time.Minute
+
 // reserveIdempotency claims clientJobID for jobID. reserved=false returns the
 // job id an earlier submit recorded. The record is fsynced before the caller
 // writes the job, so a crash cannot lead to two jobs under one client key.
+// A dangling claim older than idempotencyStaleAfter is released and reclaimed,
+// so a crash cannot burn clientJobId forever.
 func (j *journal) reserveIdempotency(tenant, clientJobID, jobID string) (string, bool, error) {
 	dir := j.tenantDir(tenant)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", false, fmt.Errorf("create media job tenant directory: %w", err)
 	}
 	path := j.idemPath(tenant, clientJobID)
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err == nil {
-		record := idempotencyRecord{JobID: jobID}
-		raw, marshalErr := json.Marshal(record)
-		if marshalErr == nil {
-			_, marshalErr = file.Write(raw)
+	for {
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			record := idempotencyRecord{JobID: jobID}
+			raw, marshalErr := json.Marshal(record)
+			if marshalErr == nil {
+				_, marshalErr = file.Write(raw)
+			}
+			if marshalErr == nil {
+				marshalErr = file.Sync()
+			}
+			closeErr := file.Close()
+			if marshalErr == nil {
+				marshalErr = closeErr
+			}
+			if marshalErr != nil {
+				_ = os.Remove(path)
+				return "", false, fmt.Errorf("write media job idempotency record: %w", marshalErr)
+			}
+			syncDir(dir)
+			return "", true, nil
 		}
-		if marshalErr == nil {
-			marshalErr = file.Sync()
+		if !errors.Is(err, fs.ErrExist) {
+			return "", false, fmt.Errorf("reserve media job idempotency record: %w", err)
 		}
-		closeErr := file.Close()
-		if marshalErr == nil {
-			marshalErr = closeErr
+		record, readErr := readIdempotencyRecord(path)
+		if readErr == nil {
+			if _, statErr := os.Stat(j.jobPath(tenant, record.JobID)); statErr == nil {
+				return record.JobID, false, nil
+			}
+			if idempotencyStale(path) {
+				// A crashed submit left a claim without a job. Release it and
+				// let this submit create a job instead of permanently failing.
+				_ = os.Remove(path)
+				continue
+			}
+			return record.JobID, false, nil
 		}
-		if marshalErr != nil {
+		if idempotencyStale(path) {
 			_ = os.Remove(path)
-			return "", false, fmt.Errorf("write media job idempotency record: %w", marshalErr)
+			continue
 		}
-		syncDir(dir)
-		return "", true, nil
+		return "", false, fmt.Errorf("read media job idempotency record: %w", readErr)
 	}
-	if !errors.Is(err, fs.ErrExist) {
-		return "", false, fmt.Errorf("reserve media job idempotency record: %w", err)
-	}
-	// The winner created the file with O_EXCL and is writing it now. A
-	// concurrent loser can observe the empty/partial record; retry briefly
-	// instead of reporting corruption. A crashed winner still fails closed.
+}
+
+// readIdempotencyRecord retries the winner's partial write window (the file is
+// created before its payload is fsynced).
+func readIdempotencyRecord(path string) (idempotencyRecord, error) {
 	var lastErr error
 	for attempt := 0; attempt < 200; attempt++ {
-		raw, readErr := os.ReadFile(path)
-		if readErr == nil {
+		raw, err := os.ReadFile(path)
+		if err == nil {
 			var record idempotencyRecord
 			if err := json.Unmarshal(raw, &record); err == nil && strings.TrimSpace(record.JobID) != "" {
-				return record.JobID, false, nil
+				return record, nil
 			}
 			lastErr = errors.New("media job idempotency record is empty or corrupt")
 		} else {
-			lastErr = readErr
+			lastErr = err
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	return "", false, fmt.Errorf("read media job idempotency record: %w", lastErr)
+	return idempotencyRecord{}, lastErr
+}
+
+func idempotencyStale(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	return time.Since(info.ModTime()) > idempotencyStaleAfter
 }
 
 func (j *journal) removeIdempotency(tenant, clientJobID string) {
@@ -171,7 +208,8 @@ func (j *journal) get(tenant, jobID string) (Job, error) {
 }
 
 // list returns every job in the journal. The tenant comes from the directory
-// name; idempotency records and temp files are skipped.
+// name; idempotency records and temp files are skipped. A serving process uses
+// listTenant so it never reads another tenant's job input.
 func (j *journal) list() ([]Job, error) {
 	tenants, err := os.ReadDir(j.root)
 	if err != nil {
@@ -185,23 +223,37 @@ func (j *journal) list() ([]Job, error) {
 		if !tenantEntry.IsDir() || strings.HasPrefix(tenantEntry.Name(), ".") {
 			continue
 		}
-		tenant := tenantEntry.Name()
-		entries, err := os.ReadDir(j.tenantDir(tenant))
+		tenantJobs, err := j.listTenant(tenantEntry.Name())
 		if err != nil {
 			continue
 		}
-		for _, entry := range entries {
-			name := entry.Name()
-			if entry.IsDir() || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "idem-") || !strings.HasSuffix(name, ".json") {
-				continue
-			}
-			jobID := strings.TrimSuffix(name, ".json")
-			job, err := j.get(tenant, jobID)
-			if err != nil {
-				continue
-			}
-			jobs = append(jobs, job)
+		jobs = append(jobs, tenantJobs...)
+	}
+	return jobs, nil
+}
+
+// listTenant returns one tenant's jobs. A missing tenant directory is empty,
+// not an error (a fresh deployment has no jobs yet).
+func (j *journal) listTenant(tenant string) ([]Job, error) {
+	entries, err := os.ReadDir(j.tenantDir(tenant))
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
 		}
+		return nil, err
+	}
+	var jobs []Job
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "idem-") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		jobID := strings.TrimSuffix(name, ".json")
+		job, err := j.get(tenant, jobID)
+		if err != nil {
+			continue
+		}
+		jobs = append(jobs, job)
 	}
 	return jobs, nil
 }

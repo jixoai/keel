@@ -40,10 +40,20 @@ var ErrUnsupportedKind = errors.New("unsupported media job kind")
 // ErrInvalidInput wraps a request-shape failure. The message is caller-facing.
 var ErrInvalidInput = errors.New("invalid media job input")
 
-// ErrNotCancellable reports a job whose provider work already started. The
-// provider has no cancel API, so the job is left running instead of pretending
-// otherwise.
+// ErrNotCancellable reports a running job whose provider work already started.
+// The provider has no cancel API, so the job is left running instead of
+// pretending otherwise.
 var ErrNotCancellable = errors.New("media job cannot be cancelled")
+
+// ErrJobTerminal reports a cancel attempt on a job that already reached a
+// terminal status. It is distinct from ErrNotCancellable so the HTTP layer does
+// not claim a completed job is "running".
+var ErrJobTerminal = errors.New("media job is already terminal")
+
+// ErrSessionNotFound reports a session that does not exist in the caller's
+// tenant. The HTTP layer maps it to 404 without revealing whether the session
+// exists in another tenant.
+var ErrSessionNotFound = errors.New("media job session not found")
 
 // ErrTenantNotServed reports a tenant this serving instance does not host. A
 // keel serve process owns one tenant's model document and credentials, so
@@ -84,6 +94,11 @@ type Error struct {
 
 // Job is one durable job fact. TenantID is directory-scoped in the journal and
 // never serialized into the file itself.
+//
+// Input is persisted verbatim because a restart must re-execute the same
+// request. It is bounded by the 1 MiB HTTP body cap and may contain
+// caller-supplied data: URLs or presigned URLs; the journal directory is 0700,
+// files are 0600, and the input is never included in an API response.
 type Job struct {
 	ID             string                  `json:"jobId"`
 	TenantID       string                  `json:"-"`

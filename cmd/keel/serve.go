@@ -1741,12 +1741,17 @@ func runServe(parent context.Context, opts serveOptions) error {
 			}
 		}
 		return nil, errors.New("no video model is configured for this tenant")
-	}, log)
+	}, func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {
+		// A caller-supplied session must belong to this tenant. The job is an
+		// external resource; it cannot invent a layerfs owner namespace.
+		_, exists, err := st.SessionOwner(ctx, tenantID, sessionID)
+		return exists, err
+	}, mediaJobReferenceValidator(fileStore), log)
 	if err != nil {
 		return fmt.Errorf("media jobs: %w", err)
 	}
 	mediaJobService.Start(ctx)
-	closers = append(closers, func(context.Context) { mediaJobService.Close() })
+	closers = append(closers, func(ctx context.Context) { mediaJobService.CloseContext(ctx) })
 	if opts.teardownCloser != nil {
 		closers = append(closers, opts.teardownCloser)
 	}
@@ -1848,10 +1853,13 @@ func runServe(parent context.Context, opts serveOptions) error {
 		CASDir:          opts.CASDir,
 		Product:         product.api,
 		// External media jobs (jixoai/keel#487): the same process-wide durable
-		// journal the serve layer started; nil would answer 503.
-		MediaJobs:      mediaJobService,
-		SessionOwner:   newSessionOwner(st, product.access),
-		SessionCreator: newAccountSessionOwner(st, product.access),
+		// journal the serve layer started; nil would answer 503. Job-scoped
+		// artifact reads use the same owner-checked layerfs reader as the
+		// session artifact route.
+		MediaJobs:         mediaJobService,
+		MediaJobArtifacts: sessionArtifactsFor(fileStore),
+		SessionOwner:      newSessionOwner(st, product.access),
+		SessionCreator:    newAccountSessionOwner(st, product.access),
 		// Plugin approvals live in a per-tenant derived session; a client must
 		// not be able to create that row and mint questions there.
 		ReservedSessionID: func(tenantID, sessionID uuid.UUID) bool {

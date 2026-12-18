@@ -625,6 +625,10 @@ var rules = []Rule{
 	route(http.MethodPost, "/v1/media/jobs", ModeKey, access.KeyMediaInvoke),
 	route(http.MethodGet, "/v1/media/jobs/{id}", ModeKey, access.KeyMediaRead),
 	route(http.MethodPost, "/v1/media/jobs/{id}/cancel", ModeKey, access.KeyMediaInvoke),
+	// Job artifacts are tenant-scoped media reads: the handler also requires
+	// the job to list the blob, and the layerfs reader re-checks owner.
+	route(http.MethodGet, "/v1/media/jobs/{id}/artifacts/{ref}", ModeKey, access.KeyMediaRead),
+	route(http.MethodHead, "/v1/media/jobs/{id}/artifacts/{ref}", ModeKey, access.KeyMediaRead),
 
 	// --- application discovery and quota ------------------------------------
 	route(http.MethodGet, "/v1/capabilities", ModeKey, access.KeyAppRead),

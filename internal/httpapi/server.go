@@ -180,6 +180,9 @@ type Config struct {
 	// status/cancel reads). Nil answers 503: the deployment has no durable job
 	// journal wired, and an in-memory fallback would lose queued work.
 	MediaJobs MediaJobService
+	// MediaJobArtifacts is the owner-checked layerfs reader behind
+	// GET/HEAD /v1/media/jobs/{id}/artifacts/{ref}. Nil answers 501 there.
+	MediaJobArtifacts MediaJobArtifactReader
 }
 
 // errKernelUnwired is the explicit failure of an edge write endpoint when the

@@ -27,10 +27,16 @@ $KEEL_HOME/media-jobs/<tenant>/idem-<sha256(tenant, clientJobId)>.json
 - 原子写：同目录 temp 文件 → `Chmod(0600)` → `Write` → `Sync` → `Rename` →
   best-effort 目录 fsync。
 - root 解析：`KEEL_HOME`；否则 `<KEEL_CAS_DIR>/media-jobs`；否则
-  `os.TempDir()/keel-media-jobs` 并告警（与 layerfs Phase A 的 ephemeral 取舍一致）。
+  `os.UserCacheDir()/keel/media-jobs`；只有用户缓存目录不可用时才退到
+  `<tmp>/keel-media-jobs-<user>` 并告警。root 创建/修正为 0700，不再使用固定的
+  世界可写 `/tmp/keel-media-jobs`。
+- 幂等记录在 job 落盘前写入；若进程在两者之间崩溃，记录超过 10 分钟 stale
+  窗口后会被释放并重新 claim，不会永久烧掉 `clientJobId`。
 - 单进程假设：serve 进程是 journal 的唯一 writer。多节点共享同一 DB 时该文件
   journal 不是全局幂等；切换到 DB 表时 API 与执行契约不变（见 proposal Impact）。
 - 不做 job 列表/清理：记录保留，避免删除后 `clientJobId` 幂等窗口重新打开。
+- Follow-up（不阻塞第一版）：每 5s 全量扫描所有历史 job 是 O(history)；后续改成
+  `queued/running` 索引或内存 pending 集合。
 
 ## 3. 状态机
 
@@ -40,6 +46,7 @@ submit -> queued --worker claim--> running --provider terminal--> succeeded
                                       \-> shutdown (ctx cancel) -> running (restart resumes)
 queued --cancel--> cancelled
 running --cancel--> 409 cancel_not_supported
+succeeded/failed --cancel--> 409 job_terminal
 ```
 
 - worker claim 与 cancel 在同一进程互斥（service mutex）：先 claim 则 cancel 看到
@@ -48,6 +55,10 @@ running --cancel--> 409 cancel_not_supported
   终态，保留 `running`，下次启动重新入队。provider 自己的 15 分钟超时会给出
   timeout/`TaskID`，不会触发重提交。
 - `queued` 持久化后才入队；队列满时保持 `queued`，恢复 ticker 重新入队。
+- `ServingTenant` 不只限制 submit：recover、enqueue、claim 三处都过滤。一个
+  共享 journal root 中的其它 tenant 保持 queued，本进程不会用错模型/凭据执行它。
+- `CloseContext` 接收 teardown 预算；provider 调用不响应取消时也不会阻塞
+  进程退出，进行中的 job 保留 running 供下次恢复。
 
 ## 4. 执行契约
 
@@ -69,11 +80,23 @@ res, err := videoTool.Execute(ctx, job.ID, args, nil)
   地方看到句柄；它不是成功响应的公开字段（`json:"-"`）。
 - 成功产物是 `mediaadapter.Artifact`（layerfs `blobId`/MIME/size/尺寸/时长）。
   session 缺省为 jobId；显式 session 决定 layerfs retention owner 与可读回路径。
+- 显式 session MUST 在 submit 前校验 `(tenant, session)` 存在；随机 UUID 不再
+  静默产生孤儿 owner。
+- 产物统一走 `GET|HEAD /v1/media/jobs/{id}/artifacts/{index|blobId}`：job 查找
+  先按 tenant 隔离，handler 只接受 job 已列出的 blob，再由
+  `artifactstore.Reader` 复核 `(tenant, session)` owner 与 retention，最后
+  `http.ServeContent` 流式返回（MIME、Range、HEAD）。无 session 的 job 用 jobId
+  owner，只能经该路由读回。
+- `sha256:` 输入引用在 submit 前用同一 `artifactstore.Reader` 校验
+  `(tenant, session)` owner；否则拒绝 400，不能借内容哈希读他人产物。
 
 ## 5. 安全
 
 - tenant 目录由 `X-Tenant-ID`（UUID）决定；路径中的 job id 先按 UUID 校验，
   防止路径穿越。
-- 错误消息统一 `logsafe.Redact`；provider URL、API key、请求体不进入 job journal
-  或 HTTP 响应。
+- 错误消息统一 `logsafe.Redact`，并把绝对 http(s) URL 替换为 `[redacted-url]`；
+  provider URL/API key 不进入错误响应。
+- job journal 必须保存恢复所需的 caller input（请求体上限 1 MiB），因此可能含
+  `data:` 或预签名 URL；这是有意的持久化取舍：tenant 目录 0700、文件 0600，
+  input 不出现在 status 响应/日志中。provider URL/API key 仍不得进入 journal。
 - `kind`/`input` 先校验再落盘；非法输入返回 400，不产生 queued job。

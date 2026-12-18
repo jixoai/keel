@@ -33,10 +33,20 @@ type Config struct {
 	// Runner executes one job; normally VideoRunner.
 	Runner Runner
 	// ServingTenant, when set, is the only tenant this process serves. A
-	// different X-Tenant-ID is refused at submit instead of running under the
-	// wrong model/credential configuration. Empty accepts every tenant (tests
-	// and a multi-tenant embedder that supplies its own runner).
+	// different X-Tenant-ID is refused at submit, and recovery/claim/worker
+	// paths also filter it so a shared journal root can never execute another
+	// tenant's job under this tenant's model/credential configuration. Empty
+	// accepts every tenant (tests and a multi-tenant embedder that supplies
+	// per-tenant runners).
 	ServingTenant string
+	// SessionExists validates that a caller-supplied session exists in the
+	// tenant before a job is persisted. Nil with a non-empty session fails
+	// closed: a random UUID must not silently create an orphan layerfs owner.
+	SessionExists func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error)
+	// ValidateReference validates a caller-supplied sha256: layerfs reference
+	// against the job's (tenant, session) owner marker. Nil with a sha256:
+	// reference fails closed; https:/data: references are pass-through.
+	ValidateReference func(ctx context.Context, tenantID, sessionID uuid.UUID, ref string) error
 	// Workers bounds concurrent provider executions. Zero uses 2.
 	Workers int
 	// QueueSize bounds the in-memory hand-off. A full queue leaves the job
@@ -132,22 +142,26 @@ func (s *Service) Start(ctx context.Context) {
 	}
 	s.started = true
 	s.ctx, s.cancel = context.WithCancel(ctx)
+	s.wg.Add(1 + s.cfg.Workers)
 	startCtx := s.ctx
 	s.mu.Unlock()
 
 	s.recover(startCtx)
 	for i := 0; i < s.cfg.Workers; i++ {
-		s.wg.Add(1)
 		go s.worker(startCtx)
 	}
-	s.wg.Add(1)
 	go s.recoverLoop(startCtx)
 }
 
-// Close stops the workers. In-flight jobs are left in the running state on
-// purpose: the next process re-enqueues them and resumes the provider task
-// instead of resubmitting it.
+// Close is CloseContext with no deadline (tests and embedders).
 func (s *Service) Close() {
+	s.CloseContext(context.Background())
+}
+
+// CloseContext stops the workers and waits, but never beyond ctx. In-flight
+// jobs are left in the running state on purpose: the next process re-enqueues
+// them and resumes the provider task instead of resubmitting it.
+func (s *Service) CloseContext(ctx context.Context) {
 	if s == nil {
 		return
 	}
@@ -157,7 +171,16 @@ func (s *Service) Close() {
 	if cancel != nil {
 		cancel()
 	}
-	s.wg.Wait()
+	done := make(chan struct{})
+	go func() {
+		s.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		s.log.Warn("media job workers did not stop within the teardown budget", "err", ctx.Err())
+	}
 }
 
 // Submit validates and persists a job, then hands it to the bounded worker
@@ -186,6 +209,11 @@ func (s *Service) Submit(ctx context.Context, tenant string, request SubmitReque
 	if len(session) > maxSessionLength {
 		return Job{}, fmt.Errorf("%w: session is longer than %d bytes", ErrInvalidInput, maxSessionLength)
 	}
+	tenantID, err := uuid.Parse(tenant)
+	if err != nil {
+		return Job{}, fmt.Errorf("%w: X-Tenant-ID must be a UUID", ErrInvalidInput)
+	}
+	var sessionID uuid.UUID
 	if session != "" {
 		// The session is the layerfs retention/readback owner; a non-UUID value
 		// would store artifacts the session artifact route can never resolve.
@@ -194,12 +222,30 @@ func (s *Service) Submit(ctx context.Context, tenant string, request SubmitReque
 			return Job{}, fmt.Errorf("%w: session must be a UUID", ErrInvalidInput)
 		}
 		session = parsed.String()
+		sessionID = parsed
+		if s.cfg.SessionExists == nil {
+			// Fail closed: without a tenant/session check a random UUID would
+			// silently create an orphan layerfs owner.
+			return Job{}, fmt.Errorf("%w: session validation is not configured", ErrInvalidInput)
+		}
+		exists, err := s.cfg.SessionExists(ctx, tenantID, sessionID)
+		if err != nil {
+			return Job{}, fmt.Errorf("validate media job session: %w", err)
+		}
+		if !exists {
+			return Job{}, ErrSessionNotFound
+		}
 	}
 	jobID := uuid.NewString()
 	if session == "" {
 		// The job id is itself a stable UUID, so a caller that did not bind a
-		// session still has a coherent layerfs retention owner.
+		// session still has a coherent layerfs retention owner. Artifacts are
+		// readable through the job-scoped artifact route, not a session route.
 		session = jobID
+		sessionID = uuid.MustParse(jobID)
+	}
+	if err := s.validateReferences(ctx, tenantID, sessionID, input); err != nil {
+		return Job{}, err
 	}
 	now := s.cfg.Now()
 	job := Job{
@@ -287,8 +333,10 @@ func (s *Service) Cancel(ctx context.Context, tenant, jobID string) (Job, error)
 			return Job{}, err
 		}
 		return job, nil
-	default:
+	case StatusRunning:
 		return job, ErrNotCancellable
+	default:
+		return job, ErrJobTerminal
 	}
 }
 
@@ -307,6 +355,29 @@ func validateInput(input Input) (Input, error) {
 		return Input{}, fmt.Errorf("%w: at most %d reference images are accepted", ErrInvalidInput, maxReferenceImages)
 	}
 	return input, nil
+}
+
+// validateReferences checks every sha256: layerfs reference belongs to the
+// job's (tenant, session) owner. A caller must not be able to point the worker
+// at another tenant/session's artifact by knowing its content hash.
+func (s *Service) validateReferences(ctx context.Context, tenantID, sessionID uuid.UUID, input Input) error {
+	refs := make([]string, 0, 1+len(input.ReferenceImageURLs))
+	if strings.TrimSpace(input.ImageURL) != "" {
+		refs = append(refs, input.ImageURL)
+	}
+	refs = append(refs, input.ReferenceImageURLs...)
+	for _, ref := range refs {
+		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(ref)), "sha256:") {
+			continue
+		}
+		if s.cfg.ValidateReference == nil {
+			return fmt.Errorf("%w: sha256 image references require reference validation", ErrInvalidInput)
+		}
+		if err := s.cfg.ValidateReference(ctx, tenantID, sessionID, strings.TrimSpace(ref)); err != nil {
+			return fmt.Errorf("%w: an image reference is not owned by this tenant/session", ErrInvalidInput)
+		}
+	}
+	return nil
 }
 
 func tenantScope(tenant string) (string, error) {
@@ -358,7 +429,7 @@ func (s *Service) waitForJob(ctx context.Context, tenant, jobID string) (Job, er
 }
 
 func (s *Service) enqueue(key jobKey) {
-	if key.id == "" || key.tenant == "" {
+	if key.id == "" || key.tenant == "" || !s.serves(key.tenant) {
 		return
 	}
 	s.mu.Lock()
@@ -431,6 +502,11 @@ func (s *Service) runJob(ctx context.Context, key jobKey) {
 // mutex. Cancel uses the same mutex, so exactly one of "cancel" and "claim"
 // wins; a running job can never be locally cancelled.
 func (s *Service) claim(key jobKey) (Job, error) {
+	if !s.serves(key.tenant) {
+		// Defense in depth: recovery/enqueue already filter, but a stale queue
+		// entry must never execute under another tenant's configuration.
+		return Job{}, ErrNotFound
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	job, err := s.journal.get(key.tenant, key.id)
@@ -524,12 +600,26 @@ func usagePointer(usage mediaadapter.Usage) *mediaadapter.Usage {
 }
 
 func (s *Service) recover(ctx context.Context) {
-	jobs, err := s.journal.list()
+	var (
+		jobs []Job
+		err  error
+	)
+	if serving := strings.TrimSpace(s.cfg.ServingTenant); serving != "" {
+		// Read only the serving tenant's directory: another tenant's job input
+		// must not even be loaded into this process.
+		jobs, err = s.journal.listTenant(serving)
+	} else {
+		jobs, err = s.journal.list()
+	}
 	if err != nil {
 		s.log.Warn("media job recovery scan failed", "err", err)
 		return
 	}
 	for _, job := range jobs {
+		if !s.serves(job.TenantID) {
+			// Defense in depth if a caller supplied the full list.
+			continue
+		}
 		if job.Status != StatusQueued && job.Status != StatusRunning {
 			continue
 		}
