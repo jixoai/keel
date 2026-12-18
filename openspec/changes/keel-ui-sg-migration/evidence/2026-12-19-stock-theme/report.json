@@ -1,0 +1,3039 @@
+{
+  "change": "keel-ui-sg-migration",
+  "slice": "1b — stock nsh-solid-glass theme (Owner 2026-12-19)",
+  "generatedAt": "2026-12-18T19:21:50.882Z",
+  "codeCommit": "efdca72b",
+  "baseCommit": "10dd30ad",
+  "diffBaseCommit": "b7f0d02d3dc29129fd1311e1b043fd652314da6f",
+  "sourceDirtyAtCapture": [],
+  "builds": {
+    "before": {
+      "commit": "10dd30ad",
+      "dir": "/tmp/keel-stock-builds/before",
+      "package": {
+        "sha256": "c0602f3f1d57eff49ea555eb2ffe5d2a29e526efd7186b40c841211a72e81644",
+        "files": 83
+      },
+      "theme": {
+        "file": "app.09537fb3fa.js",
+        "brands": [
+          "#286247",
+          "#b5d8bf"
+        ],
+        "oldBrandHexPresent": [
+          "#286247",
+          "#b5d8bf"
+        ],
+        "stockOklchPresent": []
+      }
+    },
+    "after": {
+      "commit": "efdca72b",
+      "dir": "/tmp/keel-stock-builds/after/Keel",
+      "package": {
+        "sha256": "c20e883e8b001811446220081a0729a3fc2869b391f18f7f4e66acda4321d61e",
+        "files": 83
+      },
+      "theme": {
+        "file": "app.dcd6546b86.js",
+        "brands": [
+          "oklch(0.68 0.13 165)",
+          "oklch(0.78 0.13 166)"
+        ],
+        "oldBrandHexPresent": [],
+        "stockOklchPresent": [
+          "oklch(0.68 0.13 165)",
+          "oklch(0.78 0.13 166)"
+        ]
+      }
+    }
+  },
+  "stockBrandHex": {
+    "light": "#2eb184",
+    "dark": "#54d2a4"
+  },
+  "oldBrandHex": {
+    "light": "#286247",
+    "dark": "#b5d8bf"
+  },
+  "matrix": {
+    "viewports": [
+      "1280x900",
+      "390x844"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "locales": [
+      "en",
+      "zh"
+    ],
+    "screens": [
+      "board",
+      "records",
+      "settings-models",
+      "teams"
+    ]
+  },
+  "assertions": [
+    {
+      "name": "before theme brand is the Keel override",
+      "pass": true,
+      "detail": "before brands=#286247, #b5d8bf"
+    },
+    {
+      "name": "after theme brand is the stock sg value",
+      "pass": true,
+      "detail": "after brands=oklch(0.68 0.13 165), oklch(0.78 0.13 166)"
+    },
+    {
+      "name": "computed stock brand hex",
+      "pass": true,
+      "detail": "computed={\"light\":\"#2eb184\",\"dark\":\"#54d2a4\"} expected={\"light\":\"#2eb184\",\"dark\":\"#54d2a4\"}"
+    },
+    {
+      "name": "after bundle has no Keel brand hex",
+      "pass": true,
+      "detail": "found=[]"
+    },
+    {
+      "name": "before bundle carries the Keel brand hex",
+      "pass": true,
+      "detail": "found=[\"#286247\",\"#b5d8bf\"]"
+    },
+    {
+      "name": "before/board/1280/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=930 lang=en"
+    },
+    {
+      "name": "before/records/1280/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=479 lang=en"
+    },
+    {
+      "name": "before/settings-models/1280/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=1972 lang=en"
+    },
+    {
+      "name": "before/teams/1280/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=488 lang=en"
+    },
+    {
+      "name": "before/board/1280/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=930 lang=en"
+    },
+    {
+      "name": "before/records/1280/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=479 lang=en"
+    },
+    {
+      "name": "before/settings-models/1280/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=1972 lang=en"
+    },
+    {
+      "name": "before/teams/1280/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=488 lang=en"
+    },
+    {
+      "name": "before/board/1280/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=564 lang=en"
+    },
+    {
+      "name": "before/board/1280/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=303 lang=en"
+    },
+    {
+      "name": "before/records/1280/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=188 lang=en"
+    },
+    {
+      "name": "before/records/1280/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=124 lang=en"
+    },
+    {
+      "name": "before/settings-models/1280/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=1250 lang=en"
+    },
+    {
+      "name": "before/settings-models/1280/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=325 lang=en"
+    },
+    {
+      "name": "before/teams/1280/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=312 lang=en"
+    },
+    {
+      "name": "before/teams/1280/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=213 lang=en"
+    },
+    {
+      "name": "before/board/1280/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=564 lang=en"
+    },
+    {
+      "name": "before/board/1280/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=303 lang=en"
+    },
+    {
+      "name": "before/records/1280/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=188 lang=en"
+    },
+    {
+      "name": "before/records/1280/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=124 lang=en"
+    },
+    {
+      "name": "before/settings-models/1280/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=1250 lang=en"
+    },
+    {
+      "name": "before/settings-models/1280/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=325 lang=en"
+    },
+    {
+      "name": "before/teams/1280/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=312 lang=en"
+    },
+    {
+      "name": "before/teams/1280/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=213 lang=en"
+    },
+    {
+      "name": "before/board/390/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=779 lang=en"
+    },
+    {
+      "name": "before/records/390/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=459 lang=en"
+    },
+    {
+      "name": "before/settings-models/390/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=1664 lang=en"
+    },
+    {
+      "name": "before/teams/390/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=484 lang=en"
+    },
+    {
+      "name": "before/board/390/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=779 lang=en"
+    },
+    {
+      "name": "before/records/390/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=459 lang=en"
+    },
+    {
+      "name": "before/settings-models/390/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=1664 lang=en"
+    },
+    {
+      "name": "before/teams/390/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=484 lang=en"
+    },
+    {
+      "name": "before/board/390/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=511 lang=en"
+    },
+    {
+      "name": "before/board/390/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=265 lang=en"
+    },
+    {
+      "name": "before/records/390/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=182 lang=en"
+    },
+    {
+      "name": "before/records/390/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=122 lang=en"
+    },
+    {
+      "name": "before/settings-models/390/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=1122 lang=en"
+    },
+    {
+      "name": "before/settings-models/390/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=255 lang=en"
+    },
+    {
+      "name": "before/teams/390/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=318 lang=en"
+    },
+    {
+      "name": "before/teams/390/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=216 lang=en"
+    },
+    {
+      "name": "before/board/390/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=511 lang=en"
+    },
+    {
+      "name": "before/board/390/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=265 lang=en"
+    },
+    {
+      "name": "before/records/390/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=182 lang=en"
+    },
+    {
+      "name": "before/records/390/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=122 lang=en"
+    },
+    {
+      "name": "before/settings-models/390/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=1122 lang=en"
+    },
+    {
+      "name": "before/settings-models/390/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=255 lang=en"
+    },
+    {
+      "name": "before/teams/390/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=318 lang=en"
+    },
+    {
+      "name": "before/teams/390/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=216 lang=en"
+    },
+    {
+      "name": "after/board/1280/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=930 lang=en"
+    },
+    {
+      "name": "after/records/1280/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=479 lang=en"
+    },
+    {
+      "name": "after/settings-models/1280/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=1972 lang=en"
+    },
+    {
+      "name": "after/teams/1280/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=488 lang=en"
+    },
+    {
+      "name": "after/board/1280/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=930 lang=en"
+    },
+    {
+      "name": "after/records/1280/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=479 lang=en"
+    },
+    {
+      "name": "after/settings-models/1280/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=1972 lang=en"
+    },
+    {
+      "name": "after/teams/1280/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=488 lang=en"
+    },
+    {
+      "name": "after/board/1280/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=564 lang=en"
+    },
+    {
+      "name": "after/board/1280/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=303 lang=en"
+    },
+    {
+      "name": "after/records/1280/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=188 lang=en"
+    },
+    {
+      "name": "after/records/1280/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=124 lang=en"
+    },
+    {
+      "name": "after/settings-models/1280/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=1250 lang=en"
+    },
+    {
+      "name": "after/settings-models/1280/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=325 lang=en"
+    },
+    {
+      "name": "after/teams/1280/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=312 lang=en"
+    },
+    {
+      "name": "after/teams/1280/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=213 lang=en"
+    },
+    {
+      "name": "after/board/1280/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=564 lang=en"
+    },
+    {
+      "name": "after/board/1280/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=303 lang=en"
+    },
+    {
+      "name": "after/records/1280/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=188 lang=en"
+    },
+    {
+      "name": "after/records/1280/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=124 lang=en"
+    },
+    {
+      "name": "after/settings-models/1280/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=1250 lang=en"
+    },
+    {
+      "name": "after/settings-models/1280/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=325 lang=en"
+    },
+    {
+      "name": "after/teams/1280/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=312 lang=en"
+    },
+    {
+      "name": "after/teams/1280/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=213 lang=en"
+    },
+    {
+      "name": "after/board/390/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=779 lang=en"
+    },
+    {
+      "name": "after/records/390/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=459 lang=en"
+    },
+    {
+      "name": "after/settings-models/390/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=1664 lang=en"
+    },
+    {
+      "name": "after/teams/390/light/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=484 lang=en"
+    },
+    {
+      "name": "after/board/390/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=779 lang=en"
+    },
+    {
+      "name": "after/records/390/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=459 lang=en"
+    },
+    {
+      "name": "after/settings-models/390/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=1664 lang=en"
+    },
+    {
+      "name": "after/teams/390/dark/en: screen rendered",
+      "pass": true,
+      "detail": "textLength=484 lang=en"
+    },
+    {
+      "name": "after/board/390/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=511 lang=en"
+    },
+    {
+      "name": "after/board/390/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=265 lang=en"
+    },
+    {
+      "name": "after/records/390/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=182 lang=en"
+    },
+    {
+      "name": "after/records/390/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=122 lang=en"
+    },
+    {
+      "name": "after/settings-models/390/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=1122 lang=en"
+    },
+    {
+      "name": "after/settings-models/390/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=255 lang=en"
+    },
+    {
+      "name": "after/teams/390/light/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=318 lang=en"
+    },
+    {
+      "name": "after/teams/390/light: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=216 lang=en"
+    },
+    {
+      "name": "after/board/390/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=511 lang=en"
+    },
+    {
+      "name": "after/board/390/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=265 lang=en"
+    },
+    {
+      "name": "after/records/390/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=182 lang=en"
+    },
+    {
+      "name": "after/records/390/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=122 lang=en"
+    },
+    {
+      "name": "after/settings-models/390/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=1122 lang=en"
+    },
+    {
+      "name": "after/settings-models/390/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=255 lang=en"
+    },
+    {
+      "name": "after/teams/390/dark/zh: screen rendered",
+      "pass": true,
+      "detail": "textLength=318 lang=en"
+    },
+    {
+      "name": "after/teams/390/dark: zh-CN copy",
+      "pass": true,
+      "detail": "cjk=216 lang=en"
+    },
+    {
+      "name": "board/1280/light/en: before hash differs from after",
+      "pass": true,
+      "detail": "76f9e21a9e5e != ad6d20b1005c (luma 0.7878 vs 0.7806)"
+    },
+    {
+      "name": "records/1280/light/en: before hash differs from after",
+      "pass": true,
+      "detail": "c8593aef5537 != d33998edc8c4 (luma 0.808 vs 0.8071)"
+    },
+    {
+      "name": "settings-models/1280/light/en: before hash differs from after",
+      "pass": true,
+      "detail": "1dde1e61d407 != a52934a4366f (luma 0.8565 vs 0.8563)"
+    },
+    {
+      "name": "teams/1280/light/en: before hash differs from after",
+      "pass": true,
+      "detail": "c28ee1c9fe5c != 492e17e73aae (luma 0.797 vs 0.7959)"
+    },
+    {
+      "name": "board/1280/dark/en: before hash differs from after",
+      "pass": true,
+      "detail": "844db2b06afd != 95b5c2b9257e (luma 0.0289 vs 0.0247)"
+    },
+    {
+      "name": "records/1280/dark/en: before hash differs from after",
+      "pass": true,
+      "detail": "f6ad323bf230 != 482c04125b2e (luma 0.0119 vs 0.01)"
+    },
+    {
+      "name": "settings-models/1280/dark/en: before hash differs from after",
+      "pass": true,
+      "detail": "d77269686e13 != 049ac4bcb152 (luma 0.0299 vs 0.0294)"
+    },
+    {
+      "name": "teams/1280/dark/en: before hash differs from after",
+      "pass": true,
+      "detail": "cf9241d1141c != 95484cd9013c (luma 0.0163 vs 0.0142)"
+    },
+    {
+      "name": "board/1280/light/zh: before hash differs from after",
+      "pass": true,
+      "detail": "92a468e2ac4a != 7efe6d6ddb66 (luma 0.7878 vs 0.7806)"
+    },
+    {
+      "name": "records/1280/light/zh: before hash differs from after",
+      "pass": true,
+      "detail": "fb0808736325 != f55d118b0613 (luma 0.8085 vs 0.8077)"
+    },
+    {
+      "name": "settings-models/1280/light/zh: before hash differs from after",
+      "pass": true,
+      "detail": "0ba9621efc80 != 95215b129e03 (luma 0.8593 vs 0.8591)"
+    },
+    {
+      "name": "teams/1280/light/zh: before hash differs from after",
+      "pass": true,
+      "detail": "4a0d6d85c23a != 32c7181d35ab (luma 0.7977 vs 0.797)"
+    },
+    {
+      "name": "board/1280/dark/zh: before hash differs from after",
+      "pass": true,
+      "detail": "95fdc5b99118 != f4bc94114f6c (luma 0.0285 vs 0.0244)"
+    },
+    {
+      "name": "records/1280/dark/zh: before hash differs from after",
+      "pass": true,
+      "detail": "1a1d0d475ad7 != bd83417353a9 (luma 0.0116 vs 0.0097)"
+    },
+    {
+      "name": "settings-models/1280/dark/zh: before hash differs from after",
+      "pass": true,
+      "detail": "c6081b6fcf0a != 96abb89e6b00 (luma 0.0284 vs 0.0279)"
+    },
+    {
+      "name": "teams/1280/dark/zh: before hash differs from after",
+      "pass": true,
+      "detail": "370016a5efe6 != 57d705afdfea (luma 0.0155 vs 0.0135)"
+    },
+    {
+      "name": "board/390/light/en: before hash differs from after",
+      "pass": true,
+      "detail": "a96ae7882798 != 6953ed7a6a16 (luma 0.7503 vs 0.7357)"
+    },
+    {
+      "name": "records/390/light/en: before hash differs from after",
+      "pass": true,
+      "detail": "47d435b81d99 != ca2ad0f1846b (luma 0.7885 vs 0.7867)"
+    },
+    {
+      "name": "settings-models/390/light/en: before hash differs from after",
+      "pass": true,
+      "detail": "bcf5e4f9789c != 744440fbfd5f (luma 0.8471 vs 0.8469)"
+    },
+    {
+      "name": "teams/390/light/en: before hash differs from after",
+      "pass": true,
+      "detail": "3d81c37596a4 != 6fc3501ac80d (luma 0.7657 vs 0.7633)"
+    },
+    {
+      "name": "board/390/dark/en: before hash differs from after",
+      "pass": true,
+      "detail": "5119ac1a0591 != 9c1ee8d9df2a (luma 0.061 vs 0.0546)"
+    },
+    {
+      "name": "records/390/dark/en: before hash differs from after",
+      "pass": true,
+      "detail": "20a12cbcb1e8 != 64a00d18b455 (luma 0.0225 vs 0.0208)"
+    },
+    {
+      "name": "settings-models/390/dark/en: before hash differs from after",
+      "pass": true,
+      "detail": "48b0756d355f != 4c3aaf3dd25b (luma 0.0525 vs 0.0519)"
+    },
+    {
+      "name": "teams/390/dark/en: before hash differs from after",
+      "pass": true,
+      "detail": "b8829d24912f != 749896180d25 (luma 0.0394 vs 0.0372)"
+    },
+    {
+      "name": "board/390/light/zh: before hash differs from after",
+      "pass": true,
+      "detail": "d0868452c425 != 348918e628cb (luma 0.7507 vs 0.7366)"
+    },
+    {
+      "name": "records/390/light/zh: before hash differs from after",
+      "pass": true,
+      "detail": "b3cc981d08da != fb7dcd9eeb02 (luma 0.7897 vs 0.7884)"
+    },
+    {
+      "name": "settings-models/390/light/zh: before hash differs from after",
+      "pass": true,
+      "detail": "399fbefe953d != 6cab9b5d1cfe (luma 0.8552 vs 0.8551)"
+    },
+    {
+      "name": "teams/390/light/zh: before hash differs from after",
+      "pass": true,
+      "detail": "098c26f5652f != 3138b70a997d (luma 0.7683 vs 0.7669)"
+    },
+    {
+      "name": "board/390/dark/zh: before hash differs from after",
+      "pass": true,
+      "detail": "c4da482765c8 != 0633365da5d1 (luma 0.0594 vs 0.0532)"
+    },
+    {
+      "name": "records/390/dark/zh: before hash differs from after",
+      "pass": true,
+      "detail": "88d9c9feae1b != 73b0da339d85 (luma 0.0218 vs 0.0202)"
+    },
+    {
+      "name": "settings-models/390/dark/zh: before hash differs from after",
+      "pass": true,
+      "detail": "5aa2520ee448 != 229614d2a35f (luma 0.0488 vs 0.0483)"
+    },
+    {
+      "name": "teams/390/dark/zh: before hash differs from after",
+      "pass": true,
+      "detail": "576d69e1cecd != ae8e7e60d0cb (luma 0.0365 vs 0.0346)"
+    },
+    {
+      "name": "before/board/1280/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7878 dark=0.0289"
+    },
+    {
+      "name": "before/board/1280/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7878"
+    },
+    {
+      "name": "before/board/1280/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0289"
+    },
+    {
+      "name": "before/records/1280/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.808 dark=0.0119"
+    },
+    {
+      "name": "before/records/1280/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.808"
+    },
+    {
+      "name": "before/records/1280/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0119"
+    },
+    {
+      "name": "before/settings-models/1280/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8565 dark=0.0299"
+    },
+    {
+      "name": "before/settings-models/1280/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8565"
+    },
+    {
+      "name": "before/settings-models/1280/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0299"
+    },
+    {
+      "name": "before/teams/1280/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.797 dark=0.0163"
+    },
+    {
+      "name": "before/teams/1280/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.797"
+    },
+    {
+      "name": "before/teams/1280/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0163"
+    },
+    {
+      "name": "before/board/1280/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7878 dark=0.0285"
+    },
+    {
+      "name": "before/board/1280/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7878"
+    },
+    {
+      "name": "before/board/1280/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0285"
+    },
+    {
+      "name": "before/records/1280/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8085 dark=0.0116"
+    },
+    {
+      "name": "before/records/1280/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8085"
+    },
+    {
+      "name": "before/records/1280/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0116"
+    },
+    {
+      "name": "before/settings-models/1280/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8593 dark=0.0284"
+    },
+    {
+      "name": "before/settings-models/1280/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8593"
+    },
+    {
+      "name": "before/settings-models/1280/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0284"
+    },
+    {
+      "name": "before/teams/1280/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7977 dark=0.0155"
+    },
+    {
+      "name": "before/teams/1280/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7977"
+    },
+    {
+      "name": "before/teams/1280/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0155"
+    },
+    {
+      "name": "before/board/390/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7503 dark=0.061"
+    },
+    {
+      "name": "before/board/390/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7503"
+    },
+    {
+      "name": "before/board/390/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.061"
+    },
+    {
+      "name": "before/records/390/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7885 dark=0.0225"
+    },
+    {
+      "name": "before/records/390/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7885"
+    },
+    {
+      "name": "before/records/390/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0225"
+    },
+    {
+      "name": "before/settings-models/390/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8471 dark=0.0525"
+    },
+    {
+      "name": "before/settings-models/390/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8471"
+    },
+    {
+      "name": "before/settings-models/390/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0525"
+    },
+    {
+      "name": "before/teams/390/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7657 dark=0.0394"
+    },
+    {
+      "name": "before/teams/390/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7657"
+    },
+    {
+      "name": "before/teams/390/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0394"
+    },
+    {
+      "name": "before/board/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7507 dark=0.0594"
+    },
+    {
+      "name": "before/board/390/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7507"
+    },
+    {
+      "name": "before/board/390/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0594"
+    },
+    {
+      "name": "before/records/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7897 dark=0.0218"
+    },
+    {
+      "name": "before/records/390/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7897"
+    },
+    {
+      "name": "before/records/390/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0218"
+    },
+    {
+      "name": "before/settings-models/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8552 dark=0.0488"
+    },
+    {
+      "name": "before/settings-models/390/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8552"
+    },
+    {
+      "name": "before/settings-models/390/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0488"
+    },
+    {
+      "name": "before/teams/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7683 dark=0.0365"
+    },
+    {
+      "name": "before/teams/390/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7683"
+    },
+    {
+      "name": "before/teams/390/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0365"
+    },
+    {
+      "name": "after/board/1280/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7806 dark=0.0247"
+    },
+    {
+      "name": "after/board/1280/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7806"
+    },
+    {
+      "name": "after/board/1280/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0247"
+    },
+    {
+      "name": "after/records/1280/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8071 dark=0.01"
+    },
+    {
+      "name": "after/records/1280/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8071"
+    },
+    {
+      "name": "after/records/1280/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.01"
+    },
+    {
+      "name": "after/settings-models/1280/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8563 dark=0.0294"
+    },
+    {
+      "name": "after/settings-models/1280/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8563"
+    },
+    {
+      "name": "after/settings-models/1280/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0294"
+    },
+    {
+      "name": "after/teams/1280/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7959 dark=0.0142"
+    },
+    {
+      "name": "after/teams/1280/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7959"
+    },
+    {
+      "name": "after/teams/1280/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0142"
+    },
+    {
+      "name": "after/board/1280/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7806 dark=0.0244"
+    },
+    {
+      "name": "after/board/1280/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7806"
+    },
+    {
+      "name": "after/board/1280/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0244"
+    },
+    {
+      "name": "after/records/1280/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8077 dark=0.0097"
+    },
+    {
+      "name": "after/records/1280/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8077"
+    },
+    {
+      "name": "after/records/1280/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0097"
+    },
+    {
+      "name": "after/settings-models/1280/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8591 dark=0.0279"
+    },
+    {
+      "name": "after/settings-models/1280/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8591"
+    },
+    {
+      "name": "after/settings-models/1280/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0279"
+    },
+    {
+      "name": "after/teams/1280/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.797 dark=0.0135"
+    },
+    {
+      "name": "after/teams/1280/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.797"
+    },
+    {
+      "name": "after/teams/1280/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0135"
+    },
+    {
+      "name": "after/board/390/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7357 dark=0.0546"
+    },
+    {
+      "name": "after/board/390/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7357"
+    },
+    {
+      "name": "after/board/390/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0546"
+    },
+    {
+      "name": "after/records/390/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7867 dark=0.0208"
+    },
+    {
+      "name": "after/records/390/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7867"
+    },
+    {
+      "name": "after/records/390/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0208"
+    },
+    {
+      "name": "after/settings-models/390/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8469 dark=0.0519"
+    },
+    {
+      "name": "after/settings-models/390/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8469"
+    },
+    {
+      "name": "after/settings-models/390/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0519"
+    },
+    {
+      "name": "after/teams/390/en: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7633 dark=0.0372"
+    },
+    {
+      "name": "after/teams/390/en: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7633"
+    },
+    {
+      "name": "after/teams/390/en: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0372"
+    },
+    {
+      "name": "after/board/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7366 dark=0.0532"
+    },
+    {
+      "name": "after/board/390/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7366"
+    },
+    {
+      "name": "after/board/390/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0532"
+    },
+    {
+      "name": "after/records/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7884 dark=0.0202"
+    },
+    {
+      "name": "after/records/390/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7884"
+    },
+    {
+      "name": "after/records/390/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0202"
+    },
+    {
+      "name": "after/settings-models/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8551 dark=0.0483"
+    },
+    {
+      "name": "after/settings-models/390/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.8551"
+    },
+    {
+      "name": "after/settings-models/390/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0483"
+    },
+    {
+      "name": "after/teams/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7669 dark=0.0346"
+    },
+    {
+      "name": "after/teams/390/zh: light luminance is correct",
+      "pass": true,
+      "detail": "light=0.7669"
+    },
+    {
+      "name": "after/teams/390/zh: dark luminance is correct",
+      "pass": true,
+      "detail": "dark=0.0346"
+    },
+    {
+      "name": "before/board/1280/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/records/1280/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/settings-models/1280/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/teams/1280/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/board/1280/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/records/1280/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/settings-models/1280/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/teams/1280/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/board/1280/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/records/1280/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/settings-models/1280/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/teams/1280/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/board/1280/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/records/1280/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/settings-models/1280/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/teams/1280/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/board/390/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/records/390/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/settings-models/390/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/teams/390/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/board/390/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/records/390/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/settings-models/390/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/teams/390/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/board/390/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/records/390/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/settings-models/390/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/teams/390/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "before/board/390/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/records/390/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/settings-models/390/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "before/teams/390/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/board/1280/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/records/1280/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/settings-models/1280/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/teams/1280/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/board/1280/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/records/1280/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/settings-models/1280/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/teams/1280/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/board/1280/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/records/1280/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/settings-models/1280/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/teams/1280/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/board/1280/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/records/1280/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/settings-models/1280/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/teams/1280/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/board/390/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/records/390/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/settings-models/390/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/teams/390/light/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/board/390/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/records/390/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/settings-models/390/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/teams/390/dark/en: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/board/390/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/records/390/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/settings-models/390/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/teams/390/light/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到深色主题"
+    },
+    {
+      "name": "after/board/390/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/records/390/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/settings-models/390/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "after/teams/390/dark/zh: theme applied",
+      "pass": true,
+      "detail": "label=切换到浅色主题"
+    },
+    {
+      "name": "changed files covered (UNCOVERED=0)",
+      "pass": true,
+      "detail": "0 uncovered"
+    },
+    {
+      "name": "source tree clean at capture",
+      "pass": true,
+      "detail": "no tracked changes"
+    }
+  ],
+  "summary": {
+    "captures": 64,
+    "assertions": 295,
+    "failed": 0,
+    "uncovered": []
+  },
+  "changedFiles": [
+    {
+      "path": "openspec/changes/keel-ui-sg-migration/evidence/2026-12-19-stock-theme/capture.mjs",
+      "screens": [],
+      "note": "non-visual: this generator; its output is report.json/report.html plus the shots."
+    },
+    {
+      "path": "openspec/changes/keel-ui-sg-migration/proposal.md",
+      "screens": [],
+      "note": "documentation: openspec validate --strict."
+    },
+    {
+      "path": "openspec/changes/keel-ui-sg-migration/specs/solid-glass-adoption/spec.md",
+      "screens": [],
+      "note": "documentation: openspec validate --strict."
+    },
+    {
+      "path": "openspec/changes/keel-ui-sg-migration/tasks.md",
+      "screens": [],
+      "note": "documentation: openspec validate --strict."
+    },
+    {
+      "path": "web/src/open-intelligent/ui/tokens.ts",
+      "screens": [],
+      "note": "non-visual: catalog token surface; covered by nsh check and the plugin render tests, no product route changes."
+    },
+    {
+      "path": "web/src/ui/kit/layout/materials.test.ts",
+      "screens": [],
+      "note": "non-visual: contrast regression test, run separately (13 passed)."
+    },
+    {
+      "path": "web/src/ui/kit/layout/materials.ts",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "shell gradient/tint now uses sidebar/popover; visible on every screenshot's chrome."
+    },
+    {
+      "path": "web/src/ui/kit/tokens.ts",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "legacy getters read stock tokens; the same four screens render through them."
+    },
+    {
+      "path": "web/src/ui/solid-glass.smoke.test.tsx",
+      "screens": [],
+      "note": "non-visual: asserts token(\"brand\") = #2eb184/#54d2a4, run separately (1 passed)."
+    },
+    {
+      "path": "web/theme.solid-glass.json",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "stock cssVars plus four technical tokens; the four-screen matrix proves the result."
+    }
+  ],
+  "captures": [
+    {
+      "phase": "before",
+      "screen": "board",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/before/board-1280-light-en.png",
+      "bytes": 138749,
+      "sha256": "76f9e21a9e5e38cd98aee189ac33a3712852a8120fdae7d3bf0dfb0b3e12aa8a",
+      "averageLuminance": 0.7878,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 930,
+        "cjk": 76,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "records",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/before/records-1280-light-en.png",
+      "bytes": 67144,
+      "sha256": "c8593aef55376c261282a7062a66b216885c9b7e64f72744c71a55a3d221b567",
+      "averageLuminance": 0.808,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 479,
+        "cjk": 0,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "settings-models",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/before/settings-models-1280-light-en.png",
+      "bytes": 155745,
+      "sha256": "1dde1e61d407a5322dda378b200e3a9208f6c787b118795da853712082cfb853",
+      "averageLuminance": 0.8565,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 1972,
+        "cjk": 20,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "teams",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/before/teams-1280-light-en.png",
+      "bytes": 94937,
+      "sha256": "c28ee1c9fe5c591019be99a8c6d2378e2aefe2cce978856b81d053354b53f325",
+      "averageLuminance": 0.797,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 488,
+        "cjk": 121,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "board",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/before/board-1280-dark-en.png",
+      "bytes": 127573,
+      "sha256": "844db2b06afd5deb9328931433e6a87a7608cea0524dfed3ff9c074741286974",
+      "averageLuminance": 0.0289,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 930,
+        "cjk": 76,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "records",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/before/records-1280-dark-en.png",
+      "bytes": 63247,
+      "sha256": "f6ad323bf230f1e8c5881101493599ac84f5ca1e80929409a9dd0e0af7c80753",
+      "averageLuminance": 0.0119,
+      "minLuminance": 0.0037,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 479,
+        "cjk": 0,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "settings-models",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/before/settings-models-1280-dark-en.png",
+      "bytes": 133484,
+      "sha256": "d77269686e13daa683e885955168a6e1a47e493ce7c83a8cff403dbc75bb475f",
+      "averageLuminance": 0.0299,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 1972,
+        "cjk": 20,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "teams",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/before/teams-1280-dark-en.png",
+      "bytes": 87276,
+      "sha256": "cf9241d1141cfd4275cdb02aa1ae240458e6759d669b42e986f840d3deb85996",
+      "averageLuminance": 0.0163,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 488,
+        "cjk": 121,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "board",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/board-1280-light-zh.png",
+      "bytes": 145739,
+      "sha256": "92a468e2ac4af178c1145aa8e545ef9bd35e52ab7e0ac89720acd5027d987c41",
+      "averageLuminance": 0.7878,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 564,
+        "cjk": 303,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "records",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/records-1280-light-zh.png",
+      "bytes": 68685,
+      "sha256": "fb08087363256fb1fb74b6b71cc87097dea2eae104c06dafe8110cc5e12fc6f8",
+      "averageLuminance": 0.8085,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 188,
+        "cjk": 124,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "settings-models",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/settings-models-1280-light-zh.png",
+      "bytes": 154970,
+      "sha256": "0ba9621efc805e701f2ab1623e824296595cccfc303f3fb496571735015bd5d8",
+      "averageLuminance": 0.8593,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 1250,
+        "cjk": 325,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "teams",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/teams-1280-light-zh.png",
+      "bytes": 94189,
+      "sha256": "4a0d6d85c23aa9861d700eb58da1ab9a602f04e4a0ebf68349f59a80a578a411",
+      "averageLuminance": 0.7977,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 312,
+        "cjk": 213,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "board",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/board-1280-dark-zh.png",
+      "bytes": 132936,
+      "sha256": "95fdc5b99118f74be76f68d6f48cf6f55bb754e50e847c2047c9e0f7d5c73f0c",
+      "averageLuminance": 0.0285,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 564,
+        "cjk": 303,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "records",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/records-1280-dark-zh.png",
+      "bytes": 63508,
+      "sha256": "1a1d0d475ad723b45c9cc8eb739928ef544b6168d12cfb6f6ea1fdab8389a27f",
+      "averageLuminance": 0.0116,
+      "minLuminance": 0.0037,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 188,
+        "cjk": 124,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "settings-models",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/settings-models-1280-dark-zh.png",
+      "bytes": 130762,
+      "sha256": "c6081b6fcf0a27badf66df8963fc263a1cdd0501cdb9fc60db6fe56d8991a5fd",
+      "averageLuminance": 0.0284,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 1250,
+        "cjk": 325,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "teams",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/teams-1280-dark-zh.png",
+      "bytes": 86465,
+      "sha256": "370016a5efe6d33c64ad519fe0716de985807ee85a403c00909cae301281f99c",
+      "averageLuminance": 0.0155,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 312,
+        "cjk": 213,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "board",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/before/board-390-light-en.png",
+      "bytes": 77048,
+      "sha256": "a96ae78827981cfd3da9beb00bb94e9ba75134128f5cec7007111545aa0bf1f9",
+      "averageLuminance": 0.7503,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 779,
+        "cjk": 76,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "records",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/before/records-390-light-en.png",
+      "bytes": 51624,
+      "sha256": "47d435b81d996664ea16211c9d9a2bab4732214de6cc53bc234bd886294c6906",
+      "averageLuminance": 0.7885,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 459,
+        "cjk": 0,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "settings-models",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/before/settings-models-390-light-en.png",
+      "bytes": 80327,
+      "sha256": "bcf5e4f9789cb6d45270687e9dc749e7e3d0e002181c5ae421d4aca51aec469f",
+      "averageLuminance": 0.8471,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 1664,
+        "cjk": 20,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "teams",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/before/teams-390-light-en.png",
+      "bytes": 79062,
+      "sha256": "3d81c37596a41ded0d9df7105c3a1488a0a19092a3f1b961fccecb8a7c62fc70",
+      "averageLuminance": 0.7657,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 484,
+        "cjk": 121,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "board",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/before/board-390-dark-en.png",
+      "bytes": 71055,
+      "sha256": "5119ac1a0591239a7dbce429ac18f882ab3e00e225f2ffed497fc5862a789505",
+      "averageLuminance": 0.061,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 779,
+        "cjk": 76,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "records",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/before/records-390-dark-en.png",
+      "bytes": 46203,
+      "sha256": "20a12cbcb1e818df5476cedfd412718366c067ac1e9957eb46647993e24458f0",
+      "averageLuminance": 0.0225,
+      "minLuminance": 0.0037,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 459,
+        "cjk": 0,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "settings-models",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/before/settings-models-390-dark-en.png",
+      "bytes": 67149,
+      "sha256": "48b0756d355f13d429bf97f00a5dfa4c257b858d6d907ad0496ca5ff9b1b56dd",
+      "averageLuminance": 0.0525,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 1664,
+        "cjk": 20,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "teams",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/before/teams-390-dark-en.png",
+      "bytes": 69854,
+      "sha256": "b8829d24912f518893867adb4326f00caed045cd6e53f7bdd8151610f3e191b0",
+      "averageLuminance": 0.0394,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 484,
+        "cjk": 121,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "board",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/board-390-light-zh.png",
+      "bytes": 81991,
+      "sha256": "d0868452c425a717addce3e71a529bad4f79d0c77d5061865d00d784da8436fa",
+      "averageLuminance": 0.7507,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 511,
+        "cjk": 265,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "records",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/records-390-light-zh.png",
+      "bytes": 54049,
+      "sha256": "b3cc981d08daed18c85ca8e20df6fc5c0380566857882cd752d325746494e9ac",
+      "averageLuminance": 0.7897,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 182,
+        "cjk": 122,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "settings-models",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/settings-models-390-light-zh.png",
+      "bytes": 84457,
+      "sha256": "399fbefe953d3d8cfba1c1cca51d09dea8bd0607675ba154c53257121a4a2c61",
+      "averageLuminance": 0.8552,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 1122,
+        "cjk": 255,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "teams",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/teams-390-light-zh.png",
+      "bytes": 80356,
+      "sha256": "098c26f5652f96da5aa8bd07ef586d9f83dd0e3dd4ca7d668d7dddbd44742d1f",
+      "averageLuminance": 0.7683,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 318,
+        "cjk": 216,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "board",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/board-390-dark-zh.png",
+      "bytes": 75098,
+      "sha256": "c4da482765c8e2566bb16d2d06633c6466e120957cf695efe95477078ccb0f01",
+      "averageLuminance": 0.0594,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 511,
+        "cjk": 265,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "records",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/records-390-dark-zh.png",
+      "bytes": 47525,
+      "sha256": "88d9c9feae1b6a0f818e51d6a066d3eb068035da5eb00ff7c8b73ec67fcdcf7f",
+      "averageLuminance": 0.0218,
+      "minLuminance": 0.0037,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 182,
+        "cjk": 122,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "settings-models",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/settings-models-390-dark-zh.png",
+      "bytes": 68618,
+      "sha256": "5aa2520ee448e9b3a13e1379b4cd9a74a17efbb35c9ab90f87cb69def4fac62b",
+      "averageLuminance": 0.0488,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 1122,
+        "cjk": 255,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "before",
+      "screen": "teams",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/teams-390-dark-zh.png",
+      "bytes": 70752,
+      "sha256": "576d69e1cecd4bc02d49b264b6a51690538f718d23792876c6b1cc046827866c",
+      "averageLuminance": 0.0365,
+      "minLuminance": 0.0037,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 318,
+        "cjk": 216,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "board",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/after/board-1280-light-en.png",
+      "bytes": 139813,
+      "sha256": "ad6d20b1005c2411f63e720f0300294bc987094c45feb6923e3c9cbf20f252c1",
+      "averageLuminance": 0.7806,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 930,
+        "cjk": 76,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "records",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/after/records-1280-light-en.png",
+      "bytes": 68290,
+      "sha256": "d33998edc8c4b3fd9e1547dad8fd82b0ea42d6b3a3b33375aa10dd14e13b2632",
+      "averageLuminance": 0.8071,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 479,
+        "cjk": 0,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "settings-models",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/after/settings-models-1280-light-en.png",
+      "bytes": 155716,
+      "sha256": "a52934a4366fe1a53245317504ac2b7d2194623a95ebf68d22d2a67790152292",
+      "averageLuminance": 0.8563,
+      "minLuminance": 0.0037,
+      "maxLuminance": 0.9722,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 1972,
+        "cjk": 20,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "teams",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/after/teams-1280-light-en.png",
+      "bytes": 95552,
+      "sha256": "492e17e73aaee30760e7f05c950e581a9a1c0015605a16d3a499239791d095e5",
+      "averageLuminance": 0.7959,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 488,
+        "cjk": 121,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "board",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/after/board-1280-dark-en.png",
+      "bytes": 118106,
+      "sha256": "95b5c2b9257efaf68993ba2f363ec5731939f18787984db07a349673b2ea5312",
+      "averageLuminance": 0.0247,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 930,
+        "cjk": 76,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "records",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/after/records-1280-dark-en.png",
+      "bytes": 57514,
+      "sha256": "482c04125b2e3645ca3bef3e15b134c29bfe9df4e5925138f4db91061b9952af",
+      "averageLuminance": 0.01,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 479,
+        "cjk": 0,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "settings-models",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/after/settings-models-1280-dark-en.png",
+      "bytes": 130737,
+      "sha256": "049ac4bcb1524c4a5399d739f160675b26124a6c396da682c7555521878bde86",
+      "averageLuminance": 0.0294,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 1972,
+        "cjk": 20,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "teams",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/after/teams-1280-dark-en.png",
+      "bytes": 78994,
+      "sha256": "95484cd9013c607205987e143cac15e9e94eab8572307a04cceaf30f860deb1a",
+      "averageLuminance": 0.0142,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 488,
+        "cjk": 121,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "board",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/board-1280-light-zh.png",
+      "bytes": 146843,
+      "sha256": "7efe6d6ddb66d3d3bb67141920210c9bc2ef39f4699d9df9209dbaf9047582d5",
+      "averageLuminance": 0.7806,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 564,
+        "cjk": 303,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "records",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/records-1280-light-zh.png",
+      "bytes": 69808,
+      "sha256": "f55d118b06132bd9605bf5180f010585eb51fcf7f2a34f5ba218f5e3f6189e25",
+      "averageLuminance": 0.8077,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 188,
+        "cjk": 124,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "settings-models",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/settings-models-1280-light-zh.png",
+      "bytes": 155000,
+      "sha256": "95215b129e0386d4e0cb78f55e8542be7f4733b26a07c99dc4bc48ad620a3ca9",
+      "averageLuminance": 0.8591,
+      "minLuminance": 0.0037,
+      "maxLuminance": 0.9722,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 1250,
+        "cjk": 325,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "teams",
+      "viewport": "1280",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/teams-1280-light-zh.png",
+      "bytes": 94772,
+      "sha256": "32c7181d35ab629522fbf7780b76008f2ee3bb16eaeb0d49e94c5d0ff9ed8127",
+      "averageLuminance": 0.797,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 312,
+        "cjk": 213,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "board",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/board-1280-dark-zh.png",
+      "bytes": 123353,
+      "sha256": "f4bc94114f6cb39e20a172e12fcb0a544698badbeeda41a7f2dd41e15000c500",
+      "averageLuminance": 0.0244,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 564,
+        "cjk": 303,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "records",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/records-1280-dark-zh.png",
+      "bytes": 58107,
+      "sha256": "bd83417353a927d9654477c4719f6b0972c960e91d96ee6178575b8ecccbf696",
+      "averageLuminance": 0.0097,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 188,
+        "cjk": 124,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "settings-models",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/settings-models-1280-dark-zh.png",
+      "bytes": 128798,
+      "sha256": "96abb89e6b008668eb42960f640d7e28e83ec8858c56ac65e3e8d733c4b99206",
+      "averageLuminance": 0.0279,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 1250,
+        "cjk": 325,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "teams",
+      "viewport": "1280",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/teams-1280-dark-zh.png",
+      "bytes": 78649,
+      "sha256": "57d705afdfea59617f0e248c20cdf84160a79f6cf0109e35b7490043598fc688",
+      "averageLuminance": 0.0135,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 1280,
+      "height": 900,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 312,
+        "cjk": 213,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "board",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/after/board-390-light-en.png",
+      "bytes": 76980,
+      "sha256": "6953ed7a6a16f7f808361c1c86523532af0cf44c12bd8af79cff3e96359f5ed1",
+      "averageLuminance": 0.7357,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 779,
+        "cjk": 76,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "records",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/after/records-390-light-en.png",
+      "bytes": 51802,
+      "sha256": "ca2ad0f1846b8bf52856816194a2f92685d3fb6af3d08288dee24948d3decb3c",
+      "averageLuminance": 0.7867,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 459,
+        "cjk": 0,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "settings-models",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/after/settings-models-390-light-en.png",
+      "bytes": 80276,
+      "sha256": "744440fbfd5f7bf32d66c203504f943f6e0f2d922ff11684798a5dba9ea3274b",
+      "averageLuminance": 0.8469,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 1664,
+        "cjk": 20,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "teams",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "en",
+      "file": "shots/after/teams-390-light-en.png",
+      "bytes": 79130,
+      "sha256": "6fc3501ac80dca69a1f327c7c30b187dab0d1d0c31f3f3252ec9c05bce74b37b",
+      "averageLuminance": 0.7633,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 484,
+        "cjk": 121,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "board",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/after/board-390-dark-en.png",
+      "bytes": 64673,
+      "sha256": "9c1ee8d9df2a1b9b24f296c1fdd88e6dfcacb33ccf680cb551cddaa1b8a6d37d",
+      "averageLuminance": 0.0546,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 779,
+        "cjk": 76,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "records",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/after/records-390-dark-en.png",
+      "bytes": 43723,
+      "sha256": "64a00d18b45540d2d6a3befb8558f7a396ad975d783bb8f540d6fe2eed751221",
+      "averageLuminance": 0.0208,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 459,
+        "cjk": 0,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "settings-models",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/after/settings-models-390-dark-en.png",
+      "bytes": 65369,
+      "sha256": "4c3aaf3dd25be364e5f45d26c39e0a1ddf88c7bc7cd10ef983042c0461aa1843",
+      "averageLuminance": 0.0519,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 1664,
+        "cjk": 20,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "teams",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "en",
+      "file": "shots/after/teams-390-dark-en.png",
+      "bytes": 65433,
+      "sha256": "749896180d259d4f2cf958fbded4672c8c8ebbd147d104a72a5a21e6cfacc82e",
+      "averageLuminance": 0.0372,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 484,
+        "cjk": 121,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "board",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/board-390-light-zh.png",
+      "bytes": 81732,
+      "sha256": "348918e628cb96adeab362b0b6ca9e363fdd3b8adf2ea2d113f9781ab834dd8d",
+      "averageLuminance": 0.7366,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 511,
+        "cjk": 265,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "records",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/records-390-light-zh.png",
+      "bytes": 54202,
+      "sha256": "fb7dcd9eeb022d4b9f362e35a61de27c6cb8fdd408634ef230c129ccca51ec38",
+      "averageLuminance": 0.7884,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 182,
+        "cjk": 122,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "settings-models",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/settings-models-390-light-zh.png",
+      "bytes": 84434,
+      "sha256": "6cab9b5d1cfef056ec4eeba288392076cb26b8639811199db75bf8dbfae7a3c1",
+      "averageLuminance": 0.8551,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.9722,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 1122,
+        "cjk": 255,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "teams",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/teams-390-light-zh.png",
+      "bytes": 80251,
+      "sha256": "3138b70a997d0dc241947d4ec5b050f8261e1fa1548c1b98c02e8bd3c8d2803a",
+      "averageLuminance": 0.7669,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到深色主题",
+        "lang": "en",
+        "textLength": 318,
+        "cjk": 216,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "board",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/board-390-dark-zh.png",
+      "bytes": 68203,
+      "sha256": "0633365da5d1cd14cd218b8ae7c974cbde9ddc3935a81e61e82fbc6693e33b51",
+      "averageLuminance": 0.0532,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 511,
+        "cjk": 265,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "records",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/records-390-dark-zh.png",
+      "bytes": 45074,
+      "sha256": "73b0da339d859ca0ba5970ac61bfbce813b08207c99726b6efa53b958696a87c",
+      "averageLuminance": 0.0202,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 182,
+        "cjk": 122,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "settings-models",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/settings-models-390-dark-zh.png",
+      "bytes": 67269,
+      "sha256": "229614d2a35f650e162c850f49782877e7fda40358125725e9bd9ed52daa979c",
+      "averageLuminance": 0.0483,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 1122,
+        "cjk": 255,
+        "title": "Keel"
+      }
+    },
+    {
+      "phase": "after",
+      "screen": "teams",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/teams-390-dark-zh.png",
+      "bytes": 66400,
+      "sha256": "ae8e7e60d0cb84d9c4af6f06a841373b8883cdd75c1adffa5f068b76497b78a3",
+      "averageLuminance": 0.0346,
+      "minLuminance": 0.0024,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844,
+      "facts": {
+        "label": "切换到浅色主题",
+        "lang": "en",
+        "textLength": 318,
+        "cjk": 216,
+        "title": "Keel"
+      }
+    }
+  ]
+}
