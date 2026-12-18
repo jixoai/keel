@@ -24,6 +24,11 @@ Both are user-visible: a toolbar action can vanish, and a phone user gets a
   it provides a `menu` (the default of `foldable` becomes `Boolean(menu)`), and
   even an explicit `foldable={true}` cannot fold a tool with no menu row. A
   `fold="unit"` group containing such a tool stays whole instead of splitting.
+- When the kept tools still exceed the bar there is a fallback: the bar's
+  track and groups wrap their rows inside the bar's width, so the
+  `ToolbarOverflow` trigger never leaves the bar and every no-menu /
+  `foldable={false}` tool stays visible and pressable (nothing is shrunk or
+  clipped).
 - Phone layouts (window under 768 points, the same band `Command` uses) hold
   the 44px touch floor:
   - the overflow trigger gets `touchTargetStyle`,
@@ -34,9 +39,10 @@ Both are user-visible: a toolbar action can vanish, and a phone user gets a
   - the folding budget reserves 44px for the trigger instead of 28.
 - The `Toolbar` preview demo gains one tool without a `menu` (`标尺`, priority
   0) so the packaged preview exercises the defect and its fix; no entry,
-  variant or state is added. The new non-renderable `TouchTargetContext`
-  export is classified in `EXCLUDED_KIT_EXPORTS` (one map line; #469 is
-  already merged, so no listbox/entry overlap).
+  variant or state is added. `TouchTargetContext` lives in the kit-internal
+  `components/touch-target.ts`, outside the public barrel, so no public export
+  or `EXCLUDED_KIT_EXPORTS` entry is added (#469 is already merged, so no
+  listbox/entry overlap).
 - Focused TUI tests (`harness-toolbar-followup.tsx`,
   `toolbar-followup.test.tsx`) pin both contracts, including the red path.
 - Script-generated before/after evidence from packaged previews at
@@ -55,7 +61,8 @@ Both are user-visible: a toolbar action can vanish, and a phone user gets a
 
 At 390 the bar's trigger and every visible tool own a 44×44 press target with
 no horizontal overflow; a tool without a `menu` never disappears when the bar
-folds, while tools with a `menu` still fold and their menu rows stay complete
-and pressable. The focused tests, deterministic gates and kit TUI suite are
-green, and the before/after evidence is script-generated with UNCOVERED=0 and
-`sourceDirty=false` bound to the code head.
+folds (and when nothing can fold, the bar wraps inside its own width so the
+trigger stays on it), while tools with a `menu` still fold and their menu rows
+stay complete and pressable. The focused tests, deterministic gates and kit TUI
+suite are green, and the before/after evidence is script-generated with
+UNCOVERED=0 and `sourceDirty=false` bound to the code head.

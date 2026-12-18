@@ -36,6 +36,24 @@ whose members are not all foldable MUST stay whole.
   labels and permanent rows, choosing a folded row runs its callback and
   closes the menu, and the bar keeps its remaining tools pressable
 
+### Requirement: Toolbar MUST contain kept tools when folding cannot fit
+
+When no fold candidate remains and the kept tools plus `ToolbarOverflow`'s
+trigger exceed the bar, the bar MUST lay them out inside its own width (its
+row and groups wrap) instead of growing horizontally; every kept tool MUST
+stay visible and pressable without being clipped, and the trigger's right
+edge MUST be at or before the bar's right edge.
+
+#### Scenario: A bar with nothing left to fold keeps the trigger inside
+- **WHEN** a horizontal toolbar with `ToolbarOverflow` is 180px wide and every
+  tool it holds lacks a `menu` row (a unit group of three 60px tools, for
+  example), so no tool may fold and their combined width plus the trigger
+  exceeds the bar
+- **THEN** the bar lays the kept tools out inside its own box by wrapping its
+  rows (and a unit group wraps inside the group), every kept tool stays
+  visible and pressable without being clipped, and the overflow trigger's
+  right edge is at or before the bar's right edge
+
 ### Requirement: Toolbar MUST hold the 44px touch floor on phone layouts
 
 On a phone layout (a window under 768 points, non-terminal), the toolbar MUST

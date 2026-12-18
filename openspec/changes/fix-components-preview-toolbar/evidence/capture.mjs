@@ -72,9 +72,12 @@ const dirHash = (dir) => {
 const SOURCE_FILES = [
   "web/src/ui/kit/components/toolbar.tsx",
   "web/src/ui/kit/components/styles.tsx",
+  "web/src/ui/kit/components/touch-target.ts",
   "web/src/ui/kit/components/button.tsx",
   "web/src/ui/kit/components/toggle.tsx",
   "web/kit/kit-manifest.tsx",
+  "web/kit/preview/preview-manifest.tsx",
+  "web/kit/kit-registry.generated.tsx",
   "web/src/ui/kit/components/harness-toolbar-followup.tsx",
   "web/src/ui/kit/components/toolbar-followup.test.tsx",
   "openspec/changes/fix-components-preview-toolbar/proposal.md",
@@ -259,8 +262,12 @@ const check = (name, pass, detail) => {
   report.checks.push({ name, pass: Boolean(pass), detail });
   if (!pass) console.error("FAIL", name, detail);
 };
-const redCheck = (name, pass, detail) => {
-  report.redChecks.push({ name, pass: Boolean(pass), detail });
+/** A red check records how the before build failed: `size` means a box was
+ * measured (the asserted width/height), `absence` means the element or label
+ * was missing, so no size could be read. Keeping the two apart stops a
+ * swallowed element from counting as a measured defect. */
+const redCheck = (name, pass, detail, basis = "size") => {
+  report.redChecks.push({ name, pass: Boolean(pass), detail, basis, measured: basis === "size" });
   if (!pass) console.error("FAIL (red path)", name, detail);
 };
 const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -475,7 +482,7 @@ const capturePackage = async (browser, pkg, dist) => {
         check("interaction after: folded menu is complete and a row selects", labels.includes("标尺") && FOLDED_TOOLS.every((label) => rows?.labels.includes(label)) && rows?.labels.includes("清空格式") && menusAfter === 0, JSON.stringify(results.interactions.folded));
       }
       if (pkg === "before") {
-        redCheck("red interaction: before folded bar has no no-menu tool", !labels.includes("标尺") && !rows?.labels.includes("标尺"), JSON.stringify({ labels, rows: rows?.labels }));
+        redCheck("red interaction: before folded bar has no no-menu tool", !labels.includes("标尺") && !rows?.labels.includes("标尺"), JSON.stringify({ labels, rows: rows?.labels }), "absence");
       }
       check(`${pkg} interaction: folded interaction has 0 errors`, errors.errors.length === 0, errors.errors.join(" | "));
       await context.close();
@@ -546,7 +553,7 @@ try {
     const key = comboKey(viewport, theme, "folded", "default");
     const shot = before.shots.find((item) => item.key === key);
     const labels = shot?.probe?.toolbar?.labels ?? [];
-    redCheck(`red ${key}: before swallows the no-menu tool`, Boolean(shot?.probe) && !labels.includes("标尺"), JSON.stringify({ labels }));
+    redCheck(`red ${key}: before swallows the no-menu tool`, Boolean(shot?.probe) && !labels.includes("标尺"), JSON.stringify({ labels }), "absence");
   }
   for (const theme of THEMES) {
     for (const variant of ["horizontal", "vertical", "folded"]) {
@@ -554,12 +561,12 @@ try {
       const shot = before.shots.find((item) => item.key === key);
       const trigger = shot?.probe?.trigger;
       const toolBox = shot?.probe?.toolBox;
-      redCheck(`red ${key}: before trigger is below 44x44`, trigger && trigger.width < 44 && trigger.height < 44, JSON.stringify(trigger));
+      redCheck(`red ${key}: before trigger is below 44x44`, trigger && trigger.width < 44 && trigger.height < 44, JSON.stringify(trigger), "size");
       // The no-menu tool may already be swallowed at 390 on the before build;
-      // that is the other defect and still proves the tool was not a 44px
-      // target. Either observation satisfies this red check.
+      // that is the other defect. Record it as an absence observation, not as
+      // a measured box: a swallowed element has no size to compare with 44.
       const swallowed = !toolBox;
-      redCheck(`red ${key}: before tool box is below 44x44`, swallowed || (toolBox.width < 44 && toolBox.height < 44), JSON.stringify({ toolBox, swallowed }));
+      redCheck(`red ${key}: before tool box is below 44x44`, swallowed || (toolBox.width < 44 && toolBox.height < 44), JSON.stringify({ toolBox, swallowed }), swallowed ? "absence" : "size");
     }
   }
 } finally {
@@ -576,6 +583,8 @@ const missingRed = expectedRed.filter((name) => !redNames.has(name));
 report.uncovered = missingShots + missingChecks.length + missingRed.length;
 const failed = report.checks.filter((item) => !item.pass);
 const failedRed = report.redChecks.filter((item) => !item.pass);
+const redMeasured = report.redChecks.filter((item) => item.measured);
+const redUnmeasured = report.redChecks.filter((item) => !item.measured);
 report.summary = {
   total: report.checks.length,
   passed: report.checks.length - failed.length,
@@ -583,6 +592,9 @@ report.summary = {
   redTotal: report.redChecks.length,
   redPassed: report.redChecks.length - failedRed.length,
   redFailed: failedRed.length,
+  redMeasured: redMeasured.length,
+  redUnmeasured: redUnmeasured.length,
+  redMeasuredByAbsence: redUnmeasured.map((item) => item.name),
   combos: COMBOS,
   expectedShotsPerPackage: EXPECTED_SHOTS,
   shots: report.shots.filter((shot) => shot.shot).length,
@@ -603,7 +615,7 @@ for (const viewport of VIEWPORTS) for (const variant of VARIANTS) for (const sta
   shotRows.push(`<tr><td>${esc(viewport.name)}</td><td>${esc(variant)}</td><td>${esc(state)}</td><td>${cell(darkBefore)}</td><td>${cell(darkAfter)}</td><td>${cell(lightBefore)}</td><td>${cell(lightAfter)}</td></tr>`);
 }
 const checkRows = report.checks.map((item) => `<li class="${item.pass ? "pass" : "fail"}"><b>${item.pass ? "PASS" : "FAIL"}</b> ${esc(item.name)} <code>${esc(item.detail)}</code></li>`).join("\n");
-const redRows = report.redChecks.map((item) => `<li class="${item.pass ? "pass" : "fail"}"><b>${item.pass ? "FAILED AS EXPECTED" : "UNEXPECTED"}</b> ${esc(item.name)} <code>${esc(item.detail)}</code></li>`).join("\n");
+const redRows = report.redChecks.map((item) => `<li class="${item.pass ? "pass" : "fail"}"><b>${item.pass ? "FAILED AS EXPECTED" : "UNEXPECTED"}</b> <span class="basis">[${item.measured ? "measured size" : "observed absence, no size to measure"}]</span> ${esc(item.name)} <code>${esc(item.detail)}</code></li>`).join("\n");
 const html = `<!doctype html>
 <meta charset="utf-8">
 <title>fix-components-preview-toolbar evidence ${esc(RUN_ID)}</title>
@@ -614,6 +626,7 @@ const html = `<!doctype html>
   th, td { border: 1px solid #ddd; padding: 6px; vertical-align: top; text-align: left; }
   td img { width: 100%; max-width: 360px; display: block; }
   li { margin: 2px 0; } .pass b { color: #0a7d32; } .fail b { color: #b00020; }
+  .basis { color: #666; font-size: 11px; }
   code { color: #555; font-size: 11px; word-break: break-all; }
   .meta { background: #f6f6f6; padding: 12px; border-radius: 8px; }
 </style>
@@ -622,7 +635,7 @@ const html = `<!doctype html>
   <div>Issue: <code>jixoai/keel#466</code> · Refs #461 #463 #433</div>
   <div>After source: <code>${esc(report.sourceCommit)}</code> · sourceDirty <b>${report.sourceDirty}</b></div>
   <div>Before source: <code>${esc(report.before.sourceCommit)}</code> (base <code>${esc(report.before.sourceBase)}</code>) · demo-only patch sha256 <code>${esc(report.before.demoPatchSha256)}</code></div>
-  <div>Checks: ${report.summary.passed}/${report.summary.total} passed, ${report.summary.failed} failed · Red path: ${report.summary.redPassed}/${report.summary.redTotal} observed, ${report.summary.redFailed} unexpected</div>
+  <div>Checks: ${report.summary.passed}/${report.summary.total} passed, ${report.summary.failed} failed · Red path: ${report.summary.redPassed}/${report.summary.redTotal} observed, ${report.summary.redFailed} unexpected · measured sizes ${report.summary.redMeasured}, observed by absence ${report.summary.redUnmeasured} (${report.summary.redMeasuredByAbsence.map(esc).join("；") || "none"})</div>
   <div>Shots: ${report.summary.shots} · UNCOVERED: <b>${report.uncovered}</b> (missing shots ${missingShots}, missing checks ${missingChecks.length}, missing red checks ${missingRed.length})</div>
   <div>Ports: before ${esc(report.cleanup?.before?.port)} / after ${esc(report.cleanup?.after?.port)}; free after: ${report.cleanup?.before?.portFreeAfter} / ${report.cleanup?.after?.portFreeAfter}</div>
 </div>
