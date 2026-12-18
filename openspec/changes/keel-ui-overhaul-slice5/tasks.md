@@ -77,10 +77,10 @@
   reduced-motion 2/2、slice5 TUI evidence 4/4、teams.web tooltip 1/1。
   新增：Board Escape 在 `--target web` 与 TUI 都真实关闭并保留筛选；Teams tooltip
   hover 集成用例；Records export 44px 由浏览器证据断言。
-- 证据：`evidence/20261218-slice5/` — **776/776 checks、308 shots（290 unique）、5 组
+- 证据：`evidence/20261218-slice5/` — **776/776 checks、308 shots（286 unique）、5 组
   真实 nsh TUI cell dump、UNCOVERED=0、console 0/0、overflow 0**；成功面
   1280/390 × light/dark × zh/en before/after；Records 五态真实 App 壳（系统栏 + 一级
-  导航）after-only；`baseCommit=ae87746b`（最新 main）、`codeCommit=53ce6f03`、
+  导航）after-only；`baseCommit=da24a604`（最新 main）、`codeCommit=f35e6979`、
   `sourceDirtyAtCapture=[]`；fail-before
   日志证明 Live/频道行/英文中文兜底/`1 filters`/TUI 字形五条断言在基线失败。
 - 取舍：Board/Bots/Teams/Identity/Secrets 的非成功态由场景 harness 驱动（真实 fixture
