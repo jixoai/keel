@@ -221,7 +221,9 @@ Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 ## 从源码运行
 
 ```bash
-git clone https://github.com/jixoai/keel.git && cd keel
+git clone --recurse-submodules https://github.com/jixoai/keel.git && cd keel
+# fresh clone 直接 `cd web && nsh check` 需要 third_party/nsh-solid-glass；
+# 若已 clone 但未取 submodule：git submodule update --init third_party/nsh-solid-glass
 
 # 1. 构建 CLI（单一二进制；当前 release 显式带两个存储 tag）
 go build -o keel ./cmd/keel

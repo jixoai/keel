@@ -34,6 +34,11 @@ rustup 的 `llvm-ar` 目录在 `PATH` 内。CI 的 `web-extras` 作业安装同�
 
 ## 构建与运行
 
+> **fresh clone 先取 submodule**：`web/src/ui/solid-glass.ts` 直接 import
+> `third_party/nsh-solid-glass`，未初始化时 `nsh check` 会失败。clone 时用
+> `--recurse-submodules`，或在仓库根执行
+> `git submodule update --init third_party/nsh-solid-glass`。
+
 ```bash
 cd web
 

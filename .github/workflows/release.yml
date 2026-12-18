@@ -53,9 +53,9 @@ jobs:
           # The native client bundles the app, which imports the pinned Solid
           # Glass submodule through web/src/ui/solid-glass.ts (#488).
           submodules: true
-          # The upstream repo is private; set the repo secret
-          # NSH_SOLID_GLASS_TOKEN (PAT with read on keel + nsh-solid-glass)
-          # or make it public. Falls back to github.token.
+          # third_party/nsh-solid-glass is public, so github.token can read it.
+          # NSH_SOLID_GLASS_TOKEN is an optional fallback only; the checkout
+          # token expression stays as-is.
           token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
 
       # Official install (issue #181): exact tag means zero network resolution,
@@ -264,9 +264,9 @@ jobs:
           # The native client bundles the app, which imports the pinned Solid
           # Glass submodule through web/src/ui/solid-glass.ts (#488).
           submodules: true
-          # The upstream repo is private; set the repo secret
-          # NSH_SOLID_GLASS_TOKEN (PAT with read on keel + nsh-solid-glass)
-          # or make it public. Falls back to github.token.
+          # third_party/nsh-solid-glass is public, so github.token can read it.
+          # NSH_SOLID_GLASS_TOKEN is an optional fallback only; the checkout
+          # token expression stays as-is.
           token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
 
       - uses: native-shell/setup-nsh@v1
@@ -366,9 +366,9 @@ jobs:
           # The packaged web client bundles the app, which imports the pinned
           # Solid Glass submodule through web/src/ui/solid-glass.ts (#488).
           submodules: true
-          # The upstream repo is private; set the repo secret
-          # NSH_SOLID_GLASS_TOKEN (PAT with read on keel + nsh-solid-glass)
-          # or make it public. Falls back to github.token.
+          # third_party/nsh-solid-glass is public, so github.token can read it.
+          # NSH_SOLID_GLASS_TOKEN is an optional fallback only; the checkout
+          # token expression stays as-is.
           token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
 
       # Official install (issue #181): exact tag means zero network resolution,

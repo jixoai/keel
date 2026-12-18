@@ -17,7 +17,8 @@ scripts/package-web.sh                      # 静态站点 → web/dist/web/keel
 
 `scripts/package-web.sh [out-dir]` 包一层 `nsh package --target web`：nsh 只产出静态站点，
 而 `keel serve` 需要 `theme.json` 与 `index.html` 同目录（`loadHostTheme` 把它交给插件 UI，
-插件才能继承宿主令牌），所以脚本把 `web/theme.json` 一并放进去。脚本还在打包后用
+插件才能继承宿主令牌），所以脚本把 `web/theme.solid-glass.json`（stock sg 主题）复制为
+`theme.json` 一并放进去：发布契约文件名仍是 `theme.json`，`web/theme.json` 仅作回滚。脚本还在打包后用
 `scripts/inject-web-version.mjs` 写 `keel-build-info.js`（并在 `index.html` 引用）：
 产品版本取 `cmd/keel/main.go`（与 `web/nsh.json` 不一致即构建失败），构建标签取实际
 `nsh --version`，关于页因此不再回退 0.1.0 /「NSH nightly」。外部脚本而不是 inline

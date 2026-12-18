@@ -101,11 +101,6 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
 - [x] 4.4 Ran and recorded the gates below; exact commands/results are in the
   PR body.
 
-- [ ] 4.5 When Slice 3 adopts `NativeShell`/`AppShell`, set
-  `window.transparent: true` in the consumer `nsh.json` for the Windows system
-  blur. Slice 1 only imports the exports, so it must not change the current
-  window chrome.
-
 ## 2+ scope (recorded for #485)
 
 Slice 2+ replaces the old kit with sg's base primitives and generic composites;

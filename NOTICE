@@ -46,3 +46,14 @@ This product includes brand SVG drawings from @lobehub/icons-static-svg v1.107.0
 are stored under web/assets/provider-logos/ after normalization (inline style removed,
 1em box mapped to 24, mono ink set to the theme foreground); the marks remain the
 trademarks of their owners and are used only to identify the provider being configured.
+
+This product includes the Solid Glass theme tokens from the git submodule
+third_party/nsh-solid-glass (https://github.com/jixoai/nsh-solid-glass), pinned
+at tag sg-v1.2.0 (commit 30b40c0b288a7a722705fcdc6e00dc097309d5dd). The upstream
+repository currently has no LICENSE file. Its README states that
+theme/solid-glass.json is transcribed from deeplethe/solid-glass
+(https://github.com/deeplethe/solid-glass), which is licensed under the MIT
+License; the commit, blob SHA and license metadata are recorded in the upstream
+theme/solid-glass.lock.json. This entry records the upstream statements as
+facts; it is not a license grant from jixoai/nsh-solid-glass. No upstream source
+is copied into this NOTICE.
