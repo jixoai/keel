@@ -39,7 +39,7 @@ import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { botAccess } from "../../data/bots";
 import { canReadRecords, identityAccess } from "../../data/identity-access";
-import { capabilityOf } from "../../data/permission-catalog";
+import { capabilityLabel, capabilityOf } from "../../data/permission-catalog";
 import { Paper } from "./shell";
 import { groupDisplayName, type AuditEventView, type AuditKind } from "../../data/identity";
 import {
@@ -252,7 +252,7 @@ export function RecordsChapter() {
   });
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
-      <If when={allowed()} else={<Paper><View style={{ flex: 1, minHeight: 0, justifyContent: "center" }}><PagePermission capability="查看记录" capabilityKey="audit.read" /></View></Paper>}>
+      <If when={allowed()} else={<Paper><View style={{ flex: 1, minHeight: 0, justifyContent: "center" }}><PagePermission capability={capabilityLabel("audit.read")} capabilityKey="audit.read" /></View></Paper>}>
         <Paper>
         <ScrollArea testID="records-page-scroll" accessibilityLabel="记录" style={{ flex: 1, minHeight: 0 }}>
           <View style={{ flexDirection: "column", gap: space.lg }}>
@@ -330,7 +330,7 @@ export function RecordsChapter() {
             <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() !== null}>
               <If when={identityAccess.recordsError()?.status === 403}>
                 <PagePermission
-                  capability="查看记录"
+                  capability={capabilityLabel(identityAccess.recordsError()?.requiredKey ?? "audit.read")}
                   capabilityKey={identityAccess.recordsError()?.requiredKey ?? "audit.read"}
                 />
               </If>

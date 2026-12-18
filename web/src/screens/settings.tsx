@@ -5708,7 +5708,7 @@ function ModelMetadataDialog() {
             </Each>
           </View>
         </Field>
-        <Field label={t("settings.models.enforcement.capability")} hint="运行时按这些声明执行能力门。">
+        <Field label={t("settings.models.enforcement.capability")} hint={t("settings.models.enforcement.capabilityHint")}>
           <View style={{ flexDirection: "row", gap: space.md, flexWrap: "wrap" }}>
             <FlagRow
               testID="model-capability-tool"

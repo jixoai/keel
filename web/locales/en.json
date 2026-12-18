@@ -2755,6 +2755,7 @@
   "settings.models.diagnostics": "Model diagnostics",
   "settings.models.enforcement": "Capability enforcement",
   "settings.models.enforcement.capability": "Capability",
+  "settings.models.enforcement.capabilityHint": "These declarations are enforced at runtime.",
   "settings.models.enforcement.enforcement": "Enforcement",
   "settings.models.enforcement.tools": "Tool calls",
   "settings.models.enforcement.media": "Media",

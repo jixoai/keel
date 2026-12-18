@@ -2755,6 +2755,7 @@
   "settings.models.diagnostics": "模型诊断",
   "settings.models.enforcement": "能力执行门",
   "settings.models.enforcement.capability": "能力",
+  "settings.models.enforcement.capabilityHint": "运行时按这些声明执行能力门。",
   "settings.models.enforcement.enforcement": "执行",
   "settings.models.enforcement.tools": "工具调用",
   "settings.models.enforcement.media": "媒体",
