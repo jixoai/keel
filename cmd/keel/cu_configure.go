@@ -73,6 +73,7 @@ type cuKeelStep struct {
 	Changed  bool
 	Before   map[string]any
 	After    map[string]any
+	Apply    func(context.Context) error
 	Rollback func(context.Context) (string, error)
 }
 
@@ -88,6 +89,10 @@ type cuDeskWrite struct {
 	AfterVersion     int64
 	AfterRevision    int64
 	Uncertain        bool
+	// MaybeApplied is true when the error cannot prove the write did not land
+	// (in flight, lost receipt, delivery uncertain, transport/5xx). Compensation
+	// must not report "not_applied" for such an entry when content differs.
+	MaybeApplied bool
 }
 
 type cuDesiredProfile struct {
@@ -246,8 +251,19 @@ func (b *ownerToolBackend) configureCU(ctx context.Context, tenantID uuid.UUID, 
 		}
 		return ownerRefusal(toolsurface.CodeInvalidArguments, err.Error(), extra)
 	}
-	if err := run.ensureKeel(input); err != nil {
+	if err := run.planAndApplyKeel(input); err != nil {
 		rollback := run.rollbackKeel()
+		var stepErr *cuStepError
+		if errors.As(err, &stepErr) {
+			document := cuMergeExtra(extra, stepErr.Extra)
+			document["status"] = "keel_preflight_refused"
+			document["runId"] = runID
+			document["changed"] = false
+			if rollback != nil {
+				document["keelRollback"] = rollback
+			}
+			return ownerRefusal(stepErr.Code, stepErr.Message, document)
+		}
 		status := "keel_configuration_failed"
 		if deskStatus := cuDeskStatus(err); deskStatus != "desk_error" {
 			status = deskStatus
@@ -301,6 +317,8 @@ func cuRunID(input ownerConfigureCUInput, tenantID uuid.UUID) (string, error) {
 	return runID, nil
 }
 
+// cuDeskStatus classifies a Desk error without collapsing distinct contract
+// codes (revision conflict vs idempotency in-flight/conflict vs uncertain).
 func cuDeskStatus(err error) string {
 	switch {
 	case deskcu.IsAuthMissing(err):
@@ -309,44 +327,106 @@ func cuDeskStatus(err error) string {
 		return "desk_permission_denied"
 	case deskcu.IsRevisionConflict(err):
 		return "desk_revision_conflict"
+	case deskcu.IsIdempotencyInProgress(err):
+		return "desk_idempotency_in_progress"
+	case deskcu.IsIdempotencyConflict(err):
+		return "desk_idempotency_conflict"
+	case deskcu.IsOutcomeUncertain(err):
+		return "desk_outcome_uncertain"
 	case deskcu.IsUnavailable(err):
 		return "desk_unavailable"
 	default:
+		var apiErr *deskcu.APIError
+		if errors.As(err, &apiErr) && apiErr.Code == "profile_mismatch" {
+			return "desk_profile_mismatch"
+		}
 		return "desk_error"
 	}
 }
 
-// cuDeskFailure renders the readable failure envelope. It never echoes a token:
-// Desk APIError text contains a contract code and message only.
-func cuDeskFailure(extra map[string]any, runID, status string, cause error, compensation, rollback []map[string]any) agentcore.AgentToolResult {
-	document := make(map[string]any, len(extra)+8)
+func cuMergeExtra(base, extra map[string]any) map[string]any {
+	document := make(map[string]any, len(base)+len(extra)+4)
+	for key, value := range base {
+		document[key] = value
+	}
 	for key, value := range extra {
 		document[key] = value
 	}
+	return document
+}
+
+// cuDeskFailure renders the readable failure envelope. It never echoes a token:
+// Desk APIError text contains a contract code and message only. changed is false
+// only when every Desk and Keel change was restored or verified absent; an
+// incomplete compensation reports changed:true plus the residual entries.
+func cuDeskFailure(extra map[string]any, runID, status string, cause error, compensation, rollback []map[string]any) agentcore.AgentToolResult {
+	document := make(map[string]any, len(extra)+10)
+	for key, value := range extra {
+		document[key] = value
+	}
+	// A Desk scope refusal is not a missing Keel cu.configure grant; keeping the
+	// Keel permission key here would make the feedback point at the wrong repair.
+	if strings.HasPrefix(status, "desk_") {
+		delete(document, "permission")
+	}
 	document["status"] = status
 	document["runId"] = runID
-	document["changed"] = false
 	if compensation != nil {
 		document["compensation"] = compensation
 	}
 	if rollback != nil {
 		document["keelRollback"] = rollback
 	}
+	residual := cuResidualEntries(compensation, rollback)
+	incomplete := len(residual) > 0
+	document["compensationIncomplete"] = incomplete
+	document["changed"] = incomplete
+	if incomplete {
+		document["residual"] = residual
+	}
+	var apiErr *deskcu.APIError
+	if errors.As(cause, &apiErr) {
+		if apiErr.Code != "" {
+			document["errorCode"] = apiErr.Code
+		}
+		if apiErr.Status != 0 {
+			document["errorStatus"] = apiErr.Status
+		}
+		if apiErr.RetryAfter > 0 {
+			document["retryAfterMs"] = apiErr.RetryAfter.Milliseconds()
+		}
+	}
 	code := toolsurface.CodeBackendFailed
 	message := "CU configuration initialization failed"
 	switch {
 	case status == "desk_auth_missing":
-		message = "Desk CU is not paired for Keel, so no token is available. Complete the local Desk pairing (POST /cu/v1/pair/claim with a user-issued one-time code) and retry. The run did not report success; any Keel writes were rolled back."
+		message = "Desk CU is not paired for Keel, so no token is available. Complete the local Desk pairing (POST /cu/v1/pair/claim with a user-issued one-time code) and retry."
 	case status == "desk_permission_denied":
 		code = toolsurface.CodePermissionDenied
-		message = "the Desk CU token lacks the profile read/write scope required to initialize App Profiles; issue/rotate a Keel pairing token with cu.profile.read and cu.profile.write, then retry. The run did not report success; any Keel writes were rolled back."
+		message = "the Desk CU token lacks the profile read/write scope required to initialize App Profiles; issue/rotate a Keel pairing token with cu.profile.read and cu.profile.write, then retry."
 	case status == "desk_revision_conflict":
 		code = toolsurface.CodeConflict
 		message = "Desk profiles changed concurrently while configure_cu was writing; the run compensated and did not overwrite the concurrent edit. Re-read GET /cu/v1/profiles and retry."
+	case status == "desk_idempotency_in_progress":
+		code = toolsurface.CodeConflict
+		message = "Desk reports the same idempotency key is still in flight; this run did not resend it. Wait for the Retry-After window and re-read GET /cu/v1/profiles before retrying."
+	case status == "desk_idempotency_conflict":
+		code = toolsurface.CodeConflict
+		message = "Desk refused the idempotency key because it was already used with a different request body. Re-read the current profile revision and retry with a newly computed key."
+	case status == "desk_outcome_uncertain":
+		message = "Desk could not confirm whether the profile write was delivered. Treat the entry as uncertain; re-read GET /cu/v1/profiles before retrying, and do not resend blindly."
+	case status == "desk_profile_mismatch":
+		code = toolsurface.CodeInvalidArguments
+		message = "Desk refused the profile because its id/match does not match the write target. Re-read GET /cu/v1/profiles and correct the profile body before retrying."
 	case status == "desk_unavailable":
-		message = "the local Desk CU service is not reachable at its loopback endpoint. Start Desk (desk-cu serve) or fix DESK_CU_ENDPOINT/endpoint.json, then retry. The run did not report success; any Keel writes were rolled back."
+		message = "the local Desk CU service is not reachable at its loopback endpoint. Start Desk (desk-cu serve) or fix DESK_CU_ENDPOINT/endpoint.json, then retry."
 	case status == "keel_configuration_failed":
-		message = "the Keel side of CU configuration initialization failed and this run's Keel writes were rolled back; the error is readable in the message. Fix the named Keel configuration and retry."
+		message = "the Keel side of CU configuration initialization failed; this run's Keel writes were rolled back where possible. Fix the named Keel configuration and retry."
+	}
+	if !incomplete {
+		message += " The run did not report success; all confirmed changes were rolled back."
+	} else {
+		message += " Compensation is INCOMPLETE: residual Desk/Keel entries are listed in the result and may still be in effect. Re-read GET /cu/v1/profiles and verify before retrying."
 	}
 	if cause != nil {
 		message = message + " (" + cause.Error() + ")"
@@ -355,346 +435,32 @@ func cuDeskFailure(extra map[string]any, runID, status string, cause error, comp
 	return result
 }
 
+// cuResidualEntries returns the compensation/rollback outcomes that could not
+// be confirmed restored. Drift is not residual: a concurrent edit replaced our
+// value. A failed/pending restore is.
+func cuResidualEntries(compensation, rollback []map[string]any) []map[string]any {
+	out := make([]map[string]any, 0)
+	for _, entry := range compensation {
+		if entry == nil {
+			continue
+		}
+		if outcome, _ := entry["outcome"].(string); outcome == "failed" || outcome == "pending" {
+			out = append(out, entry)
+		}
+	}
+	for _, entry := range rollback {
+		if entry == nil {
+			continue
+		}
+		if outcome, _ := entry["outcome"].(string); outcome == "failed" || outcome == "pending" {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
 // --- Keel steps -----------------------------------------------------------
 
-func (r *cuConfigureRun) ensureKeel(input ownerConfigureCUInput) error {
-	// The provider/model baseline was verified before any write; recording it as
-	// a step makes the configuration trail explicit without inventing a second
-	// provider-configuration write path.
-	if view, ok := findOwnerModelView(r.views, r.model); ok {
-		modelStep := &cuKeelStep{
-			Name: "keel.model", Status: "configured",
-			Before: cuModelAuditView(view), After: cuModelAuditView(view),
-		}
-		r.keel = append(r.keel, modelStep)
-		r.auditStep(modelStep)
-	}
-	ownerStep, err := r.ensureOwnerBaseline()
-	if err != nil {
-		return err
-	}
-	r.keel = append(r.keel, ownerStep)
-	r.auditStep(ownerStep)
-	teamStep, err := r.ensureDefaultTeam(input)
-	if err != nil {
-		return err
-	}
-	r.keel = append(r.keel, teamStep)
-	r.auditStep(teamStep)
-	r.speech = r.inspectSpeech()
-	speechStep := &cuKeelStep{
-		Name: "keel.speech", Status: fmt.Sprint(r.speech["status"]),
-		Before: r.speech, After: r.speech,
-	}
-	r.keel = append(r.keel, speechStep)
-	r.auditStep(speechStep)
-	return nil
-}
-
-func cuModelAuditView(view modelcfg.ModelView) map[string]any {
-	return map[string]any{
-		"providerId": view.ProviderID, "modelId": view.ModelID,
-		"providerType": view.ProviderType, "enabled": view.Enabled,
-		"executable": view.Executable, "selectable": view.Selectable,
-	}
-}
-
-func (r *cuConfigureRun) ensureOwnerBaseline() (*cuKeelStep, error) {
-	record, err := r.backend.store.GetBot(r.ctx, r.tenantID, ownerBotID)
-	if err != nil {
-		return nil, fmt.Errorf("read owner bot: %w", err)
-	}
-	var harness botteam.Harness
-	if len(record.Harness) > 0 {
-		if err := json.Unmarshal(record.Harness, &harness); err != nil {
-			return nil, fmt.Errorf("decode owner bot harness: %w", err)
-		}
-	}
-	before := map[string]any{
-		"modelKind":    record.ModelKind,
-		"defaultModel": decodeModelRef(record.DefaultModel),
-		"tools":        append([]string{}, harness.Tools...),
-		"permissions":  append([]string{}, harness.Context.Permissions...),
-		"instruction":  harness.Context.Instruction,
-	}
-	// The deterministic seed is the identity configure_cu may reconcile. An
-	// operator-created `owner` Bot keeps its own Profile and is left untouched.
-	if record.ProfileID != ownerBotProfileID(r.tenantID) {
-		return &cuKeelStep{Name: "keel.owner_bot", Status: "operator_managed", Before: before, After: before}, nil
-	}
-	tools, served := r.backend.servedTools()
-	if !served {
-		tools = harness.Tools
-	}
-	desiredTools := normalizeOwnerBotTools(withoutOwnerBotCUTools(tools))
-	if len(desiredTools) == 0 && len(harness.Tools) > 0 {
-		// A deployment whose assembly is temporarily empty must not erase the
-		// stored surface; only the CU filter is safe to apply.
-		desiredTools = normalizeOwnerBotTools(withoutOwnerBotCUTools(harness.Tools))
-	}
-	desired := botteam.Harness{
-		Tools: desiredTools,
-		Context: botteam.HarnessContext{
-			Instruction: ownerBotRoleInstruction,
-			Permissions: ownerTenantPermissions(),
-		},
-	}
-	desiredModel := decodeModelRef(record.DefaultModel)
-	if !desiredModel.Complete() || isPlaceholderModel(desiredModel) {
-		desiredModel = r.model
-	}
-	modelKind := strings.TrimSpace(record.ModelKind)
-	if modelKind != string(botteam.ModelKindText) {
-		modelKind = string(botteam.ModelKindText)
-	}
-	changed := !sameStrings(harness.Tools, desired.Tools) ||
-		!sameStrings(harness.Context.Permissions, desired.Context.Permissions) ||
-		harness.Context.Instruction != desired.Context.Instruction ||
-		record.ModelKind != modelKind ||
-		decodeModelRef(record.DefaultModel) != desiredModel
-	after := map[string]any{
-		"modelKind": modelKind, "defaultModel": desiredModel,
-		"tools": desired.Tools, "permissions": desired.Context.Permissions,
-		"instruction": desired.Context.Instruction,
-	}
-	step := &cuKeelStep{Name: "keel.owner_bot", Status: "unchanged", Before: before, After: after}
-	if !changed {
-		return step, nil
-	}
-	harnessJSON, err := json.Marshal(desired)
-	if err != nil {
-		return nil, fmt.Errorf("encode owner bot harness: %w", err)
-	}
-	modelJSON, err := json.Marshal(desiredModel)
-	if err != nil {
-		return nil, fmt.Errorf("encode owner bot model: %w", err)
-	}
-	updated, err := r.backend.store.UpdateBot(r.ctx, store.BotRecord{
-		TenantID: r.tenantID, ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
-		ModelKind: modelKind, DefaultModel: modelJSON, Harness: harnessJSON,
-		DefaultReasoning: record.DefaultReasoning, Avatar: record.Avatar, MediaModels: record.MediaModels,
-	}, record.Archived)
-	if err != nil {
-		return nil, fmt.Errorf("reconcile owner bot: %w", err)
-	}
-	step.Status = "updated"
-	step.Changed = true
-	step.Rollback = func(ctx context.Context) (string, error) {
-		current, err := r.backend.store.GetBot(ctx, r.tenantID, updated.ID)
-		if err != nil {
-			return "failed", err
-		}
-		var currentHarness botteam.Harness
-		if len(current.Harness) > 0 {
-			_ = json.Unmarshal(current.Harness, &currentHarness)
-		}
-		currentModel := decodeModelRef(current.DefaultModel)
-		if current.ModelKind != modelKind || currentModel != desiredModel ||
-			!sameStrings(currentHarness.Tools, desired.Tools) ||
-			!sameStrings(currentHarness.Context.Permissions, desired.Context.Permissions) ||
-			currentHarness.Context.Instruction != desired.Context.Instruction {
-			return "drift", nil
-		}
-		previousJSON, err := json.Marshal(harness)
-		if err != nil {
-			return "failed", err
-		}
-		previousModelJSON, err := json.Marshal(decodeModelRef(record.DefaultModel))
-		if err != nil {
-			return "failed", err
-		}
-		if _, err := r.backend.store.UpdateBot(ctx, store.BotRecord{
-			TenantID: r.tenantID, ID: record.ID, Name: record.Name, ProfileID: record.ProfileID,
-			ModelKind: record.ModelKind, DefaultModel: previousModelJSON, Harness: previousJSON,
-			DefaultReasoning: record.DefaultReasoning, Avatar: record.Avatar, MediaModels: record.MediaModels,
-		}, current.Archived); err != nil {
-			return "failed", err
-		}
-		return "rolled_back", nil
-	}
-	return step, nil
-}
-
-func (r *cuConfigureRun) ensureDefaultTeam(input ownerConfigureCUInput) (*cuKeelStep, error) {
-	teamID := strings.TrimSpace(input.TeamBotID)
-	if teamID == "" {
-		teamID = cuDefaultTeamBotID
-	}
-	teamName := strings.TrimSpace(input.Name)
-	if teamName == "" {
-		teamName = cuDefaultTeamName
-	}
-	mission := strings.TrimSpace(input.Mission)
-	if mission == "" {
-		mission = cuDefaultTeamMission
-	}
-	roster := []botteam.RosterEntry{{BotID: r.principal.BotID, Role: botteam.RosterRoleCaptain}}
-	if input.Roster != nil {
-		roster = append([]botteam.RosterEntry(nil), (*input.Roster)...)
-	}
-	for index, seat := range roster {
-		roster[index].BotID = strings.TrimSpace(seat.BotID)
-		roster[index].Role = botteam.RosterRole(strings.TrimSpace(string(seat.Role)))
-	}
-	current, err := r.backend.store.GetTeamBot(r.ctx, r.tenantID, teamID)
-	if err == nil {
-		return r.ensureExistingTeam(current, teamName, mission, roster)
-	}
-	if !errors.Is(err, store.ErrNotFound) {
-		return nil, fmt.Errorf("read team bot: %w", err)
-	}
-	return r.createTeam(teamID, teamName, mission, roster)
-}
-
-func (r *cuConfigureRun) createTeam(teamID, teamName, mission string, roster []botteam.RosterEntry) (*cuKeelStep, error) {
-	team := botteam.NewTeamBot(teamID, teamName, mission)
-	team.Roster = roster
-	team.Seal()
-	if err := team.Validate(); err != nil {
-		return nil, fmt.Errorf("invalid team bot: %w", err)
-	}
-	diagnostics, refusal := r.backend.preflightRoster(r.ctx, r.tenantID, r.principal, team.Roster, true)
-	if refusal != nil {
-		return nil, formatOwnerRefusal(*refusal)
-	}
-	rosterJSON, err := json.Marshal(team.Roster)
-	if err != nil {
-		return nil, fmt.Errorf("encode roster: %w", err)
-	}
-	created, err := r.backend.store.CreateTeamBotWithOwner(r.ctx, store.TeamBotRecord{
-		TenantID: r.tenantID, ID: team.ID, Name: team.Name, Mission: team.Mission,
-		Roster: rosterJSON, Revision: int64(team.Revision()), ContentHash: team.Hash(),
-	}, r.principal.AccountID, r.principal.AccountID)
-	if err != nil {
-		return nil, fmt.Errorf("create team bot: %w", err)
-	}
-	if err := r.backend.bridge.AuditRelation(r.ctx, r.tenantID, r.principal.AccountID, "create", "team_bot", created.ID,
-		store.RelationOwner, store.RelationSubjectAccount, r.principal.AccountID.String()); err != nil {
-		r.backend.log.Warn("configure_cu: team relation audit failed", "team_bot", created.ID, "err", err)
-	}
-	before := map[string]any{"exists": false}
-	after := map[string]any{
-		"teamBotId": created.ID, "name": created.Name, "mission": created.Mission,
-		"roster": team.Roster, "revision": created.Revision, "members": diagnostics,
-	}
-	step := &cuKeelStep{Name: "keel.team", Status: "created", Changed: true, Before: before, After: after}
-	step.Rollback = func(ctx context.Context) (string, error) {
-		live, err := r.backend.store.GetTeamBot(ctx, r.tenantID, created.ID)
-		if err != nil {
-			return "failed", err
-		}
-		if live.Revision != created.Revision {
-			return "drift", nil
-		}
-		if live.Archived {
-			return "already_archived", nil
-		}
-		if err := r.backend.store.ArchiveTeamBot(ctx, r.tenantID, created.ID); err != nil {
-			return "failed", err
-		}
-		return "rolled_back", nil
-	}
-	return step, nil
-}
-
-func (r *cuConfigureRun) ensureExistingTeam(current store.TeamBotRecord, teamName, mission string, roster []botteam.RosterEntry) (*cuKeelStep, error) {
-	if current.Archived {
-		return nil, fmt.Errorf("team bot %q is archived; archive is one-way", current.ID)
-	}
-	var stored []botteam.RosterEntry
-	if err := json.Unmarshal(current.Roster, &stored); err != nil {
-		return nil, fmt.Errorf("decode stored roster: %w", err)
-	}
-	before := map[string]any{
-		"teamBotId": current.ID, "name": current.Name, "mission": current.Mission,
-		"roster": stored, "revision": current.Revision,
-	}
-	var team botteam.TeamBot
-	storedWire, err := json.Marshal(map[string]any{
-		"teamBotId": current.ID, "name": current.Name, "mission": current.Mission,
-		"roster": stored, "revision": current.Revision, "hash": current.ContentHash,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("encode stored team bot: %w", err)
-	}
-	if err := json.Unmarshal(storedWire, &team); err != nil {
-		return nil, fmt.Errorf("decode stored team bot: %w", err)
-	}
-	if err := team.Validate(); err != nil {
-		return nil, fmt.Errorf("stored team bot is sealed inconsistently: %w", err)
-	}
-	rosterChanged := !sameRoster(stored, roster)
-	nameChanged := current.Name != teamName
-	missionChanged := current.Mission != mission
-	if !rosterChanged && !nameChanged && !missionChanged {
-		after := map[string]any{
-			"teamBotId": current.ID, "name": current.Name, "mission": current.Mission,
-			"roster": stored, "revision": current.Revision,
-		}
-		return &cuKeelStep{Name: "keel.team", Status: "unchanged", Before: before, After: after}, nil
-	}
-	team.Name = teamName
-	team.Mission = mission
-	team.Roster = roster
-	team.Seal()
-	if err := team.Validate(); err != nil {
-		return nil, fmt.Errorf("invalid team bot: %w", err)
-	}
-	// A rename/mission-only update does not re-judge the captain; a roster change
-	// does, matching create_team/update_team.
-	diagnostics, refusal := r.backend.preflightRoster(r.ctx, r.tenantID, r.principal, team.Roster, rosterChanged)
-	if refusal != nil {
-		return nil, formatOwnerRefusal(*refusal)
-	}
-	rosterJSON, err := json.Marshal(team.Roster)
-	if err != nil {
-		return nil, fmt.Errorf("encode roster: %w", err)
-	}
-	updated, err := r.backend.store.UpdateTeamBot(r.ctx, store.TeamBotRecord{
-		TenantID: r.tenantID, ID: current.ID, Name: team.Name, Mission: team.Mission,
-		Roster: rosterJSON, Revision: int64(team.Revision()), ContentHash: team.Hash(),
-	}, current.Revision)
-	if err != nil {
-		if errors.Is(err, store.ErrConflict) {
-			return nil, fmt.Errorf("team bot %q revision moved (expected %d); re-read and retry", current.ID, current.Revision)
-		}
-		return nil, fmt.Errorf("update team bot: %w", err)
-	}
-	after := map[string]any{
-		"teamBotId": updated.ID, "name": updated.Name, "mission": updated.Mission,
-		"roster": team.Roster, "revision": updated.Revision, "members": diagnostics,
-	}
-	step := &cuKeelStep{Name: "keel.team", Status: "updated", Changed: true, Before: before, After: after}
-	step.Rollback = func(ctx context.Context) (string, error) {
-		live, err := r.backend.store.GetTeamBot(ctx, r.tenantID, updated.ID)
-		if err != nil {
-			return "failed", err
-		}
-		if live.Revision != updated.Revision {
-			return "drift", nil
-		}
-		previousRoster, err := json.Marshal(stored)
-		if err != nil {
-			return "failed", err
-		}
-		restored, err := r.backend.store.UpdateTeamBot(ctx, store.TeamBotRecord{
-			TenantID: r.tenantID, ID: current.ID, Name: current.Name, Mission: current.Mission,
-			Roster: previousRoster, Revision: current.Revision, ContentHash: current.ContentHash,
-		}, live.Revision)
-		if err != nil {
-			return "failed", err
-		}
-		if restored.Revision <= live.Revision {
-			return "failed", fmt.Errorf("team revision did not advance")
-		}
-		return "rolled_back", nil
-	}
-	return step, nil
-}
-
-// inspectSpeech reports the existing local ASR/TTS readiness. It deliberately
-// performs no write: local speech backends select existing tts/stt model views
-// and the existing speech_tts/speech_stt tools (voice-io task 5.1).
 func (r *cuConfigureRun) inspectSpeech() map[string]any {
 	status := map[string]any{"status": "unconfigured", "tts": []any{}, "stt": []any{}, "tools": []string{}}
 	tts := make([]map[string]any, 0)
@@ -729,16 +495,21 @@ func (r *cuConfigureRun) inspectSpeech() map[string]any {
 	status["tts"] = tts
 	status["stt"] = stt
 	status["tools"] = tools
+	// Model views do not declare local vs remote, so this surface must not claim
+	// local readiness. The label is intentionally unverified.
+	status["local"] = "unverified"
 	switch {
 	case !r.speechSourceAvailable():
 		status["status"] = "model_catalog_unavailable"
 	case len(tts) > 0 && len(stt) > 0 && hasTTS && hasSTT:
-		status["status"] = "configured"
+		status["status"] = "configured_unverified"
 	case len(tts) > 0 || len(stt) > 0 || hasTTS || hasSTT:
 		status["status"] = "partial"
 	}
-	if status["status"] != "configured" {
+	if status["status"] != "configured_unverified" {
 		status["note"] = "text captain remains available; configure an existing tts/stt model view and the speech tools for local voice (voice-io task 5.1)"
+	} else {
+		status["note"] = "tts/stt model views and speech tools are present, but the model views do not prove a local backend; local ASR/TTS readiness is unverified until the voice-io backend lands"
 	}
 	return status
 }
@@ -886,14 +657,18 @@ func (r *cuConfigureRun) ensureDeskProfile(desired cuDesiredProfile) error {
 				r.document = document
 				continue
 			}
-			if !deskcu.IsUnavailable(err) {
-				// A definitive refusal (auth/scope/validation) did not write.
-				r.desk = r.desk[:len(r.desk)-1]
+			if deskcu.IsIdempotencyInProgress(err) || deskcu.IsOutcomeUncertain(err) || deskcu.IsUnavailable(err) {
+				// The write may still land (in flight / lost receipt / transport).
+				// Keep the tentative entry so compensation inspects the stored
+				// content instead of declaring it was never applied.
+				tentative.Uncertain = true
+				tentative.MaybeApplied = true
 				return err
 			}
-			// Transport/uncertain failure: compensation compares content before
-			// touching the entry.
-			tentative.Uncertain = true
+			// A definitive refusal did not write, but it still deserves the same
+			// before/after/actor audit shape as a successful attempt.
+			r.auditDeskRefusal(tentative, err)
+			r.desk = r.desk[:len(r.desk)-1]
 			return err
 		}
 		if !result.Changed {
@@ -952,15 +727,21 @@ func (r *cuConfigureRun) compensateDesk() []map[string]any {
 }
 
 func (r *cuConfigureRun) compensateDeskWrite(write *cuDeskWrite) map[string]any {
-	outcome := map[string]any{"profileId": write.ID, "outcome": "failed"}
+	outcome := map[string]any{"profileId": write.ID, "outcome": "pending"}
 	for attempt := 0; ; attempt++ {
 		document, err := r.client.Profiles(r.ctx)
 		if err != nil {
 			outcome["error"] = "re-read profiles: " + err.Error()
+			outcome["note"] = "compensation could not read Desk; the entry may remain"
+			cuCopyRetryAfter(outcome, err)
 			return outcome
 		}
 		current, found := document.Profile(write.ID)
 		if !found {
+			if write.AfterVersion == 0 && write.Uncertain {
+				outcome["note"] = "entry is absent but an in-flight/lost-receipt write may still land; verify before retrying"
+				return outcome
+			}
 			outcome["outcome"] = "deleted"
 			outcome["note"] = "entry was concurrently deleted; restore skipped"
 			return outcome
@@ -972,6 +753,10 @@ func (r *cuConfigureRun) compensateDeskWrite(write *cuDeskWrite) map[string]any 
 			return outcome
 		}
 		if write.AfterVersion == 0 && !deskcu.SemanticEqual(current, write.Desired) {
+			if write.MaybeApplied {
+				outcome["note"] = "the write outcome is uncertain and the stored content differs; it may still land"
+				return outcome
+			}
 			outcome["outcome"] = "not_applied"
 			outcome["note"] = "the uncertain write did not land; nothing to restore"
 			return outcome
@@ -989,6 +774,8 @@ func (r *cuConfigureRun) compensateDeskWrite(write *cuDeskWrite) map[string]any 
 					continue
 				}
 				outcome["error"] = err.Error()
+				outcome["note"] = "compensation delete did not complete; the created profile may remain"
+				cuCopyRetryAfter(outcome, err)
 				return outcome
 			}
 			outcome["outcome"] = "deleted"
@@ -1009,12 +796,22 @@ func (r *cuConfigureRun) compensateDeskWrite(write *cuDeskWrite) map[string]any 
 				continue
 			}
 			outcome["error"] = err.Error()
+			outcome["note"] = "compensation restore did not complete; the run's content may remain"
+			cuCopyRetryAfter(outcome, err)
 			return outcome
 		}
 		outcome["outcome"] = "restored"
 		outcome["revision"] = result.Revision
 		outcome["version"] = result.Profile.Version
 		return outcome
+	}
+}
+
+// cuCopyRetryAfter carries a Desk Retry-After hint into a compensation outcome.
+func cuCopyRetryAfter(outcome map[string]any, err error) {
+	var apiErr *deskcu.APIError
+	if errors.As(err, &apiErr) && apiErr.RetryAfter > 0 {
+		outcome["retryAfterMs"] = apiErr.RetryAfter.Milliseconds()
 	}
 }
 
@@ -1035,7 +832,7 @@ func (r *cuConfigureRun) rollbackKeel() []map[string]any {
 		}
 		outcomes = append(outcomes, entry)
 		result := store.AuthResultOK
-		if outcome != "rolled_back" {
+		if outcome == "failed" {
 			result = store.AuthResultRefused
 		}
 		r.recordAudit(step.Name, outcome, result, map[string]any{
@@ -1083,6 +880,29 @@ func (r *cuConfigureRun) auditDeskCompensation(write *cuDeskWrite, outcome map[s
 	})
 }
 
+// auditDeskRefusal records a deterministic Desk refusal (auth/scope/profile
+// validation) with the same before/after/actor shape as a write. The entry was
+// not applied, but the attempt is part of the configuration audit trail.
+func (r *cuConfigureRun) auditDeskRefusal(write *cuDeskWrite, cause error) {
+	before := any(nil)
+	if write.Before != nil {
+		before = profileAuditView(*write.Before)
+	}
+	detail := map[string]any{
+		"profile_id": write.ID, "before": before, "after": profileAuditView(write.Desired),
+		"idempotency_key": write.Key, "error": cause.Error(),
+	}
+	var apiErr *deskcu.APIError
+	if errors.As(cause, &apiErr) {
+		detail["error_code"] = apiErr.Code
+		detail["error_status"] = apiErr.Status
+		if apiErr.RetryAfter > 0 {
+			detail["retryAfterMs"] = apiErr.RetryAfter.Milliseconds()
+		}
+	}
+	r.recordAudit("desk.profile."+write.ID, "refused", store.AuthResultRefused, detail)
+}
+
 func (r *cuConfigureRun) recordAudit(step, outcome, result string, detail map[string]any) {
 	if detail == nil {
 		detail = map[string]any{}
@@ -1127,6 +947,7 @@ func (r *cuConfigureRun) success() (agentcore.AgentToolResult, error) {
 		})
 		changed = append(changed, "desk.profile."+write.ID)
 	}
+	team := r.teamCapability()
 	document := map[string]any{
 		"runId":   r.runID,
 		"changed": changed,
@@ -1136,19 +957,106 @@ func (r *cuConfigureRun) success() (agentcore.AgentToolResult, error) {
 			"profiles": desk,
 		},
 		"speech": r.speech,
+		"team":   team,
 		"audit":  r.auditCount,
 	}
 	if r.auditCount == 0 {
 		r.recordAudit("configure_cu", "unchanged", store.AuthResultOK, map[string]any{"changed": false})
 		document["audit"] = r.auditCount
 	}
+	hint := fmt.Sprintf("CU workspace initialization finished (run %s); changed: %d item(s).", r.runID, len(changed))
+	if capable, _ := team["cuCapable"].(bool); !capable {
+		hint += " This team has no CU-capable captain or member: the seeded Owner Bot excludes CU execution tools, so configure_cu initialized configuration only and cannot execute screen/input actions. Seat a CU-capable Captain/member before expecting computer-use execution."
+	}
+	if speechStatus, _ := r.speech["status"].(string); speechStatus == "configured_unverified" {
+		hint += " Local ASR/TTS readiness is unverified: the model views do not prove a local backend."
+	}
 	return ownerJSONResult(document, ownerSuccessFeedback(
-		fmt.Sprintf("CU workspace initialization finished (run %s); changed: %d item(s).", r.runID, len(changed)),
+		hint,
 		changed,
 		map[string]any{
 			"runId": r.runID, "changed": changed, "deskRevision": r.document.Revision,
-			"speech": r.speech, "audit": r.auditCount,
+			"speech": r.speech, "team": team, "audit": r.auditCount,
 		}))
+}
+
+// teamCapability reports whether the ensured default team has any seat (active
+// captain or member) whose Harness carries a CU execution tool. A plain
+// configure_cu on the seeded Owner Bot is configuration-only: the Owner Bot
+// excludes CU tools, so its captain seat cannot execute computer-use.
+func (r *cuConfigureRun) teamCapability() map[string]any {
+	view := map[string]any{
+		"cuCapable": false,
+		"note":      "the default team seats the seeded Owner Bot as captain; the Owner Bot excludes CU execution tools, so this team cannot execute computer-use until a CU-capable captain or member is seated",
+	}
+	var teamID string
+	for _, step := range r.keel {
+		if step.Name != "keel.team" {
+			continue
+		}
+		if id, ok := step.After["teamBotId"].(string); ok {
+			teamID = id
+		}
+	}
+	if teamID == "" {
+		if inputTeam, ok := r.teamBotID(); ok {
+			teamID = inputTeam
+		}
+	}
+	if teamID == "" {
+		view["available"] = false
+		return view
+	}
+	team, err := r.backend.store.GetTeamBot(r.ctx, r.tenantID, teamID)
+	if err != nil {
+		view["available"] = false
+		view["teamBotId"] = teamID
+		return view
+	}
+	var roster []botteam.RosterEntry
+	_ = json.Unmarshal(team.Roster, &roster)
+	seats := make([]string, 0, len(roster))
+	captain := ""
+	cuSeats := make([]string, 0)
+	for _, seat := range roster {
+		if captain == "" && seat.Role == botteam.RosterRoleCaptain {
+			captain = seat.BotID
+		}
+		seats = append(seats, seat.BotID)
+	}
+	for _, seatID := range seats {
+		bot, err := r.backend.store.GetBot(r.ctx, r.tenantID, seatID)
+		if err != nil {
+			continue
+		}
+		for _, tool := range botHarness(bot).Tools {
+			if isOwnerBotCUTool(tool) {
+				cuSeats = append(cuSeats, seatID)
+				break
+			}
+		}
+	}
+	view["available"] = true
+	view["teamBotId"] = teamID
+	view["captainId"] = captain
+	view["members"] = seats
+	view["cuCapable"] = len(cuSeats) > 0
+	view["cuSeats"] = cuSeats
+	if len(cuSeats) > 0 {
+		view["note"] = "at least one team seat declares a CU execution tool"
+	}
+	return view
+}
+
+func (r *cuConfigureRun) teamBotID() (string, bool) {
+	for _, step := range r.keel {
+		if step.Name == "keel.team" {
+			if id, ok := step.After["teamBotId"].(string); ok && id != "" {
+				return id, true
+			}
+		}
+	}
+	return "", false
 }
 
 // --- small helpers --------------------------------------------------------

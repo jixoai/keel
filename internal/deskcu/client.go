@@ -189,6 +189,9 @@ type APIError struct {
 	Message   string         `json:"message,omitempty"`
 	Retryable bool           `json:"retryable,omitempty"`
 	Details   map[string]any `json:"details,omitempty"`
+	// RetryAfter is the server's Retry-After hint, expressed as a duration. It
+	// is never part of the JSON envelope (the header is authoritative).
+	RetryAfter time.Duration `json:"-"`
 }
 
 // Error implements error.
@@ -226,13 +229,54 @@ func (e *APIError) ActualRevision() (int64, bool) {
 	}
 }
 
-// IsRevisionConflict reports a 409 revision_conflict.
+// IsRevisionConflict reports the profile-write CAS conflict only. Other 409
+// codes (idempotency_conflict, idempotency_in_progress, profile_mismatch) have
+// their own contract meaning and must not be retried as a revision conflict.
 func IsRevisionConflict(err error) bool {
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
 		return false
 	}
-	return apiErr.Code == "revision_conflict" || apiErr.Status == http.StatusConflict
+	return apiErr.Code == "revision_conflict"
+}
+
+// IsIdempotencyInProgress reports a same-key request still executing. The caller
+// must wait at least RetryAfter and must never resend immediately.
+func IsIdempotencyInProgress(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Code == "idempotency_in_progress"
+}
+
+// IsIdempotencyConflict reports the same key used with a different body.
+func IsIdempotencyConflict(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Code == "idempotency_conflict"
+}
+
+// IsOutcomeUncertain reports a write whose outcome is unknown (cache lost after
+// restart, or the delivery could not be confirmed). It is never "definitely not
+// written": compensation must inspect the stored content before deciding.
+func IsOutcomeUncertain(err error) bool {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	return apiErr.Code == "idempotency_cache_lost" || apiErr.Code == "delivery_uncertain"
+}
+
+// IsDefinitiveRefusal reports a refusal that happened before the write was
+// applied (auth/scope/validation). An uncertain or in-flight result is not
+// definitive.
+func IsDefinitiveRefusal(err error) bool {
+	if err == nil || IsRevisionConflict(err) || IsIdempotencyInProgress(err) ||
+		IsIdempotencyConflict(err) || IsOutcomeUncertain(err) || IsUnavailable(err) {
+		return false
+	}
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	return apiErr.Status >= 400 && apiErr.Status < 500
 }
 
 // IsAuthMissing reports a missing token or a 401 from Desk.
@@ -527,13 +571,13 @@ func (c *HTTPClient) do(ctx context.Context, method, path string, body any, bear
 		return nil, &APIError{Code: "response_too_large", Status: response.StatusCode, Message: "response exceeds the 8 MiB contract limit"}
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, decodeError(response.StatusCode, raw)
+		return nil, applyRetryAfter(decodeError(response.StatusCode, raw), response.Header)
 	}
 	var envelope struct {
 		OK bool `json:"ok"`
 	}
 	if err := json.Unmarshal(raw, &envelope); err == nil && !envelope.OK {
-		return nil, decodeError(response.StatusCode, raw)
+		return nil, applyRetryAfter(decodeError(response.StatusCode, raw), response.Header)
 	}
 	if out != nil {
 		if err := json.Unmarshal(raw, out); err != nil {
@@ -552,6 +596,24 @@ func decodeError(status int, raw []byte) error {
 		return &envelope.Error
 	}
 	return &APIError{Code: "desk_error", Status: status, Message: fmt.Sprintf("Desk answered HTTP %d", status)}
+}
+
+// applyRetryAfter copies the Retry-After header onto the typed error.
+func applyRetryAfter(err error, header http.Header) error {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || header == nil {
+		return err
+	}
+	value := strings.TrimSpace(header.Get("Retry-After"))
+	if value == "" {
+		return err
+	}
+	seconds, parseErr := strconv.Atoi(value)
+	if parseErr != nil || seconds <= 0 {
+		return err
+	}
+	apiErr.RetryAfter = time.Duration(seconds) * time.Second
+	return err
 }
 
 func endpointFilePath() (string, error) {

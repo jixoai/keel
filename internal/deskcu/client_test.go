@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestValidateBaseURL(t *testing.T) {
@@ -106,6 +107,78 @@ func TestClientProfilesPutAndAuthHeader(t *testing.T) {
 	}
 	if !sawAuth || !sawContract || !sawKey || !sawMode {
 		t.Fatalf("request shape: auth=%v contract=%v key=%v mode=%v", sawAuth, sawContract, sawKey, sawMode)
+	}
+}
+
+func TestClient409Classification(t *testing.T) {
+	for _, tc := range []struct {
+		code           string
+		retryAfter     string
+		wantRevision   bool
+		wantInFlight   bool
+		wantConflict   bool
+		wantUncertain  bool
+		wantDefinitive bool
+	}{
+		{code: "revision_conflict", wantRevision: true},
+		{code: "idempotency_in_progress", retryAfter: "2", wantInFlight: true},
+		{code: "idempotency_conflict", wantConflict: true},
+		{code: "profile_mismatch", wantDefinitive: true},
+		{code: "idempotency_cache_lost", wantUncertain: true},
+		{code: "delivery_uncertain", wantUncertain: true},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if tc.retryAfter != "" {
+				w.Header().Set("Retry-After", tc.retryAfter)
+			}
+			w.WriteHeader(http.StatusConflict)
+			writeTestJSON(t, w, map[string]any{"ok": false, "error": map[string]any{"code": tc.code}})
+		}))
+		client, err := New(Options{BaseURL: server.URL, Token: StaticToken("dcu-test")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = client.PutProfile(t.Context(), "default", PutProfileRequest{ExpectedRevision: 1})
+		if got := IsRevisionConflict(err); got != tc.wantRevision {
+			t.Fatalf("%s: IsRevisionConflict = %v", tc.code, got)
+		}
+		if got := IsIdempotencyInProgress(err); got != tc.wantInFlight {
+			t.Fatalf("%s: IsIdempotencyInProgress = %v", tc.code, got)
+		}
+		if got := IsIdempotencyConflict(err); got != tc.wantConflict {
+			t.Fatalf("%s: IsIdempotencyConflict = %v", tc.code, got)
+		}
+		if got := IsOutcomeUncertain(err); got != tc.wantUncertain {
+			t.Fatalf("%s: IsOutcomeUncertain = %v", tc.code, got)
+		}
+		if got := IsDefinitiveRefusal(err); got != tc.wantDefinitive {
+			t.Fatalf("%s: IsDefinitiveRefusal = %v", tc.code, got)
+		}
+		var apiErr *APIError
+		if tc.retryAfter != "" && errors.As(err, &apiErr) && apiErr.RetryAfter != 2*time.Second {
+			t.Fatalf("%s: RetryAfter = %v", tc.code, apiErr.RetryAfter)
+		}
+		server.Close()
+	}
+}
+
+func TestSemanticEqualFallbackAndConstraints(t *testing.T) {
+	left := Profile{
+		Observe: []string{"pixel"}, Act: []string{"desk_input"},
+		Constraints: json.RawMessage(`{"foregroundOnly":true,"pauseOnUserInput":true}`),
+		Fallback:    json.RawMessage(`{"on":["timeout","verification_failed"],"observe":["uia"]}`),
+	}
+	right := Profile{
+		Observe: []string{"pixel"}, Act: []string{"desk_input"},
+		Constraints: json.RawMessage(`{"pauseOnUserInput":true,"foregroundOnly":true}`),
+		Fallback:    json.RawMessage(`{"on":["verification_failed","timeout"],"observe":["uia"]}`),
+	}
+	if !SemanticEqual(left, right) {
+		t.Fatal("constraints/fallback map or set order changed equality")
+	}
+	right.Fallback = json.RawMessage(`{"on":["timeout"],"observe":["uia"]}`)
+	if SemanticEqual(left, right) {
+		t.Fatal("a different fallback set must not compare equal")
 	}
 }
 

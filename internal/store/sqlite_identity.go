@@ -1563,6 +1563,37 @@ func (b *sqliteBackend) archiveTeamBot(ctx context.Context, tenantID uuid.UUID, 
 	return nil
 }
 
+func (b *sqliteBackend) deleteTeamBot(ctx context.Context, tenantID uuid.UUID, teamBotID string) error {
+	teamBotID = strings.TrimSpace(teamBotID)
+	if tenantID == uuid.Nil || teamBotID == "" {
+		return invalidIdentity("delete team bot", "tenant and team bot ids are required")
+	}
+	var affected int64
+	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
+		if _, err := tx.Exec(ctx,
+			`DELETE FROM resource_relations
+			  WHERE tenant_id = ?1 AND resource_type = 'team_bot' AND resource_id = ?2`,
+			tenantID.String(), teamBotID); err != nil {
+			return identityWriteError("delete team bot relations", err)
+		}
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM team_bots WHERE tenant_id = ?1 AND team_bot_id = ?2`,
+			tenantID.String(), teamBotID)
+		if err != nil {
+			return identityWriteError("delete team bot", err)
+		}
+		affected = tag.RowsAffected()
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return identityWriteError("delete team bot", ErrNotFound)
+	}
+	return nil
+}
+
 // --- bot API keys ---------------------------------------------------------
 
 // scanBotAPIKeySQLite reads one metadata row. The hash is deliberately not

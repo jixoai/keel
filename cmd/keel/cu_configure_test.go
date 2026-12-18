@@ -9,9 +9,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/deskcu"
@@ -35,6 +37,7 @@ type fakeDesk struct {
 	conflicts   map[string]int
 	afterPut    func(*fakeDesk)
 	puts        []deskcu.PutProfileRequest
+	putCalls    int
 	deletes     []string
 }
 
@@ -101,6 +104,7 @@ func (f *fakeDesk) Examples(context.Context) ([]deskcu.Example, error) {
 func (f *fakeDesk) PutProfile(_ context.Context, id string, request deskcu.PutProfileRequest) (deskcu.PutProfileResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.putCalls++
 	if f.healthErr != nil {
 		return deskcu.PutProfileResult{}, f.healthErr
 	}
@@ -373,12 +377,24 @@ func TestConfigureCUDeskClientFactoryMissingTokenFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["status"] != "desk_auth_missing" {
+		t.Fatalf("status = %v, want desk_auth_missing", problem["status"])
+	}
+}
+
+// TestConfigureCUWithoutInjectedDeskUsesIsolatedEnvironment pins the fail-closed
+// mapping: the fixture clears DESK_CU_ENDPOINT/XDG_*, so no real Desk is probed
+// and a missing endpoint is desk_unavailable, not desk_auth_missing.
+func TestConfigureCUWithoutInjectedDeskUsesIsolatedEnvironment(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(`{"action":"configure_cu"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
 	if problem["status"] != "desk_unavailable" {
-		// Factory errors are not Desk API errors; the readable message still
-		// names the pairing repair.
-		if problem["status"] != "desk_auth_missing" {
-			t.Fatalf("status = %v", problem["status"])
-		}
+		t.Fatalf("status = %v, want desk_unavailable", problem["status"])
 	}
 }
 
@@ -443,13 +459,10 @@ func TestConfigureCUCompensatesDeskBeforeKeelOnPartialFailure(t *testing.T) {
 	if fake.defaultP.Version <= 7 {
 		t.Fatalf("restore reused the old version: %d", fake.defaultP.Version)
 	}
-	// The Keel team created before the Desk failure was rolled back (archived).
-	team, err := backend.store.GetTeamBot(ctx, tenant, cuDefaultTeamBotID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !team.Archived {
-		t.Fatalf("Keel team was not rolled back: archived=%v", team.Archived)
+	// The Keel team created before the Desk failure is deleted (not archived),
+	// so a same-runId retry can create it again.
+	if _, err := backend.store.GetTeamBot(ctx, tenant, cuDefaultTeamBotID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("Keel team was not deleted during rollback: %v", err)
 	}
 	// Audit order: Desk compensation is recorded before the Keel rollback.
 	assertAuditOrder(t, backend, ctx, tenant,
@@ -517,6 +530,455 @@ func TestConfigureCUDoesNotOverwriteConcurrentProfileDrift(t *testing.T) {
 	}
 	if !containsString(fake.defaultP.Observe, "cdp") || fake.defaultP.Version != 99 {
 		t.Fatalf("concurrent edit was overwritten: %+v", fake.defaultP)
+	}
+}
+
+func TestConfigureCUDeniedTeamManageWritesNothing(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	setOwnerHarnessPermissionForTest(t, backend, ctx, tenant, access.KeyTeamBotManage, false)
+	before, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(`{"action":"configure_cu","runId":"run-denied-team"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", problem["code"])
+	}
+	if problem["permission"] != access.KeyTeamBotManage {
+		t.Fatalf("permission = %v", problem["permission"])
+	}
+	after, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after.Harness) != string(before.Harness) {
+		t.Fatalf("denied run changed the Owner Bot harness")
+	}
+	if _, err := backend.store.GetTeamBot(ctx, tenant, cuDefaultTeamBotID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("denied run wrote a team: %v", err)
+	}
+	if len(fake.putKeys()) != 0 {
+		t.Fatalf("denied run wrote Desk profiles: %v", fake.putKeys())
+	}
+}
+
+func TestConfigureCUDeniedAccountPermissionGrantWritesNothing(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	setOwnerHarnessPermissionForTest(t, backend, ctx, tenant, access.KeyAccountPermissionGrant, false)
+	before, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(`{"action":"configure_cu","runId":"run-denied-grant"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v, want permission_denied", problem["code"])
+	}
+	after, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after.Harness) != string(before.Harness) {
+		t.Fatalf("denied run changed the Owner Bot harness")
+	}
+	if _, err := backend.store.GetTeamBot(ctx, tenant, cuDefaultTeamBotID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("denied run wrote a team: %v", err)
+	}
+}
+
+func TestConfigureCURetryAfterCompensatedFailure(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	fake.failOn["browser"] = &deskcu.APIError{Code: "permission_denied", Status: 403, Message: "scope missing"}
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	body := `{"action":"configure_cu","runId":"run-retry","deskProfiles":["default","browser"]}`
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problem := decodeOwnerError(t, result.StructuredContent); problem["status"] != "desk_permission_denied" {
+		t.Fatalf("first run status = %v", problem["status"])
+	}
+	if _, err := backend.store.GetTeamBot(ctx, tenant, cuDefaultTeamBotID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("compensated team was not deleted: %v", err)
+	}
+	// Repair Desk and retry the SAME runId: the deleted team must be creatable
+	// again, so the run can complete rather than hitting an archived handle.
+	delete(fake.failOn, "browser")
+	result, err = backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := ownerResultDocument(t, result)
+	if document["error"] != nil {
+		t.Fatalf("retry failed: %+v", document)
+	}
+	if _, err := backend.store.GetTeamBot(ctx, tenant, cuDefaultTeamBotID); err != nil {
+		t.Fatalf("retry did not recreate the team: %v", err)
+	}
+	if _, err := fake.Profiles(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := fake.apps["browser"]; !ok {
+		t.Fatalf("retry did not write the browser profile: %+v", fake.apps)
+	}
+}
+
+func TestConfigureCUPreservesUserEditedTeam(t *testing.T) {
+	backend, ctx, _, fake, document := configureCUWithFake(t,
+		`{"action":"configure_cu","runId":"run-user-team"}`)
+	if document["error"] != nil {
+		t.Fatalf("first run failed: %+v", document)
+	}
+	memberID := createBotForTest(t, backend, ctx, `{"name":"Member","botId":"cu-member","tools":["read"],"permissions":["file.read"]}`)
+	update := fmt.Sprintf(`{"action":"update_team","teamBotId":%q,"mission":"User mission","roster":[{"botId":%q,"role":"captain"},{"botId":%q,"role":"member"}]}`, cuDefaultTeamBotID, ownerBotID, memberID)
+	result, err := backend.Invoke(ctx, toolsurface.ActionUpdateTeam, json.RawMessage(update))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.IsError != nil && *result.IsError {
+		t.Fatalf("update_team refused: %+v", result.StructuredContent)
+	}
+	edited, err := backend.store.GetTeamBot(ctx, ctxTenant(t, backend, ctx), cuDefaultTeamBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A plain configure_cu must not apply the built-in defaults over the user's
+	// mission/roster.
+	again, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(`{"action":"configure_cu"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if document := ownerResultDocument(t, again); document["error"] != nil {
+		t.Fatalf("repeat failed: %+v", document)
+	}
+	after, err := backend.store.GetTeamBot(ctx, ctxTenant(t, backend, ctx), cuDefaultTeamBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Mission != "User mission" || after.Revision != edited.Revision {
+		t.Fatalf("repeat overwrote the user team: mission=%q revision=%d (want %q/%d)", after.Mission, after.Revision, edited.Mission, edited.Revision)
+	}
+	var roster []botteam.RosterEntry
+	if err := json.Unmarshal(after.Roster, &roster); err != nil {
+		t.Fatal(err)
+	}
+	if !sameRoster(roster, []botteam.RosterEntry{
+		{BotID: ownerBotID, Role: botteam.RosterRoleCaptain},
+		{BotID: memberID, Role: botteam.RosterRoleMember},
+	}) {
+		t.Fatalf("repeat overwrote the user roster: %+v", roster)
+	}
+	_ = fake
+}
+
+func TestConfigureCUDeskDisconnectMidRunReportsResidualAndRetries(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	fake.defaultP = deskcu.Profile{Observe: []string{"uia"}, Act: []string{"desk_input"}, Version: 7}
+	fake.afterPut = func(f *fakeDesk) {
+		f.healthErr = &deskcu.APIError{Code: "desk_unavailable", Message: "connection dropped"}
+		f.profilesErr = &deskcu.APIError{Code: "desk_unavailable", Message: "connection dropped"}
+	}
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	body := `{"action":"configure_cu","runId":"run-drop","deskProfiles":["default","browser"]}`
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["status"] != "desk_unavailable" {
+		t.Fatalf("status = %v", problem["status"])
+	}
+	if incomplete, _ := problem["compensationIncomplete"].(bool); !incomplete {
+		t.Fatalf("failure did not report incomplete compensation: %+v", problem)
+	}
+	if changed, _ := problem["changed"].(bool); !changed {
+		t.Fatalf("failure claimed nothing changed despite residue: %+v", problem)
+	}
+	if residual, _ := problem["residual"].([]any); len(residual) == 0 {
+		t.Fatalf("failure listed no residual entries: %+v", problem)
+	}
+	if hint := ownerString(t, problem, "hint"); !strings.Contains(hint, "INCOMPLETE") {
+		t.Fatalf("hint does not disclose residual state: %q", hint)
+	}
+	if _, err := backend.store.GetTeamBot(ctx, tenant, cuDefaultTeamBotID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("Keel team was not rolled back: %v", err)
+	}
+	// Desk recovers; the same runId must complete. The default was written
+	// before the drop and is already the desired baseline; browser is created.
+	fake.mu.Lock()
+	fake.healthErr = nil
+	fake.profilesErr = nil
+	fake.afterPut = nil
+	fake.mu.Unlock()
+	result, err = backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := ownerResultDocument(t, result)
+	if document["error"] != nil {
+		t.Fatalf("retry after Desk recovery failed: %+v", document)
+	}
+	if _, err := backend.store.GetTeamBot(ctx, tenant, cuDefaultTeamBotID); err != nil {
+		t.Fatalf("retry did not recreate the team: %v", err)
+	}
+	if _, ok := fake.apps["browser"]; !ok {
+		t.Fatalf("retry did not write browser: %+v", fake.apps)
+	}
+}
+
+func TestConfigureCUDeskPermissionHintDoesNotAskForKeelGrant(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	fake.failOn["default"] = &deskcu.APIError{Code: "permission_denied", Status: 403, Message: "scope missing"}
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(`{"action":"configure_cu","runId":"run-desk-scope"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("code = %v", problem["code"])
+	}
+	hint := ownerString(t, problem, "hint")
+	if !strings.Contains(hint, "Desk CU token") || strings.Contains(hint, "ask a tenant owner") ||
+		strings.Contains(hint, "grant cu.configure") {
+		t.Fatalf("hint points at the wrong repair: %q", hint)
+	}
+}
+
+func TestConfigureCUDeskRevisionConflictHintIsSpecific(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU,
+		json.RawMessage(`{"action":"configure_cu","expectedRevision":99}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["status"] != "desk_revision_conflict" {
+		t.Fatalf("status = %v", problem["status"])
+	}
+	hint := ownerString(t, problem, "hint")
+	if strings.Contains(hint, "unique handle") || strings.Contains(hint, "botId") {
+		t.Fatalf("revision conflict fell through to the handle hint: %q", hint)
+	}
+}
+
+func TestConfigureCUIdempotencyInProgressDoesNotResend(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	fake.failOn["default"] = &deskcu.APIError{
+		Code: "idempotency_in_progress", Status: 409, Retryable: true,
+		RetryAfter: 2 * time.Second, Message: "in flight",
+	}
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU,
+		json.RawMessage(`{"action":"configure_cu","runId":"run-in-flight"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["status"] != "desk_idempotency_in_progress" {
+		t.Fatalf("status = %v", problem["status"])
+	}
+	if incomplete, _ := problem["compensationIncomplete"].(bool); !incomplete {
+		t.Fatalf("in-flight write was not reported as residual: %+v", problem)
+	}
+	if fake.putCalls != 1 {
+		t.Fatalf("configure_cu resent the in-flight key: putCalls = %d", fake.putCalls)
+	}
+	if hint := ownerString(t, problem, "hint"); !strings.Contains(hint, "in flight") && !strings.Contains(hint, "INCOMPLETE") {
+		t.Fatalf("hint does not explain the in-flight state: %q", hint)
+	}
+}
+
+func TestConfigureCUAuditsDeskRefusal(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	fake.failOn["default"] = &deskcu.APIError{Code: "permission_denied", Status: 403, Message: "scope missing"}
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	if _, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU,
+		json.RawMessage(`{"action":"configure_cu","runId":"run-refused-audit","deskProfiles":["default"]}`)); err != nil {
+		t.Fatal(err)
+	}
+	events := configurationEvents(t, backend, ctx, tenant)
+	found := false
+	for _, event := range events {
+		step, _ := event.Detail["step"].(string)
+		if step == "desk.profile.default" && event.Detail["outcome"] == "refused" {
+			if event.Detail["before"] == nil || event.Detail["after"] == nil {
+				t.Fatalf("refusal audit lacks before/after: %+v", event.Detail)
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no refusal audit for desk.profile.default: %+v", events)
+	}
+}
+
+func TestConfigureCUSuccessStatesTeamAndSpeechReadiness(t *testing.T) {
+	_, _, _, fake, document := configureCUWithFake(t,
+		`{"action":"configure_cu","runId":"run-readiness"}`)
+	if document["error"] != nil {
+		t.Fatalf("configure_cu failed: %+v", document)
+	}
+	_ = fake
+	team, _ := document["team"].(map[string]any)
+	if capable, _ := team["cuCapable"].(bool); capable {
+		t.Fatalf("default Owner-Bot team claimed CU capability: %+v", team)
+	}
+	if hint, _ := document["hint"].(string); !strings.Contains(hint, "CU-capable") {
+		t.Fatalf("success hint omits the CU capability boundary: %q", hint)
+	}
+	speech, _ := document["speech"].(map[string]any)
+	if speech["local"] != "unverified" {
+		t.Fatalf("speech claims verified local readiness: %+v", speech)
+	}
+}
+
+func TestConfigureCUOwnerBaselineKeepsCUToolsOut(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	backend.setServedTools([]string{"bash", "read", "write", "edit", "owner", "keel_computer-use_computer_use"})
+	fake := newFakeDesk()
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(`{"action":"configure_cu","runId":"run-cutools"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if document := ownerResultDocument(t, result); document["error"] != nil {
+		t.Fatalf("configure_cu failed: %+v", document)
+	}
+	owner, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range botHarness(owner).Tools {
+		if isOwnerBotCUTool(tool) {
+			t.Fatalf("Owner Bot harness kept CU tool %q: %v", tool, botHarness(owner).Tools)
+		}
+	}
+}
+
+func ctxTenant(t *testing.T, backend *ownerToolBackend, ctx context.Context) uuid.UUID {
+	t.Helper()
+	scope, ok := agentcore.ToolRunScopeFromContext(ctx)
+	if !ok {
+		t.Fatal("run scope missing")
+	}
+	tenant, err := uuid.Parse(scope.TenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = backend
+	return tenant
+}
+
+func TestConfigureCUInvalidTeamRosterIsStructuredAndWritesNothing(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU,
+		json.RawMessage(`{"action":"configure_cu","roster":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("code = %v, want invalid_arguments", problem["code"])
+	}
+	if hint := ownerString(t, problem, "hint"); strings.Contains(hint, "started writing") {
+		t.Fatalf("validation hint claims a write happened: %q", hint)
+	}
+	if _, err := backend.store.GetTeamBot(ctx, tenant, cuDefaultTeamBotID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("invalid roster wrote a team: %v", err)
+	}
+	if len(fake.putKeys()) != 0 {
+		t.Fatalf("invalid roster wrote Desk: %v", fake.putKeys())
+	}
+}
+
+func TestConfigureCUOwnerGuardLeavesOperatorManagedIdentityUntouched(t *testing.T) {
+	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	owner, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := backend.store.GetProfile(ctx, tenant, owner.ProfileID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An all-scope grant is exactly the guard boot reconcile refuses to touch.
+	if err := backend.store.CreateAccountGrants(ctx, tenant, profile.AccountID,
+		[]store.GrantKeyScope{{Key: access.KeyFileRead, Scope: string(access.ScopeAll)}}, profile.AccountID); err != nil {
+		t.Fatal(err)
+	}
+	before, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU,
+		json.RawMessage(`{"action":"configure_cu","runId":"run-guard"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if document := ownerResultDocument(t, result); document["error"] != nil {
+		t.Fatalf("configure_cu failed: %+v", document)
+	}
+	after, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after.Harness) != string(before.Harness) {
+		t.Fatalf("guarded Owner Bot harness was rewritten")
+	}
+}
+
+func TestConfigureCUSpeechConfiguredIsUnverified(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	backend.setServedTools([]string{"bash", "read", "write", "edit", "owner", "speech_tts", "speech_stt"})
+	fake := newFakeDesk()
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU,
+		json.RawMessage(`{"action":"configure_cu","runId":"run-speech"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := ownerResultDocument(t, result)
+	if document["error"] != nil {
+		t.Fatalf("configure_cu failed: %+v", document)
+	}
+	speech, _ := document["speech"].(map[string]any)
+	if speech["status"] != "configured_unverified" || speech["local"] != "unverified" {
+		t.Fatalf("speech readiness overclaims local backend: %+v", speech)
 	}
 }
 
@@ -641,8 +1103,10 @@ func assertAuditOrder(t *testing.T, backend *ownerToolBackend, ctx context.Conte
 		if step == first && firstIndex < 0 {
 			firstIndex = index
 		}
-		if step == second && secondIndex < 0 && event.Detail["outcome"] == "rolled_back" {
-			secondIndex = index
+		if step == second && secondIndex < 0 {
+			if outcome, _ := event.Detail["outcome"].(string); outcome == "rolled_back" || outcome == "deleted" {
+				secondIndex = index
+			}
 		}
 	}
 	if firstIndex < 0 || secondIndex < 0 {
