@@ -69,7 +69,7 @@ Slice 1–4 已统一外壳/工作区、对话/审批、Board/Bots/Teams/设置/
 - 相关 `nsh test --target tui`、`nsh test --target web`（含 board / conversation 文件）
   与 `git diff --check` 通过。
 - `openspec validate keel-ui-overhaul-slice5 --strict` 通过。
-- 终端证据是 `nsh test --target tui` 真实绘制的 cell dump（文本 + 原始 JSON），不是
-  fixture 拼图；浏览器证据覆盖五态真实 App 壳；`UNCOVERED=0`；console/page 错误 0；
+- 终端证据是 `nsh test --target tui` 真实绘制的 cell dump（可读文本 + 原始 JSON），
+  不是 fixture 拼图；浏览器证据覆盖五态真实 App 壳；`UNCOVERED=0`；console/page 错误 0；
   横向溢出 0；HTML 报告写入 `codeCommit` / `baseCommit` / `sourceDirtyAtCapture`。
 - 每个新断言先在未修复代码上失败（记录失败输出），再在修复后通过。
