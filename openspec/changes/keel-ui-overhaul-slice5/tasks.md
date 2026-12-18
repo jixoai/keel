@@ -49,7 +49,7 @@
   TUI 标记与提示、Records 行点击/详情、Teams tooltip、英文错误、筛选单复数。
 - [x] 5.2 `cd web && nsh check`、`cd web/kit && nsh check && nsh test`、kit lints、
   `git diff --check`；相关 `nsh test --target tui` 与 `--target web`。
-- [ ] 5.3 打包 before/after：1280/390 × dark/light × zh/en；五态真实 App 壳；
+- [x] 5.3 打包 before/after：1280/390 × dark/light × zh/en；五态真实 App 壳；
   TUI cell dump（文本 + JSON）；per-file audit；UNCOVERED=0；console/overflow 0；
   light/dark 亮度断言；报告写入 `codeCommit` / `baseCommit` / `sourceDirtyAtCapture`。
 - [x] 5.4 断言可失败：在未修复提交上运行新用例并记录失败输出（至少 Board Escape、
@@ -57,4 +57,33 @@
 - [ ] 5.5 提交（`🤖jixoai/keel@quarry49⌨️`）、push、开 PR（不合并）；#228 写证据/取舍/
   未覆盖；回收所有本地常驻进程。
 
-## 6. 结果记录（完成后补）
+## 6. 结果记录（2026-12-18）
+
+- 代码：Board Filters 的所有关闭路径收口到 `requestFilterSheetClose`（Escape 不再绕过
+  query 恢复）；删除「频道与视图」二级折叠行，频道切换/管理进入唯一 Filters sheet；
+  空白读取失败的 Live 徽标改中性「未连接」；`1 filter`/`N filters` 单复数；390 页头
+  主操作独占一行；表格骨架增加表头条且至少 5 行；Teams 使命 2 行 + tooltip/完整
+  accessibility；英文错误剥离后端中文；Records 时间/事件/结果三格都可点、390 详情
+  提高到 72% 且 Related 可达；TUI 为 Board/Records/审批加显式选中字形与快捷键提示，
+  对话/审批沿用既有提示；`prefers-reduced-motion` 下会话列表动画归零、流式光标与
+  hover 过渡停止。
+- 测试（本地实跑）：`web nsh check` 0；`web/kit nsh check` 0；kit 48/48；
+  kit lints（ui-alignment / kit-size / kit-icon / kit-imports）clean；`git diff --check`
+  clean；`openspec validate --strict` valid；books 37/37、bots-teams 34/34、i18n 13/13、
+  board TUI 43/43、board i18n 5/5、board web 14/14、conversation TUI 18/18、
+  conversation web 3/3 + 1/1、approval prompt 15/15、App 28/28、table-geometry 3/3、
+  settings-secrets 5/5、http.error 3/3、filter-close 2/2、reduced-motion 2/2、
+  slice5 TUI evidence 4/4。
+- 证据：`evidence/20261218-slice5/` — **573/573 checks、296 shots（275 unique）、5 组
+  真实 nsh TUI cell dump、UNCOVERED=0、console 0/0、overflow 0**；成功面
+  1280/390 × light/dark × zh/en before/after；Records 五态真实 App 壳（系统栏 + 一级
+  导航）after-only；`baseCommit=bf559856`（v0.26.0）、`codeCommit=e0dccc8e`、
+  `captureStartedAt=2026-12-18T08:28:07.452Z`、`sourceDirtyAtCapture=[]`；fail-before
+  日志证明 Live/频道行/英文中文兜底/`1 filters`/TUI 字形五条断言在基线失败。
+- 取舍：Board/Bots/Teams/Identity/Secrets 的非成功态仍由场景 harness 驱动（真实 fixture
+  无法表达这些失败），但 harness 现在带真实系统栏与章节导航；Records 五态与普通产品
+  路径走真实 App。自动测试无法用合成 Escape 关闭 NSH overlay（TUI/web 测试宿主都不
+  投递该键），因此 Escape 的共同关闭函数由 `filter-close.test.ts` 与浏览器 Done 路径
+  覆盖；真实浏览器按 Esc 的反向退化仍建议复核时手测。
+- 未覆盖：原生窗口/真机触控/真实后端与 DB 不在本机范围；`web/src/ui/kit/**`（#466）与
+  设置首页（#381）未动。
