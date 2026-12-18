@@ -4,7 +4,7 @@
 // first (the server's order, never re-sorted), a row per task with its state,
 // needs, owner and lease/outcome. The five states keep the tabs and filters
 // visible, so a retry never loses the reader's place.
-import { effect, signal, Text, View, keymap, platform, type ViewRef } from "nsh";
+import { cleanup, effect, signal, Text, View, keymap, platform, type ViewRef } from "nsh";
 import { t } from "nsh/i18n";
 import {
   Badge,
@@ -956,7 +956,10 @@ function ProjectFilterNote() {
  * rendered inside the native overlay registers its own key binding, so the
  * modal scope receives the key even when the page keymap is behind it. */
 function FilterSheetEscape(props: { onClose: () => void }) {
-  keymap.bind("escape", () => props.onClose(), { when: "notEditing" });
+  effect(() => {
+    const unbind = keymap.bind("escape", () => props.onClose(), { when: "notEditing" });
+    cleanup(() => unbind());
+  });
   return null;
 }
 
