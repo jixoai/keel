@@ -33,6 +33,7 @@ const (
 	SpeechTTS     = "speech_tts"
 	SpeechSTT     = "speech_stt"
 	DecisionAsk   = "decision_ask"
+	VisionGround  = "vision_ground"
 )
 
 // ToolPermission is one (tool, action) -> required permission key declaration.
@@ -71,6 +72,8 @@ type ToolPermission struct {
 //     remove are high-risk lifecycle writes and need plugin.lifecycle.*.
 //   - media tools spend the deployment's provider credentials: media.invoke.
 //   - decision_ask spends the decision-model credential: decision.ask.
+//   - vision_ground reads one screen frame and spends a configured vision
+//     provider credential: vision.ground.
 //   - sandbox is the external device view: sandbox.read for list, sandbox.manage
 //     for definition writes, sandbox.run for execution. None of them reuses
 //     shell.exec/file.*: a sandbox is not the session workspace and not blob
@@ -153,6 +156,7 @@ var toolPermissionCatalog = []ToolPermission{
 	{Tool: SpeechTTS, Key: access.KeyMediaInvoke},
 	{Tool: SpeechSTT, Key: access.KeyMediaInvoke},
 	{Tool: DecisionAsk, Key: access.KeyDecisionAsk},
+	{Tool: VisionGround, Key: access.KeyVisionGround},
 
 	// Super-agent worker tools (change keel-collab-superagent, task 4.5). They
 	// are product extra tools registered only when the mode is enabled, and
@@ -283,6 +287,7 @@ func knownToolActions() map[string][]string {
 		SpeechTTS:     {""},
 		SpeechSTT:     {""},
 		DecisionAsk:   {""},
+		VisionGround:  {""},
 		Report:        {""},
 		Ask:           {""},
 		Sandbox:       append([]string(nil), sandboxActions...),

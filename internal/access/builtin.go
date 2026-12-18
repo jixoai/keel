@@ -130,6 +130,7 @@ var builtinGroups = []BuiltinGroup{
 		{Key: KeyApprovalRead, Scope: ScopeTeam},
 		{Key: KeyApprovalWrite, Scope: ScopeTeam},
 		{Key: KeyDecisionAsk, Scope: ScopeTeam},
+		{Key: KeyVisionGround, Scope: ScopeTeam},
 	}},
 	{Name: "viewer", Description: "Read-only: sees its own sessions and Bots plus the organization's models and plugins; changes nothing.", Grants: []Grant{
 		{Key: KeySessionRead, Scope: ScopeOwn},

@@ -28,9 +28,11 @@ import (
 // image input. Source is "blob", "url" or "data"; Mime and Bytes are omitted
 // when they are not known without fetching the input.
 type MediaInputFact struct {
-	Source string `json:"source"`
-	Mime   string `json:"mime,omitempty"`
-	Bytes  int64  `json:"bytes,omitempty"`
+	Source     string `json:"source"`
+	Mime       string `json:"mime,omitempty"`
+	Bytes      int64  `json:"bytes,omitempty"`
+	SHA256     string `json:"sha256,omitempty"`
+	SnapshotID string `json:"snapshot_id,omitempty"`
 }
 
 // RequestFacts is the pre-send accounting attached to a media failure (and
@@ -63,6 +65,16 @@ func requestFactsFor(inputs []MediaInput, write func(io.Writer) error) *RequestF
 
 // mediaInputFact summarizes one resolved input without echoing a URL or bytes.
 func mediaInputFact(input MediaInput) MediaInputFact {
+	if input.Stream != nil {
+		source := strings.TrimSpace(input.Stream.Source)
+		if source == "" {
+			source = "stream"
+		}
+		return MediaInputFact{
+			Source: source, Mime: input.Stream.Mime, Bytes: input.Stream.Size,
+			SHA256: input.Stream.SHA256, SnapshotID: input.Stream.SnapshotID,
+		}
+	}
 	if input.Blob != nil {
 		return MediaInputFact{Source: "blob", Mime: input.Blob.Mime, Bytes: input.Blob.Size}
 	}

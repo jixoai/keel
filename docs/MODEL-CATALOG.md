@@ -94,8 +94,9 @@ schema 不新增 `wire`/`model` 参数（wire 是部署配置，不是模型选�
   `missing_credentials`）。远程 http(s) 图像 URL 在保存/调用前拒绝；`state`
   里的 data URL 原样进入请求内存（不在此解码），工具结果只保留 provider 的
   typed answers，不写回图像或凭据。
-- 4.1 不含 Desk 帧/layerfs 引用解析，也不提供有界流式图像读取：这些是 4.2a
-  视觉 grounding 工具的范围。本节只描述 `decision_ask` 当前的引用/内存边界。
+- 4.1 不含 Desk 帧/layerfs 引用解析，也不提供有界流式图像读取：这些由 4.2a
+  的 `vision_ground` 工具提供，见 `docs/VISION-GROUNDING.md`。本节只描述
+  `decision_ask` 当前的引用/内存边界。
 
 ## 2. 默认值与"未声明"
 

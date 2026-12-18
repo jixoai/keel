@@ -14,6 +14,7 @@ import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 import { Storage } from "nsh";
 import { LOCALE_STORAGE_KEY } from "../../ui/locale";
+import { CAPABILITIES } from "../../data/permission-catalog";
 
 /** These screens' copy is asserted in Chinese; pin the engine locale before the
  * app mounts (the app itself follows the system locale by default). */
@@ -202,15 +203,12 @@ test("TUI: 超管——统一叫超级管理员，概览显示全部能力", asy
   const screen = view.texts().join("\n");
   expect(screen).toContain("超级管理员");
   expect(screen).not.toContain("部署管理员");
-  // The count is the registry catalogue's own size (58 keys before
-  // keel-report-signoff-publish-permissions, 60 after it, 61 after
-  // keel-report-read-key, 66 after keel-lens-domain-keys, 69 before
-  // keel-work-ia's three keys, 72 after them, 74 after its device keys,
-  // 75 after keel-session-freeze, 76 after keel-fetch-url's file.fetch,
-  // 77 after keel-cu-ownerbot-team's cu.configure): the
-  // display list must track `internal/access/keys.go` or the matrix hides a
-  // grantable key.
-  expect(screen).toContain("全部能力（77 项）");
+  // The count is the registry catalogue's own size. Derive it from the display
+  // catalogue instead of hard-coding a number: the display list must track
+  // `internal/access/keys.go` or the matrix hides a grantable key, and a new
+  // key should fail only if the catalogue and fixture drift, not because the
+  // test forgot a past count.
+  expect(screen).toContain(`全部能力（${CAPABILITIES.length} 项）`);
   expect(screen).toContain("身份由部署决定");
   expect(view.shows("id:account-add-group-head")).toBe(false);
 });
@@ -238,6 +236,10 @@ test("TUI: 权限组矩阵——行高密度、单一上限说明、范围 Sheet
   expect(view.shows("id:group-discard")).toBe(false);
   expect(view.shows("id:group-unsaved-head")).toBe(false);
   expect(view.texts().join("\n")).toContain("无变更");
+  // 权限目录的 vision 域是真实 UI 输出：域标题常显，展开后出现本地化能力行。
+  expect(screen).toContain("视觉");
+  await view.press("label:展开 视觉 能力");
+  await view.waitFor("text:视觉定位");
 
   // 范围是印章：打开 Sheet，超过自己上限的选项带锁与原因。
   await view.press("id:capability-scope-session.delete");

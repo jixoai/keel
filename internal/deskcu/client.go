@@ -3,10 +3,11 @@
 //
 // This package is deliberately small: it discovers the loopback endpoint,
 // resolves the Keel-issued Bearer token from the raw DESK_CU_TOKEN_FILE (or
-// DESK_CU_TOKEN), performs the Profile reads/writes configure_cu needs, and
-// (pairing.go) claims/rotates/revokes the token. It never executes observe/act,
-// never logs a token, and never follows a redirect. A deployment without a
-// paired token fails closed with ErrAuthMissing.
+// DESK_CU_TOKEN), performs the Profile reads/writes configure_cu needs, reads
+// snapshot frame metadata/bytes for visual grounding (never buffering a frame),
+// and (pairing.go) claims/rotates/revokes the token. It never executes
+// observe/act, never logs a token, and never follows a redirect. A deployment
+// without a paired token fails closed with ErrAuthMissing.
 package deskcu
 
 import (
@@ -42,8 +43,25 @@ var ErrUnavailable = errors.New("deskcu: Desk CU endpoint is unavailable")
 
 const (
 	maxResponseBytes = 8 << 20
-	defaultTimeout   = 10 * time.Second
+	// maxFrameBytes is the contract's single-frame encoding ceiling. A frame
+	// stream is bounded before any byte is read into the process.
+	maxFrameBytes  = 8 << 20
+	defaultTimeout = 10 * time.Second
 )
+
+// SnapshotFrame is the frame metadata of one observe/snapshot response
+// (contract §5.2). It carries no bytes.
+type SnapshotFrame struct {
+	Mode      string `json:"mode"`
+	Mime      string `json:"mime"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	Bytes     int64  `json:"bytes"`
+	SHA256    string `json:"sha256"`
+	Path      string `json:"path,omitempty"`
+	URL       string `json:"url,omitempty"`
+	ExpiresAt string `json:"expires_at,omitempty"`
+}
 
 // TokenSource resolves the Bearer token for one request. The token value must
 // never appear in an error, log or audit detail.
@@ -180,7 +198,20 @@ type APIError struct {
 	// RetryAfter is the server's Retry-After hint, expressed as a duration. It
 	// is never part of the JSON envelope (the header is authoritative).
 	RetryAfter time.Duration `json:"-"`
+	// Cause is the transport/context error this envelope wraps. It is not part
+	// of the JSON body; errors.Is(err, context.Canceled/DeadlineExceeded) must
+	// survive the Desk client so a cancelled frame is not reported as
+	// retryable unavailable.
+	Cause error `json:"-"`
 }
+
+// Unwrap exposes the transport/context cause.
+func (e *APIError) Unwrap() error { return e.Cause }
+
+// DeskCode exposes the contract code to a package that cannot import deskcu
+// (mediaadapter's stream writer classifies frame_too_large through this
+// interface).
+func (e *APIError) DeskCode() string { return e.Code }
 
 // Error implements error.
 func (e *APIError) Error() string {
@@ -486,6 +517,130 @@ func (c *HTTPClient) Examples(ctx context.Context) ([]Example, error) {
 	return envelope.Examples, nil
 }
 
+// SnapshotFrame implements GET /cu/v1/snapshots/{snapshot_id}?frame=file and
+// returns only the frame metadata. It never reads image bytes.
+func (c *HTTPClient) SnapshotFrame(ctx context.Context, snapshotID string) (SnapshotFrame, error) {
+	id, err := validateSnapshotID(snapshotID)
+	if err != nil {
+		return SnapshotFrame{}, err
+	}
+	path := "/cu/v1/snapshots/" + url.PathEscape(id) + "?frame=file"
+	var envelope struct {
+		SnapshotID string         `json:"snapshot_id"`
+		Frame      *SnapshotFrame `json:"frame"`
+	}
+	if _, err := c.do(ctx, http.MethodGet, path, nil, true, &envelope); err != nil {
+		return SnapshotFrame{}, err
+	}
+	if envelope.Frame == nil {
+		return SnapshotFrame{}, &APIError{Code: "invalid_response", Message: "snapshot has no frame metadata"}
+	}
+	return *envelope.Frame, nil
+}
+
+// OpenFrame implements GET /cu/v1/frames/{snapshot_id} as a streaming body.
+// The caller owns and closes the reader. A Content-Length over the contract
+// frame ceiling is refused before a byte is read; a chunked body is bounded by
+// limitedFrameBody, which reports frame_too_large past the same ceiling.
+func (c *HTTPClient) OpenFrame(ctx context.Context, snapshotID string) (io.ReadCloser, error) {
+	id, err := validateSnapshotID(snapshotID)
+	if err != nil {
+		return nil, err
+	}
+	response, err := c.openStream(ctx, "/cu/v1/frames/"+url.PathEscape(id))
+	if err != nil {
+		return nil, err
+	}
+	if response.ContentLength > maxFrameBytes {
+		_ = response.Body.Close()
+		return nil, &APIError{
+			Code: "frame_too_large", Status: http.StatusRequestEntityTooLarge,
+			Message: fmt.Sprintf("frame exceeds the %d-byte contract limit", maxFrameBytes),
+		}
+	}
+	if contentType := strings.TrimSpace(strings.Split(response.Header.Get("Content-Type"), ";")[0]); contentType != "" &&
+		!strings.HasPrefix(strings.ToLower(contentType), "image/") {
+		_ = response.Body.Close()
+		return nil, &APIError{
+			Code: "invalid_response", Status: response.StatusCode,
+			Message: "frame response is not an image",
+		}
+	}
+	return &limitedFrameBody{body: response.Body, remaining: maxFrameBytes}, nil
+}
+
+// limitedFrameBody bounds a chunked frame response to the contract's 8 MiB
+// encoding ceiling. It reads one extra byte past the boundary so an exactly
+// 8 MiB body ends with EOF instead of a false overflow.
+type limitedFrameBody struct {
+	body      io.ReadCloser
+	remaining int64
+}
+
+func (b *limitedFrameBody) Read(p []byte) (int, error) {
+	if b == nil || b.body == nil {
+		return 0, io.EOF
+	}
+	if b.remaining <= 0 {
+		var probe [1]byte
+		n, err := b.body.Read(probe[:])
+		if n > 0 {
+			return 0, &APIError{
+				Code: "frame_too_large", Status: http.StatusRequestEntityTooLarge,
+				Message: fmt.Sprintf("frame exceeds the %d-byte contract limit", maxFrameBytes),
+			}
+		}
+		return 0, err
+	}
+	if int64(len(p)) > b.remaining {
+		p = p[:b.remaining]
+	}
+	n, err := b.body.Read(p)
+	b.remaining -= int64(n)
+	return n, err
+}
+
+func (b *limitedFrameBody) Close() error {
+	if b == nil || b.body == nil {
+		return nil
+	}
+	return b.body.Close()
+}
+
+func validateSnapshotID(snapshotID string) (string, error) {
+	id := strings.TrimSpace(snapshotID)
+	if id == "" || id == "." || id == ".." || len(id) > 200 || strings.ContainsAny(id, "\x00\r\n\t/\\") {
+		return "", &APIError{Code: "invalid_argument", Status: http.StatusBadRequest, Message: "snapshot id is invalid"}
+	}
+	return id, nil
+}
+
+// openStream sends one Bearer GET and returns the live response body. The
+// token lives only in the request header; an error path never formats it.
+func (c *HTTPClient) openStream(ctx context.Context, path string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	if err != nil {
+		return nil, &APIError{Code: "desk_unavailable", Message: "build request", Cause: err}
+	}
+	request.Header.Set("Accept", "image/*")
+	request.Header.Set("Desk-CU-Contract", strconv.Itoa(ContractVersion))
+	token, tokenErr := c.token.Token(ctx)
+	if tokenErr != nil {
+		return nil, tokenErr
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
+	response, err := c.http.Do(request)
+	if err != nil {
+		return nil, &APIError{Code: "desk_unavailable", Message: "request failed", Cause: err}
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		defer response.Body.Close()
+		raw, _ := io.ReadAll(io.LimitReader(response.Body, 64<<10))
+		return nil, applyRetryAfter(decodeError(response.StatusCode, raw), response.Header)
+	}
+	return response, nil
+}
+
 // PutProfile implements PUT /cu/v1/profiles/{id}.
 func (c *HTTPClient) PutProfile(ctx context.Context, id string, request PutProfileRequest) (PutProfileResult, error) {
 	if strings.TrimSpace(id) == "" {
@@ -531,7 +686,7 @@ func (c *HTTPClient) do(ctx context.Context, method, path string, body any, bear
 	}
 	request, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bytes.NewReader(payload))
 	if err != nil {
-		return nil, &APIError{Code: "desk_unavailable", Message: "build request"}
+		return nil, &APIError{Code: "desk_unavailable", Message: "build request", Cause: err}
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Desk-CU-Contract", strconv.Itoa(ContractVersion))
@@ -548,12 +703,12 @@ func (c *HTTPClient) do(ctx context.Context, method, path string, body any, bear
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
-		return nil, &APIError{Code: "desk_unavailable", Message: "request failed"}
+		return nil, &APIError{Code: "desk_unavailable", Message: "request failed", Cause: err}
 	}
 	defer response.Body.Close()
 	raw, readErr := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if readErr != nil {
-		return nil, &APIError{Code: "desk_unavailable", Status: response.StatusCode, Message: "read response failed"}
+		return nil, &APIError{Code: "desk_unavailable", Status: response.StatusCode, Message: "read response failed", Cause: readErr}
 	}
 	if len(raw) > maxResponseBytes {
 		return nil, &APIError{Code: "response_too_large", Status: response.StatusCode, Message: "response exceeds the 8 MiB contract limit"}

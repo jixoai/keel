@@ -12,6 +12,7 @@ package mediaadapter
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -200,9 +201,12 @@ func writeStringChunks(w io.Writer, value string) error {
 }
 
 // writeMediaInputJSON writes one resolved input as a JSON value: a quoted URL,
-// or a quoted data URL whose payload is streamed from layerfs. It never builds
-// the data URL string in memory.
+// or a quoted data URL whose payload is streamed from layerfs or a bounded
+// stream. It never builds the data URL string in memory.
 func writeMediaInputJSON(w io.Writer, input MediaInput, store *layerfs.Store) error {
+	if input.Stream != nil {
+		return writeStreamInputJSON(w, input.Stream)
+	}
 	if input.Blob == nil {
 		return writeJSONString(w, input.URL)
 	}
@@ -249,6 +253,73 @@ func writeMediaInputJSON(w io.Writer, input MediaInput, store *layerfs.Store) er
 		return &Error{
 			Family: "media", Op: "stream", Kind: KindRequest,
 			Message: fmt.Sprintf("layerfs object %s changed while it was streamed", input.Blob.Hash.Prefixed()),
+		}
+	}
+	_, err = io.WriteString(w, `"`)
+	return err
+}
+
+// streamReadError preserves a Desk coded read failure (the chunked-frame
+// ceiling) while leaving ordinary transport/read errors for providerError.
+func streamReadError(err error) error {
+	var coded interface{ DeskCode() string }
+	if errors.As(err, &coded) && coded.DeskCode() == "frame_too_large" {
+		return &Error{
+			Family: "media", Op: "stream", Kind: KindRequest,
+			Message: "Desk frame exceeds the 8 MiB contract limit", Err: err,
+		}
+	}
+	return err
+}
+
+// writeStreamInputJSON copies a bounded stream (a Desk frame) through a
+// base64 encoder directly into the request body. The stream is opened exactly
+// once on the send path; the body-size measurement pass only accounts the
+// declared size.
+func writeStreamInputJSON(w io.Writer, stream *StreamReference) error {
+	if stream == nil || !stream.Valid() {
+		return configError("media", "stream", "the image stream reference is malformed or over the size limit")
+	}
+	if sizer, ok := w.(blobJSONSizer); ok {
+		if _, err := io.WriteString(w, `"data:`+stream.Mime+`;base64,`); err != nil {
+			return err
+		}
+		sizer.addEncodedBlob(stream.Size)
+		_, err := io.WriteString(w, `"`)
+		return err
+	}
+	body, err := stream.Open()
+	if err != nil {
+		var typed *Error
+		if errors.As(err, &typed) {
+			return typed
+		}
+		return &Error{
+			Family: "media", Op: "stream", Kind: KindProviderUnavailable,
+			Message: "the image stream could not be opened: " + sanitize(err.Error(), ""),
+			Err:     err,
+		}
+	}
+	if body == nil {
+		return configError("media", "stream", "the image stream opener returned no body")
+	}
+	defer func() { _ = body.Close() }()
+	if _, err := io.WriteString(w, `"data:`+stream.Mime+`;base64,`); err != nil {
+		return err
+	}
+	encoder := base64.NewEncoder(base64.StdEncoding, w)
+	copied, copyErr := io.Copy(encoder, io.LimitReader(body, stream.Size+1))
+	closeErr := encoder.Close()
+	if copyErr != nil {
+		return streamReadError(copyErr)
+	}
+	if closeErr != nil {
+		return streamReadError(closeErr)
+	}
+	if copied != stream.Size {
+		return &Error{
+			Family: "media", Op: "stream", Kind: KindRequest,
+			Message: fmt.Sprintf("image stream changed while it was sent: got %d bytes, want %d", copied, stream.Size),
 		}
 	}
 	_, err = io.WriteString(w, `"`)

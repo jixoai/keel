@@ -882,7 +882,7 @@ func TestConfigureCUSuccessStatesTeamAndSpeechReadiness(t *testing.T) {
 func TestConfigureCUOwnerBaselineKeepsCUToolsOut(t *testing.T) {
 	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
 	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
-	backend.setServedTools([]string{"bash", "read", "write", "edit", "owner", "keel_computer-use_computer_use"})
+	backend.setServedTools([]string{"bash", "read", "write", "edit", "owner", "keel_computer-use_computer_use", "vision_ground"})
 	fake := newFakeDesk()
 	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
 	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU, json.RawMessage(`{"action":"configure_cu","runId":"run-cutools"}`))

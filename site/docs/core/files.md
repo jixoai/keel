@@ -132,7 +132,7 @@ which only visits `<2-hex>/<2-hex>/<64-hex>` files older than the grace window a
 |---|---|---|
 | TTL sweep | `KEEL_BLOB_GC_INTERVAL=1m` | claim expired, unreferenced, complete rows (`internal/blob/gc.go:86`) |
 | Orphan CAS scan | `KEEL_BLOB_ORPHAN_INTERVAL=30m`, grace 1h | retry unlinks and crash leftovers (`docs/BLOB-LIFECYCLE.md:140`) |
-| Thumbnail scan | `KEEL_BLOB_THUMB_INTERVAL=30s` | claim `pending` thumbnails (`cmd/keel/serve.go:1816`) |
+| Thumbnail scan | `KEEL_BLOB_THUMB_INTERVAL=30s` | claim `pending` thumbnails (`cmd/keel/serve.go:1817`) |
 
 ## 7. Thumbnails
 
@@ -202,9 +202,9 @@ Configuration that matters:
 
 | Setting | Effect | Anchor |
 |---|---|---|
-| `KEEL_CAS_DIR` | CAS root for large blobs and layerfs; unset = ephemeral temp root with a warning | `cmd/keel/serve.go:3934` |
-| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep and orphan scan cadence | `cmd/keel/serve.go:1820` |
-| `KEEL_BLOB_THUMB_INTERVAL` | thumbnail scan cadence | `cmd/keel/serve.go:1816` |
+| `KEEL_CAS_DIR` | CAS root for large blobs and layerfs; unset = ephemeral temp root with a warning | `cmd/keel/serve.go:3935` |
+| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep and orphan scan cadence | `cmd/keel/serve.go:1821` |
+| `KEEL_BLOB_THUMB_INTERVAL` | thumbnail scan cadence | `cmd/keel/serve.go:1817` |
 | `tenants.quota_storage_bytes` | per-tenant storage ceiling, `0` = unlimited | `internal/store/schema.sql:966` |
 
 ## 10. Where the details live

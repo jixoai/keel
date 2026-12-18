@@ -13,10 +13,10 @@ func TestPermissionCatalogIsComplete(t *testing.T) {
 	if got := len(ToolPermissionManifest()); got == 0 {
 		t.Fatal("permission catalog is empty")
 	}
-	// The eleven builtin tools, the five model tools built by mediawiring,
+	// The eleven builtin tools, the six model tools built by mediawiring,
 	// the two super-agent worker tools, the owner administration tool and the
 	// sandbox device tool (product extras).
-	for _, tool := range append(BuiltinNames(), ImageGenerate, VideoGenerate, SpeechTTS, SpeechSTT, DecisionAsk, Report, Ask, Owner, Sandbox) {
+	for _, tool := range append(BuiltinNames(), ImageGenerate, VideoGenerate, SpeechTTS, SpeechSTT, DecisionAsk, VisionGround, Report, Ask, Owner, Sandbox) {
 		found := false
 		for _, entry := range ToolPermissionManifest() {
 			if entry.Tool == tool {
@@ -73,6 +73,7 @@ func TestRequiredKeyMapping(t *testing.T) {
 		{SpeechTTS, "", access.KeyMediaInvoke},
 		{SpeechSTT, "", access.KeyMediaInvoke},
 		{DecisionAsk, "", access.KeyDecisionAsk},
+		{VisionGround, "", access.KeyVisionGround},
 		{Report, "", access.KeyTaskWrite},
 		{Ask, "", access.KeyTaskWrite},
 		{Sandbox, ActionList, access.KeySandboxRead},

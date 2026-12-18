@@ -23,6 +23,10 @@ const (
 	FamilyTTS      = "tts"
 	FamilySTT      = "stt"
 	FamilyDecision = "decision"
+	// FamilyVision is the grounding tool's family. It is not a modelcfg
+	// provider type: the candidate is a decision box model or a
+	// vision-capable llm model selected from the tenant document.
+	FamilyVision = "vision"
 )
 
 // task-job wire paths. The provider base includes the /v1 root
@@ -39,7 +43,7 @@ const (
 )
 
 // familyOrder is the stable order tools are appended to the host registry.
-var familyOrder = []string{FamilyImage, FamilyVideo, FamilyTTS, FamilySTT, FamilyDecision}
+var familyOrder = []string{FamilyImage, FamilyVideo, FamilyTTS, FamilySTT, FamilyDecision, FamilyVision}
 
 // Options is one tenant document plus the hosting process's credential and
 // artifact seams.
@@ -76,6 +80,10 @@ type Options struct {
 	// keeps the documented 5s interval; it exists so a wiring test can drive
 	// the real provider without sleeping for the production cadence.
 	TaskJobPollInterval time.Duration
+	// DeskFrames streams a Desk observe frame for vision_ground. Nil leaves
+	// snapshot_id references unavailable (layerfs/data/https still work) and
+	// the tool returns a typed config error for them.
+	DeskFrames mediaadapter.DeskFrameSource
 	// validateOnly is set by ValidateModels: the settings save path checks the
 	// provider/decision shape, not whether this process happens to hold the
 	// artifact seam (which it always does when serving).
@@ -164,6 +172,13 @@ func Build(opts Options) Result {
 	result.Families[FamilyDecision] = decisionState
 	if decisionTool != nil {
 		result.Tools = append(result.Tools, decisionTool)
+	}
+
+	visionTool, visionState, visionIssues := buildVisionTool(resolved, opts)
+	result.Issues = append(result.Issues, visionIssues...)
+	result.Families[FamilyVision] = visionState
+	if visionTool != nil {
+		result.Tools = append(result.Tools, visionTool)
 	}
 
 	result.Issues = sortIssues(result.Issues)

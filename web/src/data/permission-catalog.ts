@@ -162,6 +162,10 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("approval.read", "查看审批", "normal"),
   spec("approval.write", "发起审批", "high"),
   spec("decision.ask", "请求决策", "high"),
+  // Visual grounding (change keel-cu-ownerbot-team, task 4.2a): reads one
+  // screen frame and spends a configured vision provider. It is the
+  // session-scoped tool key, separate from media.invoke/model.invoke.
+  spec("vision.ground", "视觉定位", "high"),
 ];
 
 const byKey = new Map(CAPABILITIES.map((entry) => [entry.key, entry]));
@@ -234,6 +238,7 @@ const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "report", label: "报告", icon: "file" },
   { id: "approval", label: "审批", icon: "check" },
   { id: "decision", label: "决策", icon: "brain" },
+  { id: "vision", label: "视觉", icon: "eye" },
 ];
 
 const domainIndex = new Map(DOMAIN_ORDER.map((domain, index) => [domain.id, index]));

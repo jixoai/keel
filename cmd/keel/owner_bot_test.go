@@ -272,6 +272,7 @@ func TestEnsureOwnerBotExcludesCUToolsAndEnforcesTextBaseline(t *testing.T) {
 		"keel_computer-use_computer_capabilities",
 		"computer_use",
 		"computer_status",
+		"vision_ground",
 	}
 	if err := ensureOwnerBot(ctx, st, tenant, admin.ID, model, tools, nil, nil); err != nil {
 		t.Fatalf("seed: %v", err)
@@ -338,16 +339,18 @@ func TestOwnerBotCUToolFilterCoversPublishedAndBareNames(t *testing.T) {
 		"keel.computer-use_computer_use":          true,
 		"computer_use":                            true,
 		"computer_status":                         true,
+		"vision_ground":                           true,
 		"read":                                    false,
 		"owner":                                   false,
 		"computer":                                false,
+		"vision_grounding":                        false,
 	}
 	for name, want := range cases {
 		if got := isOwnerBotCUTool(name); got != want {
 			t.Fatalf("isOwnerBotCUTool(%q) = %v, want %v", name, got, want)
 		}
 	}
-	filtered := withoutOwnerBotCUTools([]string{"read", "computer_use", "owner"})
+	filtered := withoutOwnerBotCUTools([]string{"read", "computer_use", "owner", "vision_ground"})
 	if len(filtered) != 2 || filtered[0] != "read" || filtered[1] != "owner" {
 		t.Fatalf("filtered = %v, want [read owner]", filtered)
 	}

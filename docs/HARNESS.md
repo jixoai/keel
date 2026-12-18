@@ -431,7 +431,7 @@ permission-key，让「查看」「内部签核」「对外发布」能分别授
   read/write/edit → `file.*`；bash → `shell.exec`；tasks → `task.read|write`；
   mcp → `mcp.use`；skills 读 → `skill.read`、库写 → `skill.manage`；agent → 目标 Bot 的
   `bot.invoke`；approve → `approval.read|write`；notify → `notification.read|write`；
-  creation 的 catalog/scaffold/validate/list → `plugin.invoke`，install/remove → `plugin.lifecycle.*`；媒体 → `media.invoke`；decision → `decision.ask`。
+  creation 的 catalog/scaffold/validate/list → `plugin.invoke`，install/remove → `plugin.lifecycle.*`；媒体 → `media.invoke`；decision → `decision.ask`；视觉 grounding → `vision.ground`。
   插件发布的工具按 `plugin.invoke` 授权。未知工具/未声明 action/未登记 key 是装配错误。
 - **资源**：Session 级工具以当前 Session 为资源；`agent` 的 spawn/fork/resume 以目标
   Bot（顶层 `botId`、`selection.botId`、子 Session 所属 Bot 的并集；未命名时为本
