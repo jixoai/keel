@@ -4,7 +4,7 @@
 
 ### Requirement: First boot provisions an Owner Bot
 
-部署无 Bot 时 MUST 为 first admin 幂等 provision 独立 Owner Bot（自属 `kind=bot` 账号、既有 Role/Profile、handle `owner`、tenant-admin 组与租户级权限、部署完整默认模型、非超管）；Owner Bot seed 的工具 MUST 排除 CU 执行工具。无完整默认模型时 MUST 延迟创建；MUST NOT 覆盖 operator-created；seed 可 reconcile 工具/权限/指令/占位模型（archived 保持 archived）。reconciled 真实文本模型（`modelKind=text`、family `llm`）后承担 CU 配置初始化；占位模型不得执行 CU 初始化。
+部署无 Bot 时 MUST 为 first admin 幂等 provision 独立 Owner Bot（自属 `kind=bot` 账号、既有 Role/Profile、handle `owner`、tenant-admin 组与租户级权限、部署完整默认模型；MUST NOT 获超管 flag、跨租户 authority 或 `all` scope）；Owner Bot seed 的工具 MUST 排除 CU 执行工具。无完整默认模型时 MUST 延迟创建；MUST NOT 覆盖 operator-created；seed 可 reconcile 工具/权限/指令/占位模型（archived 保持 archived）。reconciled 真实文本模型（`modelKind=text`、family `llm`）后承担 CU 配置初始化；占位模型不得执行 CU 初始化。
 
 #### Scenario: first boot with a default model
 - **WHEN** a tenant has a first admin and a complete default model but no `owner` Bot

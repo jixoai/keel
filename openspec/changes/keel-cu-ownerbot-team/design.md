@@ -93,7 +93,7 @@ Captain（首期必须是文本 Bot；默认可用 no-thinking：modelKind=text 
 - **Team member toolification**：成员工具化的并发/取消/用量/权限隔离需与现有 BotSession 协作；不绕过 Account ∩ Harness。
 - **Desk contract**：依赖 `jixoai/desk#5` 的契约冻结（Desk tasks 0.5）；冻结前不开始 Keel 4.x 实现。
 - **realtime**：首期不接 realtime 当 Captain；如启用需遵守同一工具/停止契约或另立 change。
-- **实施前待定**：`configure_cu` 请求 schema 与权限 key 细分、本地 ASR/TTS 具体模型与部署方式、OwnerBot 首次初始化交互面（Web/TUI/CLI）、多 captain 处理策略。
+- **实施前待定**：`configure_cu` 请求 schema、本地 ASR/TTS 具体模型与部署方式、OwnerBot 首次初始化交互面（Web/TUI/CLI）。
 
 ## 验收
 

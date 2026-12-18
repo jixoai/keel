@@ -64,7 +64,7 @@ Decision 模型 MUST 通过 decision 能力端点作为工具被 Captain 调用�
 
 ### Requirement: Keel 提供视觉 grounding 工具
 
-Keel SHOULD 提供模型可调用的视觉 grounding 工具：输入 Desk `observe` 返回的帧/图像引用与问题，调用配置的视觉 Provider（视觉大模型/Jev decision/后续本地小视觉模型），返回结构化归一化 bbox/动作；Desk 只接收该结果做坐标换算、执行与验证。Provider 调用 MUST 不把整图 base64 进内存，MUST 走有界引用/流式路径。
+Keel MUST 提供模型可调用的视觉 grounding 工具：输入 Desk `observe` 返回的帧/图像引用与问题，调用配置的视觉 Provider（视觉大模型/Jev decision/后续本地小视觉模型），返回结构化归一化 bbox/动作；Desk 只接收该结果做坐标换算、执行与验证。Provider 调用 MUST 不把整图 base64 进内存，MUST 走有界引用/流式路径。
 
 #### Scenario: 视觉 Provider 返回 bbox 后 Desk 执行
 
