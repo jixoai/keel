@@ -8,20 +8,23 @@
   ],
   "change": "fix-components-preview-toolbar",
   "runId": "20261217-fix-466",
-  "generatedAt": "2026-12-17T13:39:35.017Z",
-  "sourceCommit": "9821086c700387beae13732c234cc7abbe8b100e",
+  "generatedAt": "2026-12-18T05:45:23.701Z",
+  "sourceCommit": "6a74704787bc77ec2e1f01857d7cbc0587ee47ea",
   "sourceDirty": false,
   "sourceHashes": {
-    "web/src/ui/kit/components/toolbar.tsx": "fe43bcd986043af2ce48fb46c1bb895b6e7cff2a873179422a67cf0c60d51f83",
-    "web/src/ui/kit/components/styles.tsx": "201af751beae72099ec0151cd49af377f7d2c857a88ec1baf125bcf42e2f599b",
-    "web/src/ui/kit/components/button.tsx": "5a420e04a1eaaa0f4e54de9fd597f17e9af8e1f173c110adc73e8a0425468e15",
-    "web/src/ui/kit/components/toggle.tsx": "ad6b7d8cf28f6df31f80a75a2c6e5797e9d7ca7ff452c1ed5d91d1f65b878e18",
+    "web/src/ui/kit/components/toolbar.tsx": "3e0639fe4b5b8c3b33b547a794e0505044efe80094e09f24e2dc691ed8623390",
+    "web/src/ui/kit/components/styles.tsx": "599396f2e70e4652ca0f689519a5fa465faf25329f336b940923896b1339d899",
+    "web/src/ui/kit/components/touch-target.ts": "ad36df125179fe641c83203bec8f76ece0697b8dafef6786eab005237eb1a0f3",
+    "web/src/ui/kit/components/button.tsx": "c2b2f9be4739ceedcea16a7494b35d4a6a8b135582f1d3b0ac157d442b950191",
+    "web/src/ui/kit/components/toggle.tsx": "0e0318c724095de933eb4ec64dec29df40930d3f264f82f1ebaa658aff00a1fd",
     "web/kit/kit-manifest.tsx": "1e80c1bd961ab381cce0ee61c7f4ae8284e8ff972aa2ea161cd1efffbbe90219",
-    "web/src/ui/kit/components/harness-toolbar-followup.tsx": "59327aedda1d1e2f5a86f2cb35dfad92091a57ca954af258190c16795ee6b820",
-    "web/src/ui/kit/components/toolbar-followup.test.tsx": "ecfa2b165340e92aaaa7bb189150e4ba672fdbcd8f02372143b7e86ff3af1717",
-    "openspec/changes/fix-components-preview-toolbar/proposal.md": "7a8ed3bb7ec72f14dff00cf2815cc7cab3998c933379b8e34c0d442e707d0747",
-    "openspec/changes/fix-components-preview-toolbar/design.md": "a61f632f59dfc9638db913f716069afa1cf5ac459613994adaba8d120103529d",
-    "openspec/changes/fix-components-preview-toolbar/specs/ui-kit/spec.md": "51d257b93e4259d8a1fe5e67e6ebc5ad49ac9ed5d691463b063a32d9603a7079"
+    "web/kit/preview/preview-manifest.tsx": "287ebec81179f8f41bc8eec1cf07a7df4c8c47c997a19381b1e2140d58a2fac6",
+    "web/kit/kit-registry.generated.tsx": "dda793f7d6abeaf7773d6794339b18ce47e429587bb8f9956d7a959792b61b17",
+    "web/src/ui/kit/components/harness-toolbar-followup.tsx": "a997052f68292da16d469283c5443bdc6fe02c52fd532abb0c341cce9f2c97ae",
+    "web/src/ui/kit/components/toolbar-followup.test.tsx": "9e91bc5087be2e7ecee822e7a27626eb0a589d43d18f057c23193a7894d6d7df",
+    "openspec/changes/fix-components-preview-toolbar/proposal.md": "e04f15e795fa9892dddd2f3810bd35465a3c9ecc80b99cec9a3441088c668021",
+    "openspec/changes/fix-components-preview-toolbar/design.md": "c0ce48b8aa1e3465ee5eb67ddf40a48c0b7ae02946ae55d27fc8d9b32e374b48",
+    "openspec/changes/fix-components-preview-toolbar/specs/ui-kit/spec.md": "17cd932cc5afe343db9ef98a6a46e7ce9863466ae1363190d847a8dbf414d64e"
   },
   "before": {
     "sourceCommit": "64c2cec4b4fe13fef35e882bf6e26a0b7ddcb53e",
@@ -44,8 +47,8 @@
   "after": {
     "package": {
       "path": "/tmp/keel-466-after/KitGallery",
-      "indexSha256": "31790c01111b4b75c897934d9c959b9b67854533b397862e4c79306a49075c62",
-      "packageSha256": "74b0860e9de3be0f2be75a177e509082ad1384510f55b3b8ab7b0781e00e8b8a"
+      "indexSha256": "9caef447b1e6d37c2619a78428ed518bd32075510ced9f83dff0ea2f706f5498",
+      "packageSha256": "023b7ab9c8479b37b8ace6634b2585a1af63e651aea4efe21edfc1648bbb82f2"
     }
   },
   "viewports": [
@@ -1118,7 +1121,7 @@
     {
       "name": "after 1280x800-dark-horizontal-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite "
     },
     {
       "name": "after 1280x800-dark-horizontal-default: no horizontal overflow",
@@ -1143,7 +1146,7 @@
     {
       "name": "after 1280x800-dark-horizontal-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composite"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composite"
     },
     {
       "name": "after 1280x800-dark-horizontal-disabled: no horizontal overflow",
@@ -1168,7 +1171,7 @@
     {
       "name": "after 1280x800-dark-horizontal-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite · "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite · "
     },
     {
       "name": "after 1280x800-dark-horizontal-empty: no horizontal overflow",
@@ -1193,7 +1196,7 @@
     {
       "name": "after 1280x800-dark-vertical-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite · "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite · "
     },
     {
       "name": "after 1280x800-dark-vertical-default: no horizontal overflow",
@@ -1218,7 +1221,7 @@
     {
       "name": "after 1280x800-dark-vertical-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite ·"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite ·"
     },
     {
       "name": "after 1280x800-dark-vertical-disabled: no horizontal overflow",
@@ -1243,7 +1246,7 @@
     {
       "name": "after 1280x800-dark-vertical-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · ki"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · ki"
     },
     {
       "name": "after 1280x800-dark-vertical-empty: no horizontal overflow",
@@ -1268,7 +1271,7 @@
     {
       "name": "after 1280x800-dark-folded-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · ki"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · ki"
     },
     {
       "name": "after 1280x800-dark-folded-default: no horizontal overflow",
@@ -1293,7 +1296,7 @@
     {
       "name": "after 1280x800-dark-folded-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · k"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · k"
     },
     {
       "name": "after 1280x800-dark-folded-disabled: no horizontal overflow",
@@ -1318,7 +1321,7 @@
     {
       "name": "after 1280x800-dark-folded-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit\n"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit\n"
     },
     {
       "name": "after 1280x800-dark-folded-empty: no horizontal overflow",
@@ -1343,7 +1346,7 @@
     {
       "name": "after 1280x800-light-horizontal-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composite"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composite"
     },
     {
       "name": "after 1280x800-light-horizontal-default: no horizontal overflow",
@@ -1368,7 +1371,7 @@
     {
       "name": "after 1280x800-light-horizontal-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composit"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composit"
     },
     {
       "name": "after 1280x800-light-horizontal-disabled: no horizontal overflow",
@@ -1393,7 +1396,7 @@
     {
       "name": "after 1280x800-light-horizontal-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite ·"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite ·"
     },
     {
       "name": "after 1280x800-light-horizontal-empty: no horizontal overflow",
@@ -1418,7 +1421,7 @@
     {
       "name": "after 1280x800-light-vertical-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite ·"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite ·"
     },
     {
       "name": "after 1280x800-light-vertical-default: no horizontal overflow",
@@ -1443,7 +1446,7 @@
     {
       "name": "after 1280x800-light-vertical-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite "
     },
     {
       "name": "after 1280x800-light-vertical-disabled: no horizontal overflow",
@@ -1468,7 +1471,7 @@
     {
       "name": "after 1280x800-light-vertical-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · k"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · k"
     },
     {
       "name": "after 1280x800-light-vertical-empty: no horizontal overflow",
@@ -1493,7 +1496,7 @@
     {
       "name": "after 1280x800-light-folded-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · k"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · k"
     },
     {
       "name": "after 1280x800-light-folded-default: no horizontal overflow",
@@ -1518,7 +1521,7 @@
     {
       "name": "after 1280x800-light-folded-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite · "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite · "
     },
     {
       "name": "after 1280x800-light-folded-disabled: no horizontal overflow",
@@ -1543,7 +1546,7 @@
     {
       "name": "after 1280x800-light-folded-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · kit"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · kit"
     },
     {
       "name": "after 1280x800-light-folded-empty: no horizontal overflow",
@@ -1568,7 +1571,7 @@
     {
       "name": "after 390x844-dark-horizontal-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite"
     },
     {
       "name": "after 390x844-dark-horizontal-default: no horizontal overflow",
@@ -1593,7 +1596,7 @@
     {
       "name": "after 390x844-dark-horizontal-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composit"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composit"
     },
     {
       "name": "after 390x844-dark-horizontal-disabled: no horizontal overflow",
@@ -1618,7 +1621,7 @@
     {
       "name": "after 390x844-dark-horizontal-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite ·"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite ·"
     },
     {
       "name": "after 390x844-dark-horizontal-empty: no horizontal overflow",
@@ -1643,7 +1646,7 @@
     {
       "name": "after 390x844-dark-vertical-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite ·"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite ·"
     },
     {
       "name": "after 390x844-dark-vertical-default: no horizontal overflow",
@@ -1668,7 +1671,7 @@
     {
       "name": "after 390x844-dark-vertical-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite "
     },
     {
       "name": "after 390x844-dark-vertical-disabled: no horizontal overflow",
@@ -1693,7 +1696,7 @@
     {
       "name": "after 390x844-dark-vertical-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · k"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · k"
     },
     {
       "name": "after 390x844-dark-vertical-empty: no horizontal overflow",
@@ -1718,7 +1721,7 @@
     {
       "name": "after 390x844-dark-folded-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · k"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · k"
     },
     {
       "name": "after 390x844-dark-folded-default: no horizontal overflow",
@@ -1743,7 +1746,7 @@
     {
       "name": "after 390x844-dark-folded-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · "
     },
     {
       "name": "after 390x844-dark-folded-disabled: no horizontal overflow",
@@ -1768,7 +1771,7 @@
     {
       "name": "after 390x844-dark-folded-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit"
     },
     {
       "name": "after 390x844-dark-folded-empty: no horizontal overflow",
@@ -1793,7 +1796,7 @@
     {
       "name": "after 390x844-light-horizontal-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composit"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composit"
     },
     {
       "name": "after 390x844-light-horizontal-default: no horizontal overflow",
@@ -1818,7 +1821,7 @@
     {
       "name": "after 390x844-light-horizontal-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composi"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composi"
     },
     {
       "name": "after 390x844-light-horizontal-disabled: no horizontal overflow",
@@ -1843,7 +1846,7 @@
     {
       "name": "after 390x844-light-horizontal-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite "
     },
     {
       "name": "after 390x844-light-horizontal-empty: no horizontal overflow",
@@ -1868,7 +1871,7 @@
     {
       "name": "after 390x844-light-vertical-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite "
     },
     {
       "name": "after 390x844-light-vertical-default: no horizontal overflow",
@@ -1893,7 +1896,7 @@
     {
       "name": "after 390x844-light-vertical-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite"
     },
     {
       "name": "after 390x844-light-vertical-disabled: no horizontal overflow",
@@ -1918,7 +1921,7 @@
     {
       "name": "after 390x844-light-vertical-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · "
     },
     {
       "name": "after 390x844-light-vertical-empty: no horizontal overflow",
@@ -1943,7 +1946,7 @@
     {
       "name": "after 390x844-light-folded-default: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · "
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · "
     },
     {
       "name": "after 390x844-light-folded-default: no horizontal overflow",
@@ -1968,7 +1971,7 @@
     {
       "name": "after 390x844-light-folded-disabled: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite ·"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite ·"
     },
     {
       "name": "after 390x844-light-folded-disabled: no horizontal overflow",
@@ -1993,7 +1996,7 @@
     {
       "name": "after 390x844-light-folded-empty: renders ComponentsPreview scenario",
       "pass": true,
-      "detail": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · ki"
+      "detail": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · ki"
     },
     {
       "name": "after 390x844-light-folded-empty: no horizontal overflow",
@@ -2228,179 +2231,213 @@
     {
       "name": "theme: after screenshot SHA differs for 1280x800-horizontal-default",
       "pass": true,
-      "detail": "dark=3c9b347a357b light=ff08c3e63b5c"
+      "detail": "dark=c70352d77e56 light=9264c10b70f4"
     },
     {
       "name": "theme: after screenshot SHA differs for 1280x800-horizontal-disabled",
       "pass": true,
-      "detail": "dark=5d51c649969b light=0ad0c90638d9"
+      "detail": "dark=8099c509f9ff light=54f04cbc3b0e"
     },
     {
       "name": "theme: after screenshot SHA differs for 1280x800-horizontal-empty",
       "pass": true,
-      "detail": "dark=d8f7f9ce9a69 light=bd53c228fd0b"
+      "detail": "dark=1dabfda574c2 light=2f70377abf54"
     },
     {
       "name": "theme: after screenshot SHA differs for 1280x800-vertical-default",
       "pass": true,
-      "detail": "dark=9d5ee4573f52 light=17895d35f018"
+      "detail": "dark=9895c02121cf light=3465fa81232f"
     },
     {
       "name": "theme: after screenshot SHA differs for 1280x800-vertical-disabled",
       "pass": true,
-      "detail": "dark=052cca398239 light=de9a9eb1d155"
+      "detail": "dark=5850516a71eb light=2993d971612f"
     },
     {
       "name": "theme: after screenshot SHA differs for 1280x800-vertical-empty",
       "pass": true,
-      "detail": "dark=6dd9528c016c light=099839e846a9"
+      "detail": "dark=8caa7c7f89eb light=f5ad108b6e8f"
     },
     {
       "name": "theme: after screenshot SHA differs for 1280x800-folded-default",
       "pass": true,
-      "detail": "dark=2f88c90d7a31 light=d417f45eba28"
+      "detail": "dark=8c243bb4e198 light=5a83266079a4"
     },
     {
       "name": "theme: after screenshot SHA differs for 1280x800-folded-disabled",
       "pass": true,
-      "detail": "dark=05f5b669b63a light=27bf318dbc50"
+      "detail": "dark=69e2cda2fa09 light=f759a7e0fc68"
     },
     {
       "name": "theme: after screenshot SHA differs for 1280x800-folded-empty",
       "pass": true,
-      "detail": "dark=a43db37b2f19 light=7cfd956644f5"
+      "detail": "dark=7393347509c3 light=21f6ef01561f"
     },
     {
       "name": "theme: after screenshot SHA differs for 390x844-horizontal-default",
       "pass": true,
-      "detail": "dark=0a9a5eec0b88 light=2218cc715a6f"
+      "detail": "dark=4731be524fee light=69f79af732ea"
     },
     {
       "name": "theme: after screenshot SHA differs for 390x844-horizontal-disabled",
       "pass": true,
-      "detail": "dark=d73a503a2971 light=eb34a045279a"
+      "detail": "dark=b86df9fdc6d6 light=bf5b9d378936"
     },
     {
       "name": "theme: after screenshot SHA differs for 390x844-horizontal-empty",
       "pass": true,
-      "detail": "dark=9066aa0e57d6 light=88d340833050"
+      "detail": "dark=f93f09d21b10 light=02f7af80e299"
     },
     {
       "name": "theme: after screenshot SHA differs for 390x844-vertical-default",
       "pass": true,
-      "detail": "dark=c71a130462c4 light=7ba3de976886"
+      "detail": "dark=50b69ee554d1 light=c7fd0f83aaa2"
     },
     {
       "name": "theme: after screenshot SHA differs for 390x844-vertical-disabled",
       "pass": true,
-      "detail": "dark=d8872bcf71da light=a274d7c451ca"
+      "detail": "dark=166636fc3dfc light=f85d5fd03808"
     },
     {
       "name": "theme: after screenshot SHA differs for 390x844-vertical-empty",
       "pass": true,
-      "detail": "dark=e09f970d1757 light=899add436623"
+      "detail": "dark=b4e72cf99fdb light=a52f871e4f56"
     },
     {
       "name": "theme: after screenshot SHA differs for 390x844-folded-default",
       "pass": true,
-      "detail": "dark=cc48d585862c light=42f0a954bbe7"
+      "detail": "dark=3cbb8e337a0e light=bbb7c8b30336"
     },
     {
       "name": "theme: after screenshot SHA differs for 390x844-folded-disabled",
       "pass": true,
-      "detail": "dark=be6a4cb9092e light=6fb847027d26"
+      "detail": "dark=27fd8f50d21d light=f78157e60f0a"
     },
     {
       "name": "theme: after screenshot SHA differs for 390x844-folded-empty",
       "pass": true,
-      "detail": "dark=1a24f4a37b0a light=c9bfd730e007"
+      "detail": "dark=fc8cd01be827 light=d170e2658c15"
     }
   ],
   "redChecks": [
     {
       "name": "red interaction: before folded bar has no no-menu tool",
       "pass": true,
-      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rows\":[\"撤销\",\"重做\",\"清空格式\"]}"
+      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"],\"rows\":[\"撤销\",\"重做\",\"清空格式\"]}",
+      "basis": "absence",
+      "measured": false
     },
     {
       "name": "red 1280x800-dark-folded-default: before swallows the no-menu tool",
       "pass": true,
-      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"]}"
+      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"]}",
+      "basis": "absence",
+      "measured": false
     },
     {
       "name": "red 1280x800-light-folded-default: before swallows the no-menu tool",
       "pass": true,
-      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"]}"
+      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"]}",
+      "basis": "absence",
+      "measured": false
     },
     {
       "name": "red 390x844-dark-folded-default: before swallows the no-menu tool",
       "pass": true,
-      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"]}"
+      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"]}",
+      "basis": "absence",
+      "measured": false
     },
     {
       "name": "red 390x844-light-folded-default: before swallows the no-menu tool",
       "pass": true,
-      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"]}"
+      "detail": "{\"labels\":[\"加粗\",\"斜体\",\"更多操作\"]}",
+      "basis": "absence",
+      "measured": false
     },
     {
       "name": "red 390x844-dark-horizontal-default: before trigger is below 44x44",
       "pass": true,
-      "detail": "{\"x\":300,\"y\":354,\"width\":28,\"height\":28}"
+      "detail": "{\"x\":300,\"y\":354,\"width\":28,\"height\":28}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-dark-horizontal-default: before tool box is below 44x44",
       "pass": true,
-      "detail": "{\"toolBox\":{\"x\":254,\"y\":354,\"width\":42,\"height\":28},\"swallowed\":false}"
+      "detail": "{\"toolBox\":{\"x\":254,\"y\":354,\"width\":42,\"height\":28},\"swallowed\":false}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-dark-vertical-default: before trigger is below 44x44",
       "pass": true,
-      "detail": "{\"x\":181,\"y\":519,\"width\":28,\"height\":28}"
+      "detail": "{\"x\":181,\"y\":519,\"width\":28,\"height\":28}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-dark-vertical-default: before tool box is below 44x44",
       "pass": true,
-      "detail": "{\"toolBox\":{\"x\":174,\"y\":487,\"width\":42,\"height\":28},\"swallowed\":false}"
+      "detail": "{\"toolBox\":{\"x\":174,\"y\":487,\"width\":42,\"height\":28},\"swallowed\":false}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-dark-folded-default: before trigger is below 44x44",
       "pass": true,
-      "detail": "{\"x\":124,\"y\":354,\"width\":28,\"height\":28}"
+      "detail": "{\"x\":124,\"y\":354,\"width\":28,\"height\":28}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-dark-folded-default: before tool box is below 44x44",
       "pass": true,
-      "detail": "{\"toolBox\":null,\"swallowed\":true}"
+      "detail": "{\"toolBox\":null,\"swallowed\":true}",
+      "basis": "absence",
+      "measured": false
     },
     {
       "name": "red 390x844-light-horizontal-default: before trigger is below 44x44",
       "pass": true,
-      "detail": "{\"x\":300,\"y\":354,\"width\":28,\"height\":28}"
+      "detail": "{\"x\":300,\"y\":354,\"width\":28,\"height\":28}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-light-horizontal-default: before tool box is below 44x44",
       "pass": true,
-      "detail": "{\"toolBox\":{\"x\":254,\"y\":354,\"width\":42,\"height\":28},\"swallowed\":false}"
+      "detail": "{\"toolBox\":{\"x\":254,\"y\":354,\"width\":42,\"height\":28},\"swallowed\":false}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-light-vertical-default: before trigger is below 44x44",
       "pass": true,
-      "detail": "{\"x\":181,\"y\":519,\"width\":28,\"height\":28}"
+      "detail": "{\"x\":181,\"y\":519,\"width\":28,\"height\":28}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-light-vertical-default: before tool box is below 44x44",
       "pass": true,
-      "detail": "{\"toolBox\":{\"x\":174,\"y\":487,\"width\":42,\"height\":28},\"swallowed\":false}"
+      "detail": "{\"toolBox\":{\"x\":174,\"y\":487,\"width\":42,\"height\":28},\"swallowed\":false}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-light-folded-default: before trigger is below 44x44",
       "pass": true,
-      "detail": "{\"x\":124,\"y\":354,\"width\":28,\"height\":28}"
+      "detail": "{\"x\":124,\"y\":354,\"width\":28,\"height\":28}",
+      "basis": "size",
+      "measured": true
     },
     {
       "name": "red 390x844-light-folded-default: before tool box is below 44x44",
       "pass": true,
-      "detail": "{\"toolBox\":null,\"swallowed\":true}"
+      "detail": "{\"toolBox\":null,\"swallowed\":true}",
+      "basis": "absence",
+      "measured": false
     }
   ],
   "shots": [
@@ -4679,7 +4716,7 @@
       "shot": "after/screenshots/1280x800-dark-horizontal-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=horizontal&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered · renderer=Toolbar · variant=horizontal · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered · renderer=Toolbar · variant=horizontal · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -4757,7 +4794,7 @@
       "shot": "after/screenshots/1280x800-dark-horizontal-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=horizontal&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered · renderer=Toolbar · variant=horizontal · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered · renderer=Toolbar · variant=horizontal · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -4835,7 +4872,7 @@
       "shot": "after/screenshots/1280x800-dark-horizontal-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=horizontal&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered · renderer=Toolbar · variant=horizontal · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered · renderer=Toolbar · variant=horizontal · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -4874,7 +4911,7 @@
       "shot": "after/screenshots/1280x800-dark-vertical-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=vertical&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered · renderer=Toolbar · variant=vertical · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered · renderer=Toolbar · variant=vertical · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -4952,7 +4989,7 @@
       "shot": "after/screenshots/1280x800-dark-vertical-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=vertical&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered · renderer=Toolbar · variant=vertical · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered · renderer=Toolbar · variant=vertical · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5030,7 +5067,7 @@
       "shot": "after/screenshots/1280x800-dark-vertical-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=vertical&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered · renderer=Toolbar · variant=vertical · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered · renderer=Toolbar · variant=vertical · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5069,7 +5106,7 @@
       "shot": "after/screenshots/1280x800-dark-folded-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=folded&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered · renderer=Toolbar · variant=folded · state=default · source=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered · renderer=Toolbar · variant=folded · state=default · source=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5146,7 +5183,7 @@
       "shot": "after/screenshots/1280x800-dark-folded-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=folded&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered · renderer=Toolbar · variant=folded · state=disabled · source=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered · renderer=Toolbar · variant=folded · state=disabled · source=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5206,7 +5243,7 @@
       "shot": "after/screenshots/1280x800-dark-folded-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=folded&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered · renderer=Toolbar · variant=folded · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered · renderer=Toolbar · variant=folded · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5245,7 +5282,7 @@
       "shot": "after/screenshots/1280x800-light-horizontal-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=horizontal&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered · renderer=Toolbar · variant=horizontal · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered · renderer=Toolbar · variant=horizontal · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5323,7 +5360,7 @@
       "shot": "after/screenshots/1280x800-light-horizontal-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=horizontal&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered · renderer=Toolbar · variant=horizontal · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered · renderer=Toolbar · variant=horizontal · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5401,7 +5438,7 @@
       "shot": "after/screenshots/1280x800-light-horizontal-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=horizontal&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered · renderer=Toolbar · variant=horizontal · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered · renderer=Toolbar · variant=horizontal · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5440,7 +5477,7 @@
       "shot": "after/screenshots/1280x800-light-vertical-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=vertical&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered · renderer=Toolbar · variant=vertical · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered · renderer=Toolbar · variant=vertical · state=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5518,7 +5555,7 @@
       "shot": "after/screenshots/1280x800-light-vertical-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=vertical&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered · renderer=Toolbar · variant=vertical · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered · renderer=Toolbar · variant=vertical · state=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5596,7 +5633,7 @@
       "shot": "after/screenshots/1280x800-light-vertical-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=vertical&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered · renderer=Toolbar · variant=vertical · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered · renderer=Toolbar · variant=vertical · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5635,7 +5672,7 @@
       "shot": "after/screenshots/1280x800-light-folded-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=folded&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered · renderer=Toolbar · variant=folded · state=default · source=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered · renderer=Toolbar · variant=folded · state=default · source=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5712,7 +5749,7 @@
       "shot": "after/screenshots/1280x800-light-folded-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=folded&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered · renderer=Toolbar · variant=folded · state=disabled · source=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered · renderer=Toolbar · variant=folded · state=disabled · source=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5772,7 +5809,7 @@
       "shot": "after/screenshots/1280x800-light-folded-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=folded&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered · renderer=Toolbar · variant=folded · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered · renderer=Toolbar · variant=folded · state=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5811,7 +5848,7 @@
       "shot": "after/screenshots/390x844-dark-horizontal-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=horizontal&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -5889,7 +5926,7 @@
       "shot": "after/screenshots/390x844-dark-horizontal-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=horizontal&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -5967,7 +6004,7 @@
       "shot": "after/screenshots/390x844-dark-horizontal-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=horizontal&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6006,7 +6043,7 @@
       "shot": "after/screenshots/390x844-dark-vertical-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=vertical&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered ·\nrenderer=Toolbar · variant=vertical · state=default ·\nsource=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered ·\nrenderer=Toolbar · variant=vertical · state=default ·\nsource=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6084,7 +6121,7 @@
       "shot": "after/screenshots/390x844-dark-vertical-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=vertical&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered ·\nrenderer=Toolbar · variant=vertical · state=disabled\n· source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered ·\nrenderer=Toolbar · variant=vertical · state=disabled\n· source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6162,7 +6199,7 @@
       "shot": "after/screenshots/390x844-dark-vertical-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=vertical&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered ·\nrenderer=Toolbar · variant=vertical · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered ·\nrenderer=Toolbar · variant=vertical · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6201,7 +6238,7 @@
       "shot": "after/screenshots/390x844-dark-folded-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=folded&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered ·\nrenderer=Toolbar · variant=folded · state=default ·\nsource=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered ·\nrenderer=Toolbar · variant=folded · state=default ·\nsource=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6278,7 +6315,7 @@
       "shot": "after/screenshots/390x844-dark-folded-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=folded&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered ·\nrenderer=Toolbar · variant=folded · state=disabled ·\nsource=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered ·\nrenderer=Toolbar · variant=folded · state=disabled ·\nsource=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6338,7 +6375,7 @@
       "shot": "after/screenshots/390x844-dark-folded-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=folded&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered ·\nrenderer=Toolbar · variant=folded · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\ndark\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered ·\nrenderer=Toolbar · variant=folded · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6377,7 +6414,7 @@
       "shot": "after/screenshots/390x844-light-horizontal-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=horizontal&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:default:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=default · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6455,7 +6492,7 @@
       "shot": "after/screenshots/390x844-light-horizontal-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=horizontal&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:disabled:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=disabled · source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6533,7 +6570,7 @@
       "shot": "after/screenshots/390x844-light-horizontal-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=horizontal&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nhorizontal\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:horizontal:empty:rendered ·\nrenderer=Toolbar · variant=horizontal ·\nstate=empty · source=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6572,7 +6609,7 @@
       "shot": "after/screenshots/390x844-light-vertical-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=vertical&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered ·\nrenderer=Toolbar · variant=vertical · state=default ·\nsource=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:default:rendered ·\nrenderer=Toolbar · variant=vertical · state=default ·\nsource=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6650,7 +6687,7 @@
       "shot": "after/screenshots/390x844-light-vertical-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=vertical&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered ·\nrenderer=Toolbar · variant=vertical · state=disabled\n· source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:disabled:rendered ·\nrenderer=Toolbar · variant=vertical · state=disabled\n· source=../src/ui/kit/index\n加粗\n斜体\n撤销\n重做\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6728,7 +6765,7 @@
       "shot": "after/screenshots/390x844-light-vertical-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=vertical&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered ·\nrenderer=Toolbar · variant=vertical · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nvertical\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:vertical:empty:rendered ·\nrenderer=Toolbar · variant=vertical · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6767,7 +6804,7 @@
       "shot": "after/screenshots/390x844-light-folded-default.png",
       "probe": {
         "path": "/?entry=Toolbar&state=default&variant=folded&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered ·\nrenderer=Toolbar · variant=folded · state=default ·\nsource=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndefault\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:default:rendered ·\nrenderer=Toolbar · variant=folded · state=default ·\nsource=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6844,7 +6881,7 @@
       "shot": "after/screenshots/390x844-light-folded-disabled.png",
       "probe": {
         "path": "/?entry=Toolbar&state=disabled&variant=folded&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered ·\nrenderer=Toolbar · variant=folded · state=disabled ·\nsource=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\ndisabled\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:disabled:rendered ·\nrenderer=Toolbar · variant=folded · state=disabled ·\nsource=../src/ui/kit/index\n标尺\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -6904,7 +6941,7 @@
       "shot": "after/screenshots/390x844-light-folded-empty.png",
       "probe": {
         "path": "/?entry=Toolbar&state=empty&variant=folded&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered ·\nrenderer=Toolbar · variant=folded · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer）\nToolbar\nfolded\nempty\nlight\nToolbar · composite · kit\nscenario=Toolbar:folded:empty:rendered ·\nrenderer=Toolbar · variant=folded · state=empty ·\nsource=../src/ui/kit/index\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 · 浮层与导航: 15\nC5 · 布局原语: 4\nL · 布局块: 5",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -7037,6 +7074,17 @@
     "redTotal": 17,
     "redPassed": 17,
     "redFailed": 0,
+    "redMeasured": 10,
+    "redUnmeasured": 7,
+    "redMeasuredByAbsence": [
+      "red interaction: before folded bar has no no-menu tool",
+      "red 1280x800-dark-folded-default: before swallows the no-menu tool",
+      "red 1280x800-light-folded-default: before swallows the no-menu tool",
+      "red 390x844-dark-folded-default: before swallows the no-menu tool",
+      "red 390x844-light-folded-default: before swallows the no-menu tool",
+      "red 390x844-dark-folded-default: before tool box is below 44x44",
+      "red 390x844-light-folded-default: before tool box is below 44x44"
+    ],
     "combos": 9,
     "expectedShotsPerPackage": 36,
     "shots": 72,

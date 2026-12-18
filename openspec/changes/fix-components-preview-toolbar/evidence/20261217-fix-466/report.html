@@ -8,15 +8,16 @@
   th, td { border: 1px solid #ddd; padding: 6px; vertical-align: top; text-align: left; }
   td img { width: 100%; max-width: 360px; display: block; }
   li { margin: 2px 0; } .pass b { color: #0a7d32; } .fail b { color: #b00020; }
+  .basis { color: #666; font-size: 11px; }
   code { color: #555; font-size: 11px; word-break: break-all; }
   .meta { background: #f6f6f6; padding: 12px; border-radius: 8px; }
 </style>
 <h1>fix-components-preview-toolbar — evidence 20261217-fix-466</h1>
 <div class="meta">
   <div>Issue: <code>jixoai/keel#466</code> · Refs #461 #463 #433</div>
-  <div>After source: <code>9821086c700387beae13732c234cc7abbe8b100e</code> · sourceDirty <b>false</b></div>
+  <div>After source: <code>6a74704787bc77ec2e1f01857d7cbc0587ee47ea</code> · sourceDirty <b>false</b></div>
   <div>Before source: <code>64c2cec4b4fe13fef35e882bf6e26a0b7ddcb53e</code> (base <code>fbb9dc1a84ae472292e3a35a72b024efe7dd0075</code>) · demo-only patch sha256 <code>54c3896987b5c31b5af0dcedc2b68b397e8a2325e3a832faf41a5e61fed7bc70</code></div>
-  <div>Checks: 448/448 passed, 0 failed · Red path: 17/17 observed, 0 unexpected</div>
+  <div>Checks: 448/448 passed, 0 failed · Red path: 17/17 observed, 0 unexpected · measured sizes 10, observed by absence 7 (red interaction: before folded bar has no no-menu tool；red 1280x800-dark-folded-default: before swallows the no-menu tool；red 1280x800-light-folded-default: before swallows the no-menu tool；red 390x844-dark-folded-default: before swallows the no-menu tool；red 390x844-light-folded-default: before swallows the no-menu tool；red 390x844-dark-folded-default: before tool box is below 44x44；red 390x844-light-folded-default: before tool box is below 44x44)</div>
   <div>Shots: 72 · UNCOVERED: <b>0</b> (missing shots 0, missing checks 0, missing red checks 0)</div>
   <div>Ports: before 13600 / after 13600; free after: true / true</div>
 </div>
@@ -39,23 +40,23 @@
 <tr><td>390x844</td><td>folded</td><td>default</td><td><a href="before/screenshots/390x844-dark-folded-default.png"><img src="before/screenshots/390x844-dark-folded-default.png" alt="390x844-dark-folded-default"></a></td><td><a href="after/screenshots/390x844-dark-folded-default.png"><img src="after/screenshots/390x844-dark-folded-default.png" alt="390x844-dark-folded-default"></a></td><td><a href="before/screenshots/390x844-light-folded-default.png"><img src="before/screenshots/390x844-light-folded-default.png" alt="390x844-light-folded-default"></a></td><td><a href="after/screenshots/390x844-light-folded-default.png"><img src="after/screenshots/390x844-light-folded-default.png" alt="390x844-light-folded-default"></a></td></tr>
 <tr><td>390x844</td><td>folded</td><td>disabled</td><td><a href="before/screenshots/390x844-dark-folded-disabled.png"><img src="before/screenshots/390x844-dark-folded-disabled.png" alt="390x844-dark-folded-disabled"></a></td><td><a href="after/screenshots/390x844-dark-folded-disabled.png"><img src="after/screenshots/390x844-dark-folded-disabled.png" alt="390x844-dark-folded-disabled"></a></td><td><a href="before/screenshots/390x844-light-folded-disabled.png"><img src="before/screenshots/390x844-light-folded-disabled.png" alt="390x844-light-folded-disabled"></a></td><td><a href="after/screenshots/390x844-light-folded-disabled.png"><img src="after/screenshots/390x844-light-folded-disabled.png" alt="390x844-light-folded-disabled"></a></td></tr>
 <tr><td>390x844</td><td>folded</td><td>empty</td><td><a href="before/screenshots/390x844-dark-folded-empty.png"><img src="before/screenshots/390x844-dark-folded-empty.png" alt="390x844-dark-folded-empty"></a></td><td><a href="after/screenshots/390x844-dark-folded-empty.png"><img src="after/screenshots/390x844-dark-folded-empty.png" alt="390x844-dark-folded-empty"></a></td><td><a href="before/screenshots/390x844-light-folded-empty.png"><img src="before/screenshots/390x844-light-folded-empty.png" alt="390x844-light-folded-empty"></a></td><td><a href="after/screenshots/390x844-light-folded-empty.png"><img src="after/screenshots/390x844-light-folded-empty.png" alt="390x844-light-folded-empty"></a></td></tr></tbody></table>
-<h2>Red path (before build must fail these)</h2><ul><li class="pass"><b>FAILED AS EXPECTED</b> red interaction: before folded bar has no no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rows&quot;:[&quot;撤销&quot;,&quot;重做&quot;,&quot;清空格式&quot;]}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 1280x800-dark-folded-default: before swallows the no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;]}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 1280x800-light-folded-default: before swallows the no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;]}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-dark-folded-default: before swallows the no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;]}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-light-folded-default: before swallows the no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;]}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-dark-horizontal-default: before trigger is below 44x44 <code>{&quot;x&quot;:300,&quot;y&quot;:354,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-dark-horizontal-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:{&quot;x&quot;:254,&quot;y&quot;:354,&quot;width&quot;:42,&quot;height&quot;:28},&quot;swallowed&quot;:false}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-dark-vertical-default: before trigger is below 44x44 <code>{&quot;x&quot;:181,&quot;y&quot;:519,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-dark-vertical-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:{&quot;x&quot;:174,&quot;y&quot;:487,&quot;width&quot;:42,&quot;height&quot;:28},&quot;swallowed&quot;:false}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-dark-folded-default: before trigger is below 44x44 <code>{&quot;x&quot;:124,&quot;y&quot;:354,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-dark-folded-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:null,&quot;swallowed&quot;:true}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-light-horizontal-default: before trigger is below 44x44 <code>{&quot;x&quot;:300,&quot;y&quot;:354,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-light-horizontal-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:{&quot;x&quot;:254,&quot;y&quot;:354,&quot;width&quot;:42,&quot;height&quot;:28},&quot;swallowed&quot;:false}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-light-vertical-default: before trigger is below 44x44 <code>{&quot;x&quot;:181,&quot;y&quot;:519,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-light-vertical-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:{&quot;x&quot;:174,&quot;y&quot;:487,&quot;width&quot;:42,&quot;height&quot;:28},&quot;swallowed&quot;:false}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-light-folded-default: before trigger is below 44x44 <code>{&quot;x&quot;:124,&quot;y&quot;:354,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
-<li class="pass"><b>FAILED AS EXPECTED</b> red 390x844-light-folded-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:null,&quot;swallowed&quot;:true}</code></li></ul>
+<h2>Red path (before build must fail these)</h2><ul><li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[observed absence, no size to measure]</span> red interaction: before folded bar has no no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;],&quot;rows&quot;:[&quot;撤销&quot;,&quot;重做&quot;,&quot;清空格式&quot;]}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[observed absence, no size to measure]</span> red 1280x800-dark-folded-default: before swallows the no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;]}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[observed absence, no size to measure]</span> red 1280x800-light-folded-default: before swallows the no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;]}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[observed absence, no size to measure]</span> red 390x844-dark-folded-default: before swallows the no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;]}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[observed absence, no size to measure]</span> red 390x844-light-folded-default: before swallows the no-menu tool <code>{&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;更多操作&quot;]}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-dark-horizontal-default: before trigger is below 44x44 <code>{&quot;x&quot;:300,&quot;y&quot;:354,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-dark-horizontal-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:{&quot;x&quot;:254,&quot;y&quot;:354,&quot;width&quot;:42,&quot;height&quot;:28},&quot;swallowed&quot;:false}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-dark-vertical-default: before trigger is below 44x44 <code>{&quot;x&quot;:181,&quot;y&quot;:519,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-dark-vertical-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:{&quot;x&quot;:174,&quot;y&quot;:487,&quot;width&quot;:42,&quot;height&quot;:28},&quot;swallowed&quot;:false}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-dark-folded-default: before trigger is below 44x44 <code>{&quot;x&quot;:124,&quot;y&quot;:354,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[observed absence, no size to measure]</span> red 390x844-dark-folded-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:null,&quot;swallowed&quot;:true}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-light-horizontal-default: before trigger is below 44x44 <code>{&quot;x&quot;:300,&quot;y&quot;:354,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-light-horizontal-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:{&quot;x&quot;:254,&quot;y&quot;:354,&quot;width&quot;:42,&quot;height&quot;:28},&quot;swallowed&quot;:false}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-light-vertical-default: before trigger is below 44x44 <code>{&quot;x&quot;:181,&quot;y&quot;:519,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-light-vertical-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:{&quot;x&quot;:174,&quot;y&quot;:487,&quot;width&quot;:42,&quot;height&quot;:28},&quot;swallowed&quot;:false}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[measured size]</span> red 390x844-light-folded-default: before trigger is below 44x44 <code>{&quot;x&quot;:124,&quot;y&quot;:354,&quot;width&quot;:28,&quot;height&quot;:28}</code></li>
+<li class="pass"><b>FAILED AS EXPECTED</b> <span class="basis">[observed absence, no size to measure]</span> red 390x844-light-folded-default: before tool box is below 44x44 <code>{&quot;toolBox&quot;:null,&quot;swallowed&quot;:true}</code></li></ul>
 <h2>Checks</h2><ul><li class="pass"><b>PASS</b> before 1280x800-dark-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
 真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
@@ -500,7 +501,7 @@ Toolbar · composite · ki</code></li>
 <li class="pass"><b>PASS</b> theme: before screenshot SHA differs for 390x844-folded-disabled <code>dark=719c1039ffd1 light=d1b7ba69a622</code></li>
 <li class="pass"><b>PASS</b> theme: before screenshot SHA differs for 390x844-folded-empty <code>dark=fc8cd01be827 light=d170e2658c15</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 horizontal
 default
@@ -511,7 +512,7 @@ Toolbar · composite </code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-horizontal-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-horizontal-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 horizontal
 disabled
@@ -522,7 +523,7 @@ Toolbar · composite</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-horizontal-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 horizontal
 empty
@@ -533,7 +534,7 @@ Toolbar · composite · </code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-horizontal-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-vertical-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 vertical
 default
@@ -544,7 +545,7 @@ Toolbar · composite · </code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-vertical-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-vertical-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-vertical-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 vertical
 disabled
@@ -555,7 +556,7 @@ Toolbar · composite ·</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-vertical-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-vertical-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-vertical-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 vertical
 empty
@@ -566,7 +567,7 @@ Toolbar · composite · ki</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-vertical-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-vertical-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-folded-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 folded
 default
@@ -577,7 +578,7 @@ Toolbar · composite · ki</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-folded-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-folded-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-folded-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 folded
 disabled
@@ -588,7 +589,7 @@ Toolbar · composite · k</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-folded-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-folded-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-folded-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 folded
 empty
@@ -600,7 +601,7 @@ Toolbar · composite · kit
 <li class="pass"><b>PASS</b> after 1280x800-dark-folded-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-dark-folded-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 horizontal
 default
@@ -611,7 +612,7 @@ Toolbar · composite</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-horizontal-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-horizontal-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 horizontal
 disabled
@@ -622,7 +623,7 @@ Toolbar · composit</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-horizontal-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 horizontal
 empty
@@ -633,7 +634,7 @@ Toolbar · composite ·</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-horizontal-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-vertical-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 vertical
 default
@@ -644,7 +645,7 @@ Toolbar · composite ·</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-vertical-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-vertical-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-vertical-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 vertical
 disabled
@@ -655,7 +656,7 @@ Toolbar · composite </code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-vertical-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-vertical-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-vertical-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 vertical
 empty
@@ -666,7 +667,7 @@ Toolbar · composite · k</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-vertical-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-vertical-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-folded-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 folded
 default
@@ -677,7 +678,7 @@ Toolbar · composite · k</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-folded-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-folded-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-folded-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 folded
 disabled
@@ -688,7 +689,7 @@ Toolbar · composite · </code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-folded-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-folded-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-folded-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer）
 Toolbar
 folded
 empty
@@ -699,7 +700,7 @@ Toolbar · composite · kit</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-folded-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 1280x800-light-folded-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 horizontal
@@ -711,7 +712,7 @@ Toolbar · composite</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-horizontal-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-horizontal-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 horizontal
@@ -723,7 +724,7 @@ Toolbar · composit</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-horizontal-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 horizontal
@@ -735,7 +736,7 @@ Toolbar · composite ·</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-horizontal-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-vertical-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 vertical
@@ -747,7 +748,7 @@ Toolbar · composite ·</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-vertical-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-vertical-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-vertical-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 vertical
@@ -759,7 +760,7 @@ Toolbar · composite </code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-vertical-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-vertical-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-vertical-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 vertical
@@ -771,7 +772,7 @@ Toolbar · composite · k</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-vertical-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-vertical-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-folded-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 folded
@@ -783,7 +784,7 @@ Toolbar · composite · k</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-folded-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-folded-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-folded-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 folded
@@ -795,7 +796,7 @@ Toolbar · composite · </code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-folded-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-folded-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-folded-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 folded
@@ -807,7 +808,7 @@ Toolbar · composite · kit</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-folded-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-dark-folded-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-horizontal-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 horizontal
@@ -819,7 +820,7 @@ Toolbar · composit</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-horizontal-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-horizontal-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-horizontal-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 horizontal
@@ -831,7 +832,7 @@ Toolbar · composi</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-horizontal-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-horizontal-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-horizontal-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 horizontal
@@ -843,7 +844,7 @@ Toolbar · composite </code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-horizontal-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-horizontal-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-vertical-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 vertical
@@ -855,7 +856,7 @@ Toolbar · composite </code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-vertical-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-vertical-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-vertical-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 vertical
@@ -867,7 +868,7 @@ Toolbar · composite</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-vertical-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;加粗&quot;,&quot;斜体&quot;,&quot;撤销&quot;,&quot;重做&quot;,&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-vertical-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-vertical-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 vertical
@@ -879,7 +880,7 @@ Toolbar · composite · </code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-vertical-empty: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-vertical-empty: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-folded-default: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 folded
@@ -891,7 +892,7 @@ Toolbar · composite · </code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-folded-default: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-folded-default: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-folded-disabled: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 folded
@@ -903,7 +904,7 @@ Toolbar · composite ·</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-folded-disabled: toolbar role and geometry <code>{&quot;geometry&quot;:true,&quot;labels&quot;:[&quot;标尺&quot;,&quot;更多操作&quot;]}</code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-folded-disabled: 0 console/page/HTTP errors <code></code></li>
 <li class="pass"><b>PASS</b> after 390x844-light-folded-empty: renders ComponentsPreview scenario <code>Components Preview
-真实组件审查 · 287 个公开运行时出口 · 88 个仅类型声明
+真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明
 （无运行时 renderer）
 Toolbar
 folded
@@ -956,21 +957,21 @@ Toolbar · composite · ki</code></li>
 <li class="pass"><b>PASS</b> after interaction: folded interaction has 0 errors <code></code></li>
 <li class="pass"><b>PASS</b> interaction after: 390 no-menu tool presses <code>{&quot;before&quot;:{&quot;present&quot;:true,&quot;pressed&quot;:&quot;false&quot;,&quot;rect&quot;:{&quot;width&quot;:44,&quot;height&quot;:44}},&quot;after&quot;:{&quot;present&quot;:true,&quot;pressed&quot;:&quot;true&quot;},&quot;errors&quot;:[]}</code></li>
 <li class="pass"><b>PASS</b> after interaction: 390 interaction has 0 errors <code></code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-horizontal-default <code>dark=3c9b347a357b light=ff08c3e63b5c</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-horizontal-disabled <code>dark=5d51c649969b light=0ad0c90638d9</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-horizontal-empty <code>dark=d8f7f9ce9a69 light=bd53c228fd0b</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-vertical-default <code>dark=9d5ee4573f52 light=17895d35f018</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-vertical-disabled <code>dark=052cca398239 light=de9a9eb1d155</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-vertical-empty <code>dark=6dd9528c016c light=099839e846a9</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-folded-default <code>dark=2f88c90d7a31 light=d417f45eba28</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-folded-disabled <code>dark=05f5b669b63a light=27bf318dbc50</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-folded-empty <code>dark=a43db37b2f19 light=7cfd956644f5</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-horizontal-default <code>dark=0a9a5eec0b88 light=2218cc715a6f</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-horizontal-disabled <code>dark=d73a503a2971 light=eb34a045279a</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-horizontal-empty <code>dark=9066aa0e57d6 light=88d340833050</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-vertical-default <code>dark=c71a130462c4 light=7ba3de976886</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-vertical-disabled <code>dark=d8872bcf71da light=a274d7c451ca</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-vertical-empty <code>dark=e09f970d1757 light=899add436623</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-folded-default <code>dark=cc48d585862c light=42f0a954bbe7</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-folded-disabled <code>dark=be6a4cb9092e light=6fb847027d26</code></li>
-<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-folded-empty <code>dark=1a24f4a37b0a light=c9bfd730e007</code></li></ul>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-horizontal-default <code>dark=c70352d77e56 light=9264c10b70f4</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-horizontal-disabled <code>dark=8099c509f9ff light=54f04cbc3b0e</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-horizontal-empty <code>dark=1dabfda574c2 light=2f70377abf54</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-vertical-default <code>dark=9895c02121cf light=3465fa81232f</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-vertical-disabled <code>dark=5850516a71eb light=2993d971612f</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-vertical-empty <code>dark=8caa7c7f89eb light=f5ad108b6e8f</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-folded-default <code>dark=8c243bb4e198 light=5a83266079a4</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-folded-disabled <code>dark=69e2cda2fa09 light=f759a7e0fc68</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 1280x800-folded-empty <code>dark=7393347509c3 light=21f6ef01561f</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-horizontal-default <code>dark=4731be524fee light=69f79af732ea</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-horizontal-disabled <code>dark=b86df9fdc6d6 light=bf5b9d378936</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-horizontal-empty <code>dark=f93f09d21b10 light=02f7af80e299</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-vertical-default <code>dark=50b69ee554d1 light=c7fd0f83aaa2</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-vertical-disabled <code>dark=166636fc3dfc light=f85d5fd03808</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-vertical-empty <code>dark=b4e72cf99fdb light=a52f871e4f56</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-folded-default <code>dark=3cbb8e337a0e light=bbb7c8b30336</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-folded-disabled <code>dark=27fd8f50d21d light=f78157e60f0a</code></li>
+<li class="pass"><b>PASS</b> theme: after screenshot SHA differs for 390x844-folded-empty <code>dark=fc8cd01be827 light=d170e2658c15</code></li></ul>
