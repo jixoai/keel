@@ -35,8 +35,8 @@
 - [ ] 4.1 Decision 模型作为工具调用（bbox/分类），不经会话 picker、不作为 captain；验收：工具/端点测试
 - [ ] 4.2 Desk `computer-adapter/0.1` 适配器接入现有 `keel.computer-use` sidecar（单一 CU 工具面；不新增第二条桥）；保留 `fde2e-cu` 切换/回滚说明；验收：sidecar 回归 + Desk adapter 集成测试（Depends on Desk 2.5）；每次 `observe.*`/`act.*` 的 command 携带稳定 `task_id` 与每逻辑动作稳定 `idempotency_key`（缺失 adapter fail-closed `INVALID_ARGS`；同动作重试复用；回滚旧核不得透传扩展字段，见共享契约 §11.7/§11.8）
 - [ ] 4.2a 视觉 grounding 工具：输入 Desk 帧/图像引用，调用配置的视觉 Provider（视觉大模型/Jev/本地小视觉模型），输出归一化 bbox/动作；验收：Provider mock/实机框选测试，输出可被 Desk act 执行
-- [ ] 4.2b Keel 配对 token 客户端：同机配对获取、安全存储、轮换/撤销，启动 adapter 时注入 endpoint/token 文件（及仅单任务部署可选的 `DESK_CU_TASK_ID`）；验收：token 缺失/轮换/撤销负向测试，token 不落日志/命令对象
-- [ ] 4.3 Captain 通过现有 `computer_use` 调用 Desk observe/act/profile；保持流式/有界内存，不把整图 base64 进内存；错误映射/重试边界；验收：契约/大截图内存测试；Captain/工具层为每任务/应用段注入稳定 `task_id`，为每逻辑动作生成 `idempotency_key` 并在超时/断连重试中复用（不得用 session_id/run_id/request_id 代替 task_id；不使用 `DESK_CU_TASK_ID` 时放 `command.task_id`；adapter fail-closed 返回可读错误，不盲重放）
+- [x] 4.2b Keel 配对 token 客户端：同机配对获取、安全存储、轮换/撤销，启动 adapter 时注入 endpoint/token 文件（及仅单任务部署可选的 `DESK_CU_TASK_ID`）；验收：token 缺失/轮换/撤销负向测试，token 不落日志/命令对象；证据：PR #504（squash `c53773d`，head `17c58a9`），`keel desk pair|status|rotate|revoke`、raw Bearer `keel-token` + 独立 metadata（格式与 Desk adapter 对齐）、私有临时目录/Windows DACL 先于 secret 写入、stale-temp 清理、回环 endpoint 身份验证/发现回退、XDG 转发、token 形状/文件类型/权限校验、日志与参数脱敏；聚焦 Go/Node/WSL 测试、site citations 门禁与 Keel CI 全绿，独立复核 `MERGE`（P0=0/P1=0）；剩余 P2/P3 见 jixoai/keel#510
+- [ ] 4.3 Captain 通过现有 `computer_use` 调用 Desk observe/act/profile；保持流式/有界内存，不把整图 base64 进内存；错误映射/重试边界；验收：契约/大截图内存测试；Captain/工具层为每任务/应用段注入稳定 `task_id`，为每逻辑动作生成 `idempotency_key` 并在超时/断连重试中复用（不得用 session_id/run_id/request_id 代替 task_id；不使用 `DESK_CU_TASK_ID` 时放 `command.task_id`；adapter fail-closed 返回可读错误，不盲重放）；进展：PR #504 已落地 `computer_use` 身份注入/旧核剥离/token 文件注入与 wire 测试，但生产稳定 `task_id` 注入方与跨调用 `idempotency_key` 台账仍缺，4.3 保持未完成
 - [ ] 4.4 订阅 Desk `user_takeover` / `stop` 事件：收到后取消当前 Captain/Team 动作、标记任务停止、返回可读结果；验收：接管/停止负向测试
 - [ ] 4.5 Depends on Desk tasks 0.5、2.5 与 Desk 2.x/4.x 完成；Desk 不可用时 Captain 可读错误并停止
 
