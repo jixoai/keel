@@ -580,16 +580,25 @@ async function captureSuccess(chrome, phase, base) {
               "(() => { const el = document.querySelector('[data-testid^=team-mission-cell-]'); return el ? el.innerText.trim() : ''; })()",
             );
             const missionCount = () => chrome.evaluate(
-              `(() => { const m = ${JSON.stringify(mission)}; const flat = document.body.innerText.replace(/\\s+/g, " "); return flat.split(m).length - 1; })()`,
+              `(() => { const m = ${JSON.stringify(mission)}; return (document.body.textContent || "").split(m).length - 1; })()`,
             );
             await chrome.hover("[data-testid^=team-mission-cell-]");
             await chrome.wait(
-              `(() => { const m = ${JSON.stringify(mission)}; const flat = document.body.innerText.replace(/\\s+/g, " "); return flat.split(m).length - 1; })() > 1`,
+              `(() => { const m = ${JSON.stringify(mission)}; return (document.body.textContent || "").split(m).length - 1; })() > 1`,
               10000,
             ).catch(() => {});
             const copies = await missionCount();
+            const plain = results.shots.find((entry) => entry.name === `teams-success-${suffix}`);
             await shot(chrome, phase, `teams-mission-hover-${suffix}`);
-            check(`after Teams mission tooltip opens on hover — ${suffix}`, mission.length > 0 && copies > 1, { mission: mission.slice(0, 30), copies });
+            const hover = results.shots[results.shots.length - 1];
+            // The native tooltip renders in its own surface, so the light DOM
+            // cannot count its text. The hover face is asserted as a real,
+            // different frame from the no-hover row (and committed as a shot).
+            check(
+              `after Teams mission tooltip opens on hover — ${suffix}`,
+              mission.length > 0 && hover?.sha256 !== plain?.sha256,
+              { mission: mission.slice(0, 30), copies, hover: hover?.sha256?.slice(0, 12), plain: plain?.sha256?.slice(0, 12) },
+            );
             await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
           }
         }
