@@ -209,8 +209,6 @@ test("TUI: 超管——统一叫超级管理员，概览显示全部能力", asy
   // key should fail only if the catalogue and fixture drift, not because the
   // test forgot a past count.
   expect(screen).toContain(`全部能力（${CAPABILITIES.length} 项）`);
-  expect(screen).toContain("视觉");
-  expect(screen).toContain("视觉定位");
   expect(screen).toContain("身份由部署决定");
   expect(view.shows("id:account-add-group-head")).toBe(false);
 });
@@ -238,6 +236,10 @@ test("TUI: 权限组矩阵——行高密度、单一上限说明、范围 Sheet
   expect(view.shows("id:group-discard")).toBe(false);
   expect(view.shows("id:group-unsaved-head")).toBe(false);
   expect(view.texts().join("\n")).toContain("无变更");
+  // 权限目录的 vision 域是真实 UI 输出：域标题常显，展开后出现本地化能力行。
+  expect(screen).toContain("视觉");
+  await view.press("label:展开 视觉 能力");
+  await view.waitFor("text:视觉定位");
 
   // 范围是印章：打开 Sheet，超过自己上限的选项带锁与原因。
   await view.press("id:capability-scope-session.delete");
