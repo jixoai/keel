@@ -80,7 +80,7 @@ keel serve (one process)
 │   ├─ plugin UI        GET /plugins/{id}/*, /v1/plugins/{id}/bridge/* cmd/keel/plugins_ui.go:17
 │   ├─ triggers         GET/POST/PATCH/DELETE /v1/triggers[/{id}],
 │   │                   POST …/{id}/fire                            internal/harnessapi/ext.go:63
-│   └─ sub-agents       GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:485
+│   └─ sub-agents       GET /v1/subagents, POST …/{id}/subagents    internal/harnessapi/ext.go:488
 ├─ Extension surface (harnessext)
 │   ├─ plugin runtime   declarative plugins, generation, reverse unload   internal/harnessext/plugin.go:216
 │   ├─ plugin manager   manifest packages, lifecycle, permissions, audit  internal/harnessext/plugin_manager_ops.go:504
@@ -170,10 +170,10 @@ This site uses three tiers, and every row below names the tier it is in:
 | Creation mode (`keel.creation`) | Implemented actions/template; end-to-end gate G8 Deferred | [Creation mode](/harness/creation-mode) |
 | Official plugin suite coverage matrix | Implemented (catalog + CI gate); per-plugin status is the matrix's own vocabulary | [Plugins overview](/harness/plugins/) |
 
-`internal/httpapi/server.go:565` is the status-code truth for input: `201` when
+`internal/httpapi/server.go:570` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:946`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:951`).
 
 ## 6. Where to go next
 

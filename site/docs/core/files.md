@@ -148,7 +148,7 @@ ordinary blob row (`image/png`), so it uses the same storage and tenant path as 
 | Orphan safety net | `expires_at = now + 24h` | `internal/blob/thumb.go:61` |
 
 `GET /v1/files/{id}/thumbnail` answers `200` (ready, PNG), `202` (pending), `404` (no thumbnail
-for this blob) or `409` (failed, or ready without an object) (`internal/httpapi/server.go:1646`).
+for this blob) or `409` (failed, or ready without an object) (`internal/httpapi/server.go:1651`).
 
 ## 8. Quota
 
