@@ -4,52 +4,57 @@
 
 - [x] 0.1 在 `jixoai/keel#483` 记录 Owner 2026-12-18 决策、证据与范围；与 `jixoai/desk#5` 互链
 - [x] 0.2 建立 OpenSpec change `keel-cu-ownerbot-team`（proposal/design/specs/tasks）并通过 `validate --strict`
-- [ ] 0.3 独立子代理复核 change 文档并由 Owner 确认定稿；定稿前不开始实现
+- [x] 0.3 独立子代理复核 change 文档；修复 P0/P1 后再次独立复核
+- [ ] 0.4 Owner 确认定稿（摘除 `await-owner`）；定稿前不开始实现
+- [ ] 0.5 与 Desk 冻结共享 CU contract（端点/schema/配对 token/错误码/事件/版本/幂等键/截图传输）；Depends on Desk tasks 0.5；验收：契约测试通过
 
-## 1. OwnerBot 文本模型基线与自动配置初始化
+## 1. Owner Bot 扩展与自动配置初始化
 
-- [ ] 1.1 定义 OwnerBot 角色/Bot 类型与文本模型基线配置（可 no-thinking）；初始化前必须存在可用文本模型
-- [ ] 1.2 OwnerBot 配置工具/API：自动初始化/更新模型 Provider 与模型工具、本地 ASR/TTS、TeamBot/Roster/Captain、Desk App Profile 默认项
-- [ ] 1.3 幂等、版本/差异、回滚、审计；凭据仅引用安全存储，不打印/回显明文
-- [ ] 1.4 Web/TUI/CLI 初始化入口与失败可读提示；未配置项可补跑
-- [ ] 1.5 测试：首次初始化、重复初始化幂等、冲突回滚、未授权/缺失凭据错误、日志脱敏
+- [ ] 1.1 复核并扩展现有 seeded Owner Bot（不重复 seed、不覆盖 operator-created、保留无模型/占位模型语义）：默认模型为文本模型，CU 配置初始化需要真实文本模型 reconcile；OwnerBot Harness 默认排除 `computer_use` 等 CU 执行工具；验收：单测/回归现有 owner-bot/identity-access 场景
+- [ ] 1.2 新增 `owner.configure_cu` 闭合动作与 permission registry key（如 `cu.configure`）：扩展 `internal/toolsurface/owner.go` 与 `cmd/keel/owner_tool.go`，校验/权限检查先于写入；验收：schema/hint/permission 测试
+- [ ] 1.3 `configure_cu` 自动初始化 Keel 配置：模型 Provider/模型工具、TeamBot/Roster/Captain、本地 ASR/TTS；保留现有 create/update 动作规则；验收：幂等/重复执行/无变化测试
+- [ ] 1.4 通过 Desk API 初始化/更新 App Profile 默认项：每步幂等键/期望版本（乐观并发）；Desk 不可用返回可读状态；失败补偿顺序（Desk Profile 回滚到 previous version → Keel 配置回滚）；审计 before/after/actor；验收：Desk 中途不可用/版本冲突/回滚/重复执行测试
+- [ ] 1.5 Web/TUI/CLI 初始化入口与失败可读提示；未配置项可补跑；验收：UI/CLI 测试 + 文档更新
+- [ ] 1.6 测试：首次初始化、重复幂等、冲突回滚、未授权/缺失凭据、日志脱敏、OwnerBot 不暴露 CU 工具
 
-## 2. 自由 Team 与成员/模型工具化
+## 2. 自由 Team 与成员 Bot 工具化
 
-- [ ] 2.1 TeamBot 保留至少一个 captain；非 captain 成员/模型支持自由增删/替换
-- [ ] 2.2 非 captain 成员/模型统一暴露为 Captain 可调用工具（schema、结果、错误、用量、停止）；成员仍按自身 Account ∩ Harness 授权
-- [ ] 2.3 工具调用会话/审计与权限隔离；禁止工具化绕过 Bot 权限
-- [ ] 2.4 测试：自由编队增删、Captain 调用多个成员/模型、权限不足、成员失败结构化返回、停止/取消
+- [ ] 2.1 TeamBot 保留至少一个 captain；非 captain Bot 成员支持自由增删/替换；Roster 仍只引用 Bot（裸模型先包装为 Bot）；明确多 captain 处理（如拒绝或按 roster 选活动 captain）并测试
+- [ ] 2.2 非 captain Bot 成员统一暴露为 Captain 可调用工具（schema、结果、错误、用量、停止）；成员仍按自身 Account ∩ Harness 授权；验收：单测/权限隔离/取消测试
+- [ ] 2.3 工具调用会话/审计与权限隔离；禁止工具化绕过 Bot 权限；验收：负向权限测试
+- [ ] 2.4 测试：自由编队增删、Captain 调用多个成员、权限不足、成员失败结构化返回、停止/取消
 
-## 3. Captain 模型与 no-thinking 绑定
+## 3. Captain 文本模型与 no-thinking 策略
 
-- [ ] 3.1 Bot/Team/Turn 配置支持绑定 `reasoningLevel`（不破坏既有 ModelRef/API）；默认 Captain 可配置为 no-thinking 文本
-- [ ] 3.2 模型请求 patch 正确映射 `off`（如 thinking disabled）；模型不支持 off 时启动前可读错误
-- [ ] 3.3 Captain 只做编排：工具路由、调用、验证、停止、汇总；支持调用 thinking 成员/工具
-- [ ] 3.4 测试：no-thinking 固定生效、配置兼容、队长调用链、停止/超时
+- [ ] 3.1 复用现有 `Bot.DefaultReasoning` 与输入 `reasoningLevel`（不改 `ModelRef`；不重复实现解析）：为 Captain 配置默认 `modelKind=text`、`defaultReasoning=off` 的策略/模板；验收：配置与解析测试（含输入覆盖/跨模型不继承回归）
+- [ ] 3.2 启动前校验 Captain 默认模型支持 `off`，不支持时返回可读配置错误且不创建半启动会话；验收：负向测试
+- [ ] 3.3 首期 Captain 必须为文本模型；realtime 模型不可作为 Captain（仅可选语音 surface）；验收：配置校验/负向测试
+- [ ] 3.4 Captain 只做编排：工具路由、调用、验证、停止、汇总；支持调用 thinking 成员/工具；验收：Captain 调用链/停止/超时测试
 
-## 4. Decision/Jev 与 Desk 工具桥
+## 4. Decision/Jev、Desk 工具桥与事件
 
-- [ ] 4.1 Decision 模型作为工具调用（bbox/分类），不经会话 picker、不作为 captain
-- [ ] 4.2 Desk 本地 CU observe/act/profile 工具接入；保持流式/有界内存，不把整图 base64 进内存
-- [ ] 4.3 工具错误映射与重试边界；Desk 不可用时 Captain 可读错误并停止
+- [ ] 4.1 Decision 模型作为工具调用（bbox/分类），不经会话 picker、不作为 captain；验收：工具/端点测试
+- [ ] 4.2 Desk `computer-adapter/0.1` 适配器接入现有 `keel.computer-use` sidecar（单一 CU 工具面；不新增第二条桥）；保留 `fde2e-cu` 切换/回滚说明；验收：sidecar 回归 + Desk adapter 集成测试
+- [ ] 4.3 Captain 通过现有 `computer_use` 调用 Desk observe/act/profile；保持流式/有界内存，不把整图 base64 进内存；错误映射/重试边界；验收：契约/大截图内存测试
+- [ ] 4.4 订阅 Desk `user_takeover` / `stop` 事件：收到后取消当前 Captain/Team 动作、标记任务停止、返回可读结果；验收：接管/停止负向测试
+- [ ] 4.5 Depends on Desk tasks 0.5 与 Desk 2.x/4.x 完成；Desk 不可用时 Captain 可读错误并停止
 
 ## 5. 本地 ASR/TTS 与可选 Realtime
 
-- [ ] 5.1 文本 Captain 前置本地 ASR（音频→文本）与后置本地 TTS（文本→音频）管线；小模型低延迟配置
-- [ ] 5.2 未配置/不可用时可读错误与文本降级，不伪造语音结果
-- [ ] 5.3 Realtime 模型保持可选 Provider，遵守同一 Captain/工具契约；不成为队长/语音依赖
-- [ ] 5.4 测试：文本输入、语音输入/输出路径、降级、realtime 不启用仍可工作
+- [ ] 5.1 在现有 `speech_tts`/`speech_stt` 与音频路由上增加本地小模型后端（不新增第二套语音工具）；文本 Captain 前置本地 ASR / 后置本地 TTS；验收：工具/路由/后端测试
+- [ ] 5.2 未配置/不可用时返回可读错误并降级到文本路径，不伪造语音结果；验收：负向测试
+- [ ] 5.3 Realtime 模型保持可选独立 surface，不担任 Captain；未启用时文本 Captain + 本地 ASR/TTS 完整可用；验收：realtime 未配置回归/可选启用测试
+- [ ] 5.4 测试：文本输入、语音输入/输出路径、降级、音频不落日志敏感内容
 
 ## 6. Windows 11 联调验收
 
-- [ ] 6.1 OwnerBot 自动初始化后启动 Team：文本 Captain 调用 Desk 工具与成员模型完成一条真实任务
+- [ ] 6.1 OwnerBot 自动初始化后启动 Team：文本 Captain 调用 Desk 工具与成员 Bot 完成一条真实任务（Depends on Desk E2E）
 - [ ] 6.2 语音路径（本地 ASR→Captain→本地 TTS）实机走查；回收进程/端口
-- [ ] 6.3 脚本生成证据/报告并绑定 commit；覆盖失败/权限/回滚负向断言
+- [ ] 6.3 脚本生成证据/报告并绑定 commit；覆盖失败/权限/回滚负向断言；文档更新（`docs/realtime-provider-setup.md`、`plugins/keel.computer-use/README.md` 等）
 
 ## 7. 审查门禁
 
-- [ ] 7.1 A 安全红队（独立子代理）：凭据/日志、OwnerBot 权限、工具权限隔离、本地 API 鉴权
-- [ ] 7.2 B 功能与链路红队（独立子代理）：OwnerBot 幂等、自由 Team、工具化、Captain 编排、decision 工具、Desk 桥
+- [ ] 7.1 A 安全红队（独立子代理）：凭据/日志、OwnerBot 权限与 CU 工具排除、工具权限隔离、本地 API 配对 token/撤销
+- [ ] 7.2 B 功能与链路红队（独立子代理）：OwnerBot 幂等与延展、自由 Team、成员工具化、Captain 编排、decision 工具、computer-use sidecar 单桥、事件接管
 - [ ] 7.3 C 视觉与设备红队（独立子代理）：Windows 11 实机、语音链路、界面状态与证据
 - [ ] 7.4 独立复核 P0/P1 清零并归档；P2 登记 follow-up issue；主仓/相关指针同步
