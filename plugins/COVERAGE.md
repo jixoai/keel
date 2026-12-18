@@ -244,8 +244,8 @@
   （`E_PERMISSION_MISSING`/`E_OWNERSHIP_DENIED`）是执行核回执，原样透传；Desk adapter 的
   `task_id`/`idempotency_key` 由 Keel 工具层注入（旧核不注入）
 - 安装：`POST /v1/plugins/install {"path":"<repo>/plugins/keel.computer-use"}`（同上审批路径）
-- 验证：`node --test plugins/keel.computer-use/test/*.test.mjs` 46 例（成功/权限拒绝/超时/
-  大输出/缺 CLI/非零退出/只读探针/取消/并发/环境白名单/Desk 配置透传与 token 不泄露）；
+- 验证：`node --test plugins/keel.computer-use/test/*.test.mjs` 45 例（成功/权限拒绝/超时/
+  大输出/缺 CLI/非零退出/只读探针/取消/并发/环境白名单/Desk 配置透传、裸 token 文件与值不泄露）；
   `go test ./plugins/keel.computer-use/test/` 覆盖安装（CopyTree）→ 列举（Discover）→
   卸载（RemoveTree）；`go run ./plugins/tools/verifypkg` 对该包 `OK`
 

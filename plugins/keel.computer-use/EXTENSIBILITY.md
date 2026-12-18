@@ -28,7 +28,8 @@
 
 `plugin.yaml` 的 `entry.env` 声明五个 `KEEL_CU_*` 名字与四个 `DESK_CU_*` 合同名字（宿主按名字
 透传、值来自宿主环境）；不声明 `ELECTRON_RUN_AS_NODE` 等宿主不生成的运行时变量——Node 运行时/
-桌面启动壳属于宿主部署面。`DESK_CU_TOKEN`（直接 token 值）不默认转发。
+桌面启动壳属于宿主部署面。`DESK_CU_TOKEN`（直接 token 值）也不声明：Keel 宿主按清单过滤
+sidecar 环境，生产部署无法经 `KEEL_CU_ENV_ALLOW` 放行它；该变量仅用于脱离宿主的直接测试。
 
 ## 调用示例
 

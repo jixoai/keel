@@ -10,6 +10,23 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// isLinkLike reports a symlink or any other reparse point (junction, mount
+// point). Following one would escape the directory Keel checked.
+func isLinkLike(path string, info os.FileInfo) bool {
+	if info != nil && info.Mode()&os.ModeSymlink != 0 {
+		return true
+	}
+	pointer, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return false
+	}
+	attributes, err := windows.GetFileAttributes(pointer)
+	if err != nil {
+		return false
+	}
+	return attributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
 // securePrivatePath replaces the DACL with one entry granting the current user
 // full control, and marks it protected so inherited group/world ACEs cannot
 // re-enter. This is the Windows equivalent of the Unix 0700/0600 rule the
@@ -19,7 +36,7 @@ func securePrivatePath(path string, directory bool) error {
 	if err != nil {
 		return fmt.Errorf("deskcu: inspect token path: %w", err)
 	}
-	if info.Mode()&os.ModeSymlink != 0 {
+	if isLinkLike(path, info) {
 		return fmt.Errorf("deskcu: refusing a symlinked token path")
 	}
 	token, err := windows.OpenCurrentProcessToken()

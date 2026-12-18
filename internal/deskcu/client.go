@@ -2,10 +2,11 @@
 // docs/cu-contract.md, sections 2, 3, 8 and 12.1).
 //
 // This package is deliberately small: it discovers the loopback endpoint,
-// resolves the Keel-issued Bearer token, and performs the Profile reads/writes
-// configure_cu needs. It never executes observe/act, never logs a token, and
-// never follows a redirect. The pairing/token issuance flow is task 4.2b; until
-// it lands a deployment without a token fails closed with ErrAuthMissing.
+// resolves the Keel-issued Bearer token from the raw DESK_CU_TOKEN_FILE (or
+// DESK_CU_TOKEN), performs the Profile reads/writes configure_cu needs, and
+// (pairing.go) claims/rotates/revokes the token. It never executes observe/act,
+// never logs a token, and never follows a redirect. A deployment without a
+// paired token fails closed with ErrAuthMissing.
 package deskcu
 
 import (

@@ -99,7 +99,7 @@ func TestDeskCLIPairStatusRotateRevoke(t *testing.T) {
 	server := &deskPairServer{}
 	httpServer := server.serve(t)
 	defer httpServer.Close()
-	tokenPath := filepath.Join(t.TempDir(), "cu", "keel-token.json")
+	tokenPath := filepath.Join(t.TempDir(), "cu", "keel-token")
 	t.Setenv(deskcu.EnvEndpoint, httpServer.URL)
 	t.Setenv(deskcu.EnvTokenFile, tokenPath)
 	t.Setenv(deskcu.EnvToken, "")
@@ -118,8 +118,11 @@ func TestDeskCLIPairStatusRotateRevoke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), "dcu1_pair_secret") {
-		t.Fatalf("token file does not contain the paired secret")
+	if string(raw) != "dcu1_pair_secret" {
+		t.Fatalf("token file = %q, want the raw bearer secret", raw)
+	}
+	if strings.Contains(string(raw), "{") {
+		t.Fatalf("token file carries JSON instead of a raw secret: %q", raw)
 	}
 
 	stdout.Reset()
@@ -134,7 +137,7 @@ func TestDeskCLIPairStatusRotateRevoke(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &status); err != nil {
 		t.Fatalf("status JSON: %v (%q)", err, stdout.String())
 	}
-	if status["paired"] != true || status["token_id"] != "tok_pair" {
+	if status["paired"] != true || status["token_id"] != "tok_pair" || status["local_only"] != true {
 		t.Fatalf("status = %v", status)
 	}
 
@@ -150,8 +153,8 @@ func TestDeskCLIPairStatusRotateRevoke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), "dcu1_rotated_secret") || strings.Contains(string(raw), "dcu1_pair_secret") {
-		t.Fatalf("token file was not replaced: %s", raw)
+	if string(raw) != "dcu1_rotated_secret" {
+		t.Fatalf("token file was not replaced with the raw rotated secret: %q", raw)
 	}
 
 	stdout.Reset()
@@ -168,7 +171,7 @@ func TestDeskCLIPairStatusRotateRevoke(t *testing.T) {
 }
 
 func TestDeskCLIRevokeAlreadyInvalidClearsLocal(t *testing.T) {
-	tokenPath := filepath.Join(t.TempDir(), "keel-token.json")
+	tokenPath := filepath.Join(t.TempDir(), "keel-token")
 	t.Setenv(deskcu.EnvTokenFile, tokenPath)
 	t.Setenv(deskcu.EnvToken, "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -193,8 +196,35 @@ func TestDeskCLIRevokeAlreadyInvalidClearsLocal(t *testing.T) {
 	}
 }
 
+func TestDeskCLIJSONFailureAndEndpointFallback(t *testing.T) {
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	t.Setenv(deskcu.EnvEndpoint, closed.URL)
+	t.Setenv(deskcu.EnvTokenFile, filepath.Join(t.TempDir(), "keel-token"))
+	t.Setenv(deskcu.EnvToken, "")
+
+	var stdout, stderr bytes.Buffer
+	if code := runDeskCmd([]string{"pair", "--code", "7Q3M-9WKD", "--json"}, &stdout, &stderr); code == 0 {
+		t.Fatalf("pair against a closed endpoint succeeded: %q", stdout.String())
+	}
+	var failure map[string]any
+	if err := json.Unmarshal(stderr.Bytes(), &failure); err != nil {
+		t.Fatalf("--json error is not JSON: %v (%q)", err, stderr.String())
+	}
+	if failure["ok"] != false || failure["status"] != "desk_unavailable" {
+		t.Fatalf("failure = %v", failure)
+	}
+
+	// A stored endpoint that is no longer a loopback origin falls back to
+	// discovery instead of blocking rotate/revoke.
+	got, err := deskEndpointForToken("", "http://10.0.0.5:1")
+	if err != nil || got != closed.URL {
+		t.Fatalf("fallback endpoint = %q, err = %v", got, err)
+	}
+}
+
 func TestDeskCLIStatusUnpairedAndFailureIsReadable(t *testing.T) {
-	tokenPath := filepath.Join(t.TempDir(), "keel-token.json")
+	tokenPath := filepath.Join(t.TempDir(), "keel-token")
 	t.Setenv(deskcu.EnvTokenFile, tokenPath)
 	t.Setenv(deskcu.EnvToken, "")
 	// A closed listener gives a fast "desk_unavailable" rather than a timeout.

@@ -26,7 +26,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/google/uuid"
@@ -85,9 +84,10 @@ func ActionIDFromContext(ctx context.Context) string {
 // adapter, which is the only core that accepts command.task_id and
 // command.idempotency_key. The legacy fde2e-cu reference core has a closed
 // command union and must not receive these extension fields (contract section
-// 11.7). Detection is explicit first (KEEL_CU_ADAPTER=desk|fde2e), then the
-// configured binary name, then an argv mention of desk-cu for wrapper
-// launches.
+// 11.7). Detection is explicit first (KEEL_CU_ADAPTER=desk|fde2e), then an
+// exact executable basename in KEEL_CU_BIN/KEEL_CU_ARGS. A directory that
+// merely contains "desk-cu" in its path (an old build, a backup tree) is NOT a
+// match; wrapper launches must set KEEL_CU_ADAPTER=desk explicitly.
 func DeskAdapterConfigured(lookup func(string) string) bool {
 	if lookup == nil {
 		return false
@@ -98,16 +98,38 @@ func DeskAdapterConfigured(lookup func(string) string) bool {
 	case "fde2e", "fde2e-cu", "legacy":
 		return false
 	}
-	bin := strings.TrimSpace(lookup("KEEL_CU_BIN"))
-	if bin != "" {
-		base := strings.ToLower(filepath.Base(bin))
-		base = strings.TrimSuffix(base, ".exe")
-		if base == "desk-cu" {
+	if executableBase(lookup("KEEL_CU_BIN")) == "desk-cu" {
+		return true
+	}
+	rawArgs := strings.TrimSpace(lookup("KEEL_CU_ARGS"))
+	if rawArgs == "" {
+		return false
+	}
+	var args []string
+	if err := json.Unmarshal([]byte(rawArgs), &args); err != nil {
+		return false
+	}
+	for _, arg := range args {
+		if executableBase(arg) == "desk-cu" {
 			return true
 		}
 	}
-	args := strings.ToLower(lookup("KEEL_CU_ARGS"))
-	return strings.Contains(args, "desk-cu")
+	return false
+}
+
+// executableBase normalizes a path-like value to its lowercase basename without
+// an .exe suffix. It accepts both slash styles so a configuration checked on
+// one platform is not misread on another.
+func executableBase(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
+	}
+	value = strings.ReplaceAll(value, `\`, "/")
+	if index := strings.LastIndex(value, "/"); index >= 0 {
+		value = value[index+1:]
+	}
+	return strings.TrimSuffix(strings.ToLower(value), ".exe")
 }
 
 // InjectToolArguments applies identity injection to the arguments of the
@@ -126,6 +148,37 @@ func InjectToolArguments(ctx context.Context, args json.RawMessage, callID strin
 	changed, err := injectIdentity(ctx, command, callID)
 	if err != nil || !changed {
 		return args, false, err
+	}
+	encoded, err := json.Marshal(object)
+	if err != nil {
+		return args, false, err
+	}
+	return encoded, true, nil
+}
+
+// StripDeskExtensionFields removes the Desk adapter extension fields from the
+// keel.computer-use `computer_use` arguments when the deployment runs a legacy
+// core. The reference `computer-adapter/0.1` closed command union does not
+// accept them; forwarding a model-supplied value would make an otherwise valid
+// command fail. It returns the original bytes when there is nothing to strip.
+func StripDeskExtensionFields(args json.RawMessage) (json.RawMessage, bool, error) {
+	object, ok := decodeJSONObject(args)
+	if !ok {
+		return args, false, nil
+	}
+	command, ok := object["command"].(map[string]any)
+	if !ok || command == nil {
+		return args, false, nil
+	}
+	changed := false
+	for _, name := range []string{"task_id", "idempotency_key"} {
+		if _, present := command[name]; present {
+			delete(command, name)
+			changed = true
+		}
+	}
+	if !changed {
+		return args, false, nil
 	}
 	encoded, err := json.Marshal(object)
 	if err != nil {

@@ -61,12 +61,14 @@ const TEXT_MAX_ARRAY_ITEMS = 50;
 //: key, no tunnel token. Additional names are opt-in via KEEL_CU_ENV_ALLOW.
 const CHILD_ENV_BASICS = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL"];
 //: The shared Desk ↔ Keel CU contract's own adapter configuration (contract
-//: §11.1). These carry an endpoint, a token *file path* and task identity —
-//: never the token value — so they belong to the CU boundary rather than the
-//: host-secret allowlist. A host that injects them must also declare them in
-//: the manifest entry.env, which Keel's sidecar loader enforces. DESK_CU_TOKEN
-//: (the direct, test-only token) is deliberately NOT here: it is only forwarded
-//: when an operator adds it to KEEL_CU_ENV_ALLOW.
+//: §11.1). These carry an endpoint, a token *file path* (the file content is the
+//: raw Bearer secret) and task identity — never the token value — so they belong
+//: to the CU boundary rather than the host-secret allowlist. A host that injects
+//: them must also declare them in the manifest entry.env, which Keel's sidecar
+//: loader enforces. DESK_CU_TOKEN (the direct, test-only token) is deliberately
+//: NOT here: Keel's host filters the sidecar environment by the manifest, so a
+//: production deployment cannot forward it; only a directly launched sidecar
+//: test can, by naming it in KEEL_CU_ENV_ALLOW for that process.
 const CHILD_ENV_DESK_CU = ["DESK_CU_ENDPOINT", "DESK_CU_TOKEN_FILE", "DESK_CU_TASK_ID", "DESK_CU_REQUEST_TIMEOUT_MS"];
 const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
@@ -659,7 +661,7 @@ const TOOLS = [
     name: "computer_use",
     title: "Computer use",
     description:
-      "Send ONE command object to the local computer-use execution core (the configured CU CLI, `exec -`). The object's `name` selects a command from the core's closed set (for the reference `computer-adapter/0.1` core: observe.* / act.ax.* / act.vision.* / meta.* / batch_run / intent_run, plus that core's own extension namespace); every other field is passed through verbatim and is never re-typed, re-validated or re-mapped here. When the configured core is the Desk adapter, include a stable `task_id` (task + application/segment) for observe/act and a stable `idempotency_key` for each logical act; reuse the same pair when retrying the same logical action. This transport never invents either field, and a core that requires it fails closed when it is missing. The reply is the core's own ActionReply JSON, unchanged: `ok:true` only means the command was accepted, so judge the real outcome by `verified`, `effect`, `escalation` and `disposition`; `ok:false` is returned as a tool error with the envelope intact. Screenshots stay on disk — the receipt carries the path, never the image bytes.",
+      "Send ONE command object to the local computer-use execution core (the configured CU CLI, `exec -`). The object's `name` selects a command from the core's closed set (for the reference `computer-adapter/0.1` core: observe.* / act.ax.* / act.vision.* / meta.* / batch_run / intent_run, plus that core's own extension namespace); every other field is passed through verbatim and is never re-typed, re-validated or re-mapped here. For the Desk adapter the host fills a stable `task_id` (task + application/segment) and, for each logical act, a stable `idempotency_key` when the deployment provides identity; reuse the same pair when retrying the same logical action. Do not add these fields for a legacy core: the host strips them before dispatch. This transport never invents either field, and a core that requires it fails closed when it is missing. The reply is the core's own ActionReply JSON, unchanged: `ok:true` only means the command was accepted, so judge the real outcome by `verified`, `effect`, `escalation` and `disposition`; `ok:false` is returned as a tool error with the envelope intact. Screenshots stay on disk — the receipt carries the path, never the image bytes.",
     inputSchema: {
       type: "object",
       properties: {

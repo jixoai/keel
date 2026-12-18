@@ -556,7 +556,7 @@ test("argument validation is the bridge's own 32602, never the CU core's", async
 test("the CU child receives only the process basics, never the host environment", async () => {
   const dir = tempDir();
   const dump = path.join(dir, "env.json");
-  const tokenFile = path.join(dir, "keel-token.json");
+  const tokenFile = path.join(dir, "keel-token");
   const secretName = "KEEL_TEST_HOST_SECRET";
   const { frame } = await runOne({
     env: {
@@ -601,7 +601,7 @@ test("the CU child receives only the process basics, never the host environment"
   assert.equal(childEnv.KEEL_PLUGIN_ID, undefined);
 });
 
-test("DESK_CU_TOKEN is forwarded only when KEEL_CU_ENV_ALLOW names it", async () => {
+test("DESK_CU_TOKEN is forwarded only when KEEL_CU_ENV_ALLOW names it (direct sidecar test)", async () => {
   const dir = tempDir();
   const dump = path.join(dir, "env.json");
   const { frame } = await runOne({

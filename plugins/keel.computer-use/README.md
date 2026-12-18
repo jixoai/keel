@@ -146,14 +146,18 @@ export KEEL_CU_BIN=desk-cu
 ```
 
 - token 只存在用户级文件里：`DESK_CU_TOKEN_FILE`，缺省
-  `<configDir>/fde2e-desk/cu/keel-token.json`；目录/文件在 Unix 是 `0700/0600`，Windows 用
-  仅当前用户的等价 DACL。它**独立于** Keel provider key、Desk engine token / `lan.key` /
-  relay 凭据。
+  `<configDir>/fde2e-desk/cu/keel-token`。该文件按契约 §11.1 只含**裸 Bearer secret**
+  （可 trim 换行），Desk adapter 原样读取；Keel 的 token id/scopes/base_url 元数据写独立文件
+  （`<configDir>/fde2e-desk/cu/keel-token.meta.json`），绝不混入裸 secret 文件。文件在 Unix
+  是 `0600`、新建目录 `0700`，Windows 用仅当前用户的等价 DACL；Keel 不改既有父目录的权限/
+  ACL，`DESK_CU_TOKEN_FILE` 必须是绝对路径（相对路径直接拒绝，防止写到不确定位置）。它
+  **独立于** Keel provider key、Desk engine token / `lan.key` / relay 凭据。
 - Keel 启动 sidecar 时注入 `DESK_CU_ENDPOINT`、`DESK_CU_TOKEN_FILE`、可选的
   `DESK_CU_TASK_ID`（仅单任务部署）和 `DESK_CU_REQUEST_TIMEOUT_MS`；本插件只把变量名透传给
   CU 子进程（值来自宿主），绝不把 token **值**写进日志、模型上下文或命令对象。
-  `DESK_CU_TOKEN`（直接给 token）只用于测试，默认不转发；需要时由操作者显式加入
-  `KEEL_CU_ENV_ALLOW`。
+  `DESK_CU_TOKEN`（直接给 token）只用于脱离 Keel 宿主直接启动 sidecar 的测试；Keel 宿主的
+  sidecar 环境按 manifest `entry.env` 过滤，其中没有这个变量，所以 `KEEL_CU_ENV_ALLOW` 在生产
+  部署里也无法把它放行。
 - 任务/幂等身份：Desk adapter 要求 `observe.*` / `act.*` 携带稳定 `task_id`（任务 + 应用/
   阶段），`act.*` 还要求每个逻辑动作稳定的 `idempotency_key`（8..128）。Keel 工具层在
   `command.task_id` 缺失时依次取执行上下文 / `DESK_CU_TASK_ID`，并为每个逻辑动作按
@@ -162,10 +166,23 @@ export KEEL_CU_BIN=desk-cu
   时应显式带上原来的 `command.idempotency_key`（跨工具调用 id 的自动复用不在本层保证）。没有
   身份时不伪造：adapter 会 fail-closed 回可读的 `INVALID_ARGS/task_id_required`（缺 key 时
   `idempotency_key_required`），不要把失败当成成功或盲重放。
-- 回滚到旧参考核：取消/设置 `KEEL_CU_ADAPTER=fde2e`，并把 `KEEL_CU_BIN` 指回 `fde2e-cu`
-  （或保留 `desk-cu` 适配器）。旧核的封闭命令 union 不识别 `task_id`/`idempotency_key`，
-  Keel 只在检测到 Desk adapter 时注入这两个扩展字段。
-- 未配对/服务不可达：`keel desk status` 报 `unpaired`；`configure_cu` 侧的 Desk 客户端返回
+- 生产 task_id 边界（未完成）：当前 Keel 的工具执行上下文只有 tenant/session（以及工具调用
+  id），没有可用的“任务 + 应用段”稳定身份；按契约不能用 session/run/request 顶替，因此本
+  change 不伪造 `task_id`。真实路径是 Captain 在 `command.task_id` 显式提供，或单任务部署设置
+  `DESK_CU_TASK_ID`；`deskcu.WithTaskID` 已作为未来 Captain/任务层的注入缝。`tasks.md` 的
+  4.3 不应因此勾选，PR 描述保留该边界。
+- 回滚到旧参考核：`KEEL_CU_ADAPTER` 只控制“是否注入 Desk 扩展字段”，不决定用哪个二进制。
+  - 真正回滚到 `fde2e-cu`：设置 `KEEL_CU_ADAPTER=fde2e` 且 `KEEL_CU_BIN=fde2e-cu`；
+  - 继续用 `desk-cu` 但暂时关闭扩展字段（对照/排障）：只设 `KEEL_CU_ADAPTER=fde2e`；
+    注意 Desk adapter 本身要求这两个字段，此时 `act.*` 会按契约 fail-closed
+    （`INVALID_ARGS/idempotency_key_required` 或 `task_id_required`），所以这不是可用的生产
+    组合，只用于验证“旧核路径不传扩展字段”；真正回滚要同时换回 `fde2e-cu` 二进制；
+  - 自动识别只认精确的可执行文件名 `desk-cu`（可带 `.exe`）；路径里只是“包含 desk-cu”的
+    旧核/备份目录不会被误判，包装器形态请显式设 `KEEL_CU_ADAPTER=desk`。
+  非 Desk 配置下，Keel 会在进入 sidecar 前剥离模型可能带上的 `task_id`/`idempotency_key`，
+  旧核的封闭命令 union 不会因扩展字段而失败。
+- 未配对/服务不可达：`keel desk status` 只读本地存储（输出标 `local only`），报
+  `unpaired`/`token_unreadable`/`token_malformed`；`configure_cu` 侧的 Desk 客户端返回
   `desk_auth_missing` / `desk_unavailable`。运行时经过 adapter 时按共享契约映射为可读的
   `E_PERMISSION_MISSING` / `E_OFFLINE`，不会伪成功。
 
@@ -302,7 +319,7 @@ CU 执行核自身要的授权由 CU 负责，本插件**不申请也不代理**
 | `KEEL_CU_ENV_ALLOW` | 空 | 逗号分隔的**变量名**清单，追加到 CU 子进程的环境白名单 |
 | `KEEL_CU_ADAPTER` | 自动 | `desk` 显式启用 Desk adapter 身份注入；`fde2e` 强制旧核路径。缺省按 `KEEL_CU_BIN` 名字/argv 里的 `desk-cu` 判定 |
 | `DESK_CU_ENDPOINT` | 发现文件 | 回环 Desk CU 地址；Keel 发现后注入 CU 子进程 |
-| `DESK_CU_TOKEN_FILE` | `<config>/fde2e-desk/cu/keel-token.json` | Keel 自己写的 token 文件路径（不是 token 值）；Keel 注入 CU 子进程 |
+| `DESK_CU_TOKEN_FILE` | `<config>/fde2e-desk/cu/keel-token` | 绝对路径；文件内容只含裸 Bearer secret（不是 JSON、不是 metadata）；Keel 注入 CU 子进程 |
 | `DESK_CU_TASK_ID` | 空 | 仅单任务部署的进程级默认任务身份；`command.task_id` 优先 |
 | `DESK_CU_REQUEST_TIMEOUT_MS` | adapter 侧 | Desk adapter 的 HTTP 超时；Keel 原样注入 |
 
@@ -312,8 +329,9 @@ CU 执行核自身要的授权由 CU 负责，本插件**不申请也不代理**
 
 `plugin.yaml` 的 `entry.env` 声明五个 `KEEL_CU_*` 名字和四个 `DESK_CU_*` 合同名字（宿主按名字
 透传、值一律来自宿主环境）。它**不**声明 `ELECTRON_RUN_AS_NODE`：宿主不生成该值，其余官方
-sidecar 也都不声明；Node 运行时/桌面启动壳属于宿主部署面，不由本插件清单声明。`DESK_CU_TOKEN`
-（直接 token 值）也**不**声明/不默认转发，只用于测试时的显式 `KEEL_CU_ENV_ALLOW` 放行。
+sidecar 也都不声明；Node 运行时/桌面启动壳属于宿主部署面，不由本插件清单声明。它也不声明
+`DESK_CU_TOKEN`（直接 token 值）：Keel 宿主的 sidecar 环境按此清单过滤，因此生产部署即使把
+名字写进 `KEEL_CU_ENV_ALLOW` 也无法把它放进来；该变量只用于脱离宿主直接启动 sidecar 的测试。
 
 ## 手工验证（不装宿主也能跑）
 

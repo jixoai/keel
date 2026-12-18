@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestPairingClaimStoresNothingAndReturnsSecret(t *testing.T) {
@@ -34,7 +35,9 @@ func TestPairingClaimStoresNothingAndReturnsSecret(t *testing.T) {
 			Scopes []string `json:"scopes"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Fatal(err)
+			t.Errorf("decode claim body: %v", err)
+			http.Error(w, "bad body", http.StatusBadRequest)
+			return
 		}
 		mu.Lock()
 		claims++
@@ -218,6 +221,38 @@ func TestNormalizeScopes(t *testing.T) {
 	}
 	if _, err := NormalizeScopes([]string{"cu.control"}); err == nil {
 		t.Fatal("an out-of-contract scope was accepted")
+	}
+}
+
+func TestPairingClientRefusesRedirectsAndKeepsRetryAfter(t *testing.T) {
+	redirectServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://127.0.0.1:1/cu/v1/pair/claim", http.StatusTemporaryRedirect)
+	}))
+	defer redirectServer.Close()
+	client, err := NewPairingClient(PairingOptions{BaseURL: redirectServer.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Claim(context.Background(), "7Q3M-9WKD", nil); err == nil || !IsUnavailable(err) {
+		t.Fatalf("redirect err = %v, want a fail-closed unavailable error", err)
+	}
+
+	retryServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "2")
+		w.WriteHeader(http.StatusTooManyRequests)
+		writeTestJSON(t, w, map[string]any{
+			"ok": false, "error": map[string]any{"code": "too_many_attempts", "message": "slow down"},
+		})
+	}))
+	defer retryServer.Close()
+	client, err = NewPairingClient(PairingOptions{BaseURL: retryServer.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.Claim(context.Background(), "7Q3M-9WKD", nil)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.Code != "too_many_attempts" || apiErr.RetryAfter != 2*time.Second {
+		t.Fatalf("429 err = %#v", err)
 	}
 }
 

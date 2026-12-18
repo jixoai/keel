@@ -635,7 +635,7 @@ func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gatewa
 			// sidecar still passes the object through verbatim, and a missing
 			// task identity is left missing so the adapter fails closed rather
 			// than Keel inventing one.
-			if injected, changed, injectErr := injectCUArguments(ctx, l.opts.InjectCUIdentity, manifest.ID, local, cleanArgs, id); injectErr != nil {
+			if injected, changed, injectErr := applyCUCommandIdentity(ctx, l.opts.InjectCUIdentity, manifest.ID, local, cleanArgs, id); injectErr != nil {
 				return agentcore.AgentToolResult{}, fmt.Errorf("plugin %s tool %s: CU identity: %w", manifest.ID, local, injectErr)
 			} else if changed {
 				cleanArgs = injected
@@ -686,15 +686,26 @@ func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gatewa
 	}
 }
 
-// injectCUArguments is the single gate for Desk CU identity injection. It is
-// inert unless the deployment configured the Desk adapter and the call is the
-// official keel.computer-use `computer_use` tool; every other sidecar tool and
-// the legacy fde2e-cu core keep the model's command byte-for-byte.
-func injectCUArguments(ctx context.Context, enabled bool, pluginID, local string, args json.RawMessage, callID string) (json.RawMessage, bool, error) {
-	if !enabled || pluginID != "keel.computer-use" || local != "computer_use" {
+// applyCUCommandIdentity is the single gate for CU command identity. With the
+// Desk adapter it fills task/action identity; with any legacy core it strips
+// the Desk-only extension fields so a model that was told about them cannot
+// make the closed command union fail. Every other sidecar tool is untouched.
+//
+// There is no production task-identity stamp in Keel yet: the run scope carries
+// tenant/session only, and the shared contract forbids deriving task_id from
+// session_id/run_id/request_id. The production path is therefore a model-supplied
+// command.task_id (the tool description asks for a stable task + app segment) or
+// DESK_CU_TASK_ID for a single-task deployment; deskcu.WithTaskID is the seam a
+// future Captain/task layer must use. Absent identity is left absent so the
+// adapter fails closed rather than Keel fabricating one.
+func applyCUCommandIdentity(ctx context.Context, deskAdapter bool, pluginID, local string, args json.RawMessage, callID string) (json.RawMessage, bool, error) {
+	if pluginID != "keel.computer-use" || local != "computer_use" {
 		return args, false, nil
 	}
-	return deskcu.InjectToolArguments(ctx, args, callID)
+	if deskAdapter {
+		return deskcu.InjectToolArguments(ctx, args, callID)
+	}
+	return deskcu.StripDeskExtensionFields(args)
 }
 
 // refuseInvocation records a refused dispatch. The reason is the typed code,

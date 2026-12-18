@@ -178,13 +178,48 @@ func TestDeskAdapterConfigured(t *testing.T) {
 		{map[string]string{"KEEL_CU_BIN": "desk-cu"}, true},
 		{map[string]string{"KEEL_CU_BIN": `C:\tools\desk-cu.exe`}, true},
 		{map[string]string{"KEEL_CU_BIN": "fde2e-cu"}, false},
+		// A path that merely mentions desk-cu (old build/backup tree) is not
+		// the Desk adapter.
+		{map[string]string{"KEEL_CU_BIN": `C:\backup\desk-cu-old\fde2e-cu.exe`}, false},
+		{map[string]string{"KEEL_CU_BIN": "/opt/desk-cu-legacy/bin/fde2e-cu"}, false},
 		{map[string]string{"KEEL_CU_BIN": "/usr/local/bin/python", "KEEL_CU_ARGS": `["-m","desk_cu.cli"]`}, false},
-		{map[string]string{"KEEL_CU_BIN": "node", "KEEL_CU_ARGS": `["desk-cu-adapter.mjs"]`}, true},
+		{map[string]string{"KEEL_CU_BIN": "/usr/local/bin/python", "KEEL_CU_ARGS": `["/opt/desk-cu-old/run.py"]`}, false},
+		{map[string]string{"KEEL_CU_BIN": "node", "KEEL_CU_ARGS": `["C:\\tools\\desk-cu.exe"]`}, true},
+		{map[string]string{"KEEL_CU_BIN": "node", "KEEL_CU_ARGS": `["/opt/desk-cu-adapter.mjs"]`}, false},
 		{map[string]string{"KEEL_CU_BIN": "node", "KEEL_CU_ADAPTER": "desk"}, true},
 		{map[string]string{"KEEL_CU_BIN": "desk-cu", "KEEL_CU_ADAPTER": "fde2e"}, false},
+		{map[string]string{"KEEL_CU_BIN": "desk-cu", "KEEL_CU_ARGS": "not-json"}, true},
 	} {
 		if got := DeskAdapterConfigured(env(tc.values)); got != tc.want {
 			t.Fatalf("%v = %v, want %v", tc.values, got, tc.want)
+		}
+	}
+}
+
+func TestStripDeskExtensionFields(t *testing.T) {
+	t.Setenv(EnvTaskID, "env-task/app")
+	args := `{"command":{"name":"act.vision.click","x":1,"window_id":9007199254740993,"task_id":"model-task/app","idempotency_key":"caller-key-123"},"timeoutMs":15000}`
+	stripped, changed, err := StripDeskExtensionFields(json.RawMessage(args))
+	if err != nil || !changed {
+		t.Fatalf("changed=%v err=%v", changed, err)
+	}
+	if strings.Contains(string(stripped), "task_id") || strings.Contains(string(stripped), "idempotency_key") {
+		t.Fatalf("extension fields survived: %s", stripped)
+	}
+	if !strings.Contains(string(stripped), `"window_id":9007199254740993`) {
+		t.Fatalf("stripping corrupted an int64 field: %s", stripped)
+	}
+	// Nothing to strip: the original bytes are returned.
+	clean := `{"command":{"name":"act.vision.click","x":1}}`
+	out, changed, err := StripDeskExtensionFields(json.RawMessage(clean))
+	if err != nil || changed || string(out) != clean {
+		t.Fatalf("clean command rewritten: changed=%v err=%v out=%s", changed, err, out)
+	}
+	// Non-command shapes are untouched.
+	for _, raw := range []string{`{}`, `{"command":"x"}`, `not json`} {
+		out, changed, err := StripDeskExtensionFields(json.RawMessage(raw))
+		if err != nil || changed || string(out) != raw {
+			t.Fatalf("%s rewritten: changed=%v err=%v out=%s", raw, changed, err, out)
 		}
 	}
 }
