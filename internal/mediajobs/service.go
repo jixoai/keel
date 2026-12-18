@@ -218,8 +218,8 @@ func (s *Service) Submit(ctx context.Context, tenant string, request SubmitReque
 		// The session is the layerfs retention/readback owner; a non-UUID value
 		// would store artifacts the session artifact route can never resolve.
 		parsed, err := uuid.Parse(session)
-		if err != nil {
-			return Job{}, fmt.Errorf("%w: session must be a UUID", ErrInvalidInput)
+		if err != nil || parsed == uuid.Nil {
+			return Job{}, fmt.Errorf("%w: session must be a non-nil UUID", ErrInvalidInput)
 		}
 		session = parsed.String()
 		sessionID = parsed
