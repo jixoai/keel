@@ -4,6 +4,7 @@
     "theme": {
       "radius": "14px",
       "radius-control": "11px",
+      "font-sans": "system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif",
       "font-mono": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', monospace",
       "radius-card": "12px",
       "radius-pill": "999px"

@@ -43,7 +43,7 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
   shell/material implementation changed.
 - [x] 3.2 Carry the legacy tokens the old kit still reads
   (`brand-tint`, `success-tint`, `header-border`, `mark*`, `danger*`, `info*`,
-  `warning*`, `selected`, `shell-*`, `radius-card`, `radius-pill`,
+  `warning*`, `selected`, `shell-*`, `radius-card`, `radius-pill`, `font-sans`,
   `font-mono`) from `web/theme.json` until slice 5 deletes the old layer.
 - [x] 3.3 Point `web/nsh.json` and the independent `web/kit/nsh.json` gallery at
   `theme.solid-glass.json`; keep `web/theme.json` as rollback. The kit gallery's
