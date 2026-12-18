@@ -55,7 +55,7 @@
    全部 `ACTIVE`（`cmd/keel/serve.go:1323`）；
 5. 运行时就绪后才启动 SSE hub——启动失败不能占住连接池（`cmd/keel/serve.go:972`）；
 6. 构建产品层（decisions、triggers、subagents、plugins），并把 Harness API 挂在 HTTP 边缘旁
-   （`cmd/keel/serve.go:1715`、`:294`）。
+   （`cmd/keel/serve.go:1733`、`:294`）。
 
 默认 loadout 是权威装配（`internal/loadout/loadout.go:63`；见 `docs/LOADOUT.md` §2）：
 
@@ -115,20 +115,20 @@ harnessext.Runtime（装配：此刻装载了什么）
 │    ├─ requires 未满足 → PENDING，附 "waiting for: …"
 │    └─ Start(ctx, env) → hooks Subscribe → triggers Register → 工具适配
 ├─ publishTools()：每个 active 插件的工具经 ToolSink 推入宿主 registry
-│    └─ keel serve 中：sink = rt.RefreshProductTools     cmd/keel/serve.go:3722
+│    └─ keel serve 中：sink = rt.RefreshProductTools     cmd/keel/serve.go:3743
 ├─ Snapshot()：generation、插件状态、hooks 统计、工具名    plugin.go:670
 └─ Close()：反序卸载全部，随后发布空工具集
 ```
 
 出处：插件契约 `internal/harnessext/plugin.go:129`；装配 `:316`；激活 `:434`；反序清理 `:518`；
 卸载 `:586`；快照 `:703`。管理器的 loaders 映射决定哪些 kind 真能被 materialize：`keel serve`
-只注册 sidecar loader（`cmd/keel/serve.go:3554`），纯 UI 的 `webview` 包会被启用但没有装配
+只注册 sidecar loader（`cmd/keel/serve.go:3575`），纯 UI 的 `webview` 包会被启用但没有装配
 条目（`internal/harnessext/plugin_manager_ops.go:447`）。
 
 `internal/pluginpkg/builtin/` 下的内置清单共十二个：`keel.file`、`keel.model`、`keel.bot`、
 `keel.team-bot`、`keel.spill`、`keel.tasks`、`keel.shell`、`keel.approval`、`keel.notify`、
 `keel.creation`、`keel.example` 与 `keel.testkit`（除 `keel.testkit` 外全部默认启用，
-`cmd/keel/serve.go:3522`）。`plugins/` 下的官方可安装包另有 `keel.plugin-market`、
+`cmd/keel/serve.go:3543`）。`plugins/` 下的官方可安装包另有 `keel.plugin-market`、
 `keel.web-search` 与 `keel.context-memory`。子代理原语是 harness 内建的 `agent` 工具，不是
 插件工具。
 
