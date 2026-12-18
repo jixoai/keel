@@ -11,10 +11,10 @@
 
 - [x] 1.1 复核并扩展现有 seeded Owner Bot（不重复 seed、不覆盖 operator-created、保留无模型/占位模型语义）：默认模型为文本模型，CU 配置初始化需要真实文本模型 reconcile；OwnerBot Harness 默认排除 `computer_use` 等 CU 执行工具；验收：单测/回归现有 owner-bot/identity-access 场景；证据：PR #494（squash `3397b7e`，head `e90e681`），窗口清理、`update_bot` 自授权拦截、worker 可配置 CU 工具、文本基线/reconcile 单测通过；`go test ./cmd/keel -run 'Owner|ConfigureCU' -count=1`、`go vet`、CI 10 jobs 绿
 - [x] 1.2 新增 `owner.configure_cu` 闭合动作与 permission registry key `cu.configure`：扩展 `internal/toolsurface/owner.go` 与 `cmd/keel/owner_tool.go`，校验/权限检查先于写入；验收：schema/hint/permission 测试；证据：PR #494（squash `3397b7e`，head `e90e681`），schema enum/描述、权限目录/UI locale、权限先于解码、Owner Bot 限定/模型基线校验/可读 hint 测试通过；1.3/1.4 接线前返回明确 `not_implemented`（不伪成功）
-- [ ] 1.3 `configure_cu` 自动初始化 Keel 配置：模型 Provider/模型工具、TeamBot/Roster/Captain、本地 ASR/TTS；保留现有 create/update 动作规则；验收：幂等/重复执行/无变化测试
-- [ ] 1.4 通过 Desk API 初始化/更新 App Profile 默认项：每步幂等键/期望版本（乐观并发）；Desk 不可用返回可读状态；失败补偿顺序（Desk Profile 恢复 previous revision 内容并作为新 revision/version 写入（逐条补偿，不覆盖并发修改） → Keel 配置回滚）；审计 before/after/actor；验收：Desk 中途不可用/版本冲突/回滚/重复执行测试
+- [x] 1.3 `configure_cu` 自动初始化 Keel 配置：模型 Provider/模型工具、TeamBot/Roster/Captain、本地 ASR/TTS；保留现有 create/update 动作规则；验收：幂等/重复执行/无变化测试；证据：PR #500（squash `89cef4b`，head `d5df39d`），plan-then-apply 预检全先于写入、team_bot.manage/资源授权/Owner baseline 守卫对齐既有规则、默认 team 只首建不覆盖用户自定义、幂等/重复/no-op 测试通过；边界：Provider 校验而非新建、ASR/TTS readiness 标 unverified、默认 team 声明 cuCapable=false；P2 见 jixoai/keel#501
+- [x] 1.4 通过 Desk API 初始化/更新 App Profile 默认项：每步幂等键/期望版本（乐观并发）；Desk 不可用返回可读状态；失败补偿顺序（Desk Profile 恢复 previous revision 内容并作为新 revision/version 写入（逐条补偿，不覆盖并发修改） → Keel 配置回滚）；审计 before/after/actor；验收：Desk 中途不可用/版本冲突/回滚/重复执行测试；证据：PR #500（squash `89cef4b`，head `d5df39d`），deskcu 回环客户端/token 缺失 fail-closed、deterministic key 含 revision/retry、409 重读、逐条补偿与 drift 不覆盖、可重试 DeleteTeamBot、residual/incomplete 如实上报、审计脱敏与中途断线测试通过；P2 见 jixoai/keel#501
 - [ ] 1.5 Web/TUI/CLI 初始化入口与失败可读提示；未配置项可补跑；验收：UI/CLI 测试 + 文档更新
-- [ ] 1.6 测试：首次初始化、重复幂等、冲突回滚、未授权/缺失凭据、日志脱敏、OwnerBot 不暴露 CU 工具
+- [x] 1.6 测试：首次初始化、重复幂等、冲突回滚、未授权/缺失凭据、日志脱敏、OwnerBot 不暴露 CU 工具；证据：PR #494/#500，SQLite fixture + fake/httptest Desk 覆盖首次/重复/冲突回滚/权限/缺凭据/脱敏/CU 工具排除；不依赖外部 DSN
 
 ## 2. 自由 Team 与成员 Bot 工具化
 
