@@ -412,7 +412,7 @@ export function AccountsPage() {
         </SheetHead>
 
         <If when={identityAccess.accountsLoading() && all().length === 0}>
-          <PageLoading rows={7} columns={ACCOUNTS_COLUMNS} cells={4} cardLines={[2, 2, 1, 1]} cardHeights={[84, 84, 68, 68]} testID="accounts-loading" />
+          <PageLoading rows={7} columns={ACCOUNTS_COLUMNS} cells={4} cardLines={[2, 2, 1, 1]} testID="accounts-loading" />
         </If>
         <If when={!identityAccess.accountsLoading() && identityAccess.accountsError() !== null}>
           <If when={identityAccess.accountsError()?.status === 403}>

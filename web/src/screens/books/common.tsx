@@ -760,9 +760,6 @@ export function PageLoading(props: {
   /** Extra text lines under the card's identity row (the real card's own
    * second block: mission / model / facts). */
   cardLines?: number | number[];
-  /** Per-card minimum heights, matching the fixture sample's own rhythm (a
-   * two-line mission card is taller than a one-line one). */
-  cardHeights?: number[];
 }) {
   const rows = () => Math.max(5, props.rows ?? 6);
   const label = () => props.label ?? t("common.loading");
@@ -873,7 +870,7 @@ export function PageLoading(props: {
                   ...corners(),
                   borderWidth: 1,
                   borderColor: color.border,
-                  minHeight: props.cardHeights?.[index()] ?? rowHeight.tall,
+                  minHeight: rowHeight.tall,
                 }}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>

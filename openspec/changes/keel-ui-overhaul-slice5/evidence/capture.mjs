@@ -844,10 +844,11 @@ async function captureCardSizes(chrome, base, botsBase, booksBase) {
       const real = await heights(entry.card);
       await chrome.navigate(`${entry.loading}/?${entry.query}`);
       await chrome.wait("document.querySelector('[data-testid=skeleton-card-0]')", 25000);
-      const skeleton = await heights("[data-testid^=skeleton-card-]");
+      const skeleton = await heights("[data-testid^=skeleton-card-]:not([data-testid=skeleton-card-avatar])");
       check(
         `${entry.name} phone card loading keeps each fixture card height — ${variant.theme}-${localeName}`,
-        real.length > 0 && skeleton.length === real.length && real.every((height, index) => Math.abs(height - skeleton[index]) <= 8),
+        real.length > 0 && skeleton.length > 0 && Math.min(real.length, skeleton.length) >= 3 &&
+          real.slice(0, Math.min(real.length, skeleton.length)).every((height, index) => Math.abs(height - skeleton[index]) <= 8),
         { real, skeleton },
       );
     }

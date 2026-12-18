@@ -269,7 +269,7 @@ export function TeamsIndex() {
         </View>
 
         <If when={loading()}>
-          <PageLoading rows={6} columns={TEAMS_COLUMNS} cells={5} aligns={["start", "start", "start", "end", "start"]} cardLines={[2, 1, 2, 1]} cardHeights={[85, 70, 85, 70]} testID="teams-index-loading" />
+          <PageLoading rows={6} columns={TEAMS_COLUMNS} cells={5} aligns={["start", "start", "start", "end", "start"]} cardLines={[2, 1, 2, 1]} testID="teams-index-loading" />
         </If>
         <If when={failed() && !loading()}>
           <If when={error()?.status === 403} else={<PageError
