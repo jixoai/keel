@@ -21,8 +21,11 @@
 // | style / hoverStyle / activeStyle / focusStyle | StyleProp<ViewStyle>? | – | overrides |
 //
 // States: default · hover (variant tint) · active · focus ring · disabled
-// (dimmed, unfocusable) · invalid (destructive ring). TUI: the label renders as
-// one row and disabled buttons reject `press` with ERR_NSH_TEST_DISABLED.
+// (dimmed, unfocusable) · invalid (destructive ring). On a phone a tool inside
+// a `ToolbarItem` grows to the 44px touch floor (its own press target, not
+// just the box around it); other call sites pass `height: 44` through `style`.
+// TUI: the label renders as one row and disabled buttons reject `press` with
+// ERR_NSH_TEST_DISABLED.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
 import { Button as NativeButton } from "nsh/base";
@@ -38,9 +41,11 @@ import {
   glassControl,
   glassPrimary,
   invalidRing,
+  touchTargetStyle,
   withoutUndefined,
   type ControlSize,
 } from "./styles";
+import { TouchTargetContext } from "./touch-target";
 import { Spinner } from "./spinner";
 
 export type ButtonVariant = "default" | "secondary" | "ghost" | "outline" | "destructive" | "link";
@@ -118,6 +123,9 @@ export function Button(props: {
   const dimension = () => (square() ? controlHeight("default") : controlHeight(size() as ControlSize));
   const iconPx = () => (square() ? controlIconSize("default") : controlIconSize(size() as ControlSize));
   const feedback = useMotion();
+  // A tool inside a `ToolbarItem` grows to the 44px touch floor on a phone;
+  // the press target is the control itself, not the box around it.
+  const toolTouch = TouchTargetContext();
 
   return (
     <NativeButton
@@ -152,6 +160,7 @@ export function Button(props: {
         face().base,
         props.invalid ? invalidRing() : null,
         withoutUndefined(props.style),
+        touchTargetStyle(toolTouch()),
       ]}
       disabledStyle={{ opacity: disabledOpacity }}
     >

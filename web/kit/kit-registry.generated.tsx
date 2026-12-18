@@ -8,7 +8,7 @@
 // a module no manifest entry needs cannot break the gallery's build.
 // kit:      ../src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// public runtime exports: 286; scanned module value names: 296 (imported 125, unlisted 171)
+// public runtime exports: 286; scanned module value names: 297 (imported 125, unlisted 172)
 // composite sub-components: 66
 
 import { Accordion as kit0 } from "../src/ui/kit/index";
@@ -805,6 +805,7 @@ export const kitDetected: string[] = [
   "touchHeightProp",
   "touchStyle",
   "touchTarget",
+  "TouchTargetContext",
   "touchTargetStyle",
   "tracking",
   "typeScale",
@@ -981,6 +982,7 @@ export const kitUnlisted: string[] = [
   "touchHeightProp",
   "touchStyle",
   "touchTarget",
+  "TouchTargetContext",
   "touchTargetStyle",
   "tracking",
   "typeScale",
