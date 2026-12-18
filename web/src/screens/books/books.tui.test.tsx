@@ -466,6 +466,18 @@ test("TUI: 记录权限面英文——能力名走 capabilityLabel", async () =>
   const text = denied.texts().join("\n");
   expect(text).toContain('requires the "View records" capability');
   expect(text).not.toContain("查看记录");
+
+  // The same label on the in-page 403 face, whose key arrives with the error.
+  const forbidden = await open("./books.harness.tsx", {
+    width: 1440,
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    host: { params: { scenario: "records-forbidden", chapter: "records" } },
+  });
+  await forbidden.waitFor("id:page-permission");
+  const forbiddenText = forbidden.texts().join("\n");
+  expect(forbiddenText).toContain('requires the "View records" capability');
+  expect(forbiddenText).not.toContain("查看记录");
 });
 
 test("TUI: 记录——路由未接入时是待接入面，不是示例账本", async () => {
