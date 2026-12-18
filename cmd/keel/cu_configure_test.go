@@ -813,6 +813,26 @@ func TestConfigureCUIdempotencyInProgressDoesNotResend(t *testing.T) {
 	}
 }
 
+func TestConfigureCUCacheLostIsTreatedAsResidualNotUnwritten(t *testing.T) {
+	backend, ctx, _, _ := ownerToolTestBackendSQLite(t)
+	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
+	fake := newFakeDesk()
+	fake.failOn["default"] = &deskcu.APIError{Code: "idempotency_cache_lost", Message: "receipt lost"}
+	backend.deskFactory = func(context.Context) (deskcu.Client, error) { return fake, nil }
+	result, err := backend.Invoke(ctx, toolsurface.ActionConfigureCU,
+		json.RawMessage(`{"action":"configure_cu","runId":"run-cache-lost"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem := decodeOwnerError(t, result.StructuredContent)
+	if problem["status"] != "desk_outcome_uncertain" {
+		t.Fatalf("status = %v", problem["status"])
+	}
+	if incomplete, _ := problem["compensationIncomplete"].(bool); !incomplete {
+		t.Fatalf("cache-lost write was treated as definitely unwritten: %+v", problem)
+	}
+}
+
 func TestConfigureCUAuditsDeskRefusal(t *testing.T) {
 	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
 	backend.setModelViews(func() []modelcfg.ModelView { return cuFixtureModelViews() })
