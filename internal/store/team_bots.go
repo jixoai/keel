@@ -284,6 +284,45 @@ func (s *Store) ArchiveTeamBot(ctx context.Context, tenantID uuid.UUID, teamBotI
 	return nil
 }
 
+// DeleteTeamBot removes a TeamBot and its owner relation. This is deliberately
+// not a product lifecycle path: archive_team remains one-way. It exists only for
+// compensating a TeamBot created by the same uncommitted configuration run
+// (owner.configure_cu), before any Session could reference it. The caller must
+// prove that provenance; a missing row is ErrNotFound.
+func (s *Store) DeleteTeamBot(ctx context.Context, tenantID uuid.UUID, teamBotID string) error {
+	if s.identity != nil {
+		return s.identity.deleteTeamBot(ctx, tenantID, teamBotID)
+	}
+	teamBotID = strings.TrimSpace(teamBotID)
+	if tenantID == uuid.Nil || teamBotID == "" {
+		return invalidIdentity("delete team bot", "tenant and team bot ids are required")
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return identityWriteError("delete team bot", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM resource_relations
+		  WHERE tenant_id = $1 AND resource_type = 'team_bot' AND resource_id = $2`,
+		tenantID, teamBotID); err != nil {
+		return identityWriteError("delete team bot relations", err)
+	}
+	tag, err := tx.Exec(ctx,
+		`DELETE FROM team_bots WHERE tenant_id = $1 AND team_bot_id = $2`,
+		tenantID, teamBotID)
+	if err != nil {
+		return identityWriteError("delete team bot", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return identityWriteError("delete team bot", ErrNotFound)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return identityWriteError("delete team bot", err)
+	}
+	return nil
+}
+
 func validateTeamBotRecord(record TeamBotRecord) error {
 	switch {
 	case record.TenantID == uuid.Nil:

@@ -18,6 +18,7 @@ import (
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/demo"
+	"github.com/jixoai/keel/internal/deskcu"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/toolsurface"
@@ -49,6 +50,13 @@ func ownerToolTestBackendSQLite(t *testing.T) (*ownerToolBackend, context.Contex
 
 func ownerToolTestBackendFromStore(t *testing.T, st *store.Store) (*ownerToolBackend, context.Context, uuid.UUID, string) {
 	t.Helper()
+	// No owner-tool test may discover a real Desk endpoint or token. configure_cu
+	// tests inject deskFactory; the explicit empty environment pins the
+	// fail-closed mapping when they do not.
+	t.Setenv(deskcu.EnvEndpoint, "")
+	t.Setenv(deskcu.EnvToken, "")
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	ctx := context.Background()
 	tenant := uuid.New()
 	if st.Backend() == store.BackendSQLite {

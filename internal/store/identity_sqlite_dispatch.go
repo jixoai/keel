@@ -63,6 +63,7 @@ type sqliteIdentityStore interface {
 	listTeamBots(context.Context, uuid.UUID, bool, int) ([]TeamBotRecord, error)
 	updateTeamBot(context.Context, TeamBotRecord, int64) (TeamBotRecord, error)
 	archiveTeamBot(context.Context, uuid.UUID, string) error
+	deleteTeamBot(context.Context, uuid.UUID, string) error
 
 	// Bot API keys (bot_keys.go). The lookup happens before the tenant is
 	// known, so SQLite scans the initialized tenant files.

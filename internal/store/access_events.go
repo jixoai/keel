@@ -25,4 +25,8 @@ const (
 	// AuthEventBotInvoked records one bot.invoke call (caller, callee, session,
 	// result). The key is high risk, so every accepted call is traceable.
 	AuthEventBotInvoked = "bot.invoked"
+	// AuthEventConfigurationChanged records one owner.configure_cu step: the
+	// actor, the before/after configuration summary and the outcome. Detail maps
+	// carry identifiers and configuration content, never a credential or token.
+	AuthEventConfigurationChanged = "configuration.changed"
 )

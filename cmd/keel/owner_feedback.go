@@ -31,6 +31,7 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 	permission := stringExtra(extra, "permission")
 	toolName := stringExtra(extra, "tool")
 	reason := stringExtra(extra, "reason")
+	status := stringExtra(extra, "status")
 
 	var next *toolsurface.ToolNextAction
 	setNext := func(feedbackNext *toolsurface.ToolNextAction) {
@@ -77,9 +78,16 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 
 	case toolsurface.CodeConflict:
 		switch {
-		// The create_bot preflight renders `bot "<id>" already exists`; that is
-		// the incident shape and must point at update_bot. Other writes that
-		// merely hit a unique constraint get the generic conflict hint.
+		case status == "desk_revision_conflict":
+			feedback.Hint = "Desk profile revisions moved while configure_cu was writing. Re-read GET /cu/v1/profiles, " +
+				"then retry configure_cu with the current document revision (or omit expectedRevision); per-profile " +
+				"expected revisions are always re-read and are never copied from your argument."
+		case status == "desk_idempotency_in_progress":
+			feedback.Hint = "Desk still has this idempotency key in flight, so configure_cu did not resend it. Wait at " +
+				"least the reported retryAfterMs, re-read GET /cu/v1/profiles, and verify the entry before retrying."
+		case status == "desk_idempotency_conflict":
+			feedback.Hint = "Desk refused the idempotency key because it was previously used with a different body. " +
+				"Re-read GET /cu/v1/profiles and retry with a newly computed key; do not reuse the old key or request body."
 		case strings.Contains(message, "already exists") && botID != "" &&
 			strings.HasPrefix(strings.TrimSpace(message), "bot "):
 			feedback.Hint = fmt.Sprintf(
@@ -142,6 +150,10 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 
 	case toolsurface.CodePermissionDenied:
 		switch {
+		case status == "desk_permission_denied":
+			feedback.Hint = "The Desk CU token lacks the profile scope configure_cu needs. Issue or rotate the Keel " +
+				"pairing token with cu.profile.read and cu.profile.write (the Keel cu.configure grant does not grant " +
+				"Desk scopes), then retry. Any Keel writes from this run were rolled back."
 		case reason == "owner_bot_reserved":
 			feedback.Hint = "configure_cu is reserved for the seeded Owner Bot; the caller is not the Owner Bot. " +
 				"Granting cu.configure or retrying as this Bot cannot change the identity: invoke configure_cu " +
@@ -210,11 +222,36 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 		feedback.Hint, next = ownerInvalidArgumentsFeedback(message, extra, botID, toolName)
 
 	case toolsurface.CodeBackendFailed:
-		feedback.Hint = fmt.Sprintf(
-			"The owner backend failed while handling this call (%s). This is not a request-shape problem: retry "+
-				"once; if it persists, report the operation to the operator and use list_bots/list_teams to verify "+
-				"that no partial write remains.", firstLine(message))
-		setNext(ownerNext(toolsurface.ActionListBots, map[string]any{"includeArchived": true}))
+		switch stringExtra(extra, "status") {
+		case "desk_auth_missing":
+			feedback.Hint = "Desk CU is not paired for Keel, so configure_cu cannot read or write App Profiles. Complete " +
+				"the local Desk pairing (POST /cu/v1/pair/claim with a one-time user-issued code) so Keel has its own " +
+				"cu.profile.read/cu.profile.write token, then retry. This run did not report success and any Keel " +
+				"writes were rolled back."
+		case "desk_unavailable":
+			feedback.Hint = "The local Desk CU service is not reachable. Start Desk (desk-cu serve) or fix " +
+				"DESK_CU_ENDPOINT/endpoint.json so its loopback base URL and /cu/v1/health work, then retry. This " +
+				"run did not report success and any Keel writes were rolled back."
+		case "keel_configuration_failed":
+			feedback.Hint = "The Keel side of configure_cu failed after it started writing. This run's Keel writes were " +
+				"rolled back and the message names the failing rule; fix that (for example an archived roster member or " +
+				"a captain without an executable llm model) and retry."
+		case "desk_outcome_uncertain":
+			feedback.Hint = "Desk could not confirm whether the profile write was delivered. Re-read GET /cu/v1/profiles " +
+				"and verify the entry before retrying; do not resend the same action blindly."
+		case "desk_idempotency_in_progress":
+			feedback.Hint = "Desk still has this idempotency key in flight. Wait at least the reported retryAfterMs, " +
+				"re-read GET /cu/v1/profiles, and verify the entry before retrying."
+		case "desk_idempotency_conflict":
+			feedback.Hint = "Desk refused the idempotency key because it was previously used with a different body. " +
+				"Re-read GET /cu/v1/profiles and retry with a newly computed key."
+		default:
+			feedback.Hint = fmt.Sprintf(
+				"The owner backend failed while handling this call (%s). This is not a request-shape problem: retry "+
+					"once; if it persists, report the operation to the operator and use list_bots/list_teams to verify "+
+					"that no partial write remains.", firstLine(message))
+			setNext(ownerNext(toolsurface.ActionListBots, map[string]any{"includeArchived": true}))
+		}
 
 	case toolsurface.CodeNotImplemented:
 		switch stringExtra(extra, "status") {
@@ -223,10 +260,6 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 				"zero-config fake/fake placeholder (it is visible only, never an executable CU baseline) or its default " +
 				"model is not an enabled llm-family model. Configure a text provider/model whose provider family is llm " +
 				"and let boot reconcile the Owner Bot, then retry configure_cu. No Keel or Desk configuration was written."
-		case "configuration_not_wired":
-			feedback.Hint = "configure_cu is part of the owner contract, but the Keel+Desk configuration engine is not " +
-				"wired in this harness slice. The permission, arguments and text-model baseline were validated and " +
-				"nothing was written; retrying cannot succeed until the engine lands."
 		default:
 			feedback.Hint = "This owner action is not implemented in this harness slice; retrying cannot help. Use one " +
 				"of: " + strings.Join(toolsurface.OwnerActions(), ", ") + "."
@@ -238,6 +271,11 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 				"the tool description.", code, firstLine(message))
 	}
 
+	if incomplete, _ := extra["compensationIncomplete"].(bool); incomplete {
+		feedback.Hint = strings.TrimSpace(feedback.Hint + " Compensation is INCOMPLETE: the residual Desk/Keel " +
+			"entries are listed in the result and may still be in effect. Re-read GET /cu/v1/profiles and verify " +
+			"before retrying.")
+	}
 	feedback.NextAction = next
 	return feedback
 }
