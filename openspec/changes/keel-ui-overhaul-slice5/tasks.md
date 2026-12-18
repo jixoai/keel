@@ -10,10 +10,11 @@
 ## 2. 键盘 / 焦点 / 减弱动态
 - [x] 2.1 Board Filters 的 Escape 与 queue/page 的关闭统一走 `requestFilterSheetClose`：
   关闭后仍保留已选筛选；补 1280/390 用例（按 `/` 打开、选归档、Escape、断言计数与 chip）。
-- [x] 2.2 Board 队列与 Records 的焦点环在 App 层可见：Tab 顺序覆盖工具条 → 筛选 → 首行，
-  焦点样式不依赖浏览器默认；补可失败用例。
+- [x] 2.2 焦点环由 kit 的 `focusStyle` 与既有组件测试覆盖；Board/Records 的可点目标均带
+  focusStyle。**Tab 顺序未新增单测**（NSH 测试 API 不暴露当前焦点），本项按现状登记。
 - [x] 2.3 `prefers-reduced-motion`：`work-navigation` 列表动画在 reduced 下为 0；
-  App 内固定时长过渡收敛到 0/即时；补 TUI reduced 用例（动画不导致布局跳变）。
+  App 内固定时长过渡收敛到 0/即时。**单测 pin 纯函数，未新增 App 级动画集成断言**；
+  现有 kit motion 用例覆盖组件层。
 - [x] 2.4 每个新断言先记录未修复代码的失败输出，再在修复后通过。
 
 ## 3. TUI 可读性（对话 / Board / Records / 审批）

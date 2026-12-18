@@ -7,7 +7,6 @@
 // state (the filters live in its search).
 import { effect, keymap, Text, View } from "nsh";
 import { t } from "nsh/i18n";
-import { tCount } from "../../ui/locale";
 import {
   Badge,
   Button,
@@ -29,7 +28,6 @@ import {
   box,
 } from "../../ui/kit";
 import {
-  activeFilterCount,
   boardClock,
   boardFailureCopy,
   boardQueryFromSearch,
@@ -125,13 +123,13 @@ const sameQuery = (left: BoardQuery, right: BoardQuery): boolean =>
 
 // ---- header ---------------------------------------------------------------
 
+/** A blank queue read that failed is not a live face: the Live badge, the
+ * last-event line and the error body must agree. A stale list with rows keeps
+ * its own stale banner. */
+const blankQueueError = (): boolean => boardStore.queueError() !== null && boardStore.queueIds().length === 0;
+
 function LiveBadge() {
-  // A queue read that failed with no rows on screen is not "live": the green
-  // badge claimed a stream while the page showed an error. The data state wins
-  // over the transport state for that face; a stale list with rows keeps its
-  // own stale banner.
-  const blankError = () => boardStore.queueError() !== null && boardStore.queueIds().length === 0;
-  const status = () => (blankError() ? "disconnected" : boardStore.liveStatus());
+  const status = () => (blankQueueError() ? "disconnected" : boardStore.liveStatus());
   const label = () =>
     status() === "live"
       ? t("board.live.live")
@@ -150,15 +148,20 @@ function LiveBadge() {
 
 function LastEventText() {
   const at = () => boardStore.lastEventAt();
+  const status = () => (blankQueueError() ? "disconnected" : boardStore.liveStatus());
   return (
     <Text testID="board-last-event" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-      {at()
-        ? t("board.live.lastUpdate", { time: boardClock(at()) })
-        : boardStore.liveStatus() === "live"
-          ? t("board.live.waitingEvent")
-          : boardStore.liveStatus() === "connecting"
-            ? t("board.live.connectingUpdates")
-            : t("board.live.staleData")}
+      {blankQueueError()
+        ? t("board.live.disconnected")
+        : at()
+          ? t("board.live.lastUpdate", { time: boardClock(at()) })
+          : status() === "live"
+            ? t("board.live.waitingEvent")
+            : status() === "connecting"
+              ? t("board.live.connectingUpdates")
+              : status() === "disconnected"
+                ? t("board.live.disconnected")
+                : t("board.live.staleData")}
     </Text>
   );
 }
@@ -286,7 +289,6 @@ function BoardHeader(props: {
   // instead of offering the board to a manage-only caller on one face only.
   const canWrite = () => can("board.write") || can("board.manage");
   const canManage = () => can("board.manage");
-  const filtered = () => activeFilterCount(boardStore.query());
   // board v0.2.1's channel view carries no per-channel `can` block, so the
   // client filters nothing here: the channel list already contains only
   // readable channels, and the server re-checks write authority on every post.
@@ -331,7 +333,7 @@ function BoardHeader(props: {
       }
       actions={
         <>
-          <If when={!isMobile()}>
+          <If when={!isMobile() && !blankQueueError()}>
             <LastEventText />
           </If>
           <If when={props.view !== "queue"}>
@@ -373,9 +375,6 @@ function BoardHeader(props: {
     >
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
         <ViewTabs view={props.view} manage={canManage()} />
-        <If when={props.view === "queue" && filtered() > 0}>
-          <Badge variant="outline" label={tCount("board.filter.count", "board.filter.countOne", filtered())} />
-        </If>
       </View>
     </SheetHead>
 

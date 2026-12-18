@@ -28,6 +28,9 @@ test("English errors drop a Chinese server detail", () => {
     );
     // An English detail is still useful and stays.
     expect(errorMessageOf(new KeelApiError(500, "upstream timed out"))).toContain("upstream timed out");
+    // A frontend-owned Chinese sentence is UI copy, not a server detail: the
+    // English locale must not replace it (work-navigation regression).
+    expect(errorMessageOf(new Error("项目读取失败"))).toBe("项目读取失败");
   } finally {
     setLocale("zh-CN");
   }

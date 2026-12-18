@@ -98,6 +98,19 @@ test("TUI evidence: Board 390 — Filters owns the channel control, no context r
   const text = await dumpText(app);
   expect(text).toContain("频道");
   expect(app.shows("id:board-context-disclosure")).toBe(false);
+  // The system bar keeps a right gutter: the last action never touches the
+  // terminal's right edge.
+  const bytes = await app.screenshot();
+  const dump = JSON.parse(new TextDecoder().decode(bytes)) as {
+    width: number;
+    rows: Array<Array<{ symbol: string }>>;
+  };
+  const top = dump.rows[0] ?? [];
+  let last = -1;
+  top.forEach((cell, index) => {
+    if (cell.symbol !== " ") last = index;
+  });
+  expect(dump.width - 1 - last).toBeGreaterThanOrEqual(2);
 }, 120_000);
 
 test("TUI evidence: Records 1280 — selected glyph, event/meta rows, keyboard hint", async () => {
@@ -105,7 +118,7 @@ test("TUI evidence: Records 1280 — selected glyph, event/meta rows, keyboard h
   await openRecords(app);
   await writeShot(app, "records-1280");
   const text = await dumpText(app);
-  expect(text).toContain("› 今天");
+  expect(text).toMatch(/›\s+今天 14:35/);
   expect(text).toContain("↑↓ 选择 · Enter 打开 · Tab 进入筛选");
   expect(text).toContain("调用 Bot 被拒");
   // The event sentence stays on its own line; actor → object is the next one.

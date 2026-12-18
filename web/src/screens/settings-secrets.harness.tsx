@@ -13,8 +13,11 @@ import { color } from "../ui/kit";
 import { store } from "../data/store";
 import { SecretsSection } from "./settings";
 import { SystemBar } from "./system-bar";
+import { SettingsFrame } from "./settings-frame";
+import { seedEvidenceChrome } from "./evidence-chrome";
 
 const scenario = (): string => String(host.params?.scenario ?? "success");
+seedEvidenceChrome();
 
 function Harness() {
   effect(() => {
@@ -40,9 +43,17 @@ function Harness() {
   return (
     <View style={{ flex: 1, flexDirection: "column", backgroundColor: color.background }}>
       <SystemBar />
-      <View style={{ flex: 1, minHeight: 0, flexDirection: "column", padding: 8 }}>
+      <SettingsFrame
+        activeSection={() => "secrets"}
+        activeGroup={() => "account"}
+        onSelectGroup={() => {}}
+        onSelectSection={() => {}}
+        onHome={() => {}}
+        onBack={() => {}}
+        breadcrumb={() => ["Settings", "Secrets"]}
+      >
         <SecretsSection />
-      </View>
+      </SettingsFrame>
     </View>
   );
 }

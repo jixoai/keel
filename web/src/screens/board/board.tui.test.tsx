@@ -250,6 +250,21 @@ test("TUI: 冷启动 ?project= 先显示加载面，读取完成后才显示筛�
   expect(view.shows("id:board-project-error")).toBe(false);
 }, 120_000);
 
+test("TUI: Filters 的 Escape 关闭后保留已选筛选（1280 + 390）", async () => {
+  for (const width of [1280, 390]) {
+    const view = await openBoardAt(width, width === 390 ? 844 : 900);
+    await view.waitFor("id:board-queue", { timeout: 20_000 });
+    await view.press("id:board-filter-open");
+    await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+    await view.press("id:board-filter-archive");
+    await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+    await view.keyboard.press("escape");
+    await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+    await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+    expect(view.shows("id:board-filter-chip-archived")).toBe(true);
+  }
+}, 120_000);
+
 test("TUI: 1280 频道入口只在 Filters 内，页头不再有「频道与视图」折叠行", async () => {
   const view = await openBoardAt(1280, 900);
   await view.waitFor("id:board-queue");

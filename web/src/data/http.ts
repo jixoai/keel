@@ -679,9 +679,10 @@ export function localizedServerMessage(message: string | undefined, fallback: st
 
 export function errorMessageOf(error: unknown): string {
   if (!(error instanceof KeelApiError)) {
-    const message = error instanceof Error && error.message ? error.message : String(error);
-    if (!localizedServerDetail(message)) return message ? t("error.unexpected") : String(error);
-    return message;
+    // A frontend-produced Error already carries UI copy (for example the
+    // Work projection's Chinese failure sentence). Only server answers are
+    // subject to the CJK guard, never the app's own message.
+    return error instanceof Error && error.message ? error.message : String(error);
   }
   const serverDetail = localizedServerDetail(error.message);
   const detail = serverDetail && error.message !== "HTTP " + error.status

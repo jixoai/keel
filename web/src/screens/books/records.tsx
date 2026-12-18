@@ -302,20 +302,23 @@ export function RecordsChapter() {
     identityAccess.recordsUnavailable() ||
     identityAccess.recordsError() !== null ||
     (identityAccess.recordsLoading() && records().length === 0);
-  /** The terminal's list walk: the open record (or the newest row) is the
-   * cursor; j/k and the arrows move it and open the detail, so a keyboard
-   * reader never has to Tab through three cells of every row. */
+  /** The terminal's list walk: j/k move a list cursor and Enter opens it, so a
+   * keyboard reader never has to Tab through three cells of every row. The
+   * cursor is presentation state; the route stays the detail's only truth. */
+  const recordsCursor = signal(0);
+  effect(() => {
+    const rows = records();
+    const at = rows.findIndex((event) => event.eventId === store.routeObjectId());
+    if (at >= 0) recordsCursor.set(at);
+  });
   const cursor = () => {
     const rows = records();
-    if (!rows.length) return 0;
-    const at = rows.findIndex((event) => event.eventId === store.routeObjectId());
-    return at >= 0 ? at : 0;
+    return rows.length ? Math.min(recordsCursor(), rows.length - 1) : 0;
   };
   const move = (delta: number) => {
     const rows = records();
     if (!rows.length) return;
-    const next = (cursor() + delta + rows.length) % rows.length;
-    store.openRecord(rows[next]!.eventId);
+    recordsCursor.set((cursor() + delta + rows.length) % rows.length);
   };
   keymap.bind("j", () => move(1), { when: "notEditing" });
   keymap.bind("down", () => move(1), { when: "notEditing" });
@@ -392,14 +395,20 @@ export function RecordsChapter() {
                       );
                     });
                   }}
-                  style={touchStyle()}
+                  style={isMobile() ? { height: BOOK_TOUCH_PX, minHeight: BOOK_TOUCH_PX } : touchStyle()}
                 />
               }
             />
             <If when={platform.idiom === "terminal"}>
-              <Text testID="records-keyboard-hint" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                {t("records.keyboardHint")}
-              </Text>
+              <View
+                testID="records-keyboard-hint"
+                role="button"
+                accessibilityLabel={t("records.keyboardHint")}
+                onPress={() => move(1)}
+                style={{ paddingVertical: space.xxs }}
+              >
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("records.keyboardHint")}</Text>
+              </View>
             </If>
             <If when={exportNotice() !== null}>
               <StateNote
@@ -436,7 +445,7 @@ export function RecordsChapter() {
               </PageUnavailable>
             </If>
             <If when={!identityAccess.recordsUnavailable() && identityAccess.recordsLoading() && identityAccess.records().length === 0}>
-              <PageLoading rows={7} testID="records-loading" />
+              <PageLoading rows={7} leading="none" columns={3} testID="records-loading" />
             </If>
             <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() !== null && identityAccess.recordsError()?.status !== 403}>
               <PageError
@@ -462,8 +471,8 @@ export function RecordsChapter() {
               <If
                 when={isNarrow()}
                 else={
-                  <If when={recordsInline()} else={<RecordsGrid selectedId={() => store.routeObjectId()} inline={false} />}>
-                    <RecordsGrid selectedId={() => store.routeObjectId()} inline />
+                  <If when={recordsInline()} else={<RecordsGrid selectedId={() => store.routeObjectId()} cursorId={() => records()[cursor()]?.eventId ?? null} inline={false} />}>
+                    <RecordsGrid selectedId={() => store.routeObjectId()} cursorId={() => records()[cursor()]?.eventId ?? null} inline />
                   </If>
                 }
               >
@@ -561,7 +570,7 @@ function RecordsFilters() {
   );
 }
 
-function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }) {
+function RecordsGrid(props: { selectedId: () => string | null; cursorId?: () => string | null; inline: boolean }) {
   const events = () => identityAccess.visibleRecords();
   // With a ledger on screen, the detail pane opens on the first (newest) row
   // instead of leaving 310px of empty paper; only a truly empty ledger has no
@@ -570,7 +579,7 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
   return (
     <View style={{ flexDirection: "row", gap: space.lg, minHeight: 0 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Table testID="records-table" bare columns="124px minmax(0, 1fr) 104px" accessibilityLabel={t("records.table.a11y")}>
+        <Table testID="records-table" bare columns="144px minmax(0, 1fr) 104px" accessibilityLabel={t("records.table.a11y")}>
           <TableHeaderRow testID="records-table-head">
             <Th>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.time")}</Text>
@@ -590,6 +599,7 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
               // event cell) and add a left accent so the selection reads as a
               // row, like the 390 card's selected face.
               const isSelected = () => selected()?.eventId === event().eventId;
+              const isCursor = () => (props.cursorId ? props.cursorId() === event().eventId : isSelected());
               const rowFill = () => (isSelected() ? { backgroundColor: color.selected } : null);
               return (
               <TableBodyRow testID={`record-row-${event().eventId}`} striped={isSelected()}>
@@ -603,18 +613,28 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
                     // same target as the event cell, not dead ends at 1280.
                     style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, minHeight: rowHeight.compact, ...touchStyle() }}
                   >
-                    <Text
-                      testID={isSelected() ? `record-row-selected-${event().eventId}` : undefined}
-                      style={{
-                        fontFamily: font.mono,
-                        fontSize: typeScale.sm,
-                        color: color.mutedForeground,
-                        numberOfLines: 1,
-                      }}
-                    >
-                      {platform.idiom === "terminal" && isSelected() ? "› " : ""}
-                      {formatWhen(event().occurredAt)}
-                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xxs, minWidth: 0 }}>
+                      {platform.idiom === "terminal" ? (
+                        <Text
+                          testID={isCursor() ? `record-row-marker-${event().eventId}` : undefined}
+                          style={{ width: space.sm, fontFamily: font.mono, fontSize: typeScale.sm, color: color.primary }}
+                        >
+                          {isCursor() ? "›" : ""}
+                        </Text>
+                      ) : null}
+                      <Text
+                        testID={isSelected() ? `record-row-selected-${event().eventId}` : undefined}
+                        style={{
+                          flexShrink: 1,
+                          fontFamily: font.mono,
+                          fontSize: typeScale.sm,
+                          color: color.mutedForeground,
+                          numberOfLines: 1,
+                        }}
+                      >
+                        {formatWhen(event().occurredAt)}
+                      </Text>
+                    </View>
                   </PressRow>
                 </Td>
                 <Td style={rowFill()}>

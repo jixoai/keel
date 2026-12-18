@@ -519,7 +519,8 @@ async function captureSuccess(chrome, phase, base) {
             `after board Filters count and active chip follow a filter — ${suffix}`,
             filterText.includes(en ? "Filters · 1" : "筛选 · 1") &&
               filterText.includes(en ? "Archived only" : "只看归档") &&
-              !(en && filterText.includes("1 filters")),
+              !(en && filterText.includes("1 filters")) &&
+              !(en ? filterText.includes("1 filter\n") : filterText.includes("1 个筛选")),
             filterText.slice(0, 200),
           );
           await chrome.click('[data-testid="board-filter-done"]');
@@ -530,7 +531,7 @@ async function captureSuccess(chrome, phase, base) {
             `after board Filters count stays on the toolbar — ${suffix}`,
             !(await exists(chrome, "[data-testid=board-filter-bar]")) &&
               toolbarText.includes(en ? "Filters · 1" : "筛选 · 1") &&
-              (!en || (toolbarText.includes("1 filter") && !toolbarText.includes("1 filters"))),
+              !(en && toolbarText.includes("1 filters")),
             toolbarText.slice(0, 160),
           );
         }
@@ -629,6 +630,8 @@ async function captureSuccess(chrome, phase, base) {
           check(`after Records result cell opens the same detail — ${suffix}`, true, null);
         }
         if (phase === "after" && vp.name === "390") {
+          const exportHeight = await heightOf(chrome, "[data-testid=records-export]");
+          check(`after 390 Records export meets 44px — ${suffix}`, (exportHeight ?? 0) >= 44, exportHeight);
           const actions = await chrome.evaluate(`(() => {
             const t = document.querySelector('[data-testid=records-head-title]');
             const a = document.querySelector('[data-testid=records-head-actions]');
@@ -725,6 +728,30 @@ async function captureStates(chrome, phase, base, name, cases) {
       const localeName = variant.locale.startsWith("zh") ? "zh" : "en";
       const stateName = entry.evidenceName ?? entry.state;
       await shot(chrome, phase, `state-${name}-${stateName}-${variant.vp.name}-${variant.theme}-${localeName}`);
+      // The shell claim is visual: assert the system bar + chapter rail (or
+      // the settings frame) and the seeded pending-approval badge in every
+      // five-state shot, not just the README.
+      const shell = await chrome.evaluate(
+        name === "settings-secrets"
+          ? "!!document.querySelector('[data-testid=keel-system-bar]') && !!document.querySelector('[data-testid=settings-page]')"
+          : "!!document.querySelector('[data-testid=keel-system-bar]') && (!!document.querySelector('[data-testid=books-rail-list]') || !!document.querySelector('[data-testid=books-tabbar]'))",
+      );
+      const badge = await chrome.evaluate(
+        "(() => { const el = document.querySelector('[data-testid=system-bar-notifications]'); return el ? (el.getAttribute('aria-label') || '') + ' ' + (el.textContent || '') : ''; })()",
+      );
+      check(
+        `after ${name} ${stateName} keeps the real shell — ${variant.vp.name}-${variant.theme}-${localeName}`,
+        shell && /4/.test(badge),
+        { shell, badge: String(badge).slice(0, 40) },
+      );
+      if (name === "board" && stateName === "error") {
+        const body = await text(chrome);
+        check(
+          `after board error does not say waiting for events — ${variant.vp.name}-${variant.theme}-${localeName}`,
+          !body.includes("等待事件") && !body.includes("Waiting for events"),
+          body.slice(0, 160),
+        );
+      }
       if (entry.assertText && !zh) {
         const body = await text(chrome);
         check(`${phase} ${name} ${stateName} copy — ${variant.vp.name}-${variant.theme}-${localeName}`, body.includes(entry.assertText), body.slice(0, 160));
@@ -776,7 +803,13 @@ async function captureRecordsStates(chrome, phase, base) {
       if (state === "loading") {
         const head = await exists(chrome, "[data-testid=skeleton-head]");
         const rows = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-row-]').length");
-        check(`after records loading skeleton mirrors the table — ${variant.vp.name}-${variant.theme}-${localeName}`, head && rows >= 5, { head, rows });
+        const headBars = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-head-bar-]').length");
+        const rowBars = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-row-0-bar-]').length");
+        check(
+          `after records loading skeleton mirrors the table — ${variant.vp.name}-${variant.theme}-${localeName}`,
+          head && rows >= 5 && headBars >= 3 && rowBars >= 3,
+          { head, rows, headBars, rowBars },
+        );
       }
     }
   }
@@ -854,6 +887,8 @@ function buildFileAudit() {
     if (file.endsWith("screens/messages.tsx") || file.endsWith("screens/conversation.tsx")) return ["tui/approval-", "tui/conversation-"];
     if (file.endsWith("screens/message-markdown.tsx")) return ["tui/conversation-", "success-"];
     if (file.endsWith("screens/work-navigation.tsx")) return ["success-"];
+    if (file.endsWith("screens/system-bar.tsx")) return ["tui/board-390", "state-board-", "success-"];
+    if (file.endsWith("ui/icons.tsx")) return ["board-390", "tui/board-390", "success-"];
     if (file.startsWith("web/src/data/")) return ["state-records-", "state-board-", "state-bots-", "state-teams-"];
     return [];
   };
@@ -904,10 +939,11 @@ function renderHtml(report) {
   const shots = report.shots.map((s) => `<figure><img src="./${s.path}" loading="lazy"><figcaption>${s.path}<br><code>${s.sha256.slice(0, 16)}…</code></figcaption></figure>`).join("");
   const tui = (report.tui ?? []).map((entry) => `<figure><figcaption><code>${entry.path}</code> · ${entry.cells} cells</figcaption><pre>${readFileSync(path.join(outDir, entry.path), "utf8").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre></figure>`).join("");
   const audit = report.fileAudit.map((a) => `<tr><td><code>${a.file}</code></td><td>${a.shots.map((s) => `<a href="./${s}">${s.split("/").pop()}</a>`).join("<br>")}</td></tr>`).join("");
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Keel Slice 4 evidence</title>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Keel Studio · Slice 5 evidence</title>
 <style>body{font:14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;margin:32px;background:#f7f8f5;color:#1b211c}img{max-width:100%;border:1px solid #ccd3ca;border-radius:8px}figure{margin:0 0 24px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border-bottom:1px solid #d8dfd5;padding:6px 8px;text-align:left;vertical-align:top}tr.bad{background:#fbe4e4}code{font-size:12px}section{margin:40px 0}</style></head><body>
 <h1>Keel Studio · Slice 5 evidence</h1>
 <p>${report.slice} · issue #${report.issue} · generated ${report.generatedAt}</p>
+<p>package before <code>${report.packageHashes?.before?.main?.sha256?.slice(0, 16) ?? "?"}…</code> · after <code>${report.packageHashes?.after?.main?.sha256?.slice(0, 16) ?? "?"}…</code></p>
 <p><strong>${report.checks.filter((c) => c.ok).length}/${report.checks.length}</strong> checks · <strong>${report.shots.length}</strong> shots · UNCOVERED ${report.uncovered.length} · overflow ${report.overflow.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length}</p>
 <section><h2>Checks</h2><table>${rows}</table></section>
 <section><h2>Changed production files → after shots</h2><table>${audit}</table></section>
@@ -919,6 +955,8 @@ function renderHtml(report) {
 async function runPhase(phase, builds, chrome, portBase) {
   chrome.errors = [];
   const main = resolveBuild(builds.main);
+  results.packageHashes ??= {};
+  results.packageHashes[phase] = { main: packageHash(main) };
   await startStatic(main, portBase + 100);
   const base = `http://127.0.0.1:${portBase + 100}`;
   log(`capturing ${phase} success routes…`);
@@ -996,6 +1034,13 @@ async function runPhase(phase, builds, chrome, portBase) {
   }
   verifyThemeShots();
   results.generatedAt = new Date().toISOString();
+  if (results.packageHashes?.before?.main && results.packageHashes?.after?.main) {
+    check(
+      "before/after packages are different builds",
+      results.packageHashes.before.main.sha256 !== results.packageHashes.after.main.sha256,
+      results.packageHashes,
+    );
+  }
   captureTui();
   const shaCounts = new Map();
   for (const shot of results.shots) shaCounts.set(shot.sha256, (shaCounts.get(shot.sha256) ?? 0) + 1);
@@ -1017,7 +1062,7 @@ async function runPhase(phase, builds, chrome, portBase) {
   const report = { ...results, pass: failed.length === 0 && results.uncovered.length === 0 && results.overflow.length === 0 && (results.consoleErrors.before?.length ?? 0) === 0 && (results.consoleErrors.after?.length ?? 0) === 0 && results.sourceDirtyAtCapture.length === 0 };
   writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2) + "\n");
   writeFileSync(path.join(outDir, "report.html"), renderHtml(report));
-  const readme = `# Keel Studio · Slice 5 evidence\n\n- change: ${report.change} · issue #${report.issue} · ${report.slice}\n- base: ${baseRef} · base commit: ${report.baseCommit}\n- code commit: ${report.codeCommit} (${report.codeCommitTime})\n- capture started: ${report.captureStartedAt} · generated (files written): ${report.generatedAt} · capture started clean: ${report.sourceDirtyAtCapture.length === 0}\n- checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots: ${report.shots.length} total / ${report.uniqueSha256} unique by sha256 · TUI dumps: ${report.tui?.length ?? 0} · UNCOVERED: ${report.uncovered.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length} · overflow: ${report.overflow.length}\n- report: [report.html](./report.html) · JSON: [report.json](./report.json)\n\nSuccess routes are before/after pairs in the full 1280/390 × light/dark × zh/en matrix. Records' five states are after-only captures inside the real App shell (system bar + chapter rail) driven by the evidence-only \`recordsState\` fixture switch; Board/Bots/Teams/Identity/Secrets states use their harnesses, which now carry the same system bar and chapter rail. The TUI section is the real \`nsh test --target tui\` cell dump rendered as text; assertions in \`slice5-tui.evidence.test.tsx\` read the same dump. Every light face's luma and every same-screen light/dark pair is asserted. English copy checks target product chrome labels; fixture data (event sentences, account names) may legitimately contain Chinese and is excluded.\n`;
+  const readme = `# Keel Studio · Slice 5 evidence\n\n- change: ${report.change} · issue #${report.issue} · ${report.slice}\n- base: ${baseRef} · base commit: ${report.baseCommit}\n- code commit: ${report.codeCommit} (${report.codeCommitTime})\n- capture started: ${report.captureStartedAt} · generated (files written): ${report.generatedAt} · capture started clean: ${report.sourceDirtyAtCapture.length === 0}\n- checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots: ${report.shots.length} total / ${report.uniqueSha256} unique by sha256 · TUI dumps: ${report.tui?.length ?? 0} · UNCOVERED: ${report.uncovered.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length} · overflow: ${report.overflow.length}\n- report: [report.html](./report.html) · JSON: [report.json](./report.json)\n\nSuccess routes are before/after pairs in the full 1280/390 × light/dark × zh/en matrix. Records' five states are after-only captures inside the real App shell (system bar + chapter rail) driven by the evidence-only \`recordsState\` fixture switch; Board/Bots/Teams/Identity/Secrets states use their harnesses, which now carry the same system bar and chapter rail. The TUI section is the real \`nsh test --target tui\` cell dump rendered as text; assertions in \`slice5-tui.evidence.test.tsx\` read the same dump. Every light face's luma and every same-screen light/dark pair is asserted. English copy checks target product chrome labels; fixture data (event sentences, account names) may legitimately contain Chinese and is excluded.\n\nfail-before.txt is the same five probes run on the baseline (bf559856): green Live on a blank queue error, the second channel row, the English 500 echoing a Chinese server sentence, 1 filters, and a TUI queue with no selected-row glyph all fail there. Reproduce it:\n\n    git worktree add --detach /tmp/keel-slice5-baseline bf559856\n    cp openspec/changes/keel-ui-overhaul-slice5/evidence/20261218-slice5/probes/baseline-probes.test.tsx /tmp/keel-slice5-baseline/web/src/screens/baseline-probes.test.tsx\n    cd /tmp/keel-slice5-baseline/web && nsh test --target tui src/screens/baseline-probes.test.tsx | tee /tmp/fail-before.txt\n`;
   writeFileSync(path.join(outDir, "README.md"), readme);
   log(`checks ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots ${report.shots.length} · uncovered ${report.uncovered.length} · overflow ${report.overflow.length}`);
   if (!report.pass || failed.length || results.uncovered.length || results.overflow.length || (results.consoleErrors.before?.length ?? 0) || (results.consoleErrors.after?.length ?? 0)) {

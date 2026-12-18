@@ -17,6 +17,7 @@
 // (`?fixture=1` / `host.params.fixture`), not here.
 import { effect, host, mount, signal, View } from "nsh";
 import { setEffectivePermissions } from "../../data/permissions";
+import { setClientCapabilities, setDeploymentCapabilities } from "../../data/capabilities";
 import { restoreAppearance } from "../../ui/appearance";
 import { KeelApiError } from "../../data/http";
 import type { IdentityApi } from "../../data/identity-api";
@@ -25,6 +26,7 @@ import { identityAccess } from "../../data/identity-access";
 import { store } from "../../data/store";
 import { BooksChrome } from "./shell";
 import { SystemBar } from "../system-bar";
+import { seedEvidenceChrome } from "../evidence-chrome";
 import { color } from "../../ui/kit";
 import { IdentityChapter } from "./identity";
 import { CreateAccountDialog } from "./accounts";
@@ -177,6 +179,8 @@ const apiFor = (name: string): IdentityApi => ({
 
 const ALL_KEYS: Record<string, PermissionScope> = {
   "account.read": "tenant",
+  "board.read": "tenant",
+  "task.read": "team",
   "account.manage": "tenant",
   "bot.read": "tenant",
   "bot.create": "tenant",
@@ -208,6 +212,8 @@ const readonlyKeys = (): Record<string, PermissionScope> => {
  * but not enough to create a Bot or a 精灵. */
 const identityOnlyKeys = (): Record<string, PermissionScope> => ({
   "account.read": "tenant",
+  "board.read": "tenant",
+  "task.read": "team",
   "account.manage": "tenant",
   "role.manage": "tenant",
   "profile.manage": "tenant",
@@ -247,6 +253,9 @@ function configure(p: HarnessParams): void {
     const object = identityObjectOf(p);
     if (object !== null) store.openIdentityObject(identitySectionOf(p), object);
   }
+  seedEvidenceChrome();
+  setClientCapabilities({ board: true });
+  setDeploymentCapabilities({ features: { board: true } });
   setEffectivePermissions(
     scenarioOf(p) === "permission"
       ? { "session.read": "team" as PermissionScope }

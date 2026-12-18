@@ -735,9 +735,29 @@ export function StateNote(props: { tone: "info" | "warning" | "danger" | "succes
  * structure (a column-label band, then one block per column on each row). A
  * single text bar is not a table skeleton: it cannot show the row rhythm the
  * real data will take. */
-export function PageLoading(props: { rows?: number; label?: string; testID?: string }) {
+export function PageLoading(props: {
+  rows?: number;
+  label?: string;
+  testID?: string;
+  /** A list with an avatar column (Bots/Teams/Accounts) keeps the 28px circle;
+   * Records' three-column ledger has none, so it must not draw one. */
+  leading?: "avatar" | "none";
+  /** The table's column count, so the bars line up with the real head. */
+  columns?: 3 | 4;
+}) {
   const rows = () => Math.max(5, props.rows ?? 6);
   const label = () => props.label ?? t("common.loading");
+  const avatar = () => props.leading !== "none";
+  // Numeric widths, not percentages: a percentage skeleton bar collapses in
+  // the row's flex layout and leaves the header a solid band.
+  const headWidths = () =>
+    props.columns === 3
+      ? isMobile() ? [90, 170, 64] : [140, 560, 120]
+      : isMobile() ? [64, 150, 64, 48] : [140, 300, 120, 90];
+  const rowWidths = () =>
+    props.columns === 3
+      ? isMobile() ? [90, 170, 64] : [140, 560, 120]
+      : isMobile() ? [120, 74, 56] : [220, 150, 100];
   return (
     <View
       testID={props.testID}
@@ -757,15 +777,13 @@ export function PageLoading(props: { rows?: number; label?: string; testID?: str
             gap: space.md,
             height: rowHeight.compact,
             paddingHorizontal: space.md,
-            backgroundColor: color.muted,
             borderBottomWidth: 1,
             borderBottomColor: color.border,
           }}
         >
-          <Skeleton width="18%" height={10} accessibilityLabel={label()} />
-          <Skeleton width="42%" height={10} accessibilityLabel={label()} />
-          <Skeleton width="16%" height={10} accessibilityLabel={label()} />
-          <Skeleton width="12%" height={10} accessibilityLabel={label()} />
+          <Each of={headWidths()} key={(width) => width}>
+            {(width) => <Skeleton testID={`skeleton-head-bar-${width()}`} width={width()} height={10} accessibilityLabel={label()} />}
+          </Each>
         </View>
         <Each of={Array.from({ length: rows() }, (_, index) => index)} key={(index) => index}>
           {(index) => (
@@ -781,10 +799,12 @@ export function PageLoading(props: { rows?: number; label?: string; testID?: str
                 borderBottomColor: color.border,
               }}
             >
-              <Skeleton width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
-              <Skeleton width="32%" height={10} accessibilityLabel={label()} />
-              <Skeleton width="18%" height={10} accessibilityLabel={label()} />
-              <Skeleton width="14%" height={10} accessibilityLabel={label()} />
+              <If when={avatar()}>
+                <Skeleton width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
+              </If>
+              <Each of={rowWidths()} key={(width) => width}>
+                {(width) => <Skeleton testID={`skeleton-row-${index()}-bar-${width()}`} width={width()} height={10} accessibilityLabel={label()} />}
+              </Each>
             </View>
           )}
         </Each>

@@ -425,6 +425,21 @@ test("WEB: 在 Sheet 里选的筛选，关闭后仍保留（1280 + 390）", asyn
   }
 }, 120_000);
 
+test("WEB: Filters 的 Escape 关闭并保留筛选（1280）", async () => {
+  const view = await openBoard(1280);
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("id:board-queue");
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+  await view.press("id:board-filter-archive");
+  await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+  await view.keyboard.press("Escape");
+  await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+  await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("筛选 · 1");
+  expect(view.shows("id:board-filter-chip-archived")).toBe(true);
+}, 120_000);
+
 // ---- issue #191: role → kit size tokens ------------------------------------
 
 const heightOf = (view: Awaited<ReturnType<typeof openBoard>>, selector: string): number => {

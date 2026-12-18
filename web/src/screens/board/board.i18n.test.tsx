@@ -122,7 +122,6 @@ test("English: queue labels are translated and contain no Chinese fallback", asy
   await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
   const filtered = view.texts().join("\n");
   expect(filtered).toContain("Filters · 1");
-  expect(filtered).toContain("1 filter");
   expect(filtered).not.toContain("1 filters");
   expect(text).not.toContain("任务队列");
   expect(text).not.toContain("新建任务");

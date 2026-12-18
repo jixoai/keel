@@ -278,8 +278,9 @@ test("TUI: 记录——默认打开首条，详情写缺什么/归属/可授予�
   await view.waitFor("id:record-detail");
   // Terminal readability: the selected row has a glyph marker, and the page
   // names its keys in the same muted hint style as the conversation.
-  expect(view.texts().join("\n")).toContain("› 今天");
+  expect(view.texts().join("\n")).toMatch(/›\s+今天 14:35/);
   expect(view.texts().join("\n")).toContain("↑↓ 选择 · Enter 打开 · Tab 进入筛选");
+  expect(view.accessibility("id:records-keyboard-hint")?.role).toBe("button");
   // The three row targets are keyboard-reachable buttons, not decorative text.
   expect(view.accessibility("id:record-time-ev-4")?.role).toBe("button");
   expect(view.accessibility("id:record-result-ev-4")?.role).toBe("button");
@@ -293,6 +294,13 @@ test("TUI: 记录——默认打开首条，详情写缺什么/归属/可授予�
   expect(first).toContain("客服组");
   expect(view.shows("id:record-open-object")).toBe(true);
   expect(view.shows("id:record-open-owner")).toBe(true);
+  // j/k only move the list cursor; Enter opens the cursor row. The hint names
+  // this split, so pressing j must not already switch the detail.
+  await view.keyboard.press("j");
+  await view.waitFor("id:record-row-marker-ev-1", { state: "gone", timeout: 20_000 });
+  expect(view.shows("id:record-row-selected-ev-1")).toBe(true);
+  await view.keyboard.press("enter");
+  await view.waitFor("id:record-row-selected-ev-1", { state: "gone", timeout: 20_000 });
 
   // 授权的对象是权限组：详情给「打开权限组」。
   await view.press("id:record-row-ev-4 >> text:保存权限组");
@@ -487,6 +495,12 @@ test("TUI: 记录五态——空 / 错 / 权限不足", async () => {
   expect(loading.shows("id:skeleton-head")).toBe(true);
   for (const index of [0, 1, 2, 3, 4]) {
     expect(loading.shows(`id:skeleton-row-${index}`)).toBe(true);
+  }
+  // Each column bar is a real laid-out body, not a collapsed percentage: a
+  // header band alone or a row of separators must not pass.
+  for (const width of [140, 560, 120]) {
+    expect(loading.shows(`id:skeleton-head-bar-${width}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${width}`)).toBe(true);
   }
   const head = loading.layout("id:skeleton-head");
   const firstRow = loading.layout("id:skeleton-row-0");

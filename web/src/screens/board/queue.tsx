@@ -4,7 +4,7 @@
 // first (the server's order, never re-sorted), a row per task with its state,
 // needs, owner and lease/outcome. The five states keep the tabs and filters
 // visible, so a retry never loses the reader's place.
-import { Text, View, keymap, platform, type ViewRef } from "nsh";
+import { effect, signal, Text, View, keymap, platform, type ViewRef } from "nsh";
 import { t } from "nsh/i18n";
 import {
   Badge,
@@ -73,6 +73,7 @@ import { copyText, fieldHeightProp, isMobile, PageEmpty, PressRow, StateNote, to
 import {
   boardDialog,
   channelManageOpen,
+  filterCloseQuery,
   filterSheetOpen,
   newChannelOpen,
   newChannelPath,
@@ -219,7 +220,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
           testID="board-filter-open"
           variant="outline"
           size="field"
-          icon="search"
+          icon="filter"
           label={(props.filterCount ?? 0) > 0 ? t("board.filter.buttonWithCount", { count: props.filterCount ?? 0 }) : t("board.filter.button")}
           accessibilityLabel={t("board.filter.openA11y")}
           onPress={() => props.onOpenFilters?.()}
@@ -951,6 +952,14 @@ function ProjectFilterNote() {
   );
 }
 
+/** Escape belongs to the open sheet's scope, not the page's. A component
+ * rendered inside the native overlay registers its own key binding, so the
+ * modal scope receives the key even when the page keymap is behind it. */
+function FilterSheetEscape(props: { onClose: () => void }) {
+  keymap.bind("escape", () => props.onClose(), { when: "notEditing" });
+  return null;
+}
+
 export function BoardQueue(props: {
   onOpenTask: (id: string) => void;
   onNewTask: () => void;
@@ -977,8 +986,17 @@ export function BoardQueue(props: {
     queueCursor.set(next);
   };
   const guard = () => !boardDialog() && !newTaskOpen() && !filterSheetOpen();
+  const filterSheetFocus = signal<ViewRef | null>(null);
+  // Track the chosen query while the sheet is open. Escape can arrive as the
+  // native sheet's own close without an `onOpenChange`, after the overlay's
+  // history pop already reverted the address; the tracked value is what the
+  // close restores.
+  effect(() => {
+    if (filterSheetOpen()) filterCloseQuery.set(query());
+  });
   const closeFilterSheet = () => requestFilterSheetClose(query());
   const afterFilterSheetClosed = () => {
+    filterSheetOpen.set(false);
     const kept = takeFilterCloseQuery();
     if (kept === null) return;
     // Let the overlay's own history pop settle, then put the chosen query
@@ -1094,9 +1112,27 @@ export function BoardQueue(props: {
         }
       >
         <ScrollArea testID="board-filter-sheet-body" style={{ flex: 1, minHeight: 0 }}>
-          <ChannelSwitcher />
-          <ActiveFilterChips query={query()} />
-          <FilterBar query={query()} />
+          {/* The sheet content owns an explicit Escape path. The page keymap
+              is outside the modal scope and the native overlay does not report
+              Escape on every host; this focused region does, and it bubbles
+              from the Selects/inputs it contains. */}
+          <FilterSheetEscape onClose={closeFilterSheet} />
+          <View
+            testID="board-filter-sheet-focus"
+            focusable
+            ref={(node) => {
+              if (filterSheetFocus() !== node) filterSheetFocus.set(node);
+            }}
+            onLayout={() => filterSheetFocus()?.focus()}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") closeFilterSheet();
+            }}
+            style={{ flexDirection: "column", gap: space.md }}
+          >
+            <ChannelSwitcher />
+            <ActiveFilterChips query={query()} />
+            <FilterBar query={query()} />
+          </View>
         </ScrollArea>
       </Sheet>
       <If when={!projectBlocked()}>
