@@ -1352,7 +1352,9 @@ function BoardContent() {
         ? t("board.purpose.automation")
         : taskId()
           ? t("board.purpose.task")
-          : t("board.purpose.queue");
+          : blankQueueError()
+            ? t("board.purpose.queueOffline")
+            : t("board.purpose.queue");
   const kicker = () =>
     view() === "sync"
       ? t("board.kicker.sync")

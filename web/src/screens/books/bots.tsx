@@ -373,7 +373,7 @@ export function BotsIndex() {
         </View>
 
         <If when={loading()}>
-          <PageLoading rows={6} testID="bots-index-loading" />
+          <PageLoading rows={6} columns={4} shape={isNarrow() ? "cards" : "table"} testID="bots-index-loading" />
         </If>
 
         <If when={failed() && !loading()}>

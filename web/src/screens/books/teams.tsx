@@ -265,7 +265,7 @@ export function TeamsIndex() {
         </View>
 
         <If when={loading()}>
-          <PageLoading rows={6} testID="teams-index-loading" />
+          <PageLoading rows={6} columns={5} shape={isNarrow() ? "cards" : "table"} testID="teams-index-loading" />
         </If>
         <If when={failed() && !loading()}>
           <If when={error()?.status === 403} else={<PageError

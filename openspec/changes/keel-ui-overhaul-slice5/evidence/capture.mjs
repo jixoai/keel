@@ -309,6 +309,17 @@ class Chrome {
     await this.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
     await this.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
   }
+  async hover(selector) {
+    const point = await this.evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return null;
+      el.scrollIntoView({ block: "center", inline: "nearest" });
+      const r = el.getBoundingClientRect();
+      return { x: r.x + Math.min(r.width / 2, 240), y: r.y + r.height / 2 };
+    })()`);
+    if (!point) throw new Error(`Missing hover target: ${selector}`);
+    await this.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+  }
   async typeInto(selector, text) {
     const focused = await this.evaluate(`(() => {
       const root = document.querySelector(${JSON.stringify(selector)});
@@ -561,6 +572,26 @@ async function captureSuccess(chrome, phase, base) {
             teamsText.includes("先查订单与物流") || teamsText.includes("无法解决时升级"),
             teamsText.slice(0, 140),
           );
+          if (vp.name === "1280") {
+            // The full sentence must be reachable by pointer, and the hover
+            // face is part of the evidence set: implementation + test alone do
+            // not show the reader what the tooltip looks like.
+            const mission = await chrome.evaluate(
+              "(() => { const el = document.querySelector('[data-testid^=team-mission-cell-]'); return el ? el.innerText.trim() : ''; })()",
+            );
+            const missionCount = () => chrome.evaluate(
+              `(() => { const m = ${JSON.stringify(mission)}; return Array.from(document.querySelectorAll('*')).filter((el) => el.children.length === 0 && (el.textContent || '').trim() === m).length; })()`,
+            );
+            await chrome.hover("[data-testid^=team-mission-cell-]");
+            await chrome.wait(
+              `(() => { const m = ${JSON.stringify(mission)}; return Array.from(document.querySelectorAll('*')).filter((el) => el.children.length === 0 && (el.textContent || '').trim() === m).length; })() > 1`,
+              10000,
+            ).catch(() => {});
+            const copies = await missionCount();
+            await shot(chrome, phase, `teams-mission-hover-${suffix}`);
+            check(`after Teams mission tooltip opens on hover — ${suffix}`, mission.length > 0 && copies > 1, { mission: mission.slice(0, 30), copies });
+            await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+          }
         }
 
         await openBooksChapter(chrome, base, "identity");
@@ -751,6 +782,72 @@ async function captureStates(chrome, phase, base, name, cases) {
           !body.includes("等待事件") && !body.includes("Waiting for events"),
           body.slice(0, 160),
         );
+        check(
+          `after board error does not promise live updates — ${variant.vp.name}-${variant.theme}-${localeName}`,
+          !body.includes("实时更新，不需要刷新页面") && !body.includes("Live updates; no page refresh needed"),
+          body.slice(0, 200),
+        );
+      }
+      if (name === "settings-secrets") {
+        const barTitle = await chrome.evaluate(
+          "(() => { const el = document.querySelector('[data-testid=system-bar-breadcrumb]'); return el ? el.innerText.trim() : ''; })()",
+        );
+        const crumbs = await chrome.evaluate(
+          "(() => { const el = document.querySelector('[data-testid=settings-breadcrumb]'); return el ? el.innerText : ''; })()",
+        );
+        const expectedTitle = zh ? "设置" : "Settings";
+        const expectedGroup = zh ? "账号与安全" : "Account & security";
+        const expectedSection = zh ? "密钥" : "Keys";
+        check(
+          `settings-secrets shell names Settings, not Work — ${variant.vp.name}-${variant.theme}-${localeName}`,
+          barTitle === expectedTitle,
+          barTitle,
+        );
+        check(
+          `settings-secrets breadcrumb is the product path — ${variant.vp.name}-${variant.theme}-${localeName}`,
+          crumbs.includes(expectedGroup) && crumbs.includes(expectedSection),
+          crumbs.slice(0, 120),
+        );
+        if (stateName === "error") {
+          const body = await text(chrome);
+          check(
+            `settings-secrets error copy matches its locale — ${variant.vp.name}-${variant.theme}-${localeName}`,
+            body.includes(zh ? "服务暂时没有响应" : "The service is temporarily unavailable") &&
+              !body.includes("The secret read failed"),
+            body.slice(0, 200),
+          );
+        }
+      }
+      if (name === "teams" && stateName === "loading" && variant.vp.name === "1280") {
+        const geometry = await chrome.evaluate(`(() => {
+          const bars = Array.from(document.querySelectorAll('[data-testid^=skeleton-head-bar-]'));
+          const lead = document.querySelector('[data-testid=skeleton-row-0-lead]');
+          const rowBars = Array.from(document.querySelectorAll('[data-testid^=skeleton-row-0-bar-]'));
+          return {
+            head: bars.map((el) => Math.round(el.getBoundingClientRect().width)),
+            row: lead ? [Math.round(lead.getBoundingClientRect().width), ...rowBars.slice(1).map((el) => Math.round(el.getBoundingClientRect().width))] : rowBars.map((el) => Math.round(el.getBoundingClientRect().width)),
+            lead: !!lead,
+          };
+        })()`);
+        check(
+          `teams loading skeleton has five aligned columns — ${variant.vp.name}-${variant.theme}-${localeName}`,
+          geometry.head.length === 5 &&
+            geometry.row.length === 5 &&
+            geometry.lead &&
+            geometry.head.join(",") === "220,130,300,64,140" &&
+            geometry.row.join(",") === geometry.head.join(","),
+          geometry,
+        );
+      }
+      if ((name === "teams" || name === "bots") && stateName === "loading" && variant.vp.name === "390") {
+        const cards = await chrome.evaluate(
+          "document.querySelectorAll('[data-testid^=skeleton-card-]').length",
+        );
+        check(
+          `${name} phone loading is a card flow, not a table — ${variant.vp.name}-${variant.theme}-${localeName}`,
+          cards >= 3 && !(await exists(chrome, "[data-testid=skeleton-head]")),
+          { cards, tableHead: await exists(chrome, "[data-testid=skeleton-head]") },
+        );
       }
       if (entry.assertText && !zh) {
         const body = await text(chrome);
@@ -820,28 +917,45 @@ async function captureRecordsStates(chrome, phase, base) {
 function captureTui() {
   const src = "/tmp/keel-slice5-tui";
   const dest = path.join(outDir, "tui");
+  // The dump directory is regenerated from the test run, never merged with the
+  // previous evidence: a stale .json must not sit beside a newer .txt.
+  rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
   const files = existsSync(src) ? readdirSync(src).filter((name) => name.endsWith(".json")).sort() : [];
   results.tui = [];
   const wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/u;
+  const project = (dump) => dump.rows
+    .map((row) => {
+      let line = "";
+      for (let index = 0; index < row.length; index += 1) {
+        const symbol = row[index].symbol;
+        line += symbol;
+        if (wide.test(symbol) && row[index + 1]?.symbol === " ") index += 1;
+      }
+      return line.replace(/\s+$/u, "");
+    })
+    .join("\n");
+  const committedAt = Date.parse(results.codeCommitTime);
   for (const file of files) {
-    const dump = JSON.parse(readFileSync(path.join(src, file), "utf8"));
-    const text = dump.rows
-      .map((row) => {
-        let line = "";
-        for (let index = 0; index < row.length; index += 1) {
-          const symbol = row[index].symbol;
-          line += symbol;
-          if (wide.test(symbol) && row[index + 1]?.symbol === " ") index += 1;
-        }
-        return line.replace(/\s+$/u, "");
-      })
-      .join("\n");
+    const raw = readFileSync(path.join(src, file));
+    const dump = JSON.parse(raw.toString("utf8"));
+    const text = project(dump);
     const name = file.replace(/\.json$/, "");
-    const rel = `tui/${name}.txt`;
-    writeFileSync(path.join(outDir, rel), text + "\n");
-    results.tui.push({ name, cells: `${dump.width}x${dump.height}`, path: rel, bytes: Buffer.byteLength(text) });
+    const relJson = `tui/${name}.json`;
+    const relTxt = `tui/${name}.txt`;
+    // Same-run pair: the raw cell dump is the source of truth, the readable
+    // .txt is its projection. Both are written here, then the on-disk pair is
+    // parsed and projected again so an old file cannot survive a refresh.
+    writeFileSync(path.join(outDir, relJson), raw);
+    writeFileSync(path.join(outDir, relTxt), text + "\n");
+    const onDiskDump = JSON.parse(readFileSync(path.join(outDir, relJson), "utf8"));
+    const onDiskText = readFileSync(path.join(outDir, relTxt), "utf8").replace(/\n$/u, "");
+    const projected = project(onDiskDump);
+    results.tui.push({ name, cells: `${dump.width}x${dump.height}`, path: relTxt, json: relJson, bytes: Buffer.byteLength(text), sha256: sha256(raw) });
+    const fresh = statSync(path.join(src, file)).mtimeMs >= committedAt - 2000;
     check(`TUI cell dump is real and non-empty — ${name}`, dump.format === "nsh-tui-cells" && text.length > 500, { format: dump.format, chars: text.length });
+    check(`TUI dump and text are the same run — ${name}`, onDiskText === projected, { chars: text.length });
+    check(`TUI dump is newer than the evidence code commit — ${name}`, fresh, { codeCommitTime: results.codeCommitTime });
     if (name.startsWith("board")) {
       check(`TUI board shows the selected-row glyph — ${name}`, text.includes("› #"), text.split("\n").find((line) => line.includes("› #")) ?? "");
       check(`TUI board shows its keyboard hint — ${name}`, text.includes("j/k 移动"), "");
@@ -937,7 +1051,7 @@ function verifyThemeShots() {
 function renderHtml(report) {
   const rows = report.checks.map((c) => `<tr class="${c.ok ? "ok" : "bad"}"><td>${c.ok ? "PASS" : "FAIL"}</td><td>${c.name}</td><td><code>${JSON.stringify(c.actual).slice(0, 400)}</code></td></tr>`).join("");
   const shots = report.shots.map((s) => `<figure><img src="./${s.path}" loading="lazy"><figcaption>${s.path}<br><code>${s.sha256.slice(0, 16)}…</code></figcaption></figure>`).join("");
-  const tui = (report.tui ?? []).map((entry) => `<figure><figcaption><code>${entry.path}</code> · ${entry.cells} cells</figcaption><pre>${readFileSync(path.join(outDir, entry.path), "utf8").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre></figure>`).join("");
+  const tui = (report.tui ?? []).map((entry) => `<figure><figcaption><code>${entry.path}</code> + <code>${entry.json ?? "?"}</code> · ${entry.cells} cells</figcaption><pre>${readFileSync(path.join(outDir, entry.path), "utf8").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre></figure>`).join("");
   const audit = report.fileAudit.map((a) => `<tr><td><code>${a.file}</code></td><td>${a.shots.map((s) => `<a href="./${s}">${s.split("/").pop()}</a>`).join("<br>")}</td></tr>`).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><title>Keel Studio · Slice 5 evidence</title>
 <style>body{font:14px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;margin:32px;background:#f7f8f5;color:#1b211c}img{max-width:100%;border:1px solid #ccd3ca;border-radius:8px}figure{margin:0 0 24px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border-bottom:1px solid #d8dfd5;padding:6px 8px;text-align:left;vertical-align:top}tr.bad{background:#fbe4e4}code{font-size:12px}section{margin:40px 0}</style></head><body>
@@ -1003,7 +1117,7 @@ async function runPhase(phase, builds, chrome, portBase) {
     await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 105}`, "settings-secrets", [
       { state: "loading", query: "fixture=1&scenario=loading", wait: "[data-testid=settings-secrets-loading]", assertNoText: "Loading secrets" },
       { state: "empty", query: "fixture=1&scenario=empty", wait: "text:No secrets yet", waitZh: "text:还没有密钥" },
-      { state: "error", query: "fixture=1&scenario=error", wait: "text:The secret read failed" },
+      { state: "error", query: "fixture=1&scenario=error", wait: "text:The service is temporarily unavailable", waitZh: "text:服务暂时没有响应" },
       { state: "storage-disabled", query: "fixture=1&scenario=storage-disabled", wait: "text:Secret storage is not enabled", waitZh: "text:密钥存储未启用" },
       { state: "success", query: "fixture=1", wait: "[data-testid=settings-secrets]" },
     ]);
@@ -1062,7 +1176,7 @@ async function runPhase(phase, builds, chrome, portBase) {
   const report = { ...results, pass: failed.length === 0 && results.uncovered.length === 0 && results.overflow.length === 0 && (results.consoleErrors.before?.length ?? 0) === 0 && (results.consoleErrors.after?.length ?? 0) === 0 && results.sourceDirtyAtCapture.length === 0 };
   writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2) + "\n");
   writeFileSync(path.join(outDir, "report.html"), renderHtml(report));
-  const readme = `# Keel Studio · Slice 5 evidence\n\n- change: ${report.change} · issue #${report.issue} · ${report.slice}\n- base: ${baseRef} · base commit: ${report.baseCommit}\n- code commit: ${report.codeCommit} (${report.codeCommitTime})\n- capture started: ${report.captureStartedAt} · generated (files written): ${report.generatedAt} · capture started clean: ${report.sourceDirtyAtCapture.length === 0}\n- checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots: ${report.shots.length} total / ${report.uniqueSha256} unique by sha256 · TUI dumps: ${report.tui?.length ?? 0} · UNCOVERED: ${report.uncovered.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length} · overflow: ${report.overflow.length}\n- report: [report.html](./report.html) · JSON: [report.json](./report.json)\n\nSuccess routes are before/after pairs in the full 1280/390 × light/dark × zh/en matrix. Records' five states are after-only captures inside the real App shell (system bar + chapter rail) driven by the evidence-only \`recordsState\` fixture switch; Board/Bots/Teams/Identity/Secrets states use their harnesses, which now carry the same system bar, chapter rail (or settings frame) and pending-approval badge. The TUI section is the real \`nsh test --target tui\` cell dump rendered as text; assertions in \`slice5-tui.evidence.test.tsx\` read the same dump. Every light face's luma and every same-screen light/dark pair is asserted. English copy checks target product chrome labels; fixture data (event sentences, account names) may legitimately contain Chinese and is excluded.\n\nfail-before.txt is the same five probes run on the baseline (${report.baseCommit.slice(0, 8)}): green Live on a blank queue error, the second channel row, the English 500 echoing a Chinese server sentence, 1 filters, and a TUI queue with no selected-row glyph all fail there. Reproduce it:\n\n    git worktree add --detach /tmp/keel-slice5-baseline ${report.baseCommit}\n    cp openspec/changes/keel-ui-overhaul-slice5/evidence/20261218-slice5/probes/baseline-probes.test.tsx /tmp/keel-slice5-baseline/web/src/screens/baseline-probes.test.tsx\n    cd /tmp/keel-slice5-baseline/web && nsh test --target tui src/screens/baseline-probes.test.tsx | tee /tmp/fail-before.txt\n`;
+  const readme = `# Keel Studio · Slice 5 evidence\n\n- change: ${report.change} · issue #${report.issue} · ${report.slice}\n- base: ${baseRef} · base commit: ${report.baseCommit}\n- code commit: ${report.codeCommit} (${report.codeCommitTime})\n- capture started: ${report.captureStartedAt} · generated (files written): ${report.generatedAt} · capture started clean: ${report.sourceDirtyAtCapture.length === 0}\n- checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots: ${report.shots.length} total / ${report.uniqueSha256} unique by sha256 · TUI dumps: ${report.tui?.length ?? 0} · UNCOVERED: ${report.uncovered.length} · console errors before ${(report.consoleErrors.before ?? []).length} / after ${(report.consoleErrors.after ?? []).length} · overflow: ${report.overflow.length}\n- report: [report.html](./report.html) · JSON: [report.json](./report.json)\n\nSuccess routes are before/after pairs in the full 1280/390 × light/dark × zh/en matrix. Records' five states are after-only captures inside the real App shell (system bar + chapter rail) driven by the evidence-only \`recordsState\` fixture switch; Board/Bots/Teams/Identity/Secrets states use their harnesses, which now carry the same system bar, chapter rail (or settings frame) and pending-approval badge. The TUI section is the real \`nsh test --target tui\` cell dump: each \`.json\` is the raw dump and its \`.txt\` is the readable projection written in the same capture run; the capture re-parses the committed \`.json\` and asserts the projection equals the \`.txt\`, and refuses dumps older than the evidence code commit. Assertions in \`slice5-tui.evidence.test.tsx\` read the same dump. Every light face's luma and every same-screen light/dark pair is asserted. English copy checks target product chrome labels; fixture data (event sentences, account names) may legitimately contain Chinese and is excluded.\n\nfail-before.txt is the same five probes run on the baseline (${report.baseCommit.slice(0, 8)}): green Live on a blank queue error, the second channel row, the English 500 echoing a Chinese server sentence, 1 filters, and a TUI queue with no selected-row glyph all fail there. Reproduce it:\n\n    git worktree add --detach /tmp/keel-slice5-baseline ${report.baseCommit}\n    cp openspec/changes/keel-ui-overhaul-slice5/evidence/20261218-slice5/probes/baseline-probes.test.tsx /tmp/keel-slice5-baseline/web/src/screens/baseline-probes.test.tsx\n    cd /tmp/keel-slice5-baseline/web && nsh test --target tui src/screens/baseline-probes.test.tsx | tee /tmp/fail-before.txt\n`;
   writeFileSync(path.join(outDir, "README.md"), readme);
   log(`checks ${report.checks.filter((c) => c.ok).length}/${report.checks.length} · shots ${report.shots.length} · uncovered ${report.uncovered.length} · overflow ${report.overflow.length}`);
   if (!report.pass || failed.length || results.uncovered.length || results.overflow.length || (results.consoleErrors.before?.length ?? 0) || (results.consoleErrors.after?.length ?? 0)) {

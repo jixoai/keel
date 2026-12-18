@@ -608,6 +608,23 @@ test("TUI: 员工五态——加载 / 空 / 错 / 权限不足", async () => {
 test("TUI: 团队五态——加载 / 空 / 错 / 权限不足", async () => {
   const loading = await harness(1440, { scenario: "team-loading", chapter: "teams" });
   await loading.waitFor("id:teams-index-loading");
+  // The real table has five tracks (team, captain, mission, roster, status);
+  // the loading band and its rows use the same five, so the table does not
+  // appear to grow a column when data arrives.
+  expect(loading.shows("id:skeleton-head")).toBe(true);
+  for (const width of [220, 130, 300, 64, 140]) {
+    expect(loading.shows(`id:skeleton-head-bar-${width}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${width}`)).toBe(true);
+  }
+  expect(loading.shows("id:skeleton-row-0-lead")).toBe(true);
+
+  const phone = await harness(390, { scenario: "team-loading", chapter: "teams" });
+  await phone.waitFor("id:teams-index-loading");
+  // A phone renders the team list as cards; a desktop table band here would
+  // promise a layout the success face never shows.
+  expect(phone.shows("id:skeleton-cards")).toBe(true);
+  expect(phone.shows("id:skeleton-card-0")).toBe(true);
+  expect(phone.shows("id:skeleton-head")).toBe(false);
 
   const empty = await harness(1440, { scenario: "team-empty", chapter: "teams" });
   await empty.waitFor("id:teams-index-empty");

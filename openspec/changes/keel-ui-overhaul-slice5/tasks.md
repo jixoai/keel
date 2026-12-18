@@ -93,3 +93,20 @@
 - 未覆盖：原生窗口/真机触控/真实后端与 DB 不在本机范围；`web/src/ui/kit/**`（#466）与
   设置首页（#381）未动。`fail-before.txt` 与 `probes/baseline-probes.test.tsx` 可复现
   五条基线失败（`.gitignore` 不再吞掉 .txt）。
+
+## 7. 第二轮 vision 复核修复（2026-12-18）
+
+- TUI 证据改为同一次运行产出原始 `.json` 与可读 `.txt`：capture 清空 `tui/` 后从
+  `/tmp/keel-slice5-tui` 复制原始 cell dump、由同一 JSON 生成 txt，再回读磁盘上的
+  `.json` 重新投影并与 `.txt` 比对；dump 早于证据代码提交时直接失败。report/README
+  标注两者关系。
+- `PageLoading` 支持 3/4/5 列并用同一组轨道画表头与行（Teams 五列
+  `[220,130,300,64,140]`，Groups 五列 `[260,90,90,90,130]`），首列头像与列宽对齐；
+  窄屏列表改为卡片骨架；删除页头/筛选下多余的 `180×22 + 55%` 幽灵标题条。
+- Secrets harness 壳对齐产品：`SystemBar` 路由为 Settings/设置，面包屑为
+  Settings > Account & security > Keys / 设置 > 账号与安全 > 密钥；错误文案按界面语言
+  本地化（不再出现证据英文）。
+- Board 1280 空白读取错误的副标题改用无实时承诺的文案，与 Disconnected/未连接一致。
+- Teams mission tooltip 增加 1280 hover 截图与断言（完整句在气泡中出现第二份）。
+- 新增断言：Teams 五列表头/行骨架、390 卡片骨架、Secrets 壳与本地化错误、Board 错误
+  副标题；capture 对 TUI JSON/TXT 一致性与新鲜度逐文件检查。

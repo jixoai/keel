@@ -9,26 +9,39 @@ import { restoreAppearance } from "../ui/appearance";
 // real `SecretsSection`. The demo seeds one long-preview row, one fixed-mask row
 // and one legacy row with no preview (the 「已保存」 state).
 import { cleanup, effect, host, mount, View } from "nsh";
+import { t } from "nsh/i18n";
 import { color } from "../ui/kit";
 import { store } from "../data/store";
 import { SecretsSection } from "./settings";
 import { SystemBar } from "./system-bar";
 import { SettingsFrame } from "./settings-frame";
+import { settingsGroupEntry, settingsGroupOf, settingsSectionEntry } from "./settings-nav";
 import { seedEvidenceChrome } from "./evidence-chrome";
 
 const scenario = (): string => String(host.params?.scenario ?? "success");
 seedEvidenceChrome();
 
+// The same breadcrumb the product passes for settings → Account & security →
+// Keys/密钥, so the shell does not drift to English labels in a Chinese face.
+const breadcrumb = (): string[] => [
+  t("settings.title"),
+  t(settingsGroupEntry(settingsGroupOf("secrets")).labelKey as Parameters<typeof t>[0]),
+  t(settingsSectionEntry("secrets").labelKey as Parameters<typeof t>[0]),
+];
+
 function Harness() {
   effect(() => {
     if (store.mode() === "checking") return;
+    // The system bar names the route it is on; a standalone harness must say
+    // Settings, not the default Work/工作台.
+    if (store.route() !== "settings") store.route.set("settings");
     if (scenario() === "loading") {
       store.secretsLoading.set(true);
       return;
     }
     const timer = setTimeout(() => {
       void store.loadSecrets().then(() => {
-        if (scenario() === "error") store.secretsError.set("The secret read failed (evidence).");
+        if (scenario() === "error") store.secretsError.set(t("common.serviceUnavailable"));
         if (scenario() === "empty") store.secrets.set([]);
         // This face is not a permission denial: the deployment simply has no
         // secret box (KEEL_SECRET_KEY unset). Name it what it is.
@@ -50,7 +63,7 @@ function Harness() {
         onSelectSection={() => {}}
         onHome={() => {}}
         onBack={() => {}}
-        breadcrumb={() => ["Settings", "Secrets"]}
+        breadcrumb={breadcrumb}
       >
         <SecretsSection />
       </SettingsFrame>

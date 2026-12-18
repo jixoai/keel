@@ -16,6 +16,12 @@ test("TUI: 密钥——每行显示掩码预览；老行（没有预览）显示
   await app.waitFor("id:settings-secrets");
 
   const text = app.texts().join("\n");
+  // The harness shell is the product shell: system bar on Settings and the
+  // product breadcrumb, not a bare section with English chrome.
+  expect(text).toContain("设置");
+  expect(text).toContain("账号与安全");
+  expect(text).toContain("密钥");
+  expect(text).not.toContain("Settings");
   // The long credential's masked form (first6…last6) is the server's preview.
   expect(text).toContain("sk-liv…-a1b2-c");
   expect(app.shows("id:secret-preview-s2api")).toBe(true);
@@ -62,6 +68,9 @@ test("TUI: 密钥 English — list, form, preview and empty copy are English", a
   });
   await app.waitFor("id:settings-secrets");
   const page = app.texts().join("\n");
+  expect(page).toContain("Settings");
+  expect(page).toContain("Account & security");
+  expect(page).toContain("Keys");
   expect(page).toContain("Secrets");
   expect(page).toContain("Write / overwrite");
   expect(page).toContain("Save secret");
@@ -72,6 +81,18 @@ test("TUI: 密钥 English — list, form, preview and empty copy are English", a
   await app.press("label:Save secret");
   await app.waitFor("id:secret-preview-fresh-key");
   expect(app.texts().join("\n")).toContain("sk-liv…klmnop");
+}, 120_000);
+
+test("TUI: 密钥错误态跟随界面语言，不回显证据英文", async () => {
+  const app = await open(HARNESS, {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true, scenario: "error" } },
+  });
+  await app.waitFor("id:settings-secrets", { timeout: 20_000 });
+  const page = app.texts().join("\n");
+  expect(page).toContain("服务暂时没有响应");
+  expect(page).not.toContain("The secret read failed");
 }, 120_000);
 
 test("TUI: Slice 4 — 加载态是与行同形的骨架，不是 spinner", async () => {

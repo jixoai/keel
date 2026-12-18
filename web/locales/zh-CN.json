@@ -1342,6 +1342,7 @@
   "board.title.automation": "自动化",
   "board.title.task": "任务 #%{id}",
   "board.purpose.queue": "最早优先的队列：谁可以接、谁在干、卡在哪里。实时更新，不需要刷新页面。",
+  "board.purpose.queueOffline": "最早优先的队列：谁可以接、谁在干、卡在哪里。",
   "board.purpose.task": "任务卡与线程：动作在卡里，工作日志在线程里。",
   "board.purpose.sync": "外部平台的线程与任务双向镜像。这里只看健康与故障处置；凭据与路由由部署配置管理。",
   "board.purpose.automation": "监视器按事件触发已声明的动作；定时任务按计划发消息。失败不阻塞任务主路径。",

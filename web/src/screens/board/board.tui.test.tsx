@@ -674,6 +674,9 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   // to contradict the error face.
   expect(error.accessibility("id:board-live")?.label).not.toBe("实时");
   expect(error.accessibility("id:board-live")?.label).toBe("未连接");
+  // The header copy must agree with the badge: a blank queue error cannot
+  // promise "live updates, no refresh" on the same screen.
+  expect(error.texts().join("\n")).not.toContain("实时更新，不需要刷新页面");
   await openFilters(error);
   expect(error.shows("id:board-filter-bar")).toBe(true);
   await closeFilters(error);

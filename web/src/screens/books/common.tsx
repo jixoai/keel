@@ -743,72 +743,117 @@ export function PageLoading(props: {
    * Records' three-column ledger has none, so it must not draw one. */
   leading?: "avatar" | "none";
   /** The table's column count, so the bars line up with the real head. */
-  columns?: 3 | 4;
+  columns?: 3 | 4 | 5;
+  /** Desktop track widths when the table's own tracks are not the preset
+   * (Teams and Groups both have five columns with different widths). */
+  columnWidths?: number[];
+  /** A narrow list renders cards, not the desktop table: its loading face is
+   * a card flow, never a table head with no table under it. */
+  shape?: "table" | "cards";
 }) {
   const rows = () => Math.max(5, props.rows ?? 6);
   const label = () => props.label ?? t("common.loading");
   const avatar = () => props.leading !== "none";
   // Numeric widths, not percentages: a percentage skeleton bar collapses in
-  // the row's flex layout and leaves the header a solid band.
-  const headWidths = () =>
-    props.columns === 3
-      ? isMobile() ? [90, 170, 64] : [140, 560, 120]
-      : isMobile() ? [64, 150, 64, 48] : [140, 300, 120, 90];
-  const rowWidths = () =>
-    props.columns === 3
-      ? isMobile() ? [90, 170, 64] : [140, 560, 120]
-      : isMobile() ? [120, 74, 56] : [220, 150, 100];
+  // the row's flex layout and leaves the header a solid band. The row uses the
+  // same tracks as the head, so the two bands read as one table.
+  const headWidths = (): number[] => {
+    if (props.columns === 3) return isMobile() ? [90, 170, 64] : props.columnWidths ?? [140, 560, 120];
+    if (props.columns === 5) return isMobile() ? [64, 150, 64, 48, 64] : props.columnWidths ?? [220, 130, 300, 64, 140];
+    return isMobile() ? [64, 150, 64, 48] : props.columnWidths ?? [220, 180, 160, 120];
+  };
+  const cardRows = () => Math.min(rows(), 4);
+  // A column is identified by its position as well as its width: Groups has
+  // three equal 90px tracks, so width alone is not a unique key.
+  const columns = (from = 0) => headWidths().slice(from).map((width, index) => ({ id: `${index + from}-${width}`, width }));
   return (
     <View
       testID={props.testID}
       accessibilityLabel={label()}
       style={{ flexDirection: "column", gap: space.xl, paddingVertical: space.xl }}
     >
-      <View style={{ flexDirection: "column", gap: space.sm }}>
-        <Skeleton width={180} height={22} accessibilityLabel={label()} />
-        <Skeleton width="55%" height={12} accessibilityLabel={label()} />
-      </View>
-      <View testID="skeleton-table" style={{ flexDirection: "column", gap: 0 }}>
-        <View
-          testID="skeleton-head"
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.md,
-            height: rowHeight.compact,
-            paddingHorizontal: space.md,
-            borderBottomWidth: 1,
-            borderBottomColor: color.border,
-          }}
-        >
-          <Each of={headWidths()} key={(width) => width}>
-            {(width) => <Skeleton testID={`skeleton-head-bar-${width()}`} width={width()} height={10} accessibilityLabel={label()} />}
+      <If when={props.shape === "cards"} else={
+        <View testID="skeleton-table" style={{ flexDirection: "column", gap: 0 }}>
+          <View
+            testID="skeleton-head"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.md,
+              height: rowHeight.compact,
+              paddingHorizontal: space.md,
+              borderBottomWidth: 1,
+              borderBottomColor: color.border,
+            }}
+          >
+            <Each of={columns()} key={(column) => column.id}>
+              {(column) => <Skeleton testID={`skeleton-head-bar-${column().width}`} width={column().width} height={10} accessibilityLabel={label()} />}
+            </Each>
+          </View>
+          <Each of={Array.from({ length: rows() }, (_, index) => index)} key={(index) => index}>
+            {(index) => (
+              <View
+                testID={`skeleton-row-${index()}`}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.md,
+                  height: rowHeight.base,
+                  paddingHorizontal: space.md,
+                  borderBottomWidth: 1,
+                  borderBottomColor: color.border,
+                }}
+              >
+                <If when={avatar()} else={
+                  <Skeleton testID={`skeleton-row-${index()}-bar-${headWidths()[0]}`} width={headWidths()[0]} height={10} accessibilityLabel={label()} />
+                }>
+                  <View
+                    testID={`skeleton-row-${index()}-lead`}
+                    style={{ width: headWidths()[0], flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}
+                  >
+                    <Skeleton width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Skeleton testID={`skeleton-row-${index()}-bar-${headWidths()[0]}`} width="100%" height={10} accessibilityLabel={label()} />
+                    </View>
+                  </View>
+                </If>
+                <Each of={columns(1)} key={(column) => column.id}>
+                  {(column) => <Skeleton testID={`skeleton-row-${index()}-bar-${column().width}`} width={column().width} height={10} accessibilityLabel={label()} />}
+                </Each>
+              </View>
+            )}
           </Each>
         </View>
-        <Each of={Array.from({ length: rows() }, (_, index) => index)} key={(index) => index}>
-          {(index) => (
-            <View
-              testID={`skeleton-row-${index()}`}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: space.md,
-                height: rowHeight.base,
-                paddingHorizontal: space.md,
-                borderBottomWidth: 1,
-                borderBottomColor: color.border,
-              }}
-            >
-              <If when={avatar()}>
-                <Skeleton width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
-              </If>
-              <Each of={rowWidths()} key={(width) => width}>
-                {(width) => <Skeleton testID={`skeleton-row-${index()}-bar-${width()}`} width={width()} height={10} accessibilityLabel={label()} />}
-              </Each>
-            </View>
-          )}
-        </Each>
-      </View>
+      }>
+        <View testID="skeleton-cards" style={{ flexDirection: "column", gap: space.sm }}>
+          <Each of={Array.from({ length: cardRows() }, (_, index) => index)} key={(index) => index}>
+            {(index) => (
+              <View
+                testID={`skeleton-card-${index()}`}
+                style={{
+                  flexDirection: "column",
+                  gap: space.sm,
+                  padding: space.md,
+                  borderRadius: radius.md,
+                  ...corners(),
+                  borderWidth: 1,
+                  borderColor: color.border,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+                  <Skeleton width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
+                  <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
+                    <Skeleton width="60%" height={10} accessibilityLabel={label()} />
+                    <Skeleton width="40%" height={8} accessibilityLabel={label()} />
+                  </View>
+                  <Skeleton width={64} height={18} radius={radius.pill} accessibilityLabel={label()} />
+                </View>
+                <Skeleton width="85%" height={8} accessibilityLabel={label()} />
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
     </View>
   );
 }

@@ -177,7 +177,13 @@ export function GroupsIndex() {
       <ScrollArea testID="groups-index-scroll" accessibilityLabel={t("identity.groups.listLabel")} style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
           <If when={identityAccess.groupsLoading() && identityAccess.groups().length === 0}>
-            <PageLoading rows={5} testID="groups-index-loading" />
+            <PageLoading
+              rows={5}
+              columns={5}
+              columnWidths={[260, 90, 90, 90, 130]}
+              shape={isMobile() ? "cards" : "table"}
+              testID="groups-index-loading"
+            />
           </If>
           <If when={!identityAccess.groupsLoading() && identityAccess.groupsError() !== null}>
             <If

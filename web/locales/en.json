@@ -1342,6 +1342,7 @@
   "board.title.automation": "Automation",
   "board.title.task": "Task #%{id}",
   "board.purpose.queue": "Oldest first: who can take it, who is on it, where it is stuck. Live updates; no page refresh needed.",
+  "board.purpose.queueOffline": "Oldest first: who can take it, who is on it, where it is stuck.",
   "board.purpose.task": "Task card and thread: actions live in the card, the work log lives in the thread.",
   "board.purpose.sync": "Two-way mirroring of threads and tasks with external platforms. This page watches health and handles failures; credentials and routing are deployment configuration.",
   "board.purpose.automation": "Watchers trigger declared actions on events; schedules send messages on a plan. Failures never block the task path.",
