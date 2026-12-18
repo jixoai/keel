@@ -212,8 +212,20 @@ func ownerErrorFeedback(code, message string, extra map[string]any) toolsurface.
 		setNext(ownerNext(toolsurface.ActionListBots, map[string]any{"includeArchived": true}))
 
 	case toolsurface.CodeNotImplemented:
-		feedback.Hint = "This owner action is not implemented in this harness slice; retrying cannot help. Use one " +
-			"of: " + strings.Join(toolsurface.OwnerActions(), ", ") + "."
+		switch stringExtra(extra, "status") {
+		case "real_text_model_required":
+			feedback.Hint = "CU configuration initialization needs a real text model first. The Owner Bot still uses the " +
+				"zero-config fake/fake placeholder (it is visible only, never an executable CU baseline) or its default " +
+				"model is not an enabled llm-family model. Configure a text provider/model whose provider family is llm " +
+				"and let boot reconcile the Owner Bot, then retry configure_cu. No Keel or Desk configuration was written."
+		case "configuration_not_wired":
+			feedback.Hint = "configure_cu is part of the owner contract, but the Keel+Desk configuration engine is not " +
+				"wired in this harness slice. The permission, arguments and text-model baseline were validated and " +
+				"nothing was written; retrying cannot succeed until the engine lands."
+		default:
+			feedback.Hint = "This owner action is not implemented in this harness slice; retrying cannot help. Use one " +
+				"of: " + strings.Join(toolsurface.OwnerActions(), ", ") + "."
+		}
 
 	default:
 		feedback.Hint = fmt.Sprintf(

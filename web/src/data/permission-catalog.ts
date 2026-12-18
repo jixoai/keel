@@ -85,6 +85,10 @@ export const CAPABILITIES: CapabilitySpec[] = [
   spec("model.read", "查看模型配置", "normal", TENANT_SCOPES),
   spec("model.configure", "配置模型", "high", TENANT_SCOPES),
   spec("model.invoke", "调用模型", "high", TENANT_SCOPES),
+  // Computer-use workspace configuration (change keel-cu-ownerbot-team). It
+  // writes the deployment's CU baseline (models, team, ASR/TTS and Desk Profile
+  // defaults) but never executes screen or input actions.
+  spec("cu.configure", "配置计算机使用工作区", "high", TENANT_SCOPES),
   // Triggers.
   spec("trigger.read", "查看触发器", "normal"),
   spec("trigger.manage", "管理触发器", "high"),
@@ -211,6 +215,7 @@ const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "secret", label: "密钥", icon: "key" },
   { id: "plugin", label: "插件", icon: "layers" },
   { id: "model", label: "模型", icon: "brain" },
+  { id: "cu", label: "计算机使用", icon: "mouse-pointer" },
   { id: "trigger", label: "触发器", icon: "clock" },
   { id: "role", label: "人设", icon: "spark" },
   { id: "profile", label: "身份档案", icon: "file" },

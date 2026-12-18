@@ -84,6 +84,7 @@ func TestRequiredKeyMapping(t *testing.T) {
 		{Owner, ActionCreateTeam, access.KeyTeamBotManage},
 		{Owner, ActionListBots, access.KeyBotRead},
 		{Owner, ActionListTeams, access.KeyTeamBotRead},
+		{Owner, ActionConfigureCU, access.KeyCUConfigure},
 		// An unknown or omitted action on a known aggregate tool falls back to
 		// the tool's base key so the tool's own unknown_action error reaches the
 		// model.

@@ -74,6 +74,14 @@ const (
 	KeyModelConfigure = "model.configure"
 	KeyModelInvoke    = "model.invoke"
 
+	// KeyCUConfigure is the owner.configure_cu capability (change
+	// keel-cu-ownerbot-team). It initializes the computer-use workspace
+	// (Keel model/team configuration plus the Desk App Profile defaults); it is
+	// tenant-level because the workspace is deployment configuration, not a
+	// per-resource action, and it never grants CU execution (that stays behind
+	// the approved computer-use tool surface).
+	KeyCUConfigure = "cu.configure"
+
 	// Application discovery and tenant quota. These are tenant-level reads: they
 	// carry no resource relation and no tenant data beyond the caller's own
 	// deployment surface.
@@ -345,6 +353,11 @@ var keyCatalog = []KeySpec{
 	key(KeyModelRead, "Read model configuration", RiskNormal, RelationNone, tenantScopes...),
 	key(KeyModelConfigure, "Configure models", RiskHigh, RelationNone, tenantScopes...),
 	key(KeyModelInvoke, "Invoke configured models", RiskHigh, RelationNone, tenantScopes...),
+
+	// Computer-use workspace configuration. It writes the deployment's CU
+	// baseline (models, team, ASR/TTS and Desk Profile defaults) but never
+	// executes screen/input actions, so it is not shell.exec or a CU tool key.
+	key(KeyCUConfigure, "Configure computer-use workspaces", RiskHigh, RelationNone, tenantScopes...),
 
 	// Application discovery and quota.
 	key(KeyAppRead, "Read application capabilities", RiskNormal, RelationNone, tenantScopes...),
