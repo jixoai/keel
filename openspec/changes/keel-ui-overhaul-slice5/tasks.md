@@ -77,11 +77,11 @@
   reduced-motion 2/2、slice5 TUI evidence 4/4、teams.web tooltip 1/1。
   新增：Board Escape 在 `--target web` 与 TUI 都真实关闭并保留筛选；Teams tooltip
   hover 集成用例；Records export 44px 由浏览器证据断言。
-- 证据：`evidence/20261218-slice5/` — **674/674 checks、296 shots（272 unique）、5 组
+- 证据：`evidence/20261218-slice5/` — **776/776 checks、308 shots（290 unique）、5 组
   真实 nsh TUI cell dump、UNCOVERED=0、console 0/0、overflow 0**；成功面
   1280/390 × light/dark × zh/en before/after；Records 五态真实 App 壳（系统栏 + 一级
-  导航）after-only；`baseCommit=f355724d`（最新 main）、`codeCommit=1b973fdb`、
-  `captureStartedAt=2026-12-18T10:08:03.363Z`、`generatedAt=2026-12-18T10:10:47.629Z`、`sourceDirtyAtCapture=[]`；fail-before
+  导航）after-only；`baseCommit=ae87746b`（最新 main）、`codeCommit=53ce6f03`、
+  `sourceDirtyAtCapture=[]`；fail-before
   日志证明 Live/频道行/英文中文兜底/`1 filters`/TUI 字形五条断言在基线失败。
 - 取舍：Board/Bots/Teams/Identity/Secrets 的非成功态由场景 harness 驱动（真实 fixture
   无法表达这些失败），但 harness 已使用真实 `SystemBar`/`BooksChrome`/`SettingsFrame`
@@ -114,7 +114,7 @@
 ## 8. 第二轮 A/B/C 复核修复（2026-12-18）
 
 - 键盘 P1：新增「关闭 Filters 后在 Sync 按 Escape 回队列」用例；同步修复 Sync/Automation
-  页面级 Escape 不生效（`BoardViewEscape` 在页面壳内绑定，离开视图即解绑）。
+  页面级 Escape 不生效（`BoardViewEscape` 在 BoardContent 常驻绑定，仅非队列视图处理）。
 - 骨架断言：Bots 四列 `[220,150,240,136]`、账号四列 `[220,200,110,120]`、Teams 五列
   `[220,130,300,64,140]` 的表头/行首列（头像占位）均在 TUI 用例中逐条断言；窄屏卡片骨架
   同样有断言。
@@ -126,3 +126,21 @@
   spec/README 不再声称新增单复数 key，改为「筛选摘要只出现一处、无 `1 filters`」。
 - probes 注释不再写死基线 commit，改指 report/README 的 `baseCommit`。
 - Board/Records 快捷键提示补 `focusable`，与 role=button 的实际键盘可达一致。
+
+## 9. 第三轮 vision + A/B/C 复核修复（2026-12-18）
+
+- 骨架与真实表共用轨道：`PageLoading` 改为渲染真实 `<Table columns={…}>`，列表传入
+  `TEAMS_COLUMNS` / `BOTS_COLUMNS` / `ACCOUNTS_COLUMNS` / `GROUPS_COLUMNS` /
+  `RECORDS_COLUMNS` 与 track 数；表头与行用同一 grid，不再有第二套 px。
+- 垂直居中：骨架条放进固定 10px 高的 wrapper（`justifyContent: "center"`），不再由
+  Skeleton 的 `alignSelf: stretch` 顶到分隔线；窄屏按 `isMobile()` 自动切卡片骨架。
+- 新增 Groups loading 截图与状态；Accounts/Groups/Records 390 卡片断言；capture 用真实
+  表头 cell x 与骨架 cell x 逐列对比（1280 四变体）：
+  Teams `260/513/643/1048/1112`、Bots `260/726/876/1116`、
+  Accounts `260/606/1022/1132`、Groups `260/852/942/1032/1122`，均逐列相等。
+- Escape 生命周期：`trackFilterEscape` 计数随 bind/unbind 增减，TUI 用例断言关闭
+  sheet 后计数回 0、Sync 仍为 0；删除 cleanup 块即红。
+- Board 错误态补「不渲染 `board-last-event`」断言，删掉 `!blankQueueError()` 门控即红。
+- GroupsPage 加载使用 5 列轨道 + 手机卡片；AccountsPage 手机自动卡片；明细页加载改为
+ 卡片骨架（不是表格）。
+- 快捷键提示补 `focusable`；Tab/焦点仍无测试 API 可断言，按 §2.2 登记为手测项。
