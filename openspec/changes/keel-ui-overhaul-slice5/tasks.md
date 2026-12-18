@@ -77,10 +77,10 @@
   reduced-motion 2/2、slice5 TUI evidence 4/4、teams.web tooltip 1/1。
   新增：Board Escape 在 `--target web` 与 TUI 都真实关闭并保留筛选；Teams tooltip
   hover 集成用例；Records export 44px 由浏览器证据断言。
-- 证据：`evidence/20261218-slice5/` — **824/824 checks、324 shots（305 unique）、5 组
+- 证据：`evidence/20261218-slice5/` — **829/829 checks、324 shots（301 unique）、5 组
   真实 nsh TUI cell dump、UNCOVERED=0、console 0/0、overflow 0**；成功面
   1280/390 × light/dark × zh/en before/after；Records 五态真实 App 壳（系统栏 + 一级
-  导航）after-only；`baseCommit=7399f9df`（最新 main）、`codeCommit=3b066b45`、
+  导航）after-only；`baseCommit=873ce0c9`（最新 main）、`codeCommit=5ba4ba71`、
   `sourceDirtyAtCapture=[]`；fail-before
   日志证明 Live/频道行/英文中文兜底/`1 filters`/TUI 字形五条断言在基线失败。
 - 取舍：Board/Bots/Teams/Identity/Secrets 的非成功态由场景 harness 驱动（真实 fixture
@@ -154,8 +154,9 @@
 - Records 390 卡片骨架尊重 `leading="none"`：无头像，标题两行 + 结果 pill + 元信息行；
   与真实 RecordsCards 同形。
 - 卡片骨架由结构产生高度（不写 fixture px）：Teams `cardLines=[2,1,2,1]` 得到 85/70/85/70，
-  Accounts `[2,2,1,1]` 得到 84/84/68/68；Bots/Groups/Records 1 行 64。capture 直接测
-  `fixture=1` 成功卡，逐卡比较（Teams/Accounts 0 差，Bots 6px，其余 0，门槛 8）。
+  Accounts `[2,2,1,1]` 得到 84/84/69/69（1 行差 1px）；Bots 70、Groups 65、Records 64。
+  capture 直接测 `fixture=1` 成功卡，逐卡比较全部 ≤8px；并记录五个 harness 包 hash，
+  断言每个包都比 UI 源码新。
 - 右对齐列骨架条在 65% 盒内右对齐（Teams 成员、Groups 成员/能力）。
 - Teams 使命 tooltip 最大宽度改为 `column.aside`，避免末行孤字。
 - Board 空白错误副标题去掉重复的 retry 句。
