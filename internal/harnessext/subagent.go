@@ -62,7 +62,35 @@ const (
 	CodeSubagentMaxDepthWidened  = "subagent_max_depth_widened"
 	CodeSubagentParentNotFound   = "parent_session_not_found"
 	CodeSubagentSpawnHostUnbound = "subagent_spawn_host_unbound"
+	// CodeSubagentNotTeamMember reports a team-run delegation to a Bot that is
+	// not one of the team's member tools (the active captain itself or a Bot
+	// outside the roster). It is a permission-shaped refusal, audited like the
+	// other spawn refusals.
+	CodeSubagentNotTeamMember = "team_member_not_in_roster"
 )
+
+// ErrSubagentNotTeamMember reports a spawn that names a Bot which is not a
+// member tool of the parent session's team. It is a value the model can read:
+// the team roster is the captain's tool surface, not an advisory list.
+var ErrSubagentNotTeamMember = errors.New("harnessext: the target bot is not a team member tool")
+
+// TeamMemberError is the structured not-a-member refusal. TeamBotID may be
+// empty when the caller cannot name the team; the ids stay readable either way.
+type TeamMemberError struct {
+	ParentSessionID uuid.UUID
+	TeamBotID       string
+	BotID           string
+}
+
+func (e *TeamMemberError) Error() string {
+	if e == nil {
+		return ErrSubagentNotTeamMember.Error()
+	}
+	return fmt.Sprintf("%s: bot %q is not a member of team %q (parent %s)",
+		ErrSubagentNotTeamMember, e.BotID, e.TeamBotID, e.ParentSessionID)
+}
+
+func (e *TeamMemberError) Unwrap() error { return ErrSubagentNotTeamMember }
 
 // Sub-agent depth encodings. The core collab.Limits.MaxDepth is a positive
 // ceiling only (0 means "inherit"); the user-facing settings below are
@@ -279,7 +307,12 @@ type SubagentResult struct {
 	SessionID       string     `json:"sessionId"`
 	ParentSessionID string     `json:"parentSessionId,omitempty"`
 	Agent           string     `json:"agent,omitempty"`
-	Error           string     `json:"error,omitempty"`
+	// BotID is the member Bot the child runs as ("" for a bindingless spawn).
+	// It makes the delegation self-describing next to SessionID and Usage: the
+	// parent can see which roster member produced the result without a second
+	// lookup.
+	BotID string `json:"botId,omitempty"`
+	Error string `json:"error,omitempty"`
 	// Depth is the collaboration depth of this child (main is 0). ModeID names
 	// the collaboration mode that owns the link.
 	Depth  int    `json:"depth"`
@@ -299,17 +332,19 @@ type SubagentResult struct {
 
 // SubagentRecord is the observable registry entry of one spawned sub-agent.
 type SubagentRecord struct {
-	ID              string          `json:"id"`
-	TenantID        string          `json:"tenantId"`
-	ParentSessionID string          `json:"parentSessionId"`
-	SessionID       string          `json:"sessionId"`
-	Task            string          `json:"task"`
-	Agent           string          `json:"agent,omitempty"`
-	Status          string          `json:"status"`
-	StartedAt       time.Time       `json:"startedAt"`
-	EndedAt         *time.Time      `json:"endedAt,omitempty"`
-	Result          *SubagentResult `json:"result,omitempty"`
-	Error           string          `json:"error,omitempty"`
+	ID              string `json:"id"`
+	TenantID        string `json:"tenantId"`
+	ParentSessionID string `json:"parentSessionId"`
+	SessionID       string `json:"sessionId"`
+	Task            string `json:"task"`
+	Agent           string `json:"agent,omitempty"`
+	// BotID is the member Bot the child runs as ("" for a bindingless spawn).
+	BotID     string          `json:"botId,omitempty"`
+	Status    string          `json:"status"`
+	StartedAt time.Time       `json:"startedAt"`
+	EndedAt   *time.Time      `json:"endedAt,omitempty"`
+	Result    *SubagentResult `json:"result,omitempty"`
+	Error     string          `json:"error,omitempty"`
 	// Origin is "spawn" or "fork"; OriginSeq is the parent ledger position a
 	// fork started at (0 for a spawn).
 	Origin    string `json:"origin,omitempty"`
@@ -503,6 +538,12 @@ type SubagentOptions struct {
 	// seam makes a direct Launch/unguarded call obey the same rule. Nil skips
 	// the check (a deployment without the identity surface).
 	BotInvoker func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error
+	// TeamMemberCheck scopes a team session's named delegation to the team's
+	// member seats. It runs after bot.invoke and before any child exists, so a
+	// captain cannot turn its roster into an advisory list by naming the active
+	// captain or an unrelated Bot. Nil keeps the pre-change behavior (bot.invoke
+	// is the only delegation gate).
+	TeamMemberCheck func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error
 	// BudgetPoll bounds the detached budget supervisor's poll (default 1s).
 	BudgetPoll time.Duration
 }
@@ -551,6 +592,7 @@ type SubagentRunner struct {
 	modeID      string
 	audit       collab.AuditSink
 	botInvoker  func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error
+	teamMember  func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error
 	budgetPoll  time.Duration
 	// budgetWatches dedupes detached budget supervisors (one per running child).
 	budgetMu      sync.Mutex
@@ -626,6 +668,7 @@ func NewSubagentRunner(opts SubagentOptions) *SubagentRunner {
 		modeID:            modeID,
 		audit:             opts.Audit,
 		botInvoker:        opts.BotInvoker,
+		teamMember:        opts.TeamMemberCheck,
 		budgetPoll:        budgetPoll,
 		budgetWatches:     make(map[string]bool),
 	}
@@ -883,6 +926,7 @@ func (r *SubagentRunner) idempotentSpawn(ctx context.Context, req SpawnRequest) 
 		SessionID:       childID.String(),
 		Task:            req.Task,
 		Agent:           req.Agent,
+		BotID:           r.spawnedBotID(req),
 		Status:          status,
 		StartedAt:       r.now(),
 		Origin:          "spawn",
@@ -958,6 +1002,7 @@ func (r *SubagentRunner) spawnThroughHost(ctx context.Context, host SubagentSpaw
 		SessionID:       ref.SessionID.String(),
 		Task:            req.Task,
 		Agent:           req.Agent,
+		BotID:           r.spawnedBotID(req),
 		Status:          "running",
 		StartedAt:       r.now(),
 		Origin:          "spawn",
@@ -1259,6 +1304,19 @@ func (r *SubagentRunner) spawnChild(ctx context.Context, req SpawnRequest) (Suba
 			}
 		}
 	}
+	// A team session's named delegation is scoped to its member seats. The
+	// check runs after bot.invoke and before any child session, event or link
+	// exists, so a refused member tool leaves nothing behind.
+	if r.teamMember != nil {
+		if target := r.spawnedBotID(req); target != "" {
+			if err := r.teamMember(ctx, req.TenantID, req.ParentSessionID, target); err != nil {
+				if errors.Is(err, ErrSubagentNotTeamMember) {
+					r.auditRefusal(ctx, req, CodeSubagentNotTeamMember, "botId", 0, 0, err.Error())
+				}
+				return SubagentRecord{}, err
+			}
+		}
+	}
 
 	childID := uuid.New()
 	key := strings.TrimSpace(req.IdempotencyKey)
@@ -1343,6 +1401,7 @@ func (r *SubagentRunner) spawnChild(ctx context.Context, req SpawnRequest) (Suba
 		SessionID:       start.SessionID.String(),
 		Task:            req.Task,
 		Agent:           req.Agent,
+		BotID:           spawnBotID,
 		Status:          "running",
 		StartedAt:       r.now(),
 		Origin:          "spawn",
@@ -1620,6 +1679,7 @@ func (r *SubagentRunner) finish(ctx context.Context, tenantID, sessionID uuid.UU
 	parentSessionID := ""
 	if record := r.lookup(sessionID); record != nil {
 		result.ParentSessionID = record.ParentSessionID
+		result.BotID = record.BotID
 		result.Origin = record.Origin
 		result.OriginSeq = record.OriginSeq
 		result.ParentTaskID = record.ParentTaskID
@@ -1674,6 +1734,9 @@ func (r *SubagentRunner) finish(ctx context.Context, tenantID, sessionID uuid.UU
 	}
 	payload.SetData("turns", fmt.Sprintf("%d", turns))
 	payload.SetData("durationMs", fmt.Sprintf("%d", result.Usage.DurationMs))
+	if result.BotID != "" {
+		payload.SetData("botId", result.BotID)
+	}
 	if r.hooks != nil {
 		r.hooks.Emit(payload)
 	}

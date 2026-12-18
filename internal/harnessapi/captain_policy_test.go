@@ -144,15 +144,16 @@ func TestValidateCaptainStartGate(t *testing.T) {
 }
 
 type captainStartEnv struct {
-	t       *testing.T
-	st      *store.Store
-	tenant  uuid.UUID
-	account store.AccountRecord
-	profile store.ProfileRecord
-	bot     store.BotRecord
-	team    store.TeamBotRecord
-	api     *Server
-	started int
+	t        *testing.T
+	st       *store.Store
+	tenant   uuid.UUID
+	account  store.AccountRecord
+	profile  store.ProfileRecord
+	bot      store.BotRecord
+	team     store.TeamBotRecord
+	api      *Server
+	started  int
+	requests []BotSessionRequest
 }
 
 func newCaptainStartEnv(t *testing.T, models []modelcfg.ModelView) *captainStartEnv {
@@ -193,10 +194,11 @@ func newCaptainStartEnv(t *testing.T, models []modelcfg.ModelView) *captainStart
 			grants:    access.Grants{access.KeyTeamBotManage: access.ScopeTenant},
 		},
 		Models: stubCatalog{models: models},
-		StartBotSession: func(context.Context, BotSessionRequest) (BotSessionResult, error) {
+		StartBotSession: func(_ context.Context, request BotSessionRequest) (BotSessionResult, error) {
 			// The seam owns the session row, so a zero call count is the
 			// assertion that the refusal created no half-started session.
 			env.started++
+			env.requests = append(env.requests, request)
 			return BotSessionResult{SessionID: uuid.New(), Seq: 1, RequestID: "req"}, nil
 		},
 		Logger: testLogger(),
@@ -290,6 +292,61 @@ func TestCaptainStartAcceptsDeclaredOff(t *testing.T) {
 	}
 	if env.started != 1 {
 		t.Fatalf("start seam called %d times, want 1", env.started)
+	}
+}
+
+// TestCaptainStartUsesFirstCaptainInRosterOrder pins task 2.1's multi-captain
+// rule at the start edge: the first captain in roster order is active, a later
+// captain is an ordinary member tool, and only the active captain's contract is
+// judged. The session seam receives the active captain, so the session ownership
+// (and the frozen run trace) names the same Bot the response reports.
+func TestCaptainStartUsesFirstCaptainInRosterOrder(t *testing.T) {
+	env := newCaptainStartEnv(t, reasoningCatalog("off", "low", "high").models)
+	worker := createCaptainTestBot(t, env.st, env.tenant, env.profile.ID, "worker-bot", "text", "off")
+	// The later captain is deliberately a realtime Bot: it is a member tool,
+	// not a captain, so the captain contract must not judge it.
+	later := createCaptainTestBot(t, env.st, env.tenant, env.profile.ID, "later-captain", "realtime", "")
+
+	domain := botteam.TeamBot{
+		ID: "multi-captain-team", Name: "Multi", Mission: "resolve tickets",
+		Roster: []botteam.RosterEntry{
+			{BotID: worker.ID, Role: botteam.RosterRoleMember},
+			{BotID: env.bot.ID, Role: botteam.RosterRoleCaptain},
+			{BotID: later.ID, Role: botteam.RosterRoleCaptain},
+		},
+	}
+	domain.Seal()
+	team, err := env.st.CreateTeamBot(context.Background(), store.TeamBotRecord{
+		TenantID: env.tenant, ID: domain.ID, Name: domain.Name, Mission: domain.Mission,
+		Roster: mustJSON(t, domain.Roster), Revision: int64(domain.Revision()), ContentHash: domain.Hash(),
+	})
+	if err != nil {
+		t.Fatalf("create multi-captain team: %v", err)
+	}
+
+	rec := env.post(t, "/v1/team-bots/"+team.ID+"/start", `{"text":"go"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("multi-captain start = %d, want 201 (body %s)", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		CaptainBotID string `json:"captainBotId"`
+		TeamBotID    string `json:"teamBotId"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode start body: %v", err)
+	}
+	if body.CaptainBotID != env.bot.ID || body.TeamBotID != team.ID {
+		t.Fatalf("start response = %+v, want captain %q of team %q", body, env.bot.ID, team.ID)
+	}
+	if env.started != 1 {
+		t.Fatalf("start seam called %d times, want 1", env.started)
+	}
+	request := env.requests[0]
+	if request.BotID != env.bot.ID || request.TeamBotID != team.ID {
+		t.Fatalf("session request = %+v, want active captain %q of team %q", request, env.bot.ID, team.ID)
+	}
+	if request.BotID == later.ID {
+		t.Fatal("a later captain seat started the team")
 	}
 }
 

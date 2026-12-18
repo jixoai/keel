@@ -301,5 +301,8 @@ func renderTeamMembers(members []RosterMember) string {
 		b.WriteString("\n")
 	}
 	b.WriteString("</team_members>")
+	b.WriteString("\nEach member is a tool: call it with agent.spawn {botId, task}. ")
+	b.WriteString("The child runs under that member Bot's own Account ∩ Harness permissions; ")
+	b.WriteString("the active captain is not a member tool.")
 	return b.String()
 }

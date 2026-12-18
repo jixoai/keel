@@ -428,13 +428,7 @@ func (s *Server) startTeamBot(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusConflict, "invalid_team_bot", err.Error())
 		return
 	}
-	captain := ""
-	for _, seat := range team.Roster {
-		if seat.Role == botteam.RosterRoleCaptain {
-			captain = seat.BotID
-			break
-		}
-	}
+	captain := team.ActiveCaptainID()
 	if captain == "" {
 		writeIdentityError(w, http.StatusConflict, "invalid_team_bot", "the roster has no captain")
 		return
