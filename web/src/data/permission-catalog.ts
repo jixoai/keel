@@ -238,6 +238,7 @@ const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "report", label: "报告", icon: "file" },
   { id: "approval", label: "审批", icon: "check" },
   { id: "decision", label: "决策", icon: "brain" },
+  { id: "vision", label: "视觉", icon: "eye" },
 ];
 
 const domainIndex = new Map(DOMAIN_ORDER.map((domain, index) => [domain.id, index]));

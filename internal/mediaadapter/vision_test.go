@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -387,16 +388,23 @@ func TestVisionGroundToolFailureRedactsReferenceAndImage(t *testing.T) {
 }
 
 func TestVisionGroundToolOutputMatchesDeskActTargetShape(t *testing.T) {
-	adapter := &VisionAdapter{Provider: &fakeVisionProvider{result: &VisionResult{
-		Provider:   VisionProviderChat,
-		Model:      "vision-model",
-		BBox:       &VisionBBox{Space: "normalized_0_1", X: 0.83, Y: 0.88, W: 0.07, H: 0.05},
-		Action:     VisionAction{Type: VisionActionClick, Button: "left", ClickCount: 1},
-		Confidence: floatPtr(0.92),
-	}}}
+	payload := []byte("\x89PNG\r\n\x1a\nframe")
+	adapter := &VisionAdapter{
+		Provider: &fakeVisionProvider{result: &VisionResult{
+			Provider:   VisionProviderChat,
+			Model:      "vision-model",
+			BBox:       &VisionBBox{Space: "normalized_0_1", X: 0.83, Y: 0.88, W: 0.07, H: 0.05},
+			Action:     VisionAction{Type: VisionActionClick, Button: "left", ClickCount: 1},
+			Confidence: floatPtr(0.92),
+		}},
+		DeskFrames: &fakeDeskFrames{
+			info: DeskFrameInfo{SnapshotID: "snap_1", Mime: "image/png", Width: 1280, Height: 832, Bytes: int64(len(payload)), SHA256: "abc"},
+			data: payload,
+		},
+	}
 	tool := NewVisionGroundTool(adapter)
 	result, err := tool.Execute(context.Background(), "call", json.RawMessage(`{
-	  "image_ref":"data:image/png;base64,AAAA",
+	  "image_ref":{"snapshot_id":"snap_1","mime":"image/png","bytes":`+strconv.Itoa(len(payload))+`, "width":1280,"height":832,"sha256":"abc"},
 	  "question":"where is send?",
 	  "frame":{"width":1280,"height":832}
 	}`), nil)
@@ -411,7 +419,7 @@ func TestVisionGroundToolOutputMatchesDeskActTargetShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	if output.Target == nil {
-		t.Fatal("target is required")
+		t.Fatal("target is required for a Desk snapshot")
 	}
 	want := VisionTarget{Kind: "bbox", Space: "normalized_0_1", X: 0.83, Y: 0.88, W: 0.07, H: 0.05}
 	if *output.Target != want {
@@ -419,5 +427,141 @@ func TestVisionGroundToolOutputMatchesDeskActTargetShape(t *testing.T) {
 	}
 	if output.Frame.Width != 1280 || output.Frame.Height != 832 {
 		t.Fatalf("frame = %+v", output.Frame)
+	}
+	if output.Image.Source != "desk_frame" || output.Image.SnapshotID != "snap_1" {
+		t.Fatalf("image = %+v", output.Image)
+	}
+}
+
+func TestVisionGroundOmitsDeskTargetForNonSnapshotImage(t *testing.T) {
+	adapter := &VisionAdapter{Provider: &fakeVisionProvider{result: &VisionResult{
+		Provider: VisionProviderChat,
+		BBox:     &VisionBBox{Space: "normalized_0_1", X: 0.1, Y: 0.2, W: 0.3, H: 0.1},
+		Action:   VisionAction{Type: VisionActionClick},
+	}}}
+	result, err := NewVisionGroundTool(adapter).Execute(context.Background(), "call", json.RawMessage(`{
+	  "image_ref":"data:image/png;base64,AAAA",
+	  "question":"where is send?"
+	}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output VisionGroundOutput
+	if err := json.Unmarshal([]byte(contentText(t, result.Content)), &output); err != nil {
+		t.Fatal(err)
+	}
+	if output.Target != nil {
+		t.Fatalf("non-Desk image produced a target: %+v", output.Target)
+	}
+	if len(output.Warnings) == 0 || !strings.Contains(strings.Join(output.Warnings, " "), "snapshot_id") {
+		t.Fatalf("warnings = %v", output.Warnings)
+	}
+	if output.BBox == nil {
+		t.Fatal("bbox is still required")
+	}
+}
+
+func TestVisionImageRefAllowsScreenshotSizedDataURL(t *testing.T) {
+	payload := strings.Repeat("A", 4000)
+	ref, err := VisionImageRefOf(json.RawMessage(`"data:image/png;base64,` + payload + `"`))
+	if err != nil {
+		t.Fatalf("data URL over the legacy 2 KiB bound was rejected: %v", err)
+	}
+	adapter := &VisionAdapter{Provider: &fakeVisionProvider{}}
+	image, fact, _, err := adapter.ResolveImageRef(context.Background(), ref, VisionFrame{})
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if image.IsZero() || fact.Source != "data" || fact.Bytes != 3000 {
+		t.Fatalf("image/fact = %+v / %+v", image, fact)
+	}
+}
+
+func TestVisionImageRefRejectsOversizeNonDataReference(t *testing.T) {
+	ref := "sha256:" + strings.Repeat("a", 3000)
+	if _, err := VisionImageRefOf(json.RawMessage(`"` + ref + `"`)); err == nil {
+		t.Fatal("oversize non-data reference was accepted")
+	}
+}
+
+func TestVisionAdapterMapsInvalidProviderResultToUpstream(t *testing.T) {
+	adapter := &VisionAdapter{Provider: &fakeVisionProvider{result: &VisionResult{
+		Provider: VisionProviderChat,
+		BBox:     &VisionBBox{Space: "normalized_0_1", X: 2, Y: 0.2, W: 0.3, H: 0.1},
+		Action:   VisionAction{Type: VisionActionClick},
+	}}}
+	ref, _ := VisionImageRefOf(json.RawMessage(`"data:image/png;base64,AAAA"`))
+	image, fact, frame, err := adapter.ResolveImageRef(context.Background(), ref, VisionFrame{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = adapter.Ground(context.Background(), VisionRequest{Image: image, ImageFact: fact, Question: "q", Frame: frame})
+	if err == nil {
+		t.Fatal("invalid provider result accepted")
+	}
+	var typed *Error
+	if !errors.As(err, &typed) || typed.Kind != KindUpstream {
+		t.Fatalf("error = %v, want upstream_error", err)
+	}
+}
+
+func TestVisionProviderErrorRedactsImagePayloads(t *testing.T) {
+	payload := strings.Repeat("A", 400)
+	provider := &fakeVisionProvider{err: &Error{
+		Family: FamilyVision, Op: "ground", Kind: KindUpstream,
+		Message: "upstream echoed data:image/png;base64," + payload,
+	}}
+	adapter := &VisionAdapter{Provider: provider}
+	ref, _ := VisionImageRefOf(json.RawMessage(`"data:image/png;base64,AAAA"`))
+	image, fact, frame, err := adapter.ResolveImageRef(context.Background(), ref, VisionFrame{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = adapter.Ground(context.Background(), VisionRequest{Image: image, ImageFact: fact, Question: "q", Frame: frame})
+	if err == nil {
+		t.Fatal("provider error returned nil")
+	}
+	message := err.Error()
+	if strings.Contains(message, payload) || strings.Contains(message, "base64,"+payload) {
+		t.Fatalf("provider error leaked the image payload: %s", message)
+	}
+	if !strings.Contains(message, "[redacted-image]") {
+		t.Fatalf("provider error was not redacted: %s", message)
+	}
+}
+
+func TestVisionAdapterQuestionLimitIsBytes(t *testing.T) {
+	provider := &fakeVisionProvider{result: &VisionResult{
+		Provider: VisionProviderChat,
+		BBox:     &VisionBBox{Space: "normalized_0_1", X: 0.1, Y: 0.2, W: 0.3, H: 0.1},
+		Action:   VisionAction{Type: VisionActionClick},
+	}}
+	adapter := &VisionAdapter{Provider: provider}
+	ref, _ := VisionImageRefOf(json.RawMessage(`"data:image/png;base64,AAAA"`))
+	image, fact, frame, err := adapter.ResolveImageRef(context.Background(), ref, VisionFrame{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	question := strings.Repeat("界", VisionMaxQuestionBytes/3+1)
+	_, err = adapter.Ground(context.Background(), VisionRequest{Image: image, ImageFact: fact, Question: question, Frame: frame})
+	if err == nil {
+		t.Fatal("multi-byte question over the byte limit was accepted")
+	}
+	if provider.calls != 0 {
+		t.Fatalf("provider was called %d times for an invalid question", provider.calls)
+	}
+}
+
+func TestVisionAdapterRejectsDotSnapshotIDs(t *testing.T) {
+	frames := &fakeDeskFrames{info: DeskFrameInfo{SnapshotID: "snap_1", Mime: "image/png", Bytes: 4}}
+	adapter := &VisionAdapter{Provider: &fakeVisionProvider{}, DeskFrames: frames}
+	for _, id := range []string{".", ".."} {
+		ref, err := VisionImageRefOf(json.RawMessage(`{"snapshot_id":"` + id + `"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := adapter.ResolveImageRef(context.Background(), ref, VisionFrame{}); err == nil {
+			t.Fatalf("snapshot id %q was accepted", id)
+		}
 	}
 }

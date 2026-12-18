@@ -308,12 +308,12 @@ func TestOwnerToolConfigureCUIsReservedForOwnerBot(t *testing.T) {
 
 func TestOwnerToolCanAssignCUToolToWorkerButNotOwnerBot(t *testing.T) {
 	backend, ctx, tenant, _ := ownerToolTestBackendSQLite(t)
-	backend.setServedTools([]string{"bash", "read", "write", "edit", "owner", "keel_computer-use_computer_use"})
-	// A worker (future Captain/member) may be configured with a CU tool: the
-	// owner tool validates against the full served tool set, not the filtered
-	// Owner Bot Harness.
+	backend.setServedTools([]string{"bash", "read", "write", "edit", "owner", "keel_computer-use_computer_use", "vision_ground"})
+	// A worker (future Captain/member) may be configured with a CU tool or the
+	// screen-reading vision grounding tool: the owner tool validates against the
+	// full served tool set, not the filtered Owner Bot Harness.
 	result, err := backend.Invoke(ctx, toolsurface.ActionCreateBot, json.RawMessage(
-		`{"name":"Captain","botId":"captain","tools":["read","keel_computer-use_computer_use"],"permissions":["file.read","plugin.invoke"]}`))
+		`{"name":"Captain","botId":"captain","tools":["read","keel_computer-use_computer_use","vision_ground"],"permissions":["file.read","plugin.invoke","vision.ground"]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,5 +347,30 @@ func TestOwnerToolCanAssignCUToolToWorkerButNotOwnerBot(t *testing.T) {
 	}
 	if string(ownerAfter.Harness) != string(ownerBefore.Harness) {
 		t.Fatalf("refused update changed the Owner Bot harness")
+	}
+	// The same guard covers the screen-reading vision grounding tool: the
+	// Owner Bot configures the workspace and never observes the screen, even
+	// when a vision provider is configured.
+	refusedVision, err := backend.Invoke(ctx, toolsurface.ActionUpdateBot, json.RawMessage(
+		`{"botId":"owner","tools":["read","vision_ground"],"permissions":["file.read","vision.ground"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refusedVision.IsError == nil || !*refusedVision.IsError {
+		t.Fatalf("update_bot gave the seeded Owner Bot vision_ground: %+v", refusedVision.StructuredContent)
+	}
+	visionProblem := decodeOwnerError(t, refusedVision.StructuredContent)
+	if visionProblem["code"] != toolsurface.CodeInvalidArguments {
+		t.Fatalf("vision code = %v, want invalid_arguments", visionProblem["code"])
+	}
+	if message := ownerString(t, visionProblem, "message"); !containsAll(message, "Owner Bot", "vision_ground") {
+		t.Fatalf("message does not explain the Owner Bot screen-observation restriction: %q", message)
+	}
+	ownerFinal, err := backend.store.GetBot(ctx, tenant, ownerBotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(ownerFinal.Harness) != string(ownerBefore.Harness) {
+		t.Fatalf("refused vision update changed the Owner Bot harness")
 	}
 }

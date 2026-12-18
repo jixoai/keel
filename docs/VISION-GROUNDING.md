@@ -22,10 +22,12 @@
 `image_ref` 接受两种形态：
 
 1. **Desk observe 帧（首选）**：`{"snapshot_id":"snap_...","mime":"image/jpeg","bytes":184320,"width":1280,"height":832,"sha256":"..."}`。
-   `mime`/`bytes`/尺寸可从 observe 的 `frame` 字段原样带入；缺省时通过 Desk loopback token 客户端读取
-   `GET /cu/v1/snapshots/{id}?frame=file` 元数据。帧字节由 `GET /cu/v1/frames/{id}` 流式读取。
+   `mime`/`bytes`/尺寸可从 observe 的 `frame` 字段带入，但它们只是**断言**：工具始终通过 Desk
+   loopback token 客户端读取 `GET /cu/v1/snapshots/{id}?frame=file` 的可信元数据并核对，
+   不一致即拒绝。帧字节由 `GET /cu/v1/frames/{id}` 流式读取。
 2. **字符串引用**：`"sha256:<hex>"`（layerfs，推荐）、`"data:image/...;base64,..."`、`"https://..."`。
-   与 `image_generate` / `video_generate` 使用同一个 `ReferenceResolver` 策略。
+   与 `image_generate` / `video_generate` 使用同一个 `ReferenceResolver` 策略；data URL 按资产上限
+   （base64 展开后约 43.7 MiB）校验，普通 URL 仍限 2 KiB。
 
 **拒绝**：任意本地路径（`path`）、任意远程 `http://` URL、对象里的 `url` 字段。Desk 帧只能走
 `snapshot_id` 的 loopback token 路径；Provider 侧 https 仍是既有策略（由 Provider 拉取）。
@@ -50,8 +52,10 @@
 ```
 
 - `bbox` 与 Desk `act.target` 的 `normalized_0_1` 完全一致：`x/y` 是左上角，`w/h` 是尺寸，均为帧的 0..1 分数。
-- `target` 可直接作为 `act` 的 `action.target` 传入（Desk 再做 `capture_bounds` 反算与验证）。
+- `target` 只在输入来自 Desk `snapshot_id` 时输出，可直接作为 `act` 的 `action.target`；layerfs/data/https
+  引用没有 `snapshot_id`，`target` 省略并带 warning，避免把不可执行的坐标交给 Desk。
 - `action.type` 只会是 `click`、`type_text`、`none`。`none` 可没有 bbox；其他动作必须有 bbox。
+  decision box 路径只提供位置，不推断动作，返回 `none` 并带 warning。
 - `confidence` 缺失时不伪造 0；Provider 明确给出时必须在 0..1。
 - `image` 只含来源/mime/字节数/sha256/snapshot_id，不含 base64、图像字节、URL 查询串、凭据或价格。
 
@@ -70,19 +74,22 @@ Provider 返回的框可以写成 `x/y/w/h`、`x/y/width/height` 或 `left/top/r
 不会自动开启 `vision_ground`。Provider/model 是部署配置，工具 schema 没有 `model`/`provider` 参数。
 
 - decision 路径：`POST {base}/v1/systemone`，一个 `box` 问题，`state.image_url` 流式传入；
-  `TypeSafe-Danger-Zone-Images: true` 头。
+  `TypeSafe-Danger-Zone-Images: true` 头；只返回框和置信度，不伪造点击动作。
 - chat 路径：`POST {base}/chat/completions`，一条 `image_url` data URL；本地小视觉模型只要实现
   OpenAI 兼容 chat completions 即可复用该路径。
 - 无凭据：工具仍存在，调用返回 typed `missing_credentials`，不发生请求。
-- 无 base URL / 不支持的 wire：不装配工具，并在 settings 路径记录 issue。
+- 无 base URL / 不支持的 wire：不装配该候选；若还有下一个候选则继续尝试，最后记录 issue。
+- decision 路径在发送前检查 adapter 的 media/body 上限，超限不打开图像流。
 
 ## 5. 内存与边界
 
 - layerfs `sha256:` 与 Desk 帧都通过 `writeMediaInputJSON` / `base64.NewEncoder` 直接流入 Provider
   请求体；**不调用 `io.ReadAll`、不构造整图 base64 字符串**。
 - 请求体估算走同一 writer 的计数 sink：blob/stream 只按声明大小计入 base64 展开长度，不打开对象。
-- Desk 帧大小上限 = `MaxAssetBytes`（默认 32 MiB）且不超过 Desk 单帧 8 MiB；超限在打开流之前拒绝。
-- HTTP 客户端有界、响应体有界（vision chat 默认 256 KiB）；超时/取消映射为 typed `timeout`/`cancelled`。
+- Desk 帧大小上限 = min(`MaxAssetBytes`, Desk 单帧 8 MiB)；chunked 响应也由 8 MiB 限流器读取，
+  超限返回 `frame_too_large`。调用方传入的 `bytes` 不能放宽上限。
+- HTTP 客户端有界、响应体有界（vision chat 默认 256 KiB）；取消/超时映射为 typed
+  `cancelled`/`timeout` 且标记不可重试；Desk 的取消/超时 cause 会透传。
 - Provider panic 在 adapter 边界恢复为 `provider_unavailable`；工具边界再兜底一次。
 - 结果、日志、错误和 audit 不包含图像字节、base64、Bearer token 或 Provider key。
 
@@ -91,11 +98,12 @@ Provider 返回的框可以写成 `x/y/w/h`、`x/y/width/height` 或 `left/top/r
 已覆盖（确定性 fake / mock Provider）：
 
 - layerfs sha256 流式图片进入请求体，且请求体不含原始字节；
-- Desk snapshot 元数据 + 帧流式读取、Bearer 注入、大小/无效 id/401/410 负向；
+- Desk snapshot 可信元数据 + 帧流式读取、Bearer 注入、大小/无效 id/点段/401/404/410/取消/超时负向；
 - decision box 与 vision chat 两条 Provider 路径的 bbox 归一化与非法答案拒绝；
 - 缺凭据 typed `missing_credentials`、无 Provider 不装配、权限 key `vision.ground`；
-- 超时/取消、响应上限、结果脱敏；
-- 输出 `target` 与 Desk `act.target` 形状一致。
+- 超时/取消（不可重试）、响应上限、chunked 帧 8 MiB 上限、结果与上游错误脱敏；
+- 仅 Desk snapshot 输出 `target`，非 Desk 引用带 warning；decision 路径不伪造动作；
+- Owner Bot（tenant-admin 持有 `vision.ground`）仍不暴露/不可自授权 `vision_ground`。
 
 **未实机验证**：真实视觉 Provider/真实 Desk 帧框选需要同机 Desk CU 与真实 key，留给 task 4.5/6.1；
 本任务不声称已通过实机框选。

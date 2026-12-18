@@ -732,6 +732,7 @@
   "identity.domain.report": "报告",
   "identity.domain.approval": "审批",
   "identity.domain.decision": "决策",
+  "identity.domain.vision": "视觉",
   "identity.accounts.tab.overview": "概览",
   "identity.accounts.tab.capabilities": "能力",
   "identity.accounts.tab.groups": "权限组",

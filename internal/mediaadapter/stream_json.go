@@ -259,6 +259,19 @@ func writeMediaInputJSON(w io.Writer, input MediaInput, store *layerfs.Store) er
 	return err
 }
 
+// streamReadError preserves a Desk coded read failure (the chunked-frame
+// ceiling) while leaving ordinary transport/read errors for providerError.
+func streamReadError(err error) error {
+	var coded interface{ DeskCode() string }
+	if errors.As(err, &coded) && coded.DeskCode() == "frame_too_large" {
+		return &Error{
+			Family: "media", Op: "stream", Kind: KindRequest,
+			Message: "Desk frame exceeds the 8 MiB contract limit", Err: err,
+		}
+	}
+	return err
+}
+
 // writeStreamInputJSON copies a bounded stream (a Desk frame) through a
 // base64 encoder directly into the request body. The stream is opened exactly
 // once on the send path; the body-size measurement pass only accounts the
@@ -298,10 +311,10 @@ func writeStreamInputJSON(w io.Writer, stream *StreamReference) error {
 	copied, copyErr := io.Copy(encoder, io.LimitReader(body, stream.Size+1))
 	closeErr := encoder.Close()
 	if copyErr != nil {
-		return copyErr
+		return streamReadError(copyErr)
 	}
 	if closeErr != nil {
-		return closeErr
+		return streamReadError(closeErr)
 	}
 	if copied != stream.Size {
 		return &Error{

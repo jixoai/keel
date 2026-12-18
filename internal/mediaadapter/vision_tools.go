@@ -69,11 +69,11 @@ func (t *VisionTool) Schema() json.RawMessage {
 	    "image_ref": {
 	      "description": "The frame/image reference. Use {\"snapshot_id\":\"snap_...\"} for a Desk observe frame (preferred), or a layerfs sha256:/data:image/.../https: reference. Local paths and remote http URLs are rejected.",
 	      "oneOf": [
-	        {"type": "string", "maxLength": 2048},
+	        {"type": "string", "maxLength": 48000000},
 	        {
 	          "type": "object",
 	          "properties": {
-	            "ref": {"type": "string", "maxLength": 2048, "description": "A layerfs sha256:, data:image/... or https: reference."},
+	            "ref": {"type": "string", "maxLength": 48000000, "description": "A layerfs sha256:, data:image/... or https: reference."},
 	            "snapshot_id": {"type": "string", "maxLength": 200, "description": "A Desk observe snapshot id; the frame is read through the paired loopback client."},
 	            "sha256": {"type": "string", "maxLength": 128, "description": "Optional Desk frame sha256 assertion."},
 	            "mime": {"type": "string", "maxLength": 64, "description": "Optional frame MIME (image/png or image/jpeg)."},
@@ -168,8 +168,13 @@ func (t *VisionTool) Execute(ctx context.Context, _ string, args json.RawMessage
 		Image:      grounded.Image,
 	}
 	if grounded.BBox != nil {
-		target := grounded.BBox.DeskTarget()
-		output.Target = &target
+		if grounded.Image.Source == "desk_frame" && grounded.Image.SnapshotID != "" {
+			target := grounded.BBox.DeskTarget()
+			output.Target = &target
+		} else {
+			output.Warnings = append(output.Warnings,
+				"target omitted: Desk act requires a snapshot_id from observe; this image reference is not act-ready")
+		}
 	}
 	raw, _ := json.Marshal(output)
 	return agentcore.AgentToolResult{
@@ -184,6 +189,7 @@ func (t *VisionTool) Execute(ctx context.Context, _ string, args json.RawMessage
 				"target":   output.Target,
 				"action":   output.Action,
 				"image":    output.Image,
+				"usage":    output.Usage,
 			},
 		},
 	}, nil

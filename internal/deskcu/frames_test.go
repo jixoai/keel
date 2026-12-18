@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 type frameServer struct {
@@ -175,4 +176,119 @@ func strconvItoa(value int) string {
 		value /= 10
 	}
 	return string(buffer[index:])
+}
+
+func TestFrameCallsPreserveContextCancellation(t *testing.T) {
+	fixture := newFrameServer(t, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+		_, _ = io.WriteString(w, `{"ok":true,"snapshot_id":"snap_1","frame":{"mode":"file","mime":"image/png","width":1,"height":1,"bytes":1,"sha256":"abc"}}`)
+	})
+	client := fixture.client(t, "desk-token")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := client.SnapshotFrame(ctx, "snap_1"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("snapshot error = %v, want context.Canceled", err)
+	}
+	if _, err := client.OpenFrame(ctx, "snap_1"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("frame error = %v, want context.Canceled", err)
+	}
+}
+
+func TestFrameCallsPreserveContextDeadline(t *testing.T) {
+	fixture := newFrameServer(t, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	})
+	client := fixture.client(t, "desk-token")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if _, err := client.SnapshotFrame(ctx, "snap_1"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("snapshot error = %v, want context.DeadlineExceeded", err)
+	}
+	if _, err := client.OpenFrame(ctx, "snap_1"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("frame error = %v, want context.DeadlineExceeded", err)
+	}
+}
+
+func TestFrameCallsRejectDotSegments(t *testing.T) {
+	fixture := newFrameServer(t, func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	})
+	client := fixture.client(t, "desk-token")
+	for _, id := range []string{".", ".."} {
+		if _, err := client.SnapshotFrame(context.Background(), id); err == nil {
+			t.Fatalf("snapshot id %q was accepted", id)
+		}
+		if _, err := client.OpenFrame(context.Background(), id); err == nil {
+			t.Fatalf("frame id %q was accepted", id)
+		}
+	}
+	if len(fixture.requests) != 0 {
+		t.Fatalf("dot snapshot ids reached the server: %+v", fixture.requests)
+	}
+}
+
+func TestLimitedFrameBodyReportsOverflow(t *testing.T) {
+	body := &limitedFrameBody{body: io.NopCloser(strings.NewReader("abcd")), remaining: 3}
+	_, err := io.ReadAll(body)
+	if err == nil {
+		t.Fatal("overflowing frame body returned no error")
+	}
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.Code != "frame_too_large" {
+		t.Fatalf("error = %v, want frame_too_large", err)
+	}
+}
+
+func TestOpenFrameRejectsNonImageContentType(t *testing.T) {
+	fixture := newFrameServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	})
+	client := fixture.client(t, "desk-token")
+	if _, err := client.OpenFrame(context.Background(), "snap_1"); err == nil {
+		t.Fatal("non-image frame content type was accepted")
+	}
+}
+
+func TestSnapshotFrameUnauthenticatedRetainsCodeWithoutToken(t *testing.T) {
+	fixture := newFrameServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"error":{"code":"unauthenticated","message":"missing bearer"}}`)
+	})
+	client := fixture.client(t, "super-secret-token")
+	_, err := client.SnapshotFrame(context.Background(), "snap_1")
+	if err == nil {
+		t.Fatal("401 accepted")
+	}
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.Code != "unauthenticated" {
+		t.Fatalf("error = %v, want unauthenticated", err)
+	}
+	if strings.Contains(err.Error(), "super-secret-token") {
+		t.Fatal("error leaked the bearer token")
+	}
+}
+
+func TestFrameRedirectIsRefused(t *testing.T) {
+	targetHits := 0
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetHits++
+		_, _ = io.WriteString(w, "redirected")
+	}))
+	defer target.Close()
+	source := newFrameServer(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	})
+	client, err := New(Options{BaseURL: source.server.URL, Token: StaticToken("desk-token")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.OpenFrame(context.Background(), "snap_1"); err == nil {
+		t.Fatal("redirect was followed")
+	}
+	if targetHits != 0 {
+		t.Fatalf("redirect target was hit %d times", targetHits)
+	}
 }

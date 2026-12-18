@@ -141,13 +141,24 @@ var ownerBotCUToolPrefixes = []string{
 	"computer_",
 }
 
-// isOwnerBotCUTool reports whether a tool name belongs to the CU execution
-// surface. The Owner Bot configures the workspace; it never observes the screen
-// or sends input.
+// ownerBotScreenToolNames are non-computer-use tools that read the screen. The
+// Owner Bot configures the workspace; it never observes the screen, even
+// through the vision grounding tool. Keep the match exact so a future tool with
+// a similar name is a deliberate addition here, not an accidental grant.
+var ownerBotScreenToolNames = map[string]bool{
+	"vision_ground": true,
+}
+
+// isOwnerBotCUTool reports whether a tool name belongs to the CU execution or
+// screen-observation surface. The Owner Bot configures the workspace; it never
+// observes the screen or sends input.
 func isOwnerBotCUTool(name string) bool {
 	normalized := strings.ToLower(strings.TrimSpace(name))
 	if normalized == "" {
 		return false
+	}
+	if ownerBotScreenToolNames[normalized] {
+		return true
 	}
 	if normalized == "keel.computer-use" {
 		return true

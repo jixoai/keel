@@ -62,14 +62,37 @@ func declaredModelIdentities(raw json.RawMessage) map[visionIdentity]bool {
 	return out
 }
 
-// chooseVisionModel picks the tenant's grounding provider. Selection is never
-// taken from the model: the tool schema has no model argument.
-func chooseVisionModel(resolved resolved, opts Options) (visionCandidate, bool) {
+// visionCandidates returns the tenant's grounding providers in preference
+// order. Selection is never taken from the model: the tool schema has no model
+// argument. Only tenant-declared provider/model identities are eligible.
+func visionCandidates(resolved resolved, opts Options) []visionCandidate {
 	declared := declaredModelIdentities(opts.Models)
+	seen := map[visionIdentity]bool{}
+	out := make([]visionCandidate, 0, 2)
+	add := func(candidate modelCandidate) {
+		vision, ok := visionCandidateFor(candidate, declared)
+		if !ok {
+			return
+		}
+		identity := visionIdentity{providerID: vision.provider.ProviderID, modelID: vision.model.ModelID}
+		if seen[identity] {
+			return
+		}
+		seen[identity] = true
+		out = append(out, vision)
+	}
 	if resolved.selection.ProviderID != "" || resolved.selection.ModelID != "" {
 		if candidate, ok := findAnyModel(resolved, resolved.selection.ProviderID, resolved.selection.ModelID); ok {
-			if vision, ok := visionCandidateFor(candidate, declared); ok {
-				return vision, true
+			add(candidate)
+		}
+	}
+	for _, provider := range resolved.resolution.Providers {
+		if provider.API.Type == modelcfg.APITypeDemo || !provider.Executable {
+			continue
+		}
+		for _, model := range provider.Models {
+			if model.Enabled && model.ProviderType == FamilyDecision {
+				add(modelCandidate{provider: provider, model: model})
 			}
 		}
 	}
@@ -78,28 +101,12 @@ func chooseVisionModel(resolved resolved, opts Options) (visionCandidate, bool) 
 			continue
 		}
 		for _, model := range provider.Models {
-			if !model.Enabled || model.ProviderType != FamilyDecision {
-				continue
-			}
-			if candidate, ok := visionCandidateFor(modelCandidate{provider: provider, model: model}, declared); ok {
-				return candidate, true
+			if model.Enabled && model.ProviderType == modelcfg.ProviderTypeLLM {
+				add(modelCandidate{provider: provider, model: model})
 			}
 		}
 	}
-	for _, provider := range resolved.resolution.Providers {
-		if provider.API.Type == modelcfg.APITypeDemo || !provider.Executable {
-			continue
-		}
-		for _, model := range provider.Models {
-			if !model.Enabled || model.ProviderType != modelcfg.ProviderTypeLLM {
-				continue
-			}
-			if candidate, ok := visionCandidateFor(modelCandidate{provider: provider, model: model}, declared); ok {
-				return candidate, true
-			}
-		}
-	}
-	return visionCandidate{}, false
+	return out
 }
 
 func visionCandidateFor(candidate modelCandidate, declared map[visionIdentity]bool) (visionCandidate, bool) {
@@ -174,11 +181,25 @@ func (p *failingVisionProvider) Ground(context.Context, mediaadapter.VisionReque
 }
 
 func buildVisionTool(resolved resolved, opts Options) (agentcore.AgentTool, FamilyState, []modelcfg.Issue) {
-	state := FamilyState{Family: FamilyVision}
-	candidate, ok := chooseVisionModel(resolved, opts)
-	if !ok {
-		return nil, state, nil
+	candidates := visionCandidates(resolved, opts)
+	if len(candidates) == 0 {
+		return nil, FamilyState{Family: FamilyVision}, nil
 	}
+	var issues []modelcfg.Issue
+	var last FamilyState
+	for _, candidate := range candidates {
+		tool, state, candidateIssues := buildVisionCandidate(candidate, opts)
+		last = state
+		if tool != nil {
+			return tool, state, candidateIssues
+		}
+		issues = append(issues, candidateIssues...)
+	}
+	return nil, last, issues
+}
+
+func buildVisionCandidate(candidate visionCandidate, opts Options) (agentcore.AgentTool, FamilyState, []modelcfg.Issue) {
+	state := FamilyState{Family: FamilyVision}
 	state.Configured = true
 	state.ProviderID, state.ModelID = candidate.provider.ProviderID, candidate.model.ModelID
 

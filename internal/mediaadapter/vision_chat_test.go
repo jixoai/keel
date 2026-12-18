@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -243,5 +244,23 @@ func TestVisionChatProviderRejectsLayerfsWithoutStore(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("blob without store accepted")
+	}
+}
+
+func TestParseVisionAnswerTruncatesLabelsAndAcceptsCaptureBounds(t *testing.T) {
+	labels := make([]string, 0, 20)
+	for i := 0; i < 20; i++ {
+		labels = append(labels, fmt.Sprintf("label-%d", i))
+	}
+	encoded, _ := json.Marshal(labels)
+	result, err := parseVisionAnswer([]byte(`{"bbox":{"space":"capture_bounds","x":0.1,"y":0.2,"w":0.3,"h":0.4},"action":{"type":"click"},"labels":` + string(encoded) + `}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.BBox == nil || result.BBox.Space != "normalized_0_1" {
+		t.Fatalf("bbox = %+v", result.BBox)
+	}
+	if len(result.Labels) != VisionMaxLabels {
+		t.Fatalf("labels = %d, want %d", len(result.Labels), VisionMaxLabels)
 	}
 }

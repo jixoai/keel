@@ -74,8 +74,11 @@ func TestDecisionVisionProviderStreamsImageAndNormalizesBox(t *testing.T) {
 	if result.BBox == nil || *result.BBox != (VisionBBox{Space: "normalized_0_1", X: 0.1, Y: 0.2, W: 0.3, H: 0.4}) {
 		t.Fatalf("bbox = %+v", result.BBox)
 	}
-	if result.Action.Type != VisionActionClick {
-		t.Fatalf("action = %+v", result.Action)
+	if result.Action.Type != VisionActionNone {
+		t.Fatalf("decision provider fabricated an action: %+v", result.Action)
+	}
+	if len(result.Warnings) == 0 || !strings.Contains(strings.Join(result.Warnings, " "), "location only") {
+		t.Fatalf("warnings = %v", result.Warnings)
 	}
 	if result.Confidence == nil || *result.Confidence != 0.8 {
 		t.Fatalf("confidence = %+v", result.Confidence)
@@ -163,5 +166,39 @@ func TestDecisionVisionProviderBoxIsJSONShapeCompatible(t *testing.T) {
 	raw, _ := json.Marshal(result.BBox.DeskTarget())
 	if string(raw) != `{"kind":"bbox","space":"normalized_0_1","x":0.1,"y":0.2,"w":0.3,"h":0.4}` {
 		t.Fatalf("desk target = %s", raw)
+	}
+}
+
+func TestDecideBoxRejectsOversizeMediaBeforeStreaming(t *testing.T) {
+	capture := &decisionCapture{}
+	server := newTypeSafeServer(t, capture, `{}`)
+	client, err := NewDecisionClient(DecisionConfig{
+		Adapter: DecisionAdapterTypeSafe, BaseURL: server.URL, APIKey: "k",
+		Model: "jev-1.14", Client: server.Client(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened := false
+	image := MediaInput{Stream: &StreamReference{
+		Source: "desk_frame", Mime: "image/png", Size: 17 << 20, MaxBytes: 32 << 20,
+		Open: func() (io.ReadCloser, error) {
+			opened = true
+			return io.NopCloser(strings.NewReader("")), nil
+		},
+	}}
+	_, err = client.DecideBox(context.Background(), image, nil, "where?")
+	if err == nil {
+		t.Fatal("oversize media accepted")
+	}
+	var typed *Error
+	if !errors.As(err, &typed) || typed.Kind != KindRequest {
+		t.Fatalf("error = %v, want request", err)
+	}
+	if opened {
+		t.Fatal("oversize media was opened")
+	}
+	if capture.requests != 0 {
+		t.Fatalf("provider was called %d times", capture.requests)
 	}
 }

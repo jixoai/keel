@@ -52,8 +52,21 @@ func (deskFrameSource) OpenFrame(ctx context.Context, snapshotID string) (io.Rea
 // deskFrameError turns a Desk client failure into the vision family's typed
 // error. A missing token is missing_credentials (readable, non-retryable), a
 // stale/oversized/unauthorized frame is a request/config failure, and a
-// transport or server failure stays retryable. The token is never formatted.
+// transport or server failure stays retryable. A cancelled or timed-out request
+// is never described as retryable. The token is never formatted.
 func deskFrameError(op string, err error) error {
+	if errors.Is(err, context.Canceled) {
+		return &mediaadapter.Error{
+			Family: mediaadapter.FamilyVision, Op: op, Kind: mediaadapter.KindCancelled,
+			Message: "Desk frame request was cancelled", Retryable: false, Err: err,
+		}
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &mediaadapter.Error{
+			Family: mediaadapter.FamilyVision, Op: op, Kind: mediaadapter.KindTimeout,
+			Message: "Desk frame request timed out", Retryable: false, Err: err,
+		}
+	}
 	if errors.Is(err, deskcu.ErrAuthMissing) {
 		return &mediaadapter.Error{
 			Family: mediaadapter.FamilyVision, Op: op, Kind: mediaadapter.KindMissingCredentials,
@@ -65,7 +78,8 @@ func deskFrameError(op string, err error) error {
 		kind := mediaadapter.KindUpstream
 		retryable := apiErr.Retryable
 		switch apiErr.Code {
-		case "invalid_argument", "stale_snapshot", "frame_too_large":
+		case "invalid_argument", "stale_snapshot", "frame_too_large", "not_found",
+			"snapshot_expired", "response_too_large", "invalid_response":
 			kind = mediaadapter.KindRequest
 			retryable = false
 		case "unauthenticated", "permission_denied":

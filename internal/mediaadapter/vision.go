@@ -26,8 +26,14 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
+)
+
+var (
+	visionDataURLPattern    = regexp.MustCompile(`(?i)data:image/[a-z0-9.+-]+(?:;base64)?,[^\s"'<>]+`)
+	visionLongBase64Pattern = regexp.MustCompile(`[A-Za-z0-9+/]{120,}={0,2}`)
 )
 
 // Vision provider kinds.
@@ -52,6 +58,13 @@ const (
 	VisionMaxReferenceLen  = 2048
 	VisionMaxSnapshotID    = 200
 	VisionMaxLabels        = 16
+	// visionMaxDataURLBytes bounds an inline image reference by the asset
+	// policy, not by the short URL limit: a normal screenshot data URL is
+	// larger than 2 KiB. Base64 expands three bytes to four, plus the prefix.
+	visionMaxDataURLBytes = DefaultAssetBytes/3*4 + 4096
+	// maxDeskFrameBytes is the Desk contract's single-frame ceiling. A
+	// caller-supplied `bytes` above it must not widen the stream bound.
+	maxDeskFrameBytes = 8 << 20
 )
 
 // VisionFrame names the coordinate space the bbox is relative to. Desk's
@@ -226,8 +239,10 @@ func (a *VisionAdapter) Ground(ctx context.Context, req VisionRequest) (*VisionR
 	}
 	result.Image = req.ImageFact
 	if fields := ValidateVisionResult(result); len(fields) > 0 {
-		return nil, requestError(FamilyVision, "answer",
-			"vision provider returned an invalid grounding answer", fields)
+		return nil, &Error{
+			Family: FamilyVision, Op: "answer", Kind: KindUpstream,
+			Message: "vision provider returned an invalid grounding answer", Fields: fields,
+		}
 	}
 	return result, nil
 }
@@ -257,6 +272,11 @@ func (a *VisionAdapter) ResolveImageRef(ctx context.Context, ref VisionImageRef,
 		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
 			"image_ref is empty", []FieldError{{Field: "image_ref", Message: "a reference is required"}})
 	}
+	if !visionReferenceWithinLimit(reference) {
+		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
+			"image_ref exceeds the reference size limit",
+			[]FieldError{{Field: "image_ref", Message: "reference is too long"}})
+	}
 	resolver := a.References
 	if resolver == nil {
 		resolver = &ReferenceResolver{MaxBytes: a.maxBytes()}
@@ -273,7 +293,7 @@ func (a *VisionAdapter) ResolveImageRef(ctx context.Context, ref VisionImageRef,
 
 func (a *VisionAdapter) resolveDeskFrame(ctx context.Context, ref VisionImageRef, frame VisionFrame) (MediaInput, MediaInputFact, VisionFrame, error) {
 	snapshotID := strings.TrimSpace(ref.SnapshotID)
-	if len(snapshotID) > VisionMaxSnapshotID || strings.ContainsAny(snapshotID, "\x00\r\n\t/\\") {
+	if snapshotID == "." || snapshotID == ".." || len(snapshotID) > VisionMaxSnapshotID || strings.ContainsAny(snapshotID, "\x00\r\n\t/\\") {
 		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
 			"snapshot_id is not a valid opaque id",
 			[]FieldError{{Field: "image_ref.snapshot_id", Message: "invalid snapshot id"}})
@@ -282,25 +302,24 @@ func (a *VisionAdapter) resolveDeskFrame(ctx context.Context, ref VisionImageRef
 		return MediaInput{}, MediaInputFact{}, frame, configError(FamilyVision, "resolve",
 			"Desk frame references need a configured Desk loopback client; configure Desk CU pairing or use a sha256:/data:/https: reference")
 	}
-	info := DeskFrameInfo{}
-	needInfo := strings.TrimSpace(ref.Mime) == "" || ref.Bytes <= 0 || ref.Width <= 0 || ref.Height <= 0
-	if needInfo {
-		discovered, err := a.DeskFrames.Snapshot(ctx, snapshotID)
-		if err != nil {
-			var typed *Error
-			if errors.As(err, &typed) {
-				return MediaInput{}, MediaInputFact{}, frame, typed
-			}
-			return MediaInput{}, MediaInputFact{}, frame, &Error{
-				Family: FamilyVision, Op: "resolve", Kind: KindUpstream,
-				Message: "Desk frame metadata could not be read: " + sanitize(err.Error(), ""), Err: err,
-			}
+	// Always read the trusted metadata. Caller-supplied observe fields are
+	// assertions checked against it, not a way to skip the Desk read (and thus
+	// skip sha256/size validation).
+	discovered, err := a.DeskFrames.Snapshot(ctx, snapshotID)
+	if err != nil {
+		var typed *Error
+		if errors.As(err, &typed) {
+			return MediaInput{}, MediaInputFact{}, frame, typed
 		}
-		info = discovered
+		return MediaInput{}, MediaInputFact{}, frame, &Error{
+			Family: FamilyVision, Op: "resolve", Kind: KindUpstream,
+			Message: "Desk frame metadata could not be read: " + sanitize(err.Error(), ""), Err: err,
+		}
 	}
+	info := discovered
 	info.SnapshotID = snapshotID
 	if info.Mime == "" {
-		info.Mime = ref.Mime
+		info.Mime = strings.TrimSpace(ref.Mime)
 	}
 	if info.Bytes <= 0 {
 		info.Bytes = ref.Bytes
@@ -313,10 +332,41 @@ func (a *VisionAdapter) resolveDeskFrame(ctx context.Context, ref VisionImageRef
 	}
 	if info.SHA256 == "" {
 		info.SHA256 = strings.TrimSpace(ref.SHA256)
-	} else if supplied := strings.TrimSpace(ref.SHA256); supplied != "" && !strings.EqualFold(supplied, info.SHA256) {
+	}
+	if supplied := strings.TrimSpace(ref.Mime); supplied != "" && discovered.Mime != "" && !strings.EqualFold(supplied, discovered.Mime) {
+		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
+			"snapshot mime does not match the Desk metadata",
+			[]FieldError{{Field: "image_ref.mime", Message: "mime mismatch"}})
+	}
+	if ref.Bytes > 0 && discovered.Bytes > 0 && ref.Bytes != discovered.Bytes {
+		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
+			"snapshot bytes do not match the Desk metadata",
+			[]FieldError{{Field: "image_ref.bytes", Message: "byte size mismatch"}})
+	}
+	if ref.Width > 0 && discovered.Width > 0 && ref.Width != discovered.Width {
+		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
+			"snapshot width does not match the Desk metadata",
+			[]FieldError{{Field: "image_ref.width", Message: "width mismatch"}})
+	}
+	if ref.Height > 0 && discovered.Height > 0 && ref.Height != discovered.Height {
+		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
+			"snapshot height does not match the Desk metadata",
+			[]FieldError{{Field: "image_ref.height", Message: "height mismatch"}})
+	}
+	if supplied := strings.TrimSpace(ref.SHA256); supplied != "" && info.SHA256 != "" && !strings.EqualFold(supplied, info.SHA256) {
 		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
 			"snapshot sha256 does not match the Desk metadata",
 			[]FieldError{{Field: "image_ref.sha256", Message: "sha256 mismatch"}})
+	}
+	if frame.Width > 0 && info.Width > 0 && frame.Width != info.Width {
+		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
+			"frame width does not match the Desk metadata",
+			[]FieldError{{Field: "frame.width", Message: "width mismatch"}})
+	}
+	if frame.Height > 0 && info.Height > 0 && frame.Height != info.Height {
+		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
+			"frame height does not match the Desk metadata",
+			[]FieldError{{Field: "frame.height", Message: "height mismatch"}})
 	}
 	mime := supportedImageMIME(info.Mime)
 	if mime == "" {
@@ -330,6 +380,14 @@ func (a *VisionAdapter) resolveDeskFrame(ctx context.Context, ref VisionImageRef
 			[]FieldError{{Field: "image_ref.bytes", Message: "frame byte size is required"}})
 	}
 	limit := a.maxBytes()
+	if limit > maxDeskFrameBytes {
+		limit = maxDeskFrameBytes
+	}
+	if info.Bytes > maxDeskFrameBytes {
+		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
+			fmt.Sprintf("Desk frame is %d bytes, over the %d-byte frame limit", info.Bytes, maxDeskFrameBytes),
+			[]FieldError{{Field: "image_ref.bytes", Message: "frame is over the Desk frame limit"}})
+	}
 	if info.Bytes > limit {
 		return MediaInput{}, MediaInputFact{}, frame, requestError(FamilyVision, "resolve",
 			fmt.Sprintf("Desk frame is %d bytes, over the %d-byte limit", info.Bytes, limit),
@@ -376,9 +434,9 @@ func VisionImageRefOf(raw json.RawMessage) (VisionImageRef, error) {
 			return VisionImageRef{}, requestError(FamilyVision, "parse", "image_ref is not a valid string",
 				[]FieldError{{Field: "image_ref", Message: "invalid string"}})
 		}
-		if len(reference) > VisionMaxReferenceLen {
+		if !visionReferenceWithinLimit(reference) {
 			return VisionImageRef{}, requestError(FamilyVision, "parse",
-				fmt.Sprintf("image_ref exceeds the %d-byte limit", VisionMaxReferenceLen),
+				"image_ref exceeds the reference size limit",
 				[]FieldError{{Field: "image_ref", Message: "reference is too long"}})
 		}
 		return VisionImageRef{Ref: reference}, nil
@@ -396,12 +454,36 @@ func VisionImageRefOf(raw json.RawMessage) (VisionImageRef, error) {
 			"image_ref object has an unknown or invalid field: "+err.Error(),
 			[]FieldError{{Field: "image_ref", Message: "invalid reference object"}})
 	}
-	if len(trimmed) > VisionMaxReferenceLen {
+	if !visionReferenceWithinLimit(ref.Ref) || len(trimmed) > visionMaxDataURLBytes+4096 {
 		return VisionImageRef{}, requestError(FamilyVision, "parse",
-			fmt.Sprintf("image_ref exceeds the %d-byte limit", VisionMaxReferenceLen),
+			"image_ref exceeds the reference size limit",
 			[]FieldError{{Field: "image_ref", Message: "reference is too long"}})
 	}
 	return ref, nil
+}
+
+// visionReferenceWithinLimit applies the short URL bound to normal references
+// and the asset bound (base64-expanded) to an inline data URL.
+func visionReferenceWithinLimit(reference string) bool {
+	if len(reference) <= VisionMaxReferenceLen {
+		return true
+	}
+	return hasPrefixFold(reference, "data:") && len(reference) <= visionMaxDataURLBytes
+}
+
+// resolvedMediaBytes is the decoded byte size when it is known without
+// fetching (layerfs blob, Desk stream or validated data URL).
+func resolvedMediaBytes(input MediaInput) int64 {
+	switch {
+	case input.Blob != nil:
+		return input.Blob.Size
+	case input.Stream != nil:
+		return input.Stream.Size
+	case input.DataBytes > 0:
+		return input.DataBytes
+	default:
+		return 0
+	}
 }
 
 // ValidateVisionResult enforces the answer contract. It never repairs an
@@ -511,9 +593,35 @@ func visionProviderError(err error) error {
 		if copied.Op == "" {
 			copied.Op = "ground"
 		}
+		copied.Message = sanitizeVisionMessage(copied.Message)
+		copied.Fields = sanitizeVisionFields(copied.Fields)
 		return &copied
 	}
-	return providerError(FamilyVision, "ground", err)
+	wrapped := providerError(FamilyVision, "ground", err)
+	copied := *wrapped
+	copied.Message = sanitizeVisionMessage(copied.Message)
+	copied.Fields = sanitizeVisionFields(copied.Fields)
+	return &copied
+}
+
+func sanitizeVisionFields(fields []FieldError) []FieldError {
+	if len(fields) == 0 {
+		return fields
+	}
+	out := make([]FieldError, len(fields))
+	for index, field := range fields {
+		out[index] = FieldError{Field: field.Field, Message: sanitizeVisionMessage(field.Message)}
+	}
+	return out
+}
+
+// sanitizeVisionMessage removes inline image payloads an upstream error body
+// may echo. The generic sanitizer only knows the credential; a Provider error
+// can otherwise return the first 512 bytes of a data URL.
+func sanitizeVisionMessage(message string) string {
+	message = visionDataURLPattern.ReplaceAllString(message, "[redacted-image]")
+	message = visionLongBase64Pattern.ReplaceAllString(message, "[redacted-base64]")
+	return sanitize(message, "")
 }
 
 // normalizeBBoxRaw accepts the bbox shapes providers actually return.

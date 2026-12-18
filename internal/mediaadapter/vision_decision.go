@@ -51,9 +51,10 @@ func (p *DecisionVisionProvider) Ground(ctx context.Context, req VisionRequest) 
 		Provider:   VisionProviderDecision,
 		Model:      outcome.Model,
 		BBox:       bbox,
-		Action:     VisionAction{Type: VisionActionClick},
+		Action:     VisionAction{Type: VisionActionNone},
 		Confidence: &confidence,
 		Usage:      outcome.Usage,
+		Warnings:   []string{"decision box provider supplies a location only; choose the action from the task context"},
 	}, nil
 }
 
@@ -87,6 +88,12 @@ func (c *DecisionClient) DecideBox(ctx context.Context, image MediaInput, store 
 	if !containsString(c.descriptor.InputModalities, "image") {
 		return nil, configError(FamilyDecision, "decide",
 			fmt.Sprintf("adapter %s does not accept image input", c.descriptor.Adapter))
+	}
+	mediaBytes := resolvedMediaBytes(image)
+	if c.descriptor.MaxMediaBytes > 0 && mediaBytes > c.descriptor.MaxMediaBytes {
+		return nil, requestError(FamilyDecision, "decide",
+			fmt.Sprintf("image is %d bytes, over the %d-byte media limit", mediaBytes, c.descriptor.MaxMediaBytes),
+			[]FieldError{{Field: "image_ref", Message: "image is over the adapter's media limit"}})
 	}
 	instructions, err := json.Marshal(question)
 	if err != nil {
@@ -132,6 +139,11 @@ func (c *DecisionClient) DecideBox(ctx context.Context, image MediaInput, store 
 			err = attachRequestFacts(err, facts)
 		}
 	}()
+	if c.descriptor.MaxBodyBytes > 0 && facts.BodyBytesEstimate > c.descriptor.MaxBodyBytes {
+		return c.failure(DefaultDecisionPolicy(), 1, requestError(FamilyDecision, "decide",
+			fmt.Sprintf("request body is %d bytes, over the %d-byte body limit", facts.BodyBytesEstimate, c.descriptor.MaxBodyBytes),
+			[]FieldError{{Field: "image_ref", Message: "image is over the adapter's body limit"}}))
+	}
 	body := streamJSONBody(writeBody)
 	defer func() { _ = body.Close() }()
 	headers := map[string]string{"TypeSafe-Danger-Zone-Images": "true"}

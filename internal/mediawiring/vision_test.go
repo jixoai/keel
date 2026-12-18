@@ -100,12 +100,14 @@ func visionChatDocument(serverURL string) json.RawMessage {
 }
 
 type fakeDeskFrameSource struct {
-	info   mediaadapter.DeskFrameInfo
-	data   []byte
-	opened int
+	info      mediaadapter.DeskFrameInfo
+	data      []byte
+	opened    int
+	snapshots int
 }
 
 func (f *fakeDeskFrameSource) Snapshot(context.Context, string) (mediaadapter.DeskFrameInfo, error) {
+	f.snapshots++
 	return f.info, nil
 }
 
@@ -150,8 +152,11 @@ func TestBuildWiresDecisionVisionGroundingTool(t *testing.T) {
 	if output.BBox == nil || *output.BBox != (mediaadapter.VisionBBox{Space: "normalized_0_1", X: 0.1, Y: 0.2, W: 0.3, H: 0.4}) {
 		t.Fatalf("bbox = %+v", output.BBox)
 	}
-	if output.Target == nil || output.Target.Kind != "bbox" || output.Target.Space != "normalized_0_1" {
-		t.Fatalf("target = %+v", output.Target)
+	if output.Target != nil {
+		t.Fatalf("non-Desk layerfs reference produced a target: %+v", output.Target)
+	}
+	if len(output.Warnings) == 0 || !strings.Contains(strings.Join(output.Warnings, " "), "snapshot_id") {
+		t.Fatalf("warnings = %v", output.Warnings)
 	}
 	if output.Image.Source != "blob" || output.Image.Bytes != int64(len(bytes)) {
 		t.Fatalf("image fact = %+v", output.Image)
@@ -275,8 +280,14 @@ func TestVisionGroundUsesDeskSnapshotStream(t *testing.T) {
 	if output.Image.Source != "desk_frame" || output.Image.SnapshotID != "snap_1" {
 		t.Fatalf("image fact = %+v", output.Image)
 	}
+	if output.Target == nil || output.Target.Kind != "bbox" || output.Target.Space != "normalized_0_1" {
+		t.Fatalf("act-ready target = %+v", output.Target)
+	}
 	if frames.opened != 1 {
 		t.Fatalf("frame opened %d times", frames.opened)
+	}
+	if frames.snapshots != 1 {
+		t.Fatalf("trusted metadata read %d times, want 1 even with caller metadata", frames.snapshots)
 	}
 	request := findRequest(t, fixture.snapshot(), "/chat/completions")
 	if !strings.Contains(request.Body, base64.StdEncoding.EncodeToString(payload)) {
@@ -312,4 +323,32 @@ func TestVisionGroundRejectsRemoteURLs(t *testing.T) {
 func jsonInt(value int) string {
 	encoded, _ := json.Marshal(value)
 	return string(encoded)
+}
+
+func TestVisionGroundRejectsForgedDeskMetadata(t *testing.T) {
+	fixture := newVisionFixture(t)
+	payload := []byte("\x89PNG\r\n\x1a\nframe")
+	frames := &fakeDeskFrameSource{
+		info: mediaadapter.DeskFrameInfo{
+			SnapshotID: "snap_1", Mime: "image/png", Width: 1280, Height: 832,
+			Bytes: int64(len(payload)), SHA256: "abc",
+		},
+		data: payload,
+	}
+	result := Build(Options{
+		Models:     visionChatDocument(fixture.server.URL),
+		Credential: credentialLookup(map[string]string{"VISION_KEY": "vision-key"}),
+		Artifacts:  openArtifactStore(t),
+		HTTPClient: fixture.server.Client(),
+		DeskFrames: frames,
+	})
+	outcome := runTool(t, result.Tools, "vision_ground",
+		`{"image_ref":{"snapshot_id":"snap_1","mime":"image/png","bytes":`+jsonInt(len(payload)+1)+`,"width":1280,"height":832,"sha256":"abc"},"question":"where?"}`,
+		"session-vision")
+	if !outcome.IsError {
+		t.Fatal("forged bytes were accepted")
+	}
+	if frames.opened != 0 || fixture.count("/chat/completions") != 0 {
+		t.Fatal("forged metadata reached the frame or provider")
+	}
 }
