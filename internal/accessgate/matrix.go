@@ -619,6 +619,16 @@ var rules = []Rule{
 	route(http.MethodPost, "/v1/media/llm/chat", ModeKey, access.KeyMediaInvoke),
 	route(http.MethodPost, "/v1/media/audio/speech", ModeKey, access.KeyMediaInvoke),
 	route(http.MethodPost, "/v1/media/audio/transcriptions", ModeKey, access.KeyMediaInvoke),
+	// External media jobs (jixoai/keel#487): submit/cancel spend provider
+	// budget, so they carry the invoke key; reading a job is tenant-level
+	// observation, the same key as capabilities.
+	route(http.MethodPost, "/v1/media/jobs", ModeKey, access.KeyMediaInvoke),
+	route(http.MethodGet, "/v1/media/jobs/{id}", ModeKey, access.KeyMediaRead),
+	route(http.MethodPost, "/v1/media/jobs/{id}/cancel", ModeKey, access.KeyMediaInvoke),
+	// Job artifacts are tenant-scoped media reads: the handler also requires
+	// the job to list the blob, and the layerfs reader re-checks owner.
+	route(http.MethodGet, "/v1/media/jobs/{id}/artifacts/{ref}", ModeKey, access.KeyMediaRead),
+	route(http.MethodHead, "/v1/media/jobs/{id}/artifacts/{ref}", ModeKey, access.KeyMediaRead),
 
 	// --- application discovery and quota ------------------------------------
 	route(http.MethodGet, "/v1/capabilities", ModeKey, access.KeyAppRead),

@@ -39,6 +39,10 @@ type VideoBatch struct {
 	Model  string
 	Assets []ProviderAsset
 	Usage  Usage
+	// TaskID is the provider's asynchronous job handle when the wire created
+	// one. It is the durable handle an external job surfaces on timeout/failure;
+	// providers that generate synchronously leave it empty.
+	TaskID string
 	// BodyBytes is the serialized request body size the wire measured before
 	// sending. Zero for providers that do not build an HTTP body.
 	BodyBytes int64
@@ -54,6 +58,10 @@ type VideoResult struct {
 	Model  string     `json:"model"`
 	Videos []Artifact `json:"videos"`
 	Usage  Usage      `json:"usage"`
+	// TaskID is the provider's asynchronous job handle when one exists. It is
+	// deliberately not part of the model-facing JSON; the external media job
+	// surface persists it so a restart can resume the same provider task.
+	TaskID string `json:"-"`
 	// BodyBytes is the wire's pre-send serialized body size (see VideoBatch).
 	BodyBytes int64 `json:"-"`
 }
@@ -131,7 +139,7 @@ func (a *VideoAdapter) Generate(ctx context.Context, session string, req VideoRe
 		batch.Assets = batch.Assets[:MaxVideosPerCall]
 	}
 
-	result := VideoResult{Model: firstNonEmpty(batch.Model, req.Model), Usage: batch.Usage, BodyBytes: batch.BodyBytes}
+	result := VideoResult{Model: firstNonEmpty(batch.Model, req.Model), Usage: batch.Usage, TaskID: batch.TaskID, BodyBytes: batch.BodyBytes}
 	// The persisted assets are the objective count; a provider-reported video
 	// count (or one from a batch that was truncated above) must not double-count.
 	result.Usage.Videos = 0

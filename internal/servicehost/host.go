@@ -774,6 +774,13 @@ func (r *Runtime) tenantConfig() host.TenantConfig {
 	return r.tenant
 }
 
+// TenantConfig returns a copy of the tenant document the runtime currently
+// serves. It is a read-only snapshot for out-of-band callers (the external
+// media job worker rebuilding a tool from the current generation).
+func (r *Runtime) TenantConfig() host.TenantConfig {
+	return r.tenantConfig()
+}
+
 // cloneModelDocument copies raw JSON so a caller can never mutate the runtime's
 // document (or have its own mutated) through the returned slice.
 func cloneModelDocument(document json.RawMessage) json.RawMessage {
