@@ -73,3 +73,16 @@ test("TUI: 密钥 English — list, form, preview and empty copy are English", a
   await app.waitFor("id:secret-preview-fresh-key");
   expect(app.texts().join("\n")).toContain("sk-liv…klmnop");
 }, 120_000);
+
+test("TUI: Slice 4 — 加载态是与行同形的骨架，不是 spinner", async () => {
+  const app = await open(HARNESS, {
+    width: 390,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true, scenario: "loading" } },
+  });
+  await app.waitFor("id:settings-secrets-loading");
+  expect(app.shows("id:settings-secrets-skeleton-0")).toBe(true);
+  expect(app.shows("id:settings-secrets-skeleton-2")).toBe(true);
+  expect(app.texts().join("\n")).not.toContain("正在读取密钥");
+}, 120_000);

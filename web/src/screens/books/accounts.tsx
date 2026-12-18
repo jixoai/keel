@@ -309,12 +309,12 @@ export function AccountsPage() {
   const noData = () => (identityAccess.accountsLoading() || identityAccess.accountsError() !== null) && all().length === 0;
   const busy = () => identityAccess.accountsLoading() || identityAccess.accountsError() !== null;
   return (
-    <ScrollArea testID="accounts-page-scroll" accessibilityLabel={t("identity.accounts.unknownName")} style={{ flex: 1, minHeight: 0 }}>
+    <ScrollArea testID="accounts-page-scroll" accessibilityLabel={t("identity.accounts.title")} style={{ flex: 1, minHeight: 0 }}>
       <View style={{ flexDirection: "column", gap: space.lg }}>
         <SheetHead
           testID="accounts-head"
           kicker={{ icon: "shield", text: t("identity.accounts.kicker") }}
-          title={t("identity.accounts.unknownName")}
+          title={t("identity.accounts.title")}
           description={t("identity.accounts.description")}
           facts={[
             { label: t("identity.accounts.totalLabel"), value: noData() ? "—" : t("identity.accounts.totalValue", { count: all().length }) },
@@ -491,15 +491,12 @@ function AccountsTable() {
     <Table
       testID="accounts-table"
       bare
-      columns="minmax(0, 1fr) 80px minmax(0, 1fr) 110px 120px"
+      columns="minmax(0, 1fr) minmax(0, 1.2fr) 110px 120px"
       accessibilityLabel={t("identity.accounts.listLabel")}
     >
       <TableHeaderRow testID="accounts-table-head">
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.account")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.type")}</Text>
         </Th>
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.groups")}</Text>
@@ -526,13 +523,10 @@ function AccountsTable() {
                     {row().displayName || row().username}
                   </Text>
                   <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                    {row().username}
+                    {row().username} · {accountKindLabel(row().kind)}
                   </Text>
                 </View>
               </PressRow>
-            </Td>
-            <Td>
-              <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{accountKindLabel(row().kind)}</Text>
             </Td>
             <Td>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>

@@ -339,8 +339,9 @@ test("WEB: 1280——5 主 tab 单行 + 子 chips、同步失败行单行，无�
   const tablist = view.layout("id:board-state-tablist");
   expect(strip).toBeDefined();
   expect(tablist).toBeDefined();
-  // A single 38px primary row; the chips sit below it at 32px.
-  expect(strip!.height).toBeGreaterThan(44);
+  // One toolbar row at 1280: the tabs and the open sub-chips share the row,
+  // and the five Select controls are not laid out until Filters opens.
+  expect(strip!.height).toBeLessThanOrEqual(48);
   expect(tablist!.height).toBeLessThanOrEqual(44);
   const rows = new Set<number>();
   for (const state of PRIMARY_STATES) {
@@ -355,9 +356,13 @@ test("WEB: 1280——5 主 tab 单行 + 子 chips、同步失败行单行，无�
   const chips = view.layout("id:board-state-chips");
   expect(chips).toBeDefined();
   expect(chips!.clipped).toBe(false);
+  expect(Math.abs(centerY(chips!) - centerY(tablist!))).toBeLessThanOrEqual(6);
+  expect(chips!.x).toBeGreaterThanOrEqual(right(tablist!) - 1);
   for (const state of SUB_STATES) {
     expect(view.layout(`id:board-state-chip-${state}`)).toBeDefined();
   }
+  expect(view.shows("id:board-filter-bar")).toBe(false);
+  expect(view.shows("id:board-filter-open")).toBe(true);
   // Desktop keeps the native indicator: no per-tab underline or tray.
   expect(view.shows("id:board-state-tab-open-underline")).toBe(false);
   expect(view.viewStyle("id:board-state-tab-open")?.backgroundColor).toBeUndefined();
@@ -400,10 +405,16 @@ test("WEB: 1440 控件按角色落到 kit 尺寸令牌（按钮 34 / tabs 38 / d
   const view = await openBoard(1440);
   if (!(await browserTarget(view))) return;
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
-  // Standard actions and form fields share the 34px field shell.
+  // Standard actions and form fields share the 34px field shell. The five
+  // Selects are mounted by the Filters sheet, so measure them there.
   expect(heightOf(view, "id:board-new-task")).toBe(34);
+  expect(heightOf(view, "id:board-filter-open")).toBe(34);
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
   expect(heightOf(view, "id:board-filter-channel")).toBe(34);
   expect(heightOf(view, "id:board-filter-archive")).toBe(34);
+  await view.press("id:board-filter-done");
+  await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
   // View tabs are the 38px tab line; dense chrome (shortcut icon) stays 28.
   expect(heightOf(view, "id:board-view-queue")).toBe(38);
   expect(heightOf(view, "id:board-state-tab-open")).toBe(38);

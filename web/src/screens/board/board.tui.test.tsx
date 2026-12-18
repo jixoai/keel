@@ -48,6 +48,17 @@ async function openBoard(width = 1440) {
   return view;
 }
 
+/** The five Select controls live behind the one Filters entry at every width. */
+async function openFilters(view: Awaited<ReturnType<typeof openBoard>>) {
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+}
+
+async function closeFilters(view: Awaited<ReturnType<typeof openBoard>>) {
+  await view.press("id:board-filter-done");
+  await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+}
+
 /** The same route at an exact viewport height, with a seeded device store:
  * the board's layout preference must be restored from `nsh/storage`. */
 async function openBoardAt(width: number, height: number, storage?: Record<string, string>) {
@@ -115,8 +126,9 @@ test("TUI: 任务队列——状态 tabs、最早优先、行内状态/依赖/�
   expect(texts).toContain("已认领");
   // The claimed row's countdown is local text, not a server "live" claim.
   expect(texts).toMatch(/剩余 \d/);
-  // Filters are real controls; the archived toggle shows the archived row and
-  // no open rows.
+  // Filters are real controls behind the one Filters entry; the archived
+  // toggle shows the archived row and no open rows.
+  await openFilters(view);
   await view.press("id:board-filter-archive");
   await view.waitFor("id:board-row-826", { timeout: 20_000 });
   await view.waitUntil(() => !view.shows("id:board-row-812"), { timeout: 20_000 });
@@ -124,6 +136,7 @@ test("TUI: 任务队列——状态 tabs、最早优先、行内状态/依赖/�
   expect(view.accessibility("id:board-row-state-826")?.label).toBe("已完成");
   await view.press("id:board-filter-clear");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  await closeFilters(view);
   // Completed is one state tab away; the row shows its terminal badge.
   await view.press("id:board-state-tab-completed");
   await view.waitFor("id:board-row-818", { timeout: 20_000 });
@@ -139,7 +152,9 @@ test("TUI: Project 筛选只显示项目 Bot 的任务，打开任务保留筛�
   expect(view.shows("id:board-row-824")).toBe(true);
   expect(view.shows("id:board-row-812")).toBe(false);
   expect(view.shows("id:board-row-809")).toBe(false);
+  await openFilters(view);
   expect(view.shows("id:board-filter-project")).toBe(true);
+  await closeFilters(view);
   expect(view.texts().join("\n")).toContain("项目：发布准备");
   // A task thread keeps the Project filter in the address, and Back returns to
   // the filtered queue (not an unfiltered one).
@@ -160,13 +175,17 @@ test("TUI: Project 筛选空态说明已读取窗口，并给出返回项目", a
   expect(texts).toContain("当前已读取的任务里没有这个项目的工作");
   expect(view.shows("id:board-project-empty-back")).toBe(true);
   // The project filter itself is available; only the intersection is empty.
+  await openFilters(view);
   expect(view.shows("id:board-filter-project")).toBe(true);
+  await closeFilters(view);
 }, 120_000);
 
 test("TUI: Project 筛选缺少 project.read 时给权限面，不显示未过滤队列", async () => {
   const view = await harness(1440, "project-permission");
   await view.waitFor("id:board-project-permission", { timeout: 20_000 });
+  await openFilters(view);
   expect(view.shows("id:board-filter-project")).toBe(false);
+  await closeFilters(view);
   expect(view.shows("id:board-row-798")).toBe(false);
   // The permission face states the consequence and keeps raw keys out of the
   // reader's copy; the clear action is the next step.
@@ -186,6 +205,7 @@ test("TUI: Project 筛选读取失败时给错误面与重试", async () => {
 test("TUI: 冷启动 /board 也提供 Project 筛选（无需先访问工作页）", async () => {
   const view = await harness(1440, "project-cold");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  await openFilters(view);
   await view.waitFor("id:board-filter-project", { timeout: 20_000 });
   expect(view.texts().join("\n")).toContain("全部项目");
 }, 120_000);
@@ -193,16 +213,20 @@ test("TUI: 冷启动 /board 也提供 Project 筛选（无需先访问工作页�
 test("TUI: 没有 project.read 时不出现 Project 筛选", async () => {
   const noRead = await harness(1440, "project-cold-no-read");
   await noRead.waitFor("id:board-row-812", { timeout: 20_000 });
+  await openFilters(noRead);
   expect(noRead.shows("id:board-filter-project")).toBe(false);
+  await closeFilters(noRead);
   expect(noRead.texts().join("\n")).not.toContain("全部项目");
 }, 120_000);
 
 test("TUI: Board actor 晚到后 Project 筛选重新推导，不冻结为空窗口", async () => {
   const view = await harness(1440, "project-late-actors");
+  await openFilters(view);
   await view.waitFor("id:board-filter-project", { timeout: 20_000 });
-  // The first derivation has no actor yet (the actor read is delayed); it must
-  // be visible as the empty actor set, not silently frozen.
-  await view.waitFor("text:/projectActors=0/", { timeout: 10_000 });
+  await closeFilters(view);
+  // The delayed actor derivation must resolve into the Project window rather
+  // than freezing the first (empty) pass: the row appears and the debug line
+  // reaches projectActors=1.
   await view.waitFor("id:board-row-824", { timeout: 20_000 });
   await view.waitFor("text:/projectActors=1/", { timeout: 10_000 });
   expect(view.shows("id:board-queue-empty-project")).toBe(false);
@@ -716,7 +740,10 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   // The five-state rule: the queue shell (tabs + filters) stays, and the
   // error is inside it rather than replacing the page.
   expect(error.shows("id:board-state-tablist")).toBe(true);
+  expect(error.shows("id:board-filter-open")).toBe(true);
+  await openFilters(error);
   expect(error.shows("id:board-filter-bar")).toBe(true);
+  await closeFilters(error);
 
   const permission = await harness(1440, "permission");
   await permission.waitFor("id:board-permission", { timeout: 20_000 });
@@ -1188,4 +1215,17 @@ test("TUI: 任务线程的 Bot actor 画存储头像，旧 actor 保持字母回
   expect(imageMark!.width).toBe(initialsMark!.width);
   expect(imageMark!.height).toBe(initialsMark!.height);
   expect(view.shows("id:board-reply-8122 >> text:已加防抖和幂等键，正在压测。")).toBe(true);
+}, 120_000);
+
+test("TUI: Slice 4 — 1280 工具栏收敛：筛选默认收起，无依赖不再常驻", async () => {
+  const view = await openBoard(1440);
+  await view.waitFor("id:board-queue");
+  // One Filters entry instead of five flat Selects.
+  expect(view.shows("id:board-filter-open")).toBe(true);
+  expect(view.shows("id:board-filter-bar")).toBe(false);
+  expect(view.texts().join("\n")).not.toContain("无依赖");
+  await openFilters(view);
+  expect(view.shows("id:board-filter-bar")).toBe(true);
+  await closeFilters(view);
+  expect(view.shows("id:board-filter-bar")).toBe(false);
 }, 120_000);

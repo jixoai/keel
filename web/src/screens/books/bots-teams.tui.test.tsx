@@ -743,3 +743,49 @@ test("TUI: Bots/Teams permission faces are English and stay inside 390", async (
   await check({ scenario: "bot-permission", chapter: "bots" }, "View Bots");
   await check({ scenario: "team-permission", chapter: "teams" }, "View teams");
 }, 120_000);
+
+test("TUI: Slice 4 P2 — Bots 表头合并模型列；Teams 使命在 1280 完整", async () => {
+  const view = await app(1280);
+  await view.press("id:books-chapter-bots");
+  await view.waitFor("id:bots-table-head");
+  // The low-signal “Model kind” column is merged into the model cell; its
+  // English header used to wrap into two lines at 1280.
+  expect(view.count("id:bots-table-head >> text:模型类型")).toBe(0);
+  expect(view.count("id:bots-table-head >> text:默认模型")).toBe(1);
+  expect(view.texts()).toContain("DeepSeek V4.1 Flash");
+  await view.press("id:books-chapter-teams");
+  await view.waitFor("id:teams-table-head");
+  // The fixture mission is longer than the old 200px column; the table must
+  // carry the whole sentence, not a 12-character ellipsis.
+  expect(view.texts().join("\n")).toContain("先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。");
+}, 120_000);
+
+test("TUI: Slice 4 P2 — Bots 英文表头不折行，错误/空态不伪造计数与重复 Add", async () => {
+  const en = () =>
+    open("./bots.harness.tsx", {
+      width: 1280,
+      locale: "en",
+      localeSettings: { languages: ["en"] },
+      host: { params: { scenario: "bot-success" } },
+    });
+  const english = await en();
+  await english.waitFor("id:bots-table-head");
+  expect(english.count("id:bots-table-head >> text:Model kind")).toBe(0);
+  expect(english.count("id:bots-table-head >> text:Default model")).toBe(1);
+
+  const error = await harness(1280, { scenario: "bot-error", chapter: "bots" });
+  await error.waitFor("id:bots-index-error");
+  const errorText = error.texts().join("\n");
+  expect(errorText).not.toContain("0 个 Bot");
+  expect(errorText).not.toContain("0 个可用");
+
+  const empty = await harness(390, { scenario: "bot-empty", chapter: "bots" });
+  await empty.waitFor("id:bots-index-empty");
+  expect(empty.shows("id:bots-create")).toBe(false);
+  expect(empty.shows("id:bots-empty-create")).toBe(true);
+
+  const teamsEmpty = await harness(390, { scenario: "team-empty", chapter: "teams" });
+  await teamsEmpty.waitFor("id:teams-index-empty");
+  expect(teamsEmpty.shows("id:teams-create")).toBe(false);
+  expect(teamsEmpty.shows("id:teams-empty-create")).toBe(true);
+}, 120_000);

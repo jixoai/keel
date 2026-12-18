@@ -9,6 +9,7 @@ import { restoreAppearance } from "../ui/appearance";
 // real `SecretsSection`. The demo seeds one long-preview row, one fixed-mask row
 // and one legacy row with no preview (the 「已保存」 state).
 import { cleanup, effect, host, mount, View } from "nsh";
+import { color } from "../ui/kit";
 import { store } from "../data/store";
 import { SecretsSection } from "./settings";
 
@@ -25,7 +26,9 @@ function Harness() {
       void store.loadSecrets().then(() => {
         if (scenario() === "error") store.secretsError.set("The secret read failed (evidence).");
         if (scenario() === "empty") store.secrets.set([]);
-        if (scenario() === "permission") {
+        // This face is not a permission denial: the deployment simply has no
+        // secret box (KEEL_SECRET_KEY unset). Name it what it is.
+        if (scenario() === "storage-disabled") {
           store.secretsAvailable.set(false);
           store.secretsReason.set("tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured");
         }
@@ -34,7 +37,7 @@ function Harness() {
     cleanup(() => clearTimeout(timer));
   });
   return (
-    <View style={{ flex: 1, flexDirection: "column", padding: 8 }}>
+    <View style={{ flex: 1, flexDirection: "column", padding: 8, backgroundColor: color.background }}>
       <SecretsSection />
     </View>
   );

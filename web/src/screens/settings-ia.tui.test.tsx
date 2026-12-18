@@ -141,6 +141,11 @@ test("TUI: 390 为单列——首页分组打开一节后可返回首页与工�
   expect(app.shows("id:settings-back-section")).toBe(true);
   // One column: the nav rail is not mounted beside the page.
   expect(app.shows("id:settings-groups")).toBe(false);
+  // A one-section group has no second tab strip on a phone: the breadcrumb
+  // and the page title are the only two “Model access” labels.
+  expect(app.shows("id:settings-section-tabs")).toBe(false);
+  expect(app.shows("id:settings-section-models")).toBe(false);
+  expect(app.texts().filter((text) => text === "模型接入").length).toBe(2);
 
   await app.press("id:settings-back-section");
   await app.waitFor("id:settings-home");

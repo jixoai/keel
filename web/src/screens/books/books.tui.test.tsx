@@ -61,7 +61,7 @@ const openManagement = async (
   await view.waitFor("id:settings-page");
   if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
   await view.press("id:settings-group-team");
-  await view.press("id:settings-section-team");
+  if (view.shows("id:settings-section-team")) await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
   await view.press(`id:books-chapter-${chapter}`);
 };
@@ -109,7 +109,9 @@ test("TUI: 系统栏是全局壳，章节只留四个日常章；身份/记录�
   expect(phone.shows("id:settings-logout")).toBe(true);
   await phone.press("id:settings-back-section");
   await phone.press("id:settings-group-team");
-  await phone.press("id:settings-section-team");
+  // A one-section group no longer renders a duplicate tab strip on a phone;
+  // the group press lands on its default section.
+  if (phone.shows("id:settings-section-team")) await phone.press("id:settings-section-team");
   await phone.waitFor("id:settings-chapters");
   expect(phone.shows("id:settings-todo")).toBe(true);
   expect(phone.shows("id:books-chapter-identity")).toBe(true);
@@ -661,7 +663,7 @@ test("TUI: 英文与语言切换——身份界面双语，设置里的选择即
   await view.waitFor("id:settings-page");
   if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
   await view.press("id:settings-group-team");
-  await view.press("id:settings-section-team");
+  if (view.shows("id:settings-section-team")) await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
   await view.press("id:books-chapter-identity");
   await view.waitFor("id:identity-index");

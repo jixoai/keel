@@ -278,6 +278,10 @@ export function BotsIndex() {
   const active = () => botAccess.bots().filter((bot) => !bot.archived).length;
   const archived = () => botAccess.bots().filter((bot) => bot.archived).length;
   const filtered = () => !!botAccess.botsQuery().trim() || botAccess.botsModelKind() !== "all" || botAccess.botsStatus() !== "all";
+  const emptyList = () => !loading() && !failed() && botAccess.bots().length === 0;
+  // A count is a fact about a successful read. While the list is loading or
+  // failed and nothing has been read yet, “0” would be an invented number.
+  const countsKnown = () => !(botAccess.bots().length === 0 && (loading() || failed()));
   return (
     <ScrollArea testID="bots-index" accessibilityLabel={t("identity.bots.indexLabel")} style={{ flex: 1, minHeight: 0 }}>
       <PaperBody testID="bots-paper">
@@ -287,17 +291,22 @@ export function BotsIndex() {
           title={t("identity.bots.title")}
           badges={
             <>
-              <Badge variant="secondary" label={t("identity.bots.count", { count: botAccess.bots().length })} />
-              <Badge variant="secondary" label={t("identity.bots.activeCount", { count: active() })} />
-              <If when={archived() > 0}>
+              <If when={countsKnown()}>
+                <Badge variant="secondary" label={t("identity.bots.count", { count: botAccess.bots().length })} />
+                <Badge variant="secondary" label={t("identity.bots.activeCount", { count: active() })} />
+              </If>
+              <If when={countsKnown() && archived() > 0}>
                 <Badge variant="outline" label={t("identity.bots.archivedCount", { count: archived() })} />
               </If>
             </>
           }
           description={t("identity.bots.page.description")}
           actions={
-            <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-              <If when={canCreateSpriteAccount()}>
+            // An empty index has one create action, in the empty state itself.
+            // Two “New Bot” buttons in one screen split the same intent.
+            <If when={!emptyList()}>
+              <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+                <If when={canCreateSpriteAccount()}>
                 <Button
                   testID="bots-create-sprite"
                   variant="outline"
@@ -321,6 +330,7 @@ export function BotsIndex() {
                 />
               </If>
             </View>
+            </If>
           }
         />
         <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap", alignItems: "center" }}>
@@ -389,6 +399,7 @@ export function BotsIndex() {
             title={t("identity.bots.empty.title")}
             description={t("identity.bots.empty.body")}
             primaryLabel={canCreateBotIdentity() ? t("identity.bots.empty.create") : undefined}
+            primaryTestID="bots-empty-create"
             onPrimary={canCreateBotIdentity() ? () => botCreateOpen.set(true) : undefined}
             secondaryLabel={t("identity.bots.empty.identity")}
             onSecondary={() => store.openChapter("identity")}
@@ -441,10 +452,14 @@ function BotsTable(props: { rows: BotView[] }) {
   return (
     // 136px status track: 24px cell padding + 38px「可用」+ 4px gap +
     // 60px「已共享 1」+ 10px slack (the widest two-badge state).
+    // The model column owns both facts: the model name is the row's readable
+    // value, the provider (and a non-text kind) is its one meta line. A
+    // separate "Model kind" column repeated 「文本」 on every row and its
+    // English header wrapped into two lines at 1280.
     <Table
       testID="bots-table"
       bare
-      columns="minmax(0, 1fr) 150px 86px 170px 136px"
+      columns="minmax(0, 1fr) 150px minmax(0, 240px) 136px"
       accessibilityLabel={t("identity.bots.listLabel")}
     >
       <TableHeaderRow testID="bots-table-head">
@@ -453,9 +468,6 @@ function BotsTable(props: { rows: BotView[] }) {
         </Th>
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.account")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.kind")}</Text>
         </Th>
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.model")}</Text>
@@ -487,9 +499,6 @@ function BotsTable(props: { rows: BotView[] }) {
               </Text>
             </Td>
             <Td>
-              <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{modelKindLabel(bot().modelKind)}</Text>
-            </Td>
-            <Td>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}>
                 <ProviderLogo providerId={bot().defaultModel.providerId} size="sm" />
                 <View style={{ flexDirection: "column", minWidth: 0 }}>
@@ -497,7 +506,9 @@ function BotsTable(props: { rows: BotView[] }) {
                     {displayNameOf(bot().defaultModel.modelId) || bot().defaultModel.modelId || t("identity.modelKind.unset")}
                   </Text>
                   <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                    {bot().defaultModel.providerId || "—"}
+                    {bot().modelKind && bot().modelKind !== "text"
+                      ? `${modelKindLabel(bot().modelKind)} · ${bot().defaultModel.providerId || "—"}`
+                      : bot().defaultModel.providerId || "—"}
                   </Text>
                 </View>
               </View>

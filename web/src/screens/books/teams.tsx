@@ -191,6 +191,10 @@ export function TeamsIndex() {
   const error = () => botAccess.teamsError();
   const active = () => botAccess.teams().filter((team) => !team.archived).length;
   const todo = () => botAccess.todoItems().length;
+  const emptyList = () => !loading() && !failed() && botAccess.teams().length === 0;
+  // A failed or still-loading first read has no count: showing “0 teams” there
+  // states a fact the client does not have.
+  const countsKnown = () => !(botAccess.teams().length === 0 && (loading() || failed()));
   return (
     <ScrollArea testID="teams-index" accessibilityLabel={t("teams.indexLabel")} style={{ flex: 1, minHeight: 0 }}>
       <PaperBody testID="teams-paper">
@@ -200,16 +204,20 @@ export function TeamsIndex() {
           title={t("teams.title")}
           badges={
             <>
-              <Badge variant="secondary" label={tCount("teams.count", "teams.countOne", botAccess.teams().length)} />
-              <Badge variant="secondary" label={tCount("teams.pendingCount", "teams.pendingCountOne", active())} />
-              <If when={todo() > 0}>
+              <If when={countsKnown()}>
+                <Badge variant="secondary" label={tCount("teams.count", "teams.countOne", botAccess.teams().length)} />
+                <Badge variant="secondary" label={tCount("teams.pendingCount", "teams.pendingCountOne", active())} />
+              </If>
+              <If when={countsKnown() && todo() > 0}>
                 <Badge variant="warning" icon="alert" label={tCount("teams.todoCount", "teams.todoCountOne", todo())} />
               </If>
             </>
           }
           description={t("teams.description")}
           actions={
-            <If when={can("team_bot.manage")}>
+            // The empty state carries the one create action; the header's
+            // duplicate is only for a list that has rows to act on.
+            <If when={!emptyList() && can("team_bot.manage")}>
               <Button
                 testID="teams-create"
                 size="field"
@@ -279,6 +287,7 @@ export function TeamsIndex() {
             title={t("teams.empty.title")}
             description={t("teams.empty.body")}
             primaryLabel={can("team_bot.manage") ? t("teams.create") : undefined}
+            primaryTestID="teams-empty-create"
             onPrimary={() => {
               teamCreateName.set("");
               teamCreateMission.set("");
@@ -357,7 +366,7 @@ function latestRun(teamId: string): StartedRun | undefined {
 
 function TeamsTable(props: { rows: TeamBotView[] }) {
   return (
-    <Table testID="teams-table" bare columns="minmax(0, 1fr) 140px 200px 84px 168px" accessibilityLabel={t("teams.listLabel")}>
+    <Table testID="teams-table" bare columns="minmax(0, 1fr) 130px minmax(0, 1.6fr) 64px 140px" accessibilityLabel={t("teams.listLabel")}>
       <TableHeaderRow testID="teams-table-head">
         <Th>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.title")}</Text>

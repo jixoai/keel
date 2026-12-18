@@ -335,27 +335,44 @@ export function BandHead(props: { num: string; title: string; right?: JSX.Elemen
 
 /** A label with a hairline: `权限组 ───────── 改权限请去「身份 → 权限组」`.
  * When `onNotePress` is set the note is a real link (not a tooltip), so the
- * page keeps the object's one source of truth one tap away. */
+ * page keeps the object's one source of truth one tap away. On a phone the
+ * note wraps to its own line: a long English sentence cannot share the row
+ * with the label and the hairline without running past the viewport. */
 export function SectionLabel(props: { text: string; note?: string; onNotePress?: () => void; testID?: string }) {
+  const note = () =>
+    props.note ? (
+      props.onNotePress ? (
+        <Button
+          variant="link"
+          size="sm"
+          label={props.note}
+          accessibilityLabel={props.note}
+          onPress={props.onNotePress}
+          style={isMobile() ? { alignSelf: "flex-start", maxWidth: "100%", minHeight: BOOK_TOUCH_PX } : undefined}
+        />
+      ) : (
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.note}</Text>
+      )
+    ) : null;
   return (
-    <View testID={props.testID} style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-      <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{props.text}</Text>
-      <Hairline style={{ flex: 1 }} />
-      {props.note ? (
-        props.onNotePress ? (
-          <Button
-            variant="link"
-            size="sm"
-            label={props.note}
-            accessibilityLabel={props.note}
-            onPress={props.onNotePress}
-            style={isMobile() ? { minHeight: BOOK_TOUCH_PX } : undefined}
-          />
-        ) : (
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.note}</Text>
-        )
-      ) : null}
-    </View>
+    <If
+      when={isMobile()}
+      else={
+        <View testID={props.testID} style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{props.text}</Text>
+          <Hairline style={{ flex: 1 }} />
+          {note()}
+        </View>
+      }
+    >
+      <View testID={props.testID} style={{ flexDirection: "column", gap: space.xs }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{props.text}</Text>
+          <Hairline style={{ flex: 1 }} />
+        </View>
+        {note()}
+      </View>
+    </If>
   );
 }
 

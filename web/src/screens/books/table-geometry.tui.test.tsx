@@ -85,7 +85,6 @@ for (const width of [1280, 1024, 1440]) {
     const botRow = "id:bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e";
     assertAligned(app, `${width} bots Bot`, "id:bots-table-head >> role:columnheader[Bot]", `${botRow} >> role:cell[客服一号]`);
     assertAligned(app, `${width} bots account`, "id:bots-table-head >> role:columnheader[所属账号]", `${botRow} >> role:cell[李娜]`);
-    assertAligned(app, `${width} bots kind`, "id:bots-table-head >> role:columnheader[模型类型]", `${botRow} >> role:cell[文本]`);
     assertAligned(app, `${width} bots model`, "id:bots-table-head >> role:columnheader[默认模型]", `${botRow} >> role:cell[DeepSeek V4.1 Flash s2api]`);
     assertAligned(app, `${width} bots status`, "id:bots-table-head >> role:columnheader[状态]", `${botRow} >> role:cell[可用 已共享 1]`);
     // P0-2: the two-badge state needs ≥126px (24 padding + 38 + 4 gap + 60).
@@ -122,8 +121,7 @@ for (const width of [1280, 1024, 1440]) {
       await toIdentity(app);
       await app.waitFor("id:accounts-table");
       const accountRow = "id:account-row-0032aff0-1111-4111-8111-0032aff00032";
-      assertAligned(app, `${width} accounts name`, "id:accounts-table-head >> role:columnheader[账号]", `${accountRow} >> role:cell[李娜 lina]`);
-      assertAligned(app, `${width} accounts type`, "id:accounts-table-head >> role:columnheader[类型]", `${accountRow} >> role:cell[用户]`);
+      assertAligned(app, `${width} accounts name`, "id:accounts-table-head >> role:columnheader[账号]", `${accountRow} >> role:cell[李娜 lina · 用户]`);
       assertAligned(app, `${width} accounts groups`, "id:accounts-table-head >> role:columnheader[权限组]", `${accountRow} >> role:cell[租户管理员（内置组） · 客服组 · Bot 运营]`);
       assertAligned(app, `${width} accounts status`, "id:accounts-table-head >> role:columnheader[状态]", `${accountRow} >> role:cell[启用]`);
 
@@ -137,13 +135,12 @@ for (const width of [1280, 1024, 1440]) {
       assertAligned(app, `${width} groups capabilities`, "id:groups-table-head >> role:columnheader[能力]", `${groupRow} >> role:cell[6 项]`);
     }
 
-    // 记录 — the ledger's fifth table on the shared pair.
+    // 记录 — three columns: time, event (actor → object on its meta line),
+    // result.
     await toRecords(app);
     const recordRow = "id:record-row-ev-7";
     assertAligned(app, `${width} records time`, "id:records-table-head >> role:columnheader[时间]", `${recordRow} >> role:cell[今天 09:18]`);
-    assertAligned(app, `${width} records event`, "id:records-table-head >> role:columnheader[事件]", `${recordRow} >> role:cell[签发 Bot 密钥]`);
-    assertAligned(app, `${width} records actor`, "id:records-table-head >> role:columnheader[操作者]", `${recordRow} >> role:cell[李娜]`);
-    assertAligned(app, `${width} records object`, "id:records-table-head >> role:columnheader[对象]", `${recordRow} >> role:cell[客服一号 · 生产 Webhook]`);
+    assertAligned(app, `${width} records event`, "id:records-table-head >> role:columnheader[事件]", `${recordRow} >> role:cell[签发 Bot 密钥 李娜 → 客服一号 · 生产 Webhook]`);
     assertAligned(app, `${width} records result`, "id:records-table-head >> role:columnheader[结果]", `${recordRow} >> role:cell[成功]`);
   }, 90000);
 }

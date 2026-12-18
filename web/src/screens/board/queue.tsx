@@ -187,7 +187,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
           );
         }}
       </Each>
-      <If when={isMobile() && props.onOpenFilters !== undefined}>
+      <If when={props.onOpenFilters !== undefined}>
         <Button
           testID="board-filter-open"
           variant="outline"
@@ -196,7 +196,7 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
           label={(props.filterCount ?? 0) > 0 ? t("board.filter.buttonWithCount", { count: props.filterCount ?? 0 }) : t("board.filter.button")}
           accessibilityLabel={t("board.filter.openA11y")}
           onPress={() => props.onOpenFilters?.()}
-          style={[{ height: touchTarget, paddingHorizontal: space.sm }, touchTargetStyle(true)]}
+          style={[{ height: isMobile() ? touchTarget : undefined, paddingHorizontal: space.sm }, touchTargetStyle(isMobile())]}
         />
       </If>
     </View>
@@ -206,13 +206,16 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
       <If
         when={isMobile()}
         else={
-          <ScrollArea horizontal style={{ width: "100%" }}>
-            <View style={{ flexDirection: "row", paddingBottom: space.xs }}>
-              <Tabs variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
-                {tabList()}
-              </Tabs>
-            </View>
-          </ScrollArea>
+          // 1280: one toolbar row — the primary tabs, and while 打开 is
+          // selected its sub-chips and the one Filters entry. The five
+          // Select controls live behind that entry, not above the queue.
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md }}>
+            <Tabs variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
+              {tabList()}
+            </Tabs>
+            <If when={primary() === "open"}>{chips()}</If>
+            <View style={{ flex: 1 }} />
+          </View>
         }
       >
         {/* ≤767: wrap the five primary tabs; 打开 stays reachable without a
@@ -220,8 +223,8 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
         <Tabs wrap variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
           {tabList()}
         </Tabs>
+        <If when={primary() === "open"}>{chips()}</If>
       </If>
-      <If when={primary() === "open"}>{chips()}</If>
     </View>
   );
 }
@@ -469,9 +472,11 @@ function RowMeta(props: { row: BoardQueueRow }) {
           {t("board.query.assignee", { name: boardActorName(cache(), props.row.task.for) })}
         </Text>
       </If>
-      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        {boardNeedsText(cache(), props.row.task)}
-      </Text>
+      <If when={props.row.task.needs.length > 0}>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+          {boardNeedsText(cache(), props.row.task)}
+        </Text>
+      </If>
       <If when={labels().length > 0}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {labels().map((label) => label.text).join(" · ")}
@@ -601,9 +606,11 @@ function QueueRow(props: { row: BoardQueueRow; selected: boolean; onPress: () =>
               {t("board.query.assignee", { name: boardActorName(boardStore.cache(), props.row.task.for) })}
             </Text>
           </If>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-            {boardNeedsText(boardStore.cache(), props.row.task)}
-          </Text>
+          <If when={props.row.task.needs.length > 0}>
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+              {boardNeedsText(boardStore.cache(), props.row.task)}
+            </Text>
+          </If>
           <If when={props.row.replies > 0}>
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
               {props.row.replies === 1 ? t("board.queue.replyOne") : t("board.queue.replies", { count: props.row.replies })}
@@ -940,21 +947,15 @@ export function BoardQueue(props: {
     <View testID="board-queue" style={{ flexDirection: "column", flex: 1, minHeight: 0 }}>
       <StateTabs query={query()} onOpenFilters={() => filterSheetOpen.set(true)} filterCount={activeFilterCount(query())} />
       <ProjectFilterNote />
-      <If
-        when={isMobile()}
-        else={
-          <View style={{ paddingTop: space.md, paddingBottom: space.sm }}>
-            <FilterBar query={query()} disabled={loading()} />
-            <ActiveFilterChips query={query()} />
-          </View>
-        }
-      >
+      {/* Applied conditions stay visible as chips; the five Select controls
+          themselves live behind Filters at every width. */}
+      <View style={{ paddingTop: space.xs }}>
         <ActiveFilterChips query={query()} />
-      </If>
+      </View>
       <Sheet
         testID="board-filter-sheet"
         open={filterSheetOpen()}
-        side="bottom"
+        side={isMobile() ? "bottom" : "right"}
         title={t("board.filter.sheetTitle")}
         description={t("board.filter.sheetDescription")}
         onOpenChange={(event) => !event.open && filterSheetOpen.set(false)}
@@ -980,6 +981,7 @@ export function BoardQueue(props: {
               {t("board.filter.selectedCount", { count: activeFilterCount(query()) })}
             </Text>
             <Button
+              testID="board-filter-done"
               size="field"
               label={t("board.filter.done")}
               accessibilityLabel={t("board.filter.closeA11y")}

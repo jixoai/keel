@@ -693,10 +693,11 @@ test("TUI: 模型分区——1440 宽屏：默认模型摘要与 provider 卡片
   await app.waitFor("id:settings-default-facts");
   const text = app.texts().join("\n");
   // The desktop keeps one wrapping line with all four labelled facts and the
-  // billing unit; the unit is its own box so it cannot break between 每 and 1M.
+  // billing unit; the separator travels with the unit box, so a wrap never
+  // leaves a trailing “·”.
   expect(text).toContain("上下文 128K ·");
-  expect(text).toContain("输入价 USD 0.27 · 输出价 USD 1.10 ·");
-  expect(text).toContain("（每 1M tokens）");
+  expect(text).toContain("输入价 USD 0.27 · 输出价 USD 1.10");
+  expect(text).toContain("· （每 1M tokens）");
   expect(text).not.toContain("8,192 输出");
   expect(app.shows("id:provider-card-a6api")).toBe(true);
 });
