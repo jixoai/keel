@@ -118,3 +118,38 @@ test("TUI 390: overflow trigger and toolbar tools hold the 44×44 touch floor", 
     assertTouchTarget("toggle", layout(app, "id:phone-bold"));
   }
 });
+
+test("TUI 180: no-menu tools and the overflow trigger stay inside the bar", async () => {
+  const app = await open("./harness-toolbar-followup.tsx", { width: 1280, height: 800, platform: "macos", reducedMotion: true });
+
+  if (cellGrid(app)) {
+    // Folding is off on the terminal grid, so every tool stays and presses;
+    // the point geometry below is a headless/web assertion.
+    expect(app.shows("id:rigid-three")).toBe(true);
+    await app.press("id:rigid-three");
+    expect(String(app.accessibility("id:rigid-three")?.pressed)).toBe("true");
+    return;
+  }
+
+  // Three no-menu tools cannot fold. When they still exceed the bar the bar
+  // must contain them (its fallback wraps) instead of pushing the trigger
+  // beyond its right edge; every tool stays on the bar and pressable.
+  await app.waitUntil(() => app.shows("id:rigid-overflow"), { timeout: 5000 });
+  const bar = layout(app, "id:rigid-toolbar");
+  const right = bar.x + bar.width;
+  const group = layout(app, "id:rigid-group");
+  expect(group.x).toBeGreaterThanOrEqual(bar.x);
+  expect(group.x + group.width).toBeLessThanOrEqual(right);
+  for (const id of ["rigid-one", "rigid-two", "rigid-three"]) {
+    expect(app.shows(`id:${id}`)).toBe(true);
+    const box = layout(app, `id:${id}-item`);
+    expect(box.x).toBeGreaterThanOrEqual(bar.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(right);
+  }
+  const trigger = layout(app, "id:rigid-overflow");
+  expect(trigger.x).toBeGreaterThanOrEqual(bar.x);
+  expect(trigger.x + trigger.width).toBeLessThanOrEqual(right);
+
+  await app.press("id:rigid-one");
+  expect(String(app.accessibility("id:rigid-one")?.pressed)).toBe("true");
+});

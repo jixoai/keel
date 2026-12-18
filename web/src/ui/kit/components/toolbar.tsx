@@ -52,8 +52,12 @@
 // move into the overflow menu as the bar narrows) · vertical (a column; no
 // folding) · empty (no tools). A phone layout (window under 768 points) puts
 // the overflow trigger, each tool box and the `Button`/`Toggle` a tool wraps on
-// the kit's 44px touch floor. TUI: the bar is one toolbar, its buttons and
-// toggles are its items, and folding is off (the terminal is a fixed grid).
+// the kit's 44px touch floor. When folding cannot make the kept tools fit (a
+// bar of no-menu tools, for example), the bar and its groups wrap their rows
+// instead of growing past their width, so the "⋯" trigger stays inside the bar
+// and every kept tool stays visible and pressable. TUI: the bar is one toolbar,
+// its buttons and toggles are its items, and folding is off (the terminal is a
+// fixed grid).
 import type { Bounds, JSX, StyleProp, ViewProps, ViewStyle } from "nsh";
 import { cleanup, computed, context, platform, signal, split, View, windowSize } from "nsh";
 import {
@@ -68,9 +72,9 @@ import {
   controlRadius,
   corners,
   glassTabsTray,
-  TouchTargetContext,
   touchTargetStyle,
 } from "./styles";
+import { TouchTargetContext } from "./touch-target";
 import { DropdownMenu, DropdownMenuLabel, DropdownMenuSeparator } from "./dropdown-menu";
 import { IconButton } from "./button";
 
@@ -313,7 +317,10 @@ function GroupChildren(props: { render: () => JSX.Element }) {
  * the tools wrapped in `ToolbarItem` measure themselves with `onLayout`,
  * lower-priority tools (or whole `fold="unit"` groups) fold into the overflow
  * menu as the bar narrows, and the bar draws the rules between visible units
- * while staying hidden until its first measurements arrive.
+ * while staying hidden until its first measurements arrive. If tools that
+ * cannot fold (no `menu`, or `foldable={false}`) still exceed the bar, the
+ * track and its groups wrap their rows, keeping the trigger and every kept
+ * tool inside the bar's width.
  */
 export function Toolbar(props: ToolbarProps) {
   const vertical = () => props.axis === "vertical";
@@ -332,7 +339,7 @@ export function Toolbar(props: ToolbarProps) {
         }}
         style={[
           trackStyle(vertical()),
-          ctx.hasOverflow() && !vertical() && !isTerminal() ? { maxWidth: "100%", minWidth: 0 } : null,
+          ctx.hasOverflow() && !vertical() && !isTerminal() ? { maxWidth: "100%", minWidth: 0, flexWrap: "wrap" } : null,
           props.style ?? null,
           !ctx.ready() ? { opacity: 0 } : null,
         ]}
@@ -379,7 +386,12 @@ export function ToolbarGroup(props: ToolbarGroupProps) {
         disabled={props.disabled}
         accessibilityLabel={props.accessibilityLabel}
         testID={props.testID}
-        style={[groupStyle(bar.vertical()), props.style ?? null, groupHidden() ? { display: "none" } : null]}
+        style={[
+          groupStyle(bar.vertical()),
+          props.style ?? null,
+          bar.hasOverflow() && !bar.vertical() && !isTerminal() ? { maxWidth: "100%", minWidth: 0, flexWrap: "wrap" } : null,
+          groupHidden() ? { display: "none" } : null,
+        ]}
       >
         {typeof props.children === "function" ? <GroupChildren render={props.children} /> : props.children}
       </BaseToolbarGroup>

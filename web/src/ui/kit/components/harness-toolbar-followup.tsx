@@ -1,8 +1,10 @@
 // TUI harness · Toolbar follow-up (issue #466) — the folding and phone-target
 // contract the P1 fix pins. Not a product screen: it exposes a narrow bar
 // (180px, folding at any viewport) with a no-menu tool, an explicit
-// `foldable={false}` tool and a complete overflow menu; plus a full-width bar
-// whose tools and trigger must hold the 44px floor at 390.
+// `foldable={false}` tool and a complete overflow menu; a narrower bar whose
+// tools all lack a menu row (nothing may fold, so the bar must wrap them and
+// keep the trigger inside); plus a full-width bar whose tools and trigger must
+// hold the 44px floor at 390.
 import { mount, signal, Text, View } from "nsh";
 import {
   Button,
@@ -52,6 +54,27 @@ function Harness() {
         </ToolbarOverflow>
       </Toolbar>
       <Text testID="followup-readout" style={{ fontSize: 12 }}>{`chosen=${chosen()}`}</Text>
+
+      {/* 180px and nothing to fold: a unit group of three no-menu tools (60px
+          each) plus the trigger exceed the bar, so the bar itself must keep
+          them inside (the fallback wraps) rather than pushing the trigger out
+          of its box. The group has no foldable member, so it stays whole. */}
+      <Toolbar testID="rigid-toolbar" accessibilityLabel="不可折叠工具栏" style={{ width: 180 }}>
+        <ToolbarGroup accessibilityLabel="不可折叠组" testID="rigid-group">
+          <ToolbarItem priority={2} testID="rigid-one-item" style={{ width: 60 }}>
+            <Toggle testID="rigid-one" label="一" />
+          </ToolbarItem>
+          <ToolbarItem priority={1} testID="rigid-two-item" style={{ width: 60 }}>
+            <Toggle testID="rigid-two" label="二" />
+          </ToolbarItem>
+          <ToolbarItem priority={0} testID="rigid-three-item" style={{ width: 60 }}>
+            <Toggle testID="rigid-three" label="三" />
+          </ToolbarItem>
+        </ToolbarGroup>
+        <ToolbarOverflow testID="rigid-overflow" accessibilityLabel="更多操作">
+          <DropdownMenuItem label="固定行" />
+        </ToolbarOverflow>
+      </Toolbar>
 
       {/* Full-width: at 390 every visible tool box and the trigger own a 44×44
           press target (the no-menu tool stays on the bar). */}
