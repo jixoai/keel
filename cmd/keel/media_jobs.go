@@ -38,7 +38,11 @@ func newMediaJobService(
 	// The root holds every tenant's job records; keep it owner-only even when a
 	// previous run or the OS created it with looser permissions.
 	_ = os.Chmod(root, 0o700)
-	if ephemeral {
+	configuredRoot := strings.TrimSpace(os.Getenv("KEEL_HOME")) != "" || strings.TrimSpace(opts.CASDir) != ""
+	if !configuredRoot {
+		log.Warn("media jobs journal is using a per-user cache/temp root, not the deployment state; set KEEL_HOME or KEEL_CAS_DIR for durable deployment storage",
+			"root", root, "ephemeral", ephemeral)
+	} else if ephemeral {
 		log.Warn("media jobs journal uses a per-user temp root; queued jobs survive a process restart but not a reboot",
 			"root", root)
 	}

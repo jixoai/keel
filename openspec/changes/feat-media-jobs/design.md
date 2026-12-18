@@ -37,6 +37,11 @@ $KEEL_HOME/media-jobs/<tenant>/idem-<sha256(tenant, clientJobId)>.json
 - 不做 job 列表/清理：记录保留，避免删除后 `clientJobId` 幂等窗口重新打开。
 - Follow-up（不阻塞第一版）：每 5s 全量扫描所有历史 job 是 O(history)；后续改成
   `queued/running` 索引或内存 pending 集合。
+- Follow-up（不阻塞第一版）：`claims` per-key mutex 在进程生命周期内保留（按
+  distinct client key 增长，不按历史 job 数）；后续做引用计数回收。
+- Follow-up（不阻塞第一版）：session 校验是 tenant 级（存在且属于该 tenant），
+  尚未校验调用者与 session 的 `session.read`/owner 关系；`media.invoke` 目前可绑定
+  同 tenant 的他人 session，扩权语义留待后续。
 
 ## 3. 状态机
 

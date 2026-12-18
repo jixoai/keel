@@ -42,6 +42,12 @@ Trade-offs:
 - The recovery ticker currently scans all historical job files every 5s. This is
   a recorded follow-up: move to an incremental `queued/running` index once the
   history grows.
+- `claims` keeps one mutex per client key for the process lifetime (bounded by
+  distinct keys, not job count). A reference-counted cleanup is a follow-up.
+- Session validation is tenant-level (exists + owned by the tenant), not
+  caller-to-session: a principal with `media.invoke` can bind a same-tenant
+  peer session. Adding a `session.read`/owner-relation check is a follow-up; it
+  is intentionally not widened in this change.
 
 ## Restart recovery
 
