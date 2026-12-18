@@ -105,6 +105,10 @@ old-kit deletion) are tracked on #485 and are NOT part of this change.
 - `./scripts/package-web.sh <tmp>` — exit 0; published `Keel/theme.json` carries
   `#286247`/`#b5d8bf` and `14px`/`11px`.
 - Theme audit against the tag base — 0 `glass-*` changes, 0 missing base keys.
+- `cd web && nsh test --target web src/screens/board/board.web.test.tsx` —
+  14 passed, 0 failed; the 390 underline color now derives from
+  `token("foreground")`, and the old hardcoded palette was removed.
+- `cd web && nsh test src/screens/conversation.mounts.test.tsx` — 1 passed.
 - `go vet ./...` and `go build ./...` — exit 0 (the submodule is at
   `third_party/`, so Go does not flip into vendor mode).
 - `pnpm exec openspec validate keel-ui-sg-migration --strict` — valid;
