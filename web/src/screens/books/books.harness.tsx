@@ -125,6 +125,7 @@ const apiFor = (name: string): IdentityApi => ({
     return { account: account("pending", "Pending") };
   },
   async getAccount(accountId: string) {
+    if (name === "account-detail-loading") return new Promise(() => {});
     return { account: account("lina", "李娜"), groups: [group] };
   },
   async listPermissionGroups() {
@@ -142,7 +143,7 @@ const apiFor = (name: string): IdentityApi => ({
     return pageOf(name === "empty" || name === "groups-empty" ? [] : [group]);
   },
   async getPermissionGroup(groupId: string) {
-    if (name === "group-loading") return new Promise(() => {});
+    if (name === "group-loading" || name === "group-detail-loading") return new Promise(() => {});
     if (name === "preset-missing-detail") throw new KeelApiError(500, "服务暂时没有响应");
     if (name === "groups-forbidden" || name === "group-forbidden") {
       throw new KeelApiError(403, "你没有查看权限组的权限。", [], undefined, undefined, {

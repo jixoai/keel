@@ -757,11 +757,15 @@ export function PageLoading(props: {
   aligns?: Array<"start" | "end">;
   /** A phone renders cards; an identity index column renders flat rows. */
   shape?: "table" | "cards" | "rows";
+  /** Extra text lines under the card's identity row (the real card's own
+   * second block: mission / model / facts). */
+  cardLines?: number;
 }) {
   const rows = () => Math.max(5, props.rows ?? 6);
   const label = () => props.label ?? t("common.loading");
   const avatar = () => props.leading !== "none";
   const cardRows = () => Math.min(rows(), 4);
+  const cardLines = () => Math.max(0, props.cardLines ?? 1);
   const shape = (): "table" | "cards" | "rows" => props.shape ?? (isMobile() ? "cards" : "table");
   // A detail loader without a table template still gets four equal text
   // tracks; a list passes its real template so geometry is shared, never px.
@@ -772,7 +776,9 @@ export function PageLoading(props: {
   // the track's left edge and the row's vertical middle.
   const bar = (testID: string, align: "start" | "end" = "start", height: number = rowHeight.base) => (
     <View style={{ height, alignSelf: "stretch", justifyContent: "center", alignItems: align === "end" ? "flex-end" : "flex-start" }}>
-      <Skeleton testID={testID} width="65%" height={10} accessibilityLabel={label()} />
+      <View style={{ width: "60%" }}>
+        <Skeleton testID={testID} width="100%" height={10} accessibilityLabel={label()} />
+      </View>
     </View>
   );
   return (
@@ -855,23 +861,28 @@ export function PageLoading(props: {
                 testID={`skeleton-card-${index()}`}
                 style={{
                   flexDirection: "column",
-                  gap: space.sm,
+                  gap: space.xs,
                   padding: space.md,
                   borderRadius: radius.md,
                   ...corners(),
                   borderWidth: 1,
                   borderColor: color.border,
+                  minHeight: rowHeight.tall,
                 }}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-                  <Skeleton width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
+                  <If when={avatar()}>
+                    <Skeleton testID="skeleton-card-avatar" width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
+                  </If>
                   <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xs }}>
-                    <Skeleton width="60%" height={10} accessibilityLabel={label()} />
-                    <Skeleton width="40%" height={8} accessibilityLabel={label()} />
+                    <Skeleton width={avatar() ? "60%" : "75%"} height={10} accessibilityLabel={label()} />
+                    <Skeleton width={avatar() ? "40%" : "55%"} height={8} accessibilityLabel={label()} />
                   </View>
                   <Skeleton width={64} height={18} radius={radius.pill} accessibilityLabel={label()} />
                 </View>
-                <Skeleton width="85%" height={8} accessibilityLabel={label()} />
+                <Each of={Array.from({ length: cardLines() }, (_, line) => line)} key={(line) => line}>
+                  {(line) => <Skeleton width={line() === 0 ? "85%" : "70%"} height={8} accessibilityLabel={label()} />}
+                </Each>
               </View>
             )}
           </Each>

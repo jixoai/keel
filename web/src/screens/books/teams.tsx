@@ -269,7 +269,7 @@ export function TeamsIndex() {
         </View>
 
         <If when={loading()}>
-          <PageLoading rows={6} columns={TEAMS_COLUMNS} cells={5} aligns={["start", "start", "start", "end", "start"]} testID="teams-index-loading" />
+          <PageLoading rows={6} columns={TEAMS_COLUMNS} cells={5} aligns={["start", "start", "start", "end", "start"]} cardLines={2} testID="teams-index-loading" />
         </If>
         <If when={failed() && !loading()}>
           <If when={error()?.status === 403} else={<PageError
@@ -406,7 +406,7 @@ function TeamsTable(props: { rows: TeamBotView[] }) {
               <View
                 testID={`team-mission-cell-${team().teamBotId}`}
                 accessibilityLabel={team().mission}
-                tooltip={<Tooltip label={team().mission} />}
+                tooltip={<Tooltip label={team().mission} style={{ maxWidth: column.aside }} />}
                 style={{ minWidth: 0 }}
               >
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>
@@ -461,7 +461,7 @@ function TeamsCards(props: { rows: TeamBotView[] }) {
             <View
               testID={`team-mission-card-${team().teamBotId}`}
               accessibilityLabel={team().mission}
-              tooltip={<Tooltip label={team().mission} />}
+              tooltip={<Tooltip label={team().mission} style={{ maxWidth: column.aside }} />}
             >
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>
                 {team().mission}
@@ -601,7 +601,7 @@ export function TeamPage(props: { teamId: string }) {
               <TeamSummary />
             </If>
             <If when={loading()}>
-              <PageLoading rows={6} shape="cards" testID="team-loading" />
+              <PageLoading rows={6} shape="cards" cardLines={2} testID="team-loading" />
             </If>
             <If when={failed() && !loading()}>
               <If when={error()?.status === 403} else={<PageError
@@ -713,7 +713,7 @@ function TeamSummary() {
         <View
           testID={team() ? `team-mission-summary-${team()!.teamBotId}` : undefined}
           accessibilityLabel={team()?.mission ?? ""}
-          tooltip={<Tooltip label={team()?.mission ?? ""} />}
+          tooltip={<Tooltip label={team()?.mission ?? ""} style={{ maxWidth: column.aside }} />}
         >
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>{team()?.mission}</Text>
         </View>

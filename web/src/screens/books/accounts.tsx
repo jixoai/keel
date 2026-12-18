@@ -412,7 +412,7 @@ export function AccountsPage() {
         </SheetHead>
 
         <If when={identityAccess.accountsLoading() && all().length === 0}>
-          <PageLoading rows={7} columns={ACCOUNTS_COLUMNS} cells={4} testID="accounts-loading" />
+          <PageLoading rows={7} columns={ACCOUNTS_COLUMNS} cells={4} cardLines={2} testID="accounts-loading" />
         </If>
         <If when={!identityAccess.accountsLoading() && identityAccess.accountsError() !== null}>
           <If when={identityAccess.accountsError()?.status === 403}>
@@ -655,7 +655,7 @@ export function AccountPage(props: { accountId: string; showBack: boolean }) {
           <BackToIndex label={t("identity.accounts.unknownName")} onPress={() => store.closeIdentityObject()} />
         </If>
         <If when={identityAccess.accountDetailLoading() && detail() === null}>
-          <PageLoading rows={5} shape="cards" testID="account-loading" />
+          <PageLoading rows={5} shape="cards" cardLines={2} testID="account-loading" />
         </If>
         <If when={identityAccess.accountDetailError() !== null}>
           <If when={identityAccess.accountDetailError()?.status === 403}>

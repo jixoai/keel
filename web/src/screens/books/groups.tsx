@@ -294,7 +294,7 @@ export function GroupsPage() {
           />
         </SheetHead>
         <If when={identityAccess.groupsLoading() && all().length === 0}>
-          <PageLoading rows={6} columns={GROUPS_COLUMNS} cells={5} aligns={["start", "start", "end", "end", "start"]} testID="groups-loading" />
+          <PageLoading rows={6} columns={GROUPS_COLUMNS} cells={5} aligns={["start", "start", "end", "end", "start"]} cardLines={1} testID="groups-loading" />
         </If>
         <If when={!identityAccess.groupsLoading() && identityAccess.groupsError() !== null}>
           <If when={identityAccess.groupsError()?.status === 403}>
@@ -455,7 +455,7 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
           <BackToIndex label={t("identity.accounts.tab.groups")} onPress={() => store.closeIdentityObject()} />
         </If>
         <If when={identityAccess.groupDetailLoading() && detail() === null}>
-          <PageLoading rows={6} shape="cards" testID="group-loading" />
+          <PageLoading rows={6} shape="cards" cardLines={1} testID="group-loading" />
         </If>
         <If when={identityAccess.groupDetailError() !== null}>
           <If when={identityAccess.groupDetailError()?.status === 403}>

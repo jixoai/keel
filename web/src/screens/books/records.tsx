@@ -20,6 +20,7 @@ import {
   Segmented,
   Select,
   Sheet,
+  Skeleton,
   Table,
   TableBodyRow,
   TableHeaderRow,
@@ -449,7 +450,21 @@ export function RecordsChapter() {
               </PageUnavailable>
             </If>
             <If when={!identityAccess.recordsUnavailable() && identityAccess.recordsLoading() && identityAccess.records().length === 0}>
-              <PageLoading rows={7} leading="none" columns={RECORDS_COLUMNS} cells={3} testID="records-loading" />
+              <View style={{ flexDirection: "row", gap: space.lg, minHeight: 0 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <PageLoading rows={7} leading="none" columns={RECORDS_COLUMNS} cells={3} cardLines={1} testID="records-loading" />
+                </View>
+                {/* Desktop detail keeps its column while the ledger loads, so
+                    the table does not jump 342px when the first row arrives. */}
+                <If when={!isMobile()}>
+                  <View
+                    testID="records-loading-detail"
+                    style={{ width: column.aside, flexShrink: 0, borderLeftWidth: 1, borderLeftColor: color.border, paddingLeft: space.lg }}
+                  >
+                    <Skeleton width="60%" height={10} accessibilityLabel={t("common.loading")} />
+                  </View>
+                </If>
+              </View>
             </If>
             <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() !== null && identityAccess.recordsError()?.status !== 403}>
               <PageError

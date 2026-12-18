@@ -1370,7 +1370,7 @@
   "board.queue.replies": "%{count} 条回复",
   "board.queue.errorTitle": "没能读到任务队列",
   "board.queue.errorLoaded": "%{message}。已加载的任务保留并标记为过期；筛选没有丢。",
-  "board.queue.errorEmpty": "%{message}。没有读到任何任务；筛选仍然保留，可以直接重试。",
+  "board.queue.errorEmpty": "%{message}。没有读到任何任务；筛选仍然保留。",
   "board.queue.retryA11y": "重试读取任务队列",
   "board.queue.emptyChannelsTitle": "还没有任务频道",
   "board.queue.emptyChannelsDescription": "任务按频道隔离。创建第一个频道后，就能在这里新建并跟踪任务。",

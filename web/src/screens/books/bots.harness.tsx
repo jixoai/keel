@@ -113,6 +113,7 @@ const apiFor = (name: string): IdentityApi => ({
     return pageOf([BOT]);
   },
   async getBot() {
+    if (name === "bot-detail-loading") return new Promise(() => {});
     if (name === "bot-detail-error") throw failure();
     return BOT;
   },
@@ -144,6 +145,7 @@ const apiFor = (name: string): IdentityApi => ({
     return pageOf([TEAM]);
   },
   async getTeamBot() {
+    if (name === "team-detail-loading") return new Promise(() => {});
     if (name === "team-detail-error") throw failure();
     return TEAM;
   },
@@ -238,9 +240,15 @@ setEffectivePermissions(
               : ALL_KEYS,
   false,
 );
-if (chapter() === "teams") store.openChapter("teams");
-else if (chapter() === "run") store.openTeamRun(TEAM_ID, RUN_ID);
-else store.openChapter("bots");
+const object = typeof host.params.object === "string" && host.params.object !== "" ? host.params.object : null;
+if (chapter() === "teams") {
+  store.openChapter("teams");
+  if (object !== null) store.openTeam(object);
+} else if (chapter() === "run") store.openTeamRun(TEAM_ID, RUN_ID);
+else {
+  store.openChapter("bots");
+  if (object !== null) store.openBot(object);
+}
 
 // The avatar save path renders a blob; this harness has no file endpoint, so it
 // records the upload answer and returns a stable image reference. The TUI

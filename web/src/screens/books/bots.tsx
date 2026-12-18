@@ -376,7 +376,7 @@ export function BotsIndex() {
         </View>
 
         <If when={loading()}>
-          <PageLoading rows={6} columns={BOTS_COLUMNS} cells={4} testID="bots-index-loading" />
+          <PageLoading rows={6} columns={BOTS_COLUMNS} cells={4} cardLines={1} testID="bots-index-loading" />
         </If>
 
         <If when={failed() && !loading()}>
@@ -711,7 +711,7 @@ export function BotPage(props: { botId: string }) {
               <BotSummary botId={id()} />
             </If>
             <If when={loading()}>
-              <PageLoading rows={6} shape="cards" testID="bot-loading" />
+              <PageLoading rows={6} shape="cards" cardLines={1} testID="bot-loading" />
             </If>
             <If when={failed() && !loading()}>
               <If when={error()?.status === 403} else={<PageError

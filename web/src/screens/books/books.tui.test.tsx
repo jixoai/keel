@@ -552,12 +552,21 @@ test("TUI: 记录五态——空 / 错 / 权限不足", async () => {
   expect(head).toBeDefined();
   expect(firstRow).toBeDefined();
   expect(firstRow!.y).toBeGreaterThan(head!.y);
+  expect(loading.shows("id:records-loading-detail")).toBe(true);
+  const loadedRecords = await harness(1280, { scenario: "records", chapter: "records" });
+  await loadedRecords.waitFor("id:records-table-head", { timeout: 20_000 });
+  for (const index of [0, 1, 2]) {
+    expect(loading.layout(`id:skeleton-head-cell-${index}`)?.x).toBe(loadedRecords.layout(`id:records-head-cell-${index}`)?.x);
+  }
 
   const phone = await harness(390, { scenario: "records-loading", chapter: "records" });
   await phone.waitFor("id:records-loading");
   // A phone renders Records as cards, so its loading face is the same flow.
   expect(phone.shows("id:skeleton-cards")).toBe(true);
   expect(phone.shows("id:skeleton-card-0")).toBe(true);
+  // Records cards have no avatar; the skeleton must not invent one.
+  expect(phone.shows("id:skeleton-card-avatar")).toBe(false);
+  expect(phone.shows("id:records-loading-detail")).toBe(false);
   expect(phone.shows("id:skeleton-head")).toBe(false);
 
   const empty = await harness(1440, { scenario: "empty", chapter: "records" });
