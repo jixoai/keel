@@ -221,6 +221,75 @@ func TestStaleIdempotencyClaimIsReclaimed(t *testing.T) {
 	}
 }
 
+// P2-2 concurrent variant: reclaiming a stale claim must still produce one job.
+func TestConcurrentStaleIdempotencyClaimReturnsOneJob(t *testing.T) {
+	var (
+		mu    sync.Mutex
+		calls int
+	)
+	service := testService(t, t.TempDir(), runnerFunc(func(context.Context, Job) (Result, error) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+		return Result{}, nil
+	}), "")
+	service.Start(context.Background())
+	t.Cleanup(service.Close)
+	const clientJobID = "concurrent-stale"
+	if _, claimed, err := service.journal.reserveIdempotency(tenantA, clientJobID, uuid.NewString()); err != nil || !claimed {
+		t.Fatalf("prime claim = claimed %v, err %v", claimed, err)
+	}
+	path := service.journal.idemPath(tenantA, clientJobID)
+	old := time.Now().Add(-2 * idempotencyStaleAfter)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatalf("Chtimes: %v", err)
+	}
+
+	const writers = 8
+	ids := make(chan string, writers)
+	errs := make(chan error, writers)
+	var wg sync.WaitGroup
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			job, err := service.Submit(context.Background(), tenantA, SubmitRequest{
+				Kind:        KindVideo,
+				ClientJobID: clientJobID,
+				Input:       Input{Prompt: "reclaim once"},
+			})
+			if err != nil {
+				errs <- err
+				return
+			}
+			ids <- job.ID
+		}()
+	}
+	wg.Wait()
+	close(ids)
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent stale Submit: %v", err)
+	}
+	unique := map[string]bool{}
+	for id := range ids {
+		unique[id] = true
+	}
+	if len(unique) != 1 {
+		t.Fatalf("unique job ids = %v, want one", unique)
+	}
+	var jobID string
+	for id := range unique {
+		jobID = id
+	}
+	waitStatus(t, service, tenantA, jobID, StatusSucceeded)
+	mu.Lock()
+	defer mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("runner calls = %d, want 1", calls)
+	}
+}
+
 // P2-3: cancel on a completed job reports a terminal conflict, not "running".
 func TestCancelTerminalJobReportsTerminal(t *testing.T) {
 	service := testService(t, t.TempDir(), runnerFunc(func(context.Context, Job) (Result, error) {

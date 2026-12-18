@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -25,6 +26,11 @@ import (
 // in-progress error rather than silently creating a second billable job.
 type journal struct {
 	root string
+	mu   sync.Mutex
+	// claims serializes reserveIdempotency per client key in this process. The
+	// stale-reclaim path must not let one goroutine rename the claim another
+	// goroutine just created.
+	claims map[string]*sync.Mutex
 }
 
 func newJournal(root string) (*journal, error) {
@@ -36,7 +42,18 @@ func newJournal(root string) (*journal, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve media jobs journal root: %w", err)
 	}
-	return &journal{root: absolute}, nil
+	return &journal{root: absolute, claims: make(map[string]*sync.Mutex)}, nil
+}
+
+func (j *journal) claimMutex(path string) *sync.Mutex {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	mutex := j.claims[path]
+	if mutex == nil {
+		mutex = &sync.Mutex{}
+		j.claims[path] = mutex
+	}
+	return mutex
 }
 
 func (j *journal) tenantDir(tenant string) string {
@@ -63,11 +80,14 @@ const idempotencyStaleAfter = 10 * time.Minute
 // A dangling claim older than idempotencyStaleAfter is released and reclaimed,
 // so a crash cannot burn clientJobId forever.
 func (j *journal) reserveIdempotency(tenant, clientJobID, jobID string) (string, bool, error) {
+	path := j.idemPath(tenant, clientJobID)
+	claim := j.claimMutex(path)
+	claim.Lock()
+	defer claim.Unlock()
 	dir := j.tenantDir(tenant)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", false, fmt.Errorf("create media job tenant directory: %w", err)
 	}
-	path := j.idemPath(tenant, clientJobID)
 	for {
 		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err == nil {
@@ -101,17 +121,50 @@ func (j *journal) reserveIdempotency(tenant, clientJobID, jobID string) (string,
 			if idempotencyStale(path) {
 				// A crashed submit left a claim without a job. Release it and
 				// let this submit create a job instead of permanently failing.
-				_ = os.Remove(path)
+				// Rename is the compare-and-swap: only one concurrent reclaimer
+				// can move the stale record, so another goroutine cannot delete
+				// the new claim that replaces it.
+				if err := j.releaseStaleClaim(path); err != nil {
+					return "", false, err
+				}
 				continue
 			}
 			return record.JobID, false, nil
 		}
 		if idempotencyStale(path) {
-			_ = os.Remove(path)
+			if err := j.releaseStaleClaim(path); err != nil {
+				return "", false, err
+			}
 			continue
 		}
 		return "", false, fmt.Errorf("read media job idempotency record: %w", readErr)
 	}
+}
+
+// releaseStaleClaim atomically moves a stale idempotency record out of the
+// claim path. Only one concurrent reclaimer can rename it; the loser retries
+// and will see either no claim or the winner's new one.
+func (j *journal) releaseStaleClaim(path string) error {
+	dir := filepath.Dir(path)
+	temp, err := os.CreateTemp(dir, ".stale-*")
+	if err != nil {
+		return fmt.Errorf("create stale media job claim marker: %w", err)
+	}
+	tempName := temp.Name()
+	_ = temp.Close()
+	// Rename over a unique, already-removed temp path; a random CreateTemp name
+	// makes another actor's collision practically impossible.
+	_ = os.Remove(tempName)
+	if err := os.Rename(path, tempName); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			// Another reclaimer won the race; the caller retries and sees the
+			// winner's claim (or claims a fresh record itself).
+			return nil
+		}
+		return fmt.Errorf("release stale media job claim: %w", err)
+	}
+	_ = os.Remove(tempName)
+	return nil
 }
 
 // readIdempotencyRecord retries the winner's partial write window (the file is

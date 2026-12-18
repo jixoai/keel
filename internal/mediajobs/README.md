@@ -32,7 +32,8 @@ Trade-offs:
 - Atomic writes use temp file + fsync + rename + directory fsync. A crash after
   the idempotency claim but before the job write leaves a dangling claim; it is
   released and reclaimed after the 10-minute stale window instead of burning
-  `clientJobId` forever.
+  `clientJobId` forever. Reclaim is serialized per client key inside the
+  process; a multi-process writer on one root would need an inter-process lock.
 - Records are retained: deleting one would reopen the `clientJobId` window.
 - The journal stores the caller input needed for restart (bounded by the 1 MiB
   request cap), so it may contain caller-supplied `data:` or presigned URLs.
