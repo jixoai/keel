@@ -242,7 +242,7 @@ class Chrome {
     await this.cdp("Log.enable");
     return this;
   }
-  cdp(method, params = {}, timeout = 20000) {
+  cdp(method, params = {}, timeout = 60000) {
     return new Promise((resolve, reject) => {
       const id = ++this.seq;
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, timeout);
