@@ -95,6 +95,9 @@ const (
 	CodeDuplicateRosterBot = "duplicate_roster_bot"
 	// CodeMissingCaptain marks a roster with no captain.
 	CodeMissingCaptain = "missing_captain"
+	// CodeCaptainRequiresTextModel marks a captain seat whose Bot is not a text
+	// model. Realtime stays an optional voice surface, never a captain.
+	CodeCaptainRequiresTextModel = "captain_requires_text_model"
 	// CodeBotNotFound marks a roster reference the caller's lookup cannot
 	// resolve.
 	CodeBotNotFound = "bot_not_found"

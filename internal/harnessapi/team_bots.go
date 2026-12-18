@@ -448,6 +448,13 @@ func (s *Server) startTeamBot(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusConflict, "bot_archived", "the captain bot is archived")
 		return
 	}
+	// The start gate runs before StartBotSession writes the session row, so a
+	// captain whose model cannot run the captain contract leaves no
+	// half-started session behind.
+	if err := s.validateCaptain(botDomainOf(botRecord)); err != nil {
+		writeValidationError(w, err)
+		return
+	}
 	profile, err := s.cfg.Identity.GetProfile(r.Context(), tenantID, botRecord.ProfileID)
 	if err != nil {
 		writeStoreError(w, err)
@@ -493,8 +500,10 @@ func (s *Server) startTeamBot(w http.ResponseWriter, r *http.Request) {
 }
 
 // requireRosterInvoke checks every seat: the Bot must exist and the caller must
-// hold bot.invoke on it. The denial is the engine's structured 403; it never
-// names another account's Bot.
+// hold bot.invoke on it. A captain seat is additionally judged against the
+// first-phase captain contract (text model, declared thinking level), so a
+// roster cannot be configured with a captain that can never start. The denial
+// is the engine's structured 403; it never names another account's Bot.
 func (s *Server) requireRosterInvoke(w http.ResponseWriter, r *http.Request, principal access.Principal, tenantID uuid.UUID, roster []botteam.RosterEntry) bool {
 	for _, seat := range roster {
 		// Authorize before the existence read: a caller without bot.invoke gets one
@@ -519,6 +528,12 @@ func (s *Server) requireRosterInvoke(w http.ResponseWriter, r *http.Request, pri
 			writeIdentityError(w, http.StatusConflict, "bot_archived",
 				"member bot "+seat.BotID+" is archived; update the roster before starting the team")
 			return false
+		}
+		if seat.Role == botteam.RosterRoleCaptain {
+			if err := s.validateCaptain(botDomainOf(member)); err != nil {
+				writeValidationError(w, err)
+				return false
+			}
 		}
 	}
 	return true

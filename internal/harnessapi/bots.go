@@ -242,6 +242,21 @@ func (s *Server) validateBotReasoning(bot botteam.Bot) error {
 	return nil
 }
 
+// validateCaptain is the first-phase captain gate shared by the configuration
+// edges (roster write) and start. It refuses a captain that is not a text Bot
+// and, when the Bot configures a default thinking level, a level its default
+// model does not declare (off included). The catalog check is the same one the
+// Bot write edge applies; a captain is judged here too because the model can be
+// changed or disabled after the Bot was saved. It deliberately reads only the
+// captain facts: a roster member's stale media document must not block a team,
+// which is why the loader ignores it too.
+func (s *Server) validateCaptain(bot botteam.Bot) error {
+	if err := botteam.DefaultCaptainPolicy().Validate(bot); err != nil {
+		return err
+	}
+	return s.validateBotReasoning(bot)
+}
+
 // validateBotAvatar proves an image avatar references a real file of this
 // tenant: an existing, complete, image upload. The kind-specific shape is the
 // domain's check; this one is the store fact the domain cannot see.
