@@ -113,17 +113,15 @@ test("WEB: 390 同步——出站失败说明换行，重试在视口与裁切�
   expect(view.texts()).toContain("已重新排队");
 }, 120_000);
 
-test("WEB: board 主区占据首屏，频道说明默认收纳，展开后让位", async () => {
+test("WEB: board 主区占据首屏，频道入口只在 Filters 内且无溢出", async () => {
   // These assertions run in the CI web-target step (`--target web`), where
   // `browserTarget()` probes the real browser history. The TUI case in
   // board.tui.test.tsx stays the layout smoke and same-share geometry gate.
-  // The ratio is measured against the page, with a per-width floor and an
-  // explicit drop when the channel panel is expanded, so moving the panel out
-  // of the disclosure (or leaving it always visible) cannot pass silently.
-  // The drop is in points on both widths (host metrics vary).
-  for (const [width, height, queueShareFloor, expandedShareFloor, minHeightDrop, hasContext] of [
-    [1280, 900, 0.65, 0.58, 4, true],
-    [390, 844, 0.58, 0.5, 8, false],
+  // The channel control is not a second header band at either width: it lives
+  // in the one Filters sheet.
+  for (const [width, height, queueShareFloor] of [
+    [1280, 900, 0.65],
+    [390, 844, 0.58],
   ] as const) {
     const view = await openBoard(width, height);
     if (!(await browserTarget(view))) return;
@@ -136,40 +134,14 @@ test("WEB: board 主区占据首屏，频道说明默认收纳，展开后让位
     expect(page!.x).toBeGreaterThanOrEqual(0);
     expect(right(page!)).toBeLessThanOrEqual(width + 1);
     expect(right(queue!)).toBeLessThanOrEqual(width + 1);
-    const collapsedShare = queue!.height / page!.height;
-    expect(collapsedShare).toBeGreaterThanOrEqual(queueShareFloor);
-    if (hasContext) {
-      expect(view.shows("id:board-context-content")).toBe(false);
-      expect(view.shows("id:board-channel-select")).toBe(false);
-      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
-      await view.press("id:board-context-toggle");
-      await view.waitFor("id:board-context-content", { timeout: 20_000 });
-      expect(view.shows("id:board-channel-select")).toBe(true);
-      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(true);
-      const expandedPage = view.layout("id:board-page");
-      const expandedQueue = view.layout("id:board-queue");
-      expect(expandedPage).toBeDefined();
-      expect(expandedQueue).toBeDefined();
-      const expandedShare = expandedQueue!.height / expandedPage!.height;
-      // The panel is mounted and visible above; it must also consume space.
-      expect(expandedShare).toBeLessThan(collapsedShare);
-      expect(expandedQueue!.height).toBeLessThanOrEqual(queue!.height - minHeightDrop);
-      expect(expandedShare).toBeGreaterThanOrEqual(expandedShareFloor);
-      await view.press("id:board-context-toggle");
-      await view.waitFor("id:board-context-content", { state: "gone", timeout: 20_000 });
-      expect(view.shows("id:board-channel-select")).toBe(false);
-      expect(view.accessibility("id:board-context-disclosure")?.expanded).toBe(false);
-    } else {
-      // 390: the channel control lives in the filter sheet; the header keeps
-      // one less permanent band.
-      expect(view.shows("id:board-context-disclosure")).toBe(false);
-      expect(view.shows("id:board-channel-select")).toBe(false);
-      await view.press("id:board-filter-open");
-      await view.waitFor("id:board-filter-channel", { timeout: 20_000 });
-      expect(view.shows("id:board-filter-channel")).toBe(true);
-      await view.press("text:完成");
-      await view.waitFor("id:board-filter-channel", { state: "gone", timeout: 20_000 });
-    }
+    expect(queue!.height / page!.height).toBeGreaterThanOrEqual(queueShareFloor);
+    expect(view.shows("id:board-context-disclosure")).toBe(false);
+    expect(view.shows("id:board-channel-switcher")).toBe(false);
+    await view.press("id:board-filter-open");
+    await view.waitFor("id:board-filter-channel", { timeout: 20_000 });
+    expect(view.shows("id:board-channel-switcher")).toBe(true);
+    await view.press("text:完成");
+    await view.waitFor("id:board-filter-channel", { state: "gone", timeout: 20_000 });
   }
 }, 120_000);
 
@@ -451,6 +423,21 @@ test("WEB: 在 Sheet 里选的筛选，关闭后仍保留（1280 + 390）", asyn
     await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
     expect(view.texts().join("\n")).toContain("筛选 · 1");
   }
+}, 120_000);
+
+test("WEB: Filters 的 Escape 关闭并保留筛选（1280）", async () => {
+  const view = await openBoard(1280);
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("id:board-queue");
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+  await view.press("id:board-filter-archive");
+  await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+  await view.keyboard.press("Escape");
+  await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+  await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("筛选 · 1");
+  expect(view.shows("id:board-filter-chip-archived")).toBe(true);
 }, 120_000);
 
 // ---- issue #191: role → kit size tokens ------------------------------------

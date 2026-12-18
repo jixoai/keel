@@ -259,6 +259,9 @@ test("TUI: 审批箭头游标与 Enter 保持终端快捷作答", async () => {
   // The recommendation is the default Enter target. One arrow moves the
   // local cursor to the second action; only the subsequent Enter answers it.
   await app.keyboard.press("down");
+  // The terminal draws no selected fill; the cursor option carries a glyph.
+  await app.waitFor("id:approval-option-marker-hold", { timeout: 10_000 });
+  expect(app.shows("id:approval-option-marker-approve")).toBe(false);
   await app.keyboard.press("enter");
   await app.waitFor("text:已确认");
   await app.waitFor("text:暂缓 · 已记录你的选择");

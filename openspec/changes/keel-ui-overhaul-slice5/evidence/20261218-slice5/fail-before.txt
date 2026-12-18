@@ -1,0 +1,20 @@
+✗ src/screens/baseline-probes.test.tsx › baseline: Board error badge is not green Live (471ms)
+    expected "实时" to be "未连接"
+    at <anonymous> (src/screens/baseline-probes.test.tsx:18:54)
+    on screen: "02 / 任务 · 队列", "任务队列", "实时", "新建任务", "队列", "同步", "自动化", "打开", "已完成", "已失败", "已取消", "全部", "全部打开", "等待依赖", "可认领", "已认领", "待回复", "筛选", "没能读到任务队列", "连接在数据返回前中断；没有写入任何内容，重试即可。没有读到任何任务；筛选仍然保留，可以直接重试。", "请求编号 req-board-1", "重试", "route=board project= projectActors=0", "工作", "任务", "设置"
+✗ src/screens/baseline-probes.test.tsx › baseline: Board has no second channel disclosure (402ms)
+    expected true to be false
+    at <anonymous> (src/screens/baseline-probes.test.tsx:24:58)
+    on screen: "导航", "工作", "任务", "设置", "02 / 任务 · 队列", "任务队列", "实时", "等待事件", "新建任务", "快捷键", "最早优先的队列：谁可以接、谁在干、卡在哪里。实时更新，不需要刷新页面。", "队列", "同步", "自动化", "频道与视图", "打开", "已完成", "已失败", "已取消", "全部", "全部打开", "等待依赖", "可认领", "已认领", "待回复", "筛选", "#798", "等待依赖", "上线新的渠道对账任务", "work/release", "创建者 李娜", "指派 客服一号", "前置 0/2", "高优先级 · 支付团队", "5 小时前", "1 条回复", "#809", "可认领", "补齐退款审计日志", "work", "创建者 林岚", "普通 · 支付团队", "3 小时前", "1 条回复", "#812", "已认领", "修复结算页偶发重复扣款", "work/production", "创建者 李娜", "高优先级 · 支付团队", "剩余 14:00", "2 条回复", "#814", "待回复", "为移动端接入任务通知", "work/production", "创建者 李娜", "普通 · 增长团队", "等待回复", "1 条回复", "#816", "可认领", "归档 Q3 事故复盘", "work/release", "创建者 周谨", "低优先级 · 发布团队", "1 小时前", "#824", "可认领", "核对渠道 B 的重复退款流水", "work/production", "创建者 李娜", "指派 客服一号", "普通 · 支付团队", "40 分钟前", "最早优先 · 本页 6 条", "route=board project= projectActors=0"
+✗ src/screens/baseline-probes.test.tsx › baseline: English 500 drops the Chinese server sentence (0ms)
+    expected "服务暂时没有响应" not to contain "服务暂时没有响应"
+    at <anonymous> (src/screens/baseline-probes.test.tsx:30:77)
+✗ src/screens/baseline-probes.test.tsx › baseline: one filter is singular in English (3.6s)
+    expected "KEEL\nTask board\nHide nav\n声音\nAlerts 4\n浅色\n命令\nNavigation\nWork\nBoard\nBots\nTeams\nSettings\n02 / Tasks · Queue\nTask queue\nLive\nWaiting for events\nNew task\nShortcuts\nOldest first: who can take it, who is on it, where it is stuck. Live updates; no page refresh needed.\nQueue\nSync\nAutomation\n1 filters\nBoard context\nOpen\nCompleted\nFailed\nCanceled\nAll\nFilters · 1\nArchived only\n#826\nCompleted\n历史工单：渠道 C 对账差异（已归档）\nops\nCreator 李娜\nNormal · Archive team\nCompleted 05:57\n1 reply\n归档；不再恢复旧看板。\nOldest first · 1 this page" not to contain "1 filters"
+    at <anonymous> (src/screens/baseline-probes.test.tsx:51:39)
+    on screen: "KEEL", "Task board", "Hide nav", "声音", "Alerts 4", "浅色", "命令", "Navigation", "Work", "Board", "Bots", "Teams", "Settings", "02 / Tasks · Queue", "Task queue", "Live", "Waiting for events", "New task", "Shortcuts", "Oldest first: who can take it, who is on it, where it is stuck. Live updates; no page refresh needed.", "Queue", "Sync", "Automation", "1 filters", "Board context", "Open", "Completed", "Failed", "Canceled", "All", "Filters · 1", "Archived only", "#826", "Completed", "历史工单：渠道 C 对账差异（已归档）", "ops", "Creator 李娜", "Normal · Archive team", "Completed 05:57", "1 reply", "归档；不再恢复旧看板。", "Oldest first · 1 this page"
+✗ src/screens/baseline-probes.test.tsx › baseline: TUI board row has a selected glyph (427ms)
+    expected false to be true
+    at <anonymous> (src/screens/baseline-probes.test.tsx:60:72)
+    on screen: "02 / 任务 · 队列", "任务队列", "实时", "新建任务", "队列", "同步", "自动化", "打开", "已完成", "已失败", "已取消", "全部", "全部打开", "等待依赖", "可认领", "已认领", "待回复", "筛选", "#798", "等待依赖", "5 小时前", "上线新的渠道对账任务", "work/release", "创建者 李娜", "指派 客服一号", "前置 0/2", "1 条回复", "高优先级 · 支付团队", "#809", "可认领", "3 小时前", "补齐退款审计日志", "work", "创建者 林岚", "1 条回复", "普通 · 支付团队", "#812", "已认领", "剩余 14:00", "修复结算页偶发重复扣款", "work/production", "创建者 李娜", "2 条回复", "高优先级 · 支付团队", "#814", "待回复", "等待回复", "为移动端接入任务通知", "work/production", "创建者 李娜", "1 条回复", "普通 · 增长团队", "#816", "可认领", "1 小时前", "归档 Q3 事故复盘", "work/release", "创建者 周谨", "低优先级 · 发布团队", "#824", "可认领", "40 分钟前", "核对渠道 B 的重复退款流水", "work/production", "创建者 李娜", "指派 客服一号", "普通 · 支付团队", "最早优先 · 本页 6 条", "route=board project= projectActors=0", "工作", "任务", "设置"
+error 5 tests: 0 passed, 5 failed (4.9s)

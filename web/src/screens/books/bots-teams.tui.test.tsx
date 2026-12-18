@@ -590,6 +590,18 @@ test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 
 test("TUI: 员工五态——加载 / 空 / 错 / 权限不足", async () => {
   const loading = await harness(1440, { scenario: "bot-loading", chapter: "bots" });
   await loading.waitFor("id:bots-index-loading");
+  // The Bot table is four tracks with an avatar in the first; the skeleton
+  // renders the same tracks, so a lost text bar is visible to this test.
+  for (const index of [0, 1, 2, 3]) {
+    expect(loading.shows(`id:skeleton-head-bar-${index}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${index}`)).toBe(true);
+  }
+  expect(loading.shows("id:skeleton-row-0-lead")).toBe(true);
+  const loadedBots = await harness(1440, { scenario: "bots-success", chapter: "bots" });
+  await loadedBots.waitFor("id:bots-table-head", { timeout: 20_000 });
+  for (const index of [0, 1, 2, 3]) {
+    expect(loading.layout(`id:skeleton-head-cell-${index}`)?.x).toBe(loadedBots.layout(`id:bots-head-cell-${index}`)?.x);
+  }
 
   const empty = await harness(1440, { scenario: "bot-empty", chapter: "bots" });
   await empty.waitFor("id:bots-index-empty");
@@ -608,6 +620,28 @@ test("TUI: 员工五态——加载 / 空 / 错 / 权限不足", async () => {
 test("TUI: 团队五态——加载 / 空 / 错 / 权限不足", async () => {
   const loading = await harness(1440, { scenario: "team-loading", chapter: "teams" });
   await loading.waitFor("id:teams-index-loading");
+  // The real table has five tracks (team, captain, mission, roster, status);
+  // the loading band and its rows use the same tracks, so the table does not
+  // appear to grow a column when data arrives.
+  expect(loading.shows("id:skeleton-head")).toBe(true);
+  for (const index of [0, 1, 2, 3, 4]) {
+    expect(loading.shows(`id:skeleton-head-bar-${index}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${index}`)).toBe(true);
+  }
+  expect(loading.shows("id:skeleton-row-0-lead")).toBe(true);
+  const loadedTeams = await harness(1440, { scenario: "teams-success", chapter: "teams" });
+  await loadedTeams.waitFor("id:teams-table-head", { timeout: 20_000 });
+  for (const index of [0, 1, 2, 3, 4]) {
+    expect(loading.layout(`id:skeleton-head-cell-${index}`)?.x).toBe(loadedTeams.layout(`id:teams-head-cell-${index}`)?.x);
+  }
+
+  const phone = await harness(390, { scenario: "team-loading", chapter: "teams" });
+  await phone.waitFor("id:teams-index-loading");
+  // A phone renders the team list as cards; a desktop table band here would
+  // promise a layout the success face never shows.
+  expect(phone.shows("id:skeleton-cards")).toBe(true);
+  expect(phone.shows("id:skeleton-card-0")).toBe(true);
+  expect(phone.shows("id:skeleton-head")).toBe(false);
 
   const empty = await harness(1440, { scenario: "team-empty", chapter: "teams" });
   await empty.waitFor("id:teams-index-empty");
@@ -757,7 +791,11 @@ test("TUI: Slice 4 P2 — Bots 表头合并模型列；Teams 使命在 1280 完�
   await view.waitFor("id:teams-table-head");
   // The fixture mission is longer than the old 200px column; the table must
   // carry the whole sentence, not a 12-character ellipsis.
-  expect(view.texts().join("\n")).toContain("先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。");
+  const mission = "先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。";
+  expect(view.texts().join("\n")).toContain(mission);
+  // The table cell keeps two lines and the full sentence is still rendered
+  // there; the tooltip/accessibility wrapper is asserted by the component
+  // wiring (the kit's Tooltip tests), not by a TUI label lookup.
 }, 120_000);
 
 test("TUI: Slice 4 P2 — Bots 英文表头不折行，错误/空态不伪造计数与重复 Add", async () => {

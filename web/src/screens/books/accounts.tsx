@@ -218,7 +218,7 @@ export function AccountsIndex() {
       <ScrollArea testID="accounts-index-scroll" accessibilityLabel={t("identity.accounts.listLabel")} style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
           <If when={identityAccess.accountsLoading() && identityAccess.accounts().length === 0}>
-            <PageLoading rows={6} testID="accounts-index-loading" />
+            <PageLoading rows={6} shape="rows" testID="accounts-index-loading" />
           </If>
           <If when={!identityAccess.accountsLoading() && identityAccess.accountsError() !== null}>
             <If
@@ -412,7 +412,7 @@ export function AccountsPage() {
         </SheetHead>
 
         <If when={identityAccess.accountsLoading() && all().length === 0}>
-          <PageLoading rows={7} testID="accounts-loading" />
+          <PageLoading rows={7} columns={ACCOUNTS_COLUMNS} cells={4} cardLines={[2, 2, 1, 1]} cardSecondHeight={typeScale.caption} cardIdentityGap={space.sm} cardMetaHeight={typeScale.brand} testID="accounts-loading" />
         </If>
         <If when={!identityAccess.accountsLoading() && identityAccess.accountsError() !== null}>
           <If when={identityAccess.accountsError()?.status === 403}>
@@ -486,27 +486,22 @@ export function AccountsPage() {
   );
 }
 
+/** The one track list the Accounts table and its loading skeleton share. */
+export const ACCOUNTS_COLUMNS = "minmax(0, 1fr) minmax(0, 1.2fr) 110px 120px";
+
 function AccountsTable() {
   return (
     <Table
       testID="accounts-table"
       bare
-      columns="minmax(0, 1fr) minmax(0, 1.2fr) 110px 120px"
+      columns={ACCOUNTS_COLUMNS}
       accessibilityLabel={t("identity.accounts.listLabel")}
     >
       <TableHeaderRow testID="accounts-table-head">
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.account")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.groups")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.status")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.lastActivity")}</Text>
-        </Th>
+        <Th><View testID="accounts-head-cell-0" style={{ width: "100%", }}><Text testID="accounts-head-col-0" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.account")}</Text></View></Th>
+        <Th><View testID="accounts-head-cell-1" style={{ width: "100%", }}><Text testID="accounts-head-col-1" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.groups")}</Text></View></Th>
+        <Th><View testID="accounts-head-cell-2" style={{ width: "100%", }}><Text testID="accounts-head-col-2" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.status")}</Text></View></Th>
+        <Th><View testID="accounts-head-cell-3" style={{ width: "100%", }}><Text testID="accounts-head-col-3" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.accounts.column.lastActivity")}</Text></View></Th>
       </TableHeaderRow>
       <Each of={visibleAccounts()} key={(row) => row.accountId}>
         {(row) => (
@@ -660,7 +655,7 @@ export function AccountPage(props: { accountId: string; showBack: boolean }) {
           <BackToIndex label={t("identity.accounts.unknownName")} onPress={() => store.closeIdentityObject()} />
         </If>
         <If when={identityAccess.accountDetailLoading() && detail() === null}>
-          <PageLoading rows={5} testID="account-loading" />
+          <PageLoading rows={5} shape="cards" cardLines={2} testID="account-loading" />
         </If>
         <If when={identityAccess.accountDetailError() !== null}>
           <If when={identityAccess.accountDetailError()?.status === 403}>

@@ -17,6 +17,7 @@
 // (`?fixture=1` / `host.params.fixture`), not here.
 import { effect, host, mount, signal, View } from "nsh";
 import { setEffectivePermissions } from "../../data/permissions";
+import { setClientCapabilities, setDeploymentCapabilities } from "../../data/capabilities";
 import { restoreAppearance } from "../../ui/appearance";
 import { KeelApiError } from "../../data/http";
 import type { IdentityApi } from "../../data/identity-api";
@@ -24,6 +25,8 @@ import type { AccountView, AuditEventView, PermissionGroupSummary, PermissionSco
 import { identityAccess } from "../../data/identity-access";
 import { store } from "../../data/store";
 import { BooksChrome } from "./shell";
+import { SystemBar } from "../system-bar";
+import { seedEvidenceChrome } from "../evidence-chrome";
 import { color } from "../../ui/kit";
 import { IdentityChapter } from "./identity";
 import { CreateAccountDialog } from "./accounts";
@@ -122,9 +125,11 @@ const apiFor = (name: string): IdentityApi => ({
     return { account: account("pending", "Pending") };
   },
   async getAccount(accountId: string) {
+    if (name === "account-detail-loading") return new Promise(() => {});
     return { account: account("lina", "李娜"), groups: [group] };
   },
   async listPermissionGroups() {
+    if (name === "groups-loading") return new Promise(() => {});
     if (name === "error") throw new KeelApiError(500, "服务暂时没有响应", [], undefined, undefined, {}, "req-42");
     if (name === "preset-missing-detail") {
       return pageOf([{ groupId: "grp-super", name: "super-admin", builtin: true, description: "Deployment-wide authority." }]);
@@ -138,7 +143,7 @@ const apiFor = (name: string): IdentityApi => ({
     return pageOf(name === "empty" || name === "groups-empty" ? [] : [group]);
   },
   async getPermissionGroup(groupId: string) {
-    if (name === "group-loading") return new Promise(() => {});
+    if (name === "group-loading" || name === "group-detail-loading") return new Promise(() => {});
     if (name === "preset-missing-detail") throw new KeelApiError(500, "服务暂时没有响应");
     if (name === "groups-forbidden" || name === "group-forbidden") {
       throw new KeelApiError(403, "你没有查看权限组的权限。", [], undefined, undefined, {
@@ -176,6 +181,8 @@ const apiFor = (name: string): IdentityApi => ({
 
 const ALL_KEYS: Record<string, PermissionScope> = {
   "account.read": "tenant",
+  "board.read": "tenant",
+  "task.read": "team",
   "account.manage": "tenant",
   "bot.read": "tenant",
   "bot.create": "tenant",
@@ -207,6 +214,8 @@ const readonlyKeys = (): Record<string, PermissionScope> => {
  * but not enough to create a Bot or a 精灵. */
 const identityOnlyKeys = (): Record<string, PermissionScope> => ({
   "account.read": "tenant",
+  "board.read": "tenant",
+  "task.read": "team",
   "account.manage": "tenant",
   "role.manage": "tenant",
   "profile.manage": "tenant",
@@ -246,6 +255,9 @@ function configure(p: HarnessParams): void {
     const object = identityObjectOf(p);
     if (object !== null) store.openIdentityObject(identitySectionOf(p), object);
   }
+  seedEvidenceChrome();
+  setClientCapabilities({ board: true });
+  setDeploymentCapabilities({ features: { board: true } });
   setEffectivePermissions(
     scenarioOf(p) === "permission"
       ? { "session.read": "team" as PermissionScope }
@@ -270,12 +282,17 @@ function Harness() {
   return (
     <If when={params() !== null} else={<View style={{ flex: 1, backgroundColor: color.background }} />}>
       <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-        <BooksChrome>
-          <If when={recordsChapter()} else={<IdentityChapter />}>
-            <RecordsChapter />
-          </If>
-          <CreateAccountDialog />
-        </BooksChrome>
+        {/* The five-state evidence keeps the product's top bar: a bare chapter
+            would not show the shell the reader actually gets. */}
+        <SystemBar />
+        <View style={{ flex: 1, minHeight: 0 }}>
+          <BooksChrome>
+            <If when={recordsChapter()} else={<IdentityChapter />}>
+              <RecordsChapter />
+            </If>
+            <CreateAccountDialog />
+          </BooksChrome>
+        </View>
       </View>
     </If>
   );

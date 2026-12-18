@@ -151,7 +151,9 @@ export function SystemBar() {
         // reservation is not at the component's discretion). Inline reads stay
         // reactive: a component body runs once.
         paddingLeft: barInsets().left,
-        paddingRight: barInsets().right,
+        // The terminal's last action cell otherwise touches the right edge;
+        // one extra gutter keeps the bar from looking cut off.
+        paddingRight: barInsets().right + (platform.idiom === "terminal" && isMobile() ? space.sm : 0),
         ...shellSurfaceStyle(material),
       }}
     >

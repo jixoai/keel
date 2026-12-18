@@ -22,15 +22,12 @@ import {
   radius,
   space,
   typeScale,
-  iconSize,
   column,
   corners,
   rowHeight,
   box,
 } from "../../ui/kit";
 import {
-  activeFilterCount,
-  boardChannelSwitcherItems,
   boardClock,
   boardFailureCopy,
   boardQueryFromSearch,
@@ -57,17 +54,16 @@ import {
   navigateAfterDialogClose,
   touchStyle,
 } from "../books/common";
-import { Icon } from "../../ui/icons";
 import { BoardPermission } from "./permission";
-import { BoardQueue, applyBoardQuery } from "./queue";
+import { BoardQueue, BoardViewEscape, applyBoardQuery } from "./queue";
 import { BoardTaskPage, TaskDialogs, bindTaskKeys } from "./task";
 import { BoardSyncStatus } from "./sync";
 import { BoardAutomation } from "./automation";
-import { BoardContextDisclosure } from "./layout";
 import {
   boardDialog,
   closeDialog,
   filterSheetOpen,
+  requestFilterSheetClose,
   newTaskChannel,
   newTaskClaim,
   newTaskFor,
@@ -125,69 +121,15 @@ const sameQuery = (left: BoardQuery, right: BoardQuery): boolean =>
   left.archived === right.archived &&
   left.project === right.project;
 
-// ---- channel switcher -----------------------------------------------------
-
-/** The header's channel control (issue #187). The active channel is the queue's
- * channel filter, so switching here changes the same query the filter bar and
- * the new-task sheet read. Readers can switch; only board.manage sees the
- * management entry. */
-function ChannelSwitcher() {
-  const active = () => boardStore.activeChannel();
-  const items = () =>
-    boardChannelSwitcherItems(
-      boardStore.channels(),
-      boardStore.channelAdmin(),
-      boardStore.canManageChannels() && boardStore.channelAdminPhase() === "ready",
-      active(),
-      (path: string) => boardStore.channelLabel(path),
-    );
-  const canCreate = () => (can("board.write") || can("board.manage")) && boardStore.canCreateChannel();
-  return (
-    <View testID="board-channel-switcher" style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
-      <Icon name="layers" size={iconSize.md} tint={color.mutedForeground} />
-      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.channel.current")}</Text>
-      <View style={{ minWidth: isMobile() ? "100%" : column.node, flexGrow: 1, maxWidth: isMobile() ? "100%" : column.nodemax }}>
-        <Select
-          testID="board-channel-select"
-          items={items()}
-          value={active()}
-          placeholder={t("board.channel.all")}
-          size="field"
-          height={fieldHeightProp()}
-          accessibilityLabel={t("board.channel.switchA11y")}
-          onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
-        />
-      </View>
-      <If when={boardStore.canManageChannels() || canCreate()}>
-        <Button
-          testID="board-channel-manage"
-          variant="outline"
-          size="field"
-          icon={boardStore.canManageChannels() ? "settings" : "plus"}
-          label={boardStore.canManageChannels() ? t("board.channel.manage") : t("board.channel.create")}
-          accessibilityLabel={boardStore.canManageChannels() ? t("board.channel.manage") : t("board.channel.create")}
-          onPress={() => {
-            if (boardStore.canManageChannels()) {
-              // The route-entry preload already has the list; opening the
-              // sheet must not fire a second read (review P3).
-              void boardStore.ensureChannelAdmin();
-              channelManageOpen.set(true);
-            } else {
-              newChannelPath.set("");
-              newChannelOpen.set(true);
-            }
-          }}
-          style={touchStyle()}
-        />
-      </If>
-    </View>
-  );
-}
-
 // ---- header ---------------------------------------------------------------
 
+/** A blank queue read that failed is not a live face: the Live badge, the
+ * last-event line and the error body must agree. A stale list with rows keeps
+ * its own stale banner. */
+const blankQueueError = (): boolean => boardStore.queueError() !== null && boardStore.queueIds().length === 0;
+
 function LiveBadge() {
-  const status = () => boardStore.liveStatus();
+  const status = () => (blankQueueError() ? "disconnected" : boardStore.liveStatus());
   const label = () =>
     status() === "live"
       ? t("board.live.live")
@@ -200,21 +142,26 @@ function LiveBadge() {
             : t("board.live.disconnected");
   const variant = () =>
     status() === "live" ? "success" : status() === "offline" ? "destructive" : status() === "reconnecting" ? "warning" : "info";
-  const icon = () => (status() === "offline" ? "wifi-off" : status() === "live" ? "wifi" : "refresh");
+  const icon = () => (status() === "offline" || status() === "disconnected" ? "wifi-off" : status() === "live" ? "wifi" : "refresh");
   return <Badge testID="board-live" variant={variant()} icon={icon()} label={label()} />;
 }
 
 function LastEventText() {
   const at = () => boardStore.lastEventAt();
+  const status = () => (blankQueueError() ? "disconnected" : boardStore.liveStatus());
   return (
     <Text testID="board-last-event" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-      {at()
-        ? t("board.live.lastUpdate", { time: boardClock(at()) })
-        : boardStore.liveStatus() === "live"
-          ? t("board.live.waitingEvent")
-          : boardStore.liveStatus() === "connecting"
-            ? t("board.live.connectingUpdates")
-            : t("board.live.staleData")}
+      {blankQueueError()
+        ? t("board.live.disconnected")
+        : at()
+          ? t("board.live.lastUpdate", { time: boardClock(at()) })
+          : status() === "live"
+            ? t("board.live.waitingEvent")
+            : status() === "connecting"
+              ? t("board.live.connectingUpdates")
+              : status() === "disconnected"
+                ? t("board.live.disconnected")
+                : t("board.live.staleData")}
     </Text>
   );
 }
@@ -342,7 +289,6 @@ function BoardHeader(props: {
   // instead of offering the board to a manage-only caller on one face only.
   const canWrite = () => can("board.write") || can("board.manage");
   const canManage = () => can("board.manage");
-  const filtered = () => activeFilterCount(boardStore.query());
   // board v0.2.1's channel view carries no per-channel `can` block, so the
   // client filters nothing here: the channel list already contains only
   // readable channels, and the server re-checks write authority on every post.
@@ -387,7 +333,7 @@ function BoardHeader(props: {
       }
       actions={
         <>
-          <If when={!isMobile()}>
+          <If when={!isMobile() && !blankQueueError()}>
             <LastEventText />
           </If>
           <If when={props.view !== "queue"}>
@@ -429,17 +375,7 @@ function BoardHeader(props: {
     >
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
         <ViewTabs view={props.view} manage={canManage()} />
-        <If when={props.view === "queue" && filtered() > 0}>
-          <Badge variant="outline" label={t("board.filter.count", { count: filtered() })} />
-        </If>
       </View>
-      <If when={!isMobile()}>
-        <BoardContextDisclosure>
-          <View style={{ flexDirection: "column", gap: space.sm }}>
-            <ChannelSwitcher />
-          </View>
-        </BoardContextDisclosure>
-      </If>
     </SheetHead>
 
   );
@@ -1324,7 +1260,7 @@ export function BoardPage() {
         return;
       }
       if (filterSheetOpen()) {
-        filterSheetOpen.set(false);
+        requestFilterSheetClose(boardStore.query());
         return;
       }
       if (view() !== "queue") store.openBoard("queue", null, boardSearchOf(boardStore.query()));
@@ -1416,7 +1352,9 @@ function BoardContent() {
         ? t("board.purpose.automation")
         : taskId()
           ? t("board.purpose.task")
-          : t("board.purpose.queue");
+          : blankQueueError()
+            ? t("board.purpose.queueOffline")
+            : t("board.purpose.queue");
   const kicker = () =>
     view() === "sync"
       ? t("board.kicker.sync")
@@ -1427,6 +1365,7 @@ function BoardContent() {
           : t("board.kicker.queue");
   return (
     <View testID="board-page" style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
+      <BoardViewEscape />
       <View
         style={{
           width: "100%",

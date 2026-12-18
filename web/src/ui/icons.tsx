@@ -7,6 +7,7 @@ import { Canvas, type CanvasRenderingContext2D, Path2D } from "nsh";
 export type IconName =
   | "plus"
   | "search"
+  | "filter"
   | "trash"
   | "chevron-left"
   | "chevron-down"
@@ -64,6 +65,7 @@ export type IconName =
 const paths: Record<Exclude<IconName, "stop" | "dots">, string[]> = {
   plus: ["M5 12h14", "M12 5v14"],
   search: ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "M21 21l-4.35-4.35"],
+  filter: ["M22 3H2l8 9.46V19l4 2v-8.54L22 3z"],
   trash: ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"],
   "chevron-left": ["M15 18l-6-6 6-6"],
   "chevron-down": ["M6 9l6 6 6-6"],

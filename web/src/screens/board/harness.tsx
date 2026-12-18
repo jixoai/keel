@@ -45,6 +45,8 @@ import { restoreAppearance } from "../../ui/appearance";
 import { restoreLocale } from "../../ui/locale";
 import { setStoredIconImagesForTest } from "../../ui/stored-icon";
 import { BooksChrome } from "../books/shell";
+import { SystemBar } from "../system-bar";
+import { seedEvidenceChrome } from "../evidence-chrome";
 import { BoardPage, GonePage } from "./page";
 import { channelManageOpen, newScheduleOpen, newWatcherOpen } from "./state";
 
@@ -68,6 +70,13 @@ const scenario = (): string => {
 // (the scenario must be named at launch, before the board renders).
 if (scenario() === "actor-avatar-images") setStoredIconImagesForTest(true);
 
+const NAV_KEYS = {
+  "bot.read": "tenant",
+  "team_bot.read": "tenant",
+  "account.read": "tenant",
+  "audit.read": "tenant",
+  "session.read": "team",
+} as const;
 const MANAGER = {
   "board.read": "tenant",
   "board.write": "tenant",
@@ -127,23 +136,23 @@ const projectApi: WorkApi = {
 function permissions(): Record<string, "own" | "team" | "tenant" | "all"> {
   switch (scenario()) {
     case "denied":
-      return {};
+      return { ...NAV_KEYS };
     case "legacy":
-      return { ...LEGACY };
+      return { ...NAV_KEYS, ...LEGACY };
     case "reader":
     case "sync-reader":
     case "automation-reader":
     case "channel-manage-permission":
     case "channel-meta-reader":
     case "no-channels-reader":
-      return { ...READER };
+      return { ...NAV_KEYS, ...READER };
     case "project-permission":
     case "project-cold-no-read":
       // board.read holds, project.read does not: the filter must name the
       // missing key and never show an unfiltered queue.
-      return { "board.read": "tenant", "task.read": "team" };
+      return { ...NAV_KEYS, "board.read": "tenant", "task.read": "team" };
     default:
-      return { ...MANAGER };
+      return { ...NAV_KEYS, ...MANAGER };
   }
 }
 
@@ -641,6 +650,7 @@ function Harness() {
     // below, so denied/legacy/reader keep their meaning. The deployment-off
     // scenario is the one exception: the server half is false, as an explicit
     // [modules.board] enabled = false reports.
+    seedEvidenceChrome();
     setClientCapabilities({ board: true });
     setDeploymentCapabilities({ features: { board: scenario() !== "deployment-off" } });
     setEffectivePermissions(permissions(), false);
@@ -704,14 +714,21 @@ function Harness() {
     }
   });
   return (
-    <BooksChrome>
+    <View style={{ flex: 1, minHeight: 0 }}>
+      {/* The five-state evidence keeps the product's top bar: a bare board
+          would not show the shell the reader actually gets. */}
+      <SystemBar />
       <View style={{ flex: 1, minHeight: 0 }}>
-        <If when={store.route() === "gone"} else={<BoardPage />}>
-          <GonePage />
-        </If>
-        <Text testID="harness-state" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`route=${store.route()} project=${workNavigation.selectedProjectId() ?? ""} projectActors=${boardStore.projectActors().length}`}</Text>
+        <BooksChrome>
+          <View style={{ flex: 1, minHeight: 0 }}>
+            <If when={store.route() === "gone"} else={<BoardPage />}>
+              <GonePage />
+            </If>
+            <Text testID="harness-state" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`route=${store.route()} project=${workNavigation.selectedProjectId() ?? ""} projectActors=${boardStore.projectActors().length}`}</Text>
+          </View>
+        </BooksChrome>
       </View>
-    </BooksChrome>
+    </View>
   );
 }
 

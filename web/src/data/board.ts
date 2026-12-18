@@ -55,7 +55,7 @@ import {
 } from "./board-wire";
 export { compareBoardRef } from "./board-wire";
 import { fileIdFromUrl } from "./attachments";
-import { KeelApiError } from "./http";
+import { KeelApiError, localizedServerMessage } from "./http";
 import { can } from "./permissions";
 import { projectTaskMatches } from "./project-board";
 import { store } from "./store";
@@ -1139,7 +1139,7 @@ export function boardFailureOf(error: unknown): BoardFailure {
         kind: "permission",
         status: 403,
         code,
-        message: error.message || t("board.failure.message.permission"),
+        message: localizedServerMessage(error.message, t("board.failure.message.permission")),
         ...(error.requiredKey ? { missing: error.requiredKey } : {}),
         ...(error.requestId ? { requestId: error.requestId } : {}),
       };
@@ -1154,17 +1154,19 @@ export function boardFailureOf(error: unknown): BoardFailure {
       };
     }
     if (error.status === 409) {
-      return { kind: "conflict", status: 409, code, message: error.message || t("board.failure.message.conflict"), ...(error.requestId ? { requestId: error.requestId } : {}) };
+      return { kind: "conflict", status: 409, code, message: localizedServerMessage(error.message, t("board.failure.message.conflict")), ...(error.requestId ? { requestId: error.requestId } : {}) };
     }
     if (error.status === 400) {
-      return { kind: "invalid", status: 400, code, message: error.message || t("board.failure.message.invalid"), ...(error.requestId ? { requestId: error.requestId } : {}) };
+      return { kind: "invalid", status: 400, code, message: localizedServerMessage(error.message, t("board.failure.message.invalid")), ...(error.requestId ? { requestId: error.requestId } : {}) };
     }
     if (error.status === 503) {
       return { kind: "unavailable", status: 503, code, message: t("board.failure.message.unavailable"), ...(error.requestId ? { requestId: error.requestId } : {}) };
     }
-    return { kind: "network", status: error.status, code, message: error.message || t("board.failure.message.readFailed"), ...(error.requestId ? { requestId: error.requestId } : {}) };
+    return { kind: "network", status: error.status, code, message: localizedServerMessage(error.message, t("board.failure.message.readFailed")), ...(error.requestId ? { requestId: error.requestId } : {}) };
   }
-  const message = error instanceof Error && error.message ? error.message : String(error);
+  // A non-API error came from this app or its host, so its sentence is already
+  // UI copy: apply the same rule as http.ts and never strip it as server prose.
+  const message = error instanceof Error && error.message ? error.message : t("board.failure.message.readFailed");
   return { kind: "network", message };
 }
 

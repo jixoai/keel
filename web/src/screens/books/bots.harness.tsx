@@ -21,6 +21,7 @@ import { setIconUploaderForTest } from "../../data/blob-image";
 import { setIconRendererForTest } from "../../data/icon-save";
 import { setIconSaveAvailableForTest } from "../../data/icon-image";
 import { setEffectivePermissions } from "../../data/permissions";
+import { setClientCapabilities, setDeploymentCapabilities } from "../../data/capabilities";
 import { KeelApiError } from "../../data/http";
 import type { IdentityApi } from "../../data/identity-api";
 import type { AccountView, BotView, PermissionScope, TeamBotView } from "../../data/identity";
@@ -31,6 +32,8 @@ import { botAccess } from "../../data/bots";
 import { store } from "../../data/store";
 import { color } from "../../ui/kit";
 import { BooksChrome } from "./shell";
+import { SystemBar } from "../system-bar";
+import { seedEvidenceChrome } from "../evidence-chrome";
 import { BooksChapterRoute } from "./chapters";
 
 const scenario = (): string => String(host.params.scenario ?? "bot-empty");
@@ -110,6 +113,7 @@ const apiFor = (name: string): IdentityApi => ({
     return pageOf([BOT]);
   },
   async getBot() {
+    if (name === "bot-detail-loading") return new Promise(() => {});
     if (name === "bot-detail-error") throw failure();
     return BOT;
   },
@@ -141,6 +145,7 @@ const apiFor = (name: string): IdentityApi => ({
     return pageOf([TEAM]);
   },
   async getTeamBot() {
+    if (name === "team-detail-loading") return new Promise(() => {});
     if (name === "team-detail-error") throw failure();
     return TEAM;
   },
@@ -164,6 +169,8 @@ const apiFor = (name: string): IdentityApi => ({
 
 const ALL_KEYS: Record<string, PermissionScope> = {
   "bot.read": "tenant",
+  "board.read": "tenant",
+  "task.read": "team",
   "bot.create": "tenant",
   "bot.manage": "tenant",
   "bot.bind": "tenant",
@@ -188,6 +195,7 @@ store.models.set([
   { providerId: "s2api", modelId: "deepseek-v4.1-flash", selectable: true, executable: true },
 ]);
 store.registryLoaded.set(true);
+seedEvidenceChrome();
 const withoutProfileManage = (): Record<string, PermissionScope> => {
   const keys = { ...ALL_KEYS };
   delete keys["role.manage"];
@@ -196,6 +204,8 @@ const withoutProfileManage = (): Record<string, PermissionScope> => {
 };
 const operatorKeys = (): Record<string, PermissionScope> => ({
   "bot.read": "tenant",
+  "board.read": "tenant",
+  "task.read": "team",
   "bot.create": "tenant",
   "session.read": "team",
 });
@@ -211,6 +221,9 @@ const identityBotCreateKeys = (): Record<string, PermissionScope> => ({
   ...identityOnlyKeys(),
   "bot.create": "tenant",
 });
+seedEvidenceChrome();
+setClientCapabilities({ board: true });
+setDeploymentCapabilities({ features: { board: true } });
 setEffectivePermissions(
   scenario() === "bot-permission"
     ? { "session.read": "team" }
@@ -227,9 +240,15 @@ setEffectivePermissions(
               : ALL_KEYS,
   false,
 );
-if (chapter() === "teams") store.openChapter("teams");
-else if (chapter() === "run") store.openTeamRun(TEAM_ID, RUN_ID);
-else store.openChapter("bots");
+const object = typeof host.params.object === "string" && host.params.object !== "" ? host.params.object : null;
+if (chapter() === "teams") {
+  store.openChapter("teams");
+  if (object !== null) store.openTeam(object);
+} else if (chapter() === "run") store.openTeamRun(TEAM_ID, RUN_ID);
+else {
+  store.openChapter("bots");
+  if (object !== null) store.openBot(object);
+}
 
 // The avatar save path renders a blob; this harness has no file endpoint, so it
 // records the upload answer and returns a stable image reference. The TUI
@@ -241,10 +260,13 @@ setIconUploaderForTest(async (blob) => ({ fileId: blob.type === "image/svg+xml" 
 function Harness() {
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
+      <SystemBar />
       <Text testID="harness-bot-avatar" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`avatar=${JSON.stringify(botAccess.botDetail()?.avatar ?? null)}`}</Text>
-      <BooksChrome>
-        <BooksChapterRoute />
-      </BooksChrome>
+      <View style={{ flex: 1, minHeight: 0 }}>
+        <BooksChrome>
+          <BooksChapterRoute />
+        </BooksChrome>
+      </View>
     </View>
   );
 }

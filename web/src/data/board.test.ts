@@ -348,6 +348,15 @@ test("board：错误分类与文案区分 404/403/board_disabled", () => {
   expect(boardFailureCopy({ kind: "not_found", message: "" }).description).toContain("地址没有对应到");
 });
 
+test("board：前端错误消息不被当作服务端 CJK 剥离", () => {
+  setLocale("en");
+  // Same rule as http.ts: only a server sentence is subject to the English CJK
+  // guard; a frontend-produced message already carries UI copy.
+  const failure = boardFailureOf(new Error("看板读取失败"));
+  expect(failure.kind).toBe("network");
+  expect(failure.message).toBe("看板读取失败");
+});
+
 test("board：读失败与写不确定是两档文案（issue #197 P1-6）", () => {
   const failure = { kind: "network" as const, message: "fetch failed" };
   const write = boardFailureCopy(failure);

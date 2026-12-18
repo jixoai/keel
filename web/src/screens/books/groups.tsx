@@ -177,7 +177,7 @@ export function GroupsIndex() {
       <ScrollArea testID="groups-index-scroll" accessibilityLabel={t("identity.groups.listLabel")} style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
           <If when={identityAccess.groupsLoading() && identityAccess.groups().length === 0}>
-            <PageLoading rows={5} testID="groups-index-loading" />
+            <PageLoading rows={5} shape="rows" testID="groups-index-loading" />
           </If>
           <If when={!identityAccess.groupsLoading() && identityAccess.groupsError() !== null}>
             <If
@@ -294,7 +294,7 @@ export function GroupsPage() {
           />
         </SheetHead>
         <If when={identityAccess.groupsLoading() && all().length === 0}>
-          <PageLoading rows={6} testID="groups-loading" />
+          <PageLoading rows={6} columns={GROUPS_COLUMNS} cells={5} aligns={["start", "start", "end", "end", "start"]} cardLines={1} avatarLines={1} testID="groups-loading" />
         </If>
         <If when={!identityAccess.groupsLoading() && identityAccess.groupsError() !== null}>
           <If when={identityAccess.groupsError()?.status === 403}>
@@ -333,27 +333,18 @@ export function GroupsPage() {
   );
 }
 
-const GROUPS_COLUMNS = "minmax(0, 1fr) 90px 90px 90px 130px";
+/** The one track list the Groups table and its loading skeleton share. */
+export const GROUPS_COLUMNS = "minmax(0, 1fr) 90px 90px 90px 130px";
 
 function GroupsTable() {
   return (
     <Table testID="groups-table" bare columns={GROUPS_COLUMNS} accessibilityLabel={t("identity.groups.listLabel")}>
       <TableHeaderRow testID="groups-table-head">
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.groups")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.type")}</Text>
-        </Th>
-        <Th align="end">
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.members")}</Text>
-        </Th>
-        <Th align="end">
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.capabilities")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.updated")}</Text>
-        </Th>
+        <Th><View testID="groups-head-cell-0" style={{ width: "100%", }}><Text testID="groups-head-col-0" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.groups")}</Text></View></Th>
+        <Th><View testID="groups-head-cell-1" style={{ width: "100%", }}><Text testID="groups-head-col-1" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.type")}</Text></View></Th>
+        <Th align="end"><View testID="groups-head-cell-2" style={{ width: "100%", alignItems: "flex-end", }}><Text testID="groups-head-col-2" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.members")}</Text></View></Th>
+        <Th align="end"><View testID="groups-head-cell-3" style={{ width: "100%", alignItems: "flex-end", }}><Text testID="groups-head-col-3" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.capabilities")}</Text></View></Th>
+        <Th><View testID="groups-head-cell-4" style={{ width: "100%", }}><Text testID="groups-head-col-4" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.groups.column.updated")}</Text></View></Th>
       </TableHeaderRow>
       <Each of={visibleGroups()} key={(group) => group.groupId}>
         {(group) => {
@@ -464,7 +455,7 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
           <BackToIndex label={t("identity.accounts.tab.groups")} onPress={() => store.closeIdentityObject()} />
         </If>
         <If when={identityAccess.groupDetailLoading() && detail() === null}>
-          <PageLoading rows={6} testID="group-loading" />
+          <PageLoading rows={6} shape="cards" cardLines={1} testID="group-loading" />
         </If>
         <If when={identityAccess.groupDetailError() !== null}>
           <If when={identityAccess.groupDetailError()?.status === 403}>

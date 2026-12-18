@@ -993,6 +993,9 @@ class KeelStore {
   /** Delay the fixture's countdown write (`fixtureDecisionDelayMs`): lets a
    * test observe the in-flight adjustment and the self-healing retry. */
   private fixtureDecisionDelayMs = 0;
+  /** Evidence-only: force the audit read face without leaving the real App
+   * shell (`?fixture=1&recordsState=error`). */
+  private fixtureRecordsState: "loading" | "empty" | "error" | "forbidden" | "unavailable" | undefined;
   private fixtureNavigationDelayMs = 0;
   private fixtureNavigationFailOnce = false;
   private fixtureNavigationPermissions: Array<"session.read" | "project.read" | "project.manage" | "session.pin"> | undefined;
@@ -1063,6 +1066,11 @@ class KeelStore {
       this.fixtureIncompleteProvider = host.params?.fixtureIncompleteProvider === true;
       this.fixtureMissingCredentialSource = host.params?.fixtureMissingCredentialSource === true;
       this.fixtureDecisionDelayMs = Math.max(0, Number(host.params?.fixtureDecisionDelayMs ?? 0) || 0);
+      const recordsFace = host.params?.recordsState;
+      this.fixtureRecordsState =
+        recordsFace === "loading" || recordsFace === "empty" || recordsFace === "error" || recordsFace === "forbidden" || recordsFace === "unavailable"
+          ? recordsFace
+          : undefined;
       this.fixtureNavigationDelayMs = Math.max(0, Number(host.params?.fixtureNavigationDelayMs ?? 0) || 0);
       this.fixtureNavigationFailOnce = host.params?.fixtureNavigationFailOnce === true;
       const denied = host.params?.fixtureNavigationDeniedPermissions;
@@ -1098,6 +1106,11 @@ class KeelStore {
     this.fixtureIncompleteProvider = params.get("fixtureIncompleteProvider") === "1";
     this.fixtureMissingCredentialSource = params.get("fixtureMissingCredentialSource") === "1";
     this.fixtureDecisionDelayMs = Math.max(0, Number(params.get("fixtureDecisionDelayMs") ?? 0) || 0);
+    const recordsFace = params.get("recordsState");
+    this.fixtureRecordsState =
+      recordsFace === "loading" || recordsFace === "empty" || recordsFace === "error" || recordsFace === "forbidden" || recordsFace === "unavailable"
+        ? recordsFace
+        : undefined;
     this.fixtureNavigationDelayMs = Math.max(0, Number(params.get("delay") ?? 0) || 0);
     this.fixtureNavigationFailOnce = params.get("fail") === "navigation";
     const permissionMode = params.get("permission");
@@ -1162,6 +1175,7 @@ class KeelStore {
             navigationDelayMs: this.fixtureNavigationDelayMs,
             navigationFailOnce: this.fixtureNavigationFailOnce,
             ...(this.fixtureNavigationPermissions ? { deniedPermissions: this.fixtureNavigationPermissions } : {}),
+            ...(this.fixtureRecordsState ? { recordsState: this.fixtureRecordsState } : {}),
           },
         );
       }

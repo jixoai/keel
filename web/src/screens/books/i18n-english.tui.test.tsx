@@ -7,10 +7,11 @@ import { setLocale } from "nsh/i18n";
 
 const en = () => setLocale("en");
 afterEach(() => setLocale(null));
-const app = (width = 1440) => {
+const app = (width = 1440, height = width <= 767 ? 844 : 900) => {
   en();
   return open("../../../App.tsx", {
     width,
+    height,
     locale: "en",
     localeSettings: { languages: ["en"] },
     host: { params: { fixture: true } },
@@ -318,6 +319,23 @@ test("English: Records page, table, detail and five-state copy are translated", 
   expect(view.count("id:records-table-head >> text:Result")).toBe(1);
 });
 
+test("English: Records read failure never shows the backend's Chinese sentence", async () => {
+  en();
+  const view = await open("../../../App.tsx", {
+    width: 1440,
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    host: { params: { fixture: true, recordsState: "error" } },
+  });
+  await openRecords(view);
+  await view.waitFor("id:records-error");
+  const text = view.texts().join("\n");
+  expect(text).toContain("Could not read records");
+  expect(text).not.toContain("服务暂时没有响应");
+  // The request id still names the trace.
+  expect(text).toContain("req-records");
+}, 120_000);
+
 test("English: 390 Records cards and the detail sheet are translated", async () => {
   const view = await app(390);
   await view.press("id:books-more");
@@ -337,6 +355,11 @@ test("English: 390 Records cards and the detail sheet are translated", async () 
   expect(card).toBeDefined();
   await view.press("id:record-card-ev-1");
   await view.waitFor("id:record-detail");
+  const panel = view.layout("id:record-sheet-panel");
+  expect(panel).toBeDefined();
+  // The old sheet cut the Related section at the footer; the panel must stay
+  // inside the window and its footer/actions must be laid out, not clipped.
+  expect(panel!.y + panel!.height).toBeLessThanOrEqual(844 + 8); // terminal host gutter
   const sheet = view.texts().join("\n");
   expect(sheet).toContain("Record detail");
   expect(sheet).toContain("Facts");

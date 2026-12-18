@@ -256,7 +256,7 @@ function runSelfTest() {
       rule: "screen-template",
       label: "a table without columns",
       mutations: [
-        { file: SCREENS[0].file, from: 'columns="minmax(0, 1fr) 150px minmax(0, 240px) 136px"', to: "" },
+        { file: SCREENS[0].file, from: "      bare\n      columns={BOTS_COLUMNS}", to: "      bare" },
       ],
     },
     {

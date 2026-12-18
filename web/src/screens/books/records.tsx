@@ -9,7 +9,7 @@
 // answers 404/405/501 gets the 待接入 face, never a sample ledger. The
 // development fixture serves the same read, so the whole surface (including
 // its five states) is exercised on the fixture transport.
-import { effect, signal, Text, View } from "nsh";
+import { effect, keymap, platform, signal, Text, View, windowSize } from "nsh";
 import { t, type TranslationKey } from "nsh/i18n";
 import {
   Badge,
@@ -20,6 +20,7 @@ import {
   Segmented,
   Select,
   Sheet,
+  Skeleton,
   Table,
   TableBodyRow,
   TableHeaderRow,
@@ -65,6 +66,15 @@ import {
   recordsInline,
   touchStyle,
 } from "./common";
+
+// The phone ledger's detail sheet: 72% of the window, never shorter than
+// 520px, so the facts, the denial explanation and the related actions get one
+// scroll below the header (the old 460px sheet cut Related at the footer).
+/** The one track list the Records table and its loading skeleton share. */
+export const RECORDS_COLUMNS = "144px minmax(0, 1fr) 104px";
+
+const RECORD_SHEET_HEIGHT = 0.72;
+const RECORD_SHEET_MIN_HEIGHT = 520;
 
 const KIND_LABEL: Record<AuditKind, TranslationKey> = {
   login: "records.kind.login",
@@ -296,6 +306,36 @@ export function RecordsChapter() {
     identityAccess.recordsUnavailable() ||
     identityAccess.recordsError() !== null ||
     (identityAccess.recordsLoading() && records().length === 0);
+  /** The terminal's list walk: j/k move a list cursor and Enter opens it, so a
+   * keyboard reader never has to Tab through three cells of every row. The
+   * cursor is presentation state; the route stays the detail's only truth. */
+  const recordsCursor = signal(0);
+  effect(() => {
+    const rows = records();
+    const at = rows.findIndex((event) => event.eventId === store.routeObjectId());
+    if (at >= 0) recordsCursor.set(at);
+  });
+  const cursor = () => {
+    const rows = records();
+    return rows.length ? Math.min(recordsCursor(), rows.length - 1) : 0;
+  };
+  const move = (delta: number) => {
+    const rows = records();
+    if (!rows.length) return;
+    recordsCursor.set((cursor() + delta + rows.length) % rows.length);
+  };
+  keymap.bind("j", () => move(1), { when: "notEditing" });
+  keymap.bind("down", () => move(1), { when: "notEditing" });
+  keymap.bind("k", () => move(-1), { when: "notEditing" });
+  keymap.bind("up", () => move(-1), { when: "notEditing" });
+  keymap.bind(
+    "enter",
+    () => {
+      const row = records()[cursor()];
+      if (row) store.openRecord(row.eventId);
+    },
+    { when: "notEditing" },
+  );
   effect(() => {
     if (allowed()) identityAccess.ensureRecords();
   });
@@ -359,10 +399,22 @@ export function RecordsChapter() {
                       );
                     });
                   }}
-                  style={touchStyle()}
+                  style={isMobile() ? { height: BOOK_TOUCH_PX, minHeight: BOOK_TOUCH_PX } : touchStyle()}
                 />
               }
             />
+            <If when={platform.idiom === "terminal"}>
+              <View
+                testID="records-keyboard-hint"
+                role="button"
+                focusable
+                accessibilityLabel={t("records.keyboardHint")}
+                onPress={() => move(1)}
+                style={{ paddingVertical: space.xxs }}
+              >
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{t("records.keyboardHint")}</Text>
+              </View>
+            </If>
             <If when={exportNotice() !== null}>
               <StateNote
                 tone={exportNotice()?.tone === "success" ? "success" : "danger"}
@@ -398,7 +450,21 @@ export function RecordsChapter() {
               </PageUnavailable>
             </If>
             <If when={!identityAccess.recordsUnavailable() && identityAccess.recordsLoading() && identityAccess.records().length === 0}>
-              <PageLoading rows={7} testID="records-loading" />
+              <View style={{ flexDirection: "row", gap: space.lg, minHeight: 0 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <PageLoading rows={7} leading="none" columns={RECORDS_COLUMNS} cells={3} cardLines={1} testID="records-loading" />
+                </View>
+                {/* Desktop detail keeps its column while the ledger loads, so
+                    the table does not jump 342px when the first row arrives. */}
+                <If when={!isMobile()}>
+                  <View
+                    testID="records-loading-detail"
+                    style={{ width: column.aside, flexShrink: 0, borderLeftWidth: 1, borderLeftColor: color.border, paddingLeft: space.lg }}
+                  >
+                    <Skeleton width="60%" height={10} accessibilityLabel={t("common.loading")} />
+                  </View>
+                </If>
+              </View>
             </If>
             <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() !== null && identityAccess.recordsError()?.status !== 403}>
               <PageError
@@ -424,8 +490,8 @@ export function RecordsChapter() {
               <If
                 when={isNarrow()}
                 else={
-                  <If when={recordsInline()} else={<RecordsGrid selectedId={() => store.routeObjectId()} inline={false} />}>
-                    <RecordsGrid selectedId={() => store.routeObjectId()} inline />
+                  <If when={recordsInline()} else={<RecordsGrid selectedId={() => store.routeObjectId()} cursorId={() => records()[cursor()]?.eventId ?? null} inline={false} />}>
+                    <RecordsGrid selectedId={() => store.routeObjectId()} cursorId={() => records()[cursor()]?.eventId ?? null} inline />
                   </If>
                 }
               >
@@ -523,7 +589,7 @@ function RecordsFilters() {
   );
 }
 
-function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }) {
+function RecordsGrid(props: { selectedId: () => string | null; cursorId?: () => string | null; inline: boolean }) {
   const events = () => identityAccess.visibleRecords();
   // With a ledger on screen, the detail pane opens on the first (newest) row
   // instead of leaving 310px of empty paper; only a truly empty ledger has no
@@ -532,17 +598,11 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
   return (
     <View style={{ flexDirection: "row", gap: space.lg, minHeight: 0 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Table testID="records-table" bare columns="124px minmax(0, 1fr) 104px" accessibilityLabel={t("records.table.a11y")}>
+        <Table testID="records-table" bare columns={RECORDS_COLUMNS} accessibilityLabel={t("records.table.a11y")}>
           <TableHeaderRow testID="records-table-head">
-            <Th>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.time")}</Text>
-            </Th>
-            <Th>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.event")}</Text>
-            </Th>
-            <Th>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.result")}</Text>
-            </Th>
+            <Th><View testID="records-head-cell-0" style={{ width: "100%", }}><Text testID="records-head-col-0" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.time")}</Text></View></Th>
+            <Th><View testID="records-head-cell-1" style={{ width: "100%", }}><Text testID="records-head-col-1" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.event")}</Text></View></Th>
+            <Th><View testID="records-head-cell-2" style={{ width: "100%", }}><Text testID="records-head-col-2" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("records.table.result")}</Text></View></Th>
           </TableHeaderRow>
           <Each of={events()} key={(event) => event.eventId}>
             {(event) => {
@@ -552,22 +612,43 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
               // event cell) and add a left accent so the selection reads as a
               // row, like the 390 card's selected face.
               const isSelected = () => selected()?.eventId === event().eventId;
+              const isCursor = () => (props.cursorId ? props.cursorId() === event().eventId : isSelected());
               const rowFill = () => (isSelected() ? { backgroundColor: color.selected } : null);
               return (
               <TableBodyRow testID={`record-row-${event().eventId}`} striped={isSelected()}>
                 {/* kit-size: allow-raw-hairline the selected row's 3px accent bar */}
                 <Td style={[rowFill(), isSelected() ? { borderLeftWidth: 3, borderLeftColor: color.primary } : null]}>
-                  <Text
-                    testID={isSelected() ? `record-row-selected-${event().eventId}` : undefined}
-                    style={{
-                      fontFamily: font.mono,
-                      fontSize: typeScale.sm,
-                      color: color.mutedForeground,
-                      numberOfLines: 1,
-                    }}
+                  <PressRow
+                    testID={`record-time-${event().eventId}`}
+                    accessibilityLabel={t("records.row.openA11y", { text: eventText(event()) })}
+                    onPress={() => store.openRecord(event().eventId)}
+                    // The whole row opens the record: time and result are the
+                    // same target as the event cell, not dead ends at 1280.
+                    style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, minHeight: rowHeight.compact, ...touchStyle() }}
                   >
-                    {formatWhen(event().occurredAt)}
-                  </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: space.xxs, minWidth: 0 }}>
+                      {platform.idiom === "terminal" ? (
+                        <Text
+                          testID={isCursor() ? `record-row-marker-${event().eventId}` : undefined}
+                          style={{ width: space.sm, fontFamily: font.mono, fontSize: typeScale.sm, color: color.primary }}
+                        >
+                          {isCursor() ? "›" : ""}
+                        </Text>
+                      ) : null}
+                      <Text
+                        testID={isSelected() ? `record-row-selected-${event().eventId}` : undefined}
+                        style={{
+                          flexShrink: 1,
+                          fontFamily: font.mono,
+                          fontSize: typeScale.sm,
+                          color: color.mutedForeground,
+                          numberOfLines: 1,
+                        }}
+                      >
+                        {formatWhen(event().occurredAt)}
+                      </Text>
+                    </View>
+                  </PressRow>
                 </Td>
                 <Td style={rowFill()}>
                   <PressRow
@@ -604,7 +685,16 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
                     </View>
                   </PressRow>
                 </Td>
-                <Td style={rowFill()}>{resultBadge(event())}</Td>
+                <Td style={rowFill()}>
+                  <PressRow
+                    testID={`record-result-${event().eventId}`}
+                    accessibilityLabel={t("records.row.openA11y", { text: eventText(event()) })}
+                    onPress={() => store.openRecord(event().eventId)}
+                    style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, minHeight: rowHeight.compact, ...touchStyle() }}
+                  >
+                    {resultBadge(event())}
+                  </PressRow>
+                </Td>
               </TableBodyRow>
               );
             }}
@@ -725,7 +815,7 @@ function RecordDetail(props: { event: () => AuditEventView; showActions?: boolea
           })
         : t("records.denial.grantable", { names: t("records.denial.grantableFallback") });
   return (
-    <View testID="record-detail" style={{ flexDirection: "column", gap: space.md }}>
+    <View testID="record-detail" style={{ flexDirection: "column", gap: space.md, paddingBottom: space.lg }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm, flexWrap: "wrap" }}>
         <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.caption, fontWeight: weight.semibold, color: color.foreground }}>
           {eventText(event())}
@@ -886,7 +976,18 @@ function RecordSheet(props: { event: () => AuditEventView | null }) {
       testID="record-sheet"
       open={props.event() !== null}
       side={isMobile() || isNarrow() ? "bottom" : "right"}
-      style={isMobile() || isNarrow() ? { height: overlayHeight.records, maxHeight: "80%" } : undefined}
+      style={
+        isMobile() || isNarrow()
+          ? {
+              // The ledger's detail is taller than a filter sheet: facts,
+              // denial explanation and related actions need one scroll below
+              // the header. 72% of the window keeps the footer above the home
+              // indicator and gives the last section room at 844px.
+              height: Math.max(RECORD_SHEET_MIN_HEIGHT, Math.round(windowSize().height * RECORD_SHEET_HEIGHT)),
+              maxHeight: "80%",
+            }
+          : undefined
+      }
       title={t("records.detail.title")}
       onOpenChange={(event) => {
         if (!event.open) store.openRecord(null);

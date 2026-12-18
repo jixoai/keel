@@ -107,6 +107,9 @@ import { IconPreview } from "../../ui/icon-preview";
 
 // ---- labels ---------------------------------------------------------------
 
+/** The one track list the Bots table and its loading skeleton share. */
+export const BOTS_COLUMNS = "minmax(0, 1fr) 150px minmax(0, 240px) 136px";
+
 const modelKindLabel = (kind: string | undefined): string =>
   kind ? t(`identity.modelKind.${kind}` as Parameters<typeof t>[0]) : t("identity.modelKind.unset");
 
@@ -373,7 +376,7 @@ export function BotsIndex() {
         </View>
 
         <If when={loading()}>
-          <PageLoading rows={6} testID="bots-index-loading" />
+          <PageLoading rows={6} columns={BOTS_COLUMNS} cells={4} cardLines={1} testID="bots-index-loading" />
         </If>
 
         <If when={failed() && !loading()}>
@@ -459,22 +462,14 @@ function BotsTable(props: { rows: BotView[] }) {
     <Table
       testID="bots-table"
       bare
-      columns="minmax(0, 1fr) 150px minmax(0, 240px) 136px"
+      columns={BOTS_COLUMNS}
       accessibilityLabel={t("identity.bots.listLabel")}
     >
       <TableHeaderRow testID="bots-table-head">
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>Bot</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.account")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.model")}</Text>
-        </Th>
-        <Th>
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.status")}</Text>
-        </Th>
+        <Th><View testID="bots-head-cell-0" style={{ width: "100%", }}><Text testID="bots-head-col-0" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>Bot</Text></View></Th>
+        <Th><View testID="bots-head-cell-1" style={{ width: "100%", }}><Text testID="bots-head-col-1" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.account")}</Text></View></Th>
+        <Th><View testID="bots-head-cell-2" style={{ width: "100%", }}><Text testID="bots-head-col-2" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.model")}</Text></View></Th>
+        <Th><View testID="bots-head-cell-3" style={{ width: "100%", }}><Text testID="bots-head-col-3" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.status")}</Text></View></Th>
       </TableHeaderRow>
       <Each of={props.rows} key={(bot) => bot.botId}>
         {(bot) => (
@@ -716,7 +711,7 @@ export function BotPage(props: { botId: string }) {
               <BotSummary botId={id()} />
             </If>
             <If when={loading()}>
-              <PageLoading rows={6} testID="bot-loading" />
+              <PageLoading rows={6} shape="cards" cardLines={1} testID="bot-loading" />
             </If>
             <If when={failed() && !loading()}>
               <If when={error()?.status === 403} else={<PageError
