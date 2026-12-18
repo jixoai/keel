@@ -553,12 +553,20 @@ jobs:
     #   · `conversation.mounts.test.tsx` headless is the only form of the
     #     `workCounts()` mount budget (issue #303).
     #
-    # Both are real coverage and stay fail-closed, but each pays a separate
-    # target build, so serializing them after the suite made shard a the run's
-    # critical path (5.4–11.8m of extra wall). They now run here in the first
-    # wave, in parallel with the three suite shards. The TUI suite still runs
-    # `board.web.test.tsx` in its own shard; this job is the only browser-target
-    # run of that file, so the browser gate is not duplicated.
+    # Issue #466 adds a third: `toolbar-followup.test.tsx` headless. The TUI
+    # suite runs the same file, but its terminal branch keeps only the
+    # behavior contract (folding is off on a character grid), so the
+    # narrow-bar containment and 44px point-geometry assertions that guard
+    # the toolbar fixes never execute in the shards. One headless run here
+    # makes the regression gate real in CI, as the mount-count step does for
+    # #303.
+    #
+    # All three are real coverage and stay fail-closed, but each pays a
+    # separate target build, so serializing them after the suite made shard a
+    # the run's critical path (5.4–11.8m of extra wall). They now run here in
+    # the first wave, in parallel with the three suite shards. The TUI suite
+    # still runs `board.web.test.tsx` in its own shard; this job is the only
+    # browser-target run of that file, so the browser gate is not duplicated.
     #
     # The job uses the same NSH cache identity as the shards (read-only). On a
     # warm cache it restores the shard build and only compiles the web/headless
@@ -636,6 +644,13 @@ jobs:
         # one file headless once: the count gate is CI-enforced rather than
         # developer-only, and it is not repeated per shard.
         run: cd web && nsh test src/screens/conversation.mounts.test.tsx
+      - name: headless toolbar containment/touch gate (extras)
+        # Issue #466: the toolbar-follow-up test's `--target tui` branch keeps
+        # the terminal behavior contract (every tool present, folding off) and
+        # skips the point geometry; the 44×44 and narrow-bar containment
+        # assertions would otherwise run only on a developer's headless host.
+        # Run this one file headless once so the regression gate is real in CI.
+        run: cd web && nsh test src/ui/kit/components/toolbar-followup.test.tsx
 
   kit:
     # Issue #445: `web/tsconfig.json` excludes `kit/**` (it must never pull the
