@@ -127,11 +127,12 @@ test("manifest: one inventory — unique ids, kit entries plus preview entries, 
   const ids = COMPONENTS_MANIFEST.map((entry) => entry.id);
   expect(new Set(ids).size).toBe(ids.length);
   expect(COMPONENTS_MANIFEST.length).toBe(KIT_MANIFEST.length + PREVIEW_MANIFEST.length);
-  // Every kit entry appears exactly once with source "kit"; every preview
-  // entry once with source "preview".
+  // Every kit entry appears exactly once with source "kit"; every non-kit
+  // entry (preview-only composite, page, page-level composite) once with its
+  // own declarative source.
   const kitIds = new Set(KIT_MANIFEST.map((entry) => entry.name));
   expect(COMPONENTS_MANIFEST.filter((entry) => entry.source === "kit").length).toBe(kitIds.size);
-  expect(COMPONENTS_MANIFEST.filter((entry) => entry.source === "preview").map((entry) => entry.id).join(",")).toBe(PREVIEW_MANIFEST.map((entry) => entry.id).join(","));
+  expect(COMPONENTS_MANIFEST.filter((entry) => entry.source !== "kit").map((entry) => entry.id).join(",")).toBe(PREVIEW_MANIFEST.map((entry) => entry.id).join(","));
 });
 
 test("manifest: components carry semantic multi-tags (Select/Combobox are form + overlay)", () => {

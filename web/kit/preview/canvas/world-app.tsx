@@ -1,9 +1,8 @@
 import { host, Text, UrlScheme, View, effect, setColorScheme, signal, type ViewRef } from "nsh";
 import { alpha, color, radius, space, typeScale, weight } from "../../../src/ui/kit/tokens";
 import { Button } from "../../../src/ui/kit/components/button";
-import { CanvasCard } from "../components-canvas";
+import { CanvasCard, CANVAS_GROUPS, entriesInCanvasGroup, entryGroup } from "../components-canvas";
 import { COMPONENTS_MANIFEST, type PreviewEntry } from "../preview-manifest";
-import { KIT_GROUPS } from "../../kit-manifest";
 import { isPresentationLayerOnly } from "./presentation-targets";
 import { LayerSpecimen } from "./layer-specimens";
 import {
@@ -77,7 +76,7 @@ export function CanvasWorldApp() {
   const stateId = signal("default");
   const variantId = signal("no-variants");
 
-  const world = signal<CanvasSize>({ width: 1600, height: 4200 });
+  const world = signal<CanvasSize>({ width: 1600, height: 5200 });
   const viewport = signal<CanvasSize>({ width: 1440, height: 700 });
   const camera = signal<Camera>({ scale: 0.75, panX: 24, panY: 24 });
   const fitMode = signal(false);
@@ -101,8 +100,8 @@ export function CanvasWorldApp() {
     const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === id);
     if (!entry) return false;
     const worldFrame = frames.world;
-    const group = frames.groups[entry.group];
-    const row = frames.rows[entry.group];
+    const group = frames.groups[entryGroup(entry)];
+    const row = frames.rows[entryGroup(entry)];
     const card = frames.cards[id];
     if (!worldFrame || !group || !row || !card) return false;
     const cardLeft = worldFrame.origin.x + group.origin.x + row.origin.x + card.origin.x;
@@ -247,7 +246,7 @@ export function CanvasWorldApp() {
       }
       maybeStartCamera();
     }} style={{ width: 1600, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none", zIndex: 1 }}>
-      {KIT_GROUPS.map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
+      {CANVAS_GROUPS.map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
           <View style={{ width: 3, height: typeScale.lg, borderRadius: radius.pill, backgroundColor: color.primary }} />
           <Text style={{ fontSize: typeScale.xl, fontWeight: weight.bold, color: color.foreground }}>{group.label}</Text>
@@ -264,5 +263,5 @@ export function CanvasWorldApp() {
 }
 
 function entriesByGroup(group: string): PreviewEntry[] {
-  return COMPONENTS_MANIFEST.filter((entry) => entry.group === group);
+  return entriesInCanvasGroup(group);
 }

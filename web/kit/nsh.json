@@ -5,5 +5,13 @@
   "build": 1,
   "appearance": "system",
   "theme": "../theme.json",
-  "capabilities": {}
+  "capabilities": {},
+  "dependencies": {
+    "nsh-extra": {
+      "version": "^0.10.0",
+      "features": [
+        "speech"
+      ]
+    }
+  }
 }

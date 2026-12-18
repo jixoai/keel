@@ -3,8 +3,9 @@ import { Button } from "../../../src/ui/kit/components/button";
 import { Input } from "../../../src/ui/kit/components/input";
 import { Select } from "../../../src/ui/kit/components/select";
 import { alpha, color, column, paneWidth, radius, space, typeScale, weight } from "../../../src/ui/kit/tokens";
-import { ALL_PREVIEW_TAGS, COMPONENTS_MANIFEST, type PreviewEntry } from "../preview-manifest";
-import { KIT_GROUPS, PREVIEW_STATES } from "../../kit-manifest";
+import { ALL_PREVIEW_TAGS, COMPONENTS_MANIFEST, PREVIEW_SOURCE_LABELS, type PreviewEntry } from "../preview-manifest";
+import { PREVIEW_STATES } from "../../kit-manifest";
+import { CANVAS_GROUPS, canvasGroupLabel, entryGroup } from "../components-canvas";
 import { cardStepIndex } from "../canvas-card-step";
 import { ThemeToggle } from "../theme-toggle";
 import { isPresentationLayerOnly } from "./presentation-targets";
@@ -76,7 +77,7 @@ export function CanvasChromeApp() {
   const compact = () => windowSize().width < 900;
   const mobileInspectorHeight = () => Math.min(360, Math.max(260, Math.round(windowSize().height * 0.4)));
   const themeLabel = () => theme() === "dark" ? "深色" : "浅色";
-  const groupLabel = (group: string) => KIT_GROUPS.find((candidate) => candidate.id === group)?.label ?? group;
+  const groupLabel = canvasGroupLabel;
 
   const updateUrlForFocus = (id: string | null) => {
     if (!UrlScheme.url()) return;
@@ -172,9 +173,10 @@ export function CanvasChromeApp() {
   const searching = () => query().trim() !== "";
   const activeGroup = () => {
     const id = focusId();
-    return id ? COMPONENTS_MANIFEST.find((entry) => entry.id === id)?.group ?? null : null;
+    const entry = id ? COMPONENTS_MANIFEST.find((candidate) => candidate.id === id) : null;
+    return entry ? entryGroup(entry) : null;
   };
-  const entriesByGroup = (group: string) => tagFiltered().filter((entry) => entry.group === group);
+  const entriesByGroup = (group: string) => tagFiltered().filter((entry) => entryGroup(entry) === group);
   const focusedEntry = () => {
     const id = focusId();
     return id ? COMPONENTS_MANIFEST.find((entry) => entry.id === id) ?? null : null;
@@ -194,9 +196,9 @@ export function CanvasChromeApp() {
     if (entry) {
       const hint = focusHint();
       const hintText = `${hint?.requiresHorizontalPan ? " · 横向拖动查看右侧" : ""}${hint?.requiresVerticalPan ? " · 纵向拖动查看下方" : ""}`;
-      return `已聚焦 · ${entry.id} · ${groupLabel(entry.group)} · ${Math.round(scale() * 100)}%${hintText}`;
+      return `已聚焦 · ${entry.id} · ${groupLabel(entryGroup(entry))} · ${Math.round(scale() * 100)}%${hintText}`;
     }
-    return `浏览 · ${COMPONENTS_MANIFEST.length} 个组件 · ${KIT_GROUPS.length} 组 · 拖拽画布、搜索或按组浏览`;
+    return `浏览 · ${COMPONENTS_MANIFEST.length} 个组件 · ${CANVAS_GROUPS.length} 组 · 拖拽画布、搜索或按组浏览`;
   };
 
   if (host.available()) {
@@ -314,7 +316,7 @@ export function CanvasChromeApp() {
           <If when={compact()}>
             <Text style={{ flex: 1, fontSize: typeScale.lg, fontWeight: weight.bold, color: color.foreground }}>组件索引</Text>
           </If>
-          <Text testID="canvas-summary" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${totalCount} 个组件 · ${KIT_GROUPS.length} 组`}</Text>
+          <Text testID="canvas-summary" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${totalCount} 个组件 · ${CANVAS_GROUPS.length} 组`}</Text>
           <If when={compact()}>
             <Button testID="canvas-layers-close" size="sm" variant="ghost" label="收起" accessibilityLabel="收起组件索引" onPress={() => layersOpen.set(false)} />
           </If>
@@ -328,10 +330,10 @@ export function CanvasChromeApp() {
           <If when={matches().length === 0}>
             <Text testID="canvas-focus-empty" style={{ fontSize: typeScale.sm, color: color.warning }}>{`无匹配 · ${totalCount} 个组件保持挂载 · 清空搜索或标签可继续浏览`}</Text>
           </If>
-          {KIT_GROUPS.map((group) => <If when={matches().filter((entry) => entry.group === group.id).length > 0}>
+          {CANVAS_GROUPS.map((group) => <If when={matches().filter((entry) => entryGroup(entry) === group.id).length > 0}>
             <View style={{ gap: space.xs }}>
               <Button testID={`canvas-group-jump-${group.id}`} size="sm" variant={activeGroup() === group.id ? "secondary" : "ghost"} label={`${group.label} · ${entriesByGroup(group.id).length}`} accessibilityLabel={`跳到 ${group.label}`} onPress={() => { const first = entriesByGroup(group.id)[0]; if (first) setFocus(first.id); }} style={{ justifyContent: "flex-start", width: "100%" }} />
-              <Each of={matches().filter((entry) => entry.group === group.id)} key={(entry) => entry.id}>
+              <Each of={matches().filter((entry) => entryGroup(entry) === group.id)} key={(entry) => entry.id}>
                 {(entry) => <View ref={(node) => { focusItemRefs[entry().id] = node; }} style={{ width: "100%" }}>
                   <Button testID={`canvas-focus-item-${entry().id}`} size="sm" variant={focusId() === entry().id ? "secondary" : "ghost"} label={entry().id} accessibilityLabel={`居中 ${entry().id}`} onPress={() => setFocus(entry().id)} style={{ justifyContent: "flex-start", width: "100%" }} />
                 </View>}
@@ -442,7 +444,7 @@ export function CanvasChromeApp() {
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
             <View style={{ flex: 1, gap: space.xxs }}>
               <Text testID="canvas-inspector-title" style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>{focusedEntry()?.id}</Text>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${focusedEntry()?.source === "preview" ? "Preview" : "Kit"} · ${groupLabel(focusedEntry()?.group ?? "")}`}</Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${PREVIEW_SOURCE_LABELS[focusedEntry()?.source ?? "kit"]} · ${groupLabel(focusedEntry() ? entryGroup(focusedEntry() as PreviewEntry) : "")}`}</Text>
             </View>
             <Button testID="canvas-inspector-close" size="sm" variant="ghost" label="关闭" accessibilityLabel="关闭详情并返回总览" onPress={fit} />
           </View>
@@ -470,7 +472,7 @@ export function CanvasChromeApp() {
           </View>
           <View style={{ gap: space.xxs, paddingTop: space.sm, borderTopWidth: 1, borderColor: alpha(color.border, 0.6) }}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`来源 · ${focusedEntry()?.source === "preview" ? "preview" : "kit"}`}</Text>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`所属分组 · ${groupLabel(focusedEntry()?.group ?? "")}`}</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`所属分组 · ${groupLabel(focusedEntry() ? entryGroup(focusedEntry() as PreviewEntry) : "")}`}</Text>
             <Text testID="canvas-inspector-tags" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`标签 · ${(focusedEntry()?.tags ?? []).join(" / ")}`}</Text>
             <If when={focusedEntry()?.id === "ContainerProof"}><Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>容器宽度 · 320 / 720</Text></If>
             <If when={isPreviewOverlayName(focusedEntry()?.id ?? "")}><Text testID="canvas-inspector-overlay" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`浮层状态 · ${overlayControlState(overlayControl(), (focusedEntry()?.id ?? "Dialog") as PreviewOverlayName)}`}</Text></If>

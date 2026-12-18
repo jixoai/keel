@@ -1,6 +1,10 @@
-import { KIT_MANIFEST, PREVIEW_STATES, type KitEntry } from "../kit-manifest";
+import { KIT_MANIFEST, PREVIEW_STATES, type KitEntry, type KitGroupId, type KitState } from "../kit-manifest";
 export type KitStateId = typeof PREVIEW_STATES[number];
-export type PreviewSource = "kit" | "preview";
+/** Where an entry's renderer comes from: the kit registry, a preview-only
+ * composite, or a production page / page-level composite wrapper. */
+export type PreviewSource = "kit" | "preview" | "page" | "composite";
+export type PreviewCategory = "primitive" | "composite" | "page";
+export type PreviewSection = "pages" | "composites" | "components";
 export type PreviewTag = "primitive" | "form" | "overlay" | "navigation" | "container" | "feedback" | "layout" | "shell" | "data-display";
 export type PreviewVariant = { id: string; props?: Record<string, unknown> };
 export type PreviewScenario = { id: string; containerWidth?: 320 | 720; note: string };
@@ -8,7 +12,12 @@ export type PreviewSupport = { supported: true; props?: Record<string, unknown> 
 export type PreviewEntry = KitEntry & {
   id: string;
   source: PreviewSource;
-  category: "primitive" | "composite";
+  category: PreviewCategory;
+  /** The Pages / Composites / Components review group, derived from the real
+   * source: page sources are pages, preview/page-level composites are
+   * composites, and every kit entry stays a component (including compound
+   * kit components). */
+  section: PreviewSection;
   tags: readonly PreviewTag[];
   variants: readonly PreviewVariant[];
   scenarios: readonly PreviewScenario[];
@@ -16,6 +25,29 @@ export type PreviewEntry = KitEntry & {
   support: Record<KitStateId, PreviewSupport>;
 };
 export type ComponentsPreviewManifest = { entries: PreviewEntry[]; excludedExports: Record<string, string> };
+
+export const PREVIEW_SECTIONS: ReadonlyArray<{ id: PreviewSection; label: string }> = [
+  { id: "pages", label: "Pages · 页面" },
+  { id: "composites", label: "Composites · 复合组件" },
+  { id: "components", label: "Components · 组件" },
+];
+
+export const PREVIEW_SOURCE_LABELS: Record<PreviewSource, string> = {
+  kit: "Kit",
+  preview: "Preview",
+  page: "Page",
+  composite: "Composite",
+};
+
+/** The one section rule; the manifest, the selector and both canvases read it
+ * so an entry can never appear under two review groups. */
+export const sectionOf = (source: PreviewSource): PreviewSection =>
+  source === "page" ? "pages" : source === "preview" || source === "composite" ? "composites" : "components";
+
+/** What ComponentsPreview groups/counts by; the kit's six component groups are
+ * the contents of the final section, not a fourth section. */
+export const isPreviewSection = (value: string | null): value is PreviewSection =>
+  value === "pages" || value === "composites" || value === "components";
 
 /** 真实组件 API 支持的视觉变体；未声明的组件仍保持单一形态，不凭空造变体。 */
 const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
@@ -275,7 +307,7 @@ const PREVIEW_TAGS: Partial<Record<string, readonly PreviewTag[]>> = {
 };
 
 /** 将已有 gallery 场景转成显式支持矩阵；未声明状态不冒充可渲染。 */
-export function previewEntry(entry: KitEntry, source: PreviewSource = "kit"): PreviewEntry {
+export function previewEntry(entry: KitEntry, source: PreviewSource = "kit", options: { category?: PreviewCategory; variants?: readonly PreviewVariant[]; scenarios?: readonly PreviewScenario[]; section?: PreviewSection } = {}): PreviewEntry {
   const states = entry.states ?? [{ id: "default" }, { id: "disabled", props: { disabled: true } }, { id: "error", props: { error: "示例错误", invalid: true } }];
   const support = Object.fromEntries(PREVIEW_STATES.map((id) => {
     const state = states.find((candidate) => candidate.id === id);
@@ -283,14 +315,61 @@ export function previewEntry(entry: KitEntry, source: PreviewSource = "kit"): Pr
       ? { supported: true, props: state.props }
       : { supported: false, explanation: `${entry.name} 未声明 ${id} 场景；不渲染替代状态。` }];
   })) as Record<KitStateId, PreviewSupport>;
+  const category = options.category ?? (entry.compose || entry.group === "block" ? "composite" : "primitive");
   return {
     ...entry,
     id: entry.name,
     source,
-    category: entry.compose || entry.group === "block" ? "composite" : "primitive",
+    category,
+    section: options.section ?? sectionOf(source),
     tags: PREVIEW_TAGS[entry.name] ?? DEFAULT_TAGS[entry.group],
-    variants: PREVIEW_VARIANTS[entry.name] ?? [{ id: "no-variants" }],
-    scenarios: [{ id: "default", note: "复用 manifest 声明的真实组件场景" }],
+    variants: options.variants ?? PREVIEW_VARIANTS[entry.name] ?? [{ id: "no-variants" }],
+    scenarios: options.scenarios ?? [{ id: "default", note: "复用 manifest 声明的真实组件场景" }],
+    containerSensitivity: "container-insensitive",
+    support,
+  };
+}
+
+type PagePreviewConfig = {
+  name: string;
+  /** Page-level composites still live in the kit's block group for the
+   * Components section's own group labels; the section is what the review
+   * surface groups by. */
+  group?: KitGroupId;
+  source: "page" | "composite";
+  wide?: boolean;
+  note: string;
+  variants: readonly PreviewVariant[];
+  states: readonly KitState[];
+  /** States the real screen cannot enter: the explanation is shown instead of
+   * mounting a substitute. Every key here must also be a PREVIEW_STATES id. */
+  unsupported: Partial<Record<KitStateId, string>>;
+};
+
+/** A production page/page-level composite preview. Its renderer is resolved by
+ * the generated preview registry from the wrapper exporting `name`; this
+ * manifest stays metadata-only. */
+export function pagePreview(config: PagePreviewConfig): PreviewEntry {
+  const support = Object.fromEntries(PREVIEW_STATES.map((id) => {
+    const state = config.states.find((candidate) => candidate.id === id);
+    return [id, state
+      ? { supported: true, props: { ...(state.props ?? {}), state: id } }
+      : { supported: false, explanation: config.unsupported[id] ?? `${config.name} 未声明 ${id} 场景；不渲染替代状态。` }];
+  })) as Record<KitStateId, PreviewSupport>;
+  const source = config.source;
+  return {
+    name: config.name,
+    group: config.group ?? "block",
+    wide: config.wide ?? true,
+    note: config.note,
+    states: [...config.states],
+    id: config.name,
+    source,
+    category: source === "page" ? "page" : "composite",
+    section: sectionOf(source),
+    tags: source === "page" ? ["layout", "shell", "navigation"] : ["container", "layout", "data-display"],
+    variants: config.variants,
+    scenarios: [{ id: "default", note: "真实生产屏幕 + 真实 fixture 状态" }],
     containerSensitivity: "container-insensitive",
     support,
   };
@@ -346,6 +425,82 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       note: "预览专用 Shell / MultiLayers：system / primary / context / action / overlay 五层；桌面并行与移动端聚焦上下文层，含滚动归属、焦点返回、阻断遮罩与主工作区状态。",
     }, "preview"),
     category: "composite",
+  },
+  {
+    ...pagePreview({
+      name: "Conversation",
+      source: "page",
+      wide: true,
+      note: "真实 Conversation 页面：Messages / TurnRow / 工具行 / ApprovalCard / Composer，由真实 ConversationView fixture 驱动。",
+      variants: [
+        { id: "wide", props: { wide: true } },
+        { id: "compact", props: { wide: false } },
+      ],
+      states: [
+        { id: "default" },
+        { id: "loading" },
+        { id: "empty" },
+        { id: "error" },
+        { id: "disabled" },
+        { id: "success" },
+      ],
+      unsupported: {
+        "permission-denied": "permission-denied: Conversation 自身没有权限面：session.read 在 App/Workspace 外层决定显示哪个屏幕，本页面不伪造权限拒绝。",
+        expired: "expired: Conversation 没有过期场景；过期登录由 AuthGate 处理（P-3）。",
+        press: "press: 页面级预览不声明按下状态：没有单一可按下控件代表整页。",
+      },
+    }),
+  },
+  {
+    ...pagePreview({
+      name: "WorkNavigation",
+      source: "composite",
+      wide: true,
+      note: "真实 WorkNavigation 页面级复合：Bots/Projects/Sessions 三种模式、Pin、搜索与加载/空/错误/权限面。",
+      variants: [
+        { id: "sessions", props: { mode: "sessions" } },
+        { id: "bots", props: { mode: "bots" } },
+        { id: "projects", props: { mode: "projects" } },
+      ],
+      states: [
+        { id: "default" },
+        { id: "loading" },
+        { id: "empty" },
+        { id: "error" },
+        { id: "permission-denied" },
+        { id: "success" },
+      ],
+      unsupported: {
+        disabled: "disabled: WorkNavigation 没有整体禁用形态；单个菜单项禁用不构成页面状态。",
+        expired: "expired: WorkNavigation 没有过期场景；登录过期由 AuthGate 处理（P-3）。",
+        press: "press: 页面级预览不声明按下状态：没有单一可按下控件代表整页。",
+      },
+    }),
+  },
+  {
+    ...pagePreview({
+      name: "SessionList",
+      source: "composite",
+      wide: true,
+      note: "真实 SessionList 页面级复合：真实行、来源筛选、搜索、加载/空/错误/权限面。",
+      variants: [
+        { id: "wide", props: { wide: true } },
+        { id: "compact", props: { wide: false } },
+      ],
+      states: [
+        { id: "default" },
+        { id: "loading" },
+        { id: "empty" },
+        { id: "error" },
+        { id: "permission-denied" },
+        { id: "success" },
+      ],
+      unsupported: {
+        disabled: "disabled: SessionList 没有整体禁用形态；搜索/筛选是本地可用控件。",
+        expired: "expired: SessionList 没有过期场景；登录过期由 AuthGate 处理（P-3）。",
+        press: "press: 页面级预览不声明按下状态：没有单一可按下控件代表整页。",
+      },
+    }),
   },
 ];
 

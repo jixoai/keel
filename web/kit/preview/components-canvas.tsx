@@ -5,7 +5,7 @@ import { Select } from "../../src/ui/kit/components/select";
 import { alpha, color, radius, space, typeScale, weight } from "../../src/ui/kit/tokens";
 import { kitComponents } from "../kit-registry.generated";
 import { previewComponents } from "./preview-registry.generated";
-import { COMPONENTS_MANIFEST, type PreviewEntry } from "./preview-manifest";
+import { COMPONENTS_MANIFEST, PREVIEW_SECTIONS, PREVIEW_SOURCE_LABELS, type PreviewEntry, type PreviewSection } from "./preview-manifest";
 import { KIT_GROUPS, PREVIEW_STATES } from "../kit-manifest";
 import { CANVAS_CARD_STEP_KEYS, cardStepIndex } from "./canvas-card-step";
 import {
@@ -33,8 +33,20 @@ export const canvasSchemeFromSearch = (search: string): "dark" | "light" => new 
 
 export type Camera = { scale: number; panX: number; panY: number };
 export type CanvasSize = { width: number; height: number };
-/** Finite first-pass world bounds derived from all six fixed group rows and world-grid widths. Actual host-measured card geometry remains UNCOVERED. */
-export const CANVAS_WORLD_BOUNDS = { width: 1600, height: 6 * 480 } as const;
+export type CanvasGroup = { id: string; label: string; section: PreviewSection };
+/** Pages and Composites are canvas rows of their own; Components keeps the
+ * kit's six groups inside its section. The order is the review order. */
+export const CANVAS_GROUPS: readonly CanvasGroup[] = [
+  ...PREVIEW_SECTIONS.filter((section) => section.id !== "components").map((section) => ({ id: section.id, label: section.label, section: section.id })),
+  ...KIT_GROUPS.map((group) => ({ id: group.id, label: group.label, section: "components" as const })),
+];
+/** The one section→row mapping: page entries use their section id, kit entries
+ * use their kit group, preview/composite entries use their section id. */
+export const entryGroup = (entry: PreviewEntry): string => entry.section === "components" ? entry.group : entry.section;
+export const canvasGroupLabel = (id: string): string => CANVAS_GROUPS.find((group) => group.id === id)?.label ?? id;
+export const entriesInCanvasGroup = (id: string): PreviewEntry[] => COMPONENTS_MANIFEST.filter((entry) => entryGroup(entry) === id);
+/** Finite first-pass world bounds derived from all eight fixed group rows and world-grid widths. Actual host-measured card geometry remains UNCOVERED. */
+export const CANVAS_WORLD_BOUNDS = { width: 1600, height: 8 * 480 } as const;
 export const CANVAS_WORLD_MEASUREMENT = "UNCOVERED: NSH canvas card/world layout geometry has not been measured in a packaged host";
 /** Keep a focused card's heading edge this far inside the viewport when it is wider/taller than one screen. This is a maximum gutter, not a minimum: a card that fits the viewport is centered with whatever symmetric gutter the leftover space allows. */
 export const CANVAS_FOCUS_INSET = space.lg;
@@ -331,8 +343,8 @@ function renderScenario(entry: PreviewEntry, Component: PreviewComponent, scenar
   return <Component {...scenarioProps} />;
 }
 
-function resolve(entry: PreviewEntry) {
-  const registry = entry.source === "kit" ? kitComponents : previewComponents;
+function resolve(entry: PreviewEntry, previewRegistry?: Record<string, unknown>) {
+  const registry = entry.source === "kit" ? kitComponents : previewRegistry ?? previewComponents;
   const name = [entry.name, ...(entry.aliases ?? [])].find((candidate) => registry[candidate]);
   return { registry, name, Component: name ? registry[name] as ((props: Record<string, unknown>) => JSX.Element) : undefined };
 }
@@ -377,6 +389,10 @@ export type EntryScenarioOptions = {
   windowPopupRequest?: (entryId: string) => void;
   /** Presentation World: open the real overlay once on mount while keeping its close flow interactive. */
   initialOverlayOpen?: boolean;
+  /** The preview/page renderer registry. Defaults to the preview-only core so
+   * kit-only bundles and tests never import production page wrappers. The full
+   * preview host passes the generated page registry. */
+  previewRegistry?: Record<string, unknown>;
   /** The preview stage width (world/card/presentation) so layout components respond to their container, not the whole window. */
   stageWidth?: number;
 };
@@ -388,7 +404,7 @@ export function EntryScenario(props: { entry: PreviewEntry; compact?: boolean; o
   const stateId = () => (typeof stateOption === "function" ? stateOption() : stateOption) ?? "default";
   const variantId = () => (typeof variantOption === "function" ? variantOption() : variantOption) ?? "no-variants";
   const support = entry.support[stateId() as keyof typeof entry.support];
-  const resolved = resolve(entry);
+  const resolved = resolve(entry, props.options?.previewRegistry);
   if (!support.supported) return unsupported(entry, support.explanation);
   if (!resolved.Component) return unsupported(entry, `未解析到 ${entry.source} renderer；保持 BLOCKED。`);
   if (isUnsafeLayout(entry)) return unsupported(entry, "preview canvas 默认关闭可能写入 pane/layout storage 的 renderer；read-only limitation 未提供隔离 API。此卡状态 BLOCKED；semantic-class evidence UNCOVERED。");
@@ -486,7 +502,7 @@ export function CanvasCard(props: { entry: PreviewEntry; focused?: boolean; onLa
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.sm }}>
       <View style={{ flex: 1, gap: space.xxs }}>
         <Text style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>{entry.id}</Text>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${entry.source === "preview" ? "Preview" : "Kit"} · ${KIT_GROUPS.find((group) => group.id === entry.group)?.label ?? entry.group}`}</Text>
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${PREVIEW_SOURCE_LABELS[entry.source]} · ${canvasGroupLabel(entryGroup(entry))}`}</Text>
       </View>
       {props.onPresent ? <Button testID={`canvas-card-present-${entry.id}`} size="sm" variant="ghost" label="展示" accessibilityLabel={`打开展示 ${entry.id} playground`} onPress={props.onPresent} /> : null}
       {props.onFocus ? <Button testID={`canvas-card-focus-${entry.id}`} size="sm" variant="ghost" label={props.focused ? "已聚焦" : "查看"} disabled={props.focused} accessibilityLabel={`查看 ${entry.id}`} onPress={props.onFocus} /> : null}
@@ -508,7 +524,7 @@ export function CanvasCard(props: { entry: PreviewEntry; focused?: boolean; onLa
 export const isUnsafeLayout = (_entry: PreviewEntry) => false;
 const isLiveEntry = (_entry: PreviewEntry) => true;
 
-export function ComponentsCanvas() {
+export function ComponentsCanvas(props: { previewRegistry?: Record<string, unknown> } = {}) {
   const initialRawUrl = UrlScheme.url();
   const initialParsedUrl = new URL(initialRawUrl ?? "/", "http://local");
   const initialOverlayControl = parseOverlayControl(initialParsedUrl.search);
@@ -572,8 +588,8 @@ export function ComponentsCanvas() {
     const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === id);
     if (!entry) return false;
     const { camera: frame, world: worldFrame } = frames;
-    const group = frames.groups[entry.group];
-    const row = frames.rows[entry.group];
+    const group = frames.groups[entryGroup(entry)];
+    const row = frames.rows[entryGroup(entry)];
     const card = frames.cards[id];
     if (!frame || !worldFrame || !group || !row || !card) return false;
     const cardLeft = frame.origin.x + worldFrame.origin.x + group.origin.x + row.origin.x + card.origin.x;
@@ -689,13 +705,13 @@ export function ComponentsCanvas() {
     capture.set({ mode: "pan", x: event.pageX, y: event.pageY });
   };
   const endGesture = () => capture.set(null);
-  const entriesByGroup = (group: string) => COMPONENTS_MANIFEST.filter((entry) => entry.group === group);
+  const entriesByGroup = entriesInCanvasGroup;
   const matches = () => { const needle = query().trim().toLowerCase(); return needle ? COMPONENTS_MANIFEST.filter((entry) => entry.id.toLowerCase().includes(needle) || (entry.aliases ?? []).some((alias) => alias.toLowerCase().includes(needle))) : COMPONENTS_MANIFEST; };
   /** Search Enter: jump to the first match when there is one; with no match the world, camera and query stay exactly as they are (the no-results row owns the recovery copy). */
   const submitSearch = () => { const first = matches()[0]; if (first) focusEntry(first.id); };
   /** Clear search recovery: clear the query without touching the camera (Fit stays Fit, a manual view keeps its center). */
   const clearSearch = () => query.set("");
-  const groupLabel = (group: string) => KIT_GROUPS.find((candidate) => candidate.id === group)?.label ?? group;
+  const groupLabel = canvasGroupLabel;
   const focusedEntry = () => { const id = focusId(); return id ? COMPONENTS_MANIFEST.find((candidate) => candidate.id === id) ?? null : null; };
   const supportedStates = (entry: PreviewEntry | null) => entry ? PREVIEW_STATES.filter((id) => entry.support[id].supported) : [];
   const compact = () => windowSize().width < 768;
@@ -703,9 +719,9 @@ export function ComponentsCanvas() {
     const needle = query().trim();
     if (needle) { const count = matches().length; return count === 0 ? `搜索 “${needle}” · 0 个匹配` : `搜索 “${needle}” · ${count} 个匹配 · Enter 跳到首个结果`; }
     const focused = focusId();
-    if (focused) { const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === focused); if (entry) { const hint = focusHint(); const hintText = `${hint?.requiresHorizontalPan ? " · 横向拖动查看右侧" : ""}${hint?.requiresVerticalPan ? " · 纵向拖动查看下方" : ""}`; return `已聚焦 · ${entry.id} · ${groupLabel(entry.group)} · ${Math.round(camera().scale * 100)}%${hintText}`; } }
+    if (focused) { const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === focused); if (entry) { const hint = focusHint(); const hintText = `${hint?.requiresHorizontalPan ? " · 横向拖动查看右侧" : ""}${hint?.requiresVerticalPan ? " · 纵向拖动查看下方" : ""}`; return `已聚焦 · ${entry.id} · ${groupLabel(entryGroup(entry))} · ${Math.round(camera().scale * 100)}%${hintText}`; } }
     // No resize prose here on purpose: the status line's height feeds the viewport height, so reporting a resize in it would re-measure the very geometry the row asserts. The capture reads the geometry from the DOM instead.
-    return `浏览 · ${COMPONENTS_MANIFEST.length} 个组件 · ${KIT_GROUPS.length} 组 · 拖拽画布、搜索或按组浏览${surfaceFocused() ? " · 键盘已聚焦背景" : ""}`;
+    return `浏览 · ${COMPONENTS_MANIFEST.length} 个组件 · ${CANVAS_GROUPS.length} 组 · 拖拽画布、搜索或按组浏览${surfaceFocused() ? " · 键盘已聚焦背景" : ""}`;
   };
   /** Next/previous card buttons, beside Fit/Reset: same centering as search and keyboard, and the status keeps naming the focused card. `canvas-nav-*` never collides with the `canvas-card-*` card inventory the capture counts. */
   const previousControl = <Button testID="canvas-nav-previous" size="sm" variant="ghost" icon="chevron-left" accessibilityLabel="上一张卡" tooltip={<Text style={{ color: color.popoverForeground }}>上一张卡 · 键盘 [</Text>} onPress={() => stepCard(-1)} />;
@@ -714,13 +730,13 @@ export function ComponentsCanvas() {
   const liveCount = COMPONENTS_MANIFEST.filter(isLiveEntry).length;
   const blockedCount = totalCount - liveCount;
   const searching = () => query().trim() !== "";
-  const activeGroup = () => { const focused = focusId(); return focused ? COMPONENTS_MANIFEST.find((entry) => entry.id === focused)?.group ?? null : null; };
+  const activeGroup = () => { const focused = focusId(); const entry = focused ? COMPONENTS_MANIFEST.find((candidate) => candidate.id === focused) : null; return entry ? entryGroup(entry) : null; };
   return <View testID="canvas-root" accessibilityLabel={`canvas preview-local theme ${theme()}`} style={{ flex: 1, backgroundColor: color.background }}>
     <View testID="canvas-toolbar" style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.sm, gap: space.sm, borderBottomWidth: 1, borderColor: color.border, backgroundColor: color.panel }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
         <View style={{ flex: 1, minWidth: 200, gap: space.xxs }}>
           <Text style={{ fontSize: typeScale.lg, fontWeight: weight.bold, color: color.foreground }}>Components Preview</Text>
-          <Text testID="canvas-summary" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${totalCount} 个组件 · ${KIT_GROUPS.length} 组 · ${liveCount} live · ${blockedCount} blocked`}</Text>
+          <Text testID="canvas-summary" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${totalCount} 个组件 · ${CANVAS_GROUPS.length} 组 · ${liveCount} live · ${blockedCount} blocked`}</Text>
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs }}>
           <Button testID="canvas-theme-toggle" size="sm" variant="ghost" label={`主题 ${theme()}`} onPress={toggleTheme} />
@@ -741,7 +757,7 @@ export function ComponentsCanvas() {
         </View>
         <If when={matches().length > 0} else={<Text testID="canvas-focus-empty" style={{ fontSize: typeScale.sm, color: color.warning }}>{`无匹配 · ${totalCount} 个组件保持挂载 · 清空搜索可继续浏览`}</Text>}>
           <Scroll testID="canvas-focus-index" horizontal scrollbar={false} style={{ maxHeight: 32, flex: 1, minWidth: 160 }} contentStyle={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-            <If when={searching()} else={<View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>{KIT_GROUPS.map((group) => <Button testID={`canvas-group-jump-${group.id}`} size="sm" variant={activeGroup() === group.id ? "secondary" : "ghost"} label={`${group.label} · ${entriesByGroup(group.id).length}`} accessibilityLabel={`跳到 ${group.label}`} onPress={() => { const first = entriesByGroup(group.id)[0]; if (first) focusEntry(first.id); }} />)}</View>}>
+            <If when={searching()} else={<View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>{CANVAS_GROUPS.map((group) => <Button testID={`canvas-group-jump-${group.id}`} size="sm" variant={activeGroup() === group.id ? "secondary" : "ghost"} label={`${group.label} · ${entriesByGroup(group.id).length}`} accessibilityLabel={`跳到 ${group.label}`} onPress={() => { const first = entriesByGroup(group.id)[0]; if (first) focusEntry(first.id); }} />)}</View>}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>{matches().map((entry) => <Button testID={`canvas-focus-item-${entry.id}`} size="sm" variant={focusId() === entry.id ? "secondary" : "outline"} label={entry.id} accessibilityLabel={`居中 ${entry.id}`} onPress={() => focusEntry(entry.id)} />)}</View>
             </If>
           </Scroll>
@@ -790,13 +806,13 @@ export function ComponentsCanvas() {
       <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onWheel={onWheel} onPinch={onPinch} onStartShouldSetResponder={() => false} onMoveShouldSetResponder={(_event, gesture) => gesture.numberActiveTouches >= 2 || Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6} onResponderGrant={beginGesture} onResponderMove={moveGesture} onResponderRelease={endGesture} onResponderTerminate={endGesture} onKeyDown={onCameraKey} onKeyUp={(event) => { if (event.key === "Escape") fit(); }} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
       <View onLayout={(event) => { frames.camera = event.bounds; }} style={{ position: "absolute", top: space.lg, left: space.lg, zIndex: 1, pointerEvents: "box-none", transformOrigin: "top left", transform: [{ translateX: camera().panX }, { translateY: camera().panY }, { scale: camera().scale }] }}>
         <View testID="canvas-world" style={{ width: CANVAS_WORLD_BOUNDS.width, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none" }} onLayout={(event) => { frames.world = event.bounds; world.set({ width: event.bounds.size.width, height: event.bounds.size.height }); worldMeasured.set(true); }}>
-          {KIT_GROUPS.map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
+          {CANVAS_GROUPS.map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
               <View style={{ width: 3, height: typeScale.lg, borderRadius: radius.pill, backgroundColor: color.primary }} />
               <Text style={{ fontSize: typeScale.xl, fontWeight: weight.bold, color: color.foreground }}>{group.label}</Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${entriesByGroup(group.id).length} 个组件`}</Text>
             </View>
-            <View onLayout={(event) => { frames.rows[group.id] = event.bounds; }} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xl, pointerEvents: "box-none" }}>{entriesByGroup(group.id).map((entry) => <CanvasCard entry={entry} focused={focusId() === entry.id} options={{ ...(focusId() === entry.id ? { stateId, variantId } : {}), anchoredPopupRequest: openAnchoredPopupBay }} overlayOpen={isAnchoredPopupBay(entry.id) ? undefined : () => overlayOpenFor(entry.id)} onFocus={() => focusEntry(entry.id)} onLayout={(event) => { frames.cards[entry.id] = event.bounds; }} />)}</View>
+            <View onLayout={(event) => { frames.rows[group.id] = event.bounds; }} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xl, pointerEvents: "box-none" }}>{entriesByGroup(group.id).map((entry) => <CanvasCard entry={entry} focused={focusId() === entry.id} options={{ ...(focusId() === entry.id ? { stateId, variantId } : {}), anchoredPopupRequest: openAnchoredPopupBay, previewRegistry: props.previewRegistry }} overlayOpen={isAnchoredPopupBay(entry.id) ? undefined : () => overlayOpenFor(entry.id)} onFocus={() => focusEntry(entry.id)} onLayout={(event) => { frames.cards[entry.id] = event.bounds; }} />)}</View>
           </View>)}
         </View>
       </View>
@@ -805,7 +821,7 @@ export function ComponentsCanvas() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <View style={{ flex: 1, gap: space.xxs }}>
               <Text testID="canvas-inspector-title" style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>{focusedEntry()?.id}</Text>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${focusedEntry()?.source === "preview" ? "Preview" : "Kit"} · ${focusedEntry()?.category} · ${groupLabel(focusedEntry()?.group ?? "")}`}</Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${PREVIEW_SOURCE_LABELS[focusedEntry()?.source ?? "kit"]} · ${focusedEntry()?.category} · ${groupLabel(focusedEntry() ? entryGroup(focusedEntry() as PreviewEntry) : "")}`}</Text>
             </View>
             <Button testID="canvas-inspector-close" size="sm" variant="ghost" label="关闭" accessibilityLabel="关闭详情并返回总览" onPress={fit} />
           </View>
@@ -838,7 +854,7 @@ export function ComponentsCanvas() {
               </View>
             </If>
             <View style={{ gap: space.xxs, paddingTop: space.sm, borderTopWidth: 1, borderColor: alpha(color.border, 0.6) }}>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`来源 · ${focusedEntry()?.source === "preview" ? "preview" : "kit"}`}</Text>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`来源 · ${focusedEntry()?.source ?? "kit"}`}</Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`所属分组 · ${groupLabel(focusedEntry()?.group ?? "")}`}</Text>
               <If when={focusedEntry()?.id === "ContainerProof"}>
                 <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>容器宽度 · 320 / 720</Text>
@@ -864,7 +880,7 @@ export function ComponentsCanvas() {
           </View>
           <View style={{ padding: space.lg, borderWidth: 1, borderColor: alpha(color.border, 0.5), borderRadius: radius.lg, backgroundColor: color.background }}>
             <ErrorBoundary fallback={(error, reset) => <View style={{ gap: space.xs }}><Text style={{ fontSize: typeScale.sm, color: color.warning }}>{`弹层预览失败：${error instanceof Error ? error.message : String(error)}`}</Text><Button testID="canvas-popup-bay-retry" size="sm" variant="outline" label="重试" onPress={() => reset()} /></View>}>
-              <EntryScenario entry={anchoredBayEntry() as PreviewEntry} options={{ overlayOpen: () => true }} />
+              <EntryScenario entry={anchoredBayEntry() as PreviewEntry} options={{ overlayOpen: () => true, previewRegistry: props.previewRegistry }} />
             </ErrorBoundary>
           </View>
         </View>
