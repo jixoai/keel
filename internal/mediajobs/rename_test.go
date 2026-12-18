@@ -43,7 +43,7 @@ func TestJournalPutRetriesTransientRename(t *testing.T) {
 	var calls atomic.Int32
 	injectRename(t, func(oldPath, newPath string) error {
 		if calls.Add(1) <= 2 {
-			return transientRenameErrorForTest
+			return transientFSErrorForTest
 		}
 		return os.Rename(oldPath, newPath)
 	})
@@ -128,7 +128,7 @@ func TestReleaseStaleClaimRetriesTransientRename(t *testing.T) {
 	var calls atomic.Int32
 	injectRename(t, func(oldPath, newPath string) error {
 		if calls.Add(1) <= 2 {
-			return transientRenameErrorForTest
+			return transientFSErrorForTest
 		}
 		return os.Rename(oldPath, newPath)
 	})
@@ -145,42 +145,42 @@ func TestReleaseStaleClaimRetriesTransientRename(t *testing.T) {
 }
 
 // TestRenameWithRetryExhaustsAttempts proves the retry is bounded: a failure
-// that never clears costs exactly renameAttempts calls, not an unbounded loop.
+// that never clears costs exactly fsRetryAttempts calls, not an unbounded loop.
 func TestRenameWithRetryExhaustsAttempts(t *testing.T) {
 	var calls atomic.Int32
 	injectRename(t, func(string, string) error {
 		calls.Add(1)
-		return transientRenameErrorForTest
+		return transientFSErrorForTest
 	})
 
 	err := renameWithRetry("source", "dest")
 	if err == nil {
 		t.Fatal("renameWithRetry returned nil for a persistent transient failure")
 	}
-	if got := calls.Load(); got != renameAttempts {
-		t.Fatalf("rename calls = %d, want %d", got, renameAttempts)
+	if got := calls.Load(); got != fsRetryAttempts {
+		t.Fatalf("rename calls = %d, want %d", got, fsRetryAttempts)
 	}
 
 	// The backoff must stay small enough that five attempts cannot stall a
 	// submit: base + 2*base + 2*base + 2*base = 70ms.
-	if bound := time.Duration(renameAttempts-1) * renameMaxDelay; bound > 200*time.Millisecond {
+	if bound := time.Duration(fsRetryAttempts-1) * fsRetryMaxDelay; bound > 200*time.Millisecond {
 		t.Fatalf("retry budget %s is too large for a journal write", bound)
 	}
 }
 
-// TestTransientRenameErrorClassification checks the predicate directly so a
+// TestTransientFSErrorClassification checks the predicate directly so a
 // platform accidentally widening the retry class is caught.
-func TestTransientRenameErrorClassification(t *testing.T) {
-	if !transientRenameError(transientRenameErrorForTest) {
-		t.Fatalf("%v must be classified as transient", transientRenameErrorForTest)
+func TestTransientFSErrorClassification(t *testing.T) {
+	if !transientFSError(transientFSErrorForTest) {
+		t.Fatalf("%v must be classified as transient", transientFSErrorForTest)
 	}
-	if transientRenameError(nil) {
+	if transientFSError(nil) {
 		t.Fatal("nil error must not be transient")
 	}
-	if transientRenameError(errors.New("boom")) {
+	if transientFSError(errors.New("boom")) {
 		t.Fatal("a plain error must not be transient")
 	}
-	if transientRenameError(fs.ErrNotExist) {
+	if transientFSError(fs.ErrNotExist) {
 		t.Fatal("fs.ErrNotExist must not be transient")
 	}
 }

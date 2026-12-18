@@ -170,11 +170,13 @@ func (j *journal) releaseStaleClaim(path string) error {
 }
 
 // readIdempotencyRecord retries the winner's partial write window (the file is
-// created before its payload is fsynced).
+// created before its payload is fsynced). Each read carries the bounded
+// sharing/access-denied retry; a persistent sharing failure is returned instead
+// of being multiplied by this loop.
 func readIdempotencyRecord(path string) (idempotencyRecord, error) {
 	var lastErr error
 	for attempt := 0; attempt < 200; attempt++ {
-		raw, err := os.ReadFile(path)
+		raw, err := readFileWithRetry(path)
 		if err == nil {
 			var record idempotencyRecord
 			if err := json.Unmarshal(raw, &record); err == nil && strings.TrimSpace(record.JobID) != "" {
@@ -182,6 +184,11 @@ func readIdempotencyRecord(path string) (idempotencyRecord, error) {
 			}
 			lastErr = errors.New("media job idempotency record is empty or corrupt")
 		} else {
+			if transientFSError(err) {
+				// readFileWithRetry already spent the bounded sharing budget;
+				// retrying here again would stall a submit for seconds.
+				return idempotencyRecord{}, err
+			}
 			lastErr = err
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -247,7 +254,7 @@ func (j *journal) put(job Job) error {
 }
 
 func (j *journal) get(tenant, jobID string) (Job, error) {
-	raw, err := os.ReadFile(j.jobPath(tenant, jobID))
+	raw, err := readFileWithRetry(j.jobPath(tenant, jobID))
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return Job{}, ErrNotFound
