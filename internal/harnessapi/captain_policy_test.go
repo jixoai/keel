@@ -456,3 +456,33 @@ func TestCaptainStartAppliesNoThinkingDefault(t *testing.T) {
 		t.Fatalf("start seam called %d times, want 1", env.started)
 	}
 }
+
+// D4: a decision model is a capability endpoint, never a session subject. A Bot
+// whose model kind is decision is refused before the session seam runs; the
+// captain gate already refuses it for a team start (task 3.3).
+func TestDecisionKindBotCannotOwnASession(t *testing.T) {
+	env := newCaptainStartEnv(t, demoFamilyCatalog().models)
+	bot := createCaptainTestBot(t, env.st, env.tenant, env.profile.ID,
+		"decision-session-bot", "decision", "")
+
+	rec := env.post(t, "/v1/bots/"+bot.ID+"/invoke", `{"text":"go"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("decision bot invoke = %d, want 400 (body %s)", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Code    string `json:"code"`
+		Message string `json:"error"`
+	}
+	if err := decodeJSON(t, rec, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "decision_model_not_session_subject" {
+		t.Fatalf("code = %q", body.Code)
+	}
+	if !strings.Contains(body.Message, "decision_ask") {
+		t.Fatalf("message does not point at the capability tool: %q", body.Message)
+	}
+	if env.started != 0 {
+		t.Fatalf("session seam called %d times, want 0 (half-started session)", env.started)
+	}
+}

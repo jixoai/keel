@@ -68,6 +68,25 @@ schema 不新增 `wire`/`model` 参数（wire 是部署配置，不是模型选�
 `enforcement.media` 因此为 `true`（与 modality-input 车道对齐），客户端不再
 把它当"仅记录"。
 
+### 1.2 `decision` 族：能力端点，不是会话模型
+
+`type: decision`（System One 0.2.0：`state` + 类型化 `questions` → `answers`）是
+**能力端点**，不是对话模型：
+
+- 配置后模型是 executable 的，但 `selectable` 恒为 `false`：模型选择器不提供它
+  （`internal/modelcfg` 的 `sessionSelectableFamily`），客户端通过
+  `POST /v1/decisions/ask`（或 `POST /v1/media/decision`）显式调用。
+- 它不能担任 Captain：Captain gate 要求文本模型（`Bot.ModelKind=text` 且默认模型
+  family=`llm`），decision 家族与 `modelKind=decision` 都被拒绝；decision Bot 也
+  不能通过 `POST /v1/bots/{id}/invoke` 拥有会话。
+- Captain/worker 通过 `decision_ask` 工具调用：问题类型 `noul|choice|score`
+  （TypeSafe 额外支持 `box`），回答原样保留 provider 的 bbox/分类与 confidence；
+  `box` 是 [0,1] 归一化矩形，越界或倒置是契约错误，不会被补成默认框。策略
+  （`mode`/`failPolicy`/`threshold`）来自绑定，模型不能改写。
+- 该工具需要权限 `decision.ask`；无凭据 fail-closed（typed
+  `missing_credentials`）。远程 http(s) 图像 URL 在保存/调用前拒绝；图像以
+  data URL/引用传递，不整图解码，也不写入工具结果。
+
 ## 2. 默认值与"未声明"
 
 - 字段缺失 = 继承（规则层）或未声明（最终视图）。界面把后者显示为

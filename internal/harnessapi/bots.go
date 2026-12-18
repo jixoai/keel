@@ -1188,6 +1188,16 @@ func (s *Server) invokeBot(w http.ResponseWriter, r *http.Request) {
 		writeIdentityError(w, http.StatusConflict, "bot_archived", "an archived bot refuses new sessions")
 		return
 	}
+	// A decision model is a capability endpoint, not a conversation: it is
+	// called through the decision_ask tool (POST /v1/decisions/ask), never as
+	// the subject of a session (change keel-cu-ownerbot-team, design D4).
+	// Refusing here keeps a decision Bot out of session ownership instead of
+	// leaving a half-started session whose run could never answer a turn.
+	if botteam.ModelKind(record.ModelKind) == botteam.ModelKindDecision {
+		writeIdentityError(w, http.StatusBadRequest, "decision_model_not_session_subject",
+			"bot "+record.ID+" is a decision model and cannot own a session; call it through the decision_ask tool")
+		return
+	}
 	profile, err := s.cfg.Identity.GetProfile(r.Context(), tenantID, record.ProfileID)
 	if err != nil {
 		writeStoreError(w, err)
