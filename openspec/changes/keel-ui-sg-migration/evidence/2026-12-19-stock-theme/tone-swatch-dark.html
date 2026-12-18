@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><style>
+  :root { color-scheme: dark; }
+  body { margin:0; padding:32px; background:oklch(0.16 0 0); color:oklch(0.985 0 0); font:14px/1.5 ui-sans-serif,system-ui,sans-serif; }
+  h1 { font-size:22px; margin:0 0 6px; } p { color:oklch(0.72 0 0); margin:0 0 24px; }
+  .row { display:flex; align-items:center; gap:16px; margin:10px 0; }
+  .name { width:240px; color:oklch(0.72 0 0); }
+  .swatch { padding:12px 18px; border:1px solid oklch(1 0 0 / 11%); border-radius:12px; min-width:260px; font-weight:600; }
+  .muted { background:oklch(1 0 0 / 7%); border-color:oklch(1 0 0 / 11%); color:oklch(0.72 0 0); font-weight:400; }
+</style></head><body>
+<h1>Semantic tone swatches — dark</h1>
+<p>Stock Solid Glass tokens; faces are color-mix(in srgb, token 12%, transparent), borders 30%, ink at the token.</p>
+<div class="row"><div class="name">danger / destructive</div>
+      <div class="swatch" data-tone="danger" style="background:color-mix(in srgb, oklch(0.704 0.191 22.216) 12%, transparent);border-color:color-mix(in srgb, oklch(0.704 0.191 22.216) 30%, transparent);color:oklch(0.704 0.191 22.216)">danger</div>
+      <div class="swatch muted" data-tone="muted">muted reference</div></div>
+<div class="row"><div class="name">info / link</div>
+      <div class="swatch" data-tone="info" style="background:color-mix(in srgb, oklch(0.76 0.12 250) 12%, transparent);border-color:color-mix(in srgb, oklch(0.76 0.12 250) 30%, transparent);color:oklch(0.76 0.12 250)">info</div>
+      <div class="swatch muted" data-tone="muted">muted reference</div></div>
+<div class="row"><div class="name">success</div>
+      <div class="swatch" data-tone="success" style="background:color-mix(in srgb, oklch(0.74 0.16 152) 12%, transparent);border-color:color-mix(in srgb, oklch(0.74 0.16 152) 30%, transparent);color:oklch(0.74 0.16 152)">success</div>
+      <div class="swatch muted" data-tone="muted">muted reference</div></div>
+<div class="row"><div class="name">warning / status-interrupted</div>
+      <div class="swatch" data-tone="warning" style="background:color-mix(in srgb, oklch(0.77 0.15 62) 12%, transparent);border-color:color-mix(in srgb, oklch(0.77 0.15 62) 30%, transparent);color:oklch(0.77 0.15 62)">warning</div>
+      <div class="swatch muted" data-tone="muted">muted reference</div></div>
+</body></html>

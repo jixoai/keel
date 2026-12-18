@@ -1,8 +1,8 @@
 {
   "change": "keel-ui-sg-migration",
   "slice": "1b — stock nsh-solid-glass theme (Owner 2026-12-19)",
-  "generatedAt": "2026-12-18T19:21:50.882Z",
-  "codeCommit": "efdca72b",
+  "generatedAt": "2026-12-18T20:07:37.263Z",
+  "codeCommit": "ca060784",
   "baseCommit": "10dd30ad",
   "diffBaseCommit": "b7f0d02d3dc29129fd1311e1b043fd652314da6f",
   "sourceDirtyAtCapture": [],
@@ -28,10 +28,10 @@
       }
     },
     "after": {
-      "commit": "efdca72b",
+      "commit": "ca060784",
       "dir": "/tmp/keel-stock-builds/after/Keel",
       "package": {
-        "sha256": "c20e883e8b001811446220081a0729a3fc2869b391f18f7f4e66acda4321d61e",
+        "sha256": "46aa34205b93cde3d01f9cb09f2def0488b2bed24cf519afb3e8cd220f430170",
         "files": 83
       },
       "theme": {
@@ -76,6 +76,424 @@
       "teams"
     ]
   },
+  "staticAssets": {
+    "source": {
+      "textHits": [],
+      "samples": [
+        {
+          "file": "assets/brand/keel-light-16.png",
+          "width": 16,
+          "height": 16,
+          "expected": "#2eb184",
+          "exact": 76,
+          "old": 0,
+          "uniqueColors": 1
+        },
+        {
+          "file": "assets/brand/keel-dark-16.png",
+          "width": 16,
+          "height": 16,
+          "expected": "#54d2a4",
+          "exact": 76,
+          "old": 0,
+          "uniqueColors": 1
+        },
+        {
+          "file": "assets/brand/keel-light-24.png",
+          "width": 24,
+          "height": 24,
+          "expected": "#2eb184",
+          "exact": 166,
+          "old": 0,
+          "uniqueColors": 1
+        },
+        {
+          "file": "assets/brand/keel-dark-24.png",
+          "width": 24,
+          "height": 24,
+          "expected": "#54d2a4",
+          "exact": 166,
+          "old": 0,
+          "uniqueColors": 1
+        },
+        {
+          "file": "assets/brand/keel-light-32.png",
+          "width": 32,
+          "height": 32,
+          "expected": "#2eb184",
+          "exact": 268,
+          "old": 0,
+          "uniqueColors": 1
+        },
+        {
+          "file": "assets/brand/keel-dark-32.png",
+          "width": 32,
+          "height": 32,
+          "expected": "#54d2a4",
+          "exact": 268,
+          "old": 0,
+          "uniqueColors": 1
+        },
+        {
+          "file": "assets/brand/keel-app-16.png",
+          "width": 16,
+          "height": 16,
+          "expected": "#54d2a4",
+          "exact": 192,
+          "old": 0,
+          "uniqueColors": 10
+        },
+        {
+          "file": "assets/brand/keel-app-24.png",
+          "width": 24,
+          "height": 24,
+          "expected": "#54d2a4",
+          "exact": 470,
+          "old": 0,
+          "uniqueColors": 11
+        },
+        {
+          "file": "assets/brand/keel-app-32.png",
+          "width": 32,
+          "height": 32,
+          "expected": "#54d2a4",
+          "exact": 802,
+          "old": 0,
+          "uniqueColors": 14
+        },
+        {
+          "file": "assets/brand/keel-app-512.png",
+          "width": 512,
+          "height": 512,
+          "expected": "#54d2a4",
+          "exact": 217936,
+          "old": 0,
+          "uniqueColors": 17
+        },
+        {
+          "file": "assets/brand/keel-app-1024.png",
+          "width": 1024,
+          "height": 1024,
+          "expected": "#54d2a4",
+          "exact": 873652,
+          "old": 0,
+          "uniqueColors": 17
+        },
+        {
+          "file": "icon.png",
+          "width": 1024,
+          "height": 1024,
+          "expected": "#54d2a4",
+          "exact": 873652,
+          "old": 0,
+          "uniqueColors": 17
+        }
+      ]
+    },
+    "before": {
+      "textHits": [
+        {
+          "file": "app.09537fb3fa.js",
+          "hex": "#286247",
+          "count": 1
+        },
+        {
+          "file": "app.09537fb3fa.js",
+          "hex": "#b5d8bf",
+          "count": 2
+        },
+        {
+          "file": "app.09537fb3fa.js",
+          "hex": "#303c32",
+          "count": 1
+        },
+        {
+          "file": "assets/assets/brand/keel-dark.0705dd69ad.svg",
+          "hex": "#b5d8bf",
+          "count": 1
+        },
+        {
+          "file": "assets/assets/brand/keel-light.cf27846132.svg",
+          "hex": "#286247",
+          "count": 1
+        },
+        {
+          "file": "assets/assets/tray-star.6fe70298bf.svg",
+          "hex": "#b5d8bf",
+          "count": 1
+        }
+      ],
+      "icons": [
+        {
+          "file": "icons/180.da405d333f.png",
+          "width": 180,
+          "height": 180,
+          "expected": "#54d2a4",
+          "exact": 0,
+          "old": 25202,
+          "uniqueColors": 140
+        },
+        {
+          "file": "icons/192.92dff75dae.png",
+          "width": 192,
+          "height": 192,
+          "expected": "#54d2a4",
+          "exact": 0,
+          "old": 28624,
+          "uniqueColors": 159
+        },
+        {
+          "file": "icons/32.445455147f.png",
+          "width": 32,
+          "height": 32,
+          "expected": "#54d2a4",
+          "exact": 0,
+          "old": 516,
+          "uniqueColors": 79
+        },
+        {
+          "file": "icons/512.63f464191b.png",
+          "width": 512,
+          "height": 512,
+          "expected": "#54d2a4",
+          "exact": 0,
+          "old": 213120,
+          "uniqueColors": 224
+        }
+      ],
+      "svg": {
+        "files": [
+          "assets/assets/brand/keel-dark.0705dd69ad.svg",
+          "assets/assets/brand/keel-light.cf27846132.svg",
+          "assets/assets/provider-logos/anthropic-dark.940769734a.svg",
+          "assets/assets/provider-logos/anthropic.c4d62d2c1f.svg",
+          "assets/assets/provider-logos/dashscope.7dbfe49331.svg",
+          "assets/assets/provider-logos/deepseek.69b52977a0.svg",
+          "assets/assets/provider-logos/google.e8ec806137.svg",
+          "assets/assets/provider-logos/lmstudio-dark.2006191413.svg",
+          "assets/assets/provider-logos/lmstudio.b85f38f435.svg",
+          "assets/assets/provider-logos/moonshot-dark.51022240c6.svg",
+          "assets/assets/provider-logos/moonshot.3e160ed4a3.svg",
+          "assets/assets/provider-logos/ollama-dark.ca298e371e.svg",
+          "assets/assets/provider-logos/ollama.56d529a1c7.svg",
+          "assets/assets/provider-logos/openai-dark.1f4cded41a.svg",
+          "assets/assets/provider-logos/openai.c954214bdb.svg",
+          "assets/assets/provider-logos/openrouter.a5bb122574.svg",
+          "assets/assets/provider-logos/siliconflow.0adaebf16f.svg",
+          "assets/assets/provider-logos/volcengine.71149d39b4.svg",
+          "assets/assets/provider-logos/zhipu.8e470379f1.svg",
+          "assets/assets/tray-star.6fe70298bf.svg"
+        ],
+        "stock": [],
+        "old": [
+          "assets/assets/brand/keel-dark.0705dd69ad.svg",
+          "assets/assets/brand/keel-light.cf27846132.svg",
+          "assets/assets/tray-star.6fe70298bf.svg"
+        ]
+      }
+    },
+    "after": {
+      "textHits": [],
+      "icons": [
+        {
+          "file": "icons/180.24edbecf87.png",
+          "width": 180,
+          "height": 180,
+          "expected": "#54d2a4",
+          "exact": 25182,
+          "old": 0,
+          "uniqueColors": 137
+        },
+        {
+          "file": "icons/192.278f13a7e9.png",
+          "width": 192,
+          "height": 192,
+          "expected": "#54d2a4",
+          "exact": 28610,
+          "old": 0,
+          "uniqueColors": 148
+        },
+        {
+          "file": "icons/32.cc360e5480.png",
+          "width": 32,
+          "height": 32,
+          "expected": "#54d2a4",
+          "exact": 514,
+          "old": 0,
+          "uniqueColors": 82
+        },
+        {
+          "file": "icons/512.f61e6956ca.png",
+          "width": 512,
+          "height": 512,
+          "expected": "#54d2a4",
+          "exact": 213114,
+          "old": 0,
+          "uniqueColors": 205
+        }
+      ],
+      "svg": {
+        "files": [
+          "assets/assets/brand/keel-dark.cec2466f17.svg",
+          "assets/assets/brand/keel-light.c00830c3fd.svg",
+          "assets/assets/provider-logos/anthropic-dark.940769734a.svg",
+          "assets/assets/provider-logos/anthropic.c4d62d2c1f.svg",
+          "assets/assets/provider-logos/dashscope.7dbfe49331.svg",
+          "assets/assets/provider-logos/deepseek.69b52977a0.svg",
+          "assets/assets/provider-logos/google.e8ec806137.svg",
+          "assets/assets/provider-logos/lmstudio-dark.2006191413.svg",
+          "assets/assets/provider-logos/lmstudio.b85f38f435.svg",
+          "assets/assets/provider-logos/moonshot-dark.51022240c6.svg",
+          "assets/assets/provider-logos/moonshot.3e160ed4a3.svg",
+          "assets/assets/provider-logos/ollama-dark.ca298e371e.svg",
+          "assets/assets/provider-logos/ollama.56d529a1c7.svg",
+          "assets/assets/provider-logos/openai-dark.1f4cded41a.svg",
+          "assets/assets/provider-logos/openai.c954214bdb.svg",
+          "assets/assets/provider-logos/openrouter.a5bb122574.svg",
+          "assets/assets/provider-logos/siliconflow.0adaebf16f.svg",
+          "assets/assets/provider-logos/volcengine.71149d39b4.svg",
+          "assets/assets/provider-logos/zhipu.8e470379f1.svg",
+          "assets/assets/tray-star.9bdeb1d72f.svg"
+        ],
+        "stock": [
+          "#2eb184",
+          "#54d2a4"
+        ],
+        "old": []
+      }
+    },
+    "mono": true
+  },
+  "themeEquivalence": {
+    "schemes": {
+      "light": {
+        "identical": true,
+        "keys": 83,
+        "changed": []
+      },
+      "dark": {
+        "identical": true,
+        "keys": 82,
+        "changed": []
+      }
+    },
+    "theme": {
+      "stockKeys": 2,
+      "extraTheme": [
+        "font-mono",
+        "font-sans",
+        "radius-card",
+        "radius-pill"
+      ],
+      "changedTheme": [],
+      "allowedExtra": [
+        "font-mono",
+        "font-sans",
+        "radius-card",
+        "radius-pill"
+      ],
+      "identical": true
+    },
+    "oldHexInTheme": []
+  },
+  "toneSwatches": [
+    {
+      "scheme": "light",
+      "file": "shots/tone-swatch-light.png",
+      "sha256": "d758272c6cc17f4950d6a4baacfe58397e543a475963d5f36114ea94593c7db4",
+      "averageLuminance": 0.7639,
+      "facts": [
+        {
+          "tone": "danger",
+          "background": "color(srgb 0.906415 -0.0958511 0.0423579 / 0.12)",
+          "color": "oklch(0.577 0.245 27.325)"
+        },
+        {
+          "tone": "muted",
+          "background": "oklch(0.3 0.02 265 / 0.07)",
+          "color": "oklch(0.47 0 0)"
+        },
+        {
+          "tone": "info",
+          "background": "color(srgb -0.0382986 0.378171 0.755014 / 0.12)",
+          "color": "oklch(0.5 0.17 255)"
+        },
+        {
+          "tone": "muted",
+          "background": "oklch(0.3 0.02 265 / 0.07)",
+          "color": "oklch(0.47 0 0)"
+        },
+        {
+          "tone": "success",
+          "background": "color(srgb 0.0394671 0.573933 0.293093 / 0.12)",
+          "color": "oklch(0.58 0.15 152)"
+        },
+        {
+          "tone": "muted",
+          "background": "oklch(0.3 0.02 265 / 0.07)",
+          "color": "oklch(0.47 0 0)"
+        },
+        {
+          "tone": "warning",
+          "background": "color(srgb 0.847869 0.456055 -0.0323923 / 0.12)",
+          "color": "oklch(0.66 0.16 58)"
+        },
+        {
+          "tone": "muted",
+          "background": "oklch(0.3 0.02 265 / 0.07)",
+          "color": "oklch(0.47 0 0)"
+        }
+      ]
+    },
+    {
+      "scheme": "dark",
+      "file": "shots/tone-swatch-dark.png",
+      "sha256": "6f3e000d6c3d2c524d3589185386c935fe58ba29a93fb3743f324e69a2d771fe",
+      "averageLuminance": 0.0114,
+      "facts": [
+        {
+          "tone": "danger",
+          "background": "color(srgb 1.0055 0.391199 0.403904 / 0.12)",
+          "color": "oklch(0.704 0.191 22.216)"
+        },
+        {
+          "tone": "muted",
+          "background": "oklch(1 0 0 / 0.07)",
+          "color": "oklch(0.72 0 0)"
+        },
+        {
+          "tone": "info",
+          "background": "color(srgb 0.451985 0.71507 0.981928 / 0.12)",
+          "color": "oklch(0.76 0.12 250)"
+        },
+        {
+          "tone": "muted",
+          "background": "oklch(1 0 0 / 0.07)",
+          "color": "oklch(0.72 0 0)"
+        },
+        {
+          "tone": "success",
+          "background": "color(srgb 0.290286 0.779636 0.464861 / 0.12)",
+          "color": "oklch(0.74 0.16 152)"
+        },
+        {
+          "tone": "muted",
+          "background": "oklch(1 0 0 / 0.07)",
+          "color": "oklch(0.72 0 0)"
+        },
+        {
+          "tone": "warning",
+          "background": "color(srgb 0.969038 0.611444 0.251438 / 0.12)",
+          "color": "oklch(0.77 0.15 62)"
+        },
+        {
+          "tone": "muted",
+          "background": "oklch(1 0 0 / 0.07)",
+          "color": "oklch(0.72 0 0)"
+        }
+      ]
+    }
+  ],
   "assertions": [
     {
       "name": "before theme brand is the Keel override",
@@ -101,6 +519,151 @@
       "name": "before bundle carries the Keel brand hex",
       "pass": true,
       "detail": "found=[\"#286247\",\"#b5d8bf\"]"
+    },
+    {
+      "name": "after web/assets text has no old brand hex",
+      "pass": true,
+      "detail": "none"
+    },
+    {
+      "name": "after build text has no old brand hex",
+      "pass": true,
+      "detail": "none"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-light-16.png = #2eb184",
+      "pass": true,
+      "detail": "exact=76 old=0 colors=1"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-dark-16.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=76 old=0 colors=1"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-light-24.png = #2eb184",
+      "pass": true,
+      "detail": "exact=166 old=0 colors=1"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-dark-24.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=166 old=0 colors=1"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-light-32.png = #2eb184",
+      "pass": true,
+      "detail": "exact=268 old=0 colors=1"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-dark-32.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=268 old=0 colors=1"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-app-16.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=192 old=0 colors=10"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-app-24.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=470 old=0 colors=11"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-app-32.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=802 old=0 colors=14"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-app-512.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=217936 old=0 colors=17"
+    },
+    {
+      "name": "after logo pixels assets/brand/keel-app-1024.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=873652 old=0 colors=17"
+    },
+    {
+      "name": "after logo pixels icon.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=873652 old=0 colors=17"
+    },
+    {
+      "name": "after build icon icons/180.24edbecf87.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=25182 old=0 colors=137"
+    },
+    {
+      "name": "after build icon icons/192.278f13a7e9.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=28610 old=0 colors=148"
+    },
+    {
+      "name": "after build icon icons/32.cc360e5480.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=514 old=0 colors=82"
+    },
+    {
+      "name": "after build icon icons/512.f61e6956ca.png = #54d2a4",
+      "pass": true,
+      "detail": "exact=213114 old=0 colors=205"
+    },
+    {
+      "name": "after build SVGs carry stock mint and no old hex",
+      "pass": true,
+      "detail": "stock=#2eb184, #54d2a4 old=none"
+    },
+    {
+      "name": "before build still carries the old brand palette",
+      "pass": true,
+      "detail": "textHits=6 iconOld=267462"
+    },
+    {
+      "name": "keel-mono.svg stays monochrome",
+      "pass": true,
+      "detail": "stroke=#000000"
+    },
+    {
+      "name": "light theme keys and values equal the pinned tag",
+      "pass": true,
+      "detail": "keys=83 changed=none"
+    },
+    {
+      "name": "dark theme keys and values equal the pinned tag",
+      "pass": true,
+      "detail": "keys=82 changed=none"
+    },
+    {
+      "name": "theme extras are only radius-card/radius-pill/font-sans/font-mono",
+      "pass": true,
+      "detail": "extra=font-mono, font-sans, radius-card, radius-pill changed=none"
+    },
+    {
+      "name": "theme file has no old brand hex",
+      "pass": true,
+      "detail": "none"
+    },
+    {
+      "name": "tone swatches captured for light and dark",
+      "pass": true,
+      "detail": "count=2"
+    },
+    {
+      "name": "light tone swatch covers danger/info/success/warning",
+      "pass": true,
+      "detail": "danger=color(srgb 0.906415 -0.0958511 0.0423579 / 0.12); info=color(srgb -0.0382986 0.378171 0.755014 / 0.12); success=color(srgb 0.0394671 0.573933 0.293093 / 0.12); warning=color(srgb 0.847869 0.456055 -0.0323923 / 0.12)"
+    },
+    {
+      "name": "dark tone swatch covers danger/info/success/warning",
+      "pass": true,
+      "detail": "danger=color(srgb 1.0055 0.391199 0.403904 / 0.12); info=color(srgb 0.451985 0.71507 0.981928 / 0.12); success=color(srgb 0.290286 0.779636 0.464861 / 0.12); warning=color(srgb 0.969038 0.611444 0.251438 / 0.12)"
+    },
+    {
+      "name": "light and dark tone swatches are different renders",
+      "pass": true,
+      "detail": "light:d758272c6c vs dark:6f3e000d6c"
     },
     {
       "name": "before/board/1280/light/en: screen rendered",
@@ -585,162 +1148,162 @@
     {
       "name": "board/1280/light/en: before hash differs from after",
       "pass": true,
-      "detail": "76f9e21a9e5e != ad6d20b1005c (luma 0.7878 vs 0.7806)"
+      "detail": "76f9e21a9e5e != d6da63503f31 (luma 0.7878 vs 0.7806)"
     },
     {
       "name": "records/1280/light/en: before hash differs from after",
       "pass": true,
-      "detail": "c8593aef5537 != d33998edc8c4 (luma 0.808 vs 0.8071)"
+      "detail": "c8593aef5537 != 22aa6cb842b4 (luma 0.808 vs 0.8072)"
     },
     {
       "name": "settings-models/1280/light/en: before hash differs from after",
       "pass": true,
-      "detail": "1dde1e61d407 != a52934a4366f (luma 0.8565 vs 0.8563)"
+      "detail": "1dde1e61d407 != e3dbba26f3ea (luma 0.8565 vs 0.8562)"
     },
     {
       "name": "teams/1280/light/en: before hash differs from after",
       "pass": true,
-      "detail": "c28ee1c9fe5c != 492e17e73aae (luma 0.797 vs 0.7959)"
+      "detail": "c28ee1c9fe5c != 84d54bde81fb (luma 0.797 vs 0.796)"
     },
     {
       "name": "board/1280/dark/en: before hash differs from after",
       "pass": true,
-      "detail": "844db2b06afd != 95b5c2b9257e (luma 0.0289 vs 0.0247)"
+      "detail": "844db2b06afd != 6a4960058e05 (luma 0.0289 vs 0.0247)"
     },
     {
       "name": "records/1280/dark/en: before hash differs from after",
       "pass": true,
-      "detail": "f6ad323bf230 != 482c04125b2e (luma 0.0119 vs 0.01)"
+      "detail": "f6ad323bf230 != 0dc424284dc6 (luma 0.0119 vs 0.01)"
     },
     {
       "name": "settings-models/1280/dark/en: before hash differs from after",
       "pass": true,
-      "detail": "d77269686e13 != 049ac4bcb152 (luma 0.0299 vs 0.0294)"
+      "detail": "d77269686e13 != a25f5d0d843a (luma 0.0299 vs 0.0294)"
     },
     {
       "name": "teams/1280/dark/en: before hash differs from after",
       "pass": true,
-      "detail": "cf9241d1141c != 95484cd9013c (luma 0.0163 vs 0.0142)"
+      "detail": "cf9241d1141c != 645e800c68bf (luma 0.0163 vs 0.0142)"
     },
     {
       "name": "board/1280/light/zh: before hash differs from after",
       "pass": true,
-      "detail": "92a468e2ac4a != 7efe6d6ddb66 (luma 0.7878 vs 0.7806)"
+      "detail": "92a468e2ac4a != 672ea35cccf3 (luma 0.7878 vs 0.7806)"
     },
     {
       "name": "records/1280/light/zh: before hash differs from after",
       "pass": true,
-      "detail": "fb0808736325 != f55d118b0613 (luma 0.8085 vs 0.8077)"
+      "detail": "fb0808736325 != 232a7347b9d3 (luma 0.8085 vs 0.8078)"
     },
     {
       "name": "settings-models/1280/light/zh: before hash differs from after",
       "pass": true,
-      "detail": "0ba9621efc80 != 95215b129e03 (luma 0.8593 vs 0.8591)"
+      "detail": "0ba9621efc80 != 8aa9f8ce2345 (luma 0.8593 vs 0.8591)"
     },
     {
       "name": "teams/1280/light/zh: before hash differs from after",
       "pass": true,
-      "detail": "4a0d6d85c23a != 32c7181d35ab (luma 0.7977 vs 0.797)"
+      "detail": "4a0d6d85c23a != 849e0161fd08 (luma 0.7977 vs 0.797)"
     },
     {
       "name": "board/1280/dark/zh: before hash differs from after",
       "pass": true,
-      "detail": "95fdc5b99118 != f4bc94114f6c (luma 0.0285 vs 0.0244)"
+      "detail": "95fdc5b99118 != ef308ef74f19 (luma 0.0285 vs 0.0244)"
     },
     {
       "name": "records/1280/dark/zh: before hash differs from after",
       "pass": true,
-      "detail": "1a1d0d475ad7 != bd83417353a9 (luma 0.0116 vs 0.0097)"
+      "detail": "1a1d0d475ad7 != 8bb220df8e2a (luma 0.0116 vs 0.0097)"
     },
     {
       "name": "settings-models/1280/dark/zh: before hash differs from after",
       "pass": true,
-      "detail": "c6081b6fcf0a != 96abb89e6b00 (luma 0.0284 vs 0.0279)"
+      "detail": "c6081b6fcf0a != 1d1d9f4b3705 (luma 0.0284 vs 0.0279)"
     },
     {
       "name": "teams/1280/dark/zh: before hash differs from after",
       "pass": true,
-      "detail": "370016a5efe6 != 57d705afdfea (luma 0.0155 vs 0.0135)"
+      "detail": "370016a5efe6 != 4f44ee301d8e (luma 0.0155 vs 0.0135)"
     },
     {
       "name": "board/390/light/en: before hash differs from after",
       "pass": true,
-      "detail": "a96ae7882798 != 6953ed7a6a16 (luma 0.7503 vs 0.7357)"
+      "detail": "a96ae7882798 != 1deb409bb019 (luma 0.7503 vs 0.7357)"
     },
     {
       "name": "records/390/light/en: before hash differs from after",
       "pass": true,
-      "detail": "47d435b81d99 != ca2ad0f1846b (luma 0.7885 vs 0.7867)"
+      "detail": "47d435b81d99 != cc4d0633bebf (luma 0.7885 vs 0.7868)"
     },
     {
       "name": "settings-models/390/light/en: before hash differs from after",
       "pass": true,
-      "detail": "bcf5e4f9789c != 744440fbfd5f (luma 0.8471 vs 0.8469)"
+      "detail": "bcf5e4f9789c != d08090f2f4b8 (luma 0.8471 vs 0.8469)"
     },
     {
       "name": "teams/390/light/en: before hash differs from after",
       "pass": true,
-      "detail": "3d81c37596a4 != 6fc3501ac80d (luma 0.7657 vs 0.7633)"
+      "detail": "3d81c37596a4 != c80c11f6de0f (luma 0.7657 vs 0.7634)"
     },
     {
       "name": "board/390/dark/en: before hash differs from after",
       "pass": true,
-      "detail": "5119ac1a0591 != 9c1ee8d9df2a (luma 0.061 vs 0.0546)"
+      "detail": "5119ac1a0591 != b6538f3f58e1 (luma 0.061 vs 0.0546)"
     },
     {
       "name": "records/390/dark/en: before hash differs from after",
       "pass": true,
-      "detail": "20a12cbcb1e8 != 64a00d18b455 (luma 0.0225 vs 0.0208)"
+      "detail": "20a12cbcb1e8 != 6205acd5ea3c (luma 0.0225 vs 0.0207)"
     },
     {
       "name": "settings-models/390/dark/en: before hash differs from after",
       "pass": true,
-      "detail": "48b0756d355f != 4c3aaf3dd25b (luma 0.0525 vs 0.0519)"
+      "detail": "48b0756d355f != d01c5951ec20 (luma 0.0525 vs 0.0519)"
     },
     {
       "name": "teams/390/dark/en: before hash differs from after",
       "pass": true,
-      "detail": "b8829d24912f != 749896180d25 (luma 0.0394 vs 0.0372)"
+      "detail": "b8829d24912f != f205a1fa71fc (luma 0.0394 vs 0.0372)"
     },
     {
       "name": "board/390/light/zh: before hash differs from after",
       "pass": true,
-      "detail": "d0868452c425 != 348918e628cb (luma 0.7507 vs 0.7366)"
+      "detail": "d0868452c425 != 899c0370570c (luma 0.7507 vs 0.7366)"
     },
     {
       "name": "records/390/light/zh: before hash differs from after",
       "pass": true,
-      "detail": "b3cc981d08da != fb7dcd9eeb02 (luma 0.7897 vs 0.7884)"
+      "detail": "b3cc981d08da != 028567a5e498 (luma 0.7897 vs 0.7884)"
     },
     {
       "name": "settings-models/390/light/zh: before hash differs from after",
       "pass": true,
-      "detail": "399fbefe953d != 6cab9b5d1cfe (luma 0.8552 vs 0.8551)"
+      "detail": "399fbefe953d != 96c7bcfd041a (luma 0.8552 vs 0.8551)"
     },
     {
       "name": "teams/390/light/zh: before hash differs from after",
       "pass": true,
-      "detail": "098c26f5652f != 3138b70a997d (luma 0.7683 vs 0.7669)"
+      "detail": "098c26f5652f != f2663d814e2e (luma 0.7683 vs 0.767)"
     },
     {
       "name": "board/390/dark/zh: before hash differs from after",
       "pass": true,
-      "detail": "c4da482765c8 != 0633365da5d1 (luma 0.0594 vs 0.0532)"
+      "detail": "c4da482765c8 != 571e561c1dfb (luma 0.0594 vs 0.0532)"
     },
     {
       "name": "records/390/dark/zh: before hash differs from after",
       "pass": true,
-      "detail": "88d9c9feae1b != 73b0da339d85 (luma 0.0218 vs 0.0202)"
+      "detail": "88d9c9feae1b != afb2fad8600b (luma 0.0218 vs 0.0202)"
     },
     {
       "name": "settings-models/390/dark/zh: before hash differs from after",
       "pass": true,
-      "detail": "5aa2520ee448 != 229614d2a35f (luma 0.0488 vs 0.0483)"
+      "detail": "5aa2520ee448 != 56eb3cc36a3d (luma 0.0488 vs 0.0482)"
     },
     {
       "name": "teams/390/dark/zh: before hash differs from after",
       "pass": true,
-      "detail": "576d69e1cecd != ae8e7e60d0cb (luma 0.0365 vs 0.0346)"
+      "detail": "576d69e1cecd != 7418fe370cdc (luma 0.0365 vs 0.0346)"
     },
     {
       "name": "before/board/1280/en: light is brighter than dark",
@@ -1000,12 +1563,12 @@
     {
       "name": "after/records/1280/en: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8071 dark=0.01"
+      "detail": "light=0.8072 dark=0.01"
     },
     {
       "name": "after/records/1280/en: light luminance is correct",
       "pass": true,
-      "detail": "light=0.8071"
+      "detail": "light=0.8072"
     },
     {
       "name": "after/records/1280/en: dark luminance is correct",
@@ -1015,12 +1578,12 @@
     {
       "name": "after/settings-models/1280/en: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8563 dark=0.0294"
+      "detail": "light=0.8562 dark=0.0294"
     },
     {
       "name": "after/settings-models/1280/en: light luminance is correct",
       "pass": true,
-      "detail": "light=0.8563"
+      "detail": "light=0.8562"
     },
     {
       "name": "after/settings-models/1280/en: dark luminance is correct",
@@ -1030,12 +1593,12 @@
     {
       "name": "after/teams/1280/en: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7959 dark=0.0142"
+      "detail": "light=0.796 dark=0.0142"
     },
     {
       "name": "after/teams/1280/en: light luminance is correct",
       "pass": true,
-      "detail": "light=0.7959"
+      "detail": "light=0.796"
     },
     {
       "name": "after/teams/1280/en: dark luminance is correct",
@@ -1060,12 +1623,12 @@
     {
       "name": "after/records/1280/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8077 dark=0.0097"
+      "detail": "light=0.8078 dark=0.0097"
     },
     {
       "name": "after/records/1280/zh: light luminance is correct",
       "pass": true,
-      "detail": "light=0.8077"
+      "detail": "light=0.8078"
     },
     {
       "name": "after/records/1280/zh: dark luminance is correct",
@@ -1120,17 +1683,17 @@
     {
       "name": "after/records/390/en: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7867 dark=0.0208"
+      "detail": "light=0.7868 dark=0.0207"
     },
     {
       "name": "after/records/390/en: light luminance is correct",
       "pass": true,
-      "detail": "light=0.7867"
+      "detail": "light=0.7868"
     },
     {
       "name": "after/records/390/en: dark luminance is correct",
       "pass": true,
-      "detail": "dark=0.0208"
+      "detail": "dark=0.0207"
     },
     {
       "name": "after/settings-models/390/en: light is brighter than dark",
@@ -1150,12 +1713,12 @@
     {
       "name": "after/teams/390/en: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7633 dark=0.0372"
+      "detail": "light=0.7634 dark=0.0372"
     },
     {
       "name": "after/teams/390/en: light luminance is correct",
       "pass": true,
-      "detail": "light=0.7633"
+      "detail": "light=0.7634"
     },
     {
       "name": "after/teams/390/en: dark luminance is correct",
@@ -1195,7 +1758,7 @@
     {
       "name": "after/settings-models/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8551 dark=0.0483"
+      "detail": "light=0.8551 dark=0.0482"
     },
     {
       "name": "after/settings-models/390/zh: light luminance is correct",
@@ -1205,17 +1768,17 @@
     {
       "name": "after/settings-models/390/zh: dark luminance is correct",
       "pass": true,
-      "detail": "dark=0.0483"
+      "detail": "dark=0.0482"
     },
     {
       "name": "after/teams/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7669 dark=0.0346"
+      "detail": "light=0.767 dark=0.0346"
     },
     {
       "name": "after/teams/390/zh: light luminance is correct",
       "pass": true,
-      "detail": "light=0.7669"
+      "detail": "light=0.767"
     },
     {
       "name": "after/teams/390/zh: dark luminance is correct",
@@ -1555,11 +2118,23 @@
   ],
   "summary": {
     "captures": 64,
-    "assertions": 295,
+    "assertions": 324,
     "failed": 0,
-    "uncovered": []
+    "uncovered": [],
+    "staticAssetSamples": 16,
+    "toneSwatches": 2
   },
   "changedFiles": [
+    {
+      "path": "design/PRODUCT-DESIGN.md",
+      "screens": [],
+      "note": "documentation: color source points at theme.solid-glass.json; theme.json is rollback only."
+    },
+    {
+      "path": "design/UI-DIRECTION.md",
+      "screens": [],
+      "note": "documentation: palette and asset source now theme.solid-glass.json."
+    },
     {
       "path": "openspec/changes/keel-ui-sg-migration/evidence/2026-12-19-stock-theme/capture.mjs",
       "screens": [],
@@ -1579,6 +2154,211 @@
       "path": "openspec/changes/keel-ui-sg-migration/tasks.md",
       "screens": [],
       "note": "documentation: openspec validate --strict."
+    },
+    {
+      "path": "scripts/keel-brand.mjs",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand generator now reads theme.solid-glass.json; the top-left logo and icon pixels are in every shot and in the static audit."
+    },
+    {
+      "path": "scripts/theme-stock-equivalence.test.mjs",
+      "screens": [],
+      "note": "non-visual: token-by-token theme equivalence, run separately (1 passed)."
+    },
+    {
+      "path": "web/README.md",
+      "screens": [],
+      "note": "documentation: names theme.solid-glass.json as runtime and theme.json as rollback."
+    },
+    {
+      "path": "web/assets/brand/keel-app-1024.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-app-16.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-app-24.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-app-32.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-app-512.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-app.svg",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-dark-16.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-dark-24.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-dark-32.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-dark.svg",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-light-16.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-light-24.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-light-32.png",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/keel-light.svg",
+      "screens": [
+        "board",
+        "records",
+        "settings-models",
+        "teams"
+      ],
+      "note": "brand SVG/PNG asset; top-left logo renders in every shot and the PNG audit samples stock mint."
+    },
+    {
+      "path": "web/assets/brand/manifest.json",
+      "screens": [],
+      "note": "generated inventory; themeSource points at theme.solid-glass.json, hashes match the regenerated assets."
+    },
+    {
+      "path": "web/assets/tray-star.svg",
+      "screens": [],
+      "note": "single-file tray mark; stock dark mint #54d2a4 for the dark menu bar, verified by the static scan."
+    },
+    {
+      "path": "web/evidence-nav/nsh.json",
+      "screens": [],
+      "note": "preview-only theme pointer; now theme.solid-glass.json, no runtime theme.json reference."
+    },
+    {
+      "path": "web/icon.png",
+      "screens": [],
+      "note": "app icon/tray source; PNG pixel audit equals stock mint, no old hex."
+    },
+    {
+      "path": "web/kit/preview/canvas/apple/nsh.json",
+      "screens": [],
+      "note": "preview-only theme pointer; nsh check compiles it against theme.solid-glass.json."
+    },
+    {
+      "path": "web/kit/preview/canvas/chrome/nsh.json",
+      "screens": [],
+      "note": "preview-only theme pointer; nsh check compiles it against theme.solid-glass.json."
+    },
+    {
+      "path": "web/kit/preview/canvas/presentation/nsh.json",
+      "screens": [],
+      "note": "preview-only theme pointer; nsh check compiles it against theme.solid-glass.json."
+    },
+    {
+      "path": "web/kit/preview/canvas/shell/nsh.json",
+      "screens": [],
+      "note": "preview-only theme pointer; nsh check compiles it against theme.solid-glass.json."
+    },
+    {
+      "path": "web/kit/preview/canvas/world/nsh.json",
+      "screens": [],
+      "note": "preview-only theme pointer; nsh check compiles it against theme.solid-glass.json."
     },
     {
       "path": "web/src/open-intelligent/ui/tokens.ts",
@@ -1613,7 +2393,12 @@
     {
       "path": "web/src/ui/solid-glass.smoke.test.tsx",
       "screens": [],
-      "note": "non-visual: asserts token(\"brand\") = #2eb184/#54d2a4, run separately (1 passed)."
+      "note": "non-visual: asserts stock brand in both schemes (#2eb184 light / #54d2a4 dark), run separately (1 passed)."
+    },
+    {
+      "path": "web/src/ui/theme.ts",
+      "screens": [],
+      "note": "comment only: legacy projection names theme.solid-glass.json as the source."
     },
     {
       "path": "web/theme.solid-glass.json",
@@ -1626,6 +2411,7 @@
       "note": "stock cssVars plus four technical tokens; the four-screen matrix proves the result."
     }
   ],
+  "evidenceOutputsExcluded": 66,
   "captures": [
     {
       "phase": "before",
@@ -2338,8 +3124,8 @@
       "theme": "light",
       "locale": "en",
       "file": "shots/after/board-1280-light-en.png",
-      "bytes": 139813,
-      "sha256": "ad6d20b1005c2411f63e720f0300294bc987094c45feb6923e3c9cbf20f252c1",
+      "bytes": 140016,
+      "sha256": "d6da63503f311fc88872ce19d210110f0d67f3730177d1e449a47c00d4394d04",
       "averageLuminance": 0.7806,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
@@ -2360,9 +3146,9 @@
       "theme": "light",
       "locale": "en",
       "file": "shots/after/records-1280-light-en.png",
-      "bytes": 68290,
-      "sha256": "d33998edc8c4b3fd9e1547dad8fd82b0ea42d6b3a3b33375aa10dd14e13b2632",
-      "averageLuminance": 0.8071,
+      "bytes": 68287,
+      "sha256": "22aa6cb842b4579a4d1b4b2e877f2e4647aa515bcf5f8c560a934a21d277a4ac",
+      "averageLuminance": 0.8072,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
       "width": 1280,
@@ -2382,9 +3168,9 @@
       "theme": "light",
       "locale": "en",
       "file": "shots/after/settings-models-1280-light-en.png",
-      "bytes": 155716,
-      "sha256": "a52934a4366fe1a53245317504ac2b7d2194623a95ebf68d22d2a67790152292",
-      "averageLuminance": 0.8563,
+      "bytes": 155817,
+      "sha256": "e3dbba26f3eacdde0ca919587fdfbc1ceb539068801c727b1112712e8ebe7e0a",
+      "averageLuminance": 0.8562,
       "minLuminance": 0.0037,
       "maxLuminance": 0.9722,
       "width": 1280,
@@ -2404,9 +3190,9 @@
       "theme": "light",
       "locale": "en",
       "file": "shots/after/teams-1280-light-en.png",
-      "bytes": 95552,
-      "sha256": "492e17e73aaee30760e7f05c950e581a9a1c0015605a16d3a499239791d095e5",
-      "averageLuminance": 0.7959,
+      "bytes": 96095,
+      "sha256": "84d54bde81fb4054ddb74a20dc338b1bf81de6d0ecd8e33e269d1f91b0e68de5",
+      "averageLuminance": 0.796,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
       "width": 1280,
@@ -2426,8 +3212,8 @@
       "theme": "dark",
       "locale": "en",
       "file": "shots/after/board-1280-dark-en.png",
-      "bytes": 118106,
-      "sha256": "95b5c2b9257efaf68993ba2f363ec5731939f18787984db07a349673b2ea5312",
+      "bytes": 118973,
+      "sha256": "6a4960058e050186b8b4acb05e995523775bb2c5456abc6c2ec3433db8146e7c",
       "averageLuminance": 0.0247,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2449,7 +3235,7 @@
       "locale": "en",
       "file": "shots/after/records-1280-dark-en.png",
       "bytes": 57514,
-      "sha256": "482c04125b2e3645ca3bef3e15b134c29bfe9df4e5925138f4db91061b9952af",
+      "sha256": "0dc424284dc6351cdca48d6ff509a3f993c378898a32d1780c2f84a5a8a92313",
       "averageLuminance": 0.01,
       "minLuminance": 0.0024,
       "maxLuminance": 0.956,
@@ -2470,8 +3256,8 @@
       "theme": "dark",
       "locale": "en",
       "file": "shots/after/settings-models-1280-dark-en.png",
-      "bytes": 130737,
-      "sha256": "049ac4bcb1524c4a5399d739f160675b26124a6c396da682c7555521878bde86",
+      "bytes": 132393,
+      "sha256": "a25f5d0d843a66cbd6ae937356bff02075199547750cb96189fa47fbe4f6f23b",
       "averageLuminance": 0.0294,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2492,8 +3278,8 @@
       "theme": "dark",
       "locale": "en",
       "file": "shots/after/teams-1280-dark-en.png",
-      "bytes": 78994,
-      "sha256": "95484cd9013c607205987e143cac15e9e94eab8572307a04cceaf30f860deb1a",
+      "bytes": 81469,
+      "sha256": "645e800c68bf637e78f8701e44087c772bae35d12ecad7617bce046fac9dabf4",
       "averageLuminance": 0.0142,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2514,8 +3300,8 @@
       "theme": "light",
       "locale": "zh",
       "file": "shots/after/board-1280-light-zh.png",
-      "bytes": 146843,
-      "sha256": "7efe6d6ddb66d3d3bb67141920210c9bc2ef39f4699d9df9209dbaf9047582d5",
+      "bytes": 147008,
+      "sha256": "672ea35cccf3921f02a52590ae4851f1b59839e8846fe229447787a7f799a01a",
       "averageLuminance": 0.7806,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
@@ -2536,9 +3322,9 @@
       "theme": "light",
       "locale": "zh",
       "file": "shots/after/records-1280-light-zh.png",
-      "bytes": 69808,
-      "sha256": "f55d118b06132bd9605bf5180f010585eb51fcf7f2a34f5ba218f5e3f6189e25",
-      "averageLuminance": 0.8077,
+      "bytes": 69802,
+      "sha256": "232a7347b9d30c8be4fcd7058d2acee23c45cad1bd0b4f496d3a2b753d7cc265",
+      "averageLuminance": 0.8078,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
       "width": 1280,
@@ -2558,8 +3344,8 @@
       "theme": "light",
       "locale": "zh",
       "file": "shots/after/settings-models-1280-light-zh.png",
-      "bytes": 155000,
-      "sha256": "95215b129e0386d4e0cb78f55e8542be7f4733b26a07c99dc4bc48ad620a3ca9",
+      "bytes": 155066,
+      "sha256": "8aa9f8ce23457c0c9aa588103608e038489b9c4b19158c856332140f1b66da3f",
       "averageLuminance": 0.8591,
       "minLuminance": 0.0037,
       "maxLuminance": 0.9722,
@@ -2580,8 +3366,8 @@
       "theme": "light",
       "locale": "zh",
       "file": "shots/after/teams-1280-light-zh.png",
-      "bytes": 94772,
-      "sha256": "32c7181d35ab629522fbf7780b76008f2ee3bb16eaeb0d49e94c5d0ff9ed8127",
+      "bytes": 95323,
+      "sha256": "849e0161fd08c1e1de86a27d9a7254383436dc21a97a3388283ce8aba1964a39",
       "averageLuminance": 0.797,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
@@ -2602,8 +3388,8 @@
       "theme": "dark",
       "locale": "zh",
       "file": "shots/after/board-1280-dark-zh.png",
-      "bytes": 123353,
-      "sha256": "f4bc94114f6cb39e20a172e12fcb0a544698badbeeda41a7f2dd41e15000c500",
+      "bytes": 124293,
+      "sha256": "ef308ef74f19beeb152311d3b961cf993fee4722f3825d8ea3f9eeb722e02cac",
       "averageLuminance": 0.0244,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2624,8 +3410,8 @@
       "theme": "dark",
       "locale": "zh",
       "file": "shots/after/records-1280-dark-zh.png",
-      "bytes": 58107,
-      "sha256": "bd83417353a927d9654477c4719f6b0972c960e91d96ee6178575b8ecccbf696",
+      "bytes": 58105,
+      "sha256": "8bb220df8e2ad6f25e109dc573fd99cc75551ef85678a62078a70e38c152ce85",
       "averageLuminance": 0.0097,
       "minLuminance": 0.0024,
       "maxLuminance": 0.956,
@@ -2646,8 +3432,8 @@
       "theme": "dark",
       "locale": "zh",
       "file": "shots/after/settings-models-1280-dark-zh.png",
-      "bytes": 128798,
-      "sha256": "96abb89e6b008668eb42960f640d7e28e83ec8858c56ac65e3e8d733c4b99206",
+      "bytes": 129822,
+      "sha256": "1d1d9f4b3705f499d3a4a58f2419065c848fabb68ceb0813b822d48972f1a182",
       "averageLuminance": 0.0279,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2668,8 +3454,8 @@
       "theme": "dark",
       "locale": "zh",
       "file": "shots/after/teams-1280-dark-zh.png",
-      "bytes": 78649,
-      "sha256": "57d705afdfea59617f0e248c20cdf84160a79f6cf0109e35b7490043598fc688",
+      "bytes": 80978,
+      "sha256": "4f44ee301d8ea543ac666a2be61abfca9840a19eabeeaeb19d7a0c1f3b24ce98",
       "averageLuminance": 0.0135,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2690,8 +3476,8 @@
       "theme": "light",
       "locale": "en",
       "file": "shots/after/board-390-light-en.png",
-      "bytes": 76980,
-      "sha256": "6953ed7a6a16f7f808361c1c86523532af0cf44c12bd8af79cff3e96359f5ed1",
+      "bytes": 77205,
+      "sha256": "1deb409bb019d057098e5c4119e61353f163183c83b683df39a7b1e8fd3bf347",
       "averageLuminance": 0.7357,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
@@ -2712,9 +3498,9 @@
       "theme": "light",
       "locale": "en",
       "file": "shots/after/records-390-light-en.png",
-      "bytes": 51802,
-      "sha256": "ca2ad0f1846b8bf52856816194a2f92685d3fb6af3d08288dee24948d3decb3c",
-      "averageLuminance": 0.7867,
+      "bytes": 51797,
+      "sha256": "cc4d0633bebf8ff35abd4fcc30d358cc98cd21e4f4c64740b6ad3268448917eb",
+      "averageLuminance": 0.7868,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
       "width": 390,
@@ -2734,8 +3520,8 @@
       "theme": "light",
       "locale": "en",
       "file": "shots/after/settings-models-390-light-en.png",
-      "bytes": 80276,
-      "sha256": "744440fbfd5f7bf32d66c203504f943f6e0f2d922ff11684798a5dba9ea3274b",
+      "bytes": 80363,
+      "sha256": "d08090f2f4b814e1937b89c2800d82ac3955af4ace48d9f4349e500750aaa2cf",
       "averageLuminance": 0.8469,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
@@ -2756,9 +3542,9 @@
       "theme": "light",
       "locale": "en",
       "file": "shots/after/teams-390-light-en.png",
-      "bytes": 79130,
-      "sha256": "6fc3501ac80dca69a1f327c7c30b187dab0d1d0c31f3f3252ec9c05bce74b37b",
-      "averageLuminance": 0.7633,
+      "bytes": 79610,
+      "sha256": "c80c11f6de0ffc872860fede9c2a403f2f4a159e2918b0ca1964bcac8ad2073b",
+      "averageLuminance": 0.7634,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
       "width": 390,
@@ -2778,8 +3564,8 @@
       "theme": "dark",
       "locale": "en",
       "file": "shots/after/board-390-dark-en.png",
-      "bytes": 64673,
-      "sha256": "9c1ee8d9df2a1b9b24f296c1fdd88e6dfcacb33ccf680cb551cddaa1b8a6d37d",
+      "bytes": 65608,
+      "sha256": "b6538f3f58e1a13df2977b22df5fb7923e3cb334a8c3a28c9fe2b5ef2be10667",
       "averageLuminance": 0.0546,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2800,9 +3586,9 @@
       "theme": "dark",
       "locale": "en",
       "file": "shots/after/records-390-dark-en.png",
-      "bytes": 43723,
-      "sha256": "64a00d18b45540d2d6a3befb8558f7a396ad975d783bb8f540d6fe2eed751221",
-      "averageLuminance": 0.0208,
+      "bytes": 43724,
+      "sha256": "6205acd5ea3c68d4a0860143aa2eefec118bfa53b7c95945b531985cbdb24c74",
+      "averageLuminance": 0.0207,
       "minLuminance": 0.0024,
       "maxLuminance": 0.956,
       "width": 390,
@@ -2822,8 +3608,8 @@
       "theme": "dark",
       "locale": "en",
       "file": "shots/after/settings-models-390-dark-en.png",
-      "bytes": 65369,
-      "sha256": "4c3aaf3dd25be364e5f45d26c39e0a1ddf88c7bc7cd10ef983042c0461aa1843",
+      "bytes": 66184,
+      "sha256": "d01c5951ec2084cef2b172f94f8c61877183fc98c800a90529611a288dec9b54",
       "averageLuminance": 0.0519,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2844,8 +3630,8 @@
       "theme": "dark",
       "locale": "en",
       "file": "shots/after/teams-390-dark-en.png",
-      "bytes": 65433,
-      "sha256": "749896180d259d4f2cf958fbded4672c8c8ebbd147d104a72a5a21e6cfacc82e",
+      "bytes": 67589,
+      "sha256": "f205a1fa71fc6c01fd1de7193694d707283b7aa404847960b0c8606fe8de6e74",
       "averageLuminance": 0.0372,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2866,8 +3652,8 @@
       "theme": "light",
       "locale": "zh",
       "file": "shots/after/board-390-light-zh.png",
-      "bytes": 81732,
-      "sha256": "348918e628cb96adeab362b0b6ca9e363fdd3b8adf2ea2d113f9781ab834dd8d",
+      "bytes": 81960,
+      "sha256": "899c0370570c8e7956dbed2625282181b718ff3427f53af01b32b2d83c6a13d2",
       "averageLuminance": 0.7366,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
@@ -2888,8 +3674,8 @@
       "theme": "light",
       "locale": "zh",
       "file": "shots/after/records-390-light-zh.png",
-      "bytes": 54202,
-      "sha256": "fb7dcd9eeb022d4b9f362e35a61de27c6cb8fdd408634ef230c129ccca51ec38",
+      "bytes": 54181,
+      "sha256": "028567a5e49880debd27f85dc6dcfdd206b209dd811a5d6987292092f687bf43",
       "averageLuminance": 0.7884,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
@@ -2910,8 +3696,8 @@
       "theme": "light",
       "locale": "zh",
       "file": "shots/after/settings-models-390-light-zh.png",
-      "bytes": 84434,
-      "sha256": "6cab9b5d1cfef056ec4eeba288392076cb26b8639811199db75bf8dbfae7a3c1",
+      "bytes": 84460,
+      "sha256": "96c7bcfd041ab43e3be56d7b8b867e622e43f6784e0f3776924a04830bb20b34",
       "averageLuminance": 0.8551,
       "minLuminance": 0.004,
       "maxLuminance": 0.9722,
@@ -2932,9 +3718,9 @@
       "theme": "light",
       "locale": "zh",
       "file": "shots/after/teams-390-light-zh.png",
-      "bytes": 80251,
-      "sha256": "3138b70a997d0dc241947d4ec5b050f8261e1fa1548c1b98c02e8bd3c8d2803a",
-      "averageLuminance": 0.7669,
+      "bytes": 80726,
+      "sha256": "f2663d814e2eb150e458ce6e9e7437eece9f93ed97b64556c2961518a7e1929d",
+      "averageLuminance": 0.767,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
       "width": 390,
@@ -2954,8 +3740,8 @@
       "theme": "dark",
       "locale": "zh",
       "file": "shots/after/board-390-dark-zh.png",
-      "bytes": 68203,
-      "sha256": "0633365da5d1cd14cd218b8ae7c974cbde9ddc3935a81e61e82fbc6693e33b51",
+      "bytes": 69175,
+      "sha256": "571e561c1dfbdc8629b973701ebed2c9866bf27300d2162317eaa2524d30c77d",
       "averageLuminance": 0.0532,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -2977,7 +3763,7 @@
       "locale": "zh",
       "file": "shots/after/records-390-dark-zh.png",
       "bytes": 45074,
-      "sha256": "73b0da339d859ca0ba5970ac61bfbce813b08207c99726b6efa53b958696a87c",
+      "sha256": "afb2fad8600b3eb5c221c4844c4cc6b05537a2c6d125fe28d573358520570d24",
       "averageLuminance": 0.0202,
       "minLuminance": 0.0024,
       "maxLuminance": 0.956,
@@ -2998,9 +3784,9 @@
       "theme": "dark",
       "locale": "zh",
       "file": "shots/after/settings-models-390-dark-zh.png",
-      "bytes": 67269,
-      "sha256": "229614d2a35f650e162c850f49782877e7fda40358125725e9bd9ed52daa979c",
-      "averageLuminance": 0.0483,
+      "bytes": 67773,
+      "sha256": "56eb3cc36a3d44ed7eeacc7bcb91a9c26dcb1d2a5374d90a4ab272d8d410926b",
+      "averageLuminance": 0.0482,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
       "width": 390,
@@ -3020,8 +3806,8 @@
       "theme": "dark",
       "locale": "zh",
       "file": "shots/after/teams-390-dark-zh.png",
-      "bytes": 66400,
-      "sha256": "ae8e7e60d0cb84d9c4af6f06a841373b8883cdd75c1adffa5f068b76497b78a3",
+      "bytes": 68535,
+      "sha256": "7418fe370cdc29811812312c9513b91b77f65625f6dd41d93b78224e8705160f",
       "averageLuminance": 0.0346,
       "minLuminance": 0.0024,
       "maxLuminance": 1,

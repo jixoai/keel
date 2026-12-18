@@ -164,3 +164,32 @@ the import surface.
   clean.
 - `pnpm exec openspec validate keel-ui-sg-migration --strict` — valid.
 - Evidence: `openspec/changes/keel-ui-sg-migration/evidence/2026-12-19-stock-theme/`.
+
+## Verification record (2026-12-19, P1/P2 after vision review)
+
+- Brand assets: `node scripts/keel-brand.mjs --self-test` and `--check` pass;
+  the generator reads `web/theme.solid-glass.json`, so SVG/PNG/tray/icon are
+  stock mint (`#2eb184` light / `#54d2a4` dark) and the app tile uses
+  `#54d2a4` with the stock dark foreground `#071a13`. `keel-mono.svg` stays
+  `#000000`.
+- `node --test scripts/theme-stock-equivalence.test.mjs` — 1 passed; light
+  (83 keys) and dark (82 keys) are token-identical to the pinned tag, and the
+  only extra `cssVars.theme` keys are `radius-card`, `radius-pill`,
+  `font-sans`, `font-mono`.
+- `cd web && nsh test src/ui/solid-glass.smoke.test.tsx` — 1 passed; both
+  schemes are asserted (`#2eb184` light, `#54d2a4` dark), so a single-scheme
+  regression cannot pass.
+- `cd web && nsh check` — exit 0; `web/kit` `nsh check` — exit 0.
+- `cd web && nsh test src/ui/kit/layout/materials.test.ts` — 13 passed.
+- `./scripts/package-web.sh <tmp>` — published `Keel/theme.json` is
+  byte-identical to `web/theme.solid-glass.json`.
+- Runtime theme refs: every preview canvas, `web/evidence-nav/nsh.json` and
+  `web/assets/brand/manifest.json` point at `theme.solid-glass.json`;
+  `theme.json` is rollback-only.
+- Evidence re-recorded: 64 matrix captures + 2 tone swatches; 324 assertions,
+  0 failed, UNCOVERED=0, `sourceDirtyAtCapture=[]`. Whole-build-root scan: 0 old
+  hex in `web/assets` and the after build; the before build still has 6 hits.
+  Logo pixel samples: 16 source/build samples equal stock mint; after build
+  icons have 0 old-hex pixels, before build icons have 267,462.
+- Tone swatches cover danger/info/success/warning in light/dark with distinct
+  12% `alpha()` faces (not `muted`).
