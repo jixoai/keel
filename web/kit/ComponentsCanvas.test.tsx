@@ -228,7 +228,7 @@ test("card step keys are not the pagination demo's 上一页/下一页 labels", 
 test("TUI: ContainerProof renders its real 720px 2-column renderer", async () => {
   const app = await open("./ComponentsCanvasHarness.tsx", { width: 1440, height: 2400 });
   const page = app.texts().join("\n");
-  expect(page).toContain("Preview · L · 布局块");
+  expect(page).toContain("Preview · Composites · 复合组件");
   expect(page).toContain("720px 容器 · 2 列");
   expect(page).not.toContain("ContainerProof · BLOCKED");
   expect(page).not.toContain("BLOCKED · storage isolation unavailable");

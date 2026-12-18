@@ -1,0 +1,26 @@
+# Tasks
+
+- [x] Add the page/composite coverage single source:
+  - [x] `web/kit/preview/pages-coverage.md` lists every `Route` in `web/src/data/route.ts`, the auth gate and every page-level composite named by #464; each row is `preview` with a real entry or `uncovered` with reason + owner.
+  - [x] `scripts/pages-coverage.mjs` parses the real markdown/manifest/registry/route union, computes UNCOVERED dynamically, writes `web/kit/preview/pages-coverage.generated.ts`, and `--check` fails on stale data, missing entries/renderers/routes, duplicates or empty reasons/owners.
+- [x] Extend the preview manifest model:
+  - [x] `PreviewSource` adds `page`/`composite`, `PreviewCategory` adds `page`, every entry declares `section` (`pages`/`composites`/`components`) with `PREVIEW_SECTIONS` labels and a `sectionOf` derivation.
+  - [x] `previewEntry`/`pagePreview` support real page variants and an honest support matrix (unsupported states carry a non-empty state-named explanation).
+- [x] Group/filter by Pages / Composites / Components:
+  - [x] `web/kit/ComponentsPreview.tsx` gains a section selector + counts, reads `?section=`, keeps `?entry`/`?state`/`?variant`/`?theme` behaviour, and reports the real preview source for pages.
+  - [x] `web/kit/preview/components-canvas.tsx` renders the two section rows before the kit groups; camera centering/focus/step/search keys on the same section ids; `mode=canvas|shell|kit` stays intact.
+  - [x] The canonical split players (`web/kit/preview/canvas/world-app.tsx`, `chrome-app.tsx`, and the build script's world height) include the same pages/composites groups.
+- [x] Land the first real page/composite previews (real production components + real fixture state, no static images):
+  - [x] `web/kit/preview/pages/fixture.ts` boots identity/permissions/sessions/conversation/a fake WorkApi and exposes state appliers with cleanup back to default.
+  - [x] `Conversation` page preview: real `Conversation`; states default/loading/empty/error/frozen/success; variants wide/compact; `permission-denied`/`expired`/`press` explicitly UNSUPPORTED.
+  - [x] `WorkNavigation` page-level composite preview: real `WorkNavigation`; variants bots/projects/sessions; states default/loading/empty/error/permission-denied/success.
+  - [x] `SessionList` page-level composite preview: real `SessionList`; variants wide/compact; states default/loading/empty/error/permission-denied/success.
+  - [x] Regenerate `web/kit/preview/preview-registry.generated.tsx`; `gen-registry --check` PASS.
+- [x] Tests:
+  - [x] Manifest structure/section derivation/support matrix coverage (every state explained, page rows resolve, unique sections).
+  - [x] `pages-coverage.generated.ts` consistency: preview rows resolve to manifest entries and page/composite sections, every page/composite manifest entry appears in a preview row, summary counts are computed from rows, routes are all present, uncovered rows carry reason/owner.
+  - [x] TUI/page rendering tests: each wrapper renders its real screen markers for default plus loading/empty/error/permission states that apply; unsupported states do not render the screen; interactions work (composer typing, work mode switch, list search/filter).
+  - [x] Record/grouping boundary: kit entries stay `components`, preview-only composites stay `composites`, page wrappers are only reachable from the preview registry (boundary gate self-test included).
+- [x] Evidence: `evidence/capture.mjs` packages and serves the standalone preview, captures every new page/composite entry × supported state × viewport 1280×800/390×844 × dark/light, asserts rendered markers/no overflow/theme brightness/0 console-page-HTTP errors, proves dark≠light SHA, runs real interactions, binds `sourceCommit`/`sourceDirty=false`, computes UNCOVERED dynamically, writes `report.{json,html}`, releases the port and exits non-zero on failure.
+- [x] Run all gates and record the key output: `cd web && nsh check`; `cd web/kit && nsh check && nsh test`; `node web/kit/gen-registry.mjs --check`; `node scripts/pages-coverage.mjs --check`; `node scripts/preview-boundary.mjs --web web --kit web/kit` + `--self-test`; `node scripts/kit-imports.mjs --web web`; `node scripts/kit-size-lint.mjs --web web`; `node scripts/kit-icon-lint.mjs --web web`; `node scripts/ui-alignment.mjs --web web`; `node scripts/web-tests-shards.mjs --check`; `openspec validate feat-components-preview-pages-p1 --strict`; `git diff --check`.
+- [x] Commit with the robot identity, push `task/components-preview-pages-p1`, open a PR to `main` with `Refs #478 #464 #433`; rebase onto the latest `origin/main` and regenerate if it advanced; leave the PR unmerged.

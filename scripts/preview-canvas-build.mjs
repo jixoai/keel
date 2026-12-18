@@ -388,7 +388,7 @@ const html = `<!doctype html>
   #viewport { position: fixed; left: var(--canvas-left); right: var(--canvas-right); top: var(--canvas-top); bottom: var(--canvas-bottom); overflow: hidden; background: #191d1b; cursor: grab; touch-action: none; user-select: none; }
   #viewport.dragging { cursor: grabbing; }
   html[data-theme="light"] #viewport { background: #f7f8f5; }
-  #world { position: absolute; left: 0; top: 0; width: 1600px; height: 4200px; transform-origin: top left; will-change: transform; }
+  #world { position: absolute; left: 0; top: 0; width: 1600px; height: 5200px; transform-origin: top left; will-change: transform; }
   #presentation-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 24px; border: 0; background: transparent; box-sizing: border-box; align-items: center; justify-content: center; }
   #presentation-layer:not([open]) { display: none; }
   #presentation-layer[open] { display: flex; }
