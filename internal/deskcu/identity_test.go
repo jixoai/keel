@@ -184,8 +184,10 @@ func TestDeskAdapterConfigured(t *testing.T) {
 		{map[string]string{"KEEL_CU_BIN": "/opt/desk-cu-legacy/bin/fde2e-cu"}, false},
 		{map[string]string{"KEEL_CU_BIN": "/usr/local/bin/python", "KEEL_CU_ARGS": `["-m","desk_cu.cli"]`}, false},
 		{map[string]string{"KEEL_CU_BIN": "/usr/local/bin/python", "KEEL_CU_ARGS": `["/opt/desk-cu-old/run.py"]`}, false},
-		{map[string]string{"KEEL_CU_BIN": "node", "KEEL_CU_ARGS": `["C:\\tools\\desk-cu.exe"]`}, true},
+		// An argv element is data, not the executable: wrappers must opt in.
+		{map[string]string{"KEEL_CU_BIN": "node", "KEEL_CU_ARGS": `["C:\\tools\\desk-cu.exe"]`}, false},
 		{map[string]string{"KEEL_CU_BIN": "node", "KEEL_CU_ARGS": `["/opt/desk-cu-adapter.mjs"]`}, false},
+		{map[string]string{"KEEL_CU_BIN": "node", "KEEL_CU_ARGS": `["--target","/opt/desk-cu"]`}, false},
 		{map[string]string{"KEEL_CU_BIN": "node", "KEEL_CU_ADAPTER": "desk"}, true},
 		{map[string]string{"KEEL_CU_BIN": "desk-cu", "KEEL_CU_ADAPTER": "fde2e"}, false},
 		{map[string]string{"KEEL_CU_BIN": "desk-cu", "KEEL_CU_ARGS": "not-json"}, true},

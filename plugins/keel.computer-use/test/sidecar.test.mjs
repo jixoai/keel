@@ -570,6 +570,9 @@ test("the CU child receives only the process basics, never the host environment"
       DESK_CU_TOKEN_FILE: tokenFile,
       DESK_CU_TASK_ID: "task-20261219-001/wechat",
       DESK_CU_REQUEST_TIMEOUT_MS: "65000",
+      // The adapter discovers endpoint.json under these directories.
+      XDG_STATE_HOME: path.join(dir, "state"),
+      XDG_CONFIG_HOME: path.join(dir, "config"),
       // The direct token form is test-only and must stay opt-in.
       DESK_CU_TOKEN: "dcu1_direct_secret_must_not_arrive",
       FAKE_CU_ENV_DUMP: dump,
@@ -590,6 +593,8 @@ test("the CU child receives only the process basics, never the host environment"
   assert.equal(childEnv.DESK_CU_TOKEN_FILE, tokenFile);
   assert.equal(childEnv.DESK_CU_TASK_ID, "task-20261219-001/wechat");
   assert.equal(childEnv.DESK_CU_REQUEST_TIMEOUT_MS, "65000");
+  assert.equal(childEnv.XDG_STATE_HOME, path.join(dir, "state"));
+  assert.equal(childEnv.XDG_CONFIG_HOME, path.join(dir, "config"));
   // ...but the direct token never does without an explicit allowlist opt-in.
   assert.equal(childEnv.DESK_CU_TOKEN, undefined);
   assert.equal(

@@ -2,6 +2,7 @@ package deskcu
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func pinTokenHome(t *testing.T) string {
@@ -136,7 +138,7 @@ func TestTokenPathRejectsRelativeAndSymlinkedComponents(t *testing.T) {
 	if _, err := LoadStoredToken(); !errors.Is(err, ErrAuthMissing) {
 		t.Fatalf("LoadStoredToken err = %v, want ErrAuthMissing", err)
 	}
-	if err := SaveToken(Token{Secret: "secret"}); !errors.Is(err, ErrRelativeTokenPath) {
+	if err := SaveToken(Token{Secret: "secret-value"}); !errors.Is(err, ErrRelativeTokenPath) {
 		t.Fatalf("SaveToken err = %v, want ErrRelativeTokenPath", err)
 	}
 	if env := AdapterEnvironment(); env[EnvTokenFile] != "" {
@@ -156,7 +158,7 @@ func TestTokenPathRejectsRelativeAndSymlinkedComponents(t *testing.T) {
 		t.Skipf("symlink unavailable: %v", err)
 	}
 	t.Setenv(EnvTokenFile, filepath.Join(link, "keel-token"))
-	if err := SaveToken(Token{Secret: "secret"}); err == nil {
+	if err := SaveToken(Token{Secret: "secret-value"}); err == nil {
 		t.Fatal("a token was written through an intermediate symlink")
 	}
 }
@@ -185,6 +187,9 @@ func TestTokenReadErrorsAreDistinct(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"token":"dcu1_old"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := securePrivatePath(path, false); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := LoadStoredToken(); !errors.Is(err, ErrTokenMalformed) || !errors.Is(err, ErrAuthMissing) {
 		t.Fatalf("malformed err = %v", err)
 	}
@@ -192,9 +197,158 @@ func TestTokenReadErrorsAreDistinct(t *testing.T) {
 	if err := os.WriteFile(path, []byte("dcu1_external\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := securePrivatePath(path, false); err != nil {
+		t.Fatal(err)
+	}
 	stored, err := LoadStoredToken()
 	if err != nil || stored.Secret != "dcu1_external" {
 		t.Fatalf("external raw token = %+v, err = %v", stored, err)
+	}
+}
+
+func TestLoadRejectsNonPrivateTokenFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows DACL broadness is covered by the dedicated Windows test")
+	}
+	pinTokenHome(t)
+	path := filepath.Join(t.TempDir(), "keel-token")
+	t.Setenv(EnvTokenFile, path)
+	if err := os.WriteFile(path, []byte("dcu1_not_private"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadStoredToken(); !errors.Is(err, ErrTokenNotPrivate) || !errors.Is(err, ErrAuthMissing) {
+		t.Fatalf("non-private err = %v", err)
+	}
+}
+
+func TestTokenShapeMirrorsDeskAdapter(t *testing.T) {
+	pinTokenHome(t)
+	path := filepath.Join(t.TempDir(), "keel-token")
+	t.Setenv(EnvTokenFile, path)
+	for _, bad := range []string{
+		"short", "{json}", "[json]", "bad!char", strings.Repeat("a", maxRawTokenLength+1),
+	} {
+		if err := SaveToken(Token{Secret: bad}); err == nil {
+			t.Fatalf("%q was stored", bad)
+		}
+	}
+	for _, good := range []string{"abcdefgh", strings.Repeat("a", maxRawTokenLength)} {
+		if err := SaveToken(Token{Secret: good}); err != nil {
+			label := good
+			if len(label) > 12 {
+				label = label[:12]
+			}
+			t.Fatalf("%q rejected: %v", label, err)
+		}
+	}
+	// A malformed file on disk is reported as malformed, not paired.
+	if err := os.WriteFile(path, []byte("[json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := securePrivatePath(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadStoredToken(); !errors.Is(err, ErrTokenMalformed) {
+		t.Fatalf("malformed shape err = %v", err)
+	}
+}
+
+func TestWriteCleansStaleTempArtifacts(t *testing.T) {
+	pinTokenHome(t)
+	parent := t.TempDir()
+	path := filepath.Join(parent, "keel-token")
+	t.Setenv(EnvTokenFile, path)
+
+	staleFile := filepath.Join(parent, tempFilePrefix+"stale")
+	if err := os.WriteFile(staleFile, []byte("old-secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	staleDir := filepath.Join(parent, tempDirPrefix+"stale")
+	if err := os.Mkdir(staleDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-2 * staleTempMaxAge)
+	for _, target := range []string{staleFile, staleDir} {
+		if err := os.Chtimes(target, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := SaveToken(Token{Secret: "dcu1_stale_cleanup"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, stale := range []string{staleFile, staleDir} {
+		if _, err := os.Stat(stale); !os.IsNotExist(err) {
+			t.Fatalf("stale artifact %s survived: %v", stale, err)
+		}
+	}
+}
+
+func TestSaveTokenSurfacesMetadataFailureAndKeepsSecretConsistent(t *testing.T) {
+	configHome := t.TempDir()
+	blocked := filepath.Join(configHome, "blocked")
+	if err := os.WriteFile(blocked, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", blocked)
+	t.Setenv(EnvToken, "")
+	path := filepath.Join(t.TempDir(), "keel-token")
+	t.Setenv(EnvTokenFile, path)
+
+	if err := SaveToken(Token{ID: "tok_1", Secret: "dcu1_metadata_failure", Scopes: []string{"cu.act"}, BaseURL: "http://127.0.0.1:1"}); !errors.Is(err, ErrTokenMetadata) {
+		t.Fatalf("SaveToken err = %v, want ErrTokenMetadata", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || string(raw) != "dcu1_metadata_failure" {
+		t.Fatalf("secret file = %q, err = %v", raw, err)
+	}
+	stored, err := LoadStoredToken()
+	if err != nil || stored.Secret != "dcu1_metadata_failure" || stored.MetadataAvailable || stored.ID != "" {
+		t.Fatalf("stored = %+v, err = %v", stored, err)
+	}
+}
+
+func TestMismatchedMetadataIsIgnored(t *testing.T) {
+	pinTokenHome(t)
+	path := filepath.Join(t.TempDir(), "keel-token")
+	t.Setenv(EnvTokenFile, path)
+	if err := SaveToken(Token{ID: "tok_old", Secret: "dcu1_secret_one", Scopes: []string{"cu.old"}, BaseURL: "http://127.0.0.1:1"}); err != nil {
+		t.Fatal(err)
+	}
+	metadataPath, err := MetadataPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a stale metadata write that belongs to another secret.
+	raw, err := os.ReadFile(metadataPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document map[string]any
+	if err := json.Unmarshal(raw, &document); err != nil {
+		t.Fatal(err)
+	}
+	document["secret_sha256"] = "not-the-current-secret"
+	corrupt, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writePrivateFile(metadataPath, corrupt); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := LoadStoredToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.MetadataAvailable || stored.ID != "" || stored.BaseURL != "" {
+		t.Fatalf("stale metadata was used: %+v", stored)
+	}
+}
+
+func TestRelativeXDGConfigHomeIsRejected(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "relative-config")
+	t.Setenv(EnvTokenFile, "")
+	if _, err := TokenPath(); !errors.Is(err, ErrRelativeTokenPath) {
+		t.Fatalf("TokenPath err = %v, want ErrRelativeTokenPath", err)
 	}
 }
 

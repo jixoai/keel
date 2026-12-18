@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -25,6 +26,69 @@ func isLinkLike(path string, info os.FileInfo) bool {
 		return false
 	}
 	return attributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
+// verifyPrivatePath checks (without changing anything) that the DACL is
+// protected and grants only the current user. The read path uses it so status
+// cannot report a pairing for a file another account can read. The owner's
+// implicit rights are not part of the DACL; Keel writes the file itself.
+func verifyPrivatePath(path string, directory bool) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("deskcu: inspect token path: %w", err)
+	}
+	if isLinkLike(path, info) {
+		return fmt.Errorf("deskcu: token path is a symlink or reparse point")
+	}
+	if directory {
+		if !info.IsDir() {
+			return fmt.Errorf("deskcu: token path is not a directory")
+		}
+	} else if !info.Mode().IsRegular() {
+		return fmt.Errorf("deskcu: token path is not a regular file")
+	}
+	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return fmt.Errorf("deskcu: read token DACL: %w", err)
+	}
+	if sd == nil {
+		return fmt.Errorf("deskcu: token path has no security descriptor")
+	}
+	control, _, err := sd.Control()
+	if err != nil {
+		return fmt.Errorf("deskcu: read token DACL control: %w", err)
+	}
+	if control&windows.SE_DACL_PROTECTED == 0 {
+		return fmt.Errorf("deskcu: token DACL is not protected from inheritance")
+	}
+	dacl, defaulted, err := sd.DACL()
+	if err != nil || dacl == nil || defaulted {
+		return fmt.Errorf("deskcu: token path has no explicit DACL")
+	}
+	if dacl.AceCount != 1 {
+		return fmt.Errorf("deskcu: token DACL has %d entries, want exactly the current user", dacl.AceCount)
+	}
+	var ace *windows.ACCESS_ALLOWED_ACE
+	if err := windows.GetAce(dacl, 0, &ace); err != nil || ace == nil {
+		return fmt.Errorf("deskcu: read token DACL entry: %w", err)
+	}
+	if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
+		return fmt.Errorf("deskcu: token DACL entry is not an allow entry")
+	}
+	sid := (*windows.SID)(unsafe.Pointer(uintptr(unsafe.Pointer(ace)) + unsafe.Offsetof(ace.SidStart)))
+	token, err := windows.OpenCurrentProcessToken()
+	if err != nil {
+		return fmt.Errorf("deskcu: open process token: %w", err)
+	}
+	defer token.Close()
+	user, err := token.GetTokenUser()
+	if err != nil {
+		return fmt.Errorf("deskcu: resolve current user: %w", err)
+	}
+	if !sid.Equals(user.User.Sid) {
+		return fmt.Errorf("deskcu: token DACL does not belong to the current user")
+	}
+	return nil
 }
 
 // securePrivatePath replaces the DACL with one entry granting the current user

@@ -65,6 +65,7 @@ func TestOfficialPackagePassesTheReleaseGate(t *testing.T) {
 	wantEnv := []string{
 		"KEEL_CU_BIN", "KEEL_CU_ARGS", "KEEL_CU_TIMEOUT_MS", "KEEL_CU_MAX_OUTPUT_BYTES", "KEEL_CU_ENV_ALLOW",
 		"DESK_CU_ENDPOINT", "DESK_CU_TOKEN_FILE", "DESK_CU_TASK_ID", "DESK_CU_REQUEST_TIMEOUT_MS",
+		"XDG_STATE_HOME", "XDG_CONFIG_HOME",
 	}
 	if !slices.Equal(pkg.Manifest.Entry.Env, wantEnv) {
 		t.Errorf("entry.env = %v, want %v", pkg.Manifest.Entry.Env, wantEnv)

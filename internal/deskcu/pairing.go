@@ -91,6 +91,31 @@ func (c *PairingClient) Health(ctx context.Context) error {
 	return err
 }
 
+// Identity verifies that an endpoint answers as the Desk CU service on the
+// unauthenticated health surface. It is used before rotate/revoke and when an
+// ambiguous 401 must be attributed: a stale port or another loopback service is
+// not Desk, so Keel must not report "revoked" for it.
+func (c *PairingClient) Identity(ctx context.Context) error {
+	raw, err := c.do(ctx, http.MethodGet, "/cu/v1/health", nil, "")
+	if err != nil {
+		return err
+	}
+	var document struct {
+		OK              bool   `json:"ok"`
+		ContractVersion int    `json:"contract_version"`
+		ServerVersion   string `json:"server_version"`
+		Auth            string `json:"auth"`
+	}
+	if err := json.Unmarshal(raw, &document); err != nil {
+		return &APIError{Code: "desk_identity_mismatch", Message: "the endpoint did not answer with a Desk CU health document"}
+	}
+	if !document.OK || document.ContractVersion != ContractVersion ||
+		strings.TrimSpace(document.ServerVersion) == "" || strings.TrimSpace(document.Auth) == "" {
+		return &APIError{Code: "desk_identity_mismatch", Message: "the endpoint did not answer as a Desk CU service"}
+	}
+	return nil
+}
+
 // Claim exchanges a one-time pairing code for a token. The code is normalized
 // locally; an alphabetic O/I/L is read as the Crockford digit it stands for.
 func (c *PairingClient) Claim(ctx context.Context, code string, scopes []string) (Token, error) {

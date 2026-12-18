@@ -59,7 +59,7 @@ const TEXT_MAX_ARRAY_ITEMS = 50;
 //: Process basics a CU CLI needs to run (interpreter lookup, locale, temp
 //: files). Deliberately NOT the host environment: no database URL, no model
 //: key, no tunnel token. Additional names are opt-in via KEEL_CU_ENV_ALLOW.
-const CHILD_ENV_BASICS = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL"];
+const CHILD_ENV_BASICS = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "USER", "LOGNAME", "SHELL", "XDG_STATE_HOME", "XDG_CONFIG_HOME"];
 //: The shared Desk ↔ Keel CU contract's own adapter configuration (contract
 //: §11.1). These carry an endpoint, a token *file path* (the file content is the
 //: raw Bearer secret) and task identity — never the token value — so they belong

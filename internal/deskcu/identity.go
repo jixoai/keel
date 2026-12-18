@@ -11,9 +11,11 @@
 //     run_id or request_id.
 //   - command.idempotency_key (act.* only): the model-provided value wins;
 //     otherwise a deterministic UUIDv5 over (task_id, logical action id). The
-//     executor retries a failed call with the same tool-call id, so a retry
-//     reuses the key while a genuinely new logical action gets a new one. The
-//     key is NOT derived from the command contents.
+//     tool executor retries a failed call (Go error) with the same tool-call id,
+//     so that retry reuses the key. A structured CU receipt such as E_TIMEOUT is
+//     not a Go error: the model's next call is a new logical action with a new
+//     id, so it must supply the original key to be a true retry. The key is NOT
+//     derived from the command contents.
 //
 // When no task identity exists, nothing is injected: the Desk adapter then
 // fails closed with a readable INVALID_ARGS/task_id_required. There is no
@@ -85,9 +87,10 @@ func ActionIDFromContext(ctx context.Context) string {
 // command.idempotency_key. The legacy fde2e-cu reference core has a closed
 // command union and must not receive these extension fields (contract section
 // 11.7). Detection is explicit first (KEEL_CU_ADAPTER=desk|fde2e), then an
-// exact executable basename in KEEL_CU_BIN/KEEL_CU_ARGS. A directory that
-// merely contains "desk-cu" in its path (an old build, a backup tree) is NOT a
-// match; wrapper launches must set KEEL_CU_ADAPTER=desk explicitly.
+// exact executable basename in KEEL_CU_BIN. A directory that merely contains
+// "desk-cu" in its path (an old build, a backup tree) is NOT a match, and a
+// KEEL_CU_ARGS element is never treated as the executable: a wrapper launch
+// must set KEEL_CU_ADAPTER=desk explicitly.
 func DeskAdapterConfigured(lookup func(string) string) bool {
 	if lookup == nil {
 		return false
@@ -98,23 +101,7 @@ func DeskAdapterConfigured(lookup func(string) string) bool {
 	case "fde2e", "fde2e-cu", "legacy":
 		return false
 	}
-	if executableBase(lookup("KEEL_CU_BIN")) == "desk-cu" {
-		return true
-	}
-	rawArgs := strings.TrimSpace(lookup("KEEL_CU_ARGS"))
-	if rawArgs == "" {
-		return false
-	}
-	var args []string
-	if err := json.Unmarshal([]byte(rawArgs), &args); err != nil {
-		return false
-	}
-	for _, arg := range args {
-		if executableBase(arg) == "desk-cu" {
-			return true
-		}
-	}
-	return false
+	return executableBase(lookup("KEEL_CU_BIN")) == "desk-cu"
 }
 
 // executableBase normalizes a path-like value to its lowercase basename without

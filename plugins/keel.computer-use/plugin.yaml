@@ -46,3 +46,9 @@ entry:
     - DESK_CU_TOKEN_FILE
     - DESK_CU_TASK_ID
     - DESK_CU_REQUEST_TIMEOUT_MS
+    # Discovery directories: the adapter reads endpoint.json from
+    # <XDG_STATE_HOME or ~/.local/state>/fde2e-desk/cu. A custom XDG location
+    # must reach the sidecar and its CU child or discovery silently misses the
+    # deployed service.
+    - XDG_STATE_HOME
+    - XDG_CONFIG_HOME

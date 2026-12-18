@@ -70,11 +70,14 @@ type EnvironmentToken struct{}
 // Token implements TokenSource.
 func (EnvironmentToken) Token(context.Context) (string, error) {
 	if value := strings.TrimSpace(os.Getenv(EnvToken)); value != "" {
+		if err := validateRawToken(value); err != nil {
+			return "", fmt.Errorf("%w: %v", ErrTokenMalformed, err)
+		}
 		return value, nil
 	}
 	stored, err := LoadStoredToken()
 	if err != nil {
-		return "", ErrAuthMissing
+		return "", err
 	}
 	return stored.Secret, nil
 }
@@ -603,7 +606,11 @@ func applyRetryAfter(err error, header http.Header) error {
 
 func endpointFilePath() (string, error) {
 	stateDir := strings.TrimSpace(os.Getenv("XDG_STATE_HOME"))
-	if stateDir == "" {
+	if stateDir != "" {
+		if !filepath.IsAbs(stateDir) {
+			return "", ErrRelativeTokenPath
+		}
+	} else {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", err
