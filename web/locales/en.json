@@ -531,6 +531,7 @@
   "identity.accounts.groupsOwned": "%{count} groups",
   "identity.accounts.botsCount": "%{count} Bots",
   "identity.accounts.lastSeen": " · last %{when}",
+  "identity.accounts.lastActive": "Last active %{when}",
   "identity.accounts.pageLabel": "Account %{name}",
   "identity.accounts.open": "Open account %{name}",
   "identity.accounts.moreRoles": "%{count} more roles",

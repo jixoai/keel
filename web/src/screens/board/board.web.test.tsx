@@ -296,6 +296,9 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
   await view.press("id:board-state-tab-all");
   await view.waitFor("id:board-row-822", { timeout: 20_000 });
   expect(view.shows("id:board-state-chips")).toBe(false);
+  // Terminal tabs keep the one Filters entry (the pre-capture regression hid
+  // it with the open-only chips).
+  expect(view.shows("id:board-filter-open")).toBe(true);
   await view.press("id:board-state-tab-open");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
   expect(view.shows("id:board-state-chips")).toBe(true);
@@ -369,6 +372,9 @@ test("WEB: 1280——5 主 tab 单行 + 子 chips、同步失败行单行，无�
   await view.press("id:board-state-tab-all");
   await view.waitFor("id:board-row-822", { timeout: 20_000 });
   expect(view.shows("id:board-state-chips")).toBe(false);
+  // Terminal tabs keep the one Filters entry (the pre-capture regression hid
+  // it with the open-only chips).
+  expect(view.shows("id:board-filter-open")).toBe(true);
   await view.press("id:board-state-tab-open");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
   expect(view.shows("id:board-state-chips")).toBe(true);
@@ -391,6 +397,52 @@ test("WEB: 1280——5 主 tab 单行 + 子 chips、同步失败行单行，无�
   expect(right(error!)).toBeLessThanOrEqual(retry!.x);
   expect(right(retry!)).toBeLessThanOrEqual(right(scroll!));
   expect(retry!.clipped).toBe(false);
+}, 120_000);
+
+/** A/B/C P1: base kept the desktop filter controls on every primary tab.
+ * Collapsing them behind one entry must not gate that entry on 打开 — after
+ * the first pass, 已完成/已失败/已取消/全部 had no visible filter affordance
+ * (only `/`). Each tab must both show the entry and open the sheet. */
+async function expectFiltersOnEveryTab(width: number) {
+  const view = await openBoard(width);
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("id:board-queue");
+  for (const state of PRIMARY_STATES) {
+    await view.press(`id:board-state-tab-${state}`);
+    await view.waitUntil(() => view.accessibility(`id:board-state-tab-${state}`)?.selected === true, { timeout: 20_000 });
+    expect(view.shows("id:board-filter-open")).toBe(true);
+    await view.press("id:board-filter-open");
+    await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+    expect(view.shows("id:board-filter-channel")).toBe(true);
+    await view.press("id:board-filter-done");
+    await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+  }
+}
+
+test("WEB: 1280——每个主 tab 都保留 Filters 入口并能打开 Sheet", async () => {
+  await expectFiltersOnEveryTab(1280);
+}, 120_000);
+
+test("WEB: 390——每个主 tab 都保留 Filters 入口并能打开 Sheet", async () => {
+  await expectFiltersOnEveryTab(390);
+}, 120_000);
+
+test("WEB: 在 Sheet 里选的筛选，关闭后仍保留（1280 + 390）", async () => {
+  for (const width of [1280, 390]) {
+    const view = await openBoard(width);
+    if (!(await browserTarget(view))) return;
+    await view.waitFor("id:board-queue");
+    await view.press("id:board-filter-open");
+    await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+    await view.press("id:board-filter-archive");
+    await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+    expect(view.texts().join("\n")).toContain("筛选 · 1");
+    await view.press("id:board-filter-done");
+    await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+    // The overlay's history pop must not take the address written inside it.
+    await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+    expect(view.texts().join("\n")).toContain("筛选 · 1");
+  }
 }, 120_000);
 
 // ---- issue #191: role → kit size tokens ------------------------------------

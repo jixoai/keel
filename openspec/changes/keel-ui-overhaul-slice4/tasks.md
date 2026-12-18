@@ -64,12 +64,22 @@
 - 测试（本地实跑）：`web nsh check` 0；`web/kit nsh check` 0；kit 48/48；kit lints
   （ui-alignment / kit-size / kit-icon / kit-imports 含 self-test）clean；
   `git diff --check` clean；`openspec validate keel-ui-overhaul-slice4 --strict` valid。
-- 套件：books 35/35、bots-teams 34/34、books English i18n 12/12、table-geometry 3/3、
-  board TUI 45/45、board web 11/11、settings-models TUI 30/30、settings-secrets 5/5、
+- 套件：books 36/36、bots-teams 34/34、books English i18n 12/12、table-geometry 3/3、
+  board TUI 45/45、board web 13/13、settings-models TUI 30/30、settings-secrets 5/5、
   settings-ia 9/9、approval receipt 2/2、approval prompt 15/15、approval batch 6/6、
   conversation TUI 18/18、conversation web 1280 3/3 + failure banner 1/1、App TUI 28/28。
-- 证据：`evidence/20261218-slice4/` 473/473 checks、288 shots（274 unique by sha256）、
-  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit `0a60822a`（capture source）、
+- A/B/C + vision 复核修正：Board 的 Filters 入口提到 StateTabs 行级，五个主 tab 都可见并能
+  打开同一个 Sheet（1280/390 各有逐 tab 用例）；Sheet 内选中的筛选在关闭后保留
+  （NSH overlay 关闭会 pop 它打开期间写入的地址，close 后恢复 query，1280/390 用例）；Records 1280 补整行选中态（默认第一条 +
+  同名第二行切换，390 卡片原有选中态不变）；Records 403 改为整页权限门禁；
+  390 账号卡「最近活动」独立成行；390 模型窄版把价格与单位放进同一句。证据新增
+  Filters 打开/计数态与 Records 选中态截图。
+- P2 未修登记：390 页头主操作孤立成行；表格加载骨架文本条不足；Board「频道与视图」
+  折叠行与错误态 Live 文案；Teams Mission 仍两行截断且无 tooltip；英文错误态仍可能
+  带出后端中文句子；五态证据仍是 harness 壳层而非真实 App 壳；Records 1280 只有事件格
+  可点。以上不影响本批 P0/P1 结论，留给后续 change。
+- 证据：`evidence/20261218-slice4/` checks / shots 见 `report.json`（A/B/C 复核后重拍）、
+  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit 见 `report.json`、
   `captureStartedAt`/`generatedAt`、`sourceDirtyAtCapture=[]`；成功面 1280/390 ×
   light/dark × zh/en before/after，五态 after-only 4 变体矩阵；light/dark luma 与配对
   断言通过；14 组 before/after 同图均为整页未变的 390 卡片/组成功面（状态保留，不是差异）。

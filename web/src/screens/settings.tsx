@@ -1402,10 +1402,12 @@ function ModelFactsBlock(props: { facts: ModelFacts; testID?: string; hint?: boo
       >
         <View style={{ flexDirection: "column", gap: space.xxs, minWidth: 0 }}>
           <Text style={factStyle()}>{props.facts.capability}</Text>
-          <Text style={factStyle()}>{props.facts.price}</Text>
-          <If when={props.facts.unit !== ""}>
-            <Text style={factStyle()}>{props.facts.unit}</Text>
-          </If>
+          {/* Narrow layout: the unit is part of the price sentence, not a
+              third block of its own. A lone “per 1M tokens” line read like an
+              orphaned fact even though it only qualifies the price above. */}
+          <Text style={factStyle()}>
+            {props.facts.unit === "" ? props.facts.price : `${props.facts.price} · ${props.facts.unit}`}
+          </Text>
         </View>
       </If>
       <If when={props.hint === true && props.facts.unknown}>

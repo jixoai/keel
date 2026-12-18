@@ -4,7 +4,7 @@
 // first (the server's order, never re-sorted), a row per task with its state,
 // needs, owner and lease/outcome. The five states keep the tabs and filters
 // visible, so a retry never loses the reader's place.
-import { Text, View, keymap, type ViewRef } from "nsh";
+import { signal, Text, View, keymap, type ViewRef } from "nsh";
 import { t } from "nsh/i18n";
 import {
   Badge,
@@ -83,6 +83,12 @@ const toneVariant = (tone: BoardTone): BadgeVariant =>
             : tone === "default"
               ? "default"
               : "secondary";
+
+/** The query to restore after the Filters sheet closes. NSH gives the sheet a
+ * history entry and pops it on close; an address written while it was open can
+ * be the entry that pop removes, which used to revert a filter chosen in the
+ * sheet the moment Done/backdrop closed it. */
+const filterCloseQuery = signal<BoardQuery | null>(null);
 
 /** Apply a query patch to both the data layer and the address bar. Opening the
  * archive switches the state tab to all: archived rows are terminal history,
@@ -187,7 +193,16 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
           );
         }}
       </Each>
-      <If when={props.onOpenFilters !== undefined}>
+    </View>
+  );
+  // The Filters entry belongs to the toolbar itself, not to the open-state
+  // chips: base kept the desktop filter controls on every tab, and a compact
+  // entry that vanished on 已完成/全部 left those tabs with no visible way to
+  // filter at all (only the `/` shortcut). It stays visible at every width and
+  // on every primary tab; the five Selects still live in the sheet.
+  const filterButton = () => (
+    <If when={props.onOpenFilters !== undefined}>
+      <View style={{ paddingTop: isMobile() ? space.xs : 0 }}>
         <Button
           testID="board-filter-open"
           variant="outline"
@@ -198,32 +213,34 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
           onPress={() => props.onOpenFilters?.()}
           style={[{ height: isMobile() ? touchTarget : undefined, paddingHorizontal: space.sm }, touchTargetStyle(isMobile())]}
         />
-      </If>
-    </View>
+      </View>
+    </If>
   );
   return (
     <View testID="board-state-tabs" style={{ width: "100%" }}>
       <If
         when={isMobile()}
         else={
-          // 1280: one toolbar row — the primary tabs, and while 打开 is
-          // selected its sub-chips and the one Filters entry. The five
+          // 1280: one toolbar row — the primary tabs, the one Filters entry on
+          // every tab, and while 打开 is selected its sub-chips. The five
           // Select controls live behind that entry, not above the queue.
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md }}>
             <Tabs variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
               {tabList()}
             </Tabs>
             <If when={primary() === "open"}>{chips()}</If>
+            {filterButton()}
             <View style={{ flex: 1 }} />
           </View>
         }
       >
         {/* ≤767: wrap the five primary tabs; 打开 stays reachable without a
-            sideways drag. */}
+            sideways drag. Filters stays below them on every tab. */}
         <Tabs wrap variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
           {tabList()}
         </Tabs>
         <If when={primary() === "open"}>{chips()}</If>
+        {filterButton()}
       </If>
     </View>
   );
@@ -906,6 +923,23 @@ export function BoardQueue(props: {
     queueCursor.set(next);
   };
   const guard = () => !boardDialog() && !newTaskOpen() && !filterSheetOpen();
+  const closeFilterSheet = () => {
+    filterCloseQuery.set(query());
+    filterSheetOpen.set(false);
+  };
+  const afterFilterSheetClosed = () => {
+    const kept = filterCloseQuery();
+    filterCloseQuery.set(null);
+    if (kept === null) return;
+    // Let the overlay's own history pop settle, then put the chosen query
+    // back if that pop reverted it. Applying it twice is harmless: the store
+    // compares the parsed query and the address before re-reading.
+    setTimeout(() => {
+      if (boardSearchOf(boardStore.query()) === boardSearchOf(kept)) return;
+      void boardStore.setQuery(kept);
+      store.setBoardSearch(boardSearchOf(kept));
+    }, 120);
+  };
   keymap.bind("j", () => guard() && move(1), { when: "notEditing" });
   keymap.bind("k", () => guard() && move(-1), { when: "notEditing" });
   keymap.bind("down", () => guard() && move(1), { when: "notEditing" });
@@ -956,10 +990,14 @@ export function BoardQueue(props: {
         testID="board-filter-sheet"
         open={filterSheetOpen()}
         side={isMobile() ? "bottom" : "right"}
+        // A phone bottom sheet sized by its content showed one Select and hid
+        // the rest behind a 200px scroll window; 520px keeps the five
+        // controls and the archive toggle in view on the 844px phone.
+        style={isMobile() ? { minHeight: 520 } : undefined}
         title={t("board.filter.sheetTitle")}
         description={t("board.filter.sheetDescription")}
-        onOpenChange={(event) => !event.open && filterSheetOpen.set(false)}
-        onClose={() => filterSheetOpen.set(false)}
+        onOpenChange={(event) => !event.open && closeFilterSheet()}
+        onClose={afterFilterSheetClosed}
         footer={
           <>
             <Button
@@ -985,7 +1023,7 @@ export function BoardQueue(props: {
               size="field"
               label={t("board.filter.done")}
               accessibilityLabel={t("board.filter.closeA11y")}
-              onPress={() => filterSheetOpen.set(false)}
+              onPress={closeFilterSheet}
               style={touchStyle()}
             />
           </>

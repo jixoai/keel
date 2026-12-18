@@ -579,12 +579,19 @@ function AccountsCards() {
               </View>
               {statusBadge(row())}
             </View>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-              {groupTextOf(row())}
-              {identityAccess.lastActivityOf(row())
-                ? t("identity.accounts.lastSeen", { when: formatWhen(identityAccess.lastActivityOf(row())?.occurredAt) })
-                : ""}
-            </Text>
+            {/* Group and activity are separate facts: one line let the English
+                activity tail truncate to “last Today 1…”, so a phone card now
+                gives each fact its own line. */}
+            <View style={{ flexDirection: "column", gap: 1 }}>
+              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+                {groupTextOf(row())}
+              </Text>
+              <If when={identityAccess.lastActivityOf(row()) !== undefined}>
+                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1 }}>
+                  {t("identity.accounts.lastActive", { when: formatWhen(identityAccess.lastActivityOf(row())?.occurredAt) })}
+                </Text>
+              </If>
+            </View>
           </PressRow>
         )}
       </Each>

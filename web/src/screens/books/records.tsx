@@ -287,6 +287,11 @@ export function RecordsChapter() {
   const records = () => identityAccess.visibleRecords();
   const selected = () => records().find((event) => event.eventId === store.routeObjectId()) ?? null;
   const allowed = () => canReadRecords();
+  // A 403 on the ledger read is the same wall as entering without the key:
+  // the whole page becomes the permission face, so Export CSV and the filter
+  // controls are not rendered as dead, clickable chrome above it.
+  const forbidden = () => identityAccess.recordsError()?.status === 403;
+  const permissionKey = () => identityAccess.recordsError()?.requiredKey ?? "audit.read";
   const quiet = () =>
     identityAccess.recordsUnavailable() ||
     identityAccess.recordsError() !== null ||
@@ -296,7 +301,16 @@ export function RecordsChapter() {
   });
   return (
     <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
-      <If when={allowed()} else={<Paper><View style={{ flex: 1, minHeight: 0, justifyContent: "center" }}><PagePermission capability={capabilityLabel("audit.read")} capabilityKey="audit.read" /></View></Paper>}>
+      <If
+        when={allowed() && !forbidden()}
+        else={
+          <Paper>
+            <View style={{ flex: 1, minHeight: 0, justifyContent: "center" }}>
+              <PagePermission capability={capabilityLabel(permissionKey())} capabilityKey={permissionKey()} />
+            </View>
+          </Paper>
+        }
+      >
         <Paper>
         <ScrollArea testID="records-page-scroll" accessibilityLabel={t("records.recordsA11y")} style={{ flex: 1, minHeight: 0 }}>
           <View style={{ flexDirection: "column", gap: space.lg }}>
@@ -386,23 +400,15 @@ export function RecordsChapter() {
             <If when={!identityAccess.recordsUnavailable() && identityAccess.recordsLoading() && identityAccess.records().length === 0}>
               <PageLoading rows={7} testID="records-loading" />
             </If>
-            <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() !== null}>
-              <If when={identityAccess.recordsError()?.status === 403}>
-                <PagePermission
-                  capability={capabilityLabel(identityAccess.recordsError()?.requiredKey ?? "audit.read")}
-                  capabilityKey={identityAccess.recordsError()?.requiredKey ?? "audit.read"}
-                />
-              </If>
-              <If when={identityAccess.recordsError()?.status !== 403}>
-                <PageError
-                  title={t("records.error.title")}
-                  message={identityAccess.recordsError()?.message ?? ""}
-                  onRetry={() => void identityAccess.loadRecords()}
-                  retrying={identityAccess.recordsLoading()}
-                  requestId={identityAccess.recordsError()?.requestId}
-                  testID="records-error"
-                />
-              </If>
+            <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() !== null && identityAccess.recordsError()?.status !== 403}>
+              <PageError
+                title={t("records.error.title")}
+                message={identityAccess.recordsError()?.message ?? ""}
+                onRetry={() => void identityAccess.loadRecords()}
+                retrying={identityAccess.recordsLoading()}
+                requestId={identityAccess.recordsError()?.requestId}
+                testID="records-error"
+              />
             </If>
             <If when={!identityAccess.recordsUnavailable() && !identityAccess.recordsLoading() && identityAccess.recordsError() === null && records().length === 0}>
               <PageEmpty
@@ -539,10 +545,19 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
             </Th>
           </TableHeaderRow>
           <Each of={events()} key={(event) => event.eventId}>
-            {(event) => (
-              <TableBodyRow testID={`record-row-${event().eventId}`}>
-                <Td>
+            {(event) => {
+              // The detail pane opens on the first row by default, and two
+              // events can share the same sentence; the row itself must say
+              // which one is open. Paint every cell (not only the pressable
+              // event cell) and add a left accent so the selection reads as a
+              // row, like the 390 card's selected face.
+              const isSelected = () => selected()?.eventId === event().eventId;
+              const rowFill = () => (isSelected() ? { backgroundColor: color.selected } : null);
+              return (
+              <TableBodyRow testID={`record-row-${event().eventId}`} striped={isSelected()}>
+                <Td style={[rowFill(), isSelected() ? { borderLeftWidth: 3, borderLeftColor: color.primary } : null]}>
                   <Text
+                    testID={isSelected() ? `record-row-selected-${event().eventId}` : undefined}
                     style={{
                       fontFamily: font.mono,
                       fontSize: typeScale.sm,
@@ -553,13 +568,13 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
                     {formatWhen(event().occurredAt)}
                   </Text>
                 </Td>
-                <Td>
+                <Td style={rowFill()}>
                   <PressRow
                     accessibilityLabel={t("records.row.openA11y", { text: eventText(event()) })}
                     onPress={() => store.openRecord(event().eventId)}
-                    // The detail pane names the open record; a selected tint on
-                    // one table cell (the PressRow is inside the event cell)
-                    // painted a green block under the row's other columns.
+                    // The detail pane names the open record; the row fill lives
+                    // on the cells, so the nested pressable keeps no tint of
+                    // its own (a cell-only tint was the regression).
                     style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, ...touchStyle() }}
                   >
                     <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: 1 }}>
@@ -587,9 +602,10 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
                     </View>
                   </PressRow>
                 </Td>
-                <Td>{resultBadge(event())}</Td>
+                <Td style={rowFill()}>{resultBadge(event())}</Td>
               </TableBodyRow>
-            )}
+              );
+            }}
           </Each>
         </Table>
         <View style={{ flexDirection: "row", alignItems: "center", paddingTop: space.sm, gap: space.md }}>

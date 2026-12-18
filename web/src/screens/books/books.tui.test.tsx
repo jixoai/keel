@@ -480,6 +480,9 @@ test("TUI: 记录权限面英文——能力名走 capabilityLabel", async () =>
   const forbiddenText = forbidden.texts().join("\n");
   expect(forbiddenText).toContain('requires the "View records" capability');
   expect(forbiddenText).not.toContain("查看记录");
+  // The read's 403 is a page gate: no Export CSV or filter bar above it.
+  expect(forbidden.shows("id:records-export")).toBe(false);
+  expect(forbidden.shows("id:records-filter-bar")).toBe(false);
 });
 
 test("TUI: 记录——路由未接入时是待接入面，不是示例账本", async () => {
@@ -487,6 +490,20 @@ test("TUI: 记录——路由未接入时是待接入面，不是示例账本", 
   await view.waitFor("id:records-unavailable");
   expect(view.texts()).toContain("记录接口尚未接入");
   expect(view.texts().join("\n")).not.toContain("调用 Bot 被拒");
+});
+
+test("TUI: 记录 1280——默认选中第一条，点同名第二行后整行选中态随详情切换", async () => {
+  const view = await app(1440);
+  await openManagement(view, "records");
+  await view.waitFor("id:records-table");
+  // The detail opens on the newest row, so the list must mark it without a
+  // click; ev-1 and ev-6 carry the same sentence, so only the row can tell
+  // the reader which record the pane is showing.
+  await view.waitFor("id:record-row-selected-ev-1");
+  expect(view.shows("id:record-row-selected-ev-6")).toBe(false);
+  await view.press("id:record-row-ev-6 >> text:调用 Bot 被拒：缺「调用 Bot」（bot.invoke）");
+  await view.waitFor("id:record-row-selected-ev-6");
+  expect(view.shows("id:record-row-selected-ev-1")).toBe(false);
 });
 
 test("TUI: 四档——1440 有身份索引；1024/768 全宽；390 底部三 tab 与卡片", async () => {

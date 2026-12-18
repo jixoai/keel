@@ -464,9 +464,52 @@ async function captureSuccess(chrome, phase, base) {
           check(`after board has no dependency-free noise — ${suffix}`, !boardText.includes("No dependencies") && !boardText.includes("无依赖"), boardText.slice(0, 120));
           await chrome.click('[data-testid="board-filter-open"]');
           await chrome.wait("document.querySelector('[data-testid=board-filter-sheet-body]')", 20000);
-          check(`after board Filters opens the five controls — ${suffix}`, (await exists(chrome, "[data-testid=board-filter-archive]")) === true, null);
+          await shot(chrome, phase, `board-filters-open-${suffix}`);
+          const controls = await chrome.evaluate(
+            "['channel','project','label','owner','for','archive'].filter((key) => document.querySelector(`[data-testid=board-filter-${key}]`)).length",
+          );
+          check(`after board Filters exposes the controls — ${suffix}`, controls >= 5, controls);
+          const sheetBox = await chrome.evaluate(`(() => {
+            const el = document.querySelector('[data-testid=board-filter-sheet-panel]');
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+          })()`);
+          if (vp.name === "1280") {
+            check(
+              `after board Filters is a right sheet at 1280 — ${suffix}`,
+              sheetBox !== null && sheetBox.width >= 320 && sheetBox.width <= 400 && sheetBox.x > 0 && sheetBox.height >= 600,
+              sheetBox,
+            );
+          } else {
+            check(
+              `after board Filters is a bottom sheet at 390 — ${suffix}`,
+              sheetBox !== null && sheetBox.width >= 350 && sheetBox.width <= 390 && sheetBox.y > 0 && sheetBox.height <= vp.height,
+              sheetBox,
+            );
+          }
+          // Applying one filter proves the entry's count and the active chip
+          // survive the sheet, not just that the controls mount.
+          await chrome.click('[data-testid="board-filter-archive"]');
+          await pause(350);
+          await shot(chrome, phase, `board-filters-active-${suffix}`);
+          const filterText = await text(chrome);
+          check(
+            `after board Filters count and active chip follow a filter — ${suffix}`,
+            filterText.includes(en ? "Filters · 1" : "筛选 · 1") &&
+              filterText.includes(en ? "Archived only" : "只看归档"),
+            filterText.slice(0, 200),
+          );
           await chrome.click('[data-testid="board-filter-done"]');
           await pause(250);
+          await shot(chrome, phase, `board-filters-count-${suffix}`);
+          const toolbarText = await text(chrome);
+          check(
+            `after board Filters count stays on the toolbar — ${suffix}`,
+            !(await exists(chrome, "[data-testid=board-filter-bar]")) &&
+              toolbarText.includes(en ? "Filters · 1" : "筛选 · 1"),
+            toolbarText.slice(0, 160),
+          );
         }
 
         await openChapter(chrome, base, "bots");
@@ -547,6 +590,25 @@ async function captureSuccess(chrome, phase, base) {
         await openBooksChapter(chrome, base, "records");
         await chrome.wait("document.querySelector('[data-testid=records-table], [data-testid^=record-card-]')", 20000);
         await shot(chrome, phase, `records-success-${suffix}`);
+        if (phase === "after" && vp.name === "1280") {
+          // The detail opens on the newest row; the list must show that row as
+          // selected. ev-1 and ev-6 share a sentence, so clicking the second
+          // one proves the row (not the title) carries the state.
+          check(
+            `after Records marks the default selected row — ${suffix}`,
+            (await exists(chrome, "[data-testid=record-row-selected-ev-1]")),
+            null,
+          );
+          await chrome.click('[data-testid="record-row-ev-6"] [role=button]');
+          await chrome.wait("document.querySelector('[data-testid=record-row-selected-ev-6]')", 20000);
+          await shot(chrome, phase, `records-selected-${suffix}`);
+          check(
+            `after Records selection follows the clicked same-name row — ${suffix}`,
+            (await exists(chrome, "[data-testid=record-row-selected-ev-6]")) &&
+              !(await exists(chrome, "[data-testid=record-row-selected-ev-1]")),
+            null,
+          );
+        }
         const recordsText = await text(chrome);
         const recordsHead = await chrome.evaluate("(() => { const el=document.querySelector('[data-testid=records-table-head]'); return el ? el.innerText : ''; })()");
         observe(phase, `records-${suffix}`, { tableHead: recordsHead, sample: recordsText.slice(0, 120) });
@@ -641,37 +703,41 @@ function buildFileAudit() {
   const base = baseRef;
   const changed = execSync(`git diff --name-only ${base}`, { cwd: REPO, encoding: "utf8" })
     .split("\n").filter(Boolean);
+  // The audit is the real change set, not a hand-kept wish list: a hardcoded
+  // list drifted from the diff (it named files this change never touched and
+  // omitted the books harness). Tests/fixtures are not production surfaces;
+  // the books harness entry is, because it renders the five-state screens.
   const production = changed.filter((file) =>
-    (file.startsWith("web/src/") || file === "web/App.tsx" || file.startsWith("packages/chat-surface/src/")) &&
-    !/\.test\.|\.harness\.|\.fixture\.|evidence/.test(file)
+    (file.startsWith("web/src/") || file === "web/App.tsx" || file.startsWith("web/Evidence") || file.startsWith("web/locales/")) &&
+    !/\.test\.|\.fixture\.|evidence/.test(file)
   );
+  const patternsFor = (file) => {
+    if (file === "web/EvidenceBooks.tsx" || file === "web/src/screens/books/books.harness.tsx") {
+      return ["identity-", "records-"];
+    }
+    if (file === "web/App.tsx") return ["success-", "state-"];
+    if (file.startsWith("web/locales/")) return ["success-", "state-"];
+    if (file.endsWith("board/queue.tsx")) return ["board-"];
+    if (file.endsWith("books/records.tsx")) return ["records-"];
+    if (file.endsWith("books/accounts.tsx")) return ["identity-account"];
+    if (file.endsWith("books/groups.tsx")) return ["identity-groups"];
+    if (file.endsWith("books/common.tsx")) return ["identity-", "records-"];
+    if (file.endsWith("books/bots.tsx")) return ["bots-"];
+    if (file.endsWith("books/teams.tsx")) return ["teams-"];
+    if (file.endsWith("settings-secrets.harness.tsx")) return ["state-settings-secrets-"];
+    if (file.endsWith("settings.tsx") || file.endsWith("settings-frame.tsx")) return ["settings-"];
+    return [];
+  };
   const map = new Map();
-  const add = (file, pattern) => { if (!map.has(file)) map.set(file, []); map.get(file).push(...results.shots.filter((s) => s.phase === "after" && s.path.includes(pattern)).map((s) => s.path)); };
-  add("web/src/screens/board/page.tsx", "board-success");
-  add("web/src/screens/board/queue.tsx", "board-success");
-  add("web/src/screens/board/layout.tsx", "board-success");
-  add("web/src/screens/board/state.ts", "board-success");
-  add("web/src/screens/board/harness.tsx", "state-board-");
-  add("web/src/screens/books/records.tsx", "records-");
-  add("web/src/screens/books/accounts.tsx", "identity-account");
-  add("web/src/screens/books/groups.tsx", "identity-groups");
-  add("web/src/screens/books/identity.tsx", "identity-");
-  add("web/src/screens/books/common.tsx", "identity-");
-  add("web/src/screens/books/bots.tsx", "bots-");
-  add("web/src/screens/books/teams.tsx", "teams-");
-  add("web/src/screens/books/chapters.tsx", "state-bots-");
-  add("web/src/screens/settings.tsx", "settings-");
-  add("web/src/screens/settings-frame.tsx", "settings-");
-  add("web/src/screens/settings-secrets.harness.tsx", "state-settings-secrets-");
-  add("web/src/screens/messages.tsx", "records-");
-  add("web/locales/en.json", "success-");
-  add("web/locales/zh-CN.json", "success-");
-  for (const [file, shots] of map) {
-    results.fileAudit.push({ file, shots: [...new Set(shots)].slice(0, 4), covered: shots.length > 0 });
-    if (production.includes(file) && shots.length === 0) results.uncovered.push(file);
-  }
   for (const file of production) {
-    if (!map.has(file)) results.uncovered.push(file);
+    const shots = patternsFor(file).flatMap((pattern) =>
+      results.shots.filter((s) => s.phase === "after" && s.path.includes(pattern)).map((s) => s.path),
+    );
+    map.set(file, [...new Set(shots)]);
+  }
+  for (const [file, shots] of map) {
+    results.fileAudit.push({ file, shots: shots.slice(0, 4), covered: shots.length > 0 });
+    if (shots.length === 0) results.uncovered.push(file);
   }
 }
 

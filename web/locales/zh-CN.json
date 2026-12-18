@@ -531,6 +531,7 @@
   "identity.accounts.groupsOwned": "%{count} 个权限组",
   "identity.accounts.botsCount": "%{count} 个 Bot",
   "identity.accounts.lastSeen": " · 最近 %{when}",
+  "identity.accounts.lastActive": "最近活动 %{when}",
   "identity.accounts.pageLabel": "账号 %{name}",
   "identity.accounts.open": "打开账号 %{name}",
   "identity.accounts.moreRoles": "还有 %{count} 个角色",

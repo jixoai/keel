@@ -61,12 +61,11 @@ Slice 1–3 已统一外壳/工作区、对话/审批、Board/Bots/Teams/设置�
 
 ## Impact
 
-- `web/src/screens/books/records.tsx`、`accounts.tsx`、`groups.tsx`、`bots.tsx`、`teams.tsx`、
-  `common.tsx`
-- `web/src/screens/board/{page,queue,layout,state}.tsx`
+- `web/src/screens/books/{records,accounts,groups,bots,teams,common}.tsx`、
+  `web/src/screens/books/books.harness.tsx`、`web/EvidenceBooks.tsx`
+- `web/src/screens/board/queue.tsx`
 - `web/src/screens/settings.tsx`、`web/src/screens/settings-frame.tsx`、
   `web/src/screens/settings-secrets.harness.tsx`
-- `web/src/screens/messages.tsx`
 - `web/locales/{zh-CN,en}.json`
 - 测试：books/records/identity/board/bots/teams/settings-secrets/approval 的 TUI 与 web 用例
 - API/DB：**无迁移、无新接口**。Records/Identity/Bots/Teams 均消费既有 Harness API 与
