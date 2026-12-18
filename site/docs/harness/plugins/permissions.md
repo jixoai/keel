@@ -48,7 +48,7 @@ Enforcement points and their real status in this build:
 | sidecar env | process construction: the host's safe defaults plus exactly the declared **names**, values always from the host | **live**: names outside the list are absent from the child |
 
 The sidecar row is implemented by the loader
-(`internal/harnessext/plugin_sidecar.go:25`), and the env discipline it reuses
+(`internal/harnessext/plugin_sidecar.go:26`), and the env discipline it reuses
 comes from the external gateway: a spawned process gets `MinimalEnv` plus
 explicitly declared variables, with references resolved from `${NAME}` /
 `env:NAME` / `secret:NAME` and **literal secrets refused at validation time**
@@ -56,7 +56,7 @@ explicitly declared variables, with references resolved from `${NAME}` /
 `internal/host/config.go:219`). The same discipline protects model credentials
 today: `secret:` references fail closed when the tenant secret store is
 unavailable — nothing is ever stored or served in plaintext
-(`cmd/keel/serve.go:1041`).
+(`cmd/keel/serve.go:1042`).
 
 ### The boundary, stated once
 

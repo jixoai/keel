@@ -102,7 +102,7 @@ Operational facts worth knowing before you expose the port:
   old process before the new binary starts.
 - Repository convention: development ports live in **13610–13799**; `keel
   serve` uses 13750 by default and the TUI assumes the same origin
-  (`cmd/keel/serve.go:68`).
+  (`cmd/keel/serve.go:69`).
 
 ### Static UI
 
@@ -157,7 +157,7 @@ assembled surface.
 | Surface | What it answers |
 | --- | --- |
 | `keel doctor` | build identity, config pairing (secret/tenant/auth mode), storage mount/engine/schema, web artifact, TUI artifact; with `--db`: core reachability and schema presence. Read-only — never migrates, never writes, never starts the worker (`cmd/keel/doctor.go`) |
-| `keel version` | module version, VCS revision (+dirty), Go toolchain (`cmd/keel/main.go:182`) |
+| `keel version` | module version, VCS revision (+dirty), Go toolchain (`cmd/keel/main.go:185`) |
 | `GET /v1/health` · `GET /v1/live` | process liveness (the latter never touches a store) |
 | `GET /v1/ready` | store readiness (migrations applied); `ready_state` + per-probe `durations_ms`, cached 1.5s on success and ≤0.2s on failure |
 | `GET /v1/metrics` (JSON) and `GET /metrics` (Prometheus) | stream/scheduler/admission counters, run metrics |
