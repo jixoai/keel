@@ -138,6 +138,17 @@ function packageHash(dir) {
   for (const rel of files) hash.update(rel).update("\0").update(readFileSync(path.join(dir, rel))).update("\0");
   return { sha256: hash.digest("hex"), files: files.length };
 }
+function newestMtime(dir) {
+  let newest = 0;
+  for (const entry of readdirSync(dir)) {
+    const full = path.join(dir, entry);
+    const stat = statSync(full);
+    if (stat.isDirectory()) newest = Math.max(newest, newestMtime(full));
+    else newest = Math.max(newest, stat.mtimeMs);
+  }
+  return newest;
+}
+
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
@@ -1220,7 +1231,22 @@ async function runPhase(phase, builds, chrome, portBase) {
   chrome.errors = [];
   const main = resolveBuild(builds.main);
   results.packageHashes ??= {};
-  results.packageHashes[phase] = { main: packageHash(main) };
+  const phaseBuilds = phase === "after" ? builds : { main: beforeBuilds.main };
+  results.packageHashes[phase] = Object.fromEntries(
+    Object.entries(phaseBuilds).map(([name, dir]) => [name, packageHash(resolveBuild(dir))]),
+  );
+  if (phase === "after") {
+    const sourceMtime = Math.max(
+      newestMtime(path.join(REPO, "web/src/screens")),
+      newestMtime(path.join(REPO, "web/src/data")),
+      newestMtime(path.join(REPO, "web/locales")),
+      statSync(path.join(REPO, "web/App.tsx")).mtimeMs,
+    );
+    for (const [name, dir] of Object.entries(builds)) {
+      const builtAt = newestMtime(resolveBuild(dir));
+      check(`after ${name} bundle is newer than the UI source`, builtAt >= sourceMtime - 1000, { builtAt: new Date(builtAt).toISOString(), sourceMtime: new Date(sourceMtime).toISOString() });
+    }
+  }
   await startStatic(main, portBase + 100);
   const base = `http://127.0.0.1:${portBase + 100}`;
   log(`capturing ${phase} success routes…`);
