@@ -15,6 +15,9 @@ const page = (previewEntry: string, previewState = "default", previewVariant?: s
 
 test("page preview: Conversation renders the real transcript, tool rows, approval and composer", async () => {
   const app = await page("Conversation", "default", "wide");
+  // Wait for the real list rather than reading whatever frame `open()` left:
+  // the TUI target can resolve before the list has mounted.
+  await app.waitFor("id:conversation-list", { timeout: 30_000 });
   const screen = app.texts().join("\n");
   expect(app.shows("id:preview-page-host")).toBe(true);
   expect(app.shows("id:conversation-panel")).toBe(true);
