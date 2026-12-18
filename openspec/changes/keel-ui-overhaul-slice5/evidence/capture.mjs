@@ -818,7 +818,7 @@ async function captureCardSizes(chrome, base, botsBase, booksBase) {
     `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).map((el) => Math.round(el.getBoundingClientRect().height))`,
   );
   const entries = [
-    { name: "teams", chapter: "teams", card: "[data-testid^=team-card-]", loading: booksBase, query: "scenario=team-loading&chapter=teams" },
+    { name: "teams", chapter: "teams", card: "[data-testid^=team-card-]", loading: botsBase, query: "scenario=team-loading&chapter=teams" },
     { name: "bots", chapter: "bots", card: "[data-testid^=bot-card-]", loading: botsBase, query: "scenario=bot-loading&chapter=bots" },
     { name: "accounts", chapter: "identity", card: "[data-testid^=account-card-]", loading: booksBase, query: "scenario=loading&chapter=identity" },
     { name: "groups", chapter: "identity-groups", card: "[data-testid^=group-card-]", loading: booksBase, query: "scenario=groups-loading&chapter=identity&section=groups" },
