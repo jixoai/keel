@@ -36,6 +36,16 @@ func TestCaptainPolicyDefaults(t *testing.T) {
 	if spaced.ModelKind != ModelKindText {
 		t.Fatalf("normalized kind = %q, want text", spaced.ModelKind)
 	}
+
+	// ApplyReasoning fills only the level; a stored kind is never invented.
+	reasoned := policy.ApplyReasoning(Bot{ModelKind: ModelKindRealtime})
+	if reasoned.ModelKind != ModelKindRealtime || reasoned.DefaultReasoning != ReasoningOff {
+		t.Fatalf("ApplyReasoning = %+v, want realtime kind kept and off filled", reasoned)
+	}
+	explicit := policy.ApplyReasoning(Bot{ModelKind: ModelKindText, DefaultReasoning: ReasoningHigh})
+	if explicit.DefaultReasoning != ReasoningHigh {
+		t.Fatalf("ApplyReasoning overrode an explicit level: %+v", explicit)
+	}
 }
 
 func TestCaptainPolicyValidateRefusesNonText(t *testing.T) {

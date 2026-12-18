@@ -33,6 +33,18 @@ func (p CaptainPolicy) Apply(bot Bot) Bot {
 	return bot
 }
 
+// ApplyReasoning returns a normalized Bot with the policy's default thinking
+// level filled only when the Bot names none. The model kind is left untouched:
+// a provisioning template may fill it with Apply, but a stored Bot's kind is a
+// fact the start/resolution gate validates instead of inventing.
+func (p CaptainPolicy) ApplyReasoning(bot Bot) Bot {
+	bot = bot.Normalized()
+	if bot.DefaultReasoning == "" {
+		bot.DefaultReasoning = p.DefaultReasoning
+	}
+	return bot
+}
+
 // Validate refuses a Bot that cannot captain under this policy. It owns only
 // the model-kind fact; whether the default model declares the configured
 // thinking level is the caller's catalog check (the domain cannot see the

@@ -7,6 +7,7 @@ package harnessapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/demo"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -32,10 +34,64 @@ func captainTestBot(id string, kind botteam.ModelKind, level botteam.ReasoningLe
 func reasoningCatalog(values ...string) stubCatalog {
 	return stubCatalog{models: []modelcfg.ModelView{{
 		ProviderID: "p", ModelID: "m",
+		ProviderType: modelcfg.ProviderTypeLLM, Enabled: true, Executable: true,
 		Options: modelcfg.OptionSpecs{
 			ReasoningLevel: modelcfg.EnumSpec{Values: values},
 		},
 	}}}
+}
+
+// demoFamilyCatalog is the demo provider projection: one llm model, one
+// decision model and one realtime model, exactly the family facts the captain
+// gate reads.
+func demoFamilyCatalog() stubCatalog {
+	levels := func(values ...string) modelcfg.OptionSpecs {
+		return modelcfg.OptionSpecs{ReasoningLevel: modelcfg.EnumSpec{Values: values}}
+	}
+	return stubCatalog{models: []modelcfg.ModelView{
+		{ProviderID: demo.ProviderID, ModelID: demo.ModelLLM, ProviderType: modelcfg.ProviderTypeLLM, Enabled: true, Executable: true, Options: levels("off", "low", "high")},
+		{ProviderID: demo.ProviderID, ModelID: demo.ModelDecision, ProviderType: modelcfg.ProviderTypeDecision, Enabled: true, Executable: true, Options: levels("off", "low", "high")},
+		{ProviderID: demo.ProviderID, ModelID: demo.ModelRealtime, ProviderType: modelcfg.ProviderTypeRealtime, Enabled: true, Executable: true, Options: levels("off", "low", "high")},
+	}}
+}
+
+func TestCaptainModelFamilyGate(t *testing.T) {
+	profileID := uuid.New()
+	server := &Server{cfg: Config{Models: demoFamilyCatalog()}}
+	bot := captainTestBot("captain", botteam.ModelKindText, botteam.ReasoningOff, profileID)
+	bot.DefaultModel = botteam.ModelRef{ProviderID: demo.ProviderID, ModelID: demo.ModelLLM}
+	if err := server.validateCaptain(bot); err != nil {
+		t.Fatalf("llm captain rejected: %v", err)
+	}
+
+	for _, modelID := range []string{demo.ModelDecision, demo.ModelRealtime} {
+		bot.DefaultModel.ModelID = modelID
+		err := server.validateCaptain(bot)
+		if !botteam.HasCode(err, botteam.CodeCaptainRequiresTextModel) {
+			t.Fatalf("%s captain: err = %v, want code %s", modelID, err, botteam.CodeCaptainRequiresTextModel)
+		}
+		fields := botteam.FieldErrors(err)
+		if len(fields) == 0 || fields[0].Field != "defaultModel" ||
+			!strings.Contains(fields[0].Message, `captain "captain"`) {
+			t.Fatalf("%s fields = %+v", modelID, fields)
+		}
+	}
+
+	// The model label is text but resolves to a disabled model.
+	disabled := demoFamilyCatalog()
+	disabled.models[0].Enabled = false
+	server.cfg.Models = disabled
+	bot.DefaultModel.ModelID = demo.ModelLLM
+	if err := server.validateCaptain(bot); !botteam.HasCode(err, botteam.CodeModelNotExecutable) {
+		t.Fatalf("disabled model: err = %v, want %s", err, botteam.CodeModelNotExecutable)
+	}
+
+	// A model missing from a wired catalog is fail-closed, not shape-only.
+	server.cfg.Models = reasoningCatalog("off")
+	bot.DefaultModel = botteam.ModelRef{ProviderID: "p", ModelID: "missing"}
+	if err := server.validateCaptain(bot); !botteam.HasCode(err, botteam.CodeModelNotExecutable) {
+		t.Fatalf("missing model: err = %v, want %s", err, botteam.CodeModelNotExecutable)
+	}
 }
 
 func TestValidateCaptainStartGate(t *testing.T) {
@@ -44,8 +100,8 @@ func TestValidateCaptainStartGate(t *testing.T) {
 
 	// An off captain whose model does not declare off is refused with the
 	// field the settings view renders.
-	captain := captainTestBot("captain", botteam.ModelKindText, botteam.ReasoningOff, profileID)
-	err := server.validateCaptain(captain)
+	bot := captainTestBot("captain", botteam.ModelKindText, botteam.ReasoningOff, profileID)
+	err := server.validateCaptain(bot)
 	if !botteam.HasCode(err, botteam.CodeInvalidReasoningLevel) {
 		t.Fatalf("unsupported off: err = %v, want code %s", err, botteam.CodeInvalidReasoningLevel)
 	}
@@ -56,32 +112,32 @@ func TestValidateCaptainStartGate(t *testing.T) {
 
 	// A level the model declares passes, and so does the same captain once the
 	// model declares off.
-	captain.DefaultReasoning = botteam.ReasoningHigh
-	if err := server.validateCaptain(captain); err != nil {
+	bot.DefaultReasoning = botteam.ReasoningHigh
+	if err := server.validateCaptain(bot); err != nil {
 		t.Fatalf("declared high rejected: %v", err)
 	}
 	server.cfg.Models = reasoningCatalog("off", "low", "high")
-	captain.DefaultReasoning = botteam.ReasoningOff
-	if err := server.validateCaptain(captain); err != nil {
+	bot.DefaultReasoning = botteam.ReasoningOff
+	if err := server.validateCaptain(bot); err != nil {
 		t.Fatalf("declared off rejected: %v", err)
 	}
 
-	// A model outside the executable projection keeps the shape-only rule the
-	// Bot write edge applies; the run path stays fail-closed.
-	captain.DefaultModel.ModelID = "not-in-the-catalog"
-	if err := server.validateCaptain(captain); err != nil {
-		t.Fatalf("unknown model must stay shape-only: %v", err)
+	// A model outside the executable projection is refused: the start gate is
+	// not the shape-only Bot write edge.
+	bot.DefaultModel.ModelID = "not-in-the-catalog"
+	if err := server.validateCaptain(bot); !botteam.HasCode(err, botteam.CodeModelNotExecutable) {
+		t.Fatalf("unknown model: err = %v, want %s", err, botteam.CodeModelNotExecutable)
 	}
-	// No catalog wired is the same shape-only case.
+	// No catalog seam keeps the domain-only rule (an embedded host).
 	server.cfg.Models = nil
-	captain.DefaultModel.ModelID = "m"
-	if err := server.validateCaptain(captain); err != nil {
+	bot.DefaultModel.ModelID = "m"
+	if err := server.validateCaptain(bot); err != nil {
 		t.Fatalf("nil catalog: %v", err)
 	}
 
 	// Realtime (and every other non-text kind) cannot captain.
-	captain.ModelKind = botteam.ModelKindRealtime
-	err = server.validateCaptain(captain)
+	bot.ModelKind = botteam.ModelKindRealtime
+	err = server.validateCaptain(bot)
 	if !botteam.HasCode(err, botteam.CodeCaptainRequiresTextModel) {
 		t.Fatalf("realtime captain: err = %v, want code %s", err, botteam.CodeCaptainRequiresTextModel)
 	}
@@ -150,9 +206,18 @@ func newCaptainStartEnv(t *testing.T, models []modelcfg.ModelView) *captainStart
 
 func createCaptainTestBot(t *testing.T, st *store.Store, tenant, profileID uuid.UUID, id, kind, level string) store.BotRecord {
 	t.Helper()
+	return createCaptainTestBotWithModel(t, st, tenant, profileID, id, kind, level, "p", "m")
+}
+
+func createCaptainTestBotWithModel(t *testing.T, st *store.Store, tenant, profileID uuid.UUID, id, kind, level, providerID, modelID string) store.BotRecord {
+	t.Helper()
+	model, err := json.Marshal(botteam.ModelRef{ProviderID: providerID, ModelID: modelID})
+	if err != nil {
+		t.Fatal(err)
+	}
 	bot, err := st.CreateBot(context.Background(), store.BotRecord{
 		TenantID: tenant, ID: id, Name: id, ProfileID: profileID, ModelKind: kind,
-		DefaultModel:     []byte(`{"providerId":"p","modelId":"m"}`),
+		DefaultModel:     model,
 		DefaultReasoning: level,
 		Harness:          []byte(`{"tools":[]}`),
 	})
@@ -257,5 +322,80 @@ func TestRealtimeCaptainIsRefusedAtConfigAndStart(t *testing.T) {
 	}
 	if env.started != 0 {
 		t.Fatalf("start seam called %d times, want 0", env.started)
+	}
+}
+
+// P2-2: a wired catalog that cannot resolve the captain's default model is a
+// start refusal, not a deferred attempt failure.
+func TestCaptainStartRefusesUnresolvedModelWithoutSession(t *testing.T) {
+	env := newCaptainStartEnv(t, demoFamilyCatalog().models)
+	env.bot = createCaptainTestBotWithModel(t, env.st, env.tenant, env.profile.ID,
+		"missing-model-bot", "text", "off", demo.ProviderID, "demo-missing")
+	env.team = createCaptainTestTeam(t, env.st, env.tenant, "missing-model-team", env.bot.ID)
+
+	rec := env.post(t, "/v1/team-bots/"+env.team.ID+"/start", `{"text":"go"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("missing model = %d, want 400 (body %s)", rec.Code, rec.Body.String())
+	}
+	if field := firstField(t, rec); field["code"] != botteam.CodeModelNotExecutable {
+		t.Fatalf("missing model field = %v", field)
+	}
+	if env.started != 0 {
+		t.Fatalf("start seam called %d times, want 0", env.started)
+	}
+}
+
+// P1-1: the Bot's modelKind label is text, but its default model is a decision
+// or realtime family model: configuration and start both refuse it.
+func TestCaptainModelFamilyIsRefusedAtConfigAndStart(t *testing.T) {
+	env := newCaptainStartEnv(t, demoFamilyCatalog().models)
+	for _, family := range []struct{ modelID, botID, teamID string }{
+		{demo.ModelDecision, "decision-bot", "decision-team"},
+		{demo.ModelRealtime, "realtime-family-bot", "realtime-family-team"},
+	} {
+		bot := createCaptainTestBotWithModel(t, env.st, env.tenant, env.profile.ID,
+			family.botID, "text", "off", demo.ProviderID, family.modelID)
+
+		rec := env.post(t, "/v1/team-bots",
+			`{"teamBotId":"`+family.teamID+`","name":"Family","mission":"m","roster":[{"botId":"`+family.botID+`","role":"captain"}]}`)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s config = %d, want 400 (body %s)", family.modelID, rec.Code, rec.Body.String())
+		}
+		if field := firstField(t, rec); field["code"] != botteam.CodeCaptainRequiresTextModel {
+			t.Fatalf("%s config field = %v", family.modelID, field)
+		}
+		if _, err := env.st.GetTeamBot(context.Background(), env.tenant, family.teamID); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("%s config still created a team: %v", family.modelID, err)
+		}
+
+		// A team stored before the gate existed still cannot start.
+		team := createCaptainTestTeam(t, env.st, env.tenant, family.teamID+"-stored", bot.ID)
+		rec = env.post(t, "/v1/team-bots/"+team.ID+"/start", `{"text":"go"}`)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s start = %d, want 400 (body %s)", family.modelID, rec.Code, rec.Body.String())
+		}
+		if field := firstField(t, rec); field["code"] != botteam.CodeCaptainRequiresTextModel {
+			t.Fatalf("%s start field = %v", family.modelID, field)
+		}
+		if env.started != 0 {
+			t.Fatalf("%s start seam called %d times, want 0", family.modelID, env.started)
+		}
+	}
+}
+
+// P2-1: a captain Bot that names no level gets the no-thinking default; the
+// shared policy validates the applied level against the model.
+func TestCaptainStartAppliesNoThinkingDefault(t *testing.T) {
+	env := newCaptainStartEnv(t, demoFamilyCatalog().models)
+	env.bot = createCaptainTestBotWithModel(t, env.st, env.tenant, env.profile.ID,
+		"default-bot", "text", "", demo.ProviderID, demo.ModelLLM)
+	env.team = createCaptainTestTeam(t, env.st, env.tenant, "default-team", env.bot.ID)
+
+	rec := env.post(t, "/v1/team-bots/"+env.team.ID+"/start", `{"text":"go"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("no-level captain = %d, want 201 (body %s)", rec.Code, rec.Body.String())
+	}
+	if env.started != 1 {
+		t.Fatalf("start seam called %d times, want 1", env.started)
 	}
 }

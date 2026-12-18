@@ -67,6 +67,13 @@ type Config struct {
 	// generation (resolved per call, never captured at boot), so a settings write
 	// changes what the edge accepts without a restart.
 	ValidateSelection func(json.RawMessage) error
+	// ValidateSessionSelection, when set, is the session-aware form of
+	// ValidateSelection: the product layer resolves the selection against the
+	// session's own binding exactly as the next attempt will, so a team
+	// session's owner captain cannot be bypassed by a selection that validates
+	// against a different captain. The edge prefers it when the session is known
+	// and falls back to ValidateSelection when it is nil.
+	ValidateSessionSelection func(ctx context.Context, tenantID, sessionID uuid.UUID, selection json.RawMessage) error
 	// Loadouts is the read-only run-loadout query (the loadout revision and
 	// fencing epoch a run finished under). It is a separate endpoint on
 	// purpose: adding fields to the run-status body would change an existing
@@ -531,7 +538,7 @@ func (s *Server) input(w http.ResponseWriter, r *http.Request) {
 	// commit: the kernel would also reject a non-object, but only after the
 	// request entered the commit path.
 	if len(body.Selection) > 0 {
-		if err := s.vetSelection(body.Selection); err != nil {
+		if err := s.vetSelection(r.Context(), tenantID, sessionID, body.Selection); err != nil {
 			writeErr(w, 400, err)
 			return
 		}
@@ -626,23 +633,28 @@ func (s *Server) annotateQueued(ctx context.Context, w http.ResponseWriter, tena
 // user.message may carry a selection today (the edge whitelist is
 // user.message), so the check is a targeted extraction rather than a second
 // schema: a payload without a selection passes untouched and byte-identical.
-func (s *Server) vetEventPayload(payload json.RawMessage) error {
+func (s *Server) vetEventPayload(ctx context.Context, tenantID, sessionID uuid.UUID, payload json.RawMessage) error {
 	selection, present := sessionbinding.Selection(payload)
 	if !present {
 		return nil
 	}
-	return s.vetSelection(selection)
+	return s.vetSelection(ctx, tenantID, sessionID, selection)
 }
 
 // vetSelection checks a client-supplied selection before the input is
 // committed. Object shape is the shell's own contract (the kernel persists the
 // fact without interpreting it); the provider/model vocabulary belongs to the
 // product layer, so a deployment without a wired validator refuses every
-// selection rather than storing one it cannot honour.
-func (s *Server) vetSelection(selection json.RawMessage) error {
+// selection rather than storing one it cannot honour. When the session-aware
+// seam is wired it wins: the selection must resolve against THIS session's
+// binding, exactly as the next attempt will.
+func (s *Server) vetSelection(ctx context.Context, tenantID, sessionID uuid.UUID, selection json.RawMessage) error {
 	var obj map[string]json.RawMessage
 	if err := json.Unmarshal(selection, &obj); err != nil || obj == nil {
 		return errors.New("selection must be a JSON object")
+	}
+	if s.cfg.ValidateSessionSelection != nil {
+		return s.cfg.ValidateSessionSelection(ctx, tenantID, sessionID, selection)
 	}
 	if s.cfg.ValidateSelection == nil {
 		return errors.New("selection is not supported by this server")
@@ -830,7 +842,7 @@ func (s *Server) appendEvent(w http.ResponseWriter, r *http.Request) {
 	// selection, so every later attempt of that session would then fail before
 	// any commit — unrecoverable from the client side (spec agent-team:
 	// "MUST 在提交处拒绝，MUST NOT 先存历史后失败").
-	if err := s.vetEventPayload(body.Payload); err != nil {
+	if err := s.vetEventPayload(r.Context(), tenantID, sessionID, body.Payload); err != nil {
 		writeErr(w, 400, err)
 		return
 	}

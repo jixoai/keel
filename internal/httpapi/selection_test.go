@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jixoai/keel/internal/botteam"
 	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -347,5 +348,58 @@ func TestInputSelectionRefusesRetiredAgentKeys(t *testing.T) {
 		"selection": map[string]any{"botId": "bot_1", "modelId": "m", "providerId": "p"},
 	}, nil); code != 201 {
 		t.Fatalf("botId selection = %d, want 201", code)
+	}
+}
+
+// P1-3: the HTTP input edge must use the session-aware binding gate when the
+// product layer wires it. A team selection whose captain is not an executable
+// text model is refused before the event is committed, and the gate receives
+// the request's tenant and session (the same identity the attempt will use).
+func TestInputSelectionUsesSessionAwareCaptainGate(t *testing.T) {
+	var gotTenant, gotSession uuid.UUID
+	hs, st := newTestServer(t, func(c *Config) {
+		c.ValidateSessionSelection = func(_ context.Context, tenantID, sessionID uuid.UUID, _ json.RawMessage) error {
+			gotTenant, gotSession = tenantID, sessionID
+			return &botteam.ValidationError{Errors: []botteam.FieldError{{
+				Field: "defaultModel", Code: botteam.CodeCaptainRequiresTextModel,
+				Message: `captain "judge": model is a decision family model`,
+			}}}
+		}
+	})
+	hc := hs.Client()
+	tenant := uuid.NewString()
+	session := inputSetup(t, hs, tenant)
+	tenantID := uuid.MustParse(tenant)
+
+	var out struct {
+		Error string `json:"error"`
+	}
+	body := map[string]any{
+		"text":      "run the team",
+		"requestId": "captain-gate",
+		"selection": map[string]any{"teamBotId": "judge-team"},
+	}
+	url := hs.URL + "/v1/sessions/" + session.String() + "/input"
+	if code := doJSON(t, hc, "POST", url, tenant, body, &out); code != 400 {
+		t.Fatalf("captain refusal = %d (%+v), want 400", code, out)
+	}
+	if !strings.Contains(out.Error, botteam.CodeCaptainRequiresTextModel) {
+		t.Fatalf("error does not name the captain refusal: %q", out.Error)
+	}
+	if gotTenant != tenantID || gotSession != session {
+		t.Fatalf("gate got tenant/session %s/%s, want %s/%s", gotTenant, gotSession, tenantID, session)
+	}
+	events, err := st.LoadEvents(context.Background(), tenantID, session, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ev := range events {
+		var payload struct {
+			RequestID string `json:"requestId"`
+		}
+		_ = json.Unmarshal(ev.Payload, &payload)
+		if payload.RequestID == "captain-gate" {
+			t.Fatal("the refused captain selection reached the log")
+		}
 	}
 }

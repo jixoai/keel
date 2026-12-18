@@ -786,7 +786,9 @@ func newPiLoopFactory(tenant host.TenantConfig, cfg Config) servicegraph.Factory
 		// BindingsOptions keeps the pre-binding behaviour.
 		if cfg.Bindings.Reader != nil {
 			runner.Bindings = &bindingResolver{
-				reader: cfg.Bindings.Reader,
+				reader:   cfg.Bindings.Reader,
+				tenantID: cfg.Bindings.TenantID,
+				captain:  cfg.Bindings.captainValidator(),
 			}
 			// A Bot selection whose family the host could not wire (deleted
 			// provider/model, absent family, demo-only, half reference) still

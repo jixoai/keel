@@ -17,7 +17,10 @@ import (
 	"github.com/jixoai/keel/internal/agent"
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/botteam"
+	"github.com/jixoai/keel/internal/captain"
+	"github.com/jixoai/keel/internal/demo"
 	"github.com/jixoai/keel/internal/kernel"
+	"github.com/jixoai/keel/internal/modelcfg"
 	"github.com/jixoai/keel/internal/store"
 )
 
@@ -94,7 +97,15 @@ func newBindingFixture(t *testing.T) *bindingFixture {
 
 func (f *bindingFixture) addBot(t *testing.T, id, name string, archived bool, tools []string, instruction string) store.BotRecord {
 	t.Helper()
-	model, _ := json.Marshal(botteam.ModelRef{ProviderID: "magpie", ModelID: "bailian-token-plan/qwen3.8-flash"})
+	return f.addBotWith(t, id, name, archived, "text", botteam.ModelRef{
+		ProviderID: "magpie", ModelID: "bailian-token-plan/qwen3.8-flash",
+	}, "", tools, instruction)
+}
+
+// addBotWith is addBot with the model facts a captain test needs to vary.
+func (f *bindingFixture) addBotWith(t *testing.T, id, name string, archived bool, kind string, model botteam.ModelRef, level string, tools []string, instruction string) store.BotRecord {
+	t.Helper()
+	rawModel, _ := json.Marshal(model)
 	harness, _ := json.Marshal(botteam.Harness{
 		Tools: tools,
 		Context: botteam.HarnessContext{
@@ -104,7 +115,8 @@ func (f *bindingFixture) addBot(t *testing.T, id, name string, archived bool, to
 	})
 	record := store.BotRecord{
 		TenantID: f.tenant, ID: id, Name: name, ProfileID: f.profile.ID,
-		ModelKind: "text", DefaultModel: model, Harness: harness, Archived: archived,
+		ModelKind: kind, DefaultModel: rawModel, DefaultReasoning: level,
+		Harness: harness, Archived: archived,
 	}
 	f.reader.bots[id] = record
 	return record
@@ -554,5 +566,113 @@ func TestTeamBindingIgnoresMemberMediaDocument(t *testing.T) {
 	}
 	if binding.Bot.ID != "captain" {
 		t.Fatalf("captain = %q", binding.Bot.ID)
+	}
+}
+
+// captainTestCatalog is the catalog-aware gate the hosting process wires.
+func captainTestCatalog(views ...modelcfg.ModelView) CaptainValidator {
+	return func(bot botteam.Bot) error {
+		return captain.Validate(bot, &captain.Catalog{Views: views})
+	}
+}
+
+func demoCaptainModels() []modelcfg.ModelView {
+	levels := modelcfg.OptionSpecs{ReasoningLevel: modelcfg.EnumSpec{Values: []string{"off", "low", "high"}}}
+	return []modelcfg.ModelView{
+		{ProviderID: demo.ProviderID, ModelID: demo.ModelLLM, ProviderType: modelcfg.ProviderTypeLLM, Enabled: true, Executable: true, Options: levels},
+		{ProviderID: demo.ProviderID, ModelID: demo.ModelDecision, ProviderType: modelcfg.ProviderTypeDecision, Enabled: true, Executable: true, Options: levels},
+		{ProviderID: demo.ProviderID, ModelID: demo.ModelRealtime, ProviderType: modelcfg.ProviderTypeRealtime, Enabled: true, Executable: true, Options: levels},
+	}
+}
+
+// P1-3: a team selection cannot resolve a non-text captain even when the
+// roster write gate was bypassed (a hand-edited/legacy row).
+func TestTeamBindingRefusesNonTextCaptain(t *testing.T) {
+	fixture := newBindingFixture(t)
+	fixture.addBotWith(t, "captain", "Captain", false, "realtime",
+		botteam.ModelRef{ProviderID: demo.ProviderID, ModelID: demo.ModelRealtime}, "", []string{"bash"}, "Lead.")
+	fixture.addTeam(t, "team", "Resolve tickets.", false,
+		botteam.RosterEntry{BotID: "captain", Role: botteam.RosterRoleCaptain},
+	)
+	_, err := LoadBinding(context.Background(), fixture.reader, fixture.tenant,
+		json.RawMessage(`{"teamBotId":"team"}`))
+	if !botteam.HasCode(err, botteam.CodeCaptainRequiresTextModel) {
+		t.Fatalf("err = %v, want %s", err, botteam.CodeCaptainRequiresTextModel)
+	}
+}
+
+// P1-1/P1-3: the Bot label says text, but the default model is a decision or
+// realtime family model. The catalog-aware binding gate refuses it.
+func TestTeamBindingRefusesNonLLMCaptainModel(t *testing.T) {
+	for _, modelID := range []string{demo.ModelDecision, demo.ModelRealtime} {
+		t.Run(modelID, func(t *testing.T) {
+			fixture := newBindingFixture(t)
+			fixture.addBotWith(t, "captain", "Captain", false, "text",
+				botteam.ModelRef{ProviderID: demo.ProviderID, ModelID: modelID}, "off", []string{"bash"}, "Lead.")
+			fixture.addTeam(t, "team", "Resolve tickets.", false,
+				botteam.RosterEntry{BotID: "captain", Role: botteam.RosterRoleCaptain},
+			)
+			_, err := LoadBinding(context.Background(), fixture.reader, fixture.tenant,
+				json.RawMessage(`{"teamBotId":"team"}`), captainTestCatalog(demoCaptainModels()...))
+			if !botteam.HasCode(err, botteam.CodeCaptainRequiresTextModel) {
+				t.Fatalf("err = %v, want %s", err, botteam.CodeCaptainRequiresTextModel)
+			}
+		})
+	}
+}
+
+// P1-3: the session-aware branch validates the session OWNER as captain, not
+// the roster's first captain. An explicit member selection stays a delegation.
+func TestSessionBindingValidatesOwnerCaptain(t *testing.T) {
+	fixture := newBindingFixture(t)
+	fixture.addBotWith(t, "owner", "Owner", false, "text",
+		botteam.ModelRef{ProviderID: demo.ProviderID, ModelID: demo.ModelDecision}, "off", []string{"bash"}, "Lead.")
+	fixture.addBotWith(t, "member", "Member", false, "text",
+		botteam.ModelRef{ProviderID: demo.ProviderID, ModelID: demo.ModelLLM}, "off", []string{"read"}, "Work.")
+	fixture.addTeam(t, "team", "Resolve tickets.", false,
+		botteam.RosterEntry{BotID: "owner", Role: botteam.RosterRoleCaptain},
+		botteam.RosterEntry{BotID: "member", Role: botteam.RosterRoleMember},
+	)
+	sessionID := uuid.New()
+	fixture.ownSession(sessionID, "owner", "team")
+
+	_, err := LoadSessionBinding(context.Background(), fixture.reader, fixture.tenant, sessionID, nil,
+		captainTestCatalog(demoCaptainModels()...))
+	if !botteam.HasCode(err, botteam.CodeCaptainRequiresTextModel) {
+		t.Fatalf("owner captain err = %v, want %s", err, botteam.CodeCaptainRequiresTextModel)
+	}
+
+	binding, err := LoadSessionBinding(context.Background(), fixture.reader, fixture.tenant, sessionID,
+		json.RawMessage(`{"botId":"member"}`), captainTestCatalog(demoCaptainModels()...))
+	if err != nil {
+		t.Fatalf("member delegation rejected: %v", err)
+	}
+	if binding.Bot.ID != "member" {
+		t.Fatalf("delegated bot = %q, want member", binding.Bot.ID)
+	}
+}
+
+// P2-1/P2-4: the first captain is active and gets the no-thinking default; a
+// later captain seat is a member tool and is not judged or applied.
+func TestTeamBindingAppliesCaptainDefaultsToFirstCaptainOnly(t *testing.T) {
+	fixture := newBindingFixture(t)
+	fixture.addBotWith(t, "active", "Active", false, "text",
+		botteam.ModelRef{ProviderID: demo.ProviderID, ModelID: demo.ModelLLM}, "", []string{"bash"}, "Lead.")
+	fixture.addBotWith(t, "second", "Second", false, "realtime",
+		botteam.ModelRef{ProviderID: demo.ProviderID, ModelID: demo.ModelRealtime}, "", []string{"read"}, "Help.")
+	fixture.addTeam(t, "team", "Resolve tickets.", false,
+		botteam.RosterEntry{BotID: "active", Role: botteam.RosterRoleCaptain},
+		botteam.RosterEntry{BotID: "second", Role: botteam.RosterRoleCaptain},
+	)
+	binding, err := LoadBinding(context.Background(), fixture.reader, fixture.tenant,
+		json.RawMessage(`{"teamBotId":"team"}`), captainTestCatalog(demoCaptainModels()...))
+	if err != nil {
+		t.Fatalf("first captain with a later non-text captain seat: %v", err)
+	}
+	if binding.Bot.ID != "active" || binding.Bot.DefaultReasoning != botteam.ReasoningOff {
+		t.Fatalf("active captain = %+v, want active with off", binding.Bot)
+	}
+	if len(binding.Members) != 1 || binding.Members[0].BotID != "second" {
+		t.Fatalf("members = %+v, want the second captain as a member", binding.Members)
 	}
 }

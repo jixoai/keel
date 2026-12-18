@@ -107,7 +107,7 @@ func (s *Server) retryTurn(w http.ResponseWriter, r *http.Request) {
 	// no longer resolve is refused here (400 with the reason) instead of being
 	// committed and failing asynchronously as a run.
 	if len(source.Selection) > 0 {
-		if err := s.vetSelection(source.Selection); err != nil {
+		if err := s.vetSelection(r.Context(), tenantID, sessionID, source.Selection); err != nil {
 			writeErr(w, http.StatusBadRequest, fmt.Errorf("the stored selection can no longer be resolved: %w", err))
 			return
 		}
