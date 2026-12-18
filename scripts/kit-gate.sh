@@ -390,6 +390,9 @@ step kit-imports-web node "$ROOT/scripts/kit-imports.mjs" --web "$WEB"
 # the tree itself is allowed to pass.
 step solid-glass-imports-self-test node "$ROOT/scripts/solid-glass-imports.mjs" --self-test
 step solid-glass-imports-web node "$ROOT/scripts/solid-glass-imports.mjs" --web "$WEB"
+# The consumer theme is the pinned submodule's cssVars plus only the four
+# technical tokens; any Keel color override or missing/changed key fails.
+step theme-stock-equivalence node "$ROOT/scripts/theme-stock-equivalence.test.mjs"
 
 # 3. Both apps type-check, plus the Apple preview player. web/tsconfig.json
 #    excludes kit/** so the production check never pulls kit-only dependencies;

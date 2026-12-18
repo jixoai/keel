@@ -193,3 +193,7 @@ the import surface.
   icons have 0 old-hex pixels, before build icons have 267,462.
 - Tone swatches cover danger/info/success/warning in light/dark with distinct
   12% `alpha()` faces (not `muted`).
+- CI/local wiring: the `gates` job checks out the pinned submodule
+  (`fetch-depth: 0` + `submodules: true`) and runs
+  `node scripts/theme-stock-equivalence.test.mjs`; `scripts/kit-gate.sh` has
+  the same deterministic step, so the test is not dead.
