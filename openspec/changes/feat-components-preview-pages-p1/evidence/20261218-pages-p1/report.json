@@ -3,8 +3,8 @@
   "issue": "jixoai/keel#478",
   "change": "feat-components-preview-pages-p1",
   "runId": "20261218-pages-p1",
-  "generatedAt": "2026-12-18T06:50:25.232Z",
-  "sourceCommit": "209a019831901a4d35da24cd5ad99fd7d1ed37bb",
+  "generatedAt": "2026-12-18T07:22:10.131Z",
+  "sourceCommit": "564a1c2eba0c9ceb271ef5faf51f535a428fa5cc",
   "sourceDirty": false,
   "sourceHashes": {
     "web/kit/preview/preview-manifest.tsx": "7b88a01a37c9e88addc92ef77a64239839568ab582ac8d90a0ce34452094f619",
@@ -24,8 +24,8 @@
   },
   "package": {
     "path": "/tmp/keel-pages-p1-preview/Keel",
-    "indexSha256": "f449fc67fb84517af409744ccdbe8bb461a91519099a2b172a6d270f3fa24b46",
-    "packageSha256": "dc73ed3f36ebc182b7258053061723b054b5412a60cc685d87da0b07fe591758"
+    "indexSha256": "27f434e7a4cebbc7a8301b86d0400bd9a5d6e179579e5305e913bde700efbf0e",
+    "packageSha256": "5d7f93d7354c068149146858450a049b3360b30ebcce4401c733e6d37016d8c3"
   },
   "viewports": [
     {
@@ -4375,12 +4375,12 @@
     {
       "name": "theme: screenshot SHA differs for 1280x800-Conversation-wide-default",
       "pass": true,
-      "detail": "dark=0354bf6cc698 light=fa39d5709ffd"
+      "detail": "dark=2dfd12199e7a light=fa39d5709ffd"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-Conversation-wide-loading",
       "pass": true,
-      "detail": "dark=d06eae24853f light=0b9c3f4d840c"
+      "detail": "dark=3001abe0baaa light=0b9c3f4d840c"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-Conversation-wide-empty",
@@ -4395,7 +4395,7 @@
     {
       "name": "theme: screenshot SHA differs for 1280x800-Conversation-wide-disabled",
       "pass": true,
-      "detail": "dark=c66f3d48015d light=5e9552c474b1"
+      "detail": "dark=c66f3d48015d light=52bedab770c5"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-Conversation-wide-success",
@@ -4420,7 +4420,7 @@
     {
       "name": "theme: screenshot SHA differs for 1280x800-Conversation-compact-error",
       "pass": true,
-      "detail": "dark=67d7d60770ee light=1ed4361d4b75"
+      "detail": "dark=67d7d60770ee light=e8e87904d20a"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-Conversation-compact-disabled",
@@ -4435,12 +4435,12 @@
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-sessions-default",
       "pass": true,
-      "detail": "dark=8e370a3c93e8 light=f98fabd5dc45"
+      "detail": "dark=9aea670d509e light=0b5af9e27c79"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-sessions-loading",
       "pass": true,
-      "detail": "dark=9aee246739d9 light=31c72fd76375"
+      "detail": "dark=b0e8d6d2e130 light=737dff92b4f2"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-sessions-empty",
@@ -4460,17 +4460,17 @@
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-sessions-success",
       "pass": true,
-      "detail": "dark=43929eadb5ab light=171f72c29f64"
+      "detail": "dark=867f02d9878d light=380e57ed4ad2"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-bots-default",
       "pass": true,
-      "detail": "dark=a4b2f8f7f775 light=e0c03776ce76"
+      "detail": "dark=944cc0a2a3f2 light=31e02f91cfba"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-bots-loading",
       "pass": true,
-      "detail": "dark=1964ca1344bc light=94cfa7b9d978"
+      "detail": "dark=cf35801b5477 light=20cf928465d8"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-bots-empty",
@@ -4490,7 +4490,7 @@
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-bots-success",
       "pass": true,
-      "detail": "dark=6cc8145c9fd4 light=698166edf6de"
+      "detail": "dark=46e94a67e773 light=d8ff46296c40"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-projects-default",
@@ -4500,7 +4500,7 @@
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-projects-loading",
       "pass": true,
-      "detail": "dark=87433df6252b light=748ced9bf979"
+      "detail": "dark=87433df6252b light=c0ae0502b2f1"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-WorkNavigation-projects-empty",
@@ -4530,7 +4530,7 @@
     {
       "name": "theme: screenshot SHA differs for 1280x800-SessionList-wide-loading",
       "pass": true,
-      "detail": "dark=0cceb0f1e992 light=4952b503cc7f"
+      "detail": "dark=eefa48529a4d light=4952b503cc7f"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-SessionList-wide-empty",
@@ -4560,7 +4560,7 @@
     {
       "name": "theme: screenshot SHA differs for 1280x800-SessionList-compact-loading",
       "pass": true,
-      "detail": "dark=e11a0542b14d light=38f5dd6458b8"
+      "detail": "dark=e11a0542b14d light=dfa52abd7f44"
     },
     {
       "name": "theme: screenshot SHA differs for 1280x800-SessionList-compact-empty",
@@ -4585,12 +4585,12 @@
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-wide-default",
       "pass": true,
-      "detail": "dark=32b7169f5c4d light=518ec8833440"
+      "detail": "dark=4176df1827df light=518ec8833440"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-wide-loading",
       "pass": true,
-      "detail": "dark=a8b705a36fb3 light=9f92188451e0"
+      "detail": "dark=a8b705a36fb3 light=f5b248701a5e"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-wide-empty",
@@ -4600,27 +4600,27 @@
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-wide-error",
       "pass": true,
-      "detail": "dark=99af4e260f26 light=2e40c33c9e3f"
+      "detail": "dark=99af4e260f26 light=faa1e4ba704d"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-wide-disabled",
       "pass": true,
-      "detail": "dark=666f34acfb4b light=cb664bb91a3c"
+      "detail": "dark=bc2614bc46ca light=5ad89b31c770"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-wide-success",
       "pass": true,
-      "detail": "dark=1e9db8bd336d light=ce1f09a3ae37"
+      "detail": "dark=641a56b15944 light=e3ba912140d3"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-compact-default",
       "pass": true,
-      "detail": "dark=7715f54353b7 light=5adabe6ffb8f"
+      "detail": "dark=1c31351ededc light=5adabe6ffb8f"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-compact-loading",
       "pass": true,
-      "detail": "dark=d201a2b3b0d9 light=7d9261a149c1"
+      "detail": "dark=bfdfcf131975 light=7d9261a149c1"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-compact-empty",
@@ -4635,22 +4635,22 @@
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-compact-disabled",
       "pass": true,
-      "detail": "dark=ad914cbcc9c4 light=0cf926db639b"
+      "detail": "dark=5f1765153f9a light=a6345a12c6d7"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-Conversation-compact-success",
       "pass": true,
-      "detail": "dark=6fece37ce12c light=9e5bc5deb850"
+      "detail": "dark=a5a5e44e71a5 light=9e5bc5deb850"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-WorkNavigation-sessions-default",
       "pass": true,
-      "detail": "dark=543ff6b7c49a light=b5484d8fb606"
+      "detail": "dark=62aabe9ce4cd light=d9a4a4106be1"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-WorkNavigation-sessions-loading",
       "pass": true,
-      "detail": "dark=d13de165cabf light=088b6ecd69d3"
+      "detail": "dark=f9a5ffb0f143 light=dc9b06b31d02"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-WorkNavigation-sessions-empty",
@@ -4670,7 +4670,7 @@
     {
       "name": "theme: screenshot SHA differs for 390x844-WorkNavigation-sessions-success",
       "pass": true,
-      "detail": "dark=2be5114f3af9 light=6e6426b127c8"
+      "detail": "dark=6069d585ec55 light=c8cb031fae2e"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-WorkNavigation-bots-default",
@@ -4680,7 +4680,7 @@
     {
       "name": "theme: screenshot SHA differs for 390x844-WorkNavigation-bots-loading",
       "pass": true,
-      "detail": "dark=ac638128f0aa light=9846318b3014"
+      "detail": "dark=f9bc4010bd70 light=a4383df51cb9"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-WorkNavigation-bots-empty",
@@ -4710,7 +4710,7 @@
     {
       "name": "theme: screenshot SHA differs for 390x844-WorkNavigation-projects-loading",
       "pass": true,
-      "detail": "dark=41e67d95d67a light=1bed38470f90"
+      "detail": "dark=a7c93067672a light=7fafa2d77582"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-WorkNavigation-projects-empty",
@@ -4770,7 +4770,7 @@
     {
       "name": "theme: screenshot SHA differs for 390x844-SessionList-compact-loading",
       "pass": true,
-      "detail": "dark=de86c3c8e193 light=da3cf7c444b8"
+      "detail": "dark=de86c3c8e193 light=34e747250417"
     },
     {
       "name": "theme: screenshot SHA differs for 390x844-SessionList-compact-empty",
@@ -5245,7 +5245,7 @@
       "shot": "screenshots/1280x800-dark-WorkNavigation-sessions-default.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=default&variant=sessions&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\ndefault\ndark\nWorkNavigation · composite · composite\nscenario=WorkNavigation:sessions:default:rendered · section=composites · renderer=WorkNavigation · variant=sessions · state=default · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收都通过了。\n14 小时前\n由 林澈 共享\n资\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\ndefault\ndark\nWorkNavigation · composite · composite\nscenario=WorkNavigation:sessions:default:rendered · section=composites · renderer=WorkNavigation · variant=sessions · state=default · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收都通过了。\n15 小时前\n由 林澈 共享\n资\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5420,7 +5420,7 @@
       "shot": "screenshots/1280x800-dark-WorkNavigation-sessions-success.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=success&variant=sessions&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\nsuccess\ndark\nWorkNavigation · composite · composite\nscenario=WorkNavigation:sessions:success:rendered · section=composites · renderer=WorkNavigation · variant=sessions · state=success · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收都通过了。\n14 小时前\n由 林澈 共享\n资\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\nsuccess\ndark\nWorkNavigation · composite · composite\nscenario=WorkNavigation:sessions:success:rendered · section=composites · renderer=WorkNavigation · variant=sessions · state=success · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收都通过了。\n15 小时前\n由 林澈 共享\n资\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5455,7 +5455,7 @@
       "shot": "screenshots/1280x800-dark-WorkNavigation-bots-default.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=default&variant=bots&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\ndefault\ndark\nWorkNavigation · composite · composite\nscenario=WorkNavigation:bots:default:rendered · section=composites · renderer=WorkNavigation · variant=bots · state=default · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents ·",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\ndefault\ndark\nWorkNavigation · composite · composite\nscenario=WorkNavigation:bots:default:rendered · section=composites · renderer=WorkNavigation · variant=bots · state=default · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents ·",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -5630,7 +5630,7 @@
       "shot": "screenshots/1280x800-dark-WorkNavigation-bots-success.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=success&variant=bots&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\nsuccess\ndark\nWorkNavigation · composite · composite\nscenario=WorkNavigation:bots:success:rendered · section=composites · renderer=WorkNavigation · variant=bots · state=success · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents ·",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\nsuccess\ndark\nWorkNavigation · composite · composite\nscenario=WorkNavigation:bots:success:rendered · section=composites · renderer=WorkNavigation · variant=bots · state=success · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents ·",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -6715,7 +6715,7 @@
       "shot": "screenshots/1280x800-light-WorkNavigation-sessions-default.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=default&variant=sessions&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\ndefault\nlight\nWorkNavigation · composite · composite\nscenario=WorkNavigation:sessions:default:rendered · section=composites · renderer=WorkNavigation · variant=sessions · state=default · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收都通过了。\n14 小时前\n由 林澈 共享\n资\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\n",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\ndefault\nlight\nWorkNavigation · composite · composite\nscenario=WorkNavigation:sessions:default:rendered · section=composites · renderer=WorkNavigation · variant=sessions · state=default · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收都通过了。\n15 小时前\n由 林澈 共享\n资\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\n",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -6890,7 +6890,7 @@
       "shot": "screenshots/1280x800-light-WorkNavigation-sessions-success.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=success&variant=sessions&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\nsuccess\nlight\nWorkNavigation · composite · composite\nscenario=WorkNavigation:sessions:success:rendered · section=composites · renderer=WorkNavigation · variant=sessions · state=success · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收都通过了。\n14 小时前\n由 林澈 共享\n资\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\n",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\nsuccess\nlight\nWorkNavigation · composite · composite\nscenario=WorkNavigation:sessions:success:rendered · section=composites · renderer=WorkNavigation · variant=sessions · state=success · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收都通过了。\n15 小时前\n由 林澈 共享\n资\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\n",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -6925,7 +6925,7 @@
       "shot": "screenshots/1280x800-light-WorkNavigation-bots-default.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=default&variant=bots&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\ndefault\nlight\nWorkNavigation · composite · composite\nscenario=WorkNavigation:bots:default:rendered · section=composites · renderer=WorkNavigation · variant=bots · state=default · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents ",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\ndefault\nlight\nWorkNavigation · composite · composite\nscenario=WorkNavigation:bots:default:rendered · section=composites · renderer=WorkNavigation · variant=bots · state=default · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents ",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -7100,7 +7100,7 @@
       "shot": "screenshots/1280x800-light-WorkNavigation-bots-success.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=success&variant=bots&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\nsuccess\nlight\nWorkNavigation · composite · composite\nscenario=WorkNavigation:bots:success:rendered · section=composites · renderer=WorkNavigation · variant=bots · state=success · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents ",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 / 33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\nsuccess\nlight\nWorkNavigation · composite · composite\nscenario=WorkNavigation:bots:success:rendered · section=composites · renderer=WorkNavigation · variant=bots · state=success · source=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确认是否执行灰度发布。\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% / 50%。\n刚刚\n发布说明草稿\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链接。\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents ",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 1280,
         "innerWidth": 1280,
@@ -8185,7 +8185,7 @@
       "shot": "screenshots/390x844-dark-WorkNavigation-sessions-default.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=default&variant=sessions&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\ndefault\ndark\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:sessions:default:rendere\nd · section=composites · renderer=WorkNavigation\n· variant=sessions · state=default ·\nsource=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20…\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已…\n12 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收…\n14 小时前\n由 林澈 共享\n资\n发…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载…\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 ·",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\ndefault\ndark\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:sessions:default:rendere\nd · section=composites · renderer=WorkNavigation\n· variant=sessions · state=default ·\nsource=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20…\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已…\n13 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收…\n15 小时前\n由 林澈 共享\n资\n发…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载…\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 ·",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -8360,7 +8360,7 @@
       "shot": "screenshots/390x844-dark-WorkNavigation-sessions-success.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=success&variant=sessions&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\nsuccess\ndark\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:sessions:success:render\ned · section=composites ·\nrenderer=WorkNavigation · variant=sessions ·\nstate=success · source=./pages/work-navigation-\npreview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20…\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已…\n12 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收…\n14 小时前\n由 林澈 共享\n资\n发…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载…\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 ",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\nsuccess\ndark\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:sessions:success:render\ned · section=composites ·\nrenderer=WorkNavigation · variant=sessions ·\nstate=success · source=./pages/work-navigation-\npreview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20…\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已…\n13 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收…\n15 小时前\n由 林澈 共享\n资\n发…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载…\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 ",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -8395,7 +8395,7 @@
       "shot": "screenshots/390x844-dark-WorkNavigation-bots-default.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=default&variant=bots&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\ndefault\ndark\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:bots:default:rendered ·\nsection=composites · renderer=WorkNavigation ·\nvariant=bots · state=default · source=./pages/work-\nnavigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确…\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% /…\n刚刚\n发布说…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链…\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 ·",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\ndefault\ndark\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:bots:default:rendered ·\nsection=composites · renderer=WorkNavigation ·\nvariant=bots · state=default · source=./pages/work-\nnavigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确…\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% /…\n刚刚\n发布说…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链…\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 ·",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -8570,7 +8570,7 @@
       "shot": "screenshots/390x844-dark-WorkNavigation-bots-success.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=success&variant=bots&theme=dark",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\nsuccess\ndark\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:bots:success:rendered ·\nsection=composites · renderer=WorkNavigation ·\nvariant=bots · state=success ·\nsource=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确…\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% /…\n刚刚\n发布说…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链…\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · ",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\nsuccess\ndark\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:bots:success:rendered ·\nsection=composites · renderer=WorkNavigation ·\nvariant=bots · state=success ·\nsource=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确…\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% /…\n刚刚\n发布说…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链…\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · ",
         "titleColor": "rgb(231, 236, 231)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -9655,7 +9655,7 @@
       "shot": "screenshots/390x844-light-WorkNavigation-sessions-default.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=default&variant=sessions&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\ndefault\nlight\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:sessions:default:rendere\nd · section=composites · renderer=WorkNavigation\n· variant=sessions · state=default ·\nsource=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20…\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已…\n12 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收…\n14 小时前\n由 林澈 共享\n资\n发…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载…\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 ",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\ndefault\nlight\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:sessions:default:rendere\nd · section=composites · renderer=WorkNavigation\n· variant=sessions · state=default ·\nsource=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20…\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已…\n13 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收…\n15 小时前\n由 林澈 共享\n资\n发…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载…\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4 ",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -9830,7 +9830,7 @@
       "shot": "screenshots/390x844-light-WorkNavigation-sessions-success.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=success&variant=sessions&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\nsuccess\nlight\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:sessions:success:render\ned · section=composites ·\nrenderer=WorkNavigation · variant=sessions ·\nstate=success · source=./pages/work-navigation-\npreview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20…\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已…\n12 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收…\n14 小时前\n由 林澈 共享\n资\n发…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载…\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nsessions\nsuccess\nlight\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:sessions:success:render\ned · section=composites ·\nrenderer=WorkNavigation · variant=sessions ·\nstate=success · source=./pages/work-navigation-\npreview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n资\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20…\n刚刚\n运\n发布后回滚预案\n只读\n回滚脚本与检查点已…\n13 小时前\n资\n同事的验收记录\n共享\n桌面端与移动端验收…\n15 小时前\n由 林澈 共享\n资\n发…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载…\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 · 表单件: 18\nC3 · 容器件: 11\nC4",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -9865,7 +9865,7 @@
       "shot": "screenshots/390x844-light-WorkNavigation-bots-default.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=default&variant=bots&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\ndefault\nlight\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:bots:default:rendered ·\nsection=composites · renderer=WorkNavigation ·\nvariant=bots · state=default · source=./pages/work-\nnavigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确…\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% /…\n刚刚\n发布说…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链…\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 ",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\ndefault\nlight\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:bots:default:rendered ·\nsection=composites · renderer=WorkNavigation ·\nvariant=bots · state=default · source=./pages/work-\nnavigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确…\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% /…\n刚刚\n发布说…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链…\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 ",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
@@ -10040,7 +10040,7 @@
       "shot": "screenshots/390x844-light-WorkNavigation-bots-success.png",
       "probe": {
         "path": "/?entry=WorkNavigation&state=success&variant=bots&theme=light",
-        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\nsuccess\nlight\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:bots:success:rendered ·\nsection=composites · renderer=WorkNavigation ·\nvariant=bots · state=success ·\nsource=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确…\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n12 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% /…\n刚刚\n发布说…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链…\n18 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 ·",
+        "textHead": "Components Preview\n真实组件审查 · 286 个公开运行时出口 · 88 个仅类型声明\n（无运行时 renderer） · 页面/复合覆盖清单 9 条已预览 /\n33 条 UNCOVERED\nComposites · 复合组件\nWorkNavigation · Composite\nbots\nsuccess\nlight\nWorkNavigation · composite ·\ncomposite\nscenario=WorkNavigation:bots:success:rendered ·\nsection=composites · renderer=WorkNavigation ·\nvariant=bots · state=success ·\nsource=./pages/work-navigation-preview\n工作\n新建项目\n新建\n智能体\n项目\n会话\n置顶\n1\n运\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等…\n刚刚\n发\n发布准备\n运\n运营助手\n发布运营\n2 条\n发布准备 · v0.26\n等待确认\n发布检查清单已生成，等待确…\n刚刚\n发\n发布准备\n发布后回滚预案\n只读\n回滚脚本与检查点已记录。\n13 小时前\n资\n资料助手\n知识库\n2 条\n灰度批次确认\n等待确认\n请选择灰度比例：5% / 20% /…\n刚刚\n发布说…\n排队中 · 第 2 位 · 约 90 秒\n补充升级步骤与下载页链…\n19 小时前\nPages · 页面: 1\nComposites · 复合组件: 5\nComponents · 组件: 64\nC1 · 基础件: 11\nC2 ·",
         "titleColor": "rgb(36, 43, 39)",
         "scrollWidth": 390,
         "innerWidth": 390,
