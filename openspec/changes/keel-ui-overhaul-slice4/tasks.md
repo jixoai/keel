@@ -68,11 +68,11 @@
   board TUI 45/45、board web 11/11、settings-models TUI 30/30、settings-secrets 5/5、
   settings-ia 9/9、approval receipt 2/2、approval prompt 15/15、approval batch 6/6、
   conversation TUI 18/18、conversation web 1280 3/3 + failure banner 1/1、App TUI 28/28。
-- 证据：`evidence/20261218-slice4/` 473/473 checks、288 shots（276 unique by sha256）、
-  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit 见 `report.json`、
+- 证据：`evidence/20261218-slice4/` 473/473 checks、288 shots（274 unique by sha256）、
+  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit `0a60822a`（capture source）、
   `captureStartedAt`/`generatedAt`、`sourceDirtyAtCapture=[]`；成功面 1280/390 ×
   light/dark × zh/en before/after，五态 after-only 4 变体矩阵；light/dark luma 与配对
-  断言通过；12 组 before/after 同图均为整页未变的 390 卡片/组成功面（状态保留，不是差异）。
+  断言通过；14 组 before/after 同图均为整页未变的 390 卡片/组成功面（状态保留，不是差异）。
 - 已知基线失败（非本 change 引入）：`settings-models.web.test.tsx` 的「390 诊断触发器」
   在 base `d94a2748` 同样失败（`scrollIntoView` 未命中，返回 null）；本批未改该滚动逻辑。
 - #473：未修，沿用 Slice 3 的已知基线缺陷说明；该浏览器用例继续排除在 CI 门之外。

@@ -2,11 +2,11 @@
   "change": "keel-ui-overhaul-slice4",
   "slice": "Slice 4 · People & organization + Slice 3 P2 polish",
   "issue": 228,
-  "captureStartedAt": "2026-12-18T02:37:37.360Z",
+  "captureStartedAt": "2026-12-18T03:34:48.518Z",
   "outDir": "openspec/changes/keel-ui-overhaul-slice4/evidence/20261218-slice4",
   "baseCommit": "d94a27482f1c675eef5461789204160641e69843",
-  "codeCommit": "645afd2b308668f89d86c4577323d98e985706e6",
-  "codeCommitTime": "2026-12-18T10:37:28+08:00",
+  "codeCommit": "0a60822a1038364c8d453440e240d4fdd0f0030b",
+  "codeCommitTime": "2026-12-18T11:34:29+08:00",
   "sourceDirtyAtCapture": [],
   "checks": [
     {
@@ -589,7 +589,7 @@
     {
       "name": "real dark face — before identity-account-detail-1280-dark-zh",
       "ok": true,
-      "actual": 33.5
+      "actual": 33.6
     },
     {
       "name": "real dark face — before records-success-1280-dark-zh",
@@ -724,7 +724,7 @@
     {
       "name": "real light face — before identity-account-detail-1280-light-en",
       "ok": true,
-      "actual": 242.2
+      "actual": 242.3
     },
     {
       "name": "real light face — before records-success-1280-light-en",
@@ -789,7 +789,7 @@
     {
       "name": "real dark face — before settings-secrets-success-390-dark-zh",
       "ok": true,
-      "actual": 47.3
+      "actual": 47.1
     },
     {
       "name": "real dark face — before board-success-390-dark-en",
@@ -819,7 +819,7 @@
     {
       "name": "real dark face — before identity-account-detail-390-dark-en",
       "ok": true,
-      "actual": 43
+      "actual": 42.9
     },
     {
       "name": "real dark face — before records-success-390-dark-en",
@@ -839,7 +839,7 @@
     {
       "name": "real dark face — before settings-secrets-success-390-dark-en",
       "ok": true,
-      "actual": 46.4
+      "actual": 46.3
     },
     {
       "name": "real light face — before board-success-390-light-zh",
@@ -869,7 +869,7 @@
     {
       "name": "real light face — before identity-account-detail-390-light-zh",
       "ok": true,
-      "actual": 236.5
+      "actual": 236.4
     },
     {
       "name": "real light face — before records-success-390-light-zh",
@@ -889,7 +889,7 @@
     {
       "name": "real light face — before settings-secrets-success-390-light-zh",
       "ok": true,
-      "actual": 245.4
+      "actual": 245.6
     },
     {
       "name": "real light face — before board-success-390-light-en",
@@ -919,7 +919,7 @@
     {
       "name": "real light face — before identity-account-detail-390-light-en",
       "ok": true,
-      "actual": 234.9
+      "actual": 235
     },
     {
       "name": "real light face — before records-success-390-light-en",
@@ -939,7 +939,7 @@
     {
       "name": "real light face — before settings-secrets-success-390-light-en",
       "ok": true,
-      "actual": 246.3
+      "actual": 246.4
     },
     {
       "name": "real dark face — after board-success-1280-dark-zh",
@@ -969,12 +969,12 @@
     {
       "name": "real dark face — after identity-account-detail-1280-dark-zh",
       "ok": true,
-      "actual": 33.5
+      "actual": 33.6
     },
     {
       "name": "real dark face — after records-success-1280-dark-zh",
       "ok": true,
-      "actual": 36.2
+      "actual": 36.3
     },
     {
       "name": "real dark face — after settings-models-success-1280-dark-zh",
@@ -984,7 +984,7 @@
     {
       "name": "real dark face — after settings-secrets-success-1280-dark-zh",
       "ok": true,
-      "actual": 38.2
+      "actual": 38.3
     },
     {
       "name": "real dark face — after board-success-1280-dark-en",
@@ -1029,7 +1029,7 @@
     {
       "name": "real dark face — after settings-secrets-success-1280-dark-en",
       "ok": true,
-      "actual": 38.7
+      "actual": 38.8
     },
     {
       "name": "real light face — after board-success-1280-light-zh",
@@ -1064,7 +1064,7 @@
     {
       "name": "real light face — after records-success-1280-light-zh",
       "ok": true,
-      "actual": 240.8
+      "actual": 240.7
     },
     {
       "name": "real light face — after settings-models-success-1280-light-zh",
@@ -1074,7 +1074,7 @@
     {
       "name": "real light face — after settings-secrets-success-1280-light-zh",
       "ok": true,
-      "actual": 246
+      "actual": 245.8
     },
     {
       "name": "real light face — after board-success-1280-light-en",
@@ -1104,7 +1104,7 @@
     {
       "name": "real light face — after identity-account-detail-1280-light-en",
       "ok": true,
-      "actual": 242.2
+      "actual": 242.3
     },
     {
       "name": "real light face — after records-success-1280-light-en",
@@ -1119,7 +1119,7 @@
     {
       "name": "real light face — after settings-secrets-success-1280-light-en",
       "ok": true,
-      "actual": 245.4
+      "actual": 245.3
     },
     {
       "name": "real dark face — after board-success-390-dark-zh",
@@ -1149,7 +1149,7 @@
     {
       "name": "real dark face — after identity-account-detail-390-dark-zh",
       "ok": true,
-      "actual": 40.2
+      "actual": 40.3
     },
     {
       "name": "real dark face — after records-success-390-dark-zh",
@@ -1169,7 +1169,7 @@
     {
       "name": "real dark face — after settings-secrets-success-390-dark-zh",
       "ok": true,
-      "actual": 46.1
+      "actual": 46.6
     },
     {
       "name": "real dark face — after board-success-390-dark-en",
@@ -1199,7 +1199,7 @@
     {
       "name": "real dark face — after identity-account-detail-390-dark-en",
       "ok": true,
-      "actual": 42.1
+      "actual": 42
     },
     {
       "name": "real dark face — after records-success-390-dark-en",
@@ -1219,7 +1219,7 @@
     {
       "name": "real dark face — after settings-secrets-success-390-dark-en",
       "ok": true,
-      "actual": 47
+      "actual": 45.9
     },
     {
       "name": "real light face — after board-success-390-light-zh",
@@ -1249,7 +1249,7 @@
     {
       "name": "real light face — after identity-account-detail-390-light-zh",
       "ok": true,
-      "actual": 237.4
+      "actual": 237.3
     },
     {
       "name": "real light face — after records-success-390-light-zh",
@@ -1269,7 +1269,7 @@
     {
       "name": "real light face — after settings-secrets-success-390-light-zh",
       "ok": true,
-      "actual": 246.6
+      "actual": 245.9
     },
     {
       "name": "real light face — after board-success-390-light-en",
@@ -1319,7 +1319,7 @@
     {
       "name": "real light face — after settings-secrets-success-390-light-en",
       "ok": true,
-      "actual": 245.5
+      "actual": 246.7
     },
     {
       "name": "real light face — after state-board-loading-390-light-en",
@@ -1944,17 +1944,17 @@
     {
       "name": "real light face — after state-settings-secrets-error-390-light-en",
       "ok": true,
-      "actual": 244.4
+      "actual": 245.3
     },
     {
       "name": "real dark face — after state-settings-secrets-error-390-dark-zh",
       "ok": true,
-      "actual": 44.8
+      "actual": 45.5
     },
     {
       "name": "real light face — after state-settings-secrets-error-1280-light-zh",
       "ok": true,
-      "actual": 249
+      "actual": 248.9
     },
     {
       "name": "real dark face — after state-settings-secrets-error-1280-dark-en",
@@ -1964,42 +1964,42 @@
     {
       "name": "real light face — after state-settings-secrets-storage-disabled-390-light-en",
       "ok": true,
-      "actual": 243.5
+      "actual": 244.3
     },
     {
       "name": "real dark face — after state-settings-secrets-storage-disabled-390-dark-zh",
       "ok": true,
-      "actual": 45.9
+      "actual": 46.6
     },
     {
       "name": "real light face — after state-settings-secrets-storage-disabled-1280-light-zh",
       "ok": true,
-      "actual": 248.3
+      "actual": 248.2
     },
     {
       "name": "real dark face — after state-settings-secrets-storage-disabled-1280-dark-en",
       "ok": true,
-      "actual": 39.2
+      "actual": 39.3
     },
     {
       "name": "real light face — after state-settings-secrets-success-390-light-en",
       "ok": true,
-      "actual": 246.2
+      "actual": 245.5
     },
     {
       "name": "real dark face — after state-settings-secrets-success-390-dark-zh",
       "ok": true,
-      "actual": 43.2
+      "actual": 44.2
     },
     {
       "name": "real light face — after state-settings-secrets-success-1280-light-zh",
       "ok": true,
-      "actual": 249.3
+      "actual": 249.2
     },
     {
       "name": "real dark face — after state-settings-secrets-success-1280-dark-en",
       "ok": true,
-      "actual": 37.2
+      "actual": 37.3
     },
     {
       "name": "theme pair differs — before board-success-1280-THEME-zh",
@@ -2046,7 +2046,7 @@
       "ok": true,
       "actual": {
         "light": 242.8,
-        "dark": 33.5
+        "dark": 33.6
       }
     },
     {
@@ -2117,7 +2117,7 @@
       "name": "theme pair differs — before identity-account-detail-1280-THEME-en",
       "ok": true,
       "actual": {
-        "light": 242.2,
+        "light": 242.3,
         "dark": 34.2
       }
     },
@@ -2189,7 +2189,7 @@
       "name": "theme pair differs — before identity-account-detail-390-THEME-zh",
       "ok": true,
       "actual": {
-        "light": 236.5,
+        "light": 236.4,
         "dark": 41.2
       }
     },
@@ -2221,8 +2221,8 @@
       "name": "theme pair differs — before settings-secrets-success-390-THEME-zh",
       "ok": true,
       "actual": {
-        "light": 245.4,
-        "dark": 47.3
+        "light": 245.6,
+        "dark": 47.1
       }
     },
     {
@@ -2269,8 +2269,8 @@
       "name": "theme pair differs — before identity-account-detail-390-THEME-en",
       "ok": true,
       "actual": {
-        "light": 234.9,
-        "dark": 43
+        "light": 235,
+        "dark": 42.9
       }
     },
     {
@@ -2301,8 +2301,8 @@
       "name": "theme pair differs — before settings-secrets-success-390-THEME-en",
       "ok": true,
       "actual": {
-        "light": 246.3,
-        "dark": 46.4
+        "light": 246.4,
+        "dark": 46.3
       }
     },
     {
@@ -2350,15 +2350,15 @@
       "ok": true,
       "actual": {
         "light": 242.8,
-        "dark": 33.5
+        "dark": 33.6
       }
     },
     {
       "name": "theme pair differs — after records-success-1280-THEME-zh",
       "ok": true,
       "actual": {
-        "light": 240.8,
-        "dark": 36.2
+        "light": 240.7,
+        "dark": 36.3
       }
     },
     {
@@ -2373,8 +2373,8 @@
       "name": "theme pair differs — after settings-secrets-success-1280-THEME-zh",
       "ok": true,
       "actual": {
-        "light": 246,
-        "dark": 38.2
+        "light": 245.8,
+        "dark": 38.3
       }
     },
     {
@@ -2421,7 +2421,7 @@
       "name": "theme pair differs — after identity-account-detail-1280-THEME-en",
       "ok": true,
       "actual": {
-        "light": 242.2,
+        "light": 242.3,
         "dark": 34.2
       }
     },
@@ -2445,8 +2445,8 @@
       "name": "theme pair differs — after settings-secrets-success-1280-THEME-en",
       "ok": true,
       "actual": {
-        "light": 245.4,
-        "dark": 38.7
+        "light": 245.3,
+        "dark": 38.8
       }
     },
     {
@@ -2493,8 +2493,8 @@
       "name": "theme pair differs — after identity-account-detail-390-THEME-zh",
       "ok": true,
       "actual": {
-        "light": 237.4,
-        "dark": 40.2
+        "light": 237.3,
+        "dark": 40.3
       }
     },
     {
@@ -2525,8 +2525,8 @@
       "name": "theme pair differs — after settings-secrets-success-390-THEME-zh",
       "ok": true,
       "actual": {
-        "light": 246.6,
-        "dark": 46.1
+        "light": 245.9,
+        "dark": 46.6
       }
     },
     {
@@ -2574,7 +2574,7 @@
       "ok": true,
       "actual": {
         "light": 235.9,
-        "dark": 42.1
+        "dark": 42
       }
     },
     {
@@ -2605,16 +2605,16 @@
       "name": "theme pair differs — after settings-secrets-success-390-THEME-en",
       "ok": true,
       "actual": {
-        "light": 245.5,
-        "dark": 47
+        "light": 246.7,
+        "dark": 45.9
       }
     },
     {
       "name": "generatedAt is after the code commit",
       "ok": true,
       "actual": {
-        "generatedAt": "2026-12-18T02:40:17.898Z",
-        "codeCommitTime": "2026-12-18T10:37:28+08:00"
+        "generatedAt": "2026-12-18T03:37:31.683Z",
+        "codeCommitTime": "2026-12-18T11:34:29+08:00"
       }
     }
   ],
@@ -2835,8 +2835,8 @@
       "phase": "before",
       "name": "identity-groups-success-1280-dark-zh",
       "path": "before/identity-groups-success-1280-dark-zh.png",
-      "bytes": 83788,
-      "sha256": "4ab7786b4a4c788e0763174306f99bbe9f5b55a4b3f59255903dc0618776d8d2",
+      "bytes": 83786,
+      "sha256": "3ccfe1afb3656e80dc298b89ae44d5026f0065f54ad8c707277be48ee17cda2b",
       "brightness": 32,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -2845,8 +2845,8 @@
       "phase": "before",
       "name": "identity-accounts-success-1280-dark-zh",
       "path": "before/identity-accounts-success-1280-dark-zh.png",
-      "bytes": 131694,
-      "sha256": "3be93637528e88572664e52f3e4222f19631f1720d47d8219d610de1ce34428a",
+      "bytes": 131691,
+      "sha256": "f5fce7e89babdf85f9332535fe3562afd2b5d868e0be92fc2c9fe586468e8839",
       "brightness": 33.7,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -2855,9 +2855,9 @@
       "phase": "before",
       "name": "identity-account-detail-1280-dark-zh",
       "path": "before/identity-account-detail-1280-dark-zh.png",
-      "bytes": 111291,
-      "sha256": "fee1fe252ef220f2ecff089381bad5264482e6878efcb36aaa61db79a21fd573",
-      "brightness": 33.5,
+      "bytes": 111150,
+      "sha256": "693508f3c5143c8eb6cb8768488a0f9539a9c25123c3866c0cf4034a1f403c18",
+      "brightness": 33.6,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -2865,8 +2865,8 @@
       "phase": "before",
       "name": "records-success-1280-dark-zh",
       "path": "before/records-success-1280-dark-zh.png",
-      "bytes": 188680,
-      "sha256": "4f63f08b4a309da5d782563a8acee905890553f83e8dc9071269c7bee92ea95d",
+      "bytes": 188438,
+      "sha256": "9439a252e8f28477310da60568bb310d64213466848c6227f7768e0fb037eed9",
       "brightness": 36.3,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -2885,8 +2885,8 @@
       "phase": "before",
       "name": "settings-secrets-success-1280-dark-zh",
       "path": "before/settings-secrets-success-1280-dark-zh.png",
-      "bytes": 108367,
-      "sha256": "ccbe7d59d94130bc28496a30f87f2f0213039867295df24fe221ded857e9370c",
+      "bytes": 108156,
+      "sha256": "2ab9acf0341adeb01e69c08c99d4482168fb3fc2ac00c0666cc0e0a9528645a5",
       "brightness": 38.2,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -2945,8 +2945,8 @@
       "phase": "before",
       "name": "identity-account-detail-1280-dark-en",
       "path": "before/identity-account-detail-1280-dark-en.png",
-      "bytes": 118107,
-      "sha256": "0d1fdb9eb46aae4230b3974c945ffa3d2cfb9d20e49ca4db3ec099552488d641",
+      "bytes": 117960,
+      "sha256": "4c99be3e17eac840557e87710e60ebcce7bdb83ce022b376aae5d3212a40ec56",
       "brightness": 34.2,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -2955,8 +2955,8 @@
       "phase": "before",
       "name": "records-success-1280-dark-en",
       "path": "before/records-success-1280-dark-en.png",
-      "bytes": 192314,
-      "sha256": "ec1d53a8b221814964ce577b22acf93065c027df9c78fc69d8d7ed8f35f3006e",
+      "bytes": 192071,
+      "sha256": "ccb847db332017e26585c41ec45fedfb0830a83fad9a040e34fb6bde51dfa6b4",
       "brightness": 36.4,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -2975,8 +2975,8 @@
       "phase": "before",
       "name": "settings-secrets-success-1280-dark-en",
       "path": "before/settings-secrets-success-1280-dark-en.png",
-      "bytes": 110050,
-      "sha256": "015f35a6cfc43003cade2104b199e606dac5ee2ecc3006ed1a5a8c3ba6125d26",
+      "bytes": 111554,
+      "sha256": "9c67f082ce40e5a683a4729e038074055b3fa725245b72f0bb59f31d982014c0",
       "brightness": 38.7,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3035,8 +3035,8 @@
       "phase": "before",
       "name": "identity-account-detail-1280-light-zh",
       "path": "before/identity-account-detail-1280-light-zh.png",
-      "bytes": 109943,
-      "sha256": "ca8adb870058d53a581d4dd3d0a11c620c7a98cd58cb5d697b57c49ed9c310ab",
+      "bytes": 109835,
+      "sha256": "8a885c6d0f68810373f6f92b58b8bd796d3666f635376eccd0a8b662a374d626",
       "brightness": 242.8,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3045,8 +3045,8 @@
       "phase": "before",
       "name": "records-success-1280-light-zh",
       "path": "before/records-success-1280-light-zh.png",
-      "bytes": 187410,
-      "sha256": "e298dc3acb696633f0066bfd4997ce88cd28eb0a206d73b5c384731310db3064",
+      "bytes": 187241,
+      "sha256": "fc70a5d7321736c6885ec6af868ad02c355e4978542ed111c2c08c5f5c0459ce",
       "brightness": 240.8,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3065,8 +3065,8 @@
       "phase": "before",
       "name": "settings-secrets-success-1280-light-zh",
       "path": "before/settings-secrets-success-1280-light-zh.png",
-      "bytes": 108289,
-      "sha256": "2c57bc7a23849a80c04313f9f3cbcc1c2236e51e50c78562694bb3ad60fe5f1e",
+      "bytes": 108392,
+      "sha256": "16d658647120cfe2cb6dd50e0324d89a29e50a40618f381386c249aa2afa9106",
       "brightness": 246,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3125,9 +3125,9 @@
       "phase": "before",
       "name": "identity-account-detail-1280-light-en",
       "path": "before/identity-account-detail-1280-light-en.png",
-      "bytes": 117361,
-      "sha256": "ee20bfe44edc1b21de4d06c4638ae510119d7cd7857ba6d5f1de1cf15bab23f4",
-      "brightness": 242.2,
+      "bytes": 117273,
+      "sha256": "daa8b69a73b1c3c489304c5f16915bfeccf6be428ee36295053fc1384db23226",
+      "brightness": 242.3,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3135,8 +3135,8 @@
       "phase": "before",
       "name": "records-success-1280-light-en",
       "path": "before/records-success-1280-light-en.png",
-      "bytes": 191215,
-      "sha256": "3f362c7b3dd732ef5ac5c81e019a7f6bd40e78d23f4ea6f3808eb4ecf21c77c2",
+      "bytes": 191035,
+      "sha256": "ad145bac789dc858a186f89bbb1ce13bd198f94671897bd379627068eeed23c8",
       "brightness": 240.7,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3155,8 +3155,8 @@
       "phase": "before",
       "name": "settings-secrets-success-1280-light-en",
       "path": "before/settings-secrets-success-1280-light-en.png",
-      "bytes": 112323,
-      "sha256": "48ae3adeb55f75a62037fb70dd3543aa73bd307ea3eda0a5e4c29db7d97f12ef",
+      "bytes": 111808,
+      "sha256": "5f65acee64f03bb05417dff6320d8d11480891e12e9b8fa2bbcc6abefded9f87",
       "brightness": 245.4,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3215,8 +3215,8 @@
       "phase": "before",
       "name": "identity-account-detail-390-dark-zh",
       "path": "before/identity-account-detail-390-dark-zh.png",
-      "bytes": 72103,
-      "sha256": "02eefbdccdc63efaead0ae3500279899fde9519553da106389676f957be08059",
+      "bytes": 71930,
+      "sha256": "a203395a2dc6422e5f25ecd800c780d75deb0b347296ccaa16ef8857d4935cf1",
       "brightness": 41.2,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -3255,9 +3255,9 @@
       "phase": "before",
       "name": "settings-secrets-success-390-dark-zh",
       "path": "before/settings-secrets-success-390-dark-zh.png",
-      "bytes": 76396,
-      "sha256": "b4b7239963d12004d80e7be7b24b955933e4cabb1988cb4dabe25dd6dafdcdba",
-      "brightness": 47.3,
+      "bytes": 75876,
+      "sha256": "6ca6e32104eb0f775e18edd8f391f2b37f4f9d7152dad08c71a1a1be91e2363f",
+      "brightness": 47.1,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3295,8 +3295,8 @@
       "phase": "before",
       "name": "identity-groups-success-390-dark-en",
       "path": "before/identity-groups-success-390-dark-en.png",
-      "bytes": 63472,
-      "sha256": "7016d45c4613452037413587c545a276ed0c0491b4645ba25ec292e04b497246",
+      "bytes": 63465,
+      "sha256": "a29bf7b835a5ffb785eada21ac0f481fe09a01ea014a154dd52aa09b38474d70",
       "brightness": 40.5,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -3305,8 +3305,8 @@
       "phase": "before",
       "name": "identity-accounts-success-390-dark-en",
       "path": "before/identity-accounts-success-390-dark-en.png",
-      "bytes": 81713,
-      "sha256": "f35a91a0d8ab837a2fb0cf78283fc07acbad88d7e7b01817574b1da83efbd2d3",
+      "bytes": 81718,
+      "sha256": "e540aeb390f0a7e72366ea6355fd83c98c9f7e9fc693e47b28afc9ab661483dc",
       "brightness": 42.3,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -3315,9 +3315,9 @@
       "phase": "before",
       "name": "identity-account-detail-390-dark-en",
       "path": "before/identity-account-detail-390-dark-en.png",
-      "bytes": 76070,
-      "sha256": "746016583334a5ae60c123c0aa1500cf334b352170cf88105c6507bbb0502da8",
-      "brightness": 43,
+      "bytes": 75921,
+      "sha256": "66c6b9d382667309e2bcdf7d4b22b22cb12a6f25683c58436badb7fe37ca4202",
+      "brightness": 42.9,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3355,9 +3355,9 @@
       "phase": "before",
       "name": "settings-secrets-success-390-dark-en",
       "path": "before/settings-secrets-success-390-dark-en.png",
-      "bytes": 72387,
-      "sha256": "6313f043577bc8b662eb7f90f258d9ec5d06ef0844809d855e824d8128e984dd",
-      "brightness": 46.4,
+      "bytes": 72140,
+      "sha256": "c522ce9685c270b4a826891b56cb943f4274ab276e34c9a77f697a7ea480605e",
+      "brightness": 46.3,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3415,9 +3415,9 @@
       "phase": "before",
       "name": "identity-account-detail-390-light-zh",
       "path": "before/identity-account-detail-390-light-zh.png",
-      "bytes": 72179,
-      "sha256": "907655a8569fdcdd5ff41fe93175514a25e4c168e7f8d7b26caea56492f0a92f",
-      "brightness": 236.5,
+      "bytes": 71965,
+      "sha256": "3ce2ee97ceba6b1b0b639bebe6d0a74b05a4b9e4364487ff498a40e2102acce2",
+      "brightness": 236.4,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3455,9 +3455,9 @@
       "phase": "before",
       "name": "settings-secrets-success-390-light-zh",
       "path": "before/settings-secrets-success-390-light-zh.png",
-      "bytes": 76074,
-      "sha256": "8eb67e78365e92e70e7c9a742b0c1493cb7a9d0a1d22bc70d7d34d15ec034c6e",
-      "brightness": 245.4,
+      "bytes": 75585,
+      "sha256": "c06b188b9ee43f9054539acdf3d151fdd7f6ab0c83f0c09c2515a305026fa74b",
+      "brightness": 245.6,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3515,9 +3515,9 @@
       "phase": "before",
       "name": "identity-account-detail-390-light-en",
       "path": "before/identity-account-detail-390-light-en.png",
-      "bytes": 76711,
-      "sha256": "6fc6e05cd91891abfe6ef9499f786c8a8969af648a7670ff44822d544b4cc59c",
-      "brightness": 234.9,
+      "bytes": 76563,
+      "sha256": "8c47e63d5ee377cf6d7930dbe86abe0442dd6ccf6214ec0cdf06950d3990bc40",
+      "brightness": 235,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3555,9 +3555,9 @@
       "phase": "before",
       "name": "settings-secrets-success-390-light-en",
       "path": "before/settings-secrets-success-390-light-en.png",
-      "bytes": 72305,
-      "sha256": "028f5f2b619cd0e6103feeffa508f6b136556c943e88d9720621ac7d5ef4aba5",
-      "brightness": 246.3,
+      "bytes": 72104,
+      "sha256": "e7afc3d12b245f1bc4ea31038ed846f03d9071280c91b4349337bf8d46014611",
+      "brightness": 246.4,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -3595,8 +3595,8 @@
       "phase": "after",
       "name": "identity-groups-success-1280-dark-zh",
       "path": "after/identity-groups-success-1280-dark-zh.png",
-      "bytes": 83786,
-      "sha256": "3ccfe1afb3656e80dc298b89ae44d5026f0065f54ad8c707277be48ee17cda2b",
+      "bytes": 83788,
+      "sha256": "4ab7786b4a4c788e0763174306f99bbe9f5b55a4b3f59255903dc0618776d8d2",
       "brightness": 32,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3605,8 +3605,8 @@
       "phase": "after",
       "name": "identity-accounts-success-1280-dark-zh",
       "path": "after/identity-accounts-success-1280-dark-zh.png",
-      "bytes": 131132,
-      "sha256": "0b8b1f4dc1c85933fba0af9e6890cc9b803d253bd79922059c12ff7e3847c042",
+      "bytes": 131136,
+      "sha256": "6a4e19d095ec3b0252ebecd8956c70e00c3e994a8d692771f16afd8e53246c36",
       "brightness": 33.9,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3615,9 +3615,9 @@
       "phase": "after",
       "name": "identity-account-detail-1280-dark-zh",
       "path": "after/identity-account-detail-1280-dark-zh.png",
-      "bytes": 111372,
-      "sha256": "e6f4cd374aa4e61f5b348a8c7837ce78f2a4da97a752b15f402ee7f063fb797c",
-      "brightness": 33.5,
+      "bytes": 111193,
+      "sha256": "96b746cc85b64e4e4596fe0996a208cd42e4064f361c84e72a1e0ac9f2325542",
+      "brightness": 33.6,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3625,9 +3625,9 @@
       "phase": "after",
       "name": "records-success-1280-dark-zh",
       "path": "after/records-success-1280-dark-zh.png",
-      "bytes": 196930,
-      "sha256": "2b37f0a9ee51d023192e892fd8a892489fcd4c12232177bca343cf181e246a8d",
-      "brightness": 36.2,
+      "bytes": 196745,
+      "sha256": "7c305edbb45c087594d048bd402a4b2b109bc6c3103cf81886de76f50fd14e34",
+      "brightness": 36.3,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3645,9 +3645,9 @@
       "phase": "after",
       "name": "settings-secrets-success-1280-dark-zh",
       "path": "after/settings-secrets-success-1280-dark-zh.png",
-      "bytes": 105497,
-      "sha256": "8f9584e617f8910b725498a4eb21385dda4ae6d274343d97fd5e7c10406d0d67",
-      "brightness": 38.2,
+      "bytes": 109250,
+      "sha256": "5c7b51bdc4a0da9e909a812c28197d85f7ddc8e196a60a06b9035f418e0cb2ba",
+      "brightness": 38.3,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3705,8 +3705,8 @@
       "phase": "after",
       "name": "identity-account-detail-1280-dark-en",
       "path": "after/identity-account-detail-1280-dark-en.png",
-      "bytes": 118186,
-      "sha256": "24d16e9f54fc3c2a9842759b1d64a994d2b3870a4968962a66135275da4b9a1e",
+      "bytes": 117977,
+      "sha256": "8890b5738fb0a7f6457f2a66fe8e8a7fd3a4ebfc84f0da4245b885be88909a11",
       "brightness": 34.2,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3715,8 +3715,8 @@
       "phase": "after",
       "name": "records-success-1280-dark-en",
       "path": "after/records-success-1280-dark-en.png",
-      "bytes": 197385,
-      "sha256": "b705fda473f08558953bdc979c0f8cfc0fd894ecf045fc648c3277ece92cf0a2",
+      "bytes": 197013,
+      "sha256": "d486b2f1fd4e35257e69bca264a37a80dfe4ec209e9887a8caa8b6327bb17aac",
       "brightness": 36.2,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3735,9 +3735,9 @@
       "phase": "after",
       "name": "settings-secrets-success-1280-dark-en",
       "path": "after/settings-secrets-success-1280-dark-en.png",
-      "bytes": 108838,
-      "sha256": "c415f227835498e6d784a3a4cd00eb0d80e7585e7a15507bb5aeeedb6615478c",
-      "brightness": 38.7,
+      "bytes": 112093,
+      "sha256": "4cb9ff9e74dc233a6ae5534b6bf145abc97e8b0702c90ee08770c81fa13d2ce2",
+      "brightness": 38.8,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3795,8 +3795,8 @@
       "phase": "after",
       "name": "identity-account-detail-1280-light-zh",
       "path": "after/identity-account-detail-1280-light-zh.png",
-      "bytes": 110043,
-      "sha256": "c7919810eae49fcebbc209b679dc0c385b94b96045a56ed8264b50ff0862ec4d",
+      "bytes": 109835,
+      "sha256": "8a885c6d0f68810373f6f92b58b8bd796d3666f635376eccd0a8b662a374d626",
       "brightness": 242.8,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3805,9 +3805,9 @@
       "phase": "after",
       "name": "records-success-1280-light-zh",
       "path": "after/records-success-1280-light-zh.png",
-      "bytes": 196023,
-      "sha256": "7ea7004be849e01b12f1838ca372c765cedff26a98c578f4b71600ad66372d92",
-      "brightness": 240.8,
+      "bytes": 195812,
+      "sha256": "9f4567149a0608a84aaab3af1d0456fc452ac203fa9cc5c43735fcec320b7ac4",
+      "brightness": 240.7,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3825,9 +3825,9 @@
       "phase": "after",
       "name": "settings-secrets-success-1280-light-zh",
       "path": "after/settings-secrets-success-1280-light-zh.png",
-      "bytes": 105483,
-      "sha256": "7ec0ee680aa9ab86def2828ef5ffe2c6c16b1e84d594dd93e35296a782bbfabf",
-      "brightness": 246,
+      "bytes": 109248,
+      "sha256": "9e33f984668e08efbc8f2fff0f21feadad47fec37fc7ca50336ba243c7667f91",
+      "brightness": 245.8,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3865,8 +3865,8 @@
       "phase": "after",
       "name": "identity-groups-success-1280-light-en",
       "path": "after/identity-groups-success-1280-light-en.png",
-      "bytes": 84533,
-      "sha256": "69cc548febeda7c778eeb8af636081c92d23cf45b269fff7b8d87070cb9dc8c1",
+      "bytes": 84530,
+      "sha256": "4d10b42ed559f71cfce2b422f0f23a21604de0052fcc3ce1445c4b75a122dcb6",
       "brightness": 243.7,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3875,8 +3875,8 @@
       "phase": "after",
       "name": "identity-accounts-success-1280-light-en",
       "path": "after/identity-accounts-success-1280-light-en.png",
-      "bytes": 133370,
-      "sha256": "94ba76688c7745e9bfa9beafcfc42f8d2cb30c96cd9c5f6e2fb625e17742634c",
+      "bytes": 133367,
+      "sha256": "7bf1604cd96cffcd5a1db49c2987438d3be054c65c776831921004e107a58509",
       "brightness": 242.5,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3885,9 +3885,9 @@
       "phase": "after",
       "name": "identity-account-detail-1280-light-en",
       "path": "after/identity-account-detail-1280-light-en.png",
-      "bytes": 117453,
-      "sha256": "9c833dfc8f6b310ec6a4caa2aa8ac3dd87a8a8f23d962258a94d0e321129a24e",
-      "brightness": 242.2,
+      "bytes": 117273,
+      "sha256": "daa8b69a73b1c3c489304c5f16915bfeccf6be428ee36295053fc1384db23226",
+      "brightness": 242.3,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3895,8 +3895,8 @@
       "phase": "after",
       "name": "records-success-1280-light-en",
       "path": "after/records-success-1280-light-en.png",
-      "bytes": 196662,
-      "sha256": "dd870c5fe49ddd4eb5c8170c1f825d36f51504e90d78233ae15fdbcbd449e5c5",
+      "bytes": 196307,
+      "sha256": "5ac5c0f1850aff2026dbe3d4d1f3b4a7e6eb637cb57984c52eb9de781a8b3c6e",
       "brightness": 240.8,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -3915,9 +3915,9 @@
       "phase": "after",
       "name": "settings-secrets-success-1280-light-en",
       "path": "after/settings-secrets-success-1280-light-en.png",
-      "bytes": 108877,
-      "sha256": "f00619a63188f07aa3841691cdae16ff80e23d0e62b96abfff0ea2b9ca9557c3",
-      "brightness": 245.4,
+      "bytes": 110190,
+      "sha256": "bea30557773c0a5f095f42515f4bd127f8d574c38973719c7736c7a7bdc86027",
+      "brightness": 245.3,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -3935,8 +3935,8 @@
       "phase": "after",
       "name": "bots-success-390-dark-zh",
       "path": "after/bots-success-390-dark-zh.png",
-      "bytes": 98984,
-      "sha256": "3f15d59dd8f74955aea819890a69a9030c1b0dc052f46b4ee974db84452cba3b",
+      "bytes": 98987,
+      "sha256": "77a157b9d14eb30d56004c56d8eaa62aacee4c2566264f82c8587a4e2b902711",
       "brightness": 42,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -3975,9 +3975,9 @@
       "phase": "after",
       "name": "identity-account-detail-390-dark-zh",
       "path": "after/identity-account-detail-390-dark-zh.png",
-      "bytes": 69891,
-      "sha256": "5475d395ce8f5bbc4c0890ea2045414641ef20cd627691cba5f3b05bae66bacb",
-      "brightness": 40.2,
+      "bytes": 69760,
+      "sha256": "a35c94a8b53101e3b09b9121bed77014476f6e1f087c94963ef97789fd9000d2",
+      "brightness": 40.3,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4015,9 +4015,9 @@
       "phase": "after",
       "name": "settings-secrets-success-390-dark-zh",
       "path": "after/settings-secrets-success-390-dark-zh.png",
-      "bytes": 69793,
-      "sha256": "508517d335a067b76065bc448fbac27b2d1c11e6c6e9ab5b1da7e45a0940b95a",
-      "brightness": 46.1,
+      "bytes": 72923,
+      "sha256": "fa434f886144865d93a4d04c48c25ab81fe293282a164d178b330de36b60808a",
+      "brightness": 46.6,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4065,8 +4065,8 @@
       "phase": "after",
       "name": "identity-accounts-success-390-dark-en",
       "path": "after/identity-accounts-success-390-dark-en.png",
-      "bytes": 81997,
-      "sha256": "8eba8770178123e7e2f7ab0438df31c5b427b0ab48bcdba346a3da930fa75a29",
+      "bytes": 81990,
+      "sha256": "5a5b9117670cb9b0fd7b36b81b1b07c6397e1cfe07cc29a525475ed896c0c9c7",
       "brightness": 42.3,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -4075,9 +4075,9 @@
       "phase": "after",
       "name": "identity-account-detail-390-dark-en",
       "path": "after/identity-account-detail-390-dark-en.png",
-      "bytes": 74172,
-      "sha256": "257bcfc8c286f6ea69b63e296eeed701e66e5976e39aba9f19b69800ecb86cab",
-      "brightness": 42.1,
+      "bytes": 74053,
+      "sha256": "f534c8dd5c77d3ae7a0066df8e594e3d13be35ae9f7971e9886d8ac2f128e7a4",
+      "brightness": 42,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4115,9 +4115,9 @@
       "phase": "after",
       "name": "settings-secrets-success-390-dark-en",
       "path": "after/settings-secrets-success-390-dark-en.png",
-      "bytes": 70324,
-      "sha256": "5b8b8479f6420f734f14df801a50039b6a2251dfc453d0d2d24691af3c802267",
-      "brightness": 47,
+      "bytes": 69355,
+      "sha256": "d29fa6dba063281a8aa2058362de95b90e6a6dee3433e4dff2115573c0fb8d6e",
+      "brightness": 45.9,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4135,8 +4135,8 @@
       "phase": "after",
       "name": "bots-success-390-light-zh",
       "path": "after/bots-success-390-light-zh.png",
-      "bytes": 98978,
-      "sha256": "48df10a74d1318939da71006a063161bdd5400d3db8dbcd9ab410430821ccbf8",
+      "bytes": 98980,
+      "sha256": "e46ece7f81827fe8084f32447f0f67777c1c74e5fcb67b80dba6545beeaaf9e8",
       "brightness": 237.2,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -4175,9 +4175,9 @@
       "phase": "after",
       "name": "identity-account-detail-390-light-zh",
       "path": "after/identity-account-detail-390-light-zh.png",
-      "bytes": 69933,
-      "sha256": "ddf908b7b7965a5f10f2fffc5fdeebf599264332838fa871118802c065ac3b7b",
-      "brightness": 237.4,
+      "bytes": 69802,
+      "sha256": "93cb49114372e3d8fd5eeee295d42cd31469761973ded12648713c9ec45d76cf",
+      "brightness": 237.3,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4215,9 +4215,9 @@
       "phase": "after",
       "name": "settings-secrets-success-390-light-zh",
       "path": "after/settings-secrets-success-390-light-zh.png",
-      "bytes": 69752,
-      "sha256": "79a4f0a2a219a40f8d5123b2b57676e77b42899fa3eaa87882a334ed23668d6f",
-      "brightness": 246.6,
+      "bytes": 72752,
+      "sha256": "e650da7c0dd2771f1ca85e34d49c188ec73feeb90e2e756638926cb2700c17f5",
+      "brightness": 245.9,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -4265,8 +4265,8 @@
       "phase": "after",
       "name": "identity-accounts-success-390-light-en",
       "path": "after/identity-accounts-success-390-light-en.png",
-      "bytes": 82074,
-      "sha256": "f3699989a8fb0b244d26299f20faf879980f5efe7ddbb3779a88649e0fc4a2c8",
+      "bytes": 82082,
+      "sha256": "7ce7d755f4208e708b971a60a72901eea769cf1f509623b754e30b53734357f3",
       "brightness": 236.5,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -4275,8 +4275,8 @@
       "phase": "after",
       "name": "identity-account-detail-390-light-en",
       "path": "after/identity-account-detail-390-light-en.png",
-      "bytes": 74919,
-      "sha256": "841c9959941927428a3fe4e88f9e65b642f2be1feb723a2ec7a4cfcd6f56e9a1",
+      "bytes": 74832,
+      "sha256": "c0a225e9ac5164d0997e50ba0197e6ef64685c773b18d5c9f6c86539da44e44d",
       "brightness": 235.9,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -4315,9 +4315,9 @@
       "phase": "after",
       "name": "settings-secrets-success-390-light-en",
       "path": "after/settings-secrets-success-390-light-en.png",
-      "bytes": 70391,
-      "sha256": "2337bf30796d364c1a5f4454defe3dce8aa5e7922892fb6332d957663e55e2eb",
-      "brightness": 245.5,
+      "bytes": 69580,
+      "sha256": "741a6fed56f0d3ed950b1d928082ebda37e975499dfd40ef4d0585f97561a777",
+      "brightness": 246.7,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -5245,8 +5245,8 @@
       "phase": "after",
       "name": "state-records-success-390-light-en",
       "path": "after/state-records-success-390-light-en.png",
-      "bytes": 45610,
-      "sha256": "8f40018ff42d2e3375fcfad8602f75b9eeb367e30630642ec225b4891caede1f",
+      "bytes": 45411,
+      "sha256": "628a07c8d8a625c3eaed7aaf50f50c989f44f7cd8599e66f8f06ce63bd85dd4b",
       "brightness": 243.7,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -5255,8 +5255,8 @@
       "phase": "after",
       "name": "state-records-success-390-dark-zh",
       "path": "after/state-records-success-390-dark-zh.png",
-      "bytes": 47699,
-      "sha256": "e639621afdb14fcd4b3dc68c2a39205a7e61780c59f6e3dea325abb698375b28",
+      "bytes": 47489,
+      "sha256": "8768e436a7a017b40bc07754b3f43eb9c3c29533859f6b00e5fd7c4207b1500f",
       "brightness": 34.5,
       "viewportWidth": 390,
       "scrollWidth": 390
@@ -5265,8 +5265,8 @@
       "phase": "after",
       "name": "state-records-success-1280-light-zh",
       "path": "after/state-records-success-1280-light-zh.png",
-      "bytes": 102939,
-      "sha256": "6135aa6be0dedd70500c31496f698613cc5035230443931703bdec1e3ec45743",
+      "bytes": 102456,
+      "sha256": "7c83fe81389831d5ee80c11a82564074849926f07d2c80da885017335a370ea8",
       "brightness": 243.6,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -5275,8 +5275,8 @@
       "phase": "after",
       "name": "state-records-success-1280-dark-en",
       "path": "after/state-records-success-1280-dark-en.png",
-      "bytes": 101207,
-      "sha256": "d739cc2d9178a3852194b9f61380e69ed898c24ad8668c4a97b5abb14de83652",
+      "bytes": 100783,
+      "sha256": "53e699f06ef07a9190ffeaa7aadc2ae8a53eeda6762924f57e8156829d149eac",
       "brightness": 33.2,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -5565,9 +5565,9 @@
       "phase": "after",
       "name": "state-settings-secrets-error-390-light-en",
       "path": "after/state-settings-secrets-error-390-light-en.png",
-      "bytes": 62647,
-      "sha256": "813e0f80744f5e3d1de9c05cd6a84030e11e95a02f9b1b1a2e0ad39bb1c729f2",
-      "brightness": 244.4,
+      "bytes": 67251,
+      "sha256": "9f6146b520352d48228f4544e795838b292b41601d605162b921356c6dc4a237",
+      "brightness": 245.3,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -5575,9 +5575,9 @@
       "phase": "after",
       "name": "state-settings-secrets-error-390-dark-zh",
       "path": "after/state-settings-secrets-error-390-dark-zh.png",
-      "bytes": 64869,
-      "sha256": "535c9d4aecb61e5415cacb171402652fac6414de3ae4bce5fa7f032b458fad48",
-      "brightness": 44.8,
+      "bytes": 66749,
+      "sha256": "52d7bd7bd181978f0a4d11acbb6374dfe6c7d45c16a9ddafa14307d9631d2f5c",
+      "brightness": 45.5,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -5585,9 +5585,9 @@
       "phase": "after",
       "name": "state-settings-secrets-error-1280-light-zh",
       "path": "after/state-settings-secrets-error-1280-light-zh.png",
-      "bytes": 74980,
-      "sha256": "9bf3d7fbafd5990ad80305cdb49290ab5fe99ddcc0e14939819c23a413cbaa8a",
-      "brightness": 249,
+      "bytes": 76332,
+      "sha256": "d3ae4194a75e6a7117d805d3e7bbd9592ce23bffc7eda5b1819bf2826ae25a0c",
+      "brightness": 248.9,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -5595,8 +5595,8 @@
       "phase": "after",
       "name": "state-settings-secrets-error-1280-dark-en",
       "path": "after/state-settings-secrets-error-1280-dark-en.png",
-      "bytes": 69689,
-      "sha256": "a6c1b82db9f21f83ae4e97bdad390894b732bb5ddb884ea0547540da2b2b6dfc",
+      "bytes": 73735,
+      "sha256": "89c8c666f1386a060bc8d38f408aad07e0c013560c681378411d1a6232fe456a",
       "brightness": 38.1,
       "viewportWidth": 1280,
       "scrollWidth": 1280
@@ -5605,9 +5605,9 @@
       "phase": "after",
       "name": "state-settings-secrets-storage-disabled-390-light-en",
       "path": "after/state-settings-secrets-storage-disabled-390-light-en.png",
-      "bytes": 69675,
-      "sha256": "fbcdd583162b1cd02cdef07a0ffd77debdf34ed6a1c8a96050b6c5721ff0999d",
-      "brightness": 243.5,
+      "bytes": 73847,
+      "sha256": "cd487db86f9b353a73e587705954eaca8bce48ae22ce4d2c57334be1dc833b81",
+      "brightness": 244.3,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -5615,9 +5615,9 @@
       "phase": "after",
       "name": "state-settings-secrets-storage-disabled-390-dark-zh",
       "path": "after/state-settings-secrets-storage-disabled-390-dark-zh.png",
-      "bytes": 70642,
-      "sha256": "45bd7035682026df121266b01ae8df849e5676e725130876ab87cda4f47ba170",
-      "brightness": 45.9,
+      "bytes": 72463,
+      "sha256": "4ecdcc7e3d4ebf4a58ceb64baab9eaca806c794a694326f725b92565653a7f86",
+      "brightness": 46.6,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -5625,9 +5625,9 @@
       "phase": "after",
       "name": "state-settings-secrets-storage-disabled-1280-light-zh",
       "path": "after/state-settings-secrets-storage-disabled-1280-light-zh.png",
-      "bytes": 81353,
-      "sha256": "acad9fef856714ff074c373544ec2078b951fd61890e326ca9b6f5cc14d10944",
-      "brightness": 248.3,
+      "bytes": 82814,
+      "sha256": "b128be7d5e668c841b040f45840491a9927392ea0c6685bb048be16a7908e02d",
+      "brightness": 248.2,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -5635,9 +5635,9 @@
       "phase": "after",
       "name": "state-settings-secrets-storage-disabled-1280-dark-en",
       "path": "after/state-settings-secrets-storage-disabled-1280-dark-en.png",
-      "bytes": 76175,
-      "sha256": "988fd0c2577a9bdd412cb1b1b71fc3a558f63289cf883ae4f300a786eeea907b",
-      "brightness": 39.2,
+      "bytes": 80319,
+      "sha256": "cad8d8c9286dedcbaad7649e8663e62ad099e67b49a4d3d85290d57cf11a0a33",
+      "brightness": 39.3,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -5645,9 +5645,9 @@
       "phase": "after",
       "name": "state-settings-secrets-success-390-light-en",
       "path": "after/state-settings-secrets-success-390-light-en.png",
-      "bytes": 57874,
-      "sha256": "6f0674c3f10197ae8d51c7e9f84815e2d616ca9b9105ab4d842d13b33d86dc21",
-      "brightness": 246.2,
+      "bytes": 62552,
+      "sha256": "207847e069cf9c8ea741d9274605c28d06aef86015aa0653185ffb2ce2b26375",
+      "brightness": 245.5,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -5655,9 +5655,9 @@
       "phase": "after",
       "name": "state-settings-secrets-success-390-dark-zh",
       "path": "after/state-settings-secrets-success-390-dark-zh.png",
-      "bytes": 59979,
-      "sha256": "b4fbc84c814078770e6dbad2bc095735f95c96bc0022e007041df433449a7bab",
-      "brightness": 43.2,
+      "bytes": 61929,
+      "sha256": "37f58fcc61e95bbbb58622b0ea3e3c7abe407107164a558b380dd2b270a407e5",
+      "brightness": 44.2,
       "viewportWidth": 390,
       "scrollWidth": 390
     },
@@ -5665,9 +5665,9 @@
       "phase": "after",
       "name": "state-settings-secrets-success-1280-light-zh",
       "path": "after/state-settings-secrets-success-1280-light-zh.png",
-      "bytes": 69806,
-      "sha256": "2de795dab4641d79348d900786da0c6a86ee784d2cf4572f03721afcbd94ef30",
-      "brightness": 249.3,
+      "bytes": 71196,
+      "sha256": "ee5a89a08c303c6e76e08ef7491540edb464e0e2dbb41f0fe19d07e4868fcabd",
+      "brightness": 249.2,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     },
@@ -5675,9 +5675,9 @@
       "phase": "after",
       "name": "state-settings-secrets-success-1280-dark-en",
       "path": "after/state-settings-secrets-success-1280-dark-en.png",
-      "bytes": 64703,
-      "sha256": "5a0d0ba36bb261174a9f86502d588ac42d3df090d2e67375a857bd2408a90543",
-      "brightness": 37.2,
+      "bytes": 68808,
+      "sha256": "642358f9e192b40485d58303423a11839ee0c5306b5450cd023bb693d1f5d6ae",
+      "brightness": 37.3,
       "viewportWidth": 1280,
       "scrollWidth": 1280
     }
@@ -5880,16 +5880,18 @@
     }
   ],
   "uncovered": [],
-  "generatedAt": "2026-12-18T02:40:17.898Z",
-  "uniqueSha256": 276,
+  "generatedAt": "2026-12-18T03:37:31.683Z",
+  "uniqueSha256": 274,
   "identicalBeforeAfter": [
     "identity-groups-success-1280-light-zh",
+    "identity-account-detail-1280-light-zh",
+    "identity-account-detail-1280-light-en",
+    "bots-success-390-dark-zh",
     "teams-success-390-dark-zh",
     "identity-groups-success-390-dark-zh",
     "identity-accounts-success-390-dark-zh",
     "bots-success-390-dark-en",
     "teams-success-390-dark-en",
-    "bots-success-390-light-zh",
     "teams-success-390-light-zh",
     "identity-groups-success-390-light-zh",
     "identity-accounts-success-390-light-zh",
