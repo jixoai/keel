@@ -6,12 +6,11 @@
 - [x] 0.2 建立 OpenSpec change `keel-cu-ownerbot-team`（proposal/design/specs/tasks）并通过 `validate --strict`
 - [x] 0.3 独立子代理复核 change 文档；修复 P0/P1 后再次独立复核（PASS）
 - [x] 0.4 Owner 2026-12-18 在 ZCode 会话回复 A，批准按当前 change 定稿并进入实现拆分；`await-owner` 已摘除
-- [ ] 0.5 与 Desk 冻结共享 CU contract（端点/schema/配对 token/错误码/事件/版本/幂等键/截图传输）；Depends on Desk tasks 0.5；验收：契约测试通过
-
+- [x] 0.5 与 Desk 冻结共享 CU contract（端点/schema/配对 token/错误码/事件/版本/幂等键/截图传输）；Depends on Desk tasks 0.5；验收：契约测试通过；证据：Desk PR #8（squash `f7c0c3c`，head `f3eadad`），独立复核 2 轮后 `MERGE`（P0=0/P1=0），`docs/cu-contract.md` 1262 行；`openspec validate --strict`；契约测试由 4.x / Desk 2.x 实现
 ## 1. Owner Bot 扩展与自动配置初始化
 
-- [ ] 1.1 复核并扩展现有 seeded Owner Bot（不重复 seed、不覆盖 operator-created、保留无模型/占位模型语义）：默认模型为文本模型，CU 配置初始化需要真实文本模型 reconcile；OwnerBot Harness 默认排除 `computer_use` 等 CU 执行工具；验收：单测/回归现有 owner-bot/identity-access 场景
-- [ ] 1.2 新增 `owner.configure_cu` 闭合动作与 permission registry key `cu.configure`：扩展 `internal/toolsurface/owner.go` 与 `cmd/keel/owner_tool.go`，校验/权限检查先于写入；验收：schema/hint/permission 测试
+- [x] 1.1 复核并扩展现有 seeded Owner Bot（不重复 seed、不覆盖 operator-created、保留无模型/占位模型语义）：默认模型为文本模型，CU 配置初始化需要真实文本模型 reconcile；OwnerBot Harness 默认排除 `computer_use` 等 CU 执行工具；验收：单测/回归现有 owner-bot/identity-access 场景；证据：PR #494（squash `3397b7e`，head `e90e681`），窗口清理、`update_bot` 自授权拦截、worker 可配置 CU 工具、文本基线/reconcile 单测通过；`go test ./cmd/keel -run 'Owner|ConfigureCU' -count=1`、`go vet`、CI 10 jobs 绿
+- [x] 1.2 新增 `owner.configure_cu` 闭合动作与 permission registry key `cu.configure`：扩展 `internal/toolsurface/owner.go` 与 `cmd/keel/owner_tool.go`，校验/权限检查先于写入；验收：schema/hint/permission 测试；证据：PR #494（squash `3397b7e`，head `e90e681`），schema enum/描述、权限目录/UI locale、权限先于解码、Owner Bot 限定/模型基线校验/可读 hint 测试通过；1.3/1.4 接线前返回明确 `not_implemented`（不伪成功）
 - [ ] 1.3 `configure_cu` 自动初始化 Keel 配置：模型 Provider/模型工具、TeamBot/Roster/Captain、本地 ASR/TTS；保留现有 create/update 动作规则；验收：幂等/重复执行/无变化测试
 - [ ] 1.4 通过 Desk API 初始化/更新 App Profile 默认项：每步幂等键/期望版本（乐观并发）；Desk 不可用返回可读状态；失败补偿顺序（Desk Profile 恢复 previous revision 内容并作为新 revision/version 写入（逐条补偿，不覆盖并发修改） → Keel 配置回滚）；审计 before/after/actor；验收：Desk 中途不可用/版本冲突/回滚/重复执行测试
 - [ ] 1.5 Web/TUI/CLI 初始化入口与失败可读提示；未配置项可补跑；验收：UI/CLI 测试 + 文档更新
@@ -34,10 +33,10 @@
 ## 4. Decision/Jev、Desk 工具桥与事件
 
 - [ ] 4.1 Decision 模型作为工具调用（bbox/分类），不经会话 picker、不作为 captain；验收：工具/端点测试
-- [ ] 4.2 Desk `computer-adapter/0.1` 适配器接入现有 `keel.computer-use` sidecar（单一 CU 工具面；不新增第二条桥）；保留 `fde2e-cu` 切换/回滚说明；验收：sidecar 回归 + Desk adapter 集成测试（Depends on Desk 2.5）
+- [ ] 4.2 Desk `computer-adapter/0.1` 适配器接入现有 `keel.computer-use` sidecar（单一 CU 工具面；不新增第二条桥）；保留 `fde2e-cu` 切换/回滚说明；验收：sidecar 回归 + Desk adapter 集成测试（Depends on Desk 2.5）；每次 `observe.*`/`act.*` 的 command 携带稳定 `task_id` 与每逻辑动作稳定 `idempotency_key`（缺失 adapter fail-closed `INVALID_ARGS`；同动作重试复用；回滚旧核不得透传扩展字段，见共享契约 §11.7/§11.8）
 - [ ] 4.2a 视觉 grounding 工具：输入 Desk 帧/图像引用，调用配置的视觉 Provider（视觉大模型/Jev/本地小视觉模型），输出归一化 bbox/动作；验收：Provider mock/实机框选测试，输出可被 Desk act 执行
-- [ ] 4.2b Keel 配对 token 客户端：同机配对获取、安全存储、轮换/撤销，启动 adapter 时注入；验收：token 缺失/轮换/撤销负向测试
-- [ ] 4.3 Captain 通过现有 `computer_use` 调用 Desk observe/act/profile；保持流式/有界内存，不把整图 base64 进内存；错误映射/重试边界；验收：契约/大截图内存测试
+- [ ] 4.2b Keel 配对 token 客户端：同机配对获取、安全存储、轮换/撤销，启动 adapter 时注入 endpoint/token 文件（及仅单任务部署可选的 `DESK_CU_TASK_ID`）；验收：token 缺失/轮换/撤销负向测试，token 不落日志/命令对象
+- [ ] 4.3 Captain 通过现有 `computer_use` 调用 Desk observe/act/profile；保持流式/有界内存，不把整图 base64 进内存；错误映射/重试边界；验收：契约/大截图内存测试；Captain/工具层为每任务/应用段注入稳定 `task_id`，为每逻辑动作生成 `idempotency_key` 并在超时/断连重试中复用（不得用 session_id/run_id/request_id 代替 task_id；不使用 `DESK_CU_TASK_ID` 时放 `command.task_id`；adapter fail-closed 返回可读错误，不盲重放）
 - [ ] 4.4 订阅 Desk `user_takeover` / `stop` 事件：收到后取消当前 Captain/Team 动作、标记任务停止、返回可读结果；验收：接管/停止负向测试
 - [ ] 4.5 Depends on Desk tasks 0.5、2.5 与 Desk 2.x/4.x 完成；Desk 不可用时 Captain 可读错误并停止
 

@@ -18,3 +18,13 @@ Keel 已有的官方 `keel.computer-use` sidecar（`computer_use`/`computer_capa
 - **WHEN** Desk 适配器返回 `ok:true`/`ok:false` 的 ActionReply
 - **THEN** sidecar 保持信封逐字不变、截图只留路径
 - **AND** 将 `KEEL_CU_BIN` 切回 `fde2e-cu` 后原有探针/命令仍可工作
+
+### Requirement: CU 调用携带稳定任务与幂等身份
+
+Captain/调用层 SHALL 为每个 `observe.*`/`act.*` command 提供稳定 `task_id`（任务 + 应用/阶段）与每逻辑动作稳定的 `idempotency_key`，并在同一动作超时/断连重试中复用；MUST NOT 用 `session_id`/`run_id`/`request_id` 代替 `task_id`。缺失身份时 Desk adapter 返回 `INVALID_ARGS` fail-closed，不得自造键或盲重放。
+
+#### Scenario: 重试不二次注入
+
+- **WHEN** 一次 `act.*` 超时后调用层以同一逻辑动作重试
+- **THEN** command 携带相同 `idempotency_key` 与 `task_id`，adapter 命中 Desk 幂等回执
+- **AND** 不产生第二次输入注入
