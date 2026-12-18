@@ -101,6 +101,9 @@ const expectNoChineseUi = (texts: string[]) => {
 test("English: queue labels are translated and contain no Chinese fallback", async () => {
   const view = await openBoard("en");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  // The five filter controls live behind the one Filters entry (Slice 4).
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
   const text = view.texts().join("\n");
   expect(text).toContain("Task queue");
   expect(text).toContain("no page refresh needed");
@@ -198,6 +201,8 @@ test("English: channel management and owner sheet have no Chinese fallback", asy
 test("Chinese: the same paths keep the shipped Chinese copy", async () => {
   const view = await openBoard("zh-CN");
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
   let text = view.texts().join("\n");
   expect(text).toContain("任务队列");
   expect(text).toContain("不需要刷新页面");
@@ -208,6 +213,8 @@ test("Chinese: the same paths keep the shipped Chinese copy", async () => {
   expect(text).toContain("前置");
   expect(text).not.toContain("Task queue");
 
+  await view.press("id:board-filter-done");
+  await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
   await view.press("id:board-new-task");
   await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
   text = view.texts().join("\n");
