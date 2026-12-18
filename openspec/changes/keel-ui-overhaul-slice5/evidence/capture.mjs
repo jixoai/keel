@@ -580,11 +580,11 @@ async function captureSuccess(chrome, phase, base) {
               "(() => { const el = document.querySelector('[data-testid^=team-mission-cell-]'); return el ? el.innerText.trim() : ''; })()",
             );
             const missionCount = () => chrome.evaluate(
-              `(() => { const m = ${JSON.stringify(mission)}; return Array.from(document.querySelectorAll('*')).filter((el) => el.children.length === 0 && (el.textContent || '').trim() === m).length; })()`,
+              `(() => { const m = ${JSON.stringify(mission)}; const flat = document.body.innerText.replace(/\\s+/g, " "); return flat.split(m).length - 1; })()`,
             );
             await chrome.hover("[data-testid^=team-mission-cell-]");
             await chrome.wait(
-              `(() => { const m = ${JSON.stringify(mission)}; return Array.from(document.querySelectorAll('*')).filter((el) => el.children.length === 0 && (el.textContent || '').trim() === m).length; })() > 1`,
+              `(() => { const m = ${JSON.stringify(mission)}; const flat = document.body.innerText.replace(/\\s+/g, " "); return flat.split(m).length - 1; })() > 1`,
               10000,
             ).catch(() => {});
             const copies = await missionCount();
@@ -752,7 +752,12 @@ async function captureStates(chrome, phase, base, name, cases) {
       const wait = zh ? (entry.waitZh ?? entry.wait) : entry.wait;
       if (wait.startsWith("text:")) {
         const needle = wait.slice(5);
-        await chrome.wait(`document.body.innerText.includes(${JSON.stringify(needle)})`, 25000);
+        try {
+          await chrome.wait(`document.body.innerText.replace(/\\s+/g, " ").includes(${JSON.stringify(needle)})`, 25000);
+        } catch (error) {
+          const body = await text(chrome);
+          throw new Error(`${error.message}; body=${body.slice(0, 500)}`);
+        }
       } else {
         await chrome.wait(`document.querySelector(${JSON.stringify(wait)})`, 25000);
       }
@@ -777,14 +782,15 @@ async function captureStates(chrome, phase, base, name, cases) {
       );
       if (name === "board" && stateName === "error") {
         const body = await text(chrome);
+        const flat = body.replace(/\s+/g, " ");
         check(
           `after board error does not say waiting for events — ${variant.vp.name}-${variant.theme}-${localeName}`,
-          !body.includes("等待事件") && !body.includes("Waiting for events"),
+          !flat.includes("等待事件") && !flat.includes("Waiting for events"),
           body.slice(0, 160),
         );
         check(
           `after board error does not promise live updates — ${variant.vp.name}-${variant.theme}-${localeName}`,
-          !body.includes("实时更新，不需要刷新页面") && !body.includes("Live updates; no page refresh needed"),
+          !flat.includes("实时更新，不需要刷新页面") && !flat.includes("Live updates; no page refresh needed"),
           body.slice(0, 200),
         );
       }
@@ -810,10 +816,11 @@ async function captureStates(chrome, phase, base, name, cases) {
         );
         if (stateName === "error") {
           const body = await text(chrome);
+          const flat = body.replace(/\s+/g, " ");
           check(
             `settings-secrets error copy matches its locale — ${variant.vp.name}-${variant.theme}-${localeName}`,
-            body.includes(zh ? "服务暂时没有响应" : "The service is temporarily unavailable") &&
-              !body.includes("The secret read failed"),
+            flat.includes(zh ? "服务暂时没有响应" : "The service is temporarily unavailable") &&
+              !flat.includes("The secret read failed"),
             body.slice(0, 200),
           );
         }

@@ -21,7 +21,7 @@ Slice 1–4 已统一外壳/工作区、对话/审批、Board/Bots/Teams/设置/
 - **Slice 3/4 登记未修的 P2**：390 页头主操作孤立成行；表格 loading 骨架只有文本条；
   Board「频道与视图」折叠行与 Filters 内频道筛选重复，错误态仍亮绿色 Live；Teams 使命
   两行截断且无 tooltip；英文错误态带出后端中文；五态证据仍是 harness 裸屏；Records 1280
-  只有事件格可点；`1 filters` 单复数；390 Records 详情底部裁切。
+  只有事件格可点；筛选计数去重、不出现 `1 filters`；390 Records 详情底部裁切。
 
 ## What Changes
 
@@ -34,8 +34,8 @@ Slice 1–4 已统一外壳/工作区、对话/审批、Board/Bots/Teams/设置/
 - **Slice 3/4 P2**：390 页头主操作独占一行；表格 loading 骨架与真实表头/行同形；
   Board 删除「频道与视图」折叠行，频道管理并入 Filters，错误态不再显示绿色 Live；
   Teams 使命 2 行 + 完整 tooltip；英文错误态不回显后端中文；五态证据改在真实 App 壳
-  （系统栏 + 一级导航 + 内容区）拍摄；Records 整行（时间/事件/结果）可点；筛选计数
-  单复数正确；390 Records 详情 sheet 提高高度并把 Related 动作滚到可达。
+  （系统栏 + 一级导航 + 内容区）拍摄；Records 整行（时间/事件/结果）可点；筛选计数只出现一处、不出现
+  `1 filters`；390 Records 详情 sheet 提高高度并把 Related 动作滚到可达。
 - **不做**：原生窗口/真机触控/真实后端与 DB 无法在本机验证，明确列为 out-of-scope，
   不用 fixture 冒充；设置首页（#381）与 `web/src/ui/kit/**`（#466）不动。
 
@@ -44,8 +44,8 @@ Slice 1–4 已统一外壳/工作区、对话/审批、Board/Bots/Teams/设置/
 ### Modified Capabilities
 
 - `ui-craft`：Board Filters 关闭路径、390 页头动作、表格骨架、Board 频道/错误态、
-  Teams 使命、Records 行点击与 390 详情、筛选单复数、五态真实壳、焦点/减弱动态。
-- `localization`：英文错误态不回显后端中文；`1 filter` 单数。
+  Teams 使命、Records 行点击与 390 详情、筛选计数去重、五态真实壳、焦点/减弱动态。
+- `localization`：英文错误态不回显后端中文；筛选计数只出现一处。
 - `client-shell`：TUI 行层级、选中态、截断与快捷键提示；终端证据进入验收。
 
 ## Impact

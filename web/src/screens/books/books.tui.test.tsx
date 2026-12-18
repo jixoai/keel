@@ -433,6 +433,13 @@ test("TUI: 五态·加载——账号读未返回时是骨架，不是空态", a
   const loading = await harness(1440, { scenario: "loading", chapter: "identity" });
   await loading.waitFor("id:accounts-index-loading");
   expect(loading.shows("id:accounts-index-loading")).toBe(true);
+  // Four real tracks, not a header with three loose bars: the row's first
+  // track holds the avatar and its name bar, the other three line up with it.
+  for (const width of [220, 200, 110, 120]) {
+    expect(loading.shows(`id:skeleton-head-bar-${width}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${width}`)).toBe(true);
+  }
+  expect(loading.shows("id:skeleton-row-0-lead")).toBe(true);
 });
 
 test("TUI: 五态·空——账号索引给下一步，不是「暂无数据」", async () => {

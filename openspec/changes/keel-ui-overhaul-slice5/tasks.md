@@ -42,12 +42,12 @@
 - [x] 4.6 五态真实 App 壳：开发 fixture 增加 `recordsState`（loading/error/forbidden/
   unavailable/empty），证据通过真实 App 系统栏 + 一级导航 + 内容区拍摄；不再用 harness 裸屏。
 - [x] 4.7 Records 1280 时间/结果格也可点开详情；390 详情 sheet 提高高度、Related 动作可达。
-- [x] 4.8 `1 filter` / `N filters` 单复数（Board 工具栏与 Filters 计数）；语言表
-  `.one` key 与 `tCount`。
+- [x] 4.8 筛选摘要只保留工具栏一处（`Filters · 1` / `筛选 · 1`），删除重复徽标；
+  不新增单复数 key，基线 `1 filters` 随重复件消失。
 
 ## 5. 测试与证据
 - [x] 5.1 更新/新增 TUI/web 测试：Board Escape/频道/错误 Live、焦点与 Tab、reduced motion、
-  TUI 标记与提示、Records 行点击/详情、Teams tooltip、英文错误、筛选单复数。
+  TUI 标记与提示、Records 行点击/详情、Teams tooltip、英文错误、筛选计数去重。
 - [x] 5.2 `cd web && nsh check`、`cd web/kit && nsh check && nsh test`、kit lints、
   `git diff --check`；相关 `nsh test --target tui` 与 `--target web`。
 - [x] 5.3 打包 before/after：1280/390 × dark/light × zh/en；五态真实 App 壳；
@@ -62,7 +62,7 @@
 
 - 代码：Board Filters 的所有关闭路径收口到 `requestFilterSheetClose`（Escape 不再绕过
   query 恢复）；删除「频道与视图」二级折叠行，频道切换/管理进入唯一 Filters sheet；
-  空白读取失败的 Live 徽标改中性「未连接」；`1 filter`/`N filters` 单复数；390 页头
+  空白读取失败的 Live 徽标改中性「未连接」；筛选摘要只留一处、不再出现 `1 filters`；390 页头
   主操作独占一行；表格骨架增加表头条且至少 5 行；Teams 使命 2 行 + tooltip/完整
   accessibility；英文错误剥离后端中文；Records 时间/事件/结果三格都可点、390 详情
   提高到 72% 且 Related 可达；TUI 为 Board/Records/审批加显式选中字形与快捷键提示，
@@ -110,3 +110,19 @@
 - Teams mission tooltip 增加 1280 hover 截图与断言（完整句在气泡中出现第二份）。
 - 新增断言：Teams 五列表头/行骨架、390 卡片骨架、Secrets 壳与本地化错误、Board 错误
   副标题；capture 对 TUI JSON/TXT 一致性与新鲜度逐文件检查。
+
+## 8. 第二轮 A/B/C 复核修复（2026-12-18）
+
+- 键盘 P1：新增「关闭 Filters 后在 Sync 按 Escape 回队列」用例；同步修复 Sync/Automation
+  页面级 Escape 不生效（`BoardViewEscape` 在页面壳内绑定，离开视图即解绑）。
+- 骨架断言：Bots 四列 `[220,150,240,136]`、账号四列 `[220,200,110,120]`、Teams 五列
+  `[220,130,300,64,140]` 的表头/行首列（头像占位）均在 TUI 用例中逐条断言；窄屏卡片骨架
+  同样有断言。
+- 错误态：Board 空白读取错误断言不再出现「等待事件 / Waiting for events」，也不承诺实时
+  更新；副标题改用无实时承诺文案。
+- 口径统一：`boardFailureOf` 对非 `KeelApiError` 保留前端消息，不再做服务端 CJK 剥离；
+  新增数据层用例。
+- 清理：删除零引用的 `board.filter.count`、`board.filter.countOne`、`error.unexpected`；
+  spec/README 不再声称新增单复数 key，改为「筛选摘要只出现一处、无 `1 filters`」。
+- probes 注释不再写死基线 commit，改指 report/README 的 `baseCommit`。
+- Board/Records 快捷键提示补 `focusable`，与 role=button 的实际键盘可达一致。

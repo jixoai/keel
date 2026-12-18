@@ -403,6 +403,7 @@ export function RecordsChapter() {
               <View
                 testID="records-keyboard-hint"
                 role="button"
+                focusable
                 accessibilityLabel={t("records.keyboardHint")}
                 onPress={() => move(1)}
                 style={{ paddingVertical: space.xxs }}

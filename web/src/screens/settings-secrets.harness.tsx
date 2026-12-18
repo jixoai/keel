@@ -41,14 +41,17 @@ function Harness() {
     }
     const timer = setTimeout(() => {
       void store.loadSecrets().then(() => {
-        if (scenario() === "error") store.secretsError.set(t("common.serviceUnavailable"));
-        if (scenario() === "empty") store.secrets.set([]);
-        // This face is not a permission denial: the deployment simply has no
-        // secret box (KEEL_SECRET_KEY unset). Name it what it is.
-        if (scenario() === "storage-disabled") {
-          store.secretsAvailable.set(false);
-          store.secretsReason.set("tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured");
-        }
+        const apply = () => {
+          if (scenario() === "error") store.secretsError.set(t("common.serviceUnavailable"));
+          if (scenario() === "empty") store.secrets.set([]);
+          // This face is not a permission denial: the deployment simply has no
+          // secret box (KEEL_SECRET_KEY unset). Name it what it is.
+          if (scenario() === "storage-disabled") {
+            store.secretsAvailable.set(false);
+            store.secretsReason.set("tenant secret storage is not enabled: KEEL_SECRET_KEY is not configured");
+          }
+        };
+        apply();
       });
     }, 0);
     cleanup(() => clearTimeout(timer));

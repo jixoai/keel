@@ -3,8 +3,9 @@
 //
 //   cd web && nsh test --target tui src/screens/baseline-probes.test.tsx
 //
-// Every test must FAIL on `bf559856` and pass on the Slice 5 head. The
-// transcript is kept as `../fail-before.txt`.
+// Every test must FAIL on the recorded baseline commit (the `baseCommit` in
+// `report.json` / README) and pass on the Slice 5 head. The transcript is kept
+// as `../fail-before.txt`.
 import { expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 import { errorMessageOf, KeelApiError } from "../data/http";

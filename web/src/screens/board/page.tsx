@@ -55,7 +55,7 @@ import {
   touchStyle,
 } from "../books/common";
 import { BoardPermission } from "./permission";
-import { BoardQueue, applyBoardQuery } from "./queue";
+import { BoardQueue, BoardViewEscape, applyBoardQuery } from "./queue";
 import { BoardTaskPage, TaskDialogs, bindTaskKeys } from "./task";
 import { BoardSyncStatus } from "./sync";
 import { BoardAutomation } from "./automation";
@@ -1365,6 +1365,7 @@ function BoardContent() {
           : t("board.kicker.queue");
   return (
     <View testID="board-page" style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
+      <BoardViewEscape />
       <View
         style={{
           width: "100%",

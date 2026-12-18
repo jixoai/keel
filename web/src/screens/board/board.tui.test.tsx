@@ -265,6 +265,27 @@ test("TUI: Filters 的 Escape 关闭后保留已选筛选（1280 + 390）", asyn
   }
 }, 120_000);
 
+test("TUI: closed Filters releases Escape — Sync Escape returns to the queue", async () => {
+  const view = await openBoardAt(1280, 900);
+  await view.waitFor("id:board-queue", { timeout: 20_000 });
+  await view.press("id:board-filter-open");
+  await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
+  await view.press("id:board-filter-archive");
+  await view.waitFor("id:board-filter-chip-archived", { timeout: 20_000 });
+  await view.press("id:board-filter-done");
+  await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
+  // The native sheet pops history and the close restores the query after that
+  // settles; let it finish before the next view opens its own state.
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  await view.press("id:board-view-sync");
+  await view.waitFor("id:board-sync", { timeout: 20_000 });
+  // If the sheet's Escape binding leaked past its unmount, that modal-scope
+  // binding wins and the page's "Escape returns to the queue" never runs.
+  await view.keyboard.press("escape");
+  await view.waitFor("id:board-queue", { timeout: 20_000 });
+  expect(view.shows("id:board-sync")).toBe(false);
+}, 120_000);
+
 test("TUI: 1280 频道入口只在 Filters 内，页头不再有「频道与视图」折叠行", async () => {
   const view = await openBoardAt(1280, 900);
   await view.waitFor("id:board-queue");
@@ -677,6 +698,10 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   // The header copy must agree with the badge: a blank queue error cannot
   // promise "live updates, no refresh" on the same screen.
   expect(error.texts().join("\n")).not.toContain("实时更新，不需要刷新页面");
+  // A blank read failure is not "waiting for events": the queue is empty
+  // because the read failed, so the empty-state line must not appear at all.
+  expect(error.texts().join("\n")).not.toContain("等待事件");
+  expect(error.texts().join("\n")).not.toContain("Waiting for events");
   await openFilters(error);
   expect(error.shows("id:board-filter-bar")).toBe(true);
   await closeFilters(error);

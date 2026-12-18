@@ -90,9 +90,23 @@ test("TUI: 密钥错误态跟随界面语言，不回显证据英文", async () 
     host: { params: { fixture: true, scenario: "error" } },
   });
   await app.waitFor("id:settings-secrets", { timeout: 20_000 });
+  await app.waitUntil(() => app.texts().join("\n").includes("服务暂时没有响应"), { timeout: 10_000 });
   const page = app.texts().join("\n");
   expect(page).toContain("服务暂时没有响应");
   expect(page).not.toContain("The secret read failed");
+}, 120_000);
+
+test("TUI: secrets error copy is English in the English interface", async () => {
+  const app = await open(HARNESS, {
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    host: { params: { fixture: true, scenario: "error" } },
+  });
+  await app.waitFor("id:settings-secrets", { timeout: 20_000 });
+  await app.waitUntil(() => app.texts().join("\n").includes("The service is temporarily unavailable"), { timeout: 10_000 });
+  const page = app.texts().join("\n");
+  expect(page).toContain("The service is temporarily unavailable");
+  expect(page).not.toContain("服务暂时没有响应");
 }, 120_000);
 
 test("TUI: Slice 4 — 加载态是与行同形的骨架，不是 spinner", async () => {

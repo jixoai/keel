@@ -17,15 +17,15 @@
 - **WHEN** `locale: "zh-CN"` 下同一响应
 - **THEN** 既有中文说明保持
 
-### Requirement: 筛选计数英文单复数
+### Requirement: 筛选计数只出现一处
 
-Board 筛选计数的英文 MUST 使用 `1 filter` / `N filters`；工具栏与 Sheet 内 MUST 一致。
-中文 MUST 保持既有字面。
+Board 的筛选摘要 MUST 只在工具栏显示一次（`Filters · 1` / `筛选 · 1`），不得再显示第二个计数，
+也不得出现 `1 filters`。本批通过删除重复徽标修正，不新增单复数 key。
 
 #### Scenario: 英文单项筛选
 - **WHEN** 英文界面只应用一个筛选
-- **THEN** 计数文案是单数，不出现 `1 filters`
+- **THEN** 只出现 `Filters · 1`，不出现 `1 filters`，也不出现第二个计数
 
 #### Scenario: 中文单项筛选
 - **WHEN** 中文界面只应用一个筛选
-- **THEN** 显示既有「1 个筛选 / 筛选 · 1」字面
+- **THEN** 只出现「筛选 · 1」，不出现重复计数

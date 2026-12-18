@@ -590,6 +590,13 @@ test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 
 test("TUI: 员工五态——加载 / 空 / 错 / 权限不足", async () => {
   const loading = await harness(1440, { scenario: "bot-loading", chapter: "bots" });
   await loading.waitFor("id:bots-index-loading");
+  // The Bot table is four tracks with an avatar in the first; the skeleton
+  // uses the same four, so a lost text bar is visible to this test.
+  for (const width of [220, 150, 240, 136]) {
+    expect(loading.shows(`id:skeleton-head-bar-${width}`)).toBe(true);
+    expect(loading.shows(`id:skeleton-row-0-bar-${width}`)).toBe(true);
+  }
+  expect(loading.shows("id:skeleton-row-0-lead")).toBe(true);
 
   const empty = await harness(1440, { scenario: "bot-empty", chapter: "bots" });
   await empty.waitFor("id:bots-index-empty");

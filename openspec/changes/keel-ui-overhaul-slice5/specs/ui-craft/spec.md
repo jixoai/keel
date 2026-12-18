@@ -98,14 +98,14 @@ Teams 列表的使命列 MUST 显示两行并带完整 mission 的 tooltip（悬
 - **WHEN** 390 打开 Teams 卡片
 - **THEN** 使命显示两行，点击卡片可进入详情查看全文
 
-### Requirement: 筛选计数单复数
+### Requirement: 筛选计数只出现一处
 
-Board 的筛选计数 MUST 在英文中按数量使用 `1 filter` / `N filters`，中文保持「N 个筛选」；
-工具栏与 Sheet 内计数 MUST 使用同一规格。
+Board 的筛选摘要 MUST 只在工具栏显示一次（`Filters · 1` / `筛选 · 1`）；不得出现第二个计数，
+也不得出现 `1 filters`。
 
 #### Scenario: 单个筛选
 - **WHEN** 英文界面只应用一个筛选
-- **THEN** 显示 `Filters · 1` 或 `1 filter`，不出现 `1 filters`
+- **THEN** 显示 `Filters · 1`，不出现 `1 filters` 或重复计数
 
 ### Requirement: Records 整行可点与详情可达
 

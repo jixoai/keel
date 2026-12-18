@@ -963,6 +963,23 @@ function FilterSheetEscape(props: { onClose: () => void }) {
   return null;
 }
 
+/** Escape in Sync/Automation returns to the queue. The page-level binding is
+ * not reached while those views own focus, so BoardContent mounts this small
+ * binding; unmounting it restores the page's own keys. */
+export function BoardViewEscape() {
+  effect(() => {
+    const unbind = keymap.bind(
+      "escape",
+      () => {
+        if (store.routeBoardView() !== "queue") store.openBoard("queue", null, boardSearchOf(boardStore.query()));
+      },
+      { when: "notEditing" },
+    );
+    cleanup(() => unbind());
+  });
+  return null;
+}
+
 export function BoardQueue(props: {
   onOpenTask: (id: string) => void;
   onNewTask: () => void;
@@ -1058,6 +1075,7 @@ export function BoardQueue(props: {
         <View
           testID="board-keyboard-hint"
           role="button"
+          focusable
           accessibilityLabel={t("board.keyboardHintA11y")}
           onPress={() => move(0)}
           style={{ paddingTop: space.xs }}

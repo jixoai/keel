@@ -1164,7 +1164,9 @@ export function boardFailureOf(error: unknown): BoardFailure {
     }
     return { kind: "network", status: error.status, code, message: localizedServerMessage(error.message, t("board.failure.message.readFailed")), ...(error.requestId ? { requestId: error.requestId } : {}) };
   }
-  const message = localizedServerMessage(error instanceof Error ? error.message : String(error), t("board.failure.message.readFailed"));
+  // A non-API error came from this app or its host, so its sentence is already
+  // UI copy: apply the same rule as http.ts and never strip it as server prose.
+  const message = error instanceof Error && error.message ? error.message : t("board.failure.message.readFailed");
   return { kind: "network", message };
 }
 
