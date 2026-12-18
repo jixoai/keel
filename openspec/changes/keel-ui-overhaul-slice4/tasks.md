@@ -65,7 +65,7 @@
   （ui-alignment / kit-size / kit-icon / kit-imports 含 self-test）clean；
   `git diff --check` clean；`openspec validate keel-ui-overhaul-slice4 --strict` valid。
 - 套件：books 36/36、bots-teams 34/34、books English i18n 12/12、table-geometry 3/3、
-  board TUI 45/45、board web 13/13、settings-models TUI 30/30、settings-secrets 5/5、
+  board TUI 45/45、board web 14/14、settings-models TUI 30/30、settings-secrets 5/5、
   settings-ia 9/9、approval receipt 2/2、approval prompt 15/15、approval batch 6/6、
   conversation TUI 18/18、conversation web 1280 3/3 + failure banner 1/1、App TUI 28/28。
 - A/B/C + vision 复核修正：Board 的 Filters 入口提到 StateTabs 行级，五个主 tab 都可见并能
@@ -78,11 +78,11 @@
   折叠行与错误态 Live 文案；Teams Mission 仍两行截断且无 tooltip；英文错误态仍可能
   带出后端中文句子；五态证据仍是 harness 壳层而非真实 App 壳；Records 1280 只有事件格
   可点。以上不影响本批 P0/P1 结论，留给后续 change。
-- 证据：`evidence/20261218-slice4/` checks / shots 见 `report.json`（A/B/C 复核后重拍）、
-  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit 见 `report.json`、
+- 证据：`evidence/20261218-slice4/` 547/547 checks、316 shots（307 unique by sha256）、
+  UNCOVERED=0、console 0/0、overflow 0；base `d94a2748`、codeCommit `82dd13d4`（capture source）、
   `captureStartedAt`/`generatedAt`、`sourceDirtyAtCapture=[]`；成功面 1280/390 ×
   light/dark × zh/en before/after，五态 after-only 4 变体矩阵；light/dark luma 与配对
-  断言通过；14 组 before/after 同图均为整页未变的 390 卡片/组成功面（状态保留，不是差异）。
+  断言通过；9 组 before/after 同图均为整页未变的 390 卡片/组成功面（状态保留，不是差异）。
 - 已知基线失败（非本 change 引入）：`settings-models.web.test.tsx` 的「390 诊断触发器」
   在 base `d94a2748` 同样失败（`scrollIntoView` 未命中，返回 null）；本批未改该滚动逻辑。
 - #473：未修，沿用 Slice 3 的已知基线缺陷说明；该浏览器用例继续排除在 CI 门之外。
