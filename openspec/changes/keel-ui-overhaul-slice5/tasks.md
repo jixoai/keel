@@ -54,7 +54,7 @@
   light/dark 亮度断言；报告写入 `codeCommit` / `baseCommit` / `sourceDirtyAtCapture`。
 - [x] 5.4 断言可失败：在未修复提交上运行新用例并记录失败输出（至少 Board Escape、
   Live 错误态、英文中文兜底、TUI 选中标记）。
-- [ ] 5.5 提交（`🤖jixoai/keel@quarry49⌨️`）、push、开 PR（不合并）；#228 写证据/取舍/
+- [x] 5.5 提交（`🤖jixoai/keel@quarry49⌨️`）、push、开 PR（不合并）；#228 写证据/取舍/
   未覆盖；回收所有本地常驻进程。
 
 ## 6. 结果记录（2026-12-18）
