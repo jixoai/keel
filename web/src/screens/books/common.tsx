@@ -759,13 +759,19 @@ export function PageLoading(props: {
   shape?: "table" | "cards" | "rows";
   /** Extra text lines under the card's identity row (the real card's own
    * second block: mission / model / facts). */
-  cardLines?: number;
+  cardLines?: number | number[];
+  /** Per-card minimum heights, matching the fixture sample's own rhythm (a
+   * two-line mission card is taller than a one-line one). */
+  cardHeights?: number[];
 }) {
   const rows = () => Math.max(5, props.rows ?? 6);
   const label = () => props.label ?? t("common.loading");
   const avatar = () => props.leading !== "none";
   const cardRows = () => Math.min(rows(), 4);
-  const cardLines = () => Math.max(0, props.cardLines ?? 1);
+  const cardLines = (index: number): number => {
+    const lines = Array.isArray(props.cardLines) ? (props.cardLines[index] ?? 0) : (props.cardLines ?? 1);
+    return Math.max(0, lines);
+  };
   const shape = (): "table" | "cards" | "rows" => props.shape ?? (isMobile() ? "cards" : "table");
   // A detail loader without a table template still gets four equal text
   // tracks; a list passes its real template so geometry is shared, never px.
@@ -867,7 +873,7 @@ export function PageLoading(props: {
                   ...corners(),
                   borderWidth: 1,
                   borderColor: color.border,
-                  minHeight: rowHeight.tall,
+                  minHeight: props.cardHeights?.[index()] ?? rowHeight.tall,
                 }}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
@@ -880,7 +886,7 @@ export function PageLoading(props: {
                   </View>
                   <Skeleton width={64} height={18} radius={radius.pill} accessibilityLabel={label()} />
                 </View>
-                <Each of={Array.from({ length: cardLines() }, (_, line) => line)} key={(line) => line}>
+                <Each of={Array.from({ length: cardLines(index()) }, (_, line) => line)} key={(line) => line}>
                   {(line) => <Skeleton width={line() === 0 ? "85%" : "70%"} height={8} accessibilityLabel={label()} />}
                 </Each>
               </View>

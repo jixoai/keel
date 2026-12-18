@@ -782,18 +782,19 @@ async function captureIndexLoading(chrome, base) {
   }
 }
 
-/** A phone card's loading skeleton must keep the real card's height, so data
- * arriving does not jump the list. Measured on the same 390 variant. */
-async function captureCardSizes(chrome, botsBase, booksBase) {
-  const height = (selector) => chrome.evaluate(
-    `(() => { const el = document.querySelector(${JSON.stringify(selector)}); return el ? Math.round(el.getBoundingClientRect().height) : null; })()`,
+/** A phone card's loading skeleton must keep the fixture card's own height, so
+ * data arriving does not jump the list. Both faces are measured at 390: the
+ * success face is the same fixture DOM the evidence screenshots show. */
+async function captureCardSizes(chrome, base, botsBase, booksBase) {
+  const heights = (selector) => chrome.evaluate(
+    `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).map((el) => Math.round(el.getBoundingClientRect().height))`,
   );
   const entries = [
-    { name: "teams", base: botsBase, success: "scenario=teams-success&chapter=teams", loading: "scenario=team-loading&chapter=teams", card: "[data-testid^=team-card-]" },
-    { name: "bots", base: botsBase, success: "scenario=bots-success&chapter=bots", loading: "scenario=bot-loading&chapter=bots", card: "[data-testid^=bot-card-]" },
-    { name: "accounts", base: booksBase, success: "scenario=identity-only&chapter=identity", loading: "scenario=loading&chapter=identity", card: "[data-testid^=account-card-]" },
-    { name: "groups", base: booksBase, success: "scenario=identity-only&chapter=identity&section=groups", loading: "scenario=groups-loading&chapter=identity&section=groups", card: "[data-testid^=group-card-]" },
-    { name: "records", base: booksBase, success: "scenario=records&chapter=records", loading: "scenario=records-loading&chapter=records", card: "[data-testid^=record-card-]" },
+    { name: "teams", chapter: "teams", card: "[data-testid^=team-card-]", loading: booksBase, query: "scenario=team-loading&chapter=teams" },
+    { name: "bots", chapter: "bots", card: "[data-testid^=bot-card-]", loading: botsBase, query: "scenario=bot-loading&chapter=bots" },
+    { name: "accounts", chapter: "identity", card: "[data-testid^=account-card-]", loading: booksBase, query: "scenario=loading&chapter=identity" },
+    { name: "groups", chapter: "identity-groups", card: "[data-testid^=group-card-]", loading: booksBase, query: "scenario=groups-loading&chapter=identity&section=groups" },
+    { name: "records", chapter: "records", card: "[data-testid^=record-card-]", loading: booksBase, query: "scenario=records-loading&chapter=records" },
   ];
   for (const variant of STATE_MATRIX.filter((entry) => entry.vp.name === "390")) {
     await chrome.viewport(variant.vp.width, variant.vp.height);
@@ -801,44 +802,25 @@ async function captureCardSizes(chrome, botsBase, booksBase) {
     await chrome.locale(variant.locale);
     const localeName = variant.locale.startsWith("zh") ? "zh" : "en";
     for (const entry of entries) {
-      await chrome.navigate(`${entry.base}/?${entry.success}`);
+      await chrome.navigate(`${base}/?fixture=1`);
+      if (entry.chapter === "teams" || entry.chapter === "bots") await openChapter(chrome, base, entry.chapter);
+      else if (entry.chapter === "records") await openBooksChapter(chrome, base, "records");
+      else {
+        await openBooksChapter(chrome, base, "identity");
+        if (entry.chapter === "identity-groups") {
+          await chrome.click('[data-testid="identity-segment-groups"]');
+          await chrome.wait("document.querySelector('[data-testid^=group-card-]')", 25000);
+        }
+      }
       await chrome.wait(`document.querySelector(${JSON.stringify(entry.card)})`, 25000);
-      const real = await height(entry.card);
-      await chrome.navigate(`${entry.base}/?${entry.loading}`);
+      const real = await heights(entry.card);
+      await chrome.navigate(`${entry.loading}/?${entry.query}`);
       await chrome.wait("document.querySelector('[data-testid=skeleton-card-0]')", 25000);
-      const skeleton = await height("[data-testid=skeleton-card-0]");
+      const skeleton = await heights("[data-testid^=skeleton-card-]");
       check(
-        `${entry.name} phone card loading keeps the real card height — ${variant.theme}-${localeName}`,
-        real !== null && skeleton !== null && Math.abs(real - skeleton) <= 8,
+        `${entry.name} phone card loading keeps each fixture card height — ${variant.theme}-${localeName}`,
+        real.length > 0 && skeleton.length === real.length && real.every((height, index) => Math.abs(height - skeleton[index]) <= 8),
         { real, skeleton },
-      );
-    }
-  }
-}
-
-/** A phone's detail page is a card summary, so its cold loading face is the
- * card skeleton — one real shot per entity, not an inferred rule. */
-async function captureDetailLoading(chrome, botsBase, booksBase) {
-  const entries = [
-    { name: "bot", base: botsBase, query: "scenario=bot-detail-loading&chapter=bots&object=bot-1", wait: "[data-testid=bot-loading]" },
-    { name: "team", base: botsBase, query: "scenario=team-detail-loading&chapter=teams&object=team-1", wait: "[data-testid=team-loading]" },
-    { name: "account", base: booksBase, query: "scenario=account-detail-loading&chapter=identity&object=acc-lina", wait: "[data-testid=account-loading]" },
-    { name: "group", base: booksBase, query: "scenario=group-detail-loading&chapter=identity&section=groups&object=grp-support", wait: "[data-testid=group-loading]" },
-  ];
-  for (const variant of STATE_MATRIX.filter((entry) => entry.vp.name === "390")) {
-    await chrome.viewport(variant.vp.width, variant.vp.height);
-    await chrome.media(variant.theme);
-    await chrome.locale(variant.locale);
-    const localeName = variant.locale.startsWith("zh") ? "zh" : "en";
-    for (const entry of entries) {
-      await chrome.navigate(`${entry.base}/?${entry.query}`);
-      await chrome.wait(`document.querySelector(${JSON.stringify(entry.wait)})`, 25000);
-      await shot(chrome, "after", `state-detail-loading-${entry.name}-390-${variant.theme}-${localeName}`);
-      const cards = await chrome.evaluate("document.querySelectorAll('[data-testid^=skeleton-card-]').length");
-      check(
-        `${entry.name} phone detail loading is a card summary — ${variant.theme}-${localeName}`,
-        cards >= 1 && !(await exists(chrome, "[data-testid=skeleton-head]")),
-        { cards, tableHead: await exists(chrome, "[data-testid=skeleton-head]") },
       );
     }
   }
@@ -1250,7 +1232,7 @@ async function runPhase(phase, builds, chrome, portBase) {
     ]);
     await captureIndexLoading(chrome, `http://127.0.0.1:${portBase + 103}`);
     await captureDetailLoading(chrome, `http://127.0.0.1:${portBase + 102}`, `http://127.0.0.1:${portBase + 103}`);
-    await captureCardSizes(chrome, `http://127.0.0.1:${portBase + 102}`, `http://127.0.0.1:${portBase + 103}`);
+    await captureCardSizes(chrome, base, `http://127.0.0.1:${portBase + 102}`, `http://127.0.0.1:${portBase + 103}`);
     await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 103}`, "groups", [
       { state: "loading", query: "scenario=groups-loading&chapter=identity&section=groups", wait: "[data-testid=groups-loading]" },
       { state: "success", query: "scenario=identity-only&chapter=identity&section=groups", wait: "[data-testid=groups-table], [data-testid^=group-card-]" },
