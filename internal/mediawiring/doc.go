@@ -32,6 +32,13 @@
 // model cannot switch enforce to shadow or fail-open. It never calls a provider
 // during validation and never fabricates an answer.
 //
+// vision_ground is the visual grounding tool. It accepts a Desk observe frame
+// (streamed through the paired loopback client) or a layerfs/data/https image
+// reference, asks a tenant-configured TypeSafe decision model or a
+// vision-capable OpenAI-compatible llm where a UI element is, and returns a
+// normalized bbox plus a suggested action. The provider/model is tenant
+// configuration; the tool schema has no model argument.
+//
 // # Per-Bot media selection
 //
 // image and video use a route map over every model the tenant declares. The

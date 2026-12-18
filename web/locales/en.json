@@ -818,6 +818,7 @@
   "identity.capability.approval_read": "View approvals",
   "identity.capability.approval_write": "Start approvals",
   "identity.capability.decision_ask": "Request decisions",
+  "identity.capability.vision_ground": "Ground visual targets",
   "identity.accounts.identityByDeployment": "Identity is decided by the deployment",
   "identity.accounts.tab.bots": "Bot",
   "time.today": "Today %{time}",

@@ -154,6 +154,7 @@ func TestAuthorizeKeysUseThePermissionRegistry(t *testing.T) {
 		{"creation-install", call("creation", `{"action":"install","id":"demo.panel"}`), access.KeyPluginLifecycleInstall, "session", testSession.String()},
 		{"media", call("image_generate", `{"prompt":"x"}`), access.KeyMediaInvoke, "session", testSession.String()},
 		{"decision", call("decision_ask", `{}`), access.KeyDecisionAsk, "session", testSession.String()},
+		{"vision", call("vision_ground", `{}`), access.KeyVisionGround, "session", testSession.String()},
 		{"plugin-tool", call("vendor_tool", `{}`), access.KeyPluginInvoke, "session", testSession.String()},
 	}
 	for _, test := range cases {
@@ -198,6 +199,35 @@ func TestCreationInstallNeedsLifecycleKey(t *testing.T) {
 		call("creation", `{"action":"install","id":"demo.panel"}`)), agent.ToolAccessPermissionDenied)
 	if refusal.Key != access.KeyPluginLifecycleInstall || refusal.Reason != "missing_key" {
 		t.Fatalf("install refusal = %+v", refusal)
+	}
+}
+
+// vision_ground reads a screen frame and spends a vision provider credential,
+// so it requires vision.ground (task 4.2a).
+func TestVisionGroundRequiresTheVisionGroundPermission(t *testing.T) {
+	denied := access.KeyVisionGround + "/" + testSession.String()
+	fake := &fakeAccess{
+		principal: access.Principal{TenantID: testTenant, AccountID: testAccount},
+		decisions: map[string]access.Decision{
+			denied: {
+				Allow: false, Key: access.KeyVisionGround, Reason: access.ReasonMissingKey,
+				Detail: "harness holds no vision.ground",
+			},
+		},
+	}
+	auth := newTestAuthorizer(t, fake)
+	refusal := wantAccessError(t, auth.AuthorizeToolCall(context.Background(), testScope,
+		call("vision_ground", `{}`)), agent.ToolAccessPermissionDenied)
+	if refusal.Key != access.KeyVisionGround || refusal.Reason != "missing_key" {
+		t.Fatalf("vision refusal = %+v", refusal)
+	}
+
+	fake.decisions = nil
+	if err := auth.AuthorizeToolCall(context.Background(), testScope, call("vision_ground", `{}`)); err != nil {
+		t.Fatalf("vision.ground grant refused: %v", err)
+	}
+	if len(fake.authorized) != 2 || fake.authorized[1].Key != access.KeyVisionGround {
+		t.Fatalf("authorize calls = %+v", fake.authorized)
 	}
 }
 

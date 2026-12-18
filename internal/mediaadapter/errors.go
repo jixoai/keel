@@ -122,6 +122,7 @@ const (
 	FamilyTTS      = "tts"
 	FamilySTT      = "stt"
 	FamilyDecision = "decision"
+	FamilyVision   = "vision"
 )
 
 func configError(family, op, message string) *Error {

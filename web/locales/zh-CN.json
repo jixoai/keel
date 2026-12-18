@@ -818,6 +818,7 @@
   "identity.capability.approval_read": "查看审批",
   "identity.capability.approval_write": "发起审批",
   "identity.capability.decision_ask": "请求决策",
+  "identity.capability.vision_ground": "视觉定位",
   "identity.accounts.identityByDeployment": "身份由部署决定",
   "identity.accounts.tab.bots": "Bot",
   "time.today": "今天 %{time}",

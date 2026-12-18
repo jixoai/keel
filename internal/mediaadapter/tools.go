@@ -147,6 +147,10 @@ func requestEchoWithFacts(request any, facts *RequestFacts) any {
 		echo.ImageInputs = facts.ImageInputs
 		echo.BodyBytesEstimate = facts.BodyBytesEstimate
 		return echo
+	case visionRequestEcho:
+		echo.ImageInputs = facts.ImageInputs
+		echo.BodyBytesEstimate = facts.BodyBytesEstimate
+		return echo
 	}
 	return request
 }

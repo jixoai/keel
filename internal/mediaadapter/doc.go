@@ -1,6 +1,6 @@
 // Package mediaadapter is the agent-facing adapter layer for the media
 // provider families: image generation, video generation, speech synthesis and
-// transcription, and structured decisions.
+// transcription, structured decisions, and visual grounding.
 //
 // # Position in the stack
 //

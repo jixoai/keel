@@ -133,6 +133,11 @@ const (
 	KeyApprovalRead  = "approval.read"
 	KeyApprovalWrite = "approval.write"
 	KeyDecisionAsk   = "decision.ask"
+	// KeyVisionGround is the visual grounding tool (change
+	// keel-cu-ownerbot-team, task 4.2a). It reads one screen frame and spends a
+	// configured vision provider credential, so it is a resource-scoped tool
+	// action like decision.ask, never implied by media.invoke/model.invoke.
+	KeyVisionGround = "vision.ground"
 
 	// Secrets. Reads are split so metadata can be shown without exposing the
 	// value; there is no coarse secret.read that would include both.
@@ -397,6 +402,7 @@ var keyCatalog = []KeySpec{
 	key(KeyApprovalRead, "Ask a human for input", RiskNormal, RelationViewer, resourceScopes...),
 	key(KeyApprovalWrite, "Request human approvals", RiskHigh, RelationEditor, resourceScopes...),
 	key(KeyDecisionAsk, "Ask decision models", RiskHigh, RelationViewer, resourceScopes...),
+	key(KeyVisionGround, "Ground visual targets", RiskHigh, RelationViewer, resourceScopes...),
 
 	// Secrets.
 	key(KeySecretReadMetadata, "Read secret metadata", RiskNormal, RelationNone, tenantScopes...),

@@ -3,10 +3,11 @@
 //
 // This package is deliberately small: it discovers the loopback endpoint,
 // resolves the Keel-issued Bearer token from the raw DESK_CU_TOKEN_FILE (or
-// DESK_CU_TOKEN), performs the Profile reads/writes configure_cu needs, and
-// (pairing.go) claims/rotates/revokes the token. It never executes observe/act,
-// never logs a token, and never follows a redirect. A deployment without a
-// paired token fails closed with ErrAuthMissing.
+// DESK_CU_TOKEN), performs the Profile reads/writes configure_cu needs, reads
+// snapshot frame metadata/bytes for visual grounding (never buffering a frame),
+// and (pairing.go) claims/rotates/revokes the token. It never executes
+// observe/act, never logs a token, and never follows a redirect. A deployment
+// without a paired token fails closed with ErrAuthMissing.
 package deskcu
 
 import (
@@ -42,8 +43,31 @@ var ErrUnavailable = errors.New("deskcu: Desk CU endpoint is unavailable")
 
 const (
 	maxResponseBytes = 8 << 20
-	defaultTimeout   = 10 * time.Second
+	// maxFrameBytes is the contract's single-frame encoding ceiling. A frame
+	// stream is bounded before any byte is read into the process.
+	maxFrameBytes  = 8 << 20
+	defaultTimeout = 10 * time.Second
 )
+
+// SnapshotFrame is the frame metadata of one observe/snapshot response
+// (contract §5.2). It carries no bytes.
+type SnapshotFrame struct {
+	Mode      string `json:"mode"`
+	Mime      string `json:"mime"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	Bytes     int64  `json:"bytes"`
+	SHA256    string `json:"sha256"`
+	Path      string `json:"path,omitempty"`
+	URL       string `json:"url,omitempty"`
+	ExpiresAt string `json:"expires_at,omitempty"`
+}
+
+// Snapshot is the subset of GET /cu/v1/snapshots/{id} visual grounding reads.
+type Snapshot struct {
+	SnapshotID string         `json:"snapshot_id"`
+	Frame      *SnapshotFrame `json:"frame"`
+}
 
 // TokenSource resolves the Bearer token for one request. The token value must
 // never appear in an error, log or audit detail.
@@ -484,6 +508,83 @@ func (c *HTTPClient) Examples(ctx context.Context) ([]Example, error) {
 		return nil, err
 	}
 	return envelope.Examples, nil
+}
+
+// SnapshotFrame implements GET /cu/v1/snapshots/{snapshot_id}?frame=file and
+// returns only the frame metadata. It never reads image bytes.
+func (c *HTTPClient) SnapshotFrame(ctx context.Context, snapshotID string) (SnapshotFrame, error) {
+	id, err := validateSnapshotID(snapshotID)
+	if err != nil {
+		return SnapshotFrame{}, err
+	}
+	path := "/cu/v1/snapshots/" + url.PathEscape(id) + "?frame=file"
+	var envelope struct {
+		SnapshotID string         `json:"snapshot_id"`
+		Frame      *SnapshotFrame `json:"frame"`
+	}
+	if _, err := c.do(ctx, http.MethodGet, path, nil, true, &envelope); err != nil {
+		return SnapshotFrame{}, err
+	}
+	if envelope.Frame == nil {
+		return SnapshotFrame{}, &APIError{Code: "invalid_response", Message: "snapshot has no frame metadata"}
+	}
+	return *envelope.Frame, nil
+}
+
+// OpenFrame implements GET /cu/v1/frames/{snapshot_id} as a streaming body.
+// The caller owns and closes the reader. A Content-Length over the contract
+// frame ceiling is refused before a byte is read.
+func (c *HTTPClient) OpenFrame(ctx context.Context, snapshotID string) (io.ReadCloser, error) {
+	id, err := validateSnapshotID(snapshotID)
+	if err != nil {
+		return nil, err
+	}
+	response, err := c.openStream(ctx, "/cu/v1/frames/"+url.PathEscape(id))
+	if err != nil {
+		return nil, err
+	}
+	if response.ContentLength > maxFrameBytes {
+		_ = response.Body.Close()
+		return nil, &APIError{
+			Code: "frame_too_large", Status: http.StatusRequestEntityTooLarge,
+			Message: fmt.Sprintf("frame exceeds the %d-byte contract limit", maxFrameBytes),
+		}
+	}
+	return response.Body, nil
+}
+
+func validateSnapshotID(snapshotID string) (string, error) {
+	id := strings.TrimSpace(snapshotID)
+	if id == "" || len(id) > 200 || strings.ContainsAny(id, "\x00\r\n\t/\\") {
+		return "", &APIError{Code: "invalid_argument", Status: http.StatusBadRequest, Message: "snapshot id is invalid"}
+	}
+	return id, nil
+}
+
+// openStream sends one Bearer GET and returns the live response body. The
+// token lives only in the request header; an error path never formats it.
+func (c *HTTPClient) openStream(ctx context.Context, path string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	if err != nil {
+		return nil, &APIError{Code: "desk_unavailable", Message: "build request"}
+	}
+	request.Header.Set("Accept", "image/*")
+	request.Header.Set("Desk-CU-Contract", strconv.Itoa(ContractVersion))
+	token, tokenErr := c.token.Token(ctx)
+	if tokenErr != nil {
+		return nil, tokenErr
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
+	response, err := c.http.Do(request)
+	if err != nil {
+		return nil, &APIError{Code: "desk_unavailable", Message: "request failed"}
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		defer response.Body.Close()
+		raw, _ := io.ReadAll(io.LimitReader(response.Body, 64<<10))
+		return nil, applyRetryAfter(decodeError(response.StatusCode, raw), response.Header)
+	}
+	return response, nil
 }
 
 // PutProfile implements PUT /cu/v1/profiles/{id}.

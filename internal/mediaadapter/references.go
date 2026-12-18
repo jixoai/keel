@@ -47,8 +47,46 @@ type BlobReference struct {
 	Size int64
 }
 
-// MediaInput is one resolved image input: either a pass-through URL (https or
-// a data URL) or a layerfs blob. Exactly one is set.
+// StreamReference is one image stream a provider wire can copy through a
+// base64 encoder without materializing it. It is used for a Desk frame fetched
+// through the loopback token client: the bytes never enter a []byte or a
+// base64 string in this process. Open is invoked once per request send, never
+// during the body-size measurement pass.
+type StreamReference struct {
+	// Source is a short, credential-free label for failure facts and result
+	// metadata ("desk_frame").
+	Source string
+	Mime   string
+	Size   int64
+	// MaxBytes bounds Size. Non-positive uses DefaultAssetBytes.
+	MaxBytes int64
+	// SHA256 and SnapshotID are optional metadata, never content.
+	SHA256     string
+	SnapshotID string
+	Open       func() (io.ReadCloser, error)
+}
+
+// Valid reports whether the stream can be copied safely. A size is required:
+// it is what makes both the request-size estimate and the read bound exact.
+func (s *StreamReference) Valid() bool {
+	if s == nil || s.Open == nil {
+		return false
+	}
+	if supportedImageMIME(s.Mime) == "" {
+		return false
+	}
+	if s.Size <= 0 {
+		return false
+	}
+	limit := s.MaxBytes
+	if limit <= 0 {
+		limit = DefaultAssetBytes
+	}
+	return s.Size <= limit
+}
+
+// MediaInput is one resolved image input: a pass-through URL (https or a data
+// URL), a layerfs blob, or a bounded stream (a Desk frame). Exactly one is set.
 //
 // DataMime and DataBytes describe a validated data: URL so failure envelopes
 // can report source/mime/size without echoing the payload. They are zero for
@@ -57,20 +95,21 @@ type BlobReference struct {
 type MediaInput struct {
 	URL       string
 	Blob      *BlobReference
+	Stream    *StreamReference
 	DataMime  string
 	DataBytes int64
 }
 
 // IsZero reports that the input is absent.
 func (m MediaInput) IsZero() bool {
-	return strings.TrimSpace(m.URL) == "" && m.Blob == nil
+	return strings.TrimSpace(m.URL) == "" && m.Blob == nil && m.Stream == nil
 }
 
 // LegacyURL returns the string form for a provider that only understands
-// URL/data references. A blob has no legacy string form (streaming is
-// required); providers must consume Blob instead.
+// URL/data references. A blob or stream has no legacy string form (streaming
+// is required); providers must consume Blob/Stream instead.
 func (m MediaInput) LegacyURL() string {
-	if m.Blob != nil {
+	if m.Blob != nil || m.Stream != nil {
 		return ""
 	}
 	return m.URL
