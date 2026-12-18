@@ -55,7 +55,7 @@
    全部 `ACTIVE`（`cmd/keel/serve.go:1324`）；
 5. 运行时就绪后才启动 SSE hub——启动失败不能占住连接池（`cmd/keel/serve.go:973`）；
 6. 构建产品层（decisions、triggers、subagents、plugins），并把 Harness API 挂在 HTTP 边缘旁
-   （`cmd/keel/serve.go:1734`、`:294`）。
+   （`cmd/keel/serve.go:1734`、`:295`）。
 
 默认 loadout 是权威装配（`internal/loadout/loadout.go:63`；见 `docs/LOADOUT.md` §2）：
 

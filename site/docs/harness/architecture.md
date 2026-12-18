@@ -60,7 +60,7 @@ order, and the order *is* the safety contract (`cmd/keel/serve.go:80`):
 5. start the SSE hub only after the runtime is up, so a boot failure cannot
    park a pool connection (`cmd/keel/serve.go:973`);
 6. build the product layer (decisions, triggers, sub-agents, plugins) and mount
-   the Harness API next to the HTTP edge (`cmd/keel/serve.go:1734`, `:294`).
+   the Harness API next to the HTTP edge (`cmd/keel/serve.go:1734`, `:295`).
 
 The default loadout is the assembly of record
 (`internal/loadout/loadout.go:63`; documented in `docs/LOADOUT.md` §2):
