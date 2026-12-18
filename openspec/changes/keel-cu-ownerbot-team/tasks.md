@@ -26,9 +26,9 @@
 
 ## 3. Captain 文本模型与 no-thinking 策略
 
-- [ ] 3.1 复用现有 `Bot.DefaultReasoning` 与输入 `reasoningLevel`（不改 `ModelRef`；不重复实现解析）：为 Captain 配置默认 `modelKind=text`、`defaultReasoning=off` 的策略/模板；验收：配置与解析测试（含输入覆盖/跨模型不继承回归）
-- [ ] 3.2 启动前校验 Captain 默认模型支持 `off`，不支持时返回可读配置错误且不创建半启动会话；验收：负向测试
-- [ ] 3.3 首期 Captain 必须为文本模型；realtime 模型不可作为 Captain（仅可选语音 surface）；验收：配置校验/负向测试
+- [x] 3.1 复用现有 `Bot.DefaultReasoning` 与输入 `reasoningLevel`（不改 `ModelRef`；不重复实现解析）：为 Captain 配置默认 `modelKind=text`、`defaultReasoning=off` 的策略/模板；验收：配置与解析测试（含输入覆盖/跨模型不继承回归）；证据：PR #492（squash `48d69fc`），Go 测试通过；P2 见 jixoai/keel#493
+- [x] 3.2 启动前校验 Captain 默认模型支持 `off`，不支持时返回可读配置错误且不创建半启动会话；验收：负向测试；证据：PR #492（squash `48d69fc`），StartBotSession 调用 0 断言通过
+- [x] 3.3 首期 Captain 必须为文本模型；realtime 模型不可作为 Captain（仅可选语音 surface）；验收：配置校验/负向测试（含实际默认模型 family/可执行性、owner tool/binding/session-aware gate）；证据：PR #492（squash `48d69fc`）
 - [ ] 3.4 Captain 只做编排：工具路由、调用、验证、停止、汇总；支持调用 thinking 成员/工具；验收：Captain 调用链/停止/超时测试
 
 ## 4. Decision/Jev、Desk 工具桥与事件
