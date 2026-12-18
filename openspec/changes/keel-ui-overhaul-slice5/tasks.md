@@ -73,18 +73,23 @@
   clean；`openspec validate --strict` valid；books 37/37、bots-teams 34/34、i18n 13/13、
   board TUI 43/43、board i18n 5/5、board web 14/14、conversation TUI 18/18、
   conversation web 3/3 + 1/1、approval prompt 15/15、App 28/28、table-geometry 3/3、
-  settings-secrets 5/5、http.error 3/3、filter-close 2/2、reduced-motion 2/2、
-  slice5 TUI evidence 4/4。
-- 证据：`evidence/20261218-slice5/` — **573/573 checks、296 shots（275 unique）、5 组
+  settings-secrets 5/5、http.error 3/3、work-navigation 8/8、filter-close 2/2、
+  reduced-motion 2/2、slice5 TUI evidence 4/4、teams.web tooltip 1/1。
+  新增：Board Escape 在 `--target web` 与 TUI 都真实关闭并保留筛选；Teams tooltip
+  hover 集成用例；Records export 44px 由浏览器证据断言。
+- 证据：`evidence/20261218-slice5/` — **674/674 checks、296 shots（275 unique）、5 组
   真实 nsh TUI cell dump、UNCOVERED=0、console 0/0、overflow 0**；成功面
   1280/390 × light/dark × zh/en before/after；Records 五态真实 App 壳（系统栏 + 一级
-  导航）after-only；`baseCommit=bf559856`（v0.26.0）、`codeCommit=e0dccc8e`、
-  `captureStartedAt=2026-12-18T08:28:07.452Z`、`sourceDirtyAtCapture=[]`；fail-before
+  导航）after-only；`baseCommit=f355724d`（最新 main）、`codeCommit=601041fa`、
+  `captureStartedAt=2026-12-18T09:51:42.842Z`、`generatedAt=2026-12-18T09:54:30.809Z`、`sourceDirtyAtCapture=[]`；fail-before
   日志证明 Live/频道行/英文中文兜底/`1 filters`/TUI 字形五条断言在基线失败。
-- 取舍：Board/Bots/Teams/Identity/Secrets 的非成功态仍由场景 harness 驱动（真实 fixture
-  无法表达这些失败），但 harness 现在带真实系统栏与章节导航；Records 五态与普通产品
-  路径走真实 App。自动测试无法用合成 Escape 关闭 NSH overlay（TUI/web 测试宿主都不
-  投递该键），因此 Escape 的共同关闭函数由 `filter-close.test.ts` 与浏览器 Done 路径
-  覆盖；真实浏览器按 Esc 的反向退化仍建议复核时手测。
+- 取舍：Board/Bots/Teams/Identity/Secrets 的非成功态由场景 harness 驱动（真实 fixture
+  无法表达这些失败），但 harness 已使用真实 `SystemBar`/`BooksChrome`/`SettingsFrame`
+  与同一 pending-approval 徽标；`capture.mjs` 逐张断言系统栏 + 章节导航/设置框 + 徽标。
+  Records 五态与普通产品路径走真实 App。Escape 的 overlay 路径由 `FilterSheetEscape`
+  在 sheet 内绑定 keymap，`--target web` 与 TUI 用例都断言 Sheet 关闭且筛选保留。
+  焦点/Tab 顺序与 App 级 reduced-motion 动画集成未新增单测（NSH 测试 API 不暴露当前
+  焦点，动画不可读），已在本文件 §2.2/§2.3 如实降级；团队配合复核时手测。
 - 未覆盖：原生窗口/真机触控/真实后端与 DB 不在本机范围；`web/src/ui/kit/**`（#466）与
-  设置首页（#381）未动。
+  设置首页（#381）未动。`fail-before.txt` 与 `probes/baseline-probes.test.tsx` 可复现
+  五条基线失败（`.gitignore` 不再吞掉 .txt）。
