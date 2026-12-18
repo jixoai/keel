@@ -121,6 +121,65 @@ func TestSubmitSucceedsAndClientJobIDIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestConcurrentClientJobIDReturnsOneJob(t *testing.T) {
+	var (
+		mu    sync.Mutex
+		calls int
+	)
+	service := testService(t, t.TempDir(), runnerFunc(func(context.Context, Job) (Result, error) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+		return Result{Model: "once"}, nil
+	}), "")
+	service.Start(context.Background())
+	t.Cleanup(service.Close)
+
+	const writers = 8
+	ids := make(chan string, writers)
+	errs := make(chan error, writers)
+	var wg sync.WaitGroup
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			job, err := service.Submit(context.Background(), tenantA, SubmitRequest{
+				Kind:        KindVideo,
+				ClientJobID: "same-client-key",
+				Input:       Input{Prompt: "once"},
+			})
+			if err != nil {
+				errs <- err
+				return
+			}
+			ids <- job.ID
+		}()
+	}
+	wg.Wait()
+	close(ids)
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent Submit: %v", err)
+	}
+	unique := map[string]bool{}
+	for id := range ids {
+		unique[id] = true
+	}
+	if len(unique) != 1 {
+		t.Fatalf("unique job ids = %v, want one", unique)
+	}
+	var jobID string
+	for id := range unique {
+		jobID = id
+	}
+	waitStatus(t, service, tenantA, jobID, StatusSucceeded)
+	mu.Lock()
+	defer mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("runner calls = %d, want 1", calls)
+	}
+}
+
 func TestFailureEnvelopeAndProviderTaskID(t *testing.T) {
 	service := testService(t, t.TempDir(), runnerFunc(func(context.Context, Job) (Result, error) {
 		return Result{}, &RunError{

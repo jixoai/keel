@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // journal is the tenant-scoped durable job store.
@@ -84,15 +85,24 @@ func (j *journal) reserveIdempotency(tenant, clientJobID, jobID string) (string,
 	if !errors.Is(err, fs.ErrExist) {
 		return "", false, fmt.Errorf("reserve media job idempotency record: %w", err)
 	}
-	raw, readErr := os.ReadFile(path)
-	if readErr != nil {
-		return "", false, fmt.Errorf("read media job idempotency record: %w", readErr)
+	// The winner created the file with O_EXCL and is writing it now. A
+	// concurrent loser can observe the empty/partial record; retry briefly
+	// instead of reporting corruption. A crashed winner still fails closed.
+	var lastErr error
+	for attempt := 0; attempt < 200; attempt++ {
+		raw, readErr := os.ReadFile(path)
+		if readErr == nil {
+			var record idempotencyRecord
+			if err := json.Unmarshal(raw, &record); err == nil && strings.TrimSpace(record.JobID) != "" {
+				return record.JobID, false, nil
+			}
+			lastErr = errors.New("media job idempotency record is empty or corrupt")
+		} else {
+			lastErr = readErr
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
-	var record idempotencyRecord
-	if err := json.Unmarshal(raw, &record); err != nil || strings.TrimSpace(record.JobID) == "" {
-		return "", false, errors.New("media job idempotency record is corrupt")
-	}
-	return record.JobID, false, nil
+	return "", false, fmt.Errorf("read media job idempotency record: %w", lastErr)
 }
 
 func (j *journal) removeIdempotency(tenant, clientJobID string) {
