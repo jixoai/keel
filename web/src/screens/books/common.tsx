@@ -763,6 +763,10 @@ export function PageLoading(props: {
   /** Identity lines inside an avatar card (a group has one; a Bot or Team has
    * a title and its muted second line). */
   avatarLines?: 1 | 2;
+  /** Text metrics of the card family's own lines (title / caption / meta). */
+  cardSecondHeight?: number;
+  cardIdentityGap?: number;
+  cardMetaHeight?: number;
 }) {
   const rows = () => Math.max(5, props.rows ?? 6);
   const label = () => props.label ?? t("common.loading");
@@ -773,6 +777,9 @@ export function PageLoading(props: {
     return Math.max(0, lines);
   };
   const avatarLines = (): number => Math.max(1, props.avatarLines ?? 2);
+  const secondHeight = () => props.cardSecondHeight ?? typeScale["2xs"];
+  const identityGap = () => props.cardIdentityGap ?? space.md;
+  const metaHeight = () => props.cardMetaHeight ?? typeScale.base;
   const shape = (): "table" | "cards" | "rows" => props.shape ?? (isMobile() ? "cards" : "table");
   // A detail loader without a table template still gets four equal text
   // tracks; a list passes its real template so geometry is shared, never px.
@@ -881,10 +888,10 @@ export function PageLoading(props: {
                   <If when={avatar()}>
                     <Skeleton testID="skeleton-card-avatar" width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
                   </If>
-                  <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: avatar() ? space.md : 0 }}>
+                  <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: avatar() ? identityGap() : 0 }}>
                     <Skeleton width={avatar() ? "60%" : "75%"} height={typeScale.base} accessibilityLabel={label()} />
                     <If when={avatarLines() > 1}>
-                      <Skeleton width={avatar() ? "40%" : "55%"} height={typeScale["2xs"]} accessibilityLabel={label()} />
+                      <Skeleton width={avatar() ? "40%" : "55%"} height={secondHeight()} accessibilityLabel={label()} />
                     </If>
                   </View>
                   <Skeleton width={64} height={18} radius={radius.pill} accessibilityLabel={label()} />
