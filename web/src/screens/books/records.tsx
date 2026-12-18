@@ -594,6 +594,7 @@ function RecordsGrid(props: { selectedId: () => string | null; inline: boolean }
                         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
                           {eventActor(event())}
                         </Text>
+                        {/* kit-icon: allow-symbol-child the actor→object relation arrow is prose punctuation, not an icon */}
                         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>→</Text>
                         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
                           {eventObject(event())}
