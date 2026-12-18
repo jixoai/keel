@@ -469,8 +469,9 @@ func TestDecisionBoxSendsTheTypeSafeDangerZoneHeader(t *testing.T) {
 	}
 }
 
-// A box answer is a normalized [0,1] rectangle. A provider that returns an
-// out-of-range edge or an inverted rectangle is a contract violation, not a
+// A box answer is a normalized [0,1] rectangle with all four edges and a
+// confidence. A provider that returns a missing edge, an out-of-range edge, a
+// degenerate/inverted rectangle or no confidence is a contract violation, not a
 // decision the host may pass to an executor (task 4.1 structured validation).
 func TestDecisionBoxAnswerValidation(t *testing.T) {
 	cases := []struct {
@@ -480,13 +481,33 @@ func TestDecisionBoxAnswerValidation(t *testing.T) {
 	}{
 		{
 			name:   "edge outside the unit square",
-			answer: `{"type":"box","box":{"top":-0.1,"bottom":0.4,"left":0.2,"right":0.6}}`,
+			answer: `{"type":"box","box":{"top":-0.1,"bottom":0.4,"left":0.2,"right":0.6},"confidence":0.9}`,
 			field:  "answers.target.box.top",
 		},
 		{
+			name:   "missing edge",
+			answer: `{"type":"box","box":{"top":0.1,"bottom":0.4,"left":0.2},"confidence":0.9}`,
+			field:  "answers.target.box.right",
+		},
+		{
 			name:   "inverted edges",
-			answer: `{"type":"box","box":{"top":0.5,"bottom":0.4,"left":0.2,"right":0.6}}`,
+			answer: `{"type":"box","box":{"top":0.5,"bottom":0.4,"left":0.2,"right":0.6},"confidence":0.9}`,
 			field:  "answers.target.box",
+		},
+		{
+			name:   "zero-area rectangle",
+			answer: `{"type":"box","box":{"top":0.4,"bottom":0.4,"left":0.2,"right":0.6},"confidence":0.9}`,
+			field:  "answers.target.box",
+		},
+		{
+			name:   "missing confidence",
+			answer: `{"type":"box","box":{"top":0.1,"bottom":0.4,"left":0.2,"right":0.6}}`,
+			field:  "answers.target.confidence",
+		},
+		{
+			name:   "confidence outside the unit interval",
+			answer: `{"type":"box","box":{"top":0.1,"bottom":0.4,"left":0.2,"right":0.6},"confidence":1.5}`,
+			field:  "answers.target.confidence",
 		},
 	}
 	for _, tc := range cases {

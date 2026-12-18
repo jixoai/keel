@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -344,4 +345,95 @@ func TestCreateSpawnedSessionOwnsTheMemberBot(t *testing.T) {
 	if err := st.CreateSpawnedSession(ctx, parentAccount.TenantID, parent, uuid.New(), "missing-bot"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing member err = %v, want ErrNotFound", err)
 	}
+}
+
+// assertDecisionModelBotOwnershipRefused pins the shared ownership seam: every
+// producer that creates a session owned by a Bot (generic create, trigger fire,
+// sub-agent spawn, inherited child) must refuse a decision model before any
+// session row is written, while a text Bot keeps working.
+func assertDecisionModelBotOwnershipRefused(t *testing.T, st *Store, account AccountRecord, textBot, decisionBot BotRecord) {
+	t.Helper()
+	ctx := context.Background()
+	tenant := account.TenantID
+
+	// Generic session create and trigger fire both go through CreateOwnedSession.
+	refused := uuid.New()
+	err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: refused, BotID: decisionBot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	})
+	if !errors.Is(err, ErrDecisionModelSessionSubject) {
+		t.Fatalf("decision owned session err = %v, want %v", err, ErrDecisionModelSessionSubject)
+	}
+	if _, err := st.GetSessionOwnership(ctx, tenant, refused); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("refused session row = %v, want ErrNotFound", err)
+	}
+
+	// The same write for a text Bot is unchanged.
+	parent := uuid.New()
+	if err := st.CreateOwnedSession(ctx, SessionOwnership{
+		TenantID: tenant, SessionID: parent, BotID: textBot.ID,
+		AccountID: account.ID, CreatedByAccountID: account.ID,
+	}); err != nil {
+		t.Fatalf("text bot owned session: %v", err)
+	}
+
+	// Sub-agent spawn naming the decision member.
+	spawned := uuid.New()
+	if err := st.CreateSpawnedSession(ctx, tenant, parent, spawned, decisionBot.ID); !errors.Is(err, ErrDecisionModelSessionSubject) {
+		t.Fatalf("decision spawn err = %v, want %v", err, ErrDecisionModelSessionSubject)
+	}
+	if _, err := st.GetSessionOwnership(ctx, tenant, spawned); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("refused spawned row = %v, want ErrNotFound", err)
+	}
+
+	// Inherit path: the parent's Bot is changed to a decision model after the
+	// parent session exists. A new child must still be refused.
+	updated, err := st.GetBot(ctx, tenant, textBot.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated.ModelKind = "DECISION"
+	if _, err := st.UpdateBot(ctx, updated, false); err != nil {
+		t.Fatal(err)
+	}
+	inherited := uuid.New()
+	if err := st.CreateSessionLikeParent(ctx, tenant, parent, inherited); !errors.Is(err, ErrDecisionModelSessionSubject) {
+		t.Fatalf("decision inherit err = %v, want %v", err, ErrDecisionModelSessionSubject)
+	}
+	if _, err := st.GetSessionOwnership(ctx, tenant, inherited); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("refused inherited row = %v, want ErrNotFound", err)
+	}
+}
+
+func TestDecisionModelBotCannotOwnASession(t *testing.T) {
+	st := readyTestStore(t)
+	ctx := context.Background()
+	account, _, profile, textBot := identityFixture(t, st)
+	decisionBot, err := st.CreateBot(ctx, BotRecord{
+		TenantID: account.TenantID, ID: "decision-session-bot", Name: "Decision",
+		ProfileID: profile.ID, ModelKind: "Decision",
+		DefaultModel: json.RawMessage(`{"providerId":"magpie","modelId":"qwen"}`),
+		Harness:      json.RawMessage(`{"tools":[],"context":{"permissions":[]}}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertDecisionModelBotOwnershipRefused(t, st, account, textBot, decisionBot)
+}
+
+func TestDecisionModelBotCannotOwnASessionSQLite(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "decision-owner.db"))
+	ctx := context.Background()
+	account, _, profile, textBot := sqliteIdentityFixture(t, st)
+	decisionBot, err := st.CreateBot(ctx, BotRecord{
+		TenantID: account.TenantID, ID: "decision-session-bot", Name: "Decision",
+		ProfileID: profile.ID, ModelKind: "DECISION",
+		DefaultModel: json.RawMessage(`{"providerId":"magpie","modelId":"qwen"}`),
+		Harness:      json.RawMessage(`{"tools":[],"context":{"permissions":[]}}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertDecisionModelBotOwnershipRefused(t, st, account, textBot, decisionBot)
 }

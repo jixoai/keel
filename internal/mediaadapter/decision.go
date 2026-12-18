@@ -760,26 +760,47 @@ func validateAnswers(questions map[string]DecisionQuestion, answers map[string]j
 		case QuestionBox:
 			var answer struct {
 				Box *struct {
-					Top    float64 `json:"top"`
-					Bottom float64 `json:"bottom"`
-					Left   float64 `json:"left"`
-					Right  float64 `json:"right"`
+					Top    *float64 `json:"top"`
+					Bottom *float64 `json:"bottom"`
+					Left   *float64 `json:"left"`
+					Right  *float64 `json:"right"`
 				} `json:"box"`
+				Confidence *float64 `json:"confidence"`
 			}
 			if err := json.Unmarshal(raw, &answer); err != nil || answer.Box == nil {
 				add("answers."+id, "box answer must carry a box")
-			} else {
-				box := answer.Box
-				for name, edge := range map[string]float64{
-					"top": box.Top, "bottom": box.Bottom, "left": box.Left, "right": box.Right,
-				} {
-					if edge < 0 || edge > 1 {
-						add("answers."+id+".box."+name, "box edge must be a fraction between 0 and 1")
-					}
+				continue
+			}
+			box := answer.Box
+			edges := []struct {
+				name  string
+				value *float64
+			}{
+				{"top", box.Top}, {"bottom", box.Bottom}, {"left", box.Left}, {"right", box.Right},
+			}
+			complete := true
+			for _, edge := range edges {
+				if edge.value == nil {
+					// A missing edge is not 0: the answer is incomplete, not a
+					// box touching the origin.
+					add("answers."+id+".box."+edge.name, "box edge must be present")
+					complete = false
+					continue
 				}
-				if box.Top > box.Bottom || box.Left > box.Right {
-					add("answers."+id+".box", "box edges are inverted")
+				if *edge.value < 0 || *edge.value > 1 {
+					add("answers."+id+".box."+edge.name, "box edge must be a fraction between 0 and 1")
 				}
+			}
+			if complete {
+				if *box.Top >= *box.Bottom || *box.Left >= *box.Right {
+					add("answers."+id+".box",
+						"box must be a non-degenerate rectangle (top < bottom and left < right)")
+				}
+			}
+			if answer.Confidence == nil {
+				add("answers."+id+".confidence", "box answers must carry confidence")
+			} else if *answer.Confidence < 0 || *answer.Confidence > 1 {
+				add("answers."+id+".confidence", "confidence must be between 0 and 1")
 			}
 		}
 	}

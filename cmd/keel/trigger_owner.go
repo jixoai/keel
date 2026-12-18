@@ -46,6 +46,14 @@ func (o triggerBotOwner) ResolveTriggerBot(ctx context.Context, tenantID uuid.UU
 	if bot.Archived {
 		return harnessext.TriggerBot{}, fmt.Errorf("%w: bot %q", harnessext.ErrTriggerBotArchived, botID)
 	}
+	// A decision model is a capability endpoint, not a session subject. Refuse
+	// at resolution so the fire fails before the session-ownership write; the
+	// store re-checks the same rule inside the transaction.
+	if strings.EqualFold(strings.TrimSpace(bot.ModelKind), "decision") {
+		return harnessext.TriggerBot{}, fmt.Errorf(
+			"%w: bot %q is a decision model and cannot own a session; call it through the decision_ask tool",
+			store.ErrDecisionModelSessionSubject, botID)
+	}
 	profile, err := o.store.GetProfile(ctx, tenantID, bot.ProfileID)
 	if errors.Is(err, store.ErrNotFound) {
 		return harnessext.TriggerBot{}, fmt.Errorf("%w: bot %q has no profile", harnessext.ErrTriggerBotMissing, botID)

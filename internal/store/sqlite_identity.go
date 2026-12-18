@@ -4464,15 +4464,16 @@ func readSessionOwnershipSQLite(ctx context.Context, q sqliteIdentityQuerier, te
 
 func verifySessionOwnerTargetsSQLite(ctx context.Context, tx storage.Tx, ownership SessionOwnership) error {
 	var (
-		archived int64
-		rawOwner string
+		archived  int64
+		rawOwner  string
+		modelKind string
 	)
 	err := tx.QueryRow(ctx,
-		`SELECT b.archived, p.account_id
+		`SELECT b.archived, p.account_id, b.model_kind
 		   FROM bots b
 		   JOIN profiles p ON p.tenant_id = b.tenant_id AND p.profile_id = b.profile_id
 		  WHERE b.tenant_id = ?1 AND b.bot_id = ?2`,
-		ownership.TenantID.String(), ownership.BotID).Scan(&archived, &rawOwner)
+		ownership.TenantID.String(), ownership.BotID).Scan(&archived, &rawOwner, &modelKind)
 	if errors.Is(err, ErrNotFound) {
 		return identityWriteError("create owned session", err)
 	}
@@ -4485,6 +4486,10 @@ func verifySessionOwnerTargetsSQLite(ctx context.Context, tx storage.Tx, ownersh
 	}
 	if archived != 0 {
 		return fmt.Errorf("%w: bot %q is archived and refuses new sessions", ErrConflict, ownership.BotID)
+	}
+	if isDecisionModelKind(modelKind) {
+		return fmt.Errorf("%w: bot %q is a decision model; call it through the decision_ask tool",
+			ErrDecisionModelSessionSubject, ownership.BotID)
 	}
 	if ownerAcct != ownership.AccountID {
 		return conflictIdentity("create owned session",

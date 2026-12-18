@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -484,5 +485,115 @@ func TestDecisionKindBotCannotOwnASession(t *testing.T) {
 	}
 	if env.started != 0 {
 		t.Fatalf("session seam called %d times, want 0 (half-started session)", env.started)
+	}
+}
+
+// P1: modelKind is a case-insensitive vocabulary token. The HTTP write path
+// stores the canonical token, and the invoke guard is case-insensitive so a
+// row written another way (or an earlier one) still cannot own a session.
+func TestDecisionModelKindCaseVariantsCannotOwnSessions(t *testing.T) {
+	env := newCaptainStartEnv(t, demoFamilyCatalog().models)
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("X-Tenant-ID", env.tenant.String())
+		rec := httptest.NewRecorder()
+		env.api.ServeHTTP(rec, req)
+		return rec
+	}
+	assertInvokeRefused := func(botID string) {
+		t.Helper()
+		started := env.started
+		rec := do(http.MethodPost, "/v1/bots/"+botID+"/invoke", `{"text":"go"}`)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("invoke %s = %d, want 400 (body %s)", botID, rec.Code, rec.Body.String())
+		}
+		var refusal struct {
+			Code string `json:"code"`
+		}
+		if err := decodeJSON(t, rec, &refusal); err != nil {
+			t.Fatal(err)
+		}
+		if refusal.Code != "decision_model_not_session_subject" {
+			t.Fatalf("invoke %s code = %q", botID, refusal.Code)
+		}
+		if env.started != started {
+			t.Fatalf("session seam called %d times for %s, want 0", env.started-started, botID)
+		}
+	}
+
+	for index, variant := range []string{"Decision", "DECISION", "  Decision  "} {
+		botID := fmt.Sprintf("case-decision-%d", index)
+		body := fmt.Sprintf(`{"botId":%q,"name":"Case","profileId":%q,"modelKind":%q,"defaultModel":{"providerId":"p","modelId":"m"}}`,
+			botID, env.profile.ID, variant)
+		rec := do(http.MethodPost, "/v1/bots", body)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("create %q = %d, want 201 (body %s)", variant, rec.Code, rec.Body.String())
+		}
+		stored, err := env.st.GetBot(context.Background(), env.tenant, botID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored.ModelKind != "decision" {
+			t.Fatalf("create %q stored modelKind = %q, want the canonical decision", variant, stored.ModelKind)
+		}
+		assertInvokeRefused(botID)
+	}
+
+	// A PATCH to a mixed-case decision kind is also canonicalized and refused.
+	bot := createCaptainTestBot(t, env.st, env.tenant, env.profile.ID, "case-update-bot", "text", "")
+	rec := do(http.MethodPatch, "/v1/bots/"+bot.ID, `{"modelKind":"dEcIsIoN"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+	}
+	stored, err := env.st.GetBot(context.Background(), env.tenant, bot.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.ModelKind != "decision" {
+		t.Fatalf("update stored modelKind = %q, want the canonical decision", stored.ModelKind)
+	}
+	assertInvokeRefused(bot.ID)
+}
+
+// P1: a row written before the write path normalized modelKind still cannot own
+// a session. The guard reads the stored value case-insensitively.
+func TestMixedCaseStoredDecisionKindCannotOwnASession(t *testing.T) {
+	env := newCaptainStartEnv(t, demoFamilyCatalog().models)
+	bot := createCaptainTestBot(t, env.st, env.tenant, env.profile.ID, "legacy-case-bot", "text", "")
+	// Simulate a historical row written with the raw token.
+	stored, err := env.st.GetBot(context.Background(), env.tenant, bot.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.ModelKind = "DECISION"
+	if _, err := env.st.UpdateBot(context.Background(), stored, false); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := env.post(t, "/v1/bots/"+bot.ID+"/invoke", `{"text":"go"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("legacy mixed-case invoke = %d, want 400 (body %s)", rec.Code, rec.Body.String())
+	}
+	if env.started != 0 {
+		t.Fatalf("session seam called %d times, want 0", env.started)
+	}
+}
+
+// P1: the sub-agent spawn route surfaces the ownership seam's decision-model
+// refusal as the same typed 400 the other session producers use.
+func TestWriteSubagentErrorDecisionModelIsTyped(t *testing.T) {
+	rec := httptest.NewRecorder()
+	writeSubagentError(rec, fmt.Errorf("spawn: %w", store.ErrDecisionModelSessionSubject))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400 (body %s)", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := decodeJSON(t, rec, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "decision_model_not_session_subject" {
+		t.Fatalf("code = %q", body.Code)
 	}
 }

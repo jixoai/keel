@@ -571,7 +571,10 @@ func botRecordFrom(tenantID uuid.UUID, request botWriteRequest, existing *store.
 		record.ProfileID = profileID
 	}
 	if kind := strings.TrimSpace(request.ModelKind); kind != "" {
-		record.ModelKind = kind
+		// Persist the canonical token. botteam.Validate accepts mixed case by
+		// normalizing internally, so storing "Decision" would keep a second
+		// spelling in the row and an exact-match guard could miss it.
+		record.ModelKind = strings.ToLower(kind)
 	}
 	if request.DefaultModel != nil {
 		// Normalize before persisting: the level-declaration check and the run
@@ -1192,8 +1195,10 @@ func (s *Server) invokeBot(w http.ResponseWriter, r *http.Request) {
 	// called through the decision_ask tool (POST /v1/decisions/ask), never as
 	// the subject of a session (change keel-cu-ownerbot-team, design D4).
 	// Refusing here keeps a decision Bot out of session ownership instead of
-	// leaving a half-started session whose run could never answer a turn.
-	if botteam.ModelKind(record.ModelKind) == botteam.ModelKindDecision {
+	// leaving a half-started session whose run could never answer a turn. The
+	// comparison is case-insensitive because rows written before the write path
+	// normalized modelKind may still carry "Decision".
+	if strings.EqualFold(strings.TrimSpace(record.ModelKind), string(botteam.ModelKindDecision)) {
 		writeIdentityError(w, http.StatusBadRequest, "decision_model_not_session_subject",
 			"bot "+record.ID+" is a decision model and cannot own a session; call it through the decision_ask tool")
 		return
