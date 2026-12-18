@@ -755,14 +755,14 @@ export function PageLoading(props: {
   cells?: number;
   /** Which tracks right-align their content (a numeric header/cell). */
   aligns?: Array<"start" | "end">;
-  /** A phone renders cards; callers that override this must have a reason. */
-  shape?: "table" | "cards";
+  /** A phone renders cards; an identity index column renders flat rows. */
+  shape?: "table" | "cards" | "rows";
 }) {
   const rows = () => Math.max(5, props.rows ?? 6);
   const label = () => props.label ?? t("common.loading");
   const avatar = () => props.leading !== "none";
   const cardRows = () => Math.min(rows(), 4);
-  const shape = (): "table" | "cards" => props.shape ?? (isMobile() ? "cards" : "table");
+  const shape = (): "table" | "cards" | "rows" => props.shape ?? (isMobile() ? "cards" : "table");
   // A detail loader without a table template still gets four equal text
   // tracks; a list passes its real template so geometry is shared, never px.
   const tracks = () => props.columns ?? "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 120px";
@@ -781,7 +781,33 @@ export function PageLoading(props: {
       accessibilityLabel={label()}
       style={{ flexDirection: "column", gap: space.xl, paddingVertical: space.xl }}
     >
-      <If when={shape() === "cards"} else={
+      <If when={shape() === "rows"}>
+        <View testID="skeleton-rows" style={{ flexDirection: "column", gap: space.xxs }}>
+          <Each of={Array.from({ length: rows() }, (_, index) => index)} key={(index) => index}>
+            {(index) => (
+              <View
+                testID={`skeleton-index-row-${index()}`}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: space.sm,
+                  minHeight: rowHeight.index,
+                  paddingHorizontal: space.sm,
+                  borderBottomWidth: 1,
+                  borderBottomColor: color.border,
+                }}
+              >
+                <Skeleton width={28} height={28} radius={radius.pill} accessibilityLabel={label()} />
+                <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
+                  <Skeleton width="75%" height={10} accessibilityLabel={label()} />
+                  <Skeleton width="50%" height={8} accessibilityLabel={label()} />
+                </View>
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
+      <If when={shape() === "table"}>
         <Table bare testID="skeleton-table" columns={tracks()} accessibilityLabel={label()}>
           <TableHeaderRow testID="skeleton-head">
             <Each of={Array.from({ length: cells() }, (_, index) => index)} key={(index) => index}>
@@ -820,7 +846,8 @@ export function PageLoading(props: {
             )}
           </Each>
         </Table>
-      }>
+      </If>
+      <If when={shape() === "cards"}>
         <View testID="skeleton-cards" style={{ flexDirection: "column", gap: space.sm }}>
           <Each of={Array.from({ length: cardRows() }, (_, index) => index)} key={(index) => index}>
             {(index) => (

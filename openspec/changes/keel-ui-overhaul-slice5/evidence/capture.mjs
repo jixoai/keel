@@ -747,6 +747,41 @@ async function captureSuccess(chrome, phase, base) {
   }
 }
 
+/** The identity index column is 280px wide at >=1440; its cold loading face is
+ * a flat row list, not a full-page table template that would overflow it. */
+async function captureIndexLoading(chrome, base) {
+  for (const theme of ["light", "dark"]) {
+    for (const locale of ["zh-CN", "en"]) {
+      await chrome.viewport(1440, 900);
+      await chrome.media(theme);
+      await chrome.locale(locale);
+      const localeName = locale.startsWith("zh") ? "zh" : "en";
+      for (const entry of [
+        { name: "accounts", query: "scenario=loading&chapter=identity", wait: "[data-testid=accounts-index-loading]" },
+        { name: "groups", query: "scenario=groups-loading&chapter=identity&section=groups", wait: "[data-testid=groups-index-loading]" },
+      ]) {
+        await chrome.navigate(`${base}/?${entry.query}`);
+        await chrome.wait(`document.querySelector(${JSON.stringify(entry.wait)})`, 25000);
+        const geometry = await chrome.evaluate(`(() => {
+          const index = document.querySelector('[data-testid=identity-index]');
+          const rows = document.querySelector('[data-testid=skeleton-rows]');
+          return {
+            index: index ? Math.round(index.getBoundingClientRect().width) : null,
+            rows: rows ? Math.round(rows.getBoundingClientRect().width) : null,
+            row: !!document.querySelector('[data-testid=skeleton-index-row-0]'),
+          };
+        })()`);
+        await shot(chrome, "after", `state-identity-index-loading-${entry.name}-1440-${theme}-${localeName}`);
+        check(
+          `${entry.name} 1440 index skeleton stays inside its column — ${theme}-${localeName}`,
+          geometry.index === 280 && geometry.rows !== null && geometry.rows <= geometry.index && geometry.row,
+          geometry,
+        );
+      }
+    }
+  }
+}
+
 /** The loading skeleton renders the loaded table's own `columns` template, so
  * its header bars must start where that table's header labels start. Each pair
  * is measured in the same 1280 variant: success first, then the loading face. */
@@ -1151,6 +1186,7 @@ async function runPhase(phase, builds, chrome, portBase) {
       { state: "permission", query: "scenario=permission&chapter=identity", wait: "[data-testid=page-permission]" },
       { state: "success", query: "scenario=identity-only&chapter=identity", wait: "[data-testid=accounts-table], [data-testid^=account-card-]" },
     ]);
+    await captureIndexLoading(chrome, `http://127.0.0.1:${portBase + 103}`);
     await captureStates(chrome, phase, `http://127.0.0.1:${portBase + 103}`, "groups", [
       { state: "loading", query: "scenario=groups-loading&chapter=identity&section=groups", wait: "[data-testid=groups-loading]" },
       { state: "success", query: "scenario=identity-only&chapter=identity&section=groups", wait: "[data-testid=groups-table], [data-testid^=group-card-]" },

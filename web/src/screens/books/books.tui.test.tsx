@@ -447,6 +447,21 @@ test("TUI: 五态·加载——账号读未返回时是骨架，不是空态", a
   }
 });
 
+test("TUI: 1440 索引列骨架是单列行列表，不溢出 280px", async () => {
+  const accounts = await harness(1440, { scenario: "loading", chapter: "identity" });
+  await accounts.waitFor("id:accounts-index-loading", { timeout: 20_000 });
+  expect(accounts.shows("id:skeleton-rows")).toBe(true);
+  expect(accounts.shows("id:skeleton-index-row-0")).toBe(true);
+  expect(accounts.layout("id:identity-index")?.width).toBe(280);
+  expect(accounts.layout("id:skeleton-rows")?.width ?? 999).toBeLessThanOrEqual(280);
+
+  const groups = await harness(1440, { scenario: "groups-loading", chapter: "identity", section: "groups" });
+  await groups.waitFor("id:groups-index-loading", { timeout: 20_000 });
+  expect(groups.shows("id:skeleton-rows")).toBe(true);
+  expect(groups.shows("id:skeleton-index-row-0")).toBe(true);
+  expect(groups.layout("id:skeleton-rows")?.width ?? 999).toBeLessThanOrEqual(280);
+});
+
 test("TUI: 权限组加载骨架与真实表共用列轨道", async () => {
   const loading = await harness(1280, { scenario: "groups-loading", chapter: "identity", section: "groups" });
   await loading.waitFor("id:groups-loading", { timeout: 20_000 });

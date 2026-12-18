@@ -218,7 +218,7 @@ export function AccountsIndex() {
       <ScrollArea testID="accounts-index-scroll" accessibilityLabel={t("identity.accounts.listLabel")} style={{ flex: 1, minHeight: 0 }}>
         <View style={{ flexDirection: "column", padding: space.sm, gap: space.xxs }}>
           <If when={identityAccess.accountsLoading() && identityAccess.accounts().length === 0}>
-            <PageLoading rows={6} columns={ACCOUNTS_COLUMNS} cells={4} testID="accounts-index-loading" />
+            <PageLoading rows={6} shape="rows" testID="accounts-index-loading" />
           </If>
           <If when={!identityAccess.accountsLoading() && identityAccess.accountsError() !== null}>
             <If

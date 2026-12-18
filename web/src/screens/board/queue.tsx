@@ -4,7 +4,7 @@
 // first (the server's order, never re-sorted), a row per task with its state,
 // needs, owner and lease/outcome. The five states keep the tabs and filters
 // visible, so a retry never loses the reader's place.
-import { cleanup, effect, signal, Text, View, keymap, platform, type ViewRef } from "nsh";
+import { cleanup, effect, host, signal, Text, View, keymap, platform, type ViewRef } from "nsh";
 import { t } from "nsh/i18n";
 import {
   Badge,
@@ -1083,7 +1083,7 @@ export function BoardQueue(props: {
           role="button"
           focusable
           accessibilityLabel={t("board.keyboardHintA11y")}
-          accessibilityDescription={`filters-escape:${filterEscapeBindings()}`}
+          accessibilityDescription={host.params?.fixture === true ? `filters-escape:${filterEscapeBindings()}` : undefined}
           onPress={() => move(0)}
           style={{ paddingTop: space.xs }}
         >
