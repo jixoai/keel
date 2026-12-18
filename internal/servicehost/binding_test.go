@@ -652,6 +652,55 @@ func TestSessionBindingValidatesOwnerCaptain(t *testing.T) {
 	}
 }
 
+func TestCheckTeamMemberSpawnScopesToRoster(t *testing.T) {
+	fixture := newBindingFixture(t)
+	fixture.addBot(t, "captain", "Captain", false, []string{"bash"}, "Lead.")
+	fixture.addBot(t, "member", "Member", false, []string{"read"}, "Work.")
+	fixture.addBot(t, "second-captain", "Second", false, []string{"read"}, "Help.")
+	fixture.addBot(t, "outsider", "Outsider", false, []string{"read"}, "Other team.")
+	fixture.addTeam(t, "team", "Resolve tickets.", false,
+		botteam.RosterEntry{BotID: "member", Role: botteam.RosterRoleMember},
+		botteam.RosterEntry{BotID: "captain", Role: botteam.RosterRoleCaptain},
+		botteam.RosterEntry{BotID: "second-captain", Role: botteam.RosterRoleCaptain},
+	)
+	runtime := &Runtime{cfg: Config{Bindings: BindingsOptions{Reader: fixture.reader, TenantID: fixture.tenant}}}
+	ctx := context.Background()
+	session := uuid.New()
+	fixture.ownSession(session, "captain", "team")
+
+	// A non-captain member is a tool the captain may call.
+	if err := runtime.CheckTeamMemberSpawn(ctx, fixture.tenant, session, "member"); err != nil {
+		t.Fatalf("member spawn refused: %v", err)
+	}
+	// A later captain is an ordinary member tool (roster order chooses the
+	// active captain, and only that one is excluded).
+	if err := runtime.CheckTeamMemberSpawn(ctx, fixture.tenant, session, "second-captain"); err != nil {
+		t.Fatalf("later captain spawn refused: %v", err)
+	}
+	// The active captain is not its own tool.
+	err := runtime.CheckTeamMemberSpawn(ctx, fixture.tenant, session, "captain")
+	var scopeErr *TeamMemberScopeError
+	if !errors.As(err, &scopeErr) {
+		t.Fatalf("active captain err = %v, want TeamMemberScopeError", err)
+	}
+	if scopeErr.TeamBotID != "team" || scopeErr.BotID != "captain" || scopeErr.ActiveCaptainID != "captain" {
+		t.Fatalf("scope error = %+v", scopeErr)
+	}
+	// A Bot outside the roster is not a member tool, even when bot.invoke would
+	// allow it (the permission gate runs separately).
+	err = runtime.CheckTeamMemberSpawn(ctx, fixture.tenant, session, "outsider")
+	if !errors.As(err, &scopeErr) || scopeErr.BotID != "outsider" {
+		t.Fatalf("outsider err = %v, want TeamMemberScopeError", err)
+	}
+
+	// A standard (non-team) session keeps the previous sub-agent behavior.
+	standard := uuid.New()
+	fixture.ownSession(standard, "captain", "")
+	if err := runtime.CheckTeamMemberSpawn(ctx, fixture.tenant, standard, "outsider"); err != nil {
+		t.Fatalf("standard session spawn refused: %v", err)
+	}
+}
+
 // P2-1/P2-4: the first captain is active and gets the no-thinking default; a
 // later captain seat is a member tool and is not judged or applied.
 func TestTeamBindingAppliesCaptainDefaultsToFirstCaptainOnly(t *testing.T) {

@@ -110,6 +110,123 @@ func TestTeamBotHashIsDeterministic(t *testing.T) {
 	}
 }
 
+func TestTeamBotActiveCaptainAndMemberSeats(t *testing.T) {
+	team := NewTeamBot("support-team", "Support", "Resolve tickets.")
+	team.Roster = []RosterEntry{
+		{BotID: "member-a", Role: RosterRoleMember},
+		{BotID: "captain-first", Role: RosterRoleCaptain},
+		{BotID: "captain-second", Role: RosterRoleCaptain},
+		{BotID: "member-b", Role: RosterRoleMember},
+	}
+	team.Seal()
+	if err := team.Validate(); err != nil {
+		t.Fatalf("multi-captain team rejected: %v", err)
+	}
+	// The active captain is the first captain in roster order, not the first
+	// seat and not the alphabetically first id.
+	if got := team.ActiveCaptainID(); got != "captain-first" {
+		t.Fatalf("active captain = %q, want captain-first", got)
+	}
+	members := team.MemberSeats()
+	if len(members) != 3 {
+		t.Fatalf("member seats = %+v, want three seats", members)
+	}
+	// Later captains are ordinary member tools; the active captain is not its
+	// own tool.
+	want := []struct {
+		botID string
+		role  RosterRole
+	}{
+		{"member-a", RosterRoleMember},
+		{"captain-second", RosterRoleCaptain},
+		{"member-b", RosterRoleMember},
+	}
+	for index, seat := range members {
+		if seat.BotID != want[index].botID || seat.Role != want[index].role {
+			t.Fatalf("member seat[%d] = %+v, want %+v", index, seat, want[index])
+		}
+	}
+	if team.HasMemberSeat("captain-first") {
+		t.Fatal("the active captain is exposed as its own member tool")
+	}
+	if !team.HasMemberSeat("captain-second") || !team.HasMemberSeat("member-a") {
+		t.Fatal("a non-active seat is not exposed as a member tool")
+	}
+	if team.HasMemberSeat("gpt-4o") {
+		t.Fatal("a bot outside the roster was treated as a member")
+	}
+
+	// Roster order decides the active captain: moving the second captain first
+	// changes the active captain while the content stays a valid team.
+	team.Roster = []RosterEntry{
+		{BotID: "captain-second", Role: RosterRoleCaptain},
+		{BotID: "captain-first", Role: RosterRoleCaptain},
+		{BotID: "member-a", Role: RosterRoleMember},
+	}
+	team.Seal()
+	if got := team.ActiveCaptainID(); got != "captain-second" {
+		t.Fatalf("reordered active captain = %q, want captain-second", got)
+	}
+	if !team.HasMemberSeat("captain-first") {
+		t.Fatal("the former active captain is not a member tool after the reorder")
+	}
+}
+
+// TestTeamBotFreeRosterEdits pins task 2.1's free add/remove/replace: a team may
+// change its members at will as long as one captain remains. Bare models are not
+// representable: a roster seat is a Bot id, and an invalid id is refused.
+func TestTeamBotFreeRosterEdits(t *testing.T) {
+	team := NewTeamBot("support-team", "Support", "Resolve tickets.")
+	team.Roster = []RosterEntry{
+		{BotID: "captain", Role: RosterRoleCaptain},
+		{BotID: "member-a", Role: RosterRoleMember},
+		{BotID: "member-b", Role: RosterRoleMember},
+	}
+	team.Seal()
+	if err := team.Validate(); err != nil {
+		t.Fatalf("initial team rejected: %v", err)
+	}
+
+	// Replace a member with another Bot, then remove the other member.
+	team.Roster = []RosterEntry{
+		{BotID: "captain", Role: RosterRoleCaptain},
+		{BotID: "member-c", Role: RosterRoleMember},
+	}
+	team.Seal()
+	if err := team.Validate(); err != nil {
+		t.Fatalf("replaced roster rejected: %v", err)
+	}
+	if seats := team.MemberSeats(); len(seats) != 1 || seats[0].BotID != "member-c" {
+		t.Fatalf("member seats after replace = %+v", seats)
+	}
+
+	// Add a member back: a team is not frozen to its original roster.
+	team.Roster = append(team.Roster, RosterEntry{BotID: "member-d", Role: RosterRoleMember})
+	team.Seal()
+	if err := team.Validate(); err != nil {
+		t.Fatalf("added member rejected: %v", err)
+	}
+
+	// Removing the last captain is the one edit the domain refuses.
+	team.Roster = []RosterEntry{{BotID: "member-d", Role: RosterRoleMember}}
+	team.Seal()
+	if err := team.Validate(); !HasCode(err, CodeMissingCaptain) {
+		t.Fatalf("captainless roster: err = %v, want %s", err, CodeMissingCaptain)
+	}
+
+	// A bare model id is not a Bot seat; the roster validator only accepts a
+	// Bot handle, so an id that cannot name a Bot is refused before execution.
+	bare := NewTeamBot("support-team", "Support", "Resolve tickets.")
+	bare.Roster = []RosterEntry{
+		{BotID: "captain", Role: RosterRoleCaptain},
+		{BotID: "provider/model:latest", Role: RosterRoleMember},
+	}
+	bare.Seal()
+	if err := bare.Validate(); !HasCode(err, CodeInvalidID) {
+		t.Fatalf("bare model seat: err = %v, want %s", err, CodeInvalidID)
+	}
+}
+
 func TestTeamBotSeal(t *testing.T) {
 	team := validTeamBot()
 	if team.Sealed() {

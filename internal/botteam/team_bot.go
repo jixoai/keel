@@ -153,6 +153,57 @@ func (t *TeamBot) canonical() TeamBot {
 	return canonical
 }
 
+// ActiveCaptainID returns the Bot id of the team's active captain: the first
+// captain seat in roster order. A team with several captain seats has one
+// active captain; every later captain is an ordinary member tool (design D2).
+// An empty roster or a roster without a captain returns "".
+func (t *TeamBot) ActiveCaptainID() string {
+	if t == nil {
+		return ""
+	}
+	for _, entry := range t.Roster {
+		if entry.Role == RosterRoleCaptain {
+			return strings.TrimSpace(entry.BotID)
+		}
+	}
+	return ""
+}
+
+// MemberSeats returns the seats a captain may call as member tools: every
+// roster seat except the active captain, in roster order. Later captain seats
+// are included as ordinary member tools; the active captain is never its own
+// tool. A team with several captains therefore exposes all but the first.
+func (t *TeamBot) MemberSeats() []RosterEntry {
+	if t == nil || len(t.Roster) == 0 {
+		return nil
+	}
+	active := t.ActiveCaptainID()
+	members := make([]RosterEntry, 0, len(t.Roster))
+	for _, entry := range t.Roster {
+		if active != "" && strings.TrimSpace(entry.BotID) == active {
+			continue
+		}
+		members = append(members, entry)
+	}
+	return members
+}
+
+// HasMemberSeat reports whether botID is a non-active-captain seat: the Bot is
+// in the roster and is not the active captain. It is the team-tool membership
+// test; a bare model id can never satisfy it because a roster only names Bots.
+func (t *TeamBot) HasMemberSeat(botID string) bool {
+	botID = strings.TrimSpace(botID)
+	if botID == "" {
+		return false
+	}
+	for _, entry := range t.MemberSeats() {
+		if strings.TrimSpace(entry.BotID) == botID {
+			return true
+		}
+	}
+	return false
+}
+
 // Validate checks the TeamBot and returns a *ValidationError carrying one
 // FieldError per problem, or nil. It validates what the value can prove on its
 // own; ValidateWithBots adds the injected existence check.

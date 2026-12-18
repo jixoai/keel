@@ -35,7 +35,11 @@ const agentToolDescription = "Internal sub-agents (independent session + task ca
 	"resume {sessionId, requestId?, reason?, selection?, botId?} (continue the same child after an interruption; " +
 	"an optional selection changes its binding for the resumed attempt; never reopens a completed task); " +
 	"cancel {sessionId, reason?}; list (this session's children); status {sessionId}. " +
-	"External runtimes (Codex/Claude/DSH) are tools, not internal agents."
+	"External runtimes (Codex/Claude/DSH) are tools, not internal agents. " +
+	"In a team run, the captain's member tools are the roster's non-captain Bots: call one with " +
+	"spawn {botId, task}; a botId outside the roster (or the active captain itself) is refused with " +
+	"permission_denied. The child runs under its own Bot permissions, and the structured result carries " +
+	"sessionId, botId, usage and any error."
 
 func agentSchema() json.RawMessage {
 	return schema(`, "task":{"type":"string"}, "agent":{"type":"string"}, "botId":{"type":"string"}, ` +
@@ -129,6 +133,14 @@ func agentFailure(action string, err error) (agentcore.AgentToolResult, error) {
 		})
 	case errors.Is(err, harnessext.ErrSubagentLinkInvalid):
 		return ErrorResult(CodeSubagentLinkInvalid, Agent, err.Error(), map[string]any{"action": action})
+	case errors.Is(err, harnessext.ErrSubagentNotTeamMember):
+		detail := map[string]any{"action": action}
+		var teamErr *harnessext.TeamMemberError
+		if errors.As(err, &teamErr) {
+			detail["botId"] = teamErr.BotID
+			detail["teamBotId"] = teamErr.TeamBotID
+		}
+		return ErrorResult(CodePermissionDenied, Agent, err.Error(), detail)
 	case errors.Is(err, harnessext.ErrSubagentMaxDepthWidened):
 		return ErrorResult(CodeSubagentMaxDepthWidened, Agent, err.Error(), map[string]any{"action": action})
 	case errors.Is(err, collab.ErrPermissionDenied), collab.IsCode(err, collab.CodePermissionDenied):

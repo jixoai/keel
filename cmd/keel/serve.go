@@ -2457,6 +2457,23 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 			return subagentPermissions.CheckBotInvoke(ctx, tenantID,
 				collab.SessionRef{TenantID: tenantID, SessionID: parentSessionID}, botID)
 		},
+		// A team run exposes only its non-captain roster Bots as member tools.
+		// The product resolver owns the roster lookup; the runner audits a
+		// refusal before any child session exists and the agent tool maps it to
+		// a structured permission_denied the model can read.
+		TeamMemberCheck: func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error {
+			err := rt.CheckTeamMemberSpawn(ctx, tenantID, parentSessionID, botID)
+			if err == nil {
+				return nil
+			}
+			var scopeErr *servicehost.TeamMemberScopeError
+			if errors.As(err, &scopeErr) {
+				return &harnessext.TeamMemberError{
+					ParentSessionID: parentSessionID, TeamBotID: scopeErr.TeamBotID, BotID: scopeErr.BotID,
+				}
+			}
+			return err
+		},
 		// A spawned child's input carries a selection fact exactly like a
 		// session input; the spawn must refuse an unexecutable one at the call,
 		// before the child session or its user.message exists. Bind the same

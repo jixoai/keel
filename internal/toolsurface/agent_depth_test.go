@@ -80,6 +80,25 @@ func TestAgentSpawnDepthRefusalsAreTyped(t *testing.T) {
 	if problem = errorDocument(t, result); problem["code"] != toolsurface.CodePermissionDenied {
 		t.Fatalf("permission code = %v", problem["code"])
 	}
+
+	// A team-run delegation to a non-member Bot is a permission-shaped refusal
+	// with the bot/team ids, so the captain can correct the tool choice instead
+	// of retrying the same call.
+	backend.err = &harnessext.TeamMemberError{
+		ParentSessionID: parent, TeamBotID: "team-1", BotID: "outsider",
+	}
+	result, err = registry[toolsurface.Agent].Execute(ctx, "call-5",
+		json.RawMessage(`{"action":"spawn","task":"wrong tool","botId":"outsider"}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	problem = errorDocument(t, result)
+	if problem["code"] != toolsurface.CodePermissionDenied {
+		t.Fatalf("team member code = %v", problem["code"])
+	}
+	if problem["botId"] != "outsider" || problem["teamBotId"] != "team-1" {
+		t.Fatalf("team member details = %+v", problem)
+	}
 }
 
 // numberEqual compares an in-process structured value (int) or a JSON-decoded

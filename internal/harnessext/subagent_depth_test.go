@@ -78,6 +78,9 @@ type depthOption func(*harnessext.SubagentOptions)
 func withAudit(audit collab.AuditSink) depthOption {
 	return func(opts *harnessext.SubagentOptions) { opts.Audit = audit }
 }
+func withTeamMemberCheck(check func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error) depthOption {
+	return func(opts *harnessext.SubagentOptions) { opts.TeamMemberCheck = check }
+}
 func withBotInvoker(invoker func(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error) depthOption {
 	return func(opts *harnessext.SubagentOptions) { opts.BotInvoker = invoker }
 }
@@ -171,6 +174,100 @@ func TestSubagentDepthDefaultThreeLevels(t *testing.T) {
 	}
 	if h.gate.count() != before {
 		t.Fatalf("a refused spawn created %d sessions", h.gate.count()-before)
+	}
+}
+
+// TestSubagentTeamMemberScopeRefusesNonMember pins tasks 2.2/2.3 at the runner
+// seam: a team-run delegation to a Bot outside the roster is refused before any
+// child session exists, is audited, and an accepted member spawn records the
+// member Bot id next to the child session.
+func TestSubagentTeamMemberScopeRefusesNonMember(t *testing.T) {
+	audit := &recordingAudit{}
+	h := newDepthHarness(t, intPtr(3),
+		withAudit(audit),
+		withTeamMemberCheck(func(_ context.Context, _ uuid.UUID, parentSessionID uuid.UUID, botID string) error {
+			if botID == "outsider" {
+				return &harnessext.TeamMemberError{
+					ParentSessionID: parentSessionID, TeamBotID: "team-1", BotID: botID,
+				}
+			}
+			return nil
+		}),
+	)
+	before := h.gate.count()
+	_, err := h.runner.SpawnAsync(context.Background(), harnessext.SpawnRequest{
+		TenantID: h.tenant, ParentSessionID: h.root, Task: "unlisted work", BotID: "outsider",
+	})
+	if !errors.Is(err, harnessext.ErrSubagentNotTeamMember) {
+		t.Fatalf("outsider spawn = %v, want ErrSubagentNotTeamMember", err)
+	}
+	var teamErr *harnessext.TeamMemberError
+	if !errors.As(err, &teamErr) || teamErr.BotID != "outsider" || teamErr.TeamBotID != "team-1" {
+		t.Fatalf("team member error = %+v", err)
+	}
+	if h.gate.count() != before {
+		t.Fatalf("a refused member tool created %d sessions", h.gate.count()-before)
+	}
+	if records := h.runner.List(h.tenant, &h.root); len(records) != 0 {
+		t.Fatalf("a refused member tool registered a child: %+v", records)
+	}
+	audit.mu.Lock()
+	if len(audit.events) != 1 || audit.events[0].Kind != harnessext.AuditSubagentSpawnRefused ||
+		audit.events[0].Reason != harnessext.CodeSubagentNotTeamMember || audit.events[0].Field != "botId" {
+		audit.mu.Unlock()
+		t.Fatalf("refusal audit = %+v", audit.events)
+	}
+	audit.mu.Unlock()
+
+	// A roster member is accepted and the child record names the member Bot.
+	record := h.spawn(t, h.root, harnessext.SpawnRequest{BotID: "member-ok"})
+	if record.BotID != "member-ok" {
+		t.Fatalf("child record bot = %q, want member-ok", record.BotID)
+	}
+}
+
+// TestSubagentCaptainCallsMultipleMembers pins the orchestration flow: one
+// captain session may call several member tools, each as its own child session,
+// and each structured result carries the member Bot id and usage.
+func TestSubagentCaptainCallsMultipleMembers(t *testing.T) {
+	h := newDepthHarness(t, intPtr(3))
+	first := h.spawn(t, h.root, harnessext.SpawnRequest{Task: "draft", BotID: "member-a"})
+	second := h.spawn(t, h.root, harnessext.SpawnRequest{Task: "review", BotID: "member-b"})
+	if first.SessionID == second.SessionID {
+		t.Fatal("two member calls reused one child session")
+	}
+	if first.BotID != "member-a" || second.BotID != "member-b" {
+		t.Fatalf("member child bots = %q / %q", first.BotID, second.BotID)
+	}
+	firstResult, err := h.runner.Spawn(context.Background(), harnessext.SpawnRequest{
+		TenantID: h.tenant, ParentSessionID: h.root, Task: "draft again", BotID: "member-a",
+	})
+	if err != nil {
+		t.Fatalf("spawn result: %v", err)
+	}
+	if firstResult.Status != "done" || firstResult.BotID != "member-a" || firstResult.SessionID == "" {
+		t.Fatalf("member result = %+v", firstResult)
+	}
+}
+
+// failedRuns reports a terminal failed run so the parent receives a structured
+// failure value instead of a Go error.
+type failedRuns struct{}
+
+func (failedRuns) RunState(context.Context, uuid.UUID, uuid.UUID) (harnessext.RunState, error) {
+	return harnessext.RunState{Status: "failed", LastError: "member crashed"}, nil
+}
+
+func TestSubagentMemberFailureIsStructured(t *testing.T) {
+	h := newDepthHarness(t, intPtr(3), withRuns(failedRuns{}))
+	result, err := h.runner.Spawn(context.Background(), harnessext.SpawnRequest{
+		TenantID: h.tenant, ParentSessionID: h.root, Task: "fail", BotID: "member-a",
+	})
+	if err != nil {
+		t.Fatalf("a member failure must be a value, not an error: %v", err)
+	}
+	if result.Status != "failed" || result.Error != "member crashed" || result.BotID != "member-a" {
+		t.Fatalf("failed member result = %+v", result)
 	}
 }
 

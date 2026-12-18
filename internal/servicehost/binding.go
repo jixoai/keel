@@ -326,7 +326,7 @@ func loadBotBinding(ctx context.Context, reader BindingReader, tenantID uuid.UUI
 		if err != nil {
 			return RunBinding{}, err
 		}
-		members, err := teamMembers(ctx, reader, tenantID, team, binding.Bot.ID)
+		members, err := teamMembers(ctx, reader, tenantID, team, team.ActiveCaptainID(), binding.Bot.ID)
 		if err != nil {
 			return RunBinding{}, err
 		}
@@ -349,12 +349,7 @@ func loadTeamBotBinding(ctx context.Context, reader BindingReader, tenantID uuid
 	}
 	captainID := ownerBotID
 	if captainID == "" {
-		for _, seat := range team.Roster {
-			if seat.Role == botteam.RosterRoleCaptain {
-				captainID = strings.TrimSpace(seat.BotID)
-				break
-			}
-		}
+		captainID = team.ActiveCaptainID()
 	}
 	if captainID == "" {
 		return RunBinding{}, fmt.Errorf("%w: teamBotId %q has no captain", ErrBindingMissing, teamBotID)
@@ -370,7 +365,7 @@ func loadTeamBotBinding(ctx context.Context, reader BindingReader, tenantID uuid
 	if err := check(binding.Bot); err != nil {
 		return RunBinding{}, fmt.Errorf("teamBotId %q captain %q: %w", teamBotID, binding.Bot.ID, err)
 	}
-	members, err := teamMembers(ctx, reader, tenantID, team, captainID)
+	members, err := teamMembers(ctx, reader, tenantID, team, captainID, captainID)
 	if err != nil {
 		return RunBinding{}, fmt.Errorf("teamBotId %q: %w", teamBotID, err)
 	}
@@ -379,6 +374,61 @@ func loadTeamBotBinding(ctx context.Context, reader BindingReader, tenantID uuid
 	binding.TeamBotHash = hash
 	binding.Members = members
 	return binding, nil
+}
+
+// TeamMemberScopeError reports a team-run delegation that names a Bot which is
+// not a member tool of the parent session's team. The active captain is not its
+// own tool, and a non-roster Bot is not a team member: accepting either would
+// turn the team roster into an advisory list rather than the captain's tool
+// surface.
+type TeamMemberScopeError struct {
+	TeamBotID       string
+	BotID           string
+	ActiveCaptainID string
+}
+
+func (e *TeamMemberScopeError) Error() string {
+	if e.ActiveCaptainID != "" && e.BotID == e.ActiveCaptainID {
+		return fmt.Sprintf("bot %q is the active captain of team %q and cannot be called as a member tool", e.BotID, e.TeamBotID)
+	}
+	return fmt.Sprintf("bot %q is not a member of team %q", e.BotID, e.TeamBotID)
+}
+
+// CheckTeamMemberSpawn scopes a team session's named delegation to the team's
+// member seats (design D2/task 2.2): a spawn from a team session may call a
+// non-active-captain roster Bot, but never the active captain itself or a Bot
+// outside the roster. A session with no team (standard sub-agent use) is not
+// restricted here; bot.invoke remains the permission gate in every case.
+//
+// The check is a seam: a deployment that does not wire it keeps the previous
+// behavior, and the sub-agent runner still enforces bot.invoke and the member's
+// own Account ∩ Harness when the child runs.
+func (r *Runtime) CheckTeamMemberSpawn(ctx context.Context, tenantID, parentSessionID uuid.UUID, botID string) error {
+	botID = strings.TrimSpace(botID)
+	if r == nil || r.cfg.Bindings.Reader == nil || tenantID == uuid.Nil || parentSessionID == uuid.Nil || botID == "" {
+		return nil
+	}
+	ownership, err := r.cfg.Bindings.Reader.GetSessionOwnership(ctx, tenantID, parentSessionID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return fmt.Errorf("%w: session %s does not exist", ErrBindingMissing, parentSessionID)
+		}
+		return err
+	}
+	teamBotID := strings.TrimSpace(ownership.TeamBotID)
+	if teamBotID == "" {
+		return nil
+	}
+	team, _, _, err := loadTeamBot(ctx, r.cfg.Bindings.Reader, tenantID, teamBotID)
+	if err != nil {
+		return err
+	}
+	if team.HasMemberSeat(botID) {
+		return nil
+	}
+	return &TeamMemberScopeError{
+		TeamBotID: teamBotID, BotID: botID, ActiveCaptainID: team.ActiveCaptainID(),
+	}
 }
 
 // loadTeamBot reads one TeamBot row, decodes the domain value (the revision and
@@ -417,9 +467,13 @@ func loadTeamBot(ctx context.Context, reader BindingReader, tenantID uuid.UUID, 
 	return team, team.Revision(), team.Hash(), nil
 }
 
-// teamMembers loads the team's non-captain seats and refuses a missing or
-// archived member: a team whose roster names a dead Bot cannot start.
-func teamMembers(ctx context.Context, reader BindingReader, tenantID uuid.UUID, team botteam.TeamBot, captain string) ([]botteam.RosterEntry, error) {
+// teamMembers loads the team's member-tool seats and refuses a missing or
+// archived member: a team whose roster names a dead Bot cannot start. The
+// active captain and the attempt's own Bot are never their own tools; later
+// captain seats stay in the list as ordinary member tools (design D2).
+func teamMembers(ctx context.Context, reader BindingReader, tenantID uuid.UUID, team botteam.TeamBot, activeCaptain, self string) ([]botteam.RosterEntry, error) {
+	activeCaptain = strings.TrimSpace(activeCaptain)
+	self = strings.TrimSpace(self)
 	members := make([]botteam.RosterEntry, 0, len(team.Roster))
 	for _, seat := range team.Roster {
 		botID := strings.TrimSpace(seat.BotID)
@@ -429,7 +483,7 @@ func teamMembers(ctx context.Context, reader BindingReader, tenantID uuid.UUID, 
 		if _, err := loadBotIgnoringMedia(ctx, reader, tenantID, botID, "roster.botId"); err != nil {
 			return nil, err
 		}
-		if seat.Role == botteam.RosterRoleCaptain && botID == captain {
+		if botID == self || (activeCaptain != "" && botID == activeCaptain) {
 			continue
 		}
 		members = append(members, botteam.RosterEntry{BotID: botID, Role: seat.Role})

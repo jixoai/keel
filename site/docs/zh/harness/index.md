@@ -73,7 +73,7 @@ keel serve（单进程）
 │   ├─ hook 总线        闭集事件、异步、有界队列                    internal/harnessext/hooks.go:318
 │   ├─ 审批             开/答/等/超时/取消 + durable 行             internal/harnessext/decisions.go:692
 │   ├─ 触发器           interval/cron/webhook + 幂等 + 审计         internal/harnessext/triggers.go:364
-│   ├─ 子代理           带预算与结构化结果的子会话                  internal/harnessext/subagent.go:175
+│   ├─ 子代理           带预算与结构化结果的子会话                  internal/harnessext/subagent.go:203
 │   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:263
 │   └─ partials         进程本地 token 增量（永不进日志）           internal/harnessext/turns.go:400
 ├─ 宿主装配             system prompt、技能、工具 registry、MCP     internal/host/host.go

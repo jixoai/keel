@@ -106,15 +106,8 @@ func printTeamBotTable(w io.Writer, teams []teamBotView) {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "TEAM BOT\tNAME\tCAPTAIN\tMEMBERS\tREV\tARCHIVED")
 	for _, team := range teams {
-		captain, members := "", 0
-		for _, seat := range team.Roster {
-			if seat.Role == botteam.RosterRoleCaptain && captain == "" {
-				captain = seat.BotID
-			}
-			if seat.Role == botteam.RosterRoleMember {
-				members++
-			}
-		}
+		domain := botteam.TeamBot{ID: team.TeamBotID, Name: team.Name, Mission: team.Mission, Roster: team.Roster, Archived: team.Archived}
+		captain, members := domain.ActiveCaptainID(), len(domain.MemberSeats())
 		archived := ""
 		if team.Archived {
 			archived = "yes"
