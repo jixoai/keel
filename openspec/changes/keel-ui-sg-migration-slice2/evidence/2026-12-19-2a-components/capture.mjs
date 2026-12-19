@@ -63,10 +63,12 @@ const ENTRIES = [
   { id: "ToggleGroup", state: "default", variant: "horizontal" },
   { id: "Accordion", state: "default", variant: "no-variants" },
   { id: "Pagination", state: "default", variant: "no-variants" },
-  { id: "Popover", state: "default", variant: "bottom" },
-  { id: "Toast", state: "default", variant: "success" },
-  { id: "ToastViewport", state: "default", variant: "no-variants" },
-  { id: "NumberInput", state: "default", variant: "pair", control: true },
+  // The overlay entries are captured with the real overlay forced open, so the
+  // screenshots show the popup/card itself, not only its trigger.
+  { id: "Popover", state: "default", variant: "bottom", overlay: "Popover", expectText: ["气泡内容"], requireComponentDiff: true },
+  { id: "Toast", state: "default", variant: "success", overlay: "Toast", expectText: ["已保存", "模型配置"], requireComponentDiff: true },
+  { id: "ToastViewport", state: "default", variant: "no-variants", expectText: ["已保存"] },
+  { id: "NumberInput", state: "default", variant: "pair", control: true, expectComponentIdentical: true },
 ];
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -226,10 +228,14 @@ class Chrome {
     await loaded;
     await this.wait("document.readyState === 'complete'");
   }
-  async screenshot(file) {
+  async screenshot(file, clip) {
     await this.evaluate("document.fonts.ready.then(() => true)");
     await pause(180);
-    const { data } = await this.cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+    const { data } = await this.cdp("Page.captureScreenshot", {
+      format: "png",
+      captureBeyondViewport: false,
+      ...(clip ? { clip: { ...clip, scale: 1 } } : {}),
+    });
     const buffer = Buffer.from(data, "base64");
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, buffer);
@@ -266,18 +272,44 @@ const ENTRY_NAMES = ENTRIES.map((entry) => entry.id);
 const PLAYER_TEXT = "Components Preview";
 
 async function captureEntry(chrome, baseUrl, entry, viewport, theme) {
-  const url = `${baseUrl}?entry=${encodeURIComponent(entry.id)}&state=${entry.state}&variant=${encodeURIComponent(entry.variant)}&theme=${theme}`;
+  const overlay = entry.overlay ? `&overlay=${encodeURIComponent(`${entry.overlay}:open`)}` : "";
+  const url = `${baseUrl}?entry=${encodeURIComponent(entry.id)}&state=${entry.state}&variant=${encodeURIComponent(entry.variant)}&theme=${theme}${overlay}`;
   await chrome.viewport(viewport.width, viewport.height);
   await chrome.navigate(url);
   await chrome.wait(`document.body && document.body.innerText.includes(${JSON.stringify(PLAYER_TEXT)})`);
   await chrome.wait(`document.body.innerText.includes(${JSON.stringify(entry.id)})`);
   await chrome.evaluate(`(() => { const scroller = document.querySelector('.nsh-scroll'); if (scroller) scroller.scrollTop = 0; return true; })()`);
   await pause(220);
+  const expected = entry.expectText ?? [];
+  for (const value of expected) {
+    await chrome.wait(`document.body.innerText.includes(${JSON.stringify(value)})`, 8000).catch(() => false);
+  }
   const state = await chrome.evaluate(`(() => {
     const text = document.body.innerText;
     const scenario = (text.split("\\n").find((line) => line.startsWith("scenario=")) ?? "").trim();
     const title = [...document.querySelectorAll("div,span,p")].find((node) => (node.textContent || "").trim() === ${JSON.stringify(entry.id)}) ?? null;
     const rect = title ? title.getBoundingClientRect() : null;
+    const card = document.querySelector('[data-testid="preview-entry-card-' + ${JSON.stringify(entry.id)} + '"]');
+    let left = card ? card.getBoundingClientRect().left : 0;
+    let top = card ? card.getBoundingClientRect().top : 0;
+    let right = card ? card.getBoundingClientRect().right : window.innerWidth;
+    let bottom = card ? card.getBoundingClientRect().bottom : window.innerHeight;
+    const expected = ${JSON.stringify(expected)};
+    const visible = expected.every((value) => text.includes(value));
+    for (const value of expected) {
+      const target = [...document.querySelectorAll("div,span,p")].find((node) => (node.textContent || "").trim() === value);
+      if (!target) continue;
+      const r = target.getBoundingClientRect();
+      left = Math.min(left, r.left);
+      top = Math.min(top, r.top);
+      right = Math.max(right, r.right);
+      bottom = Math.max(bottom, r.bottom);
+    }
+    const pad = 16;
+    const clipLeft = Math.max(0, Math.floor(left - pad));
+    const clipTop = Math.max(0, Math.floor(top - pad));
+    const clipRight = Math.min(window.innerWidth, Math.ceil(right + pad));
+    const clipBottom = Math.min(window.innerHeight, Math.ceil(bottom + pad));
     return {
       innerWidth: window.innerWidth,
       innerHeight: window.innerHeight,
@@ -285,6 +317,9 @@ async function captureEntry(chrome, baseUrl, entry, viewport, theme) {
       missing: text.includes("missing: " + ${JSON.stringify(entry.id)}) || text.includes("missing child:"),
       scenario,
       titleBox: rect ? { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) } : null,
+      cardBox: card ? { x: Math.round(card.getBoundingClientRect().x), y: Math.round(card.getBoundingClientRect().y), width: Math.round(card.getBoundingClientRect().width), height: Math.round(card.getBoundingClientRect().height) } : null,
+      clip: clipRight - clipLeft > 1 && clipBottom - clipTop > 1 ? { x: clipLeft, y: clipTop, width: clipRight - clipLeft, height: clipBottom - clipTop } : null,
+      openVisible: expected.length === 0 ? null : visible,
       bodyLength: text.length,
     };
   })()`);
@@ -319,6 +354,8 @@ const COVERAGE = [
   { pattern: /^web\/src\/ui\/kit\/components\/(p1-coverage|p1-batch2|toolbar-followup)\.test\.tsx$/, entries: ["Toggle", "NumberInput"], note: "retained-adapter / control TUI assertion" },
   { pattern: /^web\/kit\/kit-manifest\.tsx$/, entries: ALL_ENTRIES, note: "gallery manifest" },
   { pattern: /^web\/kit\/preview\/preview-manifest\.tsx$/, entries: ALL_ENTRIES, note: "preview manifest" },
+  { pattern: /^web\/kit\/ComponentsPreview\.tsx$/, entries: ALL_ENTRIES, note: "preview card testID for evidence" },
+  { pattern: /^web\/kit\/preview\/components-canvas\.tsx$/, entries: ["Popover", "Toast"], note: "sg open/callback adaptation" },
   { pattern: /^web\/kit\/kit-registry\.generated\.tsx$/, entries: ALL_ENTRIES, note: "generated registry" },
   { pattern: /^web\/kit\/preview\/pages-coverage\.md$/, entries: [], note: "page coverage table (unchanged)" },
   { pattern: /^openspec\/changes\/keel-ui-sg-migration-slice2\/(proposal|tasks)\.md$/, entries: [], note: "change documentation" },
@@ -327,20 +364,27 @@ const COVERAGE = [
 ];
 
 function coverageRows(files, shots) {
-  const rows = files.map((file) => {
+  return files.map((file) => {
     const match = COVERAGE.find((rule) => rule.pattern.test(file));
-    if (!match) return { file, entries: [], note: "", covered: false, screenshots: 0, status: "UNCOVERED" };
+    if (!match) return { file, entries: [], note: "", covered: false, screenshots: 0, openVisible: null, status: "UNCOVERED" };
     const screenshots = match.entries.reduce((total, entry) => total + (shots.filter((shot) => shot.entry === entry).length), 0);
+    // An entry with expected overlay/entity text is covered only if every
+    // capture actually showed it: the old run could mark a closed popover
+    // "covered" from its trigger alone.
+    const visibilityEntries = match.entries.filter((id) => (ENTRIES.find((entry) => entry.id === id)?.expectText ?? []).length > 0);
+    const openVisible = visibilityEntries.length === 0 ? null : visibilityEntries.every((id) =>
+      shots.filter((shot) => shot.entry === id).every((shot) => shot.before.openVisible === true && shot.after.openVisible === true));
+    const covered = match.entries.length === 0 ? true : screenshots > 0 && openVisible !== false;
     return {
       file,
       entries: match.entries,
       note: match.note,
-      covered: match.entries.length === 0 ? true : screenshots > 0,
+      covered,
       screenshots,
-      status: match.entries.length === 0 ? "covered (non-visual)" : screenshots > 0 ? "covered" : "UNCOVERED",
+      openVisible,
+      status: match.entries.length === 0 ? "covered (non-visual)" : covered ? "covered" : "UNCOVERED",
     };
   });
-  return rows;
 }
 
 function htmlReport(report) {
@@ -350,10 +394,13 @@ function htmlReport(report) {
       <td>${esc(shot.entry)}</td>
       <td>${esc(shot.viewport)}x${esc(shot.height)}</td>
       <td>${esc(shot.theme)}</td>
+      <td>${shot.after?.openVisible === null ? "—" : shot.after?.openVisible ? "open" : "CLOSED"}</td>
       <td>${shot.before ? `<a href="${esc(shot.before.file)}"><img src="${esc(shot.before.file)}" alt="before"></a><div class="hash">${esc(shot.before.sha256.slice(0, 12))}</div>` : "—"}</td>
       <td>${shot.after ? `<a href="${esc(shot.after.file)}"><img src="${esc(shot.after.file)}" alt="after"></a><div class="hash">${esc(shot.after.sha256.slice(0, 12))}</div>` : "—"}</td>
+      <td>${shot.before?.componentFile ? `<a href="${esc(shot.before.componentFile)}"><img src="${esc(shot.before.componentFile)}" alt="before component"></a><div class="hash">${esc((shot.before.componentSha256 ?? "").slice(0, 12))}</div>` : "—"}</td>
+      <td>${shot.after?.componentFile ? `<a href="${esc(shot.after.componentFile)}"><img src="${esc(shot.after.componentFile)}" alt="after component"></a><div class="hash">${esc((shot.after.componentSha256 ?? "").slice(0, 12))}</div>` : "—"}</td>
       <td>${shot.identical ? "identical" : "changed"}</td>
-      <td>${shot.after?.missing ? "MISSING" : "rendered"}${shot.control ? " · control" : ""}</td>
+      <td>${shot.componentIdentical === null ? "—" : shot.componentIdentical ? "identical" : "changed"}${shot.control ? " · control" : ""}</td>
     </tr>`).join("");
   const coverageRowsHtml = report.coverage.map((row) => `
     <tr class="${row.status === "UNCOVERED" ? "bad" : ""}">
@@ -401,11 +448,12 @@ function htmlReport(report) {
   <dt>sourceDirtyAtCapture</dt><dd>${report.sourceDirtyAtCapture.length === 0 ? "[]" : esc(report.sourceDirtyAtCapture.join("\n"))}</dd>
   <dt>generated at</dt><dd>${esc(report.generatedAt)}</dd>
   <dt>before / after</dt><dd>${esc(report.beforeDir)} / ${esc(report.afterDir)}</dd>
-  <dt>matrix</dt><dd>${esc(report.screenshots.length)} before/after pairs (${esc(report.screenshots.length * 2)} PNGs) · ${report.viewports.map((viewport) => `${viewport.width}x${viewport.height}`).join(" / ")} · light/dark</dd>
+  <dt>before note</dt><dd>${esc(report.beforeNote)}</dd>
+  <dt>matrix</dt><dd>${esc(report.screenshots.length)} full before/after pairs + ${esc(report.screenshots.length)} component-region pairs (${esc(report.screenshots.length * 4)} PNGs) · ${report.viewports.map((viewport) => `${viewport.width}x${viewport.height}`).join(" / ")} · light/dark</dd>
   <dt>UNCOVERED</dt><dd>${report.uncoveredCount}</dd>
 </dl>
 <h2>Before / after</h2>
-<table><thead><tr><th>Entry</th><th>Viewport</th><th>Theme</th><th>Before</th><th>After</th><th>Pixels</th><th>After state</th></tr></thead><tbody>${shotRows}</tbody></table>
+<table><thead><tr><th>Entry</th><th>Viewport</th><th>Theme</th><th>Open</th><th>Full before</th><th>Full after</th><th>Component before</th><th>Component after</th><th>Full pixels</th><th>Component pixels</th></tr></thead><tbody>${shotRows}</tbody></table>
 <h2>Changed-file coverage</h2>
 <table><thead><tr><th>File</th><th>Status</th><th>Entries</th><th>Screenshots</th><th>Note</th></tr></thead><tbody>${coverageRowsHtml}</tbody></table>
 <h2>Static gates</h2>
@@ -414,7 +462,8 @@ function htmlReport(report) {
 <table><thead><tr><th>Command</th><th>Status</th><th>Tail</th></tr></thead><tbody>${tuiRows}</tbody></table>
 <h2>Notes / residual</h2>
 <ul>
-  <li><strong>NumberInput</strong> is the retained control: it is code-identical (it does not appear in the changed-file table), but its screenshots can still differ in the page chrome because the gallery header reports the kit's export counts (the old compound pager/accordion exports are gone). The control proves the renderer still runs; the changed-file list proves the file was not touched.</li>
+  <li><strong>NumberInput</strong> is the retained control: it is code-identical (it does not appear in the changed-file table) and its component-region pair must be pixel-identical; the full-page pair may still differ in the gallery header because the header reports the kit's export counts (the old compound pager/accordion exports are gone).</li>
+  <li><strong>Popover</strong> and <strong>Toast</strong> are captured with the overlay forced open from the URL, and the report records whether the opened entity's text was visible in both phases. Their component-region pairs must differ; a closed trigger-only capture fails the run.</li>
   <li>The directly re-exported components change to Solid Glass's API; visual diffs are expected and are the point of the pilot.</li>
   <li>No product screen is part of this matrix: the ticket's 2A scope has zero product call sites; <code>web/App.tsx</code>'s notice path keeps the adapter's <code>ToastViewport</code> contract.</li>
 </ul>
@@ -441,19 +490,49 @@ async function main() {
           const before = await captureEntry(chrome, beforeBase, entry, viewport, theme);
           const beforeFile = path.join(outDir, "shots", "before", `${entry.id}-${viewport.name}-${theme}.png`);
           const beforeBuffer = await chrome.screenshot(beforeFile);
+          const beforeComponentFile = path.join(outDir, "shots", "before", `${entry.id}-${viewport.name}-${theme}-component.png`);
+          const beforeComponent = before.clip ? await chrome.screenshot(beforeComponentFile, before.clip) : null;
           const after = await captureEntry(chrome, afterBase, entry, viewport, theme);
           const afterFile = path.join(outDir, "shots", "after", `${entry.id}-${viewport.name}-${theme}.png`);
           const afterBuffer = await chrome.screenshot(afterFile);
+          const afterComponentFile = path.join(outDir, "shots", "after", `${entry.id}-${viewport.name}-${theme}-component.png`);
+          const afterComponent = after.clip ? await chrome.screenshot(afterComponentFile, after.clip) : null;
           if (before.missing || after.missing) errors.push(`${entry.id} ${viewport.name} ${theme}: missing marker`);
+          if (entry.overlay && (!before.openVisible || !after.openVisible)) {
+            errors.push(`${entry.id} ${viewport.name} ${theme}: overlay did not open (before=${before.openVisible}, after=${after.openVisible})`);
+          }
+          if (!before.clip || !after.clip || !beforeComponent || !afterComponent) {
+            errors.push(`${entry.id} ${viewport.name} ${theme}: no component-region clip`);
+          }
+          const componentIdentical = beforeComponent && afterComponent ? sha256(beforeComponent) === sha256(afterComponent) : null;
+          if (entry.requireComponentDiff && componentIdentical === true) {
+            errors.push(`${entry.id} ${viewport.name} ${theme}: before/after component region is pixel-identical`);
+          }
+          if (entry.expectComponentIdentical && componentIdentical === false) {
+            errors.push(`${entry.id} ${viewport.name} ${theme}: retained control's component region changed`);
+          }
           screenshots.push({
             entry: entry.id,
             control: Boolean(entry.control),
             viewport: viewport.name,
             height: viewport.height,
             theme,
-            before: { file: rel(beforeFile), sha256: sha256(beforeBuffer), ...before },
-            after: { file: rel(afterFile), sha256: sha256(afterBuffer), ...after },
+            before: {
+              file: rel(beforeFile),
+              componentFile: beforeComponent ? rel(beforeComponentFile) : null,
+              sha256: sha256(beforeBuffer),
+              componentSha256: beforeComponent ? sha256(beforeComponent) : null,
+              ...before,
+            },
+            after: {
+              file: rel(afterFile),
+              componentFile: afterComponent ? rel(afterComponentFile) : null,
+              sha256: sha256(afterBuffer),
+              componentSha256: afterComponent ? sha256(afterComponent) : null,
+              ...after,
+            },
             identical: sha256(beforeBuffer) === sha256(afterBuffer),
+            componentIdentical,
           });
         }
       }
@@ -502,6 +581,7 @@ async function main() {
     sourceDirtyAtCapture,
     beforeDir: rel(beforeDir),
     afterDir: rel(afterDir),
+    beforeNote: "origin/main b348fbd0 plus the evidence-only preview-entry-card testID attribute (no visual change); else the old Keel implementations.",
     viewports: VIEWPORTS,
     themes: THEMES,
     entries: ENTRIES,
@@ -515,7 +595,7 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   writeFileSync(path.join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(path.join(outDir, "report.html"), htmlReport(report));
-  console.log(`evidence: ${screenshots.length} screenshots, ${coverage.length} changed files, UNCOVERED=${uncoveredCount}, errors=${errors.length}`);
+  console.log(`evidence: ${screenshots.length} full pairs + ${screenshots.length} component-region pairs, ${coverage.length} changed files, UNCOVERED=${uncoveredCount}, errors=${errors.length}`);
   console.log(`report: ${rel(path.join(outDir, "report.html"))}`);
   if (uncoveredCount > 0 || errors.length > 0) process.exitCode = 1;
 }
