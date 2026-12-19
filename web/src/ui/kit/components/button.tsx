@@ -14,7 +14,7 @@
 //   `field` (34) rides md and `icon` becomes sg's IconButton (26/32/38).
 // - `icon`/`iconTrailing` map through `glassIconName`; all 56 Keel names have
 //   an sg glyph in v1.5.3, so no Keel glyph fallback remains.
-// - `tooltip` uses sg's native `tooltip` string in v1.4.0. The product's
+// - `tooltip` uses sg's native `tooltip` string in v1.5.3. The product's
 //   one-line hints pass a string; a rich/controlled JSX tooltip (the kit's own
 //   Tooltip harness) keeps the old wrapper View.
 // - `hoverStyle` and `activeStyle` keep their wrapper Views: sg has no free
@@ -92,7 +92,7 @@ function Label(props: { text: string; variant: ButtonVariant; selected: boolean;
   );
 }
 
-/** sg v1.4.0's tooltip prop is a string. Keel's product call sites pass that
+/** sg v1.5.3's tooltip prop is a string. Keel's product call sites pass that
  * string directly; a JSX tooltip (the controlled Tooltip harness) keeps the
  * old wrapper because its element cannot be reduced to text. */
 const tooltipText = (tooltip: JSX.Element | string | undefined): string | undefined =>
@@ -210,7 +210,7 @@ const wrapperStyleOf = (style: StyleProp<ViewStyle>): ViewStyle => {
   return out as ViewStyle;
 };
 
-/** SG v1.4.0 has a native `tooltip` string but no free hover/active props.
+/** SG v1.5.3 has a native `tooltip` string but no free hover/active props.
  * The facade keeps wrapper Views for `hoverStyle`/`activeStyle` (API
  * adaptation) and only for a rich JSX tooltip that cannot be reduced to a
  * one-line string. The wrappers exist only when a call site uses one. */

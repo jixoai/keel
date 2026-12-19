@@ -9,17 +9,17 @@ was the opposite: its Button/IconButton/Badge facades kept Keel's old 24/28/32/3
 heights, 15px labels, Keel ink, hover/active faces and a 28px square IconButton.
 That visual layer is temporary debt.
 
-S1 deletes the Keel visual overrides and lets sg-v1.4.0 render Button,
+S1 deletes the Keel visual overrides and lets sg-v1.5.3 render Button,
 IconButton and Badge as-is. Keel keeps only the prop and behaviour adaptation
-its existing call sites need: variant/size name mapping, icon mapping (three
-names still need Keel's glyph), the tooltip text adaptation, the
+its existing call sites need: variant/size name mapping, icon mapping (56/56 direct in v1.5.3; no
+Keel glyph fallback), the tooltip text adaptation, the
 hover/active wrappers that sg has no prop for, the invalid ring, the 44px touch
 floor, the button event/a11y/testID contract, `ButtonGroup`, and the Badge
 interactive outer with truncate/layout split.
 
 The expected visual changes are accepted: sg's state faces, spacing, type,
 selected glass state, 26/32/38 IconButton boxes, and Badge `toneInk` now win.
-S1 lands on top of the `sg-v1.4.0` dependency bump; contrast is sg's own
+S1 lands on top of the Solid Glass dependency bump (now `sg-v1.5.3`); contrast is sg's own
 `toneInk`/button ink and is asserted at >=4.5:1 in light and dark, with any
 below-threshold pair reported upstream rather than coloured in Keel.
 
@@ -31,7 +31,7 @@ below-threshold pair reported upstream rather than coloured in Keel.
   `styleOf` geometry, the Keel label Text, the native `nsh/base` disabled /
   destructive / focus branches and the 0.5 disabled fade.
   Kept/added: variant and size translation, `icon`/`iconTrailing` mapping with
-  sg's native `leading`/`trailing` slots for the three names sg still lacks,
+  all 56 names map directly through `glassIconName` (no `leading`/`trailing` fallback),
   sg's native `tooltip` string (the product's one-line hints pass the string
   directly; the controlled Tooltip harness keeps a wrapper), `hoverStyle`/
   `activeStyle` wrapper Views (API adaptation; sg has no such props), `invalidRing`,
@@ -47,11 +47,10 @@ below-threshold pair reported upstream rather than coloured in Keel.
   20px/12px/4px/1px pill, Keel tints and the override of a call site's border.
   Kept/add: `TONE` (`info`/`ghost`→`secondary`), the interactive outer View,
   `truncate` (API-only; no product call site today), the layout/visual style
-  split, icon mapping (three names use Keel's glyph), sg's `toneInk` for
+  split, icon mapping (56/56 direct), sg's `toneInk` for
   composed labels. `disabled` is interaction-only (no Keel opacity/dim).
-- `icon-alias.ts` is a pure exhaustive map again: `sg-v1.4.0` covers 53 of 56
-  names; `filter`, `eye` and `eye-off` keep Keel's glyph and are recorded as a
-  remaining upstream gap (no Keel visual override).
+- `icon-alias.ts` is a total exhaustive map: `sg-v1.5.3` covers all 56 names;
+  `filter`, `eye` and `eye-off` map directly. No Keel glyph fallback remains.
 - Tests and evidence updated to the sg measurements: the Board shortcut Button
   is now sg md 34 (was 28), and the evidence script asserts sg's 28/34/40,
   26/32/38, 11px/12px and selected-state facts instead of Keel's old ones.
@@ -102,7 +101,7 @@ None.
   `gen-registry --check`, `pages-coverage --check`, `kit-imports`,
   `solid-glass-imports`, `table-columns`, `ui-alignment`, `kit-icon-lint`,
   `kit-size-lint`, `web-tests-shards --check` and `git diff --check`.
-- Evidence: before the S1 commit on the sg-v1.4.0 base vs after head, 1280/390 × light/dark, the
+- Evidence: before the S1 commit on the Solid Glass base vs after head, 1280/390 × light/dark, the
   component matrix (Button variants × sizes × states, IconButton, Badge 8
   variants), and Board/Records/Teams/Settings-Models/Settings-About/Plugins/
   Login/Work navigation/System bar/Composer/Model picker, script-generated HTML,
@@ -113,7 +112,7 @@ None.
 - `nsh check` is clean in `web` and `web/kit`; the kit suite is 61/61 and the
   affected screen/kit suites are green.
 - The Board geometry test reads the sg md 34 for the shortcut Button.
-- Evidence pairs are real packaged builds on top of the `sg-v1.4.0` bump, every
+- Evidence pairs are real packaged builds on top of the `sg-v1.5.3` bump, every
   changed file is covered, and the contrast table asserts >=4.5:1 with no
   allowlist.
 - CI is 10/10; the `third_party` pin is the bump PR's, not this change's.

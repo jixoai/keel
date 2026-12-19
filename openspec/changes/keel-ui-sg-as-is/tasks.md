@@ -1,16 +1,18 @@
 # Tasks — keel-ui-sg-as-is (S1)
 
 Issue #528 (Refs #485). S1 removes the 2B-1 Keel visual layer from
-Button/IconButton/Badge and consumes `sg-v1.4.0` as-is. S2–S4 are direction only
+Button/IconButton/Badge and consumes `sg-v1.5.3` as-is. S2–S4 are direction only
 in this change.
 
 ## 0. Setup
 
 - [x] 0.1 `git fetch origin`; worktree `/…/.worktrees/keel-sg-asis`, branch
   `feat/sg-as-is` from `origin/main` `eabdd083`, then rebased onto the
-  `sg-v1.4.0` bump (`ff3cc5f`) once it merged.
+  `sg-v1.4.0` bump (`ff3cc5f`), then onto the `sg-v1.5.3` zero-fallback
+  closeout (`7f7ddfb`).
 - [x] 0.2 `git submodule update --init third_party/nsh-solid-glass`; developed
-  against `ff3cc5f` (`sg-v1.4.0`, 141 Lucide names).
+  against `ff3cc5f` (`sg-v1.4.0`, 141 Lucide names), then verified on
+  `7f7ddfb` (`sg-v1.5.3`, 144 Lucide names: `filter`, `eye`, `eye-off`).
 
 ## 1. OpenSpec
 
@@ -27,8 +29,8 @@ in this change.
   geometry, the Keel label Text, the native `nsh/base` disabled/destructive/
   focus branches and the 0.5 disabled fade.
 - [x] 2.2 `button.tsx`: keep variant/size translation (`sm`→sm, `default`/`field`
-  →md, `lg`→lg, `icon`→sg IconButton), icon mapping + sg `leading`/`trailing`
-  slots for the three remaining names, sg native tooltip (one-line hint),
+  →md, `lg`→lg, `icon`→sg IconButton), icon mapping (56/56 direct through
+  `glassIconName`; no fallback slots), sg native tooltip (one-line hint),
   hover/active wrappers (API adaptation), `invalidRing`, 44px touch,
   loading/onPress/disabled/selected/a11y/testID and `ButtonGroup`; keep remount
   keys.
@@ -36,10 +38,11 @@ in this change.
   20px/12px/4px/1px pill and Keel label Text; render sg `Badge` at `size="md"`
   with sg's `toneInk`.
 - [x] 2.4 `badge.tsx`: keep `TONE` (`info`/`ghost`→`secondary`), the interactive
-  outer View, `truncate`, the layout/visual style split, the three-name icon
-  fallback, and dim disabled badges; do not shim the model-picker `borderColor`.
-- [x] 2.5 `icon-alias.ts`: pure exhaustive map; 53/56 names resolve to sg,
-  `filter`/`eye`/`eye-off` keep Keel's glyph and are recorded.
+  outer View, `truncate`, the layout/visual style split, icon mapping
+  (56/56 direct through `glassIconName`), and dim disabled badges; do not shim
+  the model-picker `borderColor`.
+- [x] 2.5 `icon-alias.ts`: total exhaustive map; 56/56 names resolve to sg,
+  `filter`/`eye`/`eye-off` map directly, and no Keel glyph fallback remains.
 - [x] 2.6 No Button/IconButton/Badge import, variant, size or label changes.
   Four one-line `tooltip` values move from `<Tooltip label>` to sg's native
   string (session-list ×1, model-picker ×3); the controlled Tooltip harness
@@ -107,3 +110,16 @@ in this change.
   recorded; `books/shell.tsx` selected/accent stays and moves to S2 cleanup.
 - [x] 6.7 Re-capture evidence with the P1/P2 source, push #533 and report the
   new head; do not merge.
+
+## 7. sg-v1.5.3 zero-fallback closeout (review round)
+
+- [x] 7.1 Pin the submodule at `sg-v1.5.3` (`7f7ddfb`); nsh stays 0.10.1 and
+  the theme stays identical.
+- [x] 7.2 `icon-alias.ts` is 56/56 direct; the Button/Badge Keel glyph
+  fallback branches and metrics are deleted; `icon-alias.test.ts` asserts zero
+  fallbacks plus a type-level key-set equality against `IconName`.
+- [x] 7.3 Evidence: before `e8ce5957` vs after, 20 pairs (4 screens + kit
+  gallery × 1280/390 × light/dark), 4 changed (Board `filter` glyph) / 16
+  identical, `UNCOVERED=0`; icon matrix 56 names × 3 controls = 168 canvases;
+  report persisted under `evidence/2026-12-19-sg-v1.5.3/`.
+- [x] 7.4 `openspec validate keel-ui-sg-as-is --strict` is valid.

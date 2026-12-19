@@ -60,10 +60,10 @@ const TONE: Record<BadgeVariant, BadgeTone> = {
   ghost: "secondary",
 };
 
-/** sg's badge ink for a tone (`badgeInk` in sg-v1.5.3). Read only by the two
- * composed paths (Keel-only glyph, truncate) so their label matches the native
- * one; the native path never reads it. Status tones go through sg's `toneInk`,
- * the same 40/60 mix that keeps them readable in both appearances. */
+/** sg's badge ink for a tone (`badgeInk` in sg-v1.5.3). Read only by the
+ * composed truncate path so its label matches the native one; the native path
+ * never reads it. Status tones go through sg's `toneInk`, the same 40/60 mix
+ * that keeps them readable in both appearances. */
 const badgeInk = (tone: BadgeTone): string => {
   if (tone === "default") return token("primary-foreground");
   if (tone === "destructive" || tone === "success" || tone === "warning") return toneInk(tone);
