@@ -69,6 +69,12 @@ Claim admission MUST enforce the full placement contract under the tenant placem
 - **THEN** B receives `placement_lease_held` and starts nothing
 - **AND** after A expires and the reconciler adopts, B can claim
 
+#### Scenario: expired placement wins over epoch mismatch
+- **GIVEN** the claim worker matches placement worker but its epoch differs, and the lease is expired
+- **WHEN** admission runs
+- **THEN** the block reason is `placement_lease_expired`, not `placement_epoch_mismatch`
+- **AND** the same/different worker × live/expired × matching/mismatching epoch matrix follows the fixed order
+
 #### Scenario: unknown memory estimate fails closed
 - **GIVEN** a bounded group and a Run whose memory estimate is unknown
 - **WHEN** Run creation or claim evaluates admission

@@ -405,7 +405,7 @@ Every owner-scoped commit MUST lock the target Run row and verify `(attempt_id, 
 
 ### Requirement: Finish owns terminal status
 
-`Finish` MUST be the only writer of `run.finished`, under the attempt fence. Final status MUST be `canceled` on cancel state, `done` on success, `pending` for unread guide or retriable failure, `failed` on exhausted budget. `run.finished` MUST be written only for `done|failed|canceled`; `pending` continuations settle only the attempt and write none, and moreInput rounds MUST NOT consume the failure budget. Canceled attempts end `canceled`; abandoned ones stay `abandoned`.
+`Finish` MUST be the only writer of `run.finished`, under the attempt fence. Final status MUST be `canceled` on cancel state, `done` on success, `pending` for unread guide or retriable failure, `failed` on exhausted budget. `run.finished` MUST be written only for `done|failed|canceled`; `pending` continuations settle only the attempt and write none, and moreInput rounds MUST NOT consume the failure budget. Live attempts end `canceled`; abandoned or already-terminal attempts stay as-is.
 
 #### Scenario: canceled run settles canceled
 - **GIVEN** Run R is canceling with a live attempt
@@ -435,6 +435,23 @@ Every owner-scoped commit MUST lock the target Run row and verify `(attempt_id, 
 - **WHEN** the same attempt calls Finish twice
 - **THEN** only one `run.finished` exists for that attempt
 - **AND** the second call reports the settled result
+
+### Requirement: Admission failure terminals are run-scoped and attemptless
+
+Claim admission closing a Run as unschedulable (legacy/unknown estimate) MUST write exactly one `run.admission_failed` in the same transaction with run/task, `outcome=admission_unschedulable`, reason and no attempt id; it MUST set Run failed and apply head promotion/clear plus queue cleanup. It MUST NOT write `run.finished`, which remains Finish-only and attempt-scoped. Migration done/failed rows are status-only imports; other terminal paths use `run.canceled` or Finish.
+
+#### Scenario: failed head promotes its successor
+- **GIVEN** pending head H is unschedulable and queued Run Q is its successor
+- **WHEN** claim closes H
+- **THEN** H is failed with one attemptless `run.admission_failed` and no `run.finished`
+- **AND** Q becomes head pending in the same transaction
+- **AND** no later claim can observe H as runnable
+
+#### Scenario: migration done row has no execution event
+- **GIVEN** a legacy done/failed row is imported
+- **WHEN** migration commits
+- **THEN** its terminal status is readable from the Run/session projection
+- **AND** no `run.finished` or `run.admission_failed` is fabricated for it
 
 ### Requirement: Leases fail closed and takeover is fenced
 
@@ -509,6 +526,12 @@ The registry MUST include `run.cancel_requested` and `run.canceled`. `run.cancel
 - **WHEN** one stop terminalizes all three
 - **THEN** outcomes are `queued_canceled`, `attempt_missing`, and `attempt_expired`
 - **AND** each gets exactly one `run.canceled` with its own statusBefore/statusAfter
+
+#### Scenario: abandoned and terminal attempts are not live
+- **GIVEN** an abandoned attempt with an unexpired lease, a settled attempt on a non-terminal Run, and a recovery sweep over an expired attempt
+- **WHEN** they are terminalized
+- **THEN** outcomes are `attempt_abandoned`, `attempt_terminal`, and `recovered` by the ordered table
+- **AND** recovery outcome takes precedence over the expired attempt
 
 ### Requirement: Stop events replay without synthetic merge
 

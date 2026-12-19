@@ -428,7 +428,7 @@ CREATE INDEX run_cancels_run ON run_cancels (tenant_id, run_id);
 1. 锁 session → run（`FOR UPDATE`）→ attempt；校验 `(attempt_id, lease_epoch)` 与当前 active attempt。
 2. 读 `run_cancels`/run status：
    - `canceled`：直接按已终态返回幂等成功；
-   - `canceling` 或存在 tombstone：Run 终态 `canceled`，attempt `canceled`（若 attempt 自己已 `abandoned` 则保留 `abandoned`），槽位按状态隐式释放，按 2.3 晋升/清空 head；
+   - `canceling` 或存在 tombstone：Run 终态 `canceled`；attempt 状态 `running|canceling`→`canceled`，`abandoned`→保留 `abandoned`，`settled|failed|canceled`→保留原终态并视为不变量违例（outcome=`attempt_terminal`）；槽位按状态隐式释放，按 2.3 晋升/清空 head；
    - 无 tombstone：按 `finishStatus`：
      - 成功且无未读 guide → Run `done`，attempt `settled`；
      - 成功但有未读 guide（`moreInput`）→ Run 保持 `pending`，attempt `settled`（同一 Run 再 claim 新 attempt）；这不是失败，不消耗 `MaxAttempts` 失败预算，也 MUST NOT 写 `run.finished`；
@@ -438,7 +438,7 @@ CREATE INDEX run_cancels_run ON run_cancels (tenant_id, run_id);
 4. 若终态 `canceled`，在同一事务追加 `run.canceled`（dedupe `run-canceled:<run_id>`）。
 5. 完成 checkpoint：只有未取消的 attempt 才执行；checkpoint key 为 `attempt:<attempt_id>:completion`，重复调用幂等；取消路径跳过，不使用 `context.WithoutCancel` 绕过 fence。
 
-`Release`/abandon MUST 先校验 attempt fence；`canceling` 或带 tombstone 的 Run MUST 终态化 `canceled`（旧 attempt `abandoned`），MUST NOT 退回 `pending`；stale release 是 no-op。公开的 `Commit(KindRunFinished)` MUST 被拒绝；只有 `Finish` 能在同一事务内以 attempt fence 追加该事件。
+`Release`/abandon MUST 先校验 attempt fence；`canceling` 或带 tombstone 的 Run MUST 终态化 `canceled`（旧 attempt `abandoned`），写 `run.canceled`（outcome 按 5.2 决策表；attempt 已 abandoned → `attempt_abandoned`），MUST NOT 退回 `pending`；stale release 是 no-op。公开的 `Commit(KindRunFinished)` MUST 被拒绝；只有 `Finish` 能在同一事务内以 attempt fence 追加该事件。
 
 最终状态词汇：
 
@@ -448,6 +448,20 @@ CREATE INDEX run_cancels_run ON run_cancels (tenant_id, run_id);
 | Attempt | `running, canceling, settled, canceled, abandoned, failed` |
 | `run.finished.status` | `done, failed, canceled` |
 | Session 列表 `runStatus` | head Run 的状态；head 为空时取 `last_run_id` 的终态；无 Run 为空 |
+
+**终端事件合同**（所有终态路径必须命中一行；禁止其它路径写 `run.finished`）：
+
+| 路径 | 事件 | attempt 要求 |
+|---|---|---|
+| Finish done/failed | `run.finished` | 必须有触发 attempt，key `attempt:<attempt_id>` |
+| Finish canceled | `run.finished` + `run.canceled` | 触发 attempt（可为 abandoned 状态），仍用 attempt key |
+| Stop 直接终态（queued/pending/无活 attempt） | `run.canceled` | 无 attempt 也合法；outcome 见 5.2 决策表 |
+| Recovery 终止 canceling | `run.canceled` | 可无 attempt；outcome=`recovered` |
+| Release/abandon 终止 canceling | `run.canceled` | attempt 可无；outcome=`attempt_abandoned`/`attempt_expired` |
+| Spawn attach 失败/超时 | `run.canceled` | 无 attempt；outcome=`spawn_attach_failed`/`spawn_timeout` |
+| Migration canceled | `run.canceled` | 无 attempt；outcome=`migration` |
+| Migration done/failed | **无执行事件**（status-only import） | 迁移行是审计快照；客户端从 `runs`/session 投影读终态 |
+| Claim admission 不可调度（legacy/未知 estimate） | `run.admission_failed` | 无 attempt；run-scoped key，见 5.2 |
 
 Attempt 状态转换表：
 
@@ -491,11 +505,11 @@ Attempt 状态转换表：
 
 claim 在一个事务内按以下顺序执行；锁顺序为 tenant placement advisory lock → session → run → attempt：
 
-1. 读 `session_placement`：行存在、`worker_id = claim.WorkerID`、`epoch = claim.PlacementEpoch`、`lease_until > now`；缺失/过期 → block `placement_unavailable`/`placement_lease_expired`；live lease 属于其它 worker → block `placement_lease_held`；worker 相同但 epoch 不匹配 → block `placement_epoch_mismatch`。只能由 holder claim，或先经 adoption/takeover 取得匹配的 WorkerID/PlacementEpoch。
+1. 读 `session_placement`，按固定顺序判定（先命中先返回）：(a) 行不存在 → block `placement_unavailable`；(b) `lease_until <= now` → block `placement_lease_expired`（过期优先于 worker/epoch 判断）；(c) `worker_id != claim.WorkerID` → block `placement_lease_held`；(d) `epoch != claim.PlacementEpoch` → block `placement_epoch_mismatch`；(e) 全部通过才可 claim。只能由 holder claim，或先经 adoption/takeover 取得匹配的 WorkerID/PlacementEpoch。
 2. 读 group：不存在或 `retired` → block `group_status`；`draining` → block `group_status`（不再接新 Run，由 reconciler re-home）。
 3. 租户配额：`tenant_limit > 0 && activeTenant >= tenant_limit`（计数排除候选自身）→ block `tenant_quota`，不得因换组绕过。
 4. 组槽位：`max_concurrent_runs = 0`（无组上限）或“其它 active `pending|running|canceling` < max”才可启动；否则 block `group_concurrency`。计数排除候选自身。
-5. 组内存：`memory_limit_bytes > 0` 时必须有已知且 >0 的 estimate（取 `runs.memory_bytes`，由创建路径写入；0/未知不得伪造），且 `usedMemory`（排除候选自身）+ estimate `<= limit`；超限则 block `group_memory`。**estimate 缺失不是可排队状态**：Run 创建时对 bounded group 必须解析 estimate，解析不到就 typed `memory_estimate_unavailable` 失败、不创建 Run；若 claim 遇到 legacy/未知 estimate，Run MUST 终态 `failed`（`outcome=admission_unschedulable`、写 `run.finished(status=failed)`），不得永久 queued。
+5. 组内存：`memory_limit_bytes > 0` 时必须有已知且 >0 的 estimate（取 `runs.memory_bytes`，由创建路径写入；0/未知不得伪造），且 `usedMemory`（排除候选自身）+ estimate `<= limit`；超限则 block `group_memory`。**estimate 缺失不是可排队状态**：Run 创建时对 bounded group 必须解析 estimate，解析不到就 typed `memory_estimate_unavailable` 失败、不创建 Run；若 claim 遇到 legacy/未知 estimate，Run MUST 终态 `failed`，写 `run.admission_failed`（run-scoped、无 attempt、outcome=`admission_unschedulable`），MUST NOT 写 `run.finished`；同一事务必须应用 2.3 head 规则（若它是 head，晋升最低非 canceled session queue 或清空）、把 `session_run_queue` 行置 canceled，且不插入 attempt/不占槽。
 6. 通过后 CAS `pending→running` 并插入 attempt；任一失败则 CAS `pending→queued/placement`、写 `queue_block_reason`、`queue_seq/group_id`，保持 head，不插入 attempt/不占槽。
 7. 返回 blocked 是 typed 结果，不做 busy loop；Run 留在 placement 队列等 promotion。
 
@@ -538,17 +552,33 @@ claim 在一个事务内按以下顺序执行；锁顺序为 tenant placement ad
 新增 kernel kinds：
 
 - `run.cancel_requested`：每个 running/canceling 目标在 stop 事务内一条；payload `{stopId, epoch, scopeKind, scopeId?, runId, attemptId?, taskId, statusBefore, statusAfter, reason}`；dedupe key `stop-run:<stop_id>:<run_id>`。
-- `run.canceled`：每个目标到达终态 canceled 时一条；payload `{stopId?, epoch?, scopeKind?, scopeId?, runId, attemptId?, taskId, status:"canceled", statusBefore, statusAfter, outcome:"queued_canceled|attempt_canceled|attempt_expired|attempt_missing|recovered|migration|spawn_attach_failed|spawn_timeout", reason?}`；dedupe key `run-canceled:<run_id>`。`statusBefore/statusAfter` 必须随事件持久化（queued→canceled、pending→canceled、running→canceling→canceled、attempt_expired→canceled 等），使客户端无需回读即可展示“从哪到哪”；Stop 直接终态化时取锁定前/提交时状态，Finish/recovery 写事件时 `statusBefore` 取事务内当前 status（通常 `canceling`）、`statusAfter='canceled'`；`scopeKind/scopeId` 仅在 stop 触发时存在，recovery/migration 省略。
-  - **outcome 是确定映射**：`queued/pending` 直接 canceled → `queued_canceled`；有 live attempt 的 running/canceling 经 Finish → `attempt_canceled`；stop/recovery 遇到过期 attempt → `attempt_expired`；running/canceling target 完全无 attempt 行 → `attempt_missing`；恢复扫描 → `recovered`；迁移 → `migration`；spawn Attach 确定性失败 → `spawn_attach_failed`；spawn 未启动超时 → `spawn_timeout`。同一 Run 仍只写一条 `run.canceled`（dedupe key），outcome 取首次终态化路径。
+- `run.canceled`：每个目标到达终态 canceled 时一条；payload `{stopId?, epoch?, scopeKind?, scopeId?, runId, attemptId?, taskId, status:"canceled", statusBefore, statusAfter, outcome:"queued_canceled|attempt_canceled|attempt_expired|attempt_abandoned|attempt_terminal|attempt_missing|recovered|migration|spawn_attach_failed|spawn_timeout", reason?}`；dedupe key `run-canceled:<run_id>`。`statusBefore/statusAfter` 必须随事件持久化（queued→canceled、pending→canceled、running→canceling→canceled、attempt_expired→canceled 等），使客户端无需回读即可展示“从哪到哪”；Stop 直接终态化时取锁定前/提交时状态，Finish/recovery 写事件时 `statusBefore` 取事务内当前 status（通常 `canceling`）、`statusAfter='canceled'`；`scopeKind/scopeId` 仅在 stop 触发时存在，recovery/migration 省略。
+  - **outcome 决策表（按顺序首次命中，禁止重叠解释）**：
+
+    | 顺序 | 条件 | outcome |
+    |---|---|---|
+    | 1 | 触发者是 recovery sweep | `recovered`（优先于 attempt 状态，含 expired attempt） |
+    | 2 | 触发者是 migration | `migration` |
+    | 3 | 触发者是 spawn attach 失败/超时 | `spawn_attach_failed`/`spawn_timeout` |
+    | 4 | 无 attempt 行 | `attempt_missing` |
+    | 5 | attempt.status = `abandoned`（无论 lease 是否未过期） | `attempt_abandoned` |
+    | 6 | attempt.status IN (`settled`,`failed`,`canceled`) | `attempt_terminal`（Run 仍非终态的不变量违例，fail closed 为 canceled） |
+    | 7 | attempt.status IN (`running`,`canceling`) 且 lease 已过期或 `lease_until IS NULL` | `attempt_expired` |
+    | 8 | attempt.status IN (`running`,`canceling`) 且 lease 仍活 | 不终态，保持 canceling；后续 Finish → `attempt_canceled` |
+
+  - Finish 见 tombstone 时同样按 attempt 状态：live（running/canceling）→`attempt_canceled`；已 `abandoned`→`attempt_abandoned`；已 `settled/failed/canceled`→`attempt_terminal`（保留 attempt 原终态）。同一 Run 仍只写一条 `run.canceled`（dedupe key），outcome 取首次终态化路径。
+- `run.admission_failed`：claim admission 判定 Run 不可调度（legacy/未知 memory estimate）时一条；payload `{runId, taskId, status:"failed", outcome:"admission_unschedulable", reason, queueBlockReason?}`，无 `attemptId`；dedupe key `run-admission-failed:<run_id>`。与 Run 置 `failed`、head 晋升/清空、queue 行 canceled 在同一事务；MUST NOT 写 `run.finished`。ClassSystem bookkeeping，不进入 transcript。
 
 `run.finished` payload 增加 `runId/attemptId/taskId`；key 改为 attempt-scoped（`KeyAttempt`）。`CommitRequest.RunID` 改为 `AttemptID`（`KeyRun` 删除）；`RunScope` 字段袋删除。
 
-两类停止事件都是 `ClassSystem` bookkeeping，不进入 transcript；写入目标 session 账本，SSE 按正常 seq 回放，无合成事件。直接终态化目标（queued/pending 或无活 attempt 的 running/canceling）在 stop 事务里写 `run.canceled`，不需要新 attempt。
+三类停止/准入事件都是 `ClassSystem` bookkeeping，不进入 transcript；写入目标 session 账本，SSE 按正常 seq 回放，无合成事件。直接终态化目标（queued/pending 或无活 attempt 的 running/canceling）在 stop 事务里写 `run.canceled`，不需要新 attempt；admission failure 只写 `run.admission_failed`。
 
 ### 5.3 事件/投影测试
 
-- registry 精确列表与 store 常量一致；
+- registry 精确列表与 store 常量一致，包含 `run.admission_failed`；
+- admission failure：只写一条 run-scoped `run.admission_failed`、无 attemptId、无 `run.finished`；failed head 的 queued successor 同事务晋升；
 - stop 批量 queued + running 的事件序列：queued 只有 `run.canceled`；有活 attempt 的 running 先 `run.cancel_requested`，Finish/恢复后 `run.canceled`；无活 attempt 的 running 直接 `run.canceled`；
+- outcome 决策表测试：abandoned（lease 未过期）→`attempt_abandoned`、settled/failed/canceled→`attempt_terminal`、无 attempt→`attempt_missing`、expired→`attempt_expired`、recovery expired→`recovered`；
 - 重放同一 stop requestId 不追加第二组事件；
 - 断线重连用 `Last-Event-ID` 能读到停止事件；
 - 旧 `run.finished.status:"cancelled"` 读侧映射为 `canceled`。
