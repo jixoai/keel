@@ -80,8 +80,8 @@ in this change.
 
 ## 5. Delivery
 
-- [ ] 5.1 Commit `🤖jixoai/keel@wedge1⌨️` + `🤖 wedge1` trailer; push
-  `feat/sg-as-is`.
-- [ ] 5.2 Open a PR with `Refs #528`, `Refs #485`, the deleted list, the kept
-  adapter list, the visual changes, the >=4.5 contrast result and the evidence
-  path. Do not merge.
+- [x] 5.1 Commit `🤖jixoai/keel@wedge1⌨️` + `🤖 wedge1` trailer; push
+  `feat/sg-as-is` (`4d7ccc2b` code/spec, `9e5e66a8` evidence).
+- [x] 5.2 Open https://github.com/jixoai/keel/pull/533 with `Refs #528`,
+  `Refs #485`, the deleted list, the kept adapter list, the visual changes, the
+  >=4.5 contrast result and the evidence path. It is open and not merged.
