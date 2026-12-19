@@ -37,29 +37,29 @@ Owner 2026-12-19 指示：提供一个具有通用性的提案，从更高维度
 - **PostgreSQL 锁协议**：Run 创建使用 `BeginSessionCreatingRun` 在触发事务内先 `INSERT ... ON CONFLICT DO NOTHING`，再 `SELECT epoch ... FOR SHARE`，然后才锁 session、插入 `created_epoch=E0` 的 Run；非 Run owner commit 不取 epoch。`BeginStop` 用单条 `INSERT ... ON CONFLICT DO UPDATE SET epoch=epoch+1 RETURNING` 取得排他锁和 `E`。创建先 → stop 等待并在提交后看见/选中该 Run；stop 先 → 创建等待并读到 `E`，新 Run `created_epoch>=E`，不在本批目标。目标谓词固定为 `created_epoch < E`；BeginStop 固定 `READ COMMITTED`；有 epoch-before-session 死锁测试。
 - **SQLite**：BeginStop 与所有 Run 创建/输入 append 使用 `BEGIN IMMEDIATE`，busy 有界重试；不存在 deferred 读旧 epoch 后升级写锁的窗口。
 - `BeginStop(request_id, scope)` 是单事务：durable `request_id` 幂等（重放返回同一 `stop_id/epoch/targets`，scope 不同 409）；递增 epoch；按 `run`/`root_run`/`session`/`session_subtree`/`tenant` 解析目标 session 并排序加锁；对 Run 用条件 `UPDATE ... RETURNING` 一次性锁定并改状态（queued/pending→canceled；running→canceling），目标来自 affected rows；attempt 同事务 `FOR UPDATE` 处理；写 `run_cancels`（status_before/status_after）与停止事件；返回精确 `run_id/attempt_id/status_before/status_after`。
-- **lineage 持久化**：`root_run_id`（全局根）、`parent_run_id`（直接创建者）创建时冻结；spawn 时把 `spawn_parent_run_id/spawn_root_run_id` 持久化到子会话。`session` scope 只含本会话；`session_subtree` 以本会话全部 Run 为种子、沿持久 `parent_run_id` 递归覆盖本会话及子代理（Desk “停这个会话”），不误杀父/兄弟；fork 不继承 spawn lineage。
+- **lineage 持久化**：`root_run_id`（全局根）、`parent_run_id`（直接创建者）创建时冻结；spawn 时把 `spawn_parent_run_id/spawn_root_run_id` 持久化到子会话。`session` scope 只含本会话；`session_subtree` 先沿持久 `parent_run_id` 扩展 session 集，再取集合内每个 session 的全部 Run（包含 child 后续 user-turn，不误杀父/兄弟），超限 fail closed；fork 不继承 spawn lineage。
 - **canceling 恢复**：无活跃 attempt 或租约过期的 canceling Run 由恢复扫描终态化 `canceled`、旧 attempt `abandoned`、写终态事件、按 head 规则晋升/清空、释放 group slot。claim 谓词排除 `canceling` 及任何 `run_cancels`。
 
 ### 4. 取消收敛、租约与 Commit/Finish fence
 
 - `kernel.Commit`（owner-scoped）在事务内锁 Run 行并检查 `run_cancels/status`：canceled/canceling 返回 `ErrRunCanceled`，不再只依赖 worker 合作。stop 与 Commit 在 Run 行上线性化。
-- `Finish` 是唯一写 `run.finished` 的路径：锁 session→run→attempt，校验 `(attempt_id, lease_epoch)`，按 tombstone/result 定终态（done/failed/pending/canceled）；`run.finished` 用 attempt-scoped key，并含 `run_id/attempt_id/task_id`。取消后不重新排同一输入；未完成 tool call 不被新 Run 自动重试。
+- `Finish` 是唯一写 `run.finished` 的路径：锁 session→run→attempt，校验 `(attempt_id, lease_epoch)`，按 tombstone/result 定终态（done/failed/pending/canceled）；`run.finished` 只在 Run 终态 `done/failed/canceled` 写，moreInput 或可重试失败的 `pending` 只终态化 attempt，moreInput 成功轮不消耗失败预算；`run.finished` 用 attempt-scoped key，并含 `run_id/attempt_id/task_id`。取消后不重新排同一输入；未完成 tool call 不被新 Run 自动重试。
 - `kernel.Lease` 携带 typed `RunIdentity/AttemptIdentity`（task/run/attempt/root/parent/created_epoch/lease_epoch）；无 `Automatic` 或任何 heuristic 字段。
 - 本地 lease deadline fail-closed；长工具调用持续续租，租约丢失即停止；takeover 仅在旧 attempt 租约过期时发生并先把旧 attempt 终态化；有副作用的工具使用 attempt-independent `(task_id, logical action)` 幂等键，禁止 attempt-scoped key 作为副作用幂等键。
 - `RunControl` 改为按 `attempt_id` 精确注册/取消；本地缺失不谎报 settled，不碰同 session 新 Run。
 
 ### 5. API / 事件 / 任务与 CU 身份
 
-- `POST /v1/sessions/{id}/stop`、`POST /v1/runs/{id}/stop`、`POST /v1/tenants/{id}/stop`：请求必带 `requestId`；响应带 `stop_id/epoch/targets`；全部终态 200，仍有非终态 202 + `cancelWaitMs`；绝不把未停止目标报成 200。旧 session cancel 删除，subagent cancel 映射 child `session_subtree`；open decisions 按 target run/attempt 取消，不做 session-wide 误杀。
-- 新增 `run.cancel_requested`（running 目标，dedupe `stop-run:<stop_id>:<run_id>`）与 `run.canceled`（任何目标终态，dedupe `run-canceled:<run_id>`）；payload 带 `stop_id/epoch/run_id/attempt_id/task_id/status_before/status_after/reason`；写目标 session 账本，SSE 正常回放，无合成事件。
+- `POST /v1/sessions/{id}/stop`、`POST /v1/runs/{id}/stop`、`POST /v1/tenants/{id}/stop`：请求必带 `requestId`；每个路由只接受固定 scope（session 路由 `session|session_subtree`、run 路由 `run|root_run`、tenant 路由 `tenant`），不匹配 400 `scope_route_mismatch`；响应带 `stop_id/epoch/targets`；全部终态 200，仍有非终态 202 + `cancelWaitMs`；绝不把未停止目标报成 200。重放返回同一 stop 身份，`statusBefore/statusAfter` 保持历史、`status/terminal` 按当前重读。旧 session cancel 删除，subagent cancel 映射 child `session_subtree`；open decisions 按 target run/attempt 取消，不做 session-wide 误杀。
+- 新增 `run.cancel_requested`（running 目标，dedupe `stop-run:<stop_id>:<run_id>`）与 `run.canceled`（任何目标终态，dedupe `run-canceled:<run_id>`）；两者 payload 都带 `run_id/attempt_id/task_id/status_before/status_after`，stop 触发时再带 `stop_id/epoch/scope_kind/scope_id`，写目标 session 账本，SSE 正常回放，无合成事件。
 - `RunIdentity` 统一传给 tools/hooks/subagent/team/plugin context；审计所有原 `scope.RunID` 使用：approve/notify 用 RunID（跨 attempt 收敛），`run.finished` 用 AttemptID。
-- CU：durable `TaskID` MUST 胜出，模型只提供 app segment；缺失 segment 或缺失 durable Task 都 fail closed `task_id_required`；组合 id >128 fail closed；模型传完整/冲突 `task_id` 返回 `task_id_conflict`；`DESK_CU_TASK_ID` 只在显式单任务部署使用。新增 `cu_action_ledger`（task_id + logical_action_id → idempotency_key/state/owner lease/fingerprint）支撑 E_TIMEOUT/断连/崩溃恢复；带 key 时先按 `(tenant,key)` 复用旧行/动作，新 tool-call id + 旧 key 不生成第二个 key。
+- CU：durable `TaskID` MUST 胜出，模型只提供 app segment；缺失 segment 或缺失 durable Task 都 fail closed `task_id_required`；组合 id >128 fail closed；模型传完整/冲突 `task_id` 返回 `task_id_conflict`；`DESK_CU_TASK_ID` 只在显式单任务部署使用。新增 `cu_action_ledger`（task_id + logical_action_id → idempotency_key/state/owner lease/fingerprint）支撑 E_TIMEOUT/断连/崩溃恢复；带 key 时先按 `(tenant,key)` 复用旧行/动作，新 tool-call id + 旧 key 不生成第二个 key。执行中续 owner lease，所有状态转换按 `(owner, owner_epoch)` CAS；命中按状态固定：prepared 可执行、dispatched 先置 unknown 且不自动重发、succeeded 返回结果、failed 返回失败、unknown 需同 key 显式重试。
 
 ### 6. 迁移、投影与保留
 
-- `runs` 旧 per-session 形状 rename 后迁移到新 Run/Attempt/Queue：旧 done/failed 保留；旧 pending/running/queued 标记 canceled 并要求重开；复制 cursor/read_watermark/pending_input/group/queue/loadout；补 initial task card；更新 `sessions.head_run_id/last_run_id/active_task_id`；PG/SQLite 都有幂等迁移测试。
+- `runs` 旧 per-session 形状 rename 后迁移到新 Run/Attempt/Queue：旧 done/failed 保留；旧 pending/running/queued 标记 canceled 并要求重开；复制 cursor/read_watermark/pending_input/group/queue/loadout；补齐 task card 时优先复用 session 已有卡（含 legacy child card），无卡才建 initial，禁第二张 initial；legacy open decisions 无 `run_id` 一律关闭 expired 并审计；更新 `sessions.head_run_id/last_run_id/active_task_id`；PG/SQLite 都有幂等迁移测试。
 - 会话列表从 `LEFT JOIN runs` 一行一 session 改为 `head_run_id`/`last_run_id` 两个 left join；旧 interrupted session 显示 canceled，不重复、不悬空。
-- 新表注册 RLS/readiness/SQLite tenant guard；状态 CHECK/partial unique/attempt 状态词汇统一；终态 Run/Attempt/run_cancels 默认保留 90 天，非终态永不清理，Task 账本按既有策略保留。
+- 新表注册 RLS/readiness/SQLite tenant guard；状态 CHECK/partial unique/attempt 状态词汇统一；终态 Run/Attempt/run_cancels 默认保留 90 天，非终态永不清理；删除 Run 前按 FK 顺序先删 queue 行（无 cascade），仍被任何存活 Run 的 `parent_run_id/root_run_id` 引用的 Run 保留，空 stop batch 也至少保留 `max(stopReplayWindow,24h)`；Task 账本按既有策略保留。
 
 ## Capabilities
 

@@ -36,9 +36,10 @@ Logical Task identity MUST be the `task_cards` row, NOT a second `tasks` table o
 
 #### Scenario: child session uses its own task card
 - **GIVEN** a subagent child session has its initial card with `parentTaskId=parent card`
-- **WHEN** its Run and CU tool calls read the task identity
-- **THEN** they use the child card id, not the parent Task id
-- **AND** the panel shows the parent link through `parentTaskId`
+- **WHEN** its spawn placeholder Run is created
+- **THEN** `sessions.active_task_id = placeholder.task_id = child card`
+- **AND** later child turns and CU calls use the same child task id, never the parent Task
+- **AND** `EnsureActiveTask` never mints a second initial card
 
 #### Scenario: active pointer is repaired after projection rebuild
 - **GIVEN** `task_cards` was rebuilt and `active_task_id` points at a missing row
@@ -50,6 +51,13 @@ Logical Task identity MUST be the `task_cards` row, NOT a second `tasks` table o
 - **WHEN** a standalone compaction Run is created, or a fork session's first Run starts
 - **THEN** compaction binds the current active Task without rotating it
 - **AND** the fork Run uses the fork card, never the origin Task
+
+#### Scenario: standalone compaction with a closed active task
+- **GIVEN** the session's active Task card is already closed and no new input has created a successor
+- **WHEN** a standalone background compaction would create a Run
+- **THEN** it fails closed with `task_closed` and creates no Run
+- **AND** it neither reuses the closed Task nor rotates `active_task_id`
+- **AND** the next user input establishes a successor before a later compaction can run
 
 ### Requirement: Task ids are minted and idempotent
 
@@ -105,12 +113,27 @@ One accepted `user.message`, trigger fire, or standalone compaction execution MU
 - **WHEN** the child's first input is committed
 - **THEN** it attaches to that Run and promotes it to pending
 - **AND** no second Run is created
+- **AND** the child session's `active_task_id`, the placeholder's `task_id`, and the first input's Task are the same child card
+- **AND** no second initial or second child card is minted
+
+#### Scenario: spawn attach validation fails closed
+- **GIVEN** a spawn placeholder is pending but its head no longer matches, or the child card is closed
+- **WHEN** the first input is committed
+- **THEN** the placeholder is terminalized canceled with `spawn_state='canceled'` and one `run.canceled`
+- **AND** a later retry receives `run_canceled` and creates no Run
+- **AND** a transient store failure instead rolls back and still allows a later attach
 
 #### Scenario: stop between spawn and first input
 - **GIVEN** a spawn link committed a queued placeholder Run and no first input yet
 - **WHEN** a `session_subtree` or `root_run` stop targets it
 - **THEN** the placeholder Run becomes canceled and `spawn_state='canceled'`
 - **AND** the later first input is refused with `run_canceled`, not turned into a new Run
+
+#### Scenario: no input path bypasses spawn attach
+- **GIVEN** a child session has a pending spawn placeholder
+- **WHEN** guide, HTTP or retry input arrives instead of a fresh StartTurn
+- **THEN** each goes through the same attach/spawn-state check and epoch-first lock order
+- **AND** none creates a second Run or bypasses a canceled state
 
 ### Requirement: A session has one head Run and a durable FIFO queue
 
@@ -133,11 +156,23 @@ A session MUST have one `head_run_id` pointing at its head, which MAY be `pendin
 - **THEN** the same transaction promotes the lowest non-canceled queue row to pending and makes it head
 - **AND** if no queue row remains, the head is NULL
 
+#### Scenario: claim verifies placement admission
+- **GIVEN** head R1 is pending and its group has no free slot
+- **WHEN** a worker claims R1
+- **THEN** the same transaction moves it to `queued/placement` with queue_seq/group_id, not running
+- **AND** no side effect starts before a later promotion and slot-checked claim
+
 #### Scenario: non-head pending is rejected
 - **GIVEN** a pending Run is not `sessions.head_run_id`
 - **WHEN** the invariant test or claim runs
 - **THEN** the invariant test fails / the Run is not claimable
 - **AND** there is never a second claimable Run in the session
+
+#### Scenario: leaving queued clears queue_reason
+- **GIVEN** a queued Run with reason session, placement or spawn
+- **WHEN** it is stopped, promoted, attached or timeout-canceled
+- **THEN** the same UPDATE sets `queue_reason=NULL` and the CHECK passes
+- **AND** group_id/queue_seq remain diagnostic only
 
 ### Requirement: Run identity is immutable while status is not
 
@@ -187,7 +222,7 @@ Top-level session user-turn Runs MUST have `parent_run_id=NULL` and `root_run_id
 
 ### Requirement: Stop scopes are explicit
 
-Stop scopes MUST be exactly `run`, `root_run`, `session`, `session_subtree` and `tenant`. `session` MUST contain only that session's Runs; `session_subtree` MUST seed from the scope session's Runs and traverse durable `parent_run_id` links (bounded) to cover that session and descendants without parent or siblings; over-limit MUST fail closed. Targeting MUST use stored lineage and status only.
+Stop scopes MUST be exactly `run`, `root_run`, `session`, `session_subtree` and `tenant`. `session` MUST contain only that session's Runs. `session_subtree` MUST start from the scope session, expand sessions through stored `parent_run_id` links, then target all Runs in every included session; it MUST NOT include parents/siblings, and over-limit MUST fail closed. Targeting MUST use stored lineage/status only.
 
 #### Scenario: root stop covers descendants
 - **GIVEN** a root Run and subagent descendant Runs form a persisted tree
@@ -200,6 +235,12 @@ Stop scopes MUST be exactly `run`, `root_run`, `session`, `session_subtree` and 
 - **WHEN** a stop targets `session_subtree` for C
 - **THEN** C and its descendants are targets
 - **AND** P and C's siblings are untouched
+
+#### Scenario: parent subtree includes child later turns
+- **GIVEN** child session C has a spawn placeholder Run and a later user-turn Run
+- **WHEN** a stop targets `session_subtree` for parent session A
+- **THEN** both C Runs are targets
+- **AND** the later user-turn Run is included because its whole session is in the subtree set
 
 ### Requirement: Stop epoch is linearized with Run creation
 
@@ -221,6 +262,12 @@ A per-tenant `tenant_stop_epochs` row MUST exist before Run creation and never b
 - **WHEN** a concurrent Run-creating input starts
 - **THEN** it blocks at the epoch lock before taking the session lock
 - **AND** no session↔epoch cycle forms; both transactions make progress
+
+#### Scenario: spawn attach also takes epoch before the session
+- **GIVEN** a pending spawn placeholder is being attached while BeginStop holds epoch E
+- **WHEN** StartTurn commits the child's first input
+- **THEN** it shares the epoch lock before locking the child session
+- **AND** it never takes session then epoch, so no deadlock forms
 
 ### Requirement: SQLite stop and Run creation serialize
 
@@ -311,7 +358,7 @@ Every owner-scoped commit MUST lock the target Run row and verify `(attempt_id, 
 
 ### Requirement: Finish owns terminal status
 
-`Finish` MUST be the only path that writes `run.finished`, in the same transaction that settles the Run. It MUST lock session, Run and attempt, verify the attempt fence, and choose the final status: `canceled` on cancel state; `done` on success; `pending` for a retriable failure or unread guide; `failed` on exhausted budget. A canceled Run's live attempt MUST end `canceled`; an attempt already abandoned MUST stay `abandoned`; neither may retry.
+`Finish` MUST be the only writer of `run.finished`, under the attempt fence. Final status MUST be `canceled` on cancel state, `done` on success, `pending` for unread guide or retriable failure, `failed` on exhausted budget. `run.finished` MUST be written only for `done|failed|canceled`; `pending` continuations settle only the attempt and write none, and moreInput rounds MUST NOT consume the failure budget. Canceled attempts end `canceled`; abandoned ones stay `abandoned`.
 
 #### Scenario: canceled run settles canceled
 - **GIVEN** Run R is canceling with a live attempt
@@ -324,6 +371,14 @@ Every owner-scoped commit MUST lock the target Run row and verify `(attempt_id, 
 - **WHEN** Finish settles
 - **THEN** the Run returns to pending for a new attempt
 - **AND** the Run identity and task id are unchanged
+- **AND** no `run.finished` is written for the failed attempt
+
+#### Scenario: moreInput continues without finishing
+- **GIVEN** an attempt succeeds but unread guide input remains
+- **WHEN** Finish settles
+- **THEN** the Run stays pending and the attempt ends settled
+- **AND** no `run.finished` is written and the failure budget is unchanged
+- **AND** the next attempt runs under the same Run and Task
 
 ### Requirement: run.finished is attempt-scoped and idempotent
 
@@ -387,19 +442,19 @@ Local cancellation MUST be keyed by `attempt_id` plus Run id. It MUST cancel onl
 
 ### Requirement: Stop and cancel events are durable
 
-The registry MUST include `run.cancel_requested` and `run.canceled`. `run.cancel_requested` MUST be written once per target that remains canceling with a live attempt, in the stop transaction, with key `stop-run:<stop_id>:<run_id>`. `run.canceled` MUST be written once per Run at terminal canceled, including queued/pending Runs without an attempt, with key `run-canceled:<run_id>`. Payloads MUST carry stop/epoch/run/attempt/task/status/reason as applicable.
+The registry MUST include `run.cancel_requested` and `run.canceled`. `run.cancel_requested` MUST be written once per live-attempt target staying canceling, keyed `stop-run:<stop_id>:<run_id>`. `run.canceled` MUST be written once per Run at terminal canceled, keyed `run-canceled:<run_id>`. Payloads MUST carry run/attempt/task, `statusBefore`, `statusAfter`, stop/epoch/reason when stop-triggered, and optional `scopeKind/scopeId`; recovery/migration omissions are explicit.
 
 #### Scenario: queued target gets a terminal event without an attempt
 - **GIVEN** a queued Run has no attempt
 - **WHEN** a stop cancels it
-- **THEN** its session ledger receives one `run.canceled` with stop id and epoch
+- **THEN** its session ledger receives one `run.canceled` with stop id, epoch, statusBefore and statusAfter
 - **AND** no attempt id is fabricated
 
 #### Scenario: running target gets requested then terminal
 - **GIVEN** a running Run with a live attempt is stopped
 - **WHEN** the stop commits and the attempt later finishes
-- **THEN** `run.cancel_requested` is committed at stop time
-- **AND** `run.canceled` is committed at terminal time
+- **THEN** `run.cancel_requested` is committed at stop time with statusBefore/statusAfter
+- **AND** `run.canceled` is committed at terminal time with statusBefore/statusAfter
 - **AND** replaying the same stop request adds neither twice
 
 ### Requirement: Stop events replay without synthetic merge
@@ -414,7 +469,7 @@ Stop events MUST be written to the target Run's session ledger and replayed by S
 
 ### Requirement: Stop API reports the truth and partial state
 
-Stop endpoints MUST require a durable request id, explicit scope, and exact targets. 200 MUST mean all targets terminal; any still canceling MUST be 202 with `cancelWaitMs`. The server MUST wait only for local attempts, bounded. A repeated request id MUST return the same stop id/epoch/targets, never claim stopped. Open decisions MUST be canceled by target run/attempt, not a session-wide sweep.
+Stop endpoints MUST require a durable request id and a route-allowed scope: session routes `session|session_subtree`, run routes `run|root_run`, tenant routes `tenant`; mismatch MUST be 400. 200 means all targets terminal; any canceling is 202 with `cancelWaitMs`. Replay MUST return the same stop id/epoch/targets, keeping `statusBefore/statusAfter` historical while `status/terminal` are re-read current. Open decisions MUST cancel by target run/attempt, not a session-wide sweep.
 
 #### Scenario: all terminal
 - **WHEN** a stop cancels only queued/pending targets
@@ -424,7 +479,18 @@ Stop endpoints MUST require a durable request id, explicit scope, and exact targ
 #### Scenario: running target still canceling
 - **WHEN** a running target has not settled within the wait window
 - **THEN** the response is 202 with `status:"canceling"` and `allTerminal:false`
-- **AND** the target remains identifiable for later status reads
+- **AND** only local attempts were awaited; the target remains identifiable for later status reads
+
+#### Scenario: replay reports current truth without rewriting history
+- **GIVEN** the first stop response reported a target `statusAfter:"canceling"`
+- **WHEN** the same request id is replayed after the Run reaches canceled
+- **THEN** `statusBefore/statusAfter` still show the historical stop-time values
+- **AND** `status` is `canceled` and `terminal` is true in the replay response
+
+#### Scenario: route and scope mismatch is rejected
+- **WHEN** a session route receives `tenant`, a run route receives `session`, or `root_run` names a Run whose `root_run_id` differs
+- **THEN** the call fails with 400 `scope_route_mismatch`
+- **AND** no stop batch or epoch is created
 
 #### Scenario: run stop only cancels its own approval
 - **GIVEN** Run R1 has an open approval and newer Run R2 in the same session has another
@@ -499,6 +565,22 @@ CU dispatch MUST persist one ledger row per `(task_id, logical_action_id)` with 
 - **THEN** it marks only that owned/expired action unknown and does not resend it automatically
 - **AND** a later same-action retry reads the same key
 
+### Requirement: CU ledger owner leases define every hit state
+
+An executing CU dispatch MUST refresh `owner_lease_until`, and every ledger transition MUST CAS on `(owner, owner_epoch)`. An expired owner MAY be replaced with a higher epoch, and hits MUST be state-specific: `prepared` may run; `dispatched` becomes `unknown` and is never auto-resent; `succeeded` returns the stored result; `failed` returns failure; `unknown` requires an explicit same-key retry. Recovery MUST NOT replay automatically.
+
+#### Scenario: expired dispatched owner becomes unknown
+- **GIVEN** a `dispatched` row's owner lease expired
+- **WHEN** recovery or another worker inspects it
+- **THEN** the row is CAS-marked `unknown` and no command is resent
+- **AND** a same-key retry may take ownership once with a higher epoch
+
+#### Scenario: terminal hits do not resend
+- **GIVEN** a ledger row is `succeeded` or `failed`
+- **WHEN** a caller reuses its key
+- **THEN** `succeeded` returns the stored result and `failed` returns the failure
+- **AND** neither state resends the command or resets the row implicitly
+
 ### Requirement: Migration preserves truth and session projections
 
 Legacy per-session `runs` MUST migrate to Run/Attempt/Queue. Legacy `done/failed` keep status; `pending/running/queued` MUST become terminal `canceled` with a reopen reason. Cursor, read watermark, pending input, group/queue and loadout MUST be preserved; `attempt_count` MUST preserve the legacy count and one synthetic attempt MUST represent the legacy row. Session list/summary MUST use `head_run_id`/`last_run_id`; old interrupted sessions MUST show canceled and MUST NOT duplicate.
@@ -514,6 +596,22 @@ Legacy per-session `runs` MUST migrate to Run/Attempt/Queue. Legacy `done/failed
 - **WHEN** migration commits
 - **THEN** the migrated Run is done with its cursor and attempt metadata
 - **AND** its task card is present
+
+### Requirement: Migration reuses legacy cards and closes orphan decisions
+
+Migration MUST reuse any existing card of a session, including a legacy child card, as its active Task and MUST NOT mint a second initial card. Legacy open decisions/provenance lacking `run_id` MUST be closed as expired with audit reason `migration:no_run_identity`; post-migration writes MUST carry a Run id. A legacy child session MUST end with exactly one active card.
+
+#### Scenario: legacy child session keeps its card
+- **GIVEN** a legacy child session already has a child card
+- **WHEN** migration ensures task cards
+- **THEN** that card becomes `active_task_id` and no new initial card is minted
+- **AND** the child session has exactly one active card
+
+#### Scenario: legacy open decision is expired
+- **GIVEN** an open approval/decision row has no `run_id` at migration
+- **WHEN** migration commits
+- **THEN** it is closed as expired with `migration:no_run_identity`
+- **AND** it is not rebound to an arbitrary migrated Run
 
 ### Requirement: New lifecycle tables are tenant-isolated and ready
 
@@ -544,3 +642,25 @@ Non-terminal Runs and Attempts MUST NOT be pruned. Terminal Runs/Attempts/`run_c
 - **WHEN** the retention job runs
 - **THEN** it is retained
 - **AND** its task card and ledger remain readable
+
+### Requirement: Retention preserves queue and reference integrity
+
+Pruning MUST delete `session_run_queue` rows for a Run before deleting the Run, since the FK has no cascade, and MUST test that order. A Run referenced by any surviving Run's `parent_run_id`/`root_run_id`, or by a retained stop batch, MUST be retained; pointers MUST NOT be cleared or remapped. Every stop batch, including one with no targets or `scope_run_id` NULL, MUST be retained for at least `max(stopReplayWindow,24h)`.
+
+#### Scenario: queue rows are removed before the run
+- **GIVEN** a terminal Run past retention has queued/promoted/canceled queue rows
+- **WHEN** the retention job prunes it
+- **THEN** those queue rows are deleted before the Run in the same transaction
+- **AND** deleting the Run first fails the FK-order test
+
+#### Scenario: referenced root survives
+- **GIVEN** a child later turn keeps `root_run_id` pointing at a spawn root but has `parent_run_id=NULL`
+- **WHEN** retention considers deleting that root
+- **THEN** the root is retained while the child Run survives
+- **AND** no surviving `root_run_id` dangles
+
+#### Scenario: empty stop batch keeps replay identity
+- **GIVEN** a stop batch has no targets or no `scope_run_id`
+- **WHEN** the same request id is replayed inside the minimum window
+- **THEN** it returns the original stop id and epoch
+- **AND** retention has not deleted the batch early
