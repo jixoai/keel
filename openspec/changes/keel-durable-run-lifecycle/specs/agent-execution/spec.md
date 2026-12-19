@@ -4,7 +4,7 @@
 
 ### Requirement: 持久 run 与租约
 
-系统 SHALL 用不可变 `Run(run_id, session_id, task_id, kind, lineage, created_epoch)` 和 `RunAttempt(attempt_id, run_id, owner, lease_epoch, status)` 表示执行身份；status 词汇固定为 `queued|pending|running|canceling|canceled|done|failed` 与 `running|canceling|settled|canceled|abandoned|failed`。worker MUST 只 claim `sessions.active_run_id` 指向且无活跃 Attempt 的 Run；非 claimable 状态或带 `run_cancels` 的 Run MUST NOT 被 claim。owner-scoped 写入 MUST 校验 `(attempt_id, lease_epoch)` 与 cancel 状态。
+系统 SHALL 用不可变 `Run(run_id, session_id, task_id, kind, lineage, created_epoch)` 和 `RunAttempt(attempt_id, run_id, owner, lease_epoch, status)` 表示执行身份；status 词汇固定为 `queued|pending|running|canceling|canceled|done|failed` 与 `running|canceling|settled|canceled|abandoned|failed`。worker MUST 只 claim head 指向且 `pending`（或 `running` 租约过期）的 Run；`queued` head/非 claimable/带 `run_cancels` 的 Run MUST NOT 被 claim。owner-scoped 写入 MUST 校验 `(attempt_id, lease_epoch)` 与 cancel 状态。
 
 #### Scenario: 崩溃后回收
 - **GIVEN** 一个 run 处于 `running` 且其 Attempt 的 `lease_until` 已过期，且无 cancel 状态
@@ -24,7 +24,7 @@
 
 ### Requirement: 同一会话串行
 
-同一会话 MUST 最多一个 active Run（`pending|running|canceling`）与一个 active Attempt；queue 输入在已有 active Run 时 MUST 创建新的 queued Run 并写 `session_run_queue`，按 per-session 单调 `seq` FIFO 晋升，MUST NOT 复用或覆盖旧 Run 行。guide 输入在 active Run 为 `pending|running` 时 MUST 加入该 Run 而不新建；否则 MUST 按 queue 处理并创建 Run。active Run 终态时同一事务 MUST 清 `active_run_id` 并晋升队列头；`queued` Run 不占运行槽且不可 claim。
+同一会话 MUST 最多一个 `pending|running|canceling` Run 与一个 active Attempt；`sessions.head_run_id` 可指向 queued head。queue 输入在 head 非终态时 MUST 创建新的 queued Run 并写 `session_run_queue`（不得新建 pending 绕过 queued head），按 per-session 单调 `seq` FIFO 晋升，MUST NOT 复用或覆盖旧 Run 行。guide 输入仅在 head 为 `pending|running` 时加入该 Run 而不新建；否则按 queue 处理。head 终态时同一事务 MUST 取最低非 canceled 队列行晋升或清空 head；`queued` Run 不占运行槽且不可 claim。
 
 #### Scenario: 连发两条消息
 - **GIVEN** 会话 S 有 active Run R1

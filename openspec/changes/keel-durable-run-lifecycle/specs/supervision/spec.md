@@ -18,7 +18,7 @@ Harness 进程启动 MUST 扫描所有非终态且可恢复的 Run 并自动恢�
 
 ### Requirement: 取消状态不参与自动恢复
 
-`canceled` Run MUST NOT 被恢复；`canceling` Run MUST 收敛为 `canceled`，MUST NOT 续跑：无活跃 Attempt 或 Attempt 租约过期时，恢复扫描 MUST 在同一 Run 行锁内把旧 Attempt 置 `abandoned`、Run 置 `canceled`、写 `run.canceled`、释放槽位并晋升会话队列。带 `run_cancels` 的 Run MUST NOT 启动新 Attempt；`queued` Run 只等待 promotion。取消 Run 的未完成 tool call MUST NOT 被自动重试或伪造成 `tool.result`。
+`canceled` Run MUST NOT 被恢复；`canceling` Run MUST 收敛为 `canceled`，MUST NOT 续跑：无活跃 Attempt 或 Attempt 租约过期时，恢复扫描 MUST 在同一 Run 行锁内把旧 Attempt 置 `abandoned`、Run 置 `canceled`、写 `run.canceled`、释放槽位并晋升会话队列。带 `run_cancels` 的 Run MUST NOT 启动新 Attempt；`queued` Run 只等待 promotion/Attach，spawn placeholder 超时由扫描取消。取消 Run 的未完成 tool call MUST NOT 被自动重试或伪造成 `tool.result`。
 
 #### Scenario: 取消后不恢复
 - **GIVEN** Run R 在进程死亡前已 canceling
