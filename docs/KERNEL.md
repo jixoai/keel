@@ -36,7 +36,11 @@ keel 的内核只有一个职责：**把一个会话的一次运行（run）跑�
 | --- | --- | --- |
 | `user.message` | edge | 客户端输入；`payload.delivery: queue\|guide` |
 | `assistant.message` | owner | 模型回答；`payload.inputSeqs` 记录本次请求呈现给模型的输入 |
+| `tool.started` | owner | 工具调用开始事实，按 `toolCallId` 与 `tool.result` 配对；`argsSha256` 只存摘要 |
 | `tool.result` | owner | 工具结果，按 `toolCallId` 与调用配对 |
+| `team.started` | system | 团队会话启动事实（teamId/revision/hash/captain/missionSha256） |
+| `agent.dispatch` | system | 父会话的派发边（childSessionId/depth/modeId/toolCallId/taskSha256） |
+| `agent.message` | system | 子会话向父会话交付结果的回复边（direction=response） |
 | `compaction` | owner | 上下文压缩事实 |
 | `run.finished` | owner | 一次 attempt 的摘要（status/turns/tokens/toolTimings/context/stopReason/error/durationMs/provider/model/reasoningLevel） |
 | `run.started` / `run.failed` | owner | 保留词汇（当前无运行时发射） |
@@ -44,6 +48,9 @@ keel 的内核只有一个职责：**把一个会话的一次运行（run）跑�
 
 所有 owner 类提交都带 fencing token；`run.finished` 在 settle 之前用同一个 lease 提交，
 摘要失败不改变 run 终态。转录重建（`internal/agent/messages.go`）忽略账本类事件。
+`tool.started` 在工具 prepare/execute 之前同步提交；`tool.progress` 是 SSE 瞬态帧（无 `id:`、
+不落账本）。`team.started`/`agent.dispatch`/`agent.message` 是 system 类账本事实，失败只记日志，
+不会把一次已成功的派发/回复变成错误。
 
 ### 投递模式（queue / guide）
 

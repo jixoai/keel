@@ -3,6 +3,8 @@ package harnessext
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -990,6 +992,10 @@ func (r *SubagentRunner) spawnThroughHost(ctx context.Context, host SubagentSpaw
 		}
 		return SubagentRecord{}, err
 	}
+	// The Host created the child and committed its input before returning, so
+	// the parent-side edge can be written now (jixoai/keel#525). The commit is
+	// keyed by the child session, so an idempotent retry dedupes.
+	r.emitAgentDispatch(ctx, req.TenantID, req.ParentSessionID, ref.SessionID, depth, r.modeID, req.Task)
 	if record, ok := r.Get(ref.SessionID); ok {
 		return record, nil
 	}
@@ -1212,6 +1218,102 @@ func (r *SubagentRunner) auditCancel(ctx context.Context, tenantID, sessionID uu
 	}
 }
 
+// teamIDFromContext reads the optional team identity the runner stamped on the
+// tool execution scope. It is empty outside a team run.
+func teamIDFromContext(ctx context.Context) string {
+	if scope, ok := agentcore.ToolRunScopeFromContext(ctx); ok {
+		return scope.TeamID
+	}
+	return ""
+}
+
+// emitAgentDispatch records the parent-side edge after a child input has
+// committed (jixoai/keel#525). A failed spawn never reaches this call, so no
+// phantom edge is written. The commit is system-laned and keyed by the child
+// session, so a retried idempotent spawn dedupes. Observability is not allowed
+// to turn a successful spawn into an error: a commit failure is logged.
+func (r *SubagentRunner) emitAgentDispatch(ctx context.Context, tenantID, parentID, childID uuid.UUID, depth int, modeID, task string) {
+	committer := r.Edge()
+	if committer == nil {
+		return
+	}
+	payload := map[string]any{
+		"parentSessionId": parentID.String(),
+		"childSessionId":  childID.String(),
+		"depth":           depth,
+		"modeId":          modeID,
+		"direction":       "dispatch",
+		"at":              time.Now().UTC().UnixMilli(),
+	}
+	if toolCallID := agentcore.ToolCallIDFromContext(ctx); toolCallID != "" {
+		payload["toolCallId"] = toolCallID
+	}
+	if teamID := teamIDFromContext(ctx); teamID != "" {
+		payload["teamId"] = teamID
+	}
+	if task != "" {
+		sum := sha256.Sum256([]byte(task))
+		payload["taskSha256"] = hex.EncodeToString(sum[:])
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		r.log.Warn("encode agent.dispatch", "session_id", parentID, "child_session_id", childID, "err", err)
+		return
+	}
+	if _, err := committer.Commit(ctx, kernel.CommitRequest{
+		Scope:            kernel.Scope{TenantID: tenantID, SessionID: parentID},
+		Kind:             kernel.KindAgentDispatch,
+		System:           true,
+		AgentDispatchKey: childID.String(),
+		Payload:          raw,
+	}); err != nil {
+		r.log.Warn("commit agent.dispatch", "session_id", parentID, "child_session_id", childID, "err", err)
+	}
+}
+
+// emitAgentMessage records the reply edge in the SENDER (child) session when a
+// terminal child result is delivered to its parent. The child's first
+// user.message stays the delivery truth; this event only names the edge. The
+// commit is system-laned and keyed by the parent, so repeated Wait calls on the
+// same child write one fact.
+func (r *SubagentRunner) emitAgentMessage(ctx context.Context, tenantID, childID, parentID uuid.UUID) {
+	committer := r.Edge()
+	if committer == nil {
+		return
+	}
+	payload := map[string]any{
+		"fromSessionId": childID.String(),
+		"toSessionId":   parentID.String(),
+		"direction":     "response",
+		"at":            time.Now().UTC().UnixMilli(),
+	}
+	if toolCallID := agentcore.ToolCallIDFromContext(ctx); toolCallID != "" {
+		payload["toolCallId"] = toolCallID
+	}
+	if teamID := teamIDFromContext(ctx); teamID != "" {
+		payload["teamId"] = teamID
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		r.log.Warn("encode agent.message", "session_id", childID, "parent_session_id", parentID, "err", err)
+		return
+	}
+	// Detach from the caller's cancellation: a budget timeout still delivered a
+	// terminal result, and the edge must not disappear because Wait's context
+	// expired.
+	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if _, err := committer.Commit(commitCtx, kernel.CommitRequest{
+		Scope:           kernel.Scope{TenantID: tenantID, SessionID: childID},
+		Kind:            kernel.KindAgentMessage,
+		System:          true,
+		AgentMessageKey: parentID.String(),
+		Payload:         raw,
+	}); err != nil {
+		r.log.Warn("commit agent.message", "session_id", childID, "parent_session_id", parentID, "err", err)
+	}
+}
+
 // spawnChild creates the child. It is unexported but the exported launcher
 // calls it, so it re-runs the invariants instead of trusting the caller: the
 // durable parent link decides the depth and subtree cap, the width and
@@ -1413,6 +1515,9 @@ func (r *SubagentRunner) spawnChild(ctx context.Context, req SpawnRequest) (Suba
 		Budget:          &req.Budget,
 	}
 	r.store(record)
+	// The child input is durable: now the parent-side edge can be written. A
+	// failed StartTurn returned above, so a phantom dispatch is impossible.
+	r.emitAgentDispatch(ctx, req.TenantID, req.ParentSessionID, start.SessionID, depth, modeID, req.Task)
 	// A detached spawn has no Wait to enforce its budget; the supervisor is the
 	// only thing that will stop it. Wait also consumes the same budget.
 	r.startBudgetWatch(req.TenantID, start.SessionID, req.Budget)
@@ -1721,6 +1826,10 @@ func (r *SubagentRunner) finish(ctx context.Context, tenantID, sessionID uuid.UU
 	if parentSessionID != "" {
 		if parentID, err := uuid.Parse(parentSessionID); err == nil {
 			r.noteParent(ctx, tenantID, parentID, sessionID, status, summary)
+			// The sender-side reply edge (jixoai/keel#525). The child's
+			// user.message remains the delivery fact; this names the direction
+			// for a graph reader without duplicating the content.
+			r.emitAgentMessage(ctx, tenantID, sessionID, parentID)
 		}
 	}
 	payload := HookPayload{

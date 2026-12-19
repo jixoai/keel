@@ -84,6 +84,10 @@ func ExecuteToolCalls(ctx context.Context, cfg BatchConfig, calls []agentcore.Ag
 					continue
 				}
 			}
+			if err := notifyToolStart(ctx, cfg.ToolExecutorConfig, call); err != nil {
+				results[i] = errorToolResult(call, "aborted before execution: "+err.Error())
+				continue
+			}
 			tool, args, prep, isError := prepareToolCall(ctx, cfg.ToolExecutorConfig, call)
 			if prep != nil {
 				results[i], terminates[i] = finalizeToolCall(

@@ -7,7 +7,7 @@ SSE stream guarantees.
 
 ## 1. The event kinds (the whole vocabulary)
 
-The registry is `internal/kernel/validate.go:46`: **25 registered kinds** (rows group a family
+The registry is `internal/kernel/validate.go:46`: **33 registered kinds** (rows group a family
 that shares one shape). A kind that is not registered cannot enter the log; the string values are
 pinned against `internal/store` by a test, and the edge whitelist (`EdgeKinds`) is exactly the
 edge-scoped entries.
@@ -16,12 +16,16 @@ edge-scoped entries.
 |---|---|---|---|---|
 | `user.message` | edge-scoped | `requestId` | yes (client input) | the only kind a client may write; `payload.delivery: queue\|guide` |
 | `assistant.message` | owner-scoped | `generationId` | yes (loop) | a model answer; `payload.inputSeqs` records the inputs presented to the model for this request |
+| `tool.started` | owner-scoped | `toolStartedId` | yes (runner, before execution) | the durable start fact of one call: `toolCallId`/`toolName`/`attemptId`/`startedAt`/`argsSha256` (digest only); transient `tool.progress` is not a kind |
 | `tool.result` | owner-scoped | `toolCallId` | yes (loop) | a tool result, paired with its call by `toolCallId` |
 | `compaction` | owner-scoped | — (none) | yes (compaction service) | the fact that context was compacted |
 | `run.started` | owner-scoped | — (none) | **no — reserved vocabulary** | implemented fences, no runtime emits it (the run row already records start/attempts) |
 | `run.failed` | owner-scoped | — (none) | **no — reserved vocabulary** | same as above |
 | `run.finished` | owner-scoped | `run` (`KeyRun`) | yes (worker, once per settled attempt) | the attempt summary: status/turns/tokens/toolTimings/context/stopReason/error/durationMs, plus the resolved execution identity (`provider`/`model`/`reasoningLevel`) |
 | `external.event` | external-scoped | `requestId` | yes (external gateway) | Keel's compatibility log of an external backend fact; only valid in a session with `state_owner=external` |
+| `team.started` | system-scoped | `team-start` | yes (team start seam) | the parent-side team identity: `teamId`/`teamRevision`/`teamHash`/`captainSessionId`/`captainBotId`/`missionSha256` |
+| `agent.dispatch` | system-scoped | `agent-dispatch` | yes (sub-agent runner) | the parent-side dispatch edge: child/depth/mode/`toolCallId`/`taskSha256`; written only after the child input commits |
+| `agent.message` | system-scoped | `agent-message` | yes (sub-agent runner) | the child-side reply edge when a terminal result is delivered: `fromSessionId`/`toSessionId`/`direction:"response"` |
 | `task.created` · `task.updated` · `task.attached` · `task.detached` · `task.closed` · `task.note` | owner-scoped, dual-lane | `task` | yes (task-log service) | the task card's append-only history; the card and its event view are projections of these rows |
 | `fs.write` | owner-scoped | `fs` | yes (file plugin) | one successful workspace file write |
 | `fs.capture` | owner-scoped, dual-lane | `capture` | yes (file plugin / harness job) | a capture settlement; a background job outlives its run and commits on the system lane with `payload.jobId` |
@@ -41,33 +45,33 @@ Three clarifications that the source insists on (`internal/kernel/validate.go:34
   emits them. Do not read their presence as "the loop emits lifecycle events".
 - `run.finished` is different: the worker emits it once per settled attempt because a client needs
   turns/tokens/stop reason without reconstructing them from the transcript. It is bookkeeping, not
-  a message — the transcript decoder skips it (`internal/kernel/kernel.go:87`).
+  a message — the transcript decoder skips it (`internal/kernel/kernel.go:93`).
 - **Owner-scoped is not the same as "written under a lease".** A kind marked `system: true` in the
   registry (every `task.*` kind and `fs.capture`) is owner-scoped while a run owns the fact, and may
   also be committed through the system lane when no run does — the initial task card exists before
   any run, and a capture job outlives the attempt that started it
-  (`internal/kernel/validate.go:56`).
+  (`internal/kernel/validate.go:64`).
 
 ## 2. Commit classes: who carries the fence
 
-`internal/kernel/kernel.go:298` defines four classes; a commit's class is a property of its kind,
+`internal/kernel/kernel.go:323` defines four classes; a commit's class is a property of its kind,
 not of the caller.
 
 | Class | Kinds | Fence (lease token) | Checked against |
 |---|---|---|---|
-| `owner-scoped` | `assistant.message`, `tool.result`, `compaction`, `run.*`, `fs.write`, and the dual-lane kinds while a run owns the fact | **required** | the session's current owner + epoch |
+| `owner-scoped` | `assistant.message`, `tool.started`, `tool.result`, `compaction`, `run.*`, `fs.write`, and the dual-lane kinds while a run owns the fact | **required** | the session's current owner + epoch |
 | `edge-scoped` | `user.message` | **must be absent** | tenant/session existence, edge whitelist, idempotency |
 | `external-scoped` | `external.event` | must be absent | the session must be marked `state_owner=external` and not closed |
-| `system-scoped` | `fs.capture_failed`, `config.rotated`, `placement.*`, `supervision.escalated`, `guardrail.tripped`, `resume.attempt`, `notification.*`, plus the dual-lane kinds when no run owns the fact | must be absent — the commit must set `CommitRequest.System` | the kind must be `ClassSystem` or declared `system: true`; never client-writable |
+| `system-scoped` | `fs.capture_failed`, `config.rotated`, `placement.*`, `supervision.escalated`, `guardrail.tripped`, `resume.attempt`, `notification.*`, `team.started`, `agent.dispatch`, `agent.message`, plus the dual-lane kinds when no run owns the fact | must be absent — the commit must set `CommitRequest.System` | the kind must be `ClassSystem` or declared `system: true`; never client-writable |
 
 The last class is the one that keeps "harness fact" from becoming "forged lease": a system-scoped
 commit is accepted only through the explicit system lane, so a harness-driven fact (a failed
 capture, a placement change, a notification ack) never has to fabricate an owner token
-(`internal/kernel/kernel.go:312`). A client cannot reach that lane at all: the edge endpoint is
+(`internal/kernel/kernel.go:337`). A client cannot reach that lane at all: the edge endpoint is
 exactly the `ClassEdge` entries.
 
 The edge whitelist is exactly the `ClassEdge` entries (`EdgeKinds()` in
-`internal/kernel/validate.go:121`), so `POST /v1/sessions/{id}/events` accepts `user.message` and
+`internal/kernel/validate.go:129`), so `POST /v1/sessions/{id}/events` accepts `user.message` and
 answers 400 for anything else; a cross-tenant or missing session answers 404. During a handoff
 drain, edge-scoped input still commits (that is how users keep typing while the process is being
 replaced) — the loop consumes it in whichever process owns the lease next
@@ -81,17 +85,17 @@ run row is never claimed.
 ## 3. Idempotency: one key, one scope
 
 A commit carries exactly one idempotency key, and the kind decides which space it lives in
-(`keyFor` in `internal/kernel/validate.go:211`):
+(`keyFor` in `internal/kernel/validate.go:231`):
 
 - `requestId` — `user.message`, `external.event`
 - `generationId` — `assistant.message`
 - `toolCallId` — `tool.result`
 - `run` — `run.finished`: the attempt id, so a retried attempt is a new fact while a commit retry
-  of the same attempt dedupes (`internal/kernel/validate.go:53`)
+  of the same attempt dedupes (`internal/kernel/validate.go:54`)
 - `task` — the six `task.*` kinds; `fs` — `fs.write`; `capture` / `capture-failed` — `fs.capture` /
   `fs.capture_failed`; `config` / `placement` / `supervision` / `guardrail` / `resume` /
   `notif-ack` / `notif-push` — the matching system-scoped kind
-  (`internal/kernel/kernel.go:240`)
+  (`internal/kernel/kernel.go:254`)
 - `compaction`, `run.started` and `run.failed` declare no key and must carry **none**; passing one
   is an error, not a silent ignore
 
@@ -107,12 +111,12 @@ The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial uniq
   the final log holds exactly one result per `toolCallId`. Replay-safe ≠ exactly-once, and the
   framework does not pretend otherwise (`docs/ARCHITECTURE.md:55`).
 - Comparing payloads ignores formatting: the same request with re-ordered keys or different
-  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:661`).
+  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:708`).
 
 ## 4. Delivery: `queue` and `guide`
 
 `user.message.payload.delivery` is the durable contract between the edge (which writes the intent)
-and the loop (which consumes it) (`internal/kernel/validate.go:401`):
+and the loop (which consumes it) (`internal/kernel/validate.go:448`):
 
 - **`queue`** (the default; an absent field means `queue`, so old clients and old dumps keep
   working): the input enters the model context after the current run ends, at the next claim.
@@ -126,14 +130,14 @@ The injection point is deliberately *not* the commit moment but the **request bo
 injected are attributed by the loop's `PrepareRequest` snapshot and merged into the following
 `assistant.message.inputSeqs`. The loop runs ahead of the runner through an event buffer, so
 reading live state at commit time would attribute "a guide meant for the next request" to the
-previous answer (`docs/KERNEL.md:54`).
+previous answer (`docs/KERNEL.md:61`).
 
 ## 5. What an answer consumed: `inputSeqs`
 
 `assistant.message.payload.inputSeqs` is the set of `user.message` seqs presented to the model for
 that request. It is the log's own record of "what did this answer actually see", and the kernel uses
 it to answer a harder question: **is any input still unanswered?**
-(`docs/KERNEL.md:58`)
+(`docs/KERNEL.md:65`)
 
 - An input is *unanswered* if no **completed** assistant (`end_turn`/`tool_use`/…) references it in
   `inputSeqs`. A terminal message with `stopReason: error|aborted` does not count as an answer: a
@@ -152,7 +156,7 @@ it to answer a harder question: **is any input still unanswered?**
 
 The worker commits `run.finished` under the same lease before settling; a failed summary write does
 not change the run's terminal state. The status policy is `finishStatus`
-(`internal/kernel/validate.go:337`):
+(`internal/kernel/validate.go:384`):
 
 | Situation | Resulting run status |
 |---|---|
@@ -164,7 +168,7 @@ not change the run's terminal state. The status policy is `finishStatus`
 
 Provider failures are terminal messages with `stopReason: error` by PI semantics; the runner
 classifies them as attempt failure and the worker settles as failure while the retry policy
-applies as usual (`docs/KERNEL.md:74`).
+applies as usual (`docs/KERNEL.md:81`).
 
 ## 7. Reading the log: snapshots, SSE, partials
 
@@ -177,7 +181,17 @@ polling (`internal/store/schema.sql:323`), with heartbeats as the backstop.
 **Partials are a bypass, not part of the ledger.** With `partials=1`, token-level frames are pushed
 as `event: partial` **without** an `id:`; they never enter the events table, never move
 `Last-Event-ID`, and are not replayed on reconnect. A client that disconnects mid-partial receives
-only committed events on reconnect — the complete message arrives with its own `id`.
+only committed events on reconnect — the complete message arrives with its own `id`. An MCP
+progress notification also emits the additive, id-less `event: tool.progress`
+(`{toolCallId,progress,total,message,at}`) beside the unchanged `partial` frame.
+
+**Tenant-wide multiplexed stream.** `GET /v1/events/stream?sessions=<id,…>&after=<cursor>` carries
+many sessions on one connection. Each committed fact is `event: flow` with
+`id: <base64url({sessionId,seq})>` and data `{sessionId,seq,kind,ts,payload}`. `after` is an opaque
+base64url JSON map `{sessionId: seq}` (omitted = live-only). A slow consumer receives an id-less
+`event: lag {sessionId,fromSeq,toSeq}` for the exact dropped range and replays it through
+`GET /v1/sessions/{id}/events?after=`; committed facts are never dropped silently. The per-session
+stream above is unchanged.
 
 **Drain frames.** When a runtime drains (SIGTERM or handoff), every open SSE connection first
 receives the events it has not read, then:
@@ -207,21 +221,21 @@ Those are run-row and process concerns; the log records facts a successor must b
 ## 8. Validation: what the kernel refuses
 
 The kernel validates payload shapes that a replay depends on, at commit time, because a bad payload
-in the log is permanent (`internal/kernel/validate.go:283`):
+in the log is permanent (`internal/kernel/validate.go:303`):
 
 - `user.message`: `text`/`requestId` must be strings if present; `delivery` must be exactly
   `queue`/`guide`; `selection` must be a JSON object; `retryOf` must be a non-negative integer.
   Unknown fields are allowed so the edge can carry metadata without a kernel change.
 - `assistant.message`: every `toolCall` block must have an `id` and a `name`, and no `id` may repeat
   inside the message — otherwise a result could no longer be attached to a unique call
-  (`internal/kernel/validate.go:283`).
+  (`internal/kernel/validate.go:303`).
 - `tool.result`: `payload.toolCallId` must equal the request's `toolCallId`, and the result must
-  point at a committed assistant call for that id (`internal/kernel/validate.go:307`).
+  point at a committed assistant call for that id (`internal/kernel/validate.go:354`).
 - `run.finished`: `status` must be one of `done`/`failed`/`cancelled`; counters must be
   non-negative integers when present; `toolTimings` must be an array of objects (never null)
-  (`internal/kernel/validate.go:440`).
+  (`internal/kernel/validate.go:487`).
 - `external.event`: the payload must name `backend` and `externalRef`, and `stateOwner` must be
-  `external` when present (`internal/kernel/validate.go:593`).
+  `external` when present (`internal/kernel/validate.go:640`).
 
 ## 9. Ask the server, do not guess
 

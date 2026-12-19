@@ -264,6 +264,12 @@ var rules = []Rule{
 	resource(http.MethodGet, "/v1/sessions/{id}/events", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodPost, "/v1/sessions/{id}/events", access.KeySessionWrite, "session", "path:id"),
 	resource(http.MethodGet, "/v1/sessions/{id}/events/stream", access.KeySessionRead, "session", "path:id"),
+	// The multiplexed stream names many sessions in the query, so the gate can
+	// only require the held key; the handler authorizes session.read on every
+	// named session before it writes headers (and answers 404 for a foreign or
+	// missing one), which is the same decision the per-session route gets from
+	// its path resource.
+	route(http.MethodGet, "/v1/events/stream", ModeHeldKey, access.KeySessionRead),
 	resource(http.MethodPost, "/v1/sessions/{id}/input", access.KeySessionWrite, "session", "path:id"),
 	resource(http.MethodPost, "/v1/sessions/{id}/retry", access.KeySessionWrite, "session", "path:id"),
 	resource(http.MethodPost, "/v1/sessions/{id}/run", access.KeySessionWrite, "session", "path:id"),

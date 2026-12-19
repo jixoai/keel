@@ -78,9 +78,15 @@ const (
 	KindUserMessage      EventKind = "user.message"
 	KindAssistantMessage EventKind = "assistant.message"
 	KindToolResult       EventKind = "tool.result"
-	KindCompaction       EventKind = "compaction"
-	KindRunStarted       EventKind = "run.started"
-	KindRunFailed        EventKind = "run.failed"
+	// KindToolStarted is the durable start fact of one tool invocation
+	// (jixoai/keel#524). It is emitted once before execution, keyed by the
+	// existing toolCallId, and paired with the eventual tool.result. It is
+	// bookkeeping: the transcript decoder skips it and it never enters model
+	// context.
+	KindToolStarted EventKind = "tool.started"
+	KindCompaction  EventKind = "compaction"
+	KindRunStarted  EventKind = "run.started"
+	KindRunFailed   EventKind = "run.failed"
 	// KindRunFinished is the attempt-level run summary (status, turns, tokens,
 	// tool timings, stop reason). The worker writes it under the run's lease
 	// just before the settle; it is bookkeeping and never enters the transcript.
@@ -94,6 +100,14 @@ const (
 	// 事件"), and the payload carries external_backend/state_owner marks so a
 	// UI can tell it apart from a native assistant message.
 	KindExternalEvent EventKind = "external.event"
+
+	// Team/A2A edges (jixoai/keel#525). These are parent-side bookkeeping facts
+	// that make a team dispatch/reply durable without polling the sub-agent
+	// registry. They never enter model context; the child's first user.message
+	// remains the delivery truth.
+	KindTeamStarted   EventKind = "team.started"
+	KindAgentDispatch EventKind = "agent.dispatch"
+	KindAgentMessage  EventKind = "agent.message"
 
 	// v2 contract kinds. Registering the vocabulary freezes the durable names
 	// and their commit lanes now; the emitters (task-log, layerfs, placement,
@@ -242,6 +256,10 @@ const (
 	KeyGeneration KeyKind = "generationId"
 	// KeyToolCall is the tool call id (tool.result).
 	KeyToolCall KeyKind = "toolCallId"
+	// KeyToolStarted is the tool call id in its own space (tool.started). It
+	// must not share KeyToolCall: a start and a result for the same call are
+	// two distinct facts.
+	KeyToolStarted KeyKind = "toolStartedId"
 
 	// v2 idempotency spaces. The literal value is also the dedupe prefix, so
 	// KeyFSWrite + "call-1:src/a" stores "fs:call-1:src/a". Keeping each one
@@ -259,6 +277,13 @@ const (
 	KeyNotificationAck  KeyKind = "notif-ack"
 	KeyNotificationPush KeyKind = "notif-push"
 	KeyRun              KeyKind = "run"
+
+	// Team/A2A edge spaces (jixoai/keel#525). Each fact has its own identity:
+	// a team start is keyed by its requestId, a dispatch by the child session,
+	// and a reply by the parent it was delivered to.
+	KeyTeamStart     KeyKind = "team-start"
+	KeyAgentDispatch KeyKind = "agent-dispatch"
+	KeyAgentMessage  KeyKind = "agent-message"
 )
 
 // KeyRef is one idempotency key value.
@@ -379,6 +404,9 @@ type CommitRequest struct {
 	RequestID    string
 	GenerationID string
 	ToolCallID   string
+	// ToolStartedID is the toolCallId of a tool.started fact. It lives in its
+	// own idempotency space because the same call also commits a tool.result.
+	ToolStartedID string
 
 	TaskEventKey        string // <taskId>:<kind>:<seq>, or <sessionId>:init
 	FSWriteKey          string // <toolCallId>:<path>
@@ -392,6 +420,9 @@ type CommitRequest struct {
 	NotificationAckKey  string // <notificationId>:<consumerId>
 	NotificationPushKey string // <notificationId>
 	RunID               string // the attempt/run id (run.finished)
+	TeamStartKey        string // the team start requestId
+	AgentDispatchKey    string // the child session id
+	AgentMessageKey     string // the parent session id (reply edge)
 }
 
 // FinishRequest settles a claimed run. Cursor is the last sequence the run
@@ -801,6 +832,10 @@ func (k *Kernel) commitOnce(ctx context.Context, req CommitRequest) (Receipt, er
 	switch req.Kind {
 	case KindUserMessage:
 		if err := validateUserMessagePayload(req.Payload); err != nil {
+			return Receipt{}, k.reject(ReasonInvalidRequest, OpCommit, req.Scope, req.Kind, req.Token, err.Error(), ErrInvalidRequest)
+		}
+	case KindToolStarted:
+		if err := validateToolStartedPayload(req); err != nil {
 			return Receipt{}, k.reject(ReasonInvalidRequest, OpCommit, req.Scope, req.Kind, req.Token, err.Error(), ErrInvalidRequest)
 		}
 	case KindToolResult:

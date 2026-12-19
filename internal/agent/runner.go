@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -930,6 +932,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	runCtx := agentcore.WithToolRunScope(ctx, agentcore.ToolRunScope{
 		TenantID:  lease.Scope.TenantID.String(),
 		SessionID: lease.Scope.SessionID.String(),
+		TeamID:    surface.TeamID,
 	})
 	runCtx = agentcore.WithMCPAttempt(runCtx, uuid.NewString())
 	// Sampling executed by a tool of this attempt must resolve the same session
@@ -1158,6 +1161,7 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				// after authorization, so a refusal is never counted as a repeat.
 				BeforeToolCall: beforeToolCall,
 				AfterToolCall:  r.hookAfterToolCall(),
+				OnToolStart:    r.toolStartRecorder(lease),
 			},
 		},
 		EventBuffer: 32,
@@ -1888,6 +1892,10 @@ func (r *Runner) fillMissingToolResults(ctx context.Context, lease kernel.Lease,
 			Registry:       tools,
 			BeforeToolCall: before,
 			AfterToolCall:  r.hookAfterToolCall(),
+			// A recovered call is a real re-execution: it must leave the same
+			// start fact as a live call (deduped by toolCallId when the crashed
+			// attempt already committed it).
+			OnToolStart: r.toolStartRecorder(lease),
 		},
 	}, missing, nil)
 	for _, tr := range results {
@@ -2466,6 +2474,67 @@ func (r *Runner) pruneCheckpointsFor(ctx context.Context, scope kernel.Scope, po
 		if r.CheckpointMetrics != nil {
 			r.CheckpointMetrics.CheckpointPruned(pruned)
 		}
+	}
+}
+
+// toolStartPayload is the durable tool.started document (jixoai/keel#524).
+// Arguments are reduced to a digest: the start fact never copies tool input.
+type toolStartPayload struct {
+	ToolCallID string `json:"toolCallId"`
+	ToolName   string `json:"toolName"`
+	AttemptID  string `json:"attemptId,omitempty"`
+	StartedAt  int64  `json:"startedAt"`
+	ArgsSHA256 string `json:"argsSha256,omitempty"`
+	Server     string `json:"server,omitempty"`
+	Tool       string `json:"tool,omitempty"`
+	App        string `json:"app,omitempty"`
+}
+
+// toolStartRecorder returns the durable start-fact seam wired into the tool
+// executor. It runs synchronously before prepare/execute, so a crash after the
+// tool call is committed but before its result leaves a start row the
+// successor pairs with tool.result. The commit is keyed by toolCallId in its
+// own idempotency space, so a recovery replay of the same call dedupes.
+func (r *Runner) toolStartRecorder(lease kernel.Lease) func(context.Context, agentcore.AgentToolCall) error {
+	return func(ctx context.Context, call agentcore.AgentToolCall) error {
+		payload := toolStartPayload{
+			ToolCallID: call.ID,
+			ToolName:   call.Name,
+			AttemptID:  agentcore.RunAttemptFromContext(ctx),
+			StartedAt:  time.Now().UTC().UnixMilli(),
+		}
+		if payload.AttemptID == "" {
+			// An app-initiated call (no worker attempt) still has the frozen MCP
+			// attempt key; it is the only available execution identity.
+			payload.AttemptID = agentcore.MCPAttemptFromContext(ctx)
+		}
+		if len(call.Arguments) > 0 {
+			sum := sha256.Sum256(call.Arguments)
+			payload.ArgsSHA256 = hex.EncodeToString(sum[:])
+		}
+		// The aggregate MCP call carries its provenance in the arguments. Only
+		// the action:"call" shape names a server/tool; list/describe do not.
+		if call.Name == "mcp" {
+			var args struct {
+				Action string `json:"action"`
+				Server string `json:"server"`
+				Tool   string `json:"tool"`
+			}
+			if json.Unmarshal(call.Arguments, &args) == nil && args.Action == "call" {
+				payload.Server = args.Server
+				payload.Tool = args.Tool
+			}
+		}
+		raw, err := marshalPayload(payload)
+		if err != nil {
+			return err
+		}
+		_, err = r.commitEvent(ctx, lease, kernel.CommitRequest{
+			Kind:          kernel.KindToolStarted,
+			ToolStartedID: call.ID,
+			Payload:       raw,
+		})
+		return err
 	}
 }
 

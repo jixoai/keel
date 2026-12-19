@@ -51,6 +51,20 @@ type ToolExecutorConfig struct {
 	// negative value disables retrying (a single attempt). Mirrors the
 	// MaxResultBytes sentinel convention.
 	MaxToolRetries int
+	// OnToolStart, when set, runs synchronously after the tool_execution_start
+	// event and before prepare/execute. It is the durable start-fact seam
+	// (jixoai/keel#524): returning an error aborts the call with that error as
+	// the tool result, so no invocation can execute without its start fact.
+	// Nil keeps the pre-feature behavior.
+	OnToolStart func(ctx context.Context, call agentcore.AgentToolCall) error
+}
+
+// notifyToolStart invokes the durable start-fact seam. A nil seam is a no-op.
+func notifyToolStart(ctx context.Context, cfg ToolExecutorConfig, call agentcore.AgentToolCall) error {
+	if cfg.OnToolStart == nil {
+		return nil
+	}
+	return cfg.OnToolStart(ctx, call)
 }
 
 // executeToolCall runs one tool call through prepare → execute → finalize and
@@ -64,6 +78,11 @@ func executeToolCall(ctx context.Context, cfg ToolExecutorConfig, call agentcore
 		if err := emit(ctx, agentcore.ToolExecutionStartEvent{ToolCallID: call.ID, ToolName: call.Name, Args: call.Arguments}); err != nil {
 			return errorToolResult(call, "aborted before execution: "+err.Error()), false
 		}
+	}
+	// The durable start fact is written before prepare/execute: a crash after
+	// this point leaves a start row that the successor can pair with its result.
+	if err := notifyToolStart(ctx, cfg, call); err != nil {
+		return errorToolResult(call, "aborted before execution: "+err.Error()), false
 	}
 
 	// 1. prepare: lookup, prepareArguments, validate, beforeToolCall.

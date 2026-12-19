@@ -19,6 +19,7 @@ import (
 
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/kernel"
 )
 
 func depthPtr(value int) *int { return &value }
@@ -258,10 +259,15 @@ func TestSubagentSpawnHTTPIdempotencyKey(t *testing.T) {
 		t.Fatalf("retry sessions = %s / %s", first.SessionID, second.SessionID)
 	}
 	committer.mu.Lock()
-	commits := len(committer.commits)
+	inputs := 0
+	for _, commit := range committer.commits {
+		if commit.Kind == kernel.KindUserMessage {
+			inputs++
+		}
+	}
 	committer.mu.Unlock()
-	if commits != 1 {
-		t.Fatalf("idempotent HTTP spawn committed %d inputs, want 1", commits)
+	if inputs != 1 {
+		t.Fatalf("idempotent HTTP spawn committed %d inputs, want 1", inputs)
 	}
 }
 

@@ -481,7 +481,8 @@ func (s *Server) startTeamBot(w http.ResponseWriter, r *http.Request) {
 	result, err := s.cfg.StartBotSession(r.Context(), BotSessionRequest{
 		TenantID: tenantID, SessionID: sessionID, BotID: captain,
 		AccountID: profile.AccountID, ActorAccountID: principal.AccountID,
-		TeamBotID: teamID, Mission: team.Mission, Text: text,
+		TeamBotID: teamID, TeamRevision: record.Revision, TeamHash: record.ContentHash,
+		Mission: team.Mission, Text: text,
 		RequestID: strings.TrimSpace(body.RequestID),
 	})
 	if err != nil {

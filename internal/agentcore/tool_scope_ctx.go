@@ -10,10 +10,13 @@ package agentcore
 
 import "context"
 
-// ToolRunScope is the (tenant, session) pair of one attempt.
+// ToolRunScope is the (tenant, session) pair of one attempt plus optional
+// execution identity. TeamID names the team whose run produced the attempt; it
+// is empty outside a team run and is used only for durable edge attribution.
 type ToolRunScope struct {
 	TenantID  string
 	SessionID string
+	TeamID    string
 }
 
 // IsZero reports whether either id is missing.
@@ -72,5 +75,23 @@ func WithMCPAttempt(ctx context.Context, attemptID string) context.Context {
 // MCPAttemptFromContext returns the attempt key, empty when absent.
 func MCPAttemptFromContext(ctx context.Context) string {
 	id, _ := ctx.Value(mcpAttemptKey{}).(string)
+	return id
+}
+
+type runAttemptKey struct{}
+
+// WithRunAttempt names the durable attempt (the worker's run id) the current
+// execution belongs to. It rides the tool context so a tool execution can
+// attribute its start fact without importing the product layer.
+func WithRunAttempt(ctx context.Context, id string) context.Context {
+	if id == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, runAttemptKey{}, id)
+}
+
+// RunAttemptFromContext returns the durable attempt id, empty when absent.
+func RunAttemptFromContext(ctx context.Context) string {
+	id, _ := ctx.Value(runAttemptKey{}).(string)
 	return id
 }

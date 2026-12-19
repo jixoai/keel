@@ -46,12 +46,20 @@ type kindSpec struct {
 var kindRegistry = map[EventKind]kindSpec{
 	KindUserMessage:      {class: ClassEdge, key: KeyRequest},
 	KindAssistantMessage: {class: ClassOwner, key: KeyGeneration},
+	KindToolStarted:      {class: ClassOwner, key: KeyToolStarted},
 	KindToolResult:       {class: ClassOwner, key: KeyToolCall},
 	KindCompaction:       {class: ClassOwner},
 	KindRunStarted:       {class: ClassOwner},
 	KindRunFailed:        {class: ClassOwner},
 	KindRunFinished:      {class: ClassOwner, key: KeyRun},
 	KindExternalEvent:    {class: ClassExternal, key: KeyRequest},
+
+	// Team/A2A edges (jixoai/keel#525): the team start seam and the sub-agent
+	// runner commit them on the system lane. They are parent-side bookkeeping
+	// and may be written while another run owns the session.
+	KindTeamStarted:   {class: ClassSystem, key: KeyTeamStart},
+	KindAgentDispatch: {class: ClassSystem, key: KeyAgentDispatch},
+	KindAgentMessage:  {class: ClassSystem, key: KeyAgentMessage},
 
 	// Task cards are owner-scoped during a run; the initial card is created
 	// before any run exists and therefore may use the system lane.
@@ -136,12 +144,16 @@ func Kinds() []EventKind {
 	return []EventKind{
 		KindUserMessage,
 		KindAssistantMessage,
+		KindToolStarted,
 		KindToolResult,
 		KindCompaction,
 		KindRunStarted,
 		KindRunFailed,
 		KindRunFinished,
 		KindExternalEvent,
+		KindTeamStarted,
+		KindAgentDispatch,
+		KindAgentMessage,
 		KindTaskCreated,
 		KindTaskUpdated,
 		KindTaskAttached,
@@ -171,6 +183,7 @@ var keyOrder = []KeyKind{
 	KeyRequest,
 	KeyGeneration,
 	KeyToolCall,
+	KeyToolStarted,
 	KeyTask,
 	KeyFSWrite,
 	KeyFSCapture,
@@ -183,6 +196,9 @@ var keyOrder = []KeyKind{
 	KeyNotificationAck,
 	KeyNotificationPush,
 	KeyRun,
+	KeyTeamStart,
+	KeyAgentDispatch,
+	KeyAgentMessage,
 }
 
 // keyValues collects every idempotency key the request supplies. A kind takes
@@ -204,6 +220,10 @@ func keyValues(req CommitRequest) map[KeyKind]string {
 		KeyNotificationAck:  req.NotificationAckKey,
 		KeyNotificationPush: req.NotificationPushKey,
 		KeyRun:              req.RunID,
+		KeyToolStarted:      req.ToolStartedID,
+		KeyTeamStart:        req.TeamStartKey,
+		KeyAgentDispatch:    req.AgentDispatchKey,
+		KeyAgentMessage:     req.AgentMessageKey,
 	}
 }
 
@@ -304,6 +324,33 @@ func validateAssistantPayload(payload json.RawMessage) error {
 // validateToolResultPayload reads the tool.result contract: the payload must
 // carry the same toolCallId as the request, and the tool name it reports is
 // used to detect a result hung on the wrong call.
+// validateToolStartedPayload pins the minimal shape of the durable start fact:
+// the correlation key must match the request and name the tool. Optional
+// provenance (server/tool/app) is not validated here; it is bounded data the
+// client renders.
+func validateToolStartedPayload(req CommitRequest) error {
+	if len(req.Payload) == 0 {
+		return errors.New("payload is empty")
+	}
+	var p struct {
+		ToolCallID string `json:"toolCallId"`
+		ToolName   string `json:"toolName"`
+	}
+	if err := json.Unmarshal(req.Payload, &p); err != nil {
+		return fmt.Errorf("payload is not a tool start document: %w", err)
+	}
+	if p.ToolCallID == "" {
+		return errors.New("payload carries no toolCallId")
+	}
+	if p.ToolCallID != req.ToolStartedID {
+		return fmt.Errorf("payload toolCallId %q does not match request toolCallId %q", p.ToolCallID, req.ToolStartedID)
+	}
+	if p.ToolName == "" {
+		return errors.New("payload carries no toolName")
+	}
+	return nil
+}
+
 func validateToolResultPayload(req CommitRequest) (ToolCallRef, error) {
 	if len(req.Payload) == 0 {
 		return ToolCallRef{}, errors.New("payload is empty")

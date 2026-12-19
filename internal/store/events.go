@@ -5,6 +5,7 @@ package store
 const (
 	EventUserMessage      = "user.message"
 	EventAssistantMessage = "assistant.message"
+	EventToolStarted      = "tool.started"
 	EventToolResult       = "tool.result"
 	EventCompaction       = "compaction"
 	EventRunStarted       = "run.started"
@@ -20,6 +21,12 @@ const (
 	// into sessions marked state_owner=external; the native transcript decoder
 	// ignores it.
 	EventExternalEvent = "external.event"
+
+	// Team/A2A edges (jixoai/keel#525): durable parent-side bookkeeping facts
+	// replayed by SSE and ignored by the transcript decoder.
+	EventTeamStarted   = "team.started"
+	EventAgentDispatch = "agent.dispatch"
+	EventAgentMessage  = "agent.message"
 
 	// v2 contract kinds. They are bookkeeping facts: the transcript decoder
 	// skips them, while SSE replays them like any other Keel-recorded event.
