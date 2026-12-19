@@ -62,8 +62,9 @@ NSH 0.9 起 `nsh package --target tui` 已可打包终端产物，但 keel 的�
 
 ## 4. NSH 版本策略
 
-**pin release `v0.10.0`**（`nsh 0.10.0 (138a434)`，2026-12-16 由 0.9.0 (24aaed6) 升级；
-不再跟随 nightly，理由见 `web/README.md`）：`Speech` 在官方 `nsh-extra` 0.10 模块
+**pin release `v0.10.1`**（`nsh 0.10.1 (b799cb0)`，2026-12-19 由 0.10.0 (138a434) 升级；
+不再跟随 nightly，理由见 `web/README.md`）：0.10.1 是 0.10.0 的 patch release，无公开 API/breaking
+change。`Speech` 在官方 `nsh-extra` 0.10 模块
 （`nsh add nsh-extra --features speech`，`app.fake("nsh-extra/speech", ...)`）；web 打包需要
 rustup 的 `wasm32-unknown-unknown`、`llvm-tools` 与 `wasm-bindgen-cli 0.2.129`；macOS 原生包
 固定 Rust 1.100.1。0.10 对本仓影响最大的 breaking change 是 `nsh package --target macos`
@@ -150,8 +151,8 @@ native 证据必须看到 `1 passed`；`0 passed` 不算 native 证据。`nsh te
 **CI 的 web/TUI 门禁（issue #199 已接线；#212 扩为三片）**：`.github/workflows/ci.yml` 的
 `web-tests` 在**每个 PR 与 main push** 上跑全量 web/TUI 套件，三个并行分片 job
 （`web-tests (a)`、`web-tests (b)`、`web-tests (c)`）。它们跑在 `ubuntu-latest`、
-`timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在 `v0.10.0`，并断言 action
-的 resolved `version` 恰为 `0.10.0`。三个 job 与 `web-extras`（#434：browser/headless 附加门）、
+`timeout-minutes: 40`，NSH 由 `native-shell/setup-nsh@v1` 固定在 `v0.10.1`，并断言 action
+的 resolved `version` 恰为 `0.10.1`。三个 job 与 `web-extras`（#434：browser/headless 附加门）、
 Go 的 `gates`（#434 起含 site path:line 锁、英文源零 CJK 扫描、这两道门的自测与
 `keel:ci` image build；只构建、不推送）/ `race (a)` / `race (b)` / `race (c)` /
 `test-windows` 并行，不是彼此的 `needs`。`citations` 与 `image` 不再是独立 job/检查名
@@ -246,7 +247,7 @@ workspace 实际写入的 Cargo target；#376 时期写的 `~/.cargo/targets` �
 `produced=false`，由 #434 修正。
 
 **缓存只有一个身份，且只有 main 写**（#376，Owner 计划 P0）：key 是
-`nsh-web-tests-<os>-0.10.0-ps2-<sha256(web/nsh.lock, web/nsh.json)>`，**不带分片后缀**——三片跑
+`nsh-web-tests-<os>-0.10.1-ps2-<sha256(web/nsh.lock, web/nsh.json)>`，**不带分片后缀**——三片跑
 的是同一个 `nsh-extra` crate 与 TUI 宿主编译，输入相同。`ps2` 是显式的 path-set 版本：
 #434 把缓存载荷从从未出现的 `~/.cargo/targets` 改为 `~/.nsh/target`，actions/cache
 本身也会因 path set 变化而失效，key 里再写一段让旧的 0.9 分片缓存不可能被 0.10 恢复。
