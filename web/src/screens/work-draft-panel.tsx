@@ -14,6 +14,9 @@ import {
   color,
   ComposerDock,
   radius,
+  rowHeight,
+  column,
+  corners,
   space,
   typeScale,
   weight,
@@ -69,7 +72,7 @@ export function WorkDraftPanel(props: {
     <View testID="work-draft-page" style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
       <View
         style={{
-          height: isMobile() ? 56 : WORKSPACE_SHELL_HEADER_HEIGHT_PX,
+          height: isMobile() ? rowHeight.band : WORKSPACE_SHELL_HEADER_HEIGHT_PX,
           flexShrink: 0,
           flexDirection: "row",
           alignItems: "center",
@@ -116,7 +119,7 @@ export function WorkDraftPanel(props: {
           flex: 1,
           minHeight: 0,
           width: "100%",
-          maxWidth: workshop.welcomeMeasure + space["3xl"] * 2,
+          maxWidth: column.prosePanel,
           alignSelf: "center",
           flexDirection: "column",
           paddingHorizontal: isMobile() ? workshop.mobileGutter : space.xl,
@@ -163,6 +166,7 @@ export function WorkDraftPanel(props: {
               gap: space.xs,
               padding: space.md,
               borderRadius: radius.md,
+              ...corners(),
               borderWidth: 1,
               borderColor: color.border,
               backgroundColor: color.card,

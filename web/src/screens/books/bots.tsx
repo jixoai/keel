@@ -306,7 +306,7 @@ export function EmployeeDetailPanel(props: {
       <View
         testID="bot-page-header"
         style={{
-          height: isMobile() ? 56 : rowHeight.task,
+          height: isMobile() ? rowHeight.band : rowHeight.task,
           flexShrink: 0,
           flexDirection: "row",
           alignItems: "center",
@@ -478,7 +478,7 @@ export function EmployeeDetailPanel(props: {
         <View
           style={{
             width: "100%",
-            maxWidth: 720,
+            maxWidth: column.prosePanel,
             alignSelf: "center",
             paddingHorizontal: isMobile() ? space.lg : space["2xl"],
             paddingTop: space.lg,
@@ -545,7 +545,7 @@ export function EmployeeDetailPanel(props: {
         </View>
       </ScrollArea>
       <If when={bot() !== null && !failed() && dirty()}>
-        <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: isMobile() ? space.lg : space["2xl"], paddingBottom: isMobile() ? space.md : 0 }}>
+        <View style={{ width: "100%", maxWidth: column.prosePanel, alignSelf: "center", paddingHorizontal: isMobile() ? space.lg : space["2xl"], paddingBottom: isMobile() ? space.md : 0 }}>
           <BotSignoff />
         </View>
       </If>
