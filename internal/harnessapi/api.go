@@ -213,8 +213,8 @@ type Config struct {
 	// lines from the question.
 	TelemetryApproval func() []string
 	// Theme is the host theme token document pushed to plugin UIs through the
-	// bridge state verb ("宿主把主题令牌下发给插件 UI"). The host process reads
-	// it from the web build (web/theme.json); nil omits it from the answer.
+	// bridge state verb ("宿主把主题令牌下发给插件 UI"). It reads theme.json
+	// (copied from web/theme.solid-glass.json; web/theme.json is rollback-only); nil omits it.
 	Theme json.RawMessage
 	// Triggers is the trigger engine. Nil answers 503 on the trigger routes.
 	Triggers *harnessext.TriggerEngine
@@ -406,9 +406,9 @@ type Config struct {
 	// (KEEL_MCP_APP_ORIGIN). Empty means the capability bit is false and the
 	// client stays on the opaque-origin form (spec「View 沙箱与跨端承载」).
 	MCPAppsSandboxOrigin string
-	// MCPAppsTheme is the host theme token document (web/theme.json). The app
-	// catalogue serves its cssVars mapped onto the apps standard variables, so
-	// the View inherits the host's palettes.
+	// MCPAppsTheme is the host theme token document (theme.json, copied from
+	// web/theme.solid-glass.json; web/theme.json is rollback-only). The app
+	// catalogue maps its cssVars onto the apps standard variables for the View.
 	MCPAppsTheme json.RawMessage
 	// MCPEvents reports the MCP events capability (subscriptions/listen,
 	// notification routing). P4 wires it; until then it is false and clients

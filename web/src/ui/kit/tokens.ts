@@ -832,9 +832,9 @@ export const useMotion = () => {
 };
 
 /**
- * The monospace stack. There is deliberately no `sans` here: `web/theme.json`'s
- * `font-sans` is applied by NSH as the app-wide default face and is not exposed
- * through `token()`, so re-declaring it here would be a second source of truth.
+ * The monospace stack. There is deliberately no `sans` here: the `font-sans`
+ * in `web/theme.solid-glass.json` (published as `theme.json`; `web/theme.json`
+ * is rollback-only) is NSH's default face, not `token()`; no second source.
  */
 export const font = {
   get mono() {

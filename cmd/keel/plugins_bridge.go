@@ -119,9 +119,11 @@ func (a pluginAuditStore) RecordPluginAudit(ctx context.Context, entry store.Plu
 // hostThemeMaxBytes bounds the theme document read from the web build.
 const hostThemeMaxBytes = 256 << 10
 
-// loadHostTheme reads the host theme token document (the "Keel Solid Glass"
-// tokens the web client renders with: web/theme.json, published next to the web
-// build). The plugin bridge hands it to plugin UIs so a plugin inherits the
+// loadHostTheme reads the host theme token document (the stock Solid Glass
+// tokens the web client renders with, published as theme.json next to the web
+// build). The published file name stays theme.json, but scripts/package-web.sh
+// copies web/theme.solid-glass.json into it; web/theme.json is rollback-only.
+// The plugin bridge hands that document to plugin UIs so a plugin inherits the
 // host's light/dark and spacing instead of shipping its own design system. A
 // missing or unreadable document is not fatal: the bridge simply omits it.
 func loadHostTheme(webRoot string, log *slog.Logger) json.RawMessage {

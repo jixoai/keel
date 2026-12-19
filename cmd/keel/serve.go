@@ -1631,7 +1631,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 
 	// --- product layer (keel-agent) ---
 	// The web build is resolved before the product layer so the layer can hand
-	// the host theme tokens (web/theme.json) to plugin UIs through the bridge.
+	// the published theme.json (copied from web/theme.solid-glass.json) to plugins.
 	static := newStaticHandler(opts.WebDir, log)
 	if !static.available() {
 		log.Warn("web build not found; keel serve answers 404 for non-API paths", "web_dir", opts.WebDir,

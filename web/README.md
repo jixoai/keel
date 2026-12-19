@@ -35,7 +35,7 @@ rustup 的 `llvm-ar` 目录在 `PATH` 内。CI 的 `web-extras` 作业安装同�
 ## 构建与运行
 
 ```bash
-cd web
+git submodule update --init third_party/nsh-solid-glass && cd web  # fresh clone; or clone --recurse-submodules
 
 nsh check                                   # 类型检查（生成 .nsh/types）
 nsh build                                   # 打包 bundle
