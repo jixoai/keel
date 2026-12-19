@@ -208,14 +208,15 @@ lineage 在创建时冻结，跨进程/重启从行读取，不做业务层猜�
 ALTER TABLE sessions ADD COLUMN lineage_root_run_id  uuid; -- 本会话的全局 root
 ALTER TABLE sessions ADD COLUMN spawn_parent_run_id  uuid; -- 创建子会话的 Run（spawn 时写）
 ALTER TABLE sessions ADD COLUMN spawn_root_run_id    uuid; -- 父 Run 的 root（spawn 时写）
+ALTER TABLE sessions ADD COLUMN spawn_parent_session_id uuid; -- 创建子会话的父 session（spawn 时写）
 ```
 
-  spawn/link 事务先写这些列并创建 spawn 占位 Run（2.6）；子会话首个输入 Attach 到占位 Run，不再创建第二个；崩溃/重启后创建/Attach 路径读同一行，lineage 不丢。顶层会话的每个 user-turn Run MUST `parent_run_id=NULL`、`root_run_id=自身`（后续 turn 不是前一个 turn 的子节点）；subagent/team 子会话首个 Run 把 `lineage_root_run_id=spawn_root_run_id`、`root_run_id=spawn_root_run_id`、`parent_run_id=spawn_parent_run_id`，后续 user-turn Run `parent_run_id=NULL`、`root_run_id=spawn_root_run_id`（仍属于 spawn root）。`parent_run_id` 只记录直接创建者（spawn parent），不记录对话 turn 链。HTTP 直接创建、没有 ambient Run 的子代理没有占位 Run，其首个输入按普通 Run 创建路径绑定自身 root。
+  spawn/link 事务先写这些列并创建 spawn 占位 Run（2.6）；子会话首个输入 Attach 到占位 Run，不再创建第二个；崩溃/重启后创建/Attach 路径读同一行，lineage 不丢。顶层会话的每个 user-turn Run MUST `parent_run_id=NULL`、`root_run_id=自身`（后续 turn 不是前一个 turn 的子节点）；subagent/team 子会话首个 Run 把 `lineage_root_run_id=spawn_root_run_id`、`root_run_id=spawn_root_run_id`、`parent_run_id=spawn_parent_run_id`，后续 user-turn Run `parent_run_id=NULL`、`root_run_id=spawn_root_run_id`（仍属于 spawn root）。`parent_run_id` 只记录直接创建者（spawn parent），不记录对话 turn 链。HTTP 直接创建、没有 ambient Run 的子代理没有占位 Run，其首个输入按普通 Run 创建路径绑定自身 root。Run 创建读取 `sessions.lineage_root_run_id` 时 MUST 校验目标 Run 仍存在；若已被清理且本 session 无存活 Run，则以自身为 root 并更新 pointer；若仍有存活 Run，retention 的 root 引用保护保证该 root 存在。
 - 停止 scope（`stop_batches.scope_kind`）：
   - `run`：精确一个 Run；
   - `root_run`：`root_run_id = scope_run_id` 的全部 Run；顶层 turn 各自为 root，因此不覆盖同 session 的后续 turn；
   - `session`：`session_id = scope_session_id` 的全部 Run（不含其它 session 的子孙）；
-  - `session_subtree`：session 集合从 `{scope_session_id}` 开始；反复把“`parent_run_id` 指向当前集合内任一 Run”的 Run 所属 session 加入集合（上限 64）；目标 = 集合内**每个 session 的全部 Run**（因此包含 child 的后续 user-turn Run，即使其 `parent_run_id=NULL`）；不含父/兄弟；超限 MUST 返回 typed `lineage_too_deep`，不静默漏 target；Desk “停止这个会话”映射到该 scope；
+  - `session_subtree`：session 集合从 `{scope_session_id}` 开始；反复把满足任一条件的 session 加入集合：(a) 其 `spawn_parent_session_id` 指向当前集合内 session；(b) 其 `spawn_parent_run_id` 指向当前集合内任一 Run；(c) 该 session 内有 Run 的 `parent_run_id` 指向当前集合内任一 Run。目标 = 集合内**每个 session 的全部 Run**（因此包含 child 的后续 user-turn Run，即使其 `parent_run_id=NULL`）；不含父/兄弟；上限 64；超限 MUST 返回 typed `lineage_too_deep`，不静默漏 target；Desk “停止这个会话”映射到该 scope；
   - `tenant`：租户内全部非终态 Run。
 - 目标集合只来自持久 `run_id + lineage 列 + status`，MUST NOT 由时间戳、generation、automatic/latch/skip 或“当前会话快照”推导。
 
@@ -230,7 +231,7 @@ ALTER TABLE sessions ADD COLUMN spawn_state text NOT NULL DEFAULT 'none';
 
 - `spawn_state` 是独立于 head 的 durable spawn 事实：`pending`（link 已写、输入未 attach）、`consumed`（首个输入已 attach）、`canceled`（spawn 被 stop/超时取消）、`none`（非 spawn/fork/HTTP 会话）。即使 stop 把占位 Run 置 canceled 并清空 head，`spawn_state='canceled'` 仍能拒绝之后的第一个输入。
 
-1. **spawn 事务**（写 link 的同一事务）创建 child session 与一个 **spawn 占位 Run**：`kind=subagent|team`、`status='queued'`、`queue_reason='spawn'`、`start_seq=0`、`pending_input=false`、`cursor_seq=0`、`read_watermark=0`、`parent_run_id=spawn parent`、`root_run_id=spawn root`、`task_id=child card`；写 `sessions.head_run_id=占位 Run`、`sessions.active_task_id=child card`、`spawn_state='pending'`。child 初始 Task card MUST 在同一事务之前用独立 `EnsureCard`/`LinkSubagent` 事务创建（`parentTaskId=parent card`；card-without-link 是可复用 benign crash window），因为 tasklog 不能嵌套；spawn 事务只原子写 link + placeholder Run + head + active_task_id + spawn_state，且 MUST 先取 epoch 共享锁再锁 child session（epoch→session→run）。child Task 属于 child session（见 6.1），不继承 parent Task。
+1. **spawn 事务**（写 link 的同一事务）创建 child session 与一个 **spawn 占位 Run**：`kind=subagent|team`、`status='queued'`、`queue_reason='spawn'`、`start_seq=0`、`pending_input=false`、`cursor_seq=0`、`read_watermark=0`、`parent_run_id=spawn parent`、`root_run_id=spawn root`、`task_id=child card`；写 `sessions.head_run_id=占位 Run`、`sessions.active_task_id=child card`、`sessions.spawn_parent_session_id=parent session`、`spawn_state='pending'`。child 初始 Task card MUST 在同一事务之前用独立 `EnsureCard`/`LinkSubagent` 事务创建（`parentTaskId=parent card`；card-without-link 是可复用 benign crash window），因为 tasklog 不能嵌套；spawn 事务只原子写 link + placeholder Run + head + active_task_id + spawn_parent_session_id + spawn_state，且 MUST 先取 epoch 共享锁再锁 child session（epoch→session→run）。child Task 属于 child session（见 6.1），不继承 parent Task。
 2. **第一个输入 Attach**：StartTurn MUST 在 `BeginSessionCreatingRun` 已持有 epoch 共享锁、随后取得的会话锁内先读 `spawn_state`；该检查 MUST 先于 guide/queue 分支，第一个输入即使是 guide 也不能绕过。Attach、普通 Run 创建与 queue append 共用同一输入入口 helper，所有分支都先 epoch 后 session，MUST NOT 出现 session→epoch 的反向路径。guide/HTTP/trigger/retry 输入都经过同一 helper 和同一 `spawn_state` 检查，不得有绕过 Attach 的旁路：
    - `canceled`：立即返回 typed `run_canceled`，无论 head 是否存在，MUST NOT 创建新 Run；
    - `pending` 且 head 是 `queued/spawn` 且 `start_seq=0`：无 `run_cancels`/非 canceled 时置 `start_seq=input seq`、`cursor_seq=read_watermark=input seq-1`、`pending_input=true`、`status='pending'`、`queue_reason=NULL`、`spawn_state='consumed'`，append `user.message`；MUST NOT 再创建第二个 Run；若已被 stop 置 canceled/tombstone，返回 `run_canceled`；
@@ -593,7 +594,7 @@ Alpha 零兼容，不做双写/旧字段别名：
    - 复制 `cursor_seq/read_watermark/pending_input/group_id/queue_seq/memory_bytes`；`created_epoch` 取迁移时 tenant epoch；`start_seq=0`；`attempt_count=legacy.attempts`；`queue_reason=NULL`（迁移行均为终态）；`root_run_id=自身`、`parent_run_id=NULL`；
    - 新增一条 synthetic attempt：`done→settled`、`failed→failed`、`migration canceled→canceled`，`owner='migration'`、`lease_epoch=1`，loadout 复制；`kind='migration'`。`attempt_count` 保留 legacy 计数，但只生成这一条 synthetic attempt 代表最终状态，MUST NOT 伪造 N 条 attempt 行；两者语义不同并有测试断言。
    - 仅 migrated canceled 行写 `run.canceled`，使客户端看到终态；done/failed 行不写取消事件；
-   - 更新 `sessions.last_run_id`；`head_run_id=NULL`；`active_task_id=card`；`lineage_root_run_id=该迁移 Run 的 root（自成一棵树）`；`spawn_parent_run_id/spawn_root_run_id=NULL`（旧 in-flight lineage 不可重建，重开任务从新树开始）。
+   - 更新 `sessions.last_run_id`；`head_run_id=NULL`；`active_task_id=card`；`lineage_root_run_id=该迁移 Run 的 root（自成一棵树）`；`spawn_parent_session_id/spawn_parent_run_id/spawn_root_run_id=NULL`（旧 in-flight lineage 不可重建，重开任务从新树开始）。
 4. **legacy open decisions**：迁移前打开的 approval/decision/provenance 行没有 `run_id`，MUST NOT 猜测绑定到 session 的某个 Run。迁移时 MUST 把所有这些 open 行关闭为 `expired`（或等价终态），写审计字段 `closed_reason='migration:no_run_identity'`，并在同一迁移事务记录计数；用户需要重新发起审批。历史已关闭行保留 nullable `run_id` 供审计；迁移后新写入 MUST 带非空 `run_id`。测试覆盖 legacy open decision 被关闭且不会在迁移后命中新 Run。
 5. `session_placement` 保留；`run_duration_samples` 保留；placement 槽位按新 status 重算（迁移行都终态，不占槽）。
 6. 验证后删除 `runs_v1_legacy`。SQLite 每个 tenant 库用版本化迁移、`BEGIN IMMEDIATE`，同步骤；测试旧 `runs` fixture、旧 pending/running 行、旧 session 列表、legacy child card、legacy open decision。

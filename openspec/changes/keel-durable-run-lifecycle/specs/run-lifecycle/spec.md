@@ -205,7 +205,7 @@ Top-level session user-turn Runs MUST have `parent_run_id=NULL` and `root_run_id
 #### Scenario: restart recovers spawn lineage
 - **GIVEN** a child session was spawned and the process died before its first Run
 - **WHEN** a new process creates the child's first Run
-- **THEN** it reads the persisted spawn parent/root and fills lineage
+- **THEN** it reads the persisted spawn parent session/run and root and fills lineage
 - **AND** no ambient in-process RunScope is required
 
 #### Scenario: later top-level turn is not a root child
@@ -222,7 +222,7 @@ Top-level session user-turn Runs MUST have `parent_run_id=NULL` and `root_run_id
 
 ### Requirement: Stop scopes are explicit
 
-Stop scopes MUST be exactly `run`, `root_run`, `session`, `session_subtree` and `tenant`. `session` MUST contain only that session's Runs. `session_subtree` MUST start from the scope session, expand sessions through stored `parent_run_id` links, then target all Runs in every included session; it MUST NOT include parents/siblings, and over-limit MUST fail closed. Targeting MUST use stored lineage/status only.
+Stop scopes MUST be exactly `run`, `root_run`, `session`, `session_subtree` and `tenant`. `session` MUST contain only that session's Runs. `session_subtree` MUST start from the scope session, expand sessions through stored `spawn_parent_session_id`/`spawn_parent_run_id`/`parent_run_id` links, then target all Runs in included sessions; no parents/siblings, over-limit fail closed. Targeting MUST use stored lineage/status only.
 
 #### Scenario: root stop covers descendants
 - **GIVEN** a root Run and subagent descendant Runs form a persisted tree
