@@ -1,8 +1,15 @@
 // English singular forms for count-phrased chrome (issue #228 P2); the page's
 // `<html lang>` follows the language in force (issue #506).
-import { expect, test } from "nsh/test";
+import { expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
-import { applyLocale, documentLang, documentLangFor, syncDocumentLang, tCount } from "./locale";
+import {
+  applyLocale,
+  documentLang,
+  documentLangFor,
+  matchedTranslation,
+  syncDocumentLang,
+  tCount,
+} from "./locale";
 
 type PageScope = { document?: { documentElement: { lang: string } } };
 
@@ -33,25 +40,56 @@ test("tCount: Chinese keeps one count phrase for both numbers", () => {
   expect(tCount("work.bots.groupCount", "work.bots.groupCountOne", 1)).toBe("1 条");
 });
 
-test("documentLangFor: every Chinese tag names zh-CN, the rest en", () => {
+test("matchedTranslation: the tag t's fallbacks actually land on", () => {
+  expect(matchedTranslation("zh-CN")).toBe("zh-CN");
+  expect(matchedTranslation("en-US")).toBe("en");
+  expect(matchedTranslation("en")).toBe("en");
+  // Only zh-CN is bundled: the other Chinese tags find no table.
+  expect(matchedTranslation("zh-TW")).toBe("");
+  expect(matchedTranslation("zh-Hant")).toBe("");
+  expect(matchedTranslation("zh")).toBe("");
+  expect(matchedTranslation("zh-Hans-CN")).toBe("");
+});
+
+test("documentLangFor: only a matched zh-CN table reports zh-CN", () => {
   expect(documentLangFor("zh-CN")).toBe("zh-CN");
-  expect(documentLangFor("zh-Hant")).toBe("zh-CN");
-  expect(documentLangFor("zh-Hans-CN")).toBe("zh-CN");
+  expect(documentLangFor("zh-TW")).toBe("en");
+  expect(documentLangFor("zh-Hant")).toBe("en");
+  expect(documentLangFor("zh")).toBe("en");
+  expect(documentLangFor("zh-Hans")).toBe("en");
+  expect(documentLangFor("zh-Hans-CN")).toBe("en");
   expect(documentLangFor("en")).toBe("en");
   expect(documentLangFor("en-GB")).toBe("en");
   expect(documentLangFor("de-DE")).toBe("en");
 });
 
-test("documentLang: an explicit preference is the tag, system resolves like t", () => {
+test("shownLocale: the first preferred language with entries, else locale()", async () => {
+  const probe = async (locale: string, languages: string[]) => {
+    const app = await open("./locale.harness.tsx", { locale, localeSettings: { languages } });
+    return app.texts();
+  };
+  const cases = [
+    // zh-Hant has no table, so the next preference wins and the copy is English.
+    { languages: ["zh-Hant", "en-US"], shown: "en-US", lang: "en", matched: "en" },
+    // de-DE has no table; zh-CN does.
+    { languages: ["de-DE", "zh-CN"], shown: "zh-CN", lang: "zh-CN", matched: "zh-CN" },
+    // No preference has a table: the surface falls back to locale().
+    { languages: ["zh-TW"], shown: "en-US", lang: "en", matched: "en" },
+  ];
+  for (const item of cases) {
+    const texts = await probe("en-US", item.languages);
+    expect(texts).toContain(`shown=${item.shown}`);
+    expect(texts).toContain(`lang=${item.lang}`);
+    expect(texts).toContain(`matched=${item.matched}`);
+  }
+});
+
+test("documentLang: explicit preferences follow the matched translation", () => {
   try {
     applyLocale("zh-CN");
     expect(documentLang()).toBe("zh-CN");
     applyLocale("en");
     expect(documentLang()).toBe("en");
-    applyLocale("system");
-    // `system` follows whatever language the surface resolves (the earlier
-    // cases in this file pin the headless locale); it must be a shipped tag.
-    expect(["en", "zh-CN"]).toContain(documentLang());
   } finally {
     applyLocale("system");
   }

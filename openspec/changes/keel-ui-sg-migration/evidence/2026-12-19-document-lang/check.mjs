@@ -56,8 +56,11 @@ const sourceDirtyAtCapture = execFileSync("git", ["-C", REPO, "status", "--porce
   .filter(Boolean);
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const LOCALES = [
-  { id: "en", cdp: "en-US", accept: "en-US,en;q=0.9", expectedLang: "en" },
-  { id: "zh", cdp: "zh-CN", accept: "zh-CN,zh;q=0.9", expectedLang: "zh-CN" },
+  { id: "en", cdp: "en-US", accept: "en-US,en;q=0.9", expectedLang: "en", expectedCopy: "en" },
+  { id: "zh", cdp: "zh-CN", accept: "zh-CN,zh;q=0.9", expectedLang: "zh-CN", expectedCopy: "zh-CN" },
+  // Only en and zh-CN are bundled: a zh-TW system language falls back to the
+  // English copy, so the page must report en too (issue #506 P1).
+  { id: "zh-TW", cdp: "zh-TW", accept: "zh-TW,zh;q=0.9", expectedLang: "en", expectedCopy: "en" },
 ];
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -268,7 +271,13 @@ async function capturePhase(chrome, phase, port) {
         sample: text.replace(/\\s+/g, " ").trim().slice(0, 80),
       };
     })()`);
-    rows.push({ phase: phase.id, locale: locale.id, expectedLang: locale.expectedLang, ...facts });
+    rows.push({
+      phase: phase.id,
+      locale: locale.id,
+      expectedLang: locale.expectedLang,
+      expectedCopy: locale.expectedCopy,
+      ...facts,
+    });
   }
   return rows;
 }
@@ -291,30 +300,58 @@ async function main() {
     for (const server of servers) server.close();
   }
 
-  for (const row of rows.filter((row) => row.phase === "fixed")) {
+  const row = (phase, locale) => rows.find((entry) => entry.phase === phase && entry.locale === locale);
+  const fixedEn = row("fixed", "en");
+  const fixedZh = row("fixed", "zh");
+  const fixedZhTw = row("fixed", "zh-TW");
+  // The fixture itself contains CJK names, so English copy carries ~190 CJK
+  // characters. A Chinese page is >200; asserting cjk > 0 would pass English.
+  const englishCjkCeiling = 200;
+  for (const entry of [fixedEn, fixedZh, fixedZhTw]) {
     note(
-      `fixed/${row.locale}: <html lang> is ${row.expectedLang}`,
-      row.lang === row.expectedLang,
-      `lang=${row.lang || "(missing)"} expected=${row.expectedLang}`,
+      `fixed/${entry.locale}: <html lang> is ${entry.expectedLang}`,
+      entry.lang === entry.expectedLang,
+      `lang=${entry.lang || "(missing)"} expected=${entry.expectedLang}`,
     );
     note(
-      `fixed/${row.locale}: the page rendered copy`,
-      row.textLength > 80,
-      `textLength=${row.textLength} cjk=${row.cjk}`,
+      `fixed/${entry.locale}: the page rendered copy`,
+      entry.textLength > 80,
+      `textLength=${entry.textLength} cjk=${entry.cjk}`,
     );
-    if (row.locale === "zh") {
-      note(
-        "fixed/zh: Chinese copy and Chinese page language together",
-        row.cjk > 0 && row.lang === "zh-CN",
-        `lang=${row.lang} cjk=${row.cjk} sample=${JSON.stringify(row.sample)}`,
-      );
-    }
   }
-  for (const row of rows.filter((row) => row.phase === "control")) {
+  note(
+    "fixed/en: the copy stays English (CJK at the fixture baseline)",
+    fixedEn.cjk <= englishCjkCeiling,
+    `cjk=${fixedEn.cjk} ceiling=${englishCjkCeiling}`,
+  );
+  note(
+    "fixed/zh: the copy is Chinese, not the en baseline",
+    fixedZh.cjk > englishCjkCeiling && fixedZh.cjk > fixedEn.cjk + 50,
+    `cjk=${fixedZh.cjk} en=${fixedEn.cjk}`,
+  );
+  note(
+    "fixed/zh: the rendered copy contains Chinese chrome",
+    fixedZh.sample.includes("工作台"),
+    `sample=${JSON.stringify(fixedZh.sample)}`,
+  );
+  note(
+    "fixed/zh: Chinese copy and Chinese page language together",
+    fixedZh.cjk > englishCjkCeiling && fixedZh.lang === "zh-CN",
+    `lang=${fixedZh.lang} cjk=${fixedZh.cjk}`,
+  );
+  note(
+    "fixed/zh-TW: no zh-TW table, so the copy falls back to English",
+    fixedZhTw.lang === "en" && fixedZhTw.cjk <= englishCjkCeiling,
+    `lang=${fixedZhTw.lang} cjk=${fixedZhTw.cjk}`,
+  );
+  for (const entry of rows.filter((row) => row.phase === "control")) {
+    const baseline = entry.locale !== "zh";
     note(
-      `control/${row.locale}: control build reproduced #506 (lang stayed en under zh)`,
-      row.locale === "zh" ? row.cjk > 0 && row.lang !== "zh-CN" : row.lang === "en",
-      `lang=${row.lang || "(missing)"} cjk=${row.cjk}`,
+      baseline
+        ? `control/${entry.locale}: baseline English page (not a #506 repro)`
+        : "control/zh: pre-fix build reproduces #506 (Chinese copy, page en)",
+      entry.lang === "en" && (baseline ? entry.cjk <= englishCjkCeiling : entry.cjk > englishCjkCeiling),
+      `lang=${entry.lang || "(missing)"} cjk=${entry.cjk}`,
     );
   }
 
@@ -324,9 +361,10 @@ async function main() {
     codeCommit,
     branch,
     sourceDirtyAtCapture,
+    englishCjkCeiling,
     build: fixed,
     control: control ?? null,
-    locales: LOCALES.map(({ id, cdp, expectedLang }) => ({ id, cdp, expectedLang })),
+    locales: LOCALES.map(({ id, cdp, expectedLang, expectedCopy }) => ({ id, cdp, expectedLang, expectedCopy })),
     rows,
     assertions,
     allPass: assertions.every((assertion) => assertion.pass),

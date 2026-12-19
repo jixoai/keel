@@ -192,3 +192,28 @@ the import surface.
   (`fetch-depth: 0` + `submodules: true`) and runs
   `node scripts/theme-stock-equivalence.test.mjs`; `scripts/kit-gate.sh` has
   the same deterministic step, so the test is not dead.
+
+## 6. Issue #506 — the page language follows the copy
+
+Follow-up found by the stock-theme evidence matrix: Chinese copy was captured
+with `document.documentElement.lang=en`. The requirement lives in
+`specs/interface-language/spec.md`.
+
+- [x] 6.1 Mount `nsh/web`'s `<Head lang>` in `web/App.tsx` with the language the
+  interface shows; the web runtime owns `<html lang>` and rewrites it from the
+  mounted head. Keep a guarded `documentElement.lang` write for hosts outside
+  the NSH page runtime; TUI/native stay no-ops.
+- [x] 6.2 Resolve the tag the way `t` does: an explicit `zh-CN`/`en`
+  preference, or the first system language with a bundled table. Only a
+  matched `zh-CN` table reports `zh-CN`; `zh-TW`, `zh-Hant`, `zh` and `zh-Hans`
+  fall back to English copy and report `en`.
+- [x] 6.3 Tests cover the fallback cases and the first-language rule
+  (`zh-Hant`+`en-US`, `de-DE`+`zh-CN`, `zh-TW` alone) on headless, TUI and web
+  targets; the pre-fix write removal and the missing `Head lang` both fail.
+- [x] 6.4 Evidence `evidence/2026-12-19-document-lang/` records
+  `en`/`zh-CN`/`zh-TW` against the packaged build (en and zh-TW copy stay
+  English, zh-CN copy is Chinese), with a pre-fix control. The stock-theme
+  capture's lang assertion is phase-aware (before expects `en`, after `zh-CN`).
+- [x] 6.5 `cd web && nsh check`; `nsh test src/ui/locale.test.ts`; the same on
+  `--target tui` and `--target web`; `nsh test --target tui App.tui.test.tsx`;
+  `git diff --check` — green.

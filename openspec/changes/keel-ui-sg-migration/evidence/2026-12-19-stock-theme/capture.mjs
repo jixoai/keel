@@ -847,9 +847,9 @@ async function main() {
       `textLength=${capture.facts.textLength} lang=${capture.facts.lang}`,
     );
     // #506: the page language must follow the language the capture asked for.
-    // A zh screen whose content is Chinese but whose <html lang> is still `en`
-    // fails here (that is exactly the regression the old assertion let pass).
-    const expectedLang = capture.locale === "zh" ? "zh-CN" : "en";
+    // The before build (10dd30ad) predates the fix, so its Chinese captures
+    // still report `en`; only the after build must report `zh-CN`.
+    const expectedLang = capture.phase === "before" ? "en" : capture.locale === "zh" ? "zh-CN" : "en";
     note(
       `${capture.phase}/${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}: <html lang> is ${expectedLang}`,
       capture.facts.lang === expectedLang,
@@ -858,8 +858,8 @@ async function main() {
     if (capture.locale === "zh") {
       note(
         `${capture.phase}/${capture.screen}/${capture.viewport}/${capture.theme}: zh-CN copy and page language`,
-        capture.facts.cjk > 0 && capture.facts.lang === "zh-CN",
-        `cjk=${capture.facts.cjk} lang=${capture.facts.lang}`,
+        capture.facts.cjk > 0 && capture.facts.lang === expectedLang,
+        `cjk=${capture.facts.cjk} lang=${capture.facts.lang} expected=${expectedLang}`,
       );
     }
   }

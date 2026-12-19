@@ -17,35 +17,40 @@ const preference = signal<LocalePreference>("system");
 /** The preference in force (reactive): system, zh-CN or en. */
 export const localePreference = () => preference();
 
+/** The translations tag `t` actually uses for `tag`: `tag` itself or one of
+ * its shorter forms, exactly as `nsh/i18n` walks the fallbacks. `""` when none
+ * matches — `t` then falls back to English, so the page is English too. */
+export function matchedTranslation(tag: string): string {
+  const translations = availableLocales();
+  for (let current = tag; current; ) {
+    if (translations.includes(current)) return current;
+    current = current.includes("-") ? current.slice(0, current.lastIndexOf("-")) : "";
+  }
+  return "";
+}
+
 /** The language `t` actually shows, by `nsh/i18n`'s own rule: the first of the
- * user's preferred languages the app has translations in, else `locale()`.
+ * user's preferred languages the app has translations for, else `locale()`.
  * `locale()` alone is not that language on the web — it stays the app default
  * while the system's `localeSettings().languages` decide the copy. */
 export function shownLocale(): string {
-  const translations = availableLocales();
-  const available = (tag: string) => {
-    for (let current = tag; current; ) {
-      if (translations.includes(current)) return true;
-      current = current.includes("-") ? current.slice(0, current.lastIndexOf("-")) : "";
-    }
-    return false;
-  };
-  return localeSettings().languages.find(available) ?? locale();
+  return localeSettings().languages.find((tag) => matchedTranslation(tag) !== "") ?? locale();
 }
 
-/** The tag the page reports for a resolved locale: the app ships `en` and
- * `zh-CN`, so every Chinese tag (`zh-Hant`, `zh-Hans-CN`) names the latter and
- * everything else the former. */
+/** The tag the page reports for a requested locale: only the translation tag
+ * `t` actually lands on decides it. With `en` and `zh-CN` bundled, `zh-CN`
+ * (directly or through a shorter form) is `zh-CN`; `zh-TW`, `zh-Hant`, `zh`
+ * and `zh-Hans` fall back to English copy, so the page says `en` too. */
 export function documentLangFor(tag: string): "zh-CN" | "en" {
-  return /^zh(?:$|[-_])/i.test(tag) ? "zh-CN" : "en";
+  return matchedTranslation(tag) === "zh-CN" ? "zh-CN" : "en";
 }
 
-/** The `<html lang>` the app must report now: an explicit preference is the
- * tag itself; `system` resolves through the same preferred-languages rule `t`
- * uses. */
+/** The `<html lang>` the app must report now: an explicit preference is
+ * matched through the translations; `system` resolves through the same
+ * preferred-languages rule `t` uses. */
 export function documentLang(): "zh-CN" | "en" {
   const explicit = localePreference();
-  return explicit === "system" ? documentLangFor(shownLocale()) : explicit;
+  return documentLangFor(explicit === "system" ? shownLocale() : explicit);
 }
 
 /** Keeps the web page's `<html lang>` on the language in force (screen
