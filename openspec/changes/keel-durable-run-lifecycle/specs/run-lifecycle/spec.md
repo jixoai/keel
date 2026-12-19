@@ -587,6 +587,12 @@ The registry MUST include `run.cancel_requested`, `run.canceled` and `run.admiss
 - **THEN** it carries run/task, outcome/reason and no attemptId
 - **AND** it is distinct from `run.finished`
 
+#### Scenario: release and spawn events use their locked status
+- **GIVEN** a Release/abandon terminalizing a canceling Run and a spawn attach/timeout terminalizing a queued placeholder
+- **WHEN** their `run.canceled` events are written
+- **THEN** Release uses canceling→canceled and spawn uses queued→canceled
+- **AND** neither carries stop id or scope
+
 ### Requirement: Stop events replay without synthetic merge
 
 Stop events MUST be written to the target Run's session ledger and replayed by SSE in seq order with no synthetic event. They MUST NOT enter the model transcript.
