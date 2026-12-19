@@ -118,8 +118,11 @@ in this change.
 - [x] 7.2 `icon-alias.ts` is 56/56 direct; the Button/Badge Keel glyph
   fallback branches and metrics are deleted; `icon-alias.test.ts` asserts zero
   fallbacks plus a type-level key-set equality against `IconName`.
-- [x] 7.3 Evidence: before `e8ce5957` vs after, 20 pairs (4 screens + kit
-  gallery × 1280/390 × light/dark), 4 changed (Board `filter` glyph) / 16
-  identical, `UNCOVERED=0`; icon matrix 56 names × 3 controls = 168 canvases;
-  report persisted under `evidence/2026-12-19-sg-v1.5.3/`.
+- [x] 7.3 Evidence: before `e8ce5957` vs after, 20 screen/kit pairs + 4
+  before/after icon matrices (56 names × 3 controls = 168 canvases each),
+  4 changed Board pairs / 16 identical screen-kit pairs / 4 changed icon
+  matrices; `UNCOVERED=0` by the project definition (every changed file has
+  before/after evidence or one of the three allowed exemptions; it is NOT
+  capture-row count); report + `capture.mjs` + `BUILD.md` persisted under
+  `evidence/2026-12-19-sg-v1.5.3/`.
 - [x] 7.4 `openspec validate keel-ui-sg-as-is --strict` is valid.
