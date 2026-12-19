@@ -94,6 +94,8 @@ const modelText = (model: ModelRef | undefined): string =>
 export interface BotDraft {
   modelKind: string;
   defaultModel: ModelRef;
+  /** The existing Bot fact the Behavior tab now draws (`off|…|max`). */
+  defaultReasoning: string;
   instruction: string;
   /** The strict allow-list. Empty means "no capability", not "inherit". */
   permissions: string[];
@@ -836,6 +838,10 @@ class BotAccessStore {
     this.botDraft.update((draft) => (draft ? { ...draft, defaultModel: { ...model } } : draft));
   }
 
+  setBotReasoning(level: string): void {
+    this.botDraft.update((draft) => (draft ? { ...draft, defaultReasoning: level } : draft));
+  }
+
   setHarnessAllowed(key: string, allowed: boolean): void {
     this.botDraft.update((draft) => {
       if (!draft) return draft;
@@ -877,6 +883,16 @@ class BotAccessStore {
         label: "默认模型",
         from: modelText(saved.defaultModel),
         to: modelText(draft.defaultModel),
+        highRisk: false,
+      });
+    }
+    if ((saved.defaultReasoning ?? "") !== (draft.defaultReasoning ?? "")) {
+      changes.push({
+        kind: "edit",
+        field: "defaultReasoning",
+        label: "默认思考档",
+        from: saved.defaultReasoning || "未设置",
+        to: draft.defaultReasoning || "未设置",
         highRisk: false,
       });
     }
@@ -963,6 +979,7 @@ class BotAccessStore {
       const updated = await api.updateBot(bot.botId, {
         modelKind: draft.modelKind,
         defaultModel: draft.defaultModel,
+        defaultReasoning: draft.defaultReasoning,
         harness: {
           tools: bot.harness.tools,
           context: { instruction: draft.instruction, permissions: draft.permissions },
@@ -2071,6 +2088,14 @@ class BotAccessStore {
   async refreshForEvent(kinds: ReadonlySet<string>): Promise<void> {
     const bots = kinds.has("bots");
     const teams = kinds.has("teams");
+    if (bots && !can("bot.read")) {
+      this.clearBotDetail();
+      this.bots.set([]);
+      this.botsAttempted = false;
+      this.botsError.set(null);
+      this.botKeys.set([]);
+      this.botKeysLoaded.set(false);
+    }
     if (bots && can("bot.read") && (this.botsAttempted || this.bots().length > 0)) {
       await this.refreshBotsList();
     }
@@ -2232,6 +2257,18 @@ class BotAccessStore {
     this.teamsStatus.set("all");
   }
 
+  /** Drop the cached detail when its read permission is gone (or revoked). */
+  clearBotDetail(): void {
+    this.botDetail.set(null);
+    this.botDetailId.set(null);
+    this.botDetailError.set(null);
+    this.botDetailLoading.set(false);
+    this.botDetailTrailing = false;
+    this.botDraft.set(null);
+    this.botSaved.set(null);
+    this.botStale.set(false);
+  }
+
   resetForTest(): void {
     this.clearSession();
   }
@@ -2276,6 +2313,7 @@ const identityAccessEffective = (accountId: string | undefined): Record<string, 
 const draftOf = (bot: BotView): BotDraft => ({
   modelKind: bot.modelKind,
   defaultModel: { ...bot.defaultModel },
+  defaultReasoning: bot.defaultReasoning ?? "",
   instruction: bot.harness.context.instruction,
   permissions: [...bot.harness.context.permissions],
 });

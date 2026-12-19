@@ -888,7 +888,7 @@ function AccountOverview(props: { accountId: string }) {
         <SectionLabel
           text={t("identity.accounts.botsOwned")}
           note={t("identity.accounts.botsManagedNote")}
-          onNotePress={() => store.openChapter("bots")}
+          onNotePress={() => store.openRoster()}
         />
         <If when={identityAccess.accountBotsError() !== null}>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
@@ -907,7 +907,7 @@ function AccountOverview(props: { accountId: string }) {
             size="sm"
             label={t("identity.accounts.viewAllBots", { count: bots().length })}
             accessibilityLabel={t("identity.accounts.openEmployees")}
-            onPress={() => store.openChapter("bots")}
+            onPress={() => store.openRoster()}
             style={touchStyle()}
           />
         </If>
@@ -1171,7 +1171,7 @@ function AccountBots(props: { accountId: string }) {
           title={t("identity.accounts.botsEmptyTitle")}
           description={t("identity.accounts.botsEmptyBody")}
           secondaryLabel={t("identity.accounts.goEmployees")}
-          onSecondary={() => store.openChapter("bots")}
+          onSecondary={() => store.openRoster()}
         />
       </If>
       <Each of={bots()} key={(bot) => bot.botId}>

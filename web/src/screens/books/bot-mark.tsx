@@ -20,14 +20,16 @@ const fallbackTextSize = (size: number) => (size <= 24 ? typeScale["2xs"] : type
 
 export function BotMark(props: { avatar?: BotAvatar; name?: string; size?: number }) {
   const size = props.size ?? 32;
-  const fallbackGlyph = props.avatar?.kind === "text" ? props.avatar.text : letterOf(props.name);
+  // NSH components run once: the name/avatar arrive after the detail read, so
+  // the glyph must be read inside the render getter, not frozen in the body.
+  const glyph = () => (props.avatar?.kind === "text" ? props.avatar.text : letterOf(props.name));
   const fallback = (
     <Avatar
       name={props.name}
       size={size}
       fallback={(
         <Text style={{ fontSize: fallbackTextSize(size), fontWeight: weight.medium, color: color.mutedForeground }}>
-          {fallbackGlyph}
+          {glyph()}
         </Text>
       )}
     />

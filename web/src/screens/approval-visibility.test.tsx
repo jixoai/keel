@@ -7,6 +7,10 @@ import { expect, open, test } from "nsh/test";
 
 test("HEADLESS: 应用进入后台恢复 typing pause 的倒计时", async () => {
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
+  // The Bots roster shows sessions only under an expanded employee; this
+  // approval case addresses the flat session list.
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批输入");
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });

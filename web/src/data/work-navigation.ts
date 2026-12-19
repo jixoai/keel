@@ -6,6 +6,7 @@ import { store } from "./store";
 import type { IdentityApi } from "./identity-api";
 import { can } from "./permissions";
 import type { CreateProjectInput, PinSnapshot, ProjectDetail, ProjectLogoDraft, WorkApi, WorkProject } from "./work-contract";
+import type { BotView } from "./identity";
 
 
 export type WorkMode = "bots" | "projects" | "sessions";
@@ -47,6 +48,61 @@ export function botActivityAt(rows: SessionSummary[]): Map<string, string> {
     if (at.localeCompare(activity.get(row.bot.id) ?? "") > 0) activity.set(row.bot.id, at);
   }
   return activity;
+}
+
+/** One employee row in Work's first level: the Bot (the identity fact) plus
+ * the Sessions that belong to it.
+ *
+ * The roster comes from the Bot index, never from `SessionSummary[].bot`: a
+ * zero-session employee is still an employee. Ordering uses the later of the
+ * employee's newest Session `updated_at` and the Bot's `created_at`; the
+ * reader's selected employee is pinned first so the group under the cursor
+ * cannot jump when another Bot answers.
+ */
+export interface RosterGroup {
+  bot: BotView;
+  sessions: SessionSummary[];
+  /** max(newest Session updated_at, Bot createdAt) */
+  activityAt: string;
+}
+
+const sessionTime = (row: SessionSummary): string => row.updatedAt ?? row.lastMessageAt ?? "";
+
+export function rosterGroups(
+  bots: BotView[],
+  sessions: SessionSummary[],
+  selectedBotId: string | null = null,
+  query = "",
+  titleOf: (bot: BotView) => string = () => "",
+): RosterGroup[] {
+  const needle = query.trim().toLowerCase();
+  const groups: RosterGroup[] = [];
+  for (const bot of bots) {
+    // Owner decision (2026-12-19): archived employees do not enter the roster
+    // at all — no toggle, no count, no row.
+    if (bot.archived) continue;
+    const rows = sessions
+      .filter((row) => row.bot?.id === bot.botId && row.sharedWithMe !== true)
+      .sort((a, b) => sessionTime(b).localeCompare(sessionTime(a)));
+    if (needle) {
+      const haystack = `${bot.name} ${rows[0]?.bot?.title ?? ""} ${titleOf(bot)} ${bot.profileId ?? ""}`.toLowerCase();
+      if (!haystack.includes(needle)) continue;
+    }
+    const activityAt = [rows[0] ? sessionTime(rows[0]) : "", bot.createdAt ?? ""]
+      .sort((a, b) => b.localeCompare(a))[0] ?? "";
+    groups.push({ bot, sessions: rows, activityAt });
+  }
+  return groups.sort((a, b) => {
+    if (selectedBotId) {
+      if (a.bot.botId === selectedBotId) return -1;
+      if (b.bot.botId === selectedBotId) return 1;
+    }
+    const byActivity = b.activityAt.localeCompare(a.activityAt);
+    if (byActivity !== 0) return byActivity;
+    const byCreated = (b.bot.createdAt ?? "").localeCompare(a.bot.createdAt ?? "");
+    if (byCreated !== 0) return byCreated;
+    return a.bot.botId.localeCompare(b.bot.botId);
+  });
 }
 
 export function projectLatestSession(rows: SessionSummary[]): Map<string, SessionSummary> {

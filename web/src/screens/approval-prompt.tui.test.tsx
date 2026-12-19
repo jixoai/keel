@@ -5,6 +5,8 @@ test("TUI: prompt approval accepts free text and reaches answered state", async 
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批输入");
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
@@ -25,6 +27,8 @@ test("TUI: approval.prompt accepts ordinary free-text input", async () => {
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批输入");
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
@@ -38,6 +42,8 @@ test("TUI: 审批输入 opens while the work-list icons settle", async () => {
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批输入");
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
@@ -45,6 +51,8 @@ test("TUI: 审批输入 opens while the work-list icons settle", async () => {
 
 test("TUI: allowFreeText=false prompt does not render a text input", async () => {
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 审批不可输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批不可输入");
   await app.waitFor("text:此请求不允许自由文本回答。");
@@ -162,6 +170,8 @@ async function pausedByTypingApp(app: Awaited<ReturnType<typeof open>>) {
 
 test("TUI: 审批输入 blur 自愈——typing pause 的倒计时恢复", async () => {
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await pausedByTypingApp(app);
   // Moving focus to the composer blurs the approval input; the local typing
   // pause must not outlive the reader's attention.
@@ -172,6 +182,8 @@ test("TUI: 审批输入 blur 自愈——typing pause 的倒计时恢复", async
 
 test("TUI: 审批卡片 unmount（返回会话列表）自愈——重开后倒计时已恢复", async () => {
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await pausedByTypingApp(app);
   // Leave the conversation: the card unmounts while its decision is still open.
   await app.press("label:返回会话列表");
@@ -185,6 +197,8 @@ test("TUI: 审批卡片 unmount（返回会话列表）自愈——重开后倒�
 
 test("TUI: 显式暂停不会被 blur 自动恢复", async () => {
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批输入");
   await app.waitFor("id:approval-deadline-pause", { timeout: 10_000 });
@@ -200,6 +214,8 @@ test("TUI: typing pause 的 resume 在另一 adjustment 进行中时等它结束
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, fixtureDecisionDelayMs: 600 } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批输入");
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
@@ -216,6 +232,8 @@ test("TUI: unmount 时 pause 仍在进行——结算后恢复该会话的倒计
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, fixtureDecisionDelayMs: 600 } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 审批输入", { timeout: 30_000 });
   await app.press("label:打开会话 审批输入");
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
@@ -225,8 +243,22 @@ test("TUI: unmount 时 pause 仍在进行——结算后恢复该会话的倒计
   // wait for that write, then resume its own session.
   await app.press("label:返回会话列表");
   await typing;
-  await app.waitFor("label:打开会话 审批输入", { timeout: 10_000 });
-  await app.press("label:打开会话 审批输入");
+  await app.waitFor("id:session-row-demo-approval-prompt", { timeout: 10_000 });
+  // The pause write's settlement re-renders the list; a row can be present in
+  // the projection yet not pressable for one frame. Retry the row's two
+  // accessible handles instead of a coordinate press.
+  for (let attempt = 0; attempt < 8 && !app.shows("id:approval-prompt-input"); attempt += 1) {
+    try {
+      await app.press("label:打开会话 审批输入");
+    } catch {
+      try {
+        await app.press("id:session-row-demo-approval-prompt >> nth=0");
+      } catch {
+        /* the list is between projections; retry */
+      }
+    }
+    await app.waitFor("id:approval-prompt-input", { timeout: 2_000 }).catch(() => {});
+  }
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
   await app.waitFor("id:approval-deadline-pause", { timeout: 10_000 });
   expect(app.texts().some((text) => /^已暂停/.test(text))).toBe(false);

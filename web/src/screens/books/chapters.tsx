@@ -17,7 +17,6 @@ import { Paper } from "./shell";
 import { IdentityChapter } from "./identity";
 import { CreateAccountDialog } from "./accounts";
 import { RecordsChapter } from "./records";
-import { BotsChapter } from "./bots";
 import { TeamsChapter } from "./teams";
 import { TeamRunPage } from "./run";
 import { BoardPage, GonePage } from "../board/page";
@@ -37,8 +36,8 @@ export function BooksChapterRoute() {
       <If when={route() === "identity"} else={<NotIdentity />}>
         <IdentityChapter />
       </If>
-      {/* The account dialog belongs to the books shell, not one chapter: the
-          Bot index opens the same form in fixed 精灵 mode. */}
+      {/* The account dialog belongs to the books shell, not one chapter:
+          identity creation stays one form. */}
       <CreateAccountDialog />
     </View>
   );
@@ -54,15 +53,6 @@ function NotIdentity() {
 }
 
 function NotRecords() {
-  const route = () => store.route();
-  return (
-    <If when={route() === "bots"} else={<NotBots />}>
-      <BotsChapter />
-    </If>
-  );
-}
-
-function NotBots() {
   const route = () => store.route();
   const runId = () => store.routeRunId();
   return (
@@ -105,7 +95,7 @@ function Fallback() {
         <PageUnavailable
           icon="layers"
           title="这个页面不在当前章节里"
-          description="工作区、任务、员工与团队在章节导航里；身份与记录是设置页的「管理入口」。"
+          description="工作、任务与团队是日常章节；员工名单在工作的一级列表；身份与记录是设置页的「管理入口」。"
         >
           <EmptyContent>
             <Button label="返回工作区" accessibilityLabel="返回工作区" onPress={() => store.openChapter("workspace")} style={touchStyle()} />

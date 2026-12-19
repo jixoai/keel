@@ -24,7 +24,12 @@ const harness = (scenario: string) =>
   });
 
 /** The app on its fixture transport, asking for the OAR sample session. */
-const app = () => open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true, oar: true } } });
+const app = async () => {
+  const view = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true, oar: true } } });
+  await view.waitFor("id:work-mode-sessions");
+  await view.press("id:work-mode-sessions");
+  return view;
+};
 
 const TITLE = "label:打开会话 Codex 外部运行";
 

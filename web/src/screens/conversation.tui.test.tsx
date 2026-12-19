@@ -11,15 +11,23 @@ import type { DecisionView } from "../data/contract";
 import { store } from "../data/store";
 import { decisionTimeoutOf } from "./conversation";
 
-const openApp = (
+const openApp = async (
   stress = 0,
   width = 1200,
   fixtureParams: Record<string, boolean | number> = {},
-) =>
-  open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
+) => {
+  const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width,
     host: { params: { fixture: true, ...(stress > 0 ? { stress } : {}), ...fixtureParams } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
+  // Work's default Bots roster only renders an expanded employee's sessions;
+  // these cases address the flat session list.
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
+  return app;
+};
 
 const bottom = (box: { y: number; height: number }) => box.y + box.height;
 
@@ -154,6 +162,8 @@ test("TUI: 审批到期后显示不可作答状态", async () => {
     clock: {},
     host: { params: { fixture: true } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
   await app.press("label:打开会话 发布审批");
   await app.waitFor("text:需要你的确认");
@@ -171,6 +181,8 @@ test("TUI: 开放审批显示真实剩余时间并按秒走表", async () => {
     clock: {},
     host: { params: { fixture: true } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
   await app.press("label:打开会话 发布审批");
   await app.waitFor("text:需要你的确认");
@@ -195,6 +207,8 @@ test("TUI: 暂停倒计时冻结可见剩余时间，继续后重新按秒走表
     clock: {},
     host: { params: { fixture: true } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
   await app.press("label:打开会话 发布审批");
   await app.waitFor("text:需要你的确认");
@@ -461,6 +475,8 @@ test("TUI: 模型服务端注册表不可用时给出明确恢复说明，不展
   const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, fixtureRegistryUnavailable: true } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 并行工具检查", { timeout: 30_000 });
   await app.press("label:打开会话 并行工具检查");
   await app.waitFor("label:本会话模型：DeepSeek V4.1 Flash · 高");
@@ -498,12 +514,14 @@ test("TUI: 跨面板模型先要求确认，多员工租户按既有规则转到
   expect(headerTitle()).toBe("并行工具检查");
   expect(app.shows("label:本会话模型：DeepSeek V4.1 Flash · 高")).toBe(true);
 
-  // Confirming in a multi-Bot tenant routes to the employee chapter (the
-  // workspace shortcut cannot choose a Bot; existing create-session rule).
+  // Confirming starts a new Session under the same Bot (the open session's
+  // owner), then applies the surface model. The employee roster is not the
+  // destination: a Bot is already known.
   await app.press("label:选择模型 Fixture Realtime");
   await app.waitFor("id:surface-switch-confirm");
   await app.press("label:新建会话并应用");
-  await app.waitFor("text:AI 员工", { timeout: 30_000 });
+  await app.waitFor("text:实时语音", { timeout: 30_000 });
+  expect(app.texts()).not.toContain("这个租户还没有可用的员工（Bot）：先到「员工」页创建或选择一位。");
 });
 
 test("TUI: store 的 deadline map 为空时，卡片回退 projection 自己的 deadline", () => {

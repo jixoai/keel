@@ -4,13 +4,32 @@
 > `keel-work-ia` (#195, #228 Phase 3a/#293, Phase 3c/#366). Baseline
 > `origin/main` @ `dc15c0b4`. Branch `task/keel-371-ia-design`.
 >
-> **Design only.** This change adds no product behavior, no route, no component
-> and no test change. It freezes the target IA, its five states, its permission
-> gates and the list of surfaces it deletes, so the implementation slices can
-> be reviewed against a written target instead of a screenshot. The three
-> requirements below that already exist (`client-shell`) carry a real delta;
-> the rest is recorded in the new `work-roster` capability. No product code is
-> claimed anywhere in this change.
+> **Implemented.** This change freezes the target IA, its five states, its
+> permission gates and the list of surfaces it deletes, then implements slices
+> 1a–1e under `web/` with tests and browser evidence. `specs/work-roster` is the
+> behavioral source; `design/IA.md` records the target; `tasks.md` is the
+> checklist.
+
+## Implementation status (2026-12-19)
+
+Slices 1a–1e are implemented in this change; `tasks.md` is the checklist.
+Owner amendments applied on top of the original IA:
+
+- **No 已归档 surface.** Archived employees do not enter the roster at all: no
+  toggle, no count, no row. Their old addresses still render read-only detail.
+- **The expanded group's footer is 详情 · 新会话 · 加载更多.** 详情 opens the
+  main-pane employee detail, 新会话 opens that Bot's draft, 加载更多 adds five
+  more history rows (first five by default; hidden when there are no more).
+- **A row click only expands/collapses** that Bot's session group (one open at
+  a time); only 新会话 opens the draft. The header's eager 新建 is deleted.
+- **`/bots` is Work's roster, `/bots/<id>` is Work's employee detail**; the
+  employee chapter, its index/table/cards, `ObjectSpine` and the second
+  sprite-account door are deleted.
+
+Evidence: `evidence/report.html` (script-generated), before/after screenshots
+at 1440 / 1280 / 768 / 390 (1280/390 also light+dark and zh-CN/en), five states
+for roster / sessions / draft / detail, `UNCOVERED=0` and a three-class
+exemption registry.
 
 ## Why
 
@@ -60,13 +79,13 @@ replaces.
 - Ordering: the selected employee first (its group is open), then employees by
   the later of (a) that employee's most recent Session `updated_at`, (b) the
   employee's `createdAt`. An employee with zero sessions sorts by its own
-  creation and never vanishes. Archived employees are behind a 「已归档」 switch,
-  not interleaved.
-- Roster controls: search (name / title), a two-state switch 在任 | 已归档 N,
-  one create action gated by `bot.create` + the three document keys
-  (`canCreateBotIdentity`). The model-kind and status **filters** are deleted:
-  two selects for a 296px panel were the residue of a management table, and the
-  roster is not a table anymore.
+  creation and never vanishes. Archived employees do not enter the roster at
+  all (Owner 2026-12-19): no switch and no count.
+- Roster controls: search (name / title), the 「按最近活动」 sort label and one
+  create action gated by `bot.create` + the three document keys
+  (`canCreateBotIdentity`). There is no 在任 | 已归档 switch. The model-kind
+  and status **filters** are deleted: two selects for a 296px panel were the
+  residue of a management table, and the roster is not a table anymore.
 - `last_user_message_at` stops being an ordering key. It only exists to keep the
   old projection stable; a roster does not sort itself by "who I last talked to"
   or the friend list would reshuffle under the cursor.
@@ -93,13 +112,12 @@ replaces.
   retired. The header's `新建` button is retired with them — a Bot row **is**
   the new-conversation entry, and a header shortcut would be a fourth
   affordance doing what the three below already do.
-- **One creation act, three affordances.** Every entry opens the *same* draft:
-  the employee row body, the `新建会话` row at the bottom of that employee's
-  expanded session group, and the `新建会话` button on the employee's Sessions
-  tab (the same button on the 390 sessions screen). None of them posts a
-  Session; all three reuse one per-Bot draft, so a draft opened at one entry is
-  the same draft at the next. There is no fourth entry and no entry that creates
-  eagerly.
+- **One creation act, two affordances.** Every create entry opens the *same*
+  draft: the `新会话` row at the bottom of that employee's expanded session
+  group, and the `新会话` button on the employee's Sessions tab. None of them
+  posts a Session; both reuse one per-Bot draft, so a draft opened at one entry
+  is the same draft at the next. A row click only expands/collapses its group
+  (Owner 2026-12-19); there is no third create entry and no eager create.
 - The draft also carries the employee entry: a quiet 「员工详情」 link beside the
   Bot's name. This is the second entry to the detail panel (the first is the
   roster row's menu), and it is the only new control the draft page adds.
@@ -164,9 +182,9 @@ replaces.
   outright — **it is already a second door to 身份 · 账号 → 新建账号 → 类型 精灵**
   (`accounts.tsx:294`, `openCreateAccount()` with the kind tabs shown). One
   capability keeps one home: the account dialog names all three kinds, the
-  employee surface names none. The copy `identity.account.create.fixedSprite`
-  (「从 Bot 页打开：类型固定为精灵。」) is dead with it. The employee surface keeps
-  only 新建 Bot (the Bot create dialog).
+  employee surface names none. The surviving account dialog's fixed-sprite note
+  no longer mentions the retired Bot page; it points at 身份 · 账号 → 新建账号.
+  The employee surface keeps only 新建 Bot (the Bot create dialog).
 - Everything that navigated to the chapter retargets to Work with the roster:
   settings doors (`settings-open-bots`), account detail 「查看全部 N 位」, the
   teams empty state's secondary action, `session-create`'s "no/many bots"
@@ -183,10 +201,10 @@ replaces.
   URL state (as today: `store.activeId()` is not in the address bar). Adding
   `?bot=`/`?panel=` would be new URL surface for no deep-link requirement. Stated
   as a decision so nobody "fixes" it later by accident.
-- 390: Work list → (row body) draft screen / (row chevron) that employee's
-  Sessions screen / (menu 查看员工详情) employee detail screen; every screen keeps
-  an explicit back. The wide layout shows the list and the main pane at once and
-  never reads a screen flag.
+- 390: Work list → (row press) expand/collapse that employee's sessions;
+  (expanded footer 新会话) draft screen / (footer 详情 or menu 查看员工详情)
+  employee detail screen; every screen keeps an explicit back. The wide layout
+  shows the list and the main pane at once and never reads a screen flag.
 
 ## Permission gates (one matrix, no identity enumeration)
 
@@ -211,8 +229,12 @@ already requires.
 - Second level: loading (2 skeleton rows inside the group), empty (「还没有会话 ·
   发送第一条消息才创建」), error (inline line + retry, the group stays open),
   permission (`session.read`).
-- Draft: ready, write-denied (`session.write`), archived employee, create-failed
-  (banner above the composer, draft preserved), bot-read-failed.
+- Draft: ready (the draft is the empty state), write-denied (`session.write`
+  permission face, no Composer), create/message-failed (banner above the
+  Composer, text/attachments preserved, retry). An archived/decision employee
+  is redirected to read-only detail and never reaches a draft; a caller without
+  `bot.read` sees the roster/detail permission face first (`evidence/report.json`
+  `states` records all 18 rows).
 - Employee detail: loading, not-found (deleted/foreign id → 这个员工不在你的名单里),
   error, permission, archived (read-only band + every write disabled with reason).
 - Stale/duplicate: a second tab archiving the employee while the detail is open →
@@ -260,7 +282,7 @@ already requires.
 | Roster ordering churn | sort by own activity/creation, never by "last message"; the selected row is pinned at the top of the list |
 | Two entries to the same detail (menu + draft link) | accepted and named: the menu is the list's affordance, the draft link is the object's own affordance; no header chip, no third entry |
 | Employee detail owns state the old spine owned | the facts strip + bottom save band absorb it; the design board shows both |
-| Deleting the 新建 button breaks muscle memory | the row press is the same action, with a hover chevron and 「新建会话」 group row; 390 keeps a 44px chevron target |
+| Deleting the 新建 button breaks muscle memory | expanding the row and pressing 「新会话」 is the one create path; 390 keeps a 44px action in the expanded group |
 | The unarchived `keel-work-ia` still says "Bots = sessions' Bots" | this change's `work-roster` requirement supersedes it; archive order is written in `migration.md` (§5) |
 
 ## Archive / sequencing

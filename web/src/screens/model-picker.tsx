@@ -15,7 +15,6 @@ import { isMobile } from "./books/common";
 import type { ModelSelection, ModelView } from "../data/contract";
 import { isFree, outputPriceSummary, priceSummary } from "../data/model-catalog";
 import { store } from "../data/store";
-import { createSessionFromWorkspace } from "../data/session-create";
 import {
   checkSurfaceSwitch,
   resolveSelectionSurface,
@@ -122,7 +121,11 @@ const confirmSurfaceSwitch = async () => {
   const pending = pendingSwitch();
   if (!pending) return;
   pendingSwitch.set(null);
-  const id = await createSessionFromWorkspace();
+  // A surface switch starts a new Session under the same Bot as the open one:
+  // the Session is bot-owned, and the roster is the place that chooses a Bot.
+  // (There is no header "新建" any more; this is the one non-roster create.)
+  const current = store.sessions().find((row) => row.sessionId === store.activeId());
+  const id = await store.createSession(current?.bot?.id);
   if (!id) return;
   const next: ModelSelection = { providerId: pending.model.providerId, modelId: pending.model.modelId };
   if (pending.level) next.reasoningLevel = pending.level;

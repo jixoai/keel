@@ -10,10 +10,9 @@
 //   2. table.tsx — both row components call `tableRowLayout(columns)`, both
 //      cell components call `tableCellLayout(...)`, and Table provides
 //      `props.columns`.
-//   3. the five screens — every table declares `columns`; no `Th`/`Td`
+//   3. the four table screens — every table declares `columns`; no `Th`/`Td`
 //      `width` survives in template mode; the track count equals the header
-//      `Th` count and the body `Td` count; the employee status track is wide
-//      enough for the two-badge state.
+//      `Th` count and the body `Td` count.
 //
 // `--self-test` mutates a copy of the real tree into the known regressions
 // (flex row, cell width, missing columns, track/cell mismatch, narrow status)
@@ -33,17 +32,11 @@ const DEFAULT_WEB = path.resolve(HERE, "../web");
 const TABLE_LAYOUT = "src/ui/kit/components/table-layout.ts";
 const TABLE = "src/ui/kit/components/table.tsx";
 const SCREENS = [
-  { file: "src/screens/books/bots.tsx", name: "bots" },
   { file: "src/screens/books/teams.tsx", name: "teams" },
   { file: "src/screens/books/accounts.tsx", name: "accounts" },
   { file: "src/screens/books/groups.tsx", name: "groups" },
   { file: "src/screens/books/records.tsx", name: "records" },
 ];
-/** The widest employee status state is 24 padding + 38「可用」+ 4 gap +
- * 60「已共享 1」= 126; 136 keeps 10px slack. Anything under 126 clips into the
- * 最近活动 column (issue #94 P0-2). */
-const MIN_STATUS_TRACK = 126;
-
 const lineOf = (source, index) => source.slice(0, index).split("\n").length;
 
 const functionBlock = (source, name) => {
@@ -193,22 +186,6 @@ const scanWeb = (web) => {
     if (cellWidth) {
       fail(screen.file, source, cellWidth.index, "cell-width", `${screen.name}: a template cell still passes width=`);
     }
-    if (screen.name === "bots") {
-      const tokens = splitTracks(columns);
-      // Bots dropped the Model kind column (Slice 4): the status track is the
-      // last one, not a fixed fifth slot.
-      const status = tokens?.[tokens.length - 1] ?? "";
-      const pixels = /^(\d+(?:\.\d+)?)px$/.exec(status);
-      if (!pixels || Number(pixels[1]) < MIN_STATUS_TRACK) {
-        fail(
-          screen.file,
-          source,
-          tableTag.index,
-          "status-width",
-          `bots: status track ${status} is under ${MIN_STATUS_TRACK}px (two badges clip into 最近活动)`,
-        );
-      }
-    }
   }
   return violations;
 };
@@ -256,20 +233,15 @@ function runSelfTest() {
       rule: "screen-template",
       label: "a table without columns",
       mutations: [
-        { file: SCREENS[0].file, from: "      bare\n      columns={BOTS_COLUMNS}", to: "      bare" },
+        { file: SCREENS[0].file, from: 'export const TEAMS_COLUMNS = "minmax(0, 1fr) 130px minmax(0, 1.6fr) 64px 140px"', to: 'export const TEAMS_COLUMNS = ""' },
       ],
     },
     {
       rule: "track-count",
       label: "a track list with one cell too few",
       mutations: [
-        { file: SCREENS[0].file, from: "150px minmax(0, 240px) 136px", to: "150px minmax(0, 240px)" },
+        { file: SCREENS[0].file, from: "130px minmax(0, 1.6fr) 64px 140px", to: "130px minmax(0, 1.6fr) 64px" },
       ],
-    },
-    {
-      rule: "status-width",
-      label: "the old 90px status track",
-      mutations: [{ file: SCREENS[0].file, from: "minmax(0, 240px) 136px", to: "minmax(0, 240px) 90px" }],
     },
     {
       rule: "width-conflict",

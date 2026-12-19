@@ -601,6 +601,12 @@ class KeelStore {
    * Kept apart from `route` so the chapter comparisons above stay one word. */
   readonly routeSection = signal<IdentitySection>("accounts");
   readonly routeObjectId = signal<string | null>(null);
+  /** One pending 「员工名单」 intent from `/bots`, `openRoster()` or a Bot
+   * address. The roster consumes it once, so a later generic 「返回工作」 keeps
+   * the reader's persisted Projects/Sessions mode. */
+  readonly workspaceRosterPending = signal(false);
+  /** Front-end faces that must yield when a session opens from any entry. */
+  private sessionEntryClearers: Array<() => void> = [];
   /** The open team run (the captain session id) below a team page. */
   readonly routeRunId = signal<string | null>(null);
   /** The board's view (`/board`, `/board/sync`, `/board/automation`). */
@@ -1752,6 +1758,9 @@ class KeelStore {
    * link and the back button cannot leave a chapter showing another object. */
   private applyRoute(path: string, search = "") {
     const state = resolveRoute(path, this.dev);
+    if (state.route === "workspace" && (path === "/bots" || path.startsWith("/bots/"))) {
+      this.requestWorkspaceRoster();
+    }
     this.routeTouched = true;
     this.route.set(state.route);
     this.routeSection.set(state.section);
@@ -1851,9 +1860,33 @@ class KeelStore {
 
   /** Enter a chapter. Identity keeps whichever sub-page the reader was on; the
    * object chapters open their index (a deep link keeps its own object). */
-  openChapter(route: "workspace" | "board" | "bots" | "teams" | "identity" | "records") {
+  openChapter(route: "workspace" | "board" | "teams" | "identity" | "records") {
     const section: IdentitySection = route === "identity" ? this.routeSection() : "accounts";
     this.go(routeState(route, section, null));
+  }
+
+  /** The employee roster's own entries (settings, an account's employee list,
+   * a notification without a Bot): Work + Bots mode, even when Projects was
+   * the persisted mode. A generic 「返回工作」 keeps the reader's mode. */
+  openRoster() {
+    this.openChapter("workspace");
+    this.requestWorkspaceRoster();
+  }
+
+  requestWorkspaceRoster() {
+    this.workspaceRosterPending.set(true);
+  }
+
+  consumeWorkspaceRoster(): boolean {
+    if (!this.workspaceRosterPending()) return false;
+    this.workspaceRosterPending.set(false);
+    return true;
+  }
+
+  /** A draft/panel face registers here so every `openSession` (Cmd+K, a deep
+   * link, records, a run link) closes it before the conversation appears. */
+  registerSessionEntryClearer(clear: () => void) {
+    this.sessionEntryClearers.push(clear);
   }
 
   /** The board's own navigation: `view` picks the queue/sync/automation face,
@@ -1885,14 +1918,15 @@ class KeelStore {
     this.go(routeState("gone", "accounts", objectId));
   }
 
-  /** One Bot page (`/bots/<id>`). */
+  /** One employee's detail inside Work's main pane (`/bots/<id>`). */
   openBot(botId: string) {
-    this.go(routeState("bots", "accounts", botId));
+    this.go(routeState("workspace", "accounts", botId));
+    this.requestWorkspaceRoster();
   }
 
-  /** Back from a Bot page to the Bot index. */
+  /** Collapse the employee detail back to the conversation face. */
   closeBot() {
-    this.go(routeState("bots"));
+    this.go(routeState("workspace"));
   }
 
   /** One TeamBot page (`/teams/<id>`). */
@@ -3883,7 +3917,11 @@ class KeelStore {
     // never gate the session that sign-in opened.
     const live = (): boolean => token === this.sessionsToken && epoch === this.sessionEpoch;
     try {
-      const rows = await this.client.listSessions(60);
+      // One server page is capped at 200 (`maxSessionsLimit`). The roster's
+      // per-group paging slices that projection; a deployment with more than
+      // one page needs the server's `after` cursor, which this client does not
+      // yet surface (tracked in the change's follow-ups).
+      const rows = await this.client.listSessions(200);
       if (!live()) return;
       this.mergeSessions(rows);
       this.sessionsLoaded.set(true);
@@ -4072,6 +4110,11 @@ class KeelStore {
   }
 
   async openSession(sessionId: string) {
+    // Any entry that opens a session leaves the draft/detail faces first —
+    // including an already-active session (they were covering it).
+    for (const clear of this.sessionEntryClearers) clear();
+    if (this.route() !== "workspace") this.openChapter("workspace");
+    else if (this.routeObjectId() !== null) this.closeBot();
     if (this.activeId() === sessionId) return;
     const token = ++this.openToken;
     this.closeStream();
@@ -5195,7 +5238,7 @@ class KeelStore {
       if (this.mode() === "http" && !botId) {
         this.notice.set({
           tone: "danger",
-          text: "这个租户还没有可用的员工（Bot）：先到「员工」页创建或选择一位。",
+          text: "这个租户还没有可用的员工：先到工作的员工名单创建或选择一位。",
         });
         return null;
       }
@@ -5224,13 +5267,80 @@ class KeelStore {
     }
   }
 
-  async deleteSession(sessionId: string) {
+  /** Create a Bot-owned Session without opening it. The draft page uses this:
+   * a Session appears only when the reader's first message is sent, and the
+   * panel stays on the draft until the message write settles. */
+  async createBotSession(botId: string): Promise<{ sessionId?: string; error?: string }> {
+    try {
+      const sessionId = await this.client.createSession(botId);
+      await this.refreshSessions();
+      return { sessionId };
+    } catch (error) {
+      return { error: messageOf(error) };
+    }
+  }
+
+  /** Write the first `user.message` of a draft-created Session. No engine is
+   * attached yet (the draft page is not a conversation), so this uses the
+   * session's command transport directly and refreshes the list on success.
+   * A failure leaves the Session alive: the retry reuses it. */
+  async sendFirstMessage(
+    sessionId: string,
+    text: string,
+    pending: PendingAttachment[] = [],
+  ): Promise<{ ok: boolean; error?: string; queue?: QueueFacts }> {
+    const trimmed = text.trim();
+    if (!trimmed && pending.length === 0) return { ok: false };
+    const requestId = newRequestId();
+    const commands = this.client.commands(sessionId);
+    try {
+      const attachments: AttachmentRef[] = [];
+      if (pending.length) {
+        if (!commands.upload) throw new Error("当前传输不支持附件上传");
+        for (const item of pending) {
+          if (!item.file) continue;
+          const uploaded = await commands.upload(item.file);
+          attachments.push({
+            fileId: uploaded.fileId,
+            name: item.name,
+            mime: item.mime,
+            size: item.size,
+            url: item.preview,
+          });
+        }
+      }
+      const body = trimmed || (attachments.length ? "（附件）" : "");
+      let queue: QueueFacts | undefined;
+      const sendOpts: SendOptions = {
+        requestId,
+        delivery: "queue",
+        attachments,
+        onQueued: (facts) => {
+          queue = facts;
+          this.patchSession(sessionId, { runStatus: "queued", queue: facts });
+        },
+      };
+      if (commands.sendWithAttachments) await commands.sendWithAttachments(body, sendOpts);
+      else await commands.send(body, sendOpts);
+      this.turnError.set(null);
+      await this.refreshSessions();
+      return { ok: true, queue };
+    } catch (error) {
+      const message = messageOf(error);
+      this.turnError.set({ sessionId, text: `发送失败：${message}`, retryable: false });
+      return { ok: false, error: message };
+    }
+  }
+
+  async deleteSession(sessionId: string): Promise<boolean> {
     try {
       await this.client.deleteSession(sessionId);
       if (this.activeId() === sessionId) this.closeSession();
       await this.refreshSessions();
+      return true;
     } catch (error) {
       this.notice.set({ tone: "danger", text: `删除会话失败：${messageOf(error)}` });
+      return false;
     }
   }
 

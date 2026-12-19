@@ -83,6 +83,9 @@ const attachments = signal<PendingAttachment[]>([]);
 const inputHeight = signal(0);
 /** True while a submit is in flight: attachment uploads are not instant. */
 const sending = signal(false);
+/** Bumped when the account changes; an old request must not clear the new
+ * account's sending flag or write its words back. */
+let composerEpoch = 0;
 /** Bumped when text is placed into the draft from outside (the empty-state
  * suggestion chips): the input takes the caret, nothing is sent (C8). */
 const prefillTick = signal(0);
@@ -125,10 +128,24 @@ function richEditor(): RichEditorSession | null {
 }
 
 export const composerDraft = draft;
+export const composerAttachments = attachments;
 
-/** Fill the composer with text — never send it. */
-export function prefillComposer(text: string) {
+/** Fill the composer with text — never send it. `pending` replaces the
+ * attachment chips when provided (a draft owns its own attachment list). */
+/** Logout / account switch / session takeover: forget not only the words and
+ * chips but the in-flight flag, or the next account's send stays disabled. */
+export function clearComposerForAccount() {
+  composerEpoch += 1;
+  draft.set("");
+  attachments.set([]);
+  sending.set(false);
+  inputHeight.set(0);
+  prefillTick.update((value) => value + 1);
+}
+
+export function prefillComposer(text: string, pending?: PendingAttachment[]) {
   draft.set(text);
+  if (pending !== undefined) attachments.set(pending);
   prefillTick.update((value) => value + 1);
 }
 
@@ -247,8 +264,21 @@ const sendHint = () => (
 export { extractMentions } from "../embed/mentions";
 import { extractMentions } from "../embed/mentions";
 
-export function Composer(props: { view: ConversationView | null; compact?: boolean }) {
+export function Composer(props: {
+  view: ConversationView | null;
+  compact?: boolean;
+  /** Draft mode: a Bot's first message, before a Session exists. The composer
+   * owns the text editor and attachment chip; the draft page owns the create +
+   * send lifecycle and returns false so a failure restores both. */
+  onSubmit?: (text: string, pending: PendingAttachment[]) => Promise<boolean>;
+  /** Draft mode's current target. A failed submit only restores its words if
+   * this still names the Bot that sent them; switching drafts (or closing the
+   * page) never lets one Bot's text land in another's composer. */
+  onSubmitTarget?: () => string | null;
+}) {
   let input: InputRef | undefined;
+  let alive = true;
+  cleanup(() => { alive = false; });
   const rich = richEditor();
   // The session listener and the view's onChange both land here. The web host
   // turns Enter into `keel.send` (host.js owns that keydown: the native rich
@@ -557,6 +587,38 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   const send = async () => {
     if (!sendEnabled() || !canSend() || stopping() || sending() || commandSubmitting()) return;
     const raw = draft();
+    // Draft mode (a Bot's first message): no Session, no commands, no frozen
+    // card. The page's own lifecycle creates the Session and writes the
+    // message; a false answer restores the writer's words and attachments.
+    if (props.onSubmit) {
+      const target = props.onSubmitTarget?.() ?? null;
+      const pending = attachments();
+      draft.set("");
+      if (rich) {
+        applyingRichDraft = true;
+        rich.setContent(EMPTY_DOC, "json");
+        applyingRichDraft = false;
+        rich.focus();
+      }
+      attachments.set([]);
+      inputHeight.set(0);
+      const epoch = composerEpoch;
+      sending.set(true);
+      const ok = await props.onSubmit(raw, pending);
+      if (epoch !== composerEpoch) return;
+      sending.set(false);
+      const sameTarget = alive && target !== null && props.onSubmitTarget?.() === target;
+      if (!ok && sameTarget) {
+        draft.set(raw);
+        if (rich) {
+          applyingRichDraft = true;
+          rich.setContent(raw, "markdown");
+          applyingRichDraft = false;
+        }
+        attachments.set(pending);
+      }
+      return;
+    }
     // `/learn` is a client prompt template, deliberately NOT a catalog command:
     // it keeps the ordinary-message path below.
     const learn = parseLearnCommand(raw);
@@ -629,9 +691,11 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
         return;
       }
       const args: Record<string, unknown> = word.rest ? { [field.name]: word.rest } : {};
+      const epoch = composerEpoch;
       sending.set(true);
       setDraftText("");
       const outcome = await submitCommand(command, args);
+      if (epoch !== composerEpoch) return;
       sending.set(false);
       if (outcome?.status === "error") setDraftText(raw);
       return;
@@ -662,6 +726,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
     }
     attachments.set([]);
     inputHeight.set(0);
+    const epoch = composerEpoch;
     sending.set(true);
     if (learn) {
       store.flash({ tone: "info", text: t("composer.command.learnSent") });
@@ -677,6 +742,7 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
         mentions,
       }));
     const ok = hostHandled ? true : await store.send(text, delivery, pending);
+    if (epoch !== composerEpoch) return;
     sending.set(false);
     if (!ok) {
       // Nothing was committed: give the writer their words back (attachment

@@ -17,7 +17,6 @@ test("one table holds every first-level entry, settings pinned to the footer", (
   expect(PRIMARY_NAV.map((entry) => entry.id)).toEqual([
     "workspace",
     "board",
-    "bots",
     "teams",
     "settings",
   ]);
@@ -28,26 +27,24 @@ test("one table holds every first-level entry, settings pinned to the footer", (
 
 test("the gate filters without reordering", () => {
   const visible = visiblePrimaryNav((entry) => entry.id !== "board");
-  expect(visible.map((entry) => entry.id)).toEqual(["workspace", "bots", "teams", "settings"]);
+  expect(visible.map((entry) => entry.id)).toEqual(["workspace", "teams", "settings"]);
   expect(visiblePrimaryNav(() => false)).toEqual([]);
 });
 
-test("a phone shows four entries and overflows the rest into 更多", () => {
-  const five = primaryNavPartitionFor(5);
-  expect(five.tabs.length).toBe(MOBILE_PRIMARY_MAX);
-  expect(five.overflow.length).toBe(1);
-  expect(five.overflow[0].id).toBe("settings");
+test("a phone shows three entries and overflows Settings into 更多", () => {
+  const four = mobilePrimaryPartition(PRIMARY_NAV);
+  expect(four.tabs.length).toBe(MOBILE_PRIMARY_MAX);
+  expect(four.tabs.map((entry) => entry.id)).toEqual(["workspace", "board", "teams"]);
+  expect(four.overflow.length).toBe(1);
+  expect(four.overflow[0].id).toBe("settings");
 
-  const four = primaryNavPartitionFor(4);
-  expect(four.tabs.length).toBe(4);
-  expect(four.overflow.length).toBe(0);
+  const three = mobilePrimaryPartition(PRIMARY_NAV.slice(0, 3));
+  expect(three.tabs.length).toBe(3);
+  expect(three.overflow.length).toBe(0);
 
-  const six = mobilePrimaryPartition([
-    ...PRIMARY_NAV.slice(0, 5),
-    { id: "identity", labelKey: "shell.chapter.teams", icon: "users" },
-  ]);
-  expect(six.tabs.map((entry) => entry.id)).toEqual(["workspace", "board", "bots", "teams"]);
-  expect(six.overflow.length).toBe(2);
+  const five = mobilePrimaryPartition([...PRIMARY_NAV, { id: "identity", labelKey: "shell.chapter.bots", icon: "users" }]);
+  expect(five.tabs.map((entry) => entry.id)).toEqual(["workspace", "board", "teams"]);
+  expect(five.overflow.length).toBe(2);
 });
 
 test("the phone never needs the desktop toggle", () => {
@@ -71,16 +68,10 @@ test("the list is expanded until the reader collapses it", () => {
 });
 
 test("only chapter routes carry the primary list", () => {
-  for (const route of ["workspace", "board", "bots", "teams", "identity", "records"]) {
+  for (const route of ["workspace", "board", "teams", "identity", "records"]) {
     expect(primaryNavRoute(route)).toBe(true);
   }
   for (const route of ["settings", "plugins", "kit", "gone"]) {
     expect(primaryNavRoute(route)).toBe(false);
   }
 });
-
-/** The table's first `count` entries, as the component sees them after its
- * capability filter. */
-function primaryNavPartitionFor(count: number) {
-  return mobilePrimaryPartition(PRIMARY_NAV.slice(0, count));
-}

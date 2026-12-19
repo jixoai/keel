@@ -70,7 +70,7 @@ test("TUI: 命令面板——输入过滤保留，行仍可点选", async () => 
   const app = await openPalette(1440);
   await app.type("id:command-palette", "发布准备");
   await app.waitFor("id:command-row-session:demo-chat");
-  expect(app.texts()).toContain("发布审批");
+  expect(app.texts()).toContain("发布准备周报");
   // A row is still a press target after the one-line change.
   await app.press("id:command-row-session:demo-chat");
   await app.waitFor("text:/本周发布准备已基本就绪/", { timeout: 10_000 });

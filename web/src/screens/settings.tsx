@@ -1050,7 +1050,7 @@ function WorkspaceChaptersCard() {
     <Card testID="settings-chapters">
       <CardHeader
         title="管理入口"
-        description="身份与记录是低频管理面，放在设置里；员工与团队在章节导航里，设置页只留入口。"
+        description="身份与记录是低频管理面，放在设置里；员工名单在工作的一级列表，团队是独立章节。"
       />
       <CardContent>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
@@ -1079,8 +1079,8 @@ function WorkspaceChaptersCard() {
               testID="settings-open-bots"
               variant="outline"
               label="员工"
-              accessibilityLabel="打开员工章节"
-              onPress={() => store.openChapter("bots")}
+              accessibilityLabel="打开员工名单"
+              onPress={() => store.openRoster()}
               style={touchStyle()}
             />
           </If>

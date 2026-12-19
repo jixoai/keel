@@ -9,6 +9,7 @@ import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 import { Storage } from "nsh";
 import { LOCALE_STORAGE_KEY } from "../../ui/locale";
+import { fixtureBotId } from "../../data/fixture-identity";
 
 afterEach(async () => {
   setLocale(null);
@@ -37,11 +38,19 @@ const harness = (width: number, params: Record<string, string>) => {
 const waitRun = (view: { waitFor: (selector: string, options?: { timeout?: number }) => Promise<void> }) =>
   view.waitFor("id:run-lanes", { timeout: 20000 });
 
+/** Open Work's employee detail from the roster: the row expands, then its
+ * group footer's 详情 button opens the main-pane panel. */
+const openBotDetail = async (view: Awaited<ReturnType<typeof app>>) => {
+  await view.press("label:展开或收起员工 客服一号 的会话");
+  await view.waitFor("text:/客服一号 的会话/");
+  await view.press("label:查看员工详情");
+  await view.waitFor("id:bot-page");
+};
+
 test("TUI: 新建 Bot 表单——名字/账号用户名/人设/模型四个 Field，缺项不可提交", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("id:bots-create");
+  await view.waitFor("id:work-roster-count");
+  await view.press("id:work-new-bot");
   await view.waitFor("id:bot-create-dialog");
   const form = view.texts().join("\n");
   expect(form).toContain("名字");
@@ -59,9 +68,8 @@ test("TUI: 新建 Bot 表单——名字/账号用户名/人设/模型四个 Fie
 
 test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 Bot 同时出现", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("id:bots-create");
+  await view.waitFor("id:work-roster-count");
+  await view.press("id:work-new-bot");
   await view.waitFor("id:bot-create-dialog");
   await view.type("id:bot-create-name", "精灵验收");
   await view.type("id:bot-create-username", "sprite-acceptance");
@@ -71,7 +79,7 @@ test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 B
   expect(view.enabled("id:bot-create-confirm")).toBe(true);
   await view.press("id:bot-create-confirm");
   // The created Bot opens; its identity shows the name and the persona role.
-  await view.waitFor("id:bot-capabilities");
+  await view.waitFor("id:bot-identity");
   expect(view.shows("id:bot-create-dialog")).toBe(false);
   expect(view.texts()).toContain("精灵验收");
   expect(view.texts().join("\n")).toContain("归属者");
@@ -93,9 +101,8 @@ test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 B
 
 test("TUI: 新建 Bot 失败按 code/字段归因——同名、用户名占用、格式错误", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("id:bots-create");
+  await view.waitFor("id:work-roster-count");
+  await view.press("id:work-new-bot");
   await view.waitFor("id:bot-create-dialog");
   await view.type("id:bot-create-persona", "你是验收精灵。");
   await view.press("id:bot-create-model");
@@ -124,8 +131,8 @@ test("TUI: 新建 Bot 失败按 code/字段归因——同名、用户名占用�
 
 test("TUI: 新建 Bot 提交中——名字/用户名/人设/型号/模型/取消全部禁用", async () => {
   const view = await harness(1440, { scenario: "bot-create-pending", chapter: "bots" });
-  await view.waitFor("id:bots-head");
-  await view.press("id:bots-create");
+  await view.waitFor("id:work-roster-count");
+  await view.press("id:work-new-bot");
   await view.waitFor("id:bot-create-dialog");
   await view.type("id:bot-create-name", "忙态精灵");
   await view.type("id:bot-create-username", "busy-sprite");
@@ -158,8 +165,8 @@ test("TUI: 新建 Bot 提交中——名字/用户名/人设/型号/模型/取�
 
 test("TUI: 新建 Bot 的 403 按 requiredKey 指出缺的能力，草稿保留", async () => {
   const view = await harness(1440, { scenario: "bot-create-forbidden", chapter: "bots" });
-  await view.waitFor("id:bots-head");
-  await view.press("id:bots-create");
+  await view.waitFor("id:work-roster-count");
+  await view.press("id:work-new-bot");
   await view.waitFor("id:bot-create-dialog");
   await view.type("id:bot-create-name", "权限精灵");
   await view.type("id:bot-create-username", "forbidden-sprite");
@@ -186,44 +193,50 @@ test("TUI: 新建团队表单——团队名/使命/队长三个 Field，缺项�
   expect(view.enabled("id:team-create-confirm")).toBe(false);
 });
 
-test("TUI: 员工索引——真实 Bot、账号、模型、状态与筛选", async () => {
+test("TUI: 员工名单——全部在任员工，零会话也在；点行展开/收起，无筛选", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  expect(view.texts()).toContain("客服一号");
-  expect(view.texts()).toContain("订单查询");
-  expect(view.texts()).toContain("财务助手");
-  expect(view.texts()).toContain("已归档");
-  // The shell's top band is the brand / plugin strip; the chapter rail carries
-  // the destinations, and no gray 「未连接」 sits on a page that never opened a
-  // stream.
-  expect(view.texts()).toContain("KEEL");
-  expect(view.shows("id:books-rail")).toBe(true);
-  expect(view.texts()).not.toContain("未连接");
-  // No implementation language leaks into the product copy.
-  const screen = view.texts().join("\n");
-  expect(screen).not.toContain("A4.4b");
-  expect(screen).not.toContain("这一片");
+  await view.waitFor("id:work-roster-count");
+  // Every active employee is first-level, including the zero-session ones.
+  for (const name of ["客服一号", "订单查询", "售后升级", "知识库", "退款专员", "管家"]) {
+    expect(view.texts()).toContain(name);
+  }
+  // Archived employees are not in the roster at all: no toggle, no row.
+  expect(view.texts()).not.toContain("财务助手");
+  expect(view.shows("id:bots-kind-filter")).toBe(false);
+  expect(view.shows("id:bots-status-filter")).toBe(false);
+  expect(view.texts().join("\n")).toContain("还没有会话");
 
-  // Status filter: archived only.
-  await view.press("label:按状态筛选");
-  await view.press("text:已归档 >> nth=1");
-  await view.waitFor("text:财务助手");
-  expect(view.texts()).not.toContain("客服一号");
+  // A row click expands that employee's sessions; it does not open a draft or
+  // a detail page.
+  await view.press("label:展开或收起员工 客服一号 的会话");
+  await view.waitFor("text:/客服一号 的会话/");
+  expect(view.shows("id:bot-page")).toBe(false);
+  expect(view.texts()).toContain("详情");
+  expect(view.texts()).toContain("新会话");
+  // 客服一号 has six fixture sessions: the group shows five, then +5. The
+  // footer always renders three actions; 加载更多 only disables when exhausted.
+  const moreId = `id:work-bot-load-more-${fixtureBotId("support")}`;
+  expect(view.enabled(moreId)).toBe(true);
+  await view.press("text:加载更多");
+  await view.waitUntil(() => view.enabled(moreId) === false);
+  expect(view.texts()).toContain("加载更多");
 
-  // Search finds by name.
-  await view.press("label:按状态筛选");
-  await view.press("text:全部状态");
-  await view.type("id:bots-search", "退款");
+  // One expansion at a time: opening another employee collapses the first.
+  await view.press("label:展开或收起员工 订单查询 的会话");
+  await view.waitFor("text:/订单查询 的会话/");
+  await view.waitFor("text:/客服一号 的会话/", { state: "gone" });
+
+  // Search narrows the roster by name; it does not change the server's list.
+  await view.type("id:session-search", "退款");
   expect(view.texts()).toContain("退款专员");
   expect(view.texts()).not.toContain("订单查询");
 });
 
 test("TUI: Bot 页——五列能力表、Harness 编辑、账本高危确认", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:打开 Bot 客服一号");
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-capabilities");
   await view.waitFor("id:bot-capabilities");
 
   const screen = view.texts().join("\n");
@@ -250,17 +263,15 @@ test("TUI: Bot 页——五列能力表、Harness 编辑、账本高危确认", 
 
 test("TUI: Bot 页——工作方式编辑走账本确认", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:打开 Bot 客服一号");
-  await view.waitFor("id:bot-capabilities");
-  await view.press("id:bot-section-work");
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-work");
   await view.waitFor("id:bot-work");
   expect(view.texts()).toContain("模型类型");
   expect(view.texts()).toContain("默认模型");
   expect(view.texts()).toContain("工作说明");
   await view.type("id:bot-instruction", "先查订单，再拟回复；金额异常时升级人工。");
-  await view.waitFor("text:/有未保存的变更/");
+  await view.waitFor("text:/项未保存/");
   await view.press("id:bot-save");
   await view.waitFor("text:确认 1 项变更");
   await view.press("id:bot-ledger-confirm");
@@ -269,9 +280,9 @@ test("TUI: Bot 页——工作方式编辑走账本确认", async () => {
 
 test("TUI: Bot 页——高危能力保存必须先勾选", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:打开 Bot 客服一号");
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-capabilities");
   await view.waitFor("id:bot-capabilities");
   // 读取密钥值 is a critical key the account does not hold; allowing it in the
   // harness is still a high-risk edit and must be confirmed.
@@ -288,11 +299,9 @@ test("TUI: Bot 页——高危能力保存必须先勾选", async () => {
 
 test("TUI: Bot 页——密钥列表、签发（明文只显示一次）与吊销", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:打开 Bot 客服一号");
-  await view.waitFor("id:bot-capabilities");
-  await view.press("id:bot-section-keys");
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-keys");
   await view.waitFor("id:bot-keys");
   expect(view.texts()).toContain("生产 Webhook");
   expect(view.texts()).toContain("已吊销");
@@ -316,10 +325,8 @@ test("TUI: Bot 页——密钥列表、签发（明文只显示一次）与吊�
 
 test("TUI: Bot 页——试跑走真实 invoke 回执并打开会话", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:打开 Bot 客服一号");
-  await view.waitFor("id:bot-capabilities");
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
   await view.press("label:试跑这个 Bot");
   await view.waitFor("id:bot-try-run");
   await view.press("id:bot-try-run");
@@ -370,7 +377,7 @@ test("TUI: 团队页——添加成员走账本确认", async () => {
   await view.press("id:team-add-member");
   await view.waitFor("id:team-member-search");
   await view.press("label:加入 管家");
-  await view.waitFor("text:/有未保存的变更/");
+  await view.waitFor("text:/项未保存/");
   await view.press("id:team-save");
   await view.waitFor("text:确认 1 项变更");
   expect(view.texts().join("\n")).toContain("管家");
@@ -400,11 +407,10 @@ test("TUI: 团队页——更换队长必须高危确认", async () => {
 });
 
 test("TUI: Bot 头像——文字输入保存后存储的是图片引用", async () => {
-  const view = await harness(1440, { scenario: "bot-ok", chapter: "bots" });
-  await view.waitFor("id:bots-head");
-  await view.press("label:打开 Bot 客服一号");
-  await view.waitFor("id:bot-capabilities");
-  await view.press("id:bot-section-identity");
+  const view = await harness(1440, { scenario: "bot-ok", chapter: "bots", object: "bot-1" });
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-identity");
   await view.waitFor("id:bot-avatar-editor");
   await view.type("id:bot-avatar-text", "售");
   await view.press("id:bot-avatar-save");
@@ -420,11 +426,9 @@ test("TUI: Bot 头像——文字输入保存后存储的是图片引用", async
 
 test("TUI: Bot 页——改绑身份档案", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:打开 Bot 客服一号");
-  await view.waitFor("id:bot-capabilities");
-  await view.press("id:bot-section-identity");
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-identity");
   await view.waitFor("id:bot-identity");
   await view.press("id:bot-rebind");
   await view.waitFor("id:bot-rebind-dialog");
@@ -436,12 +440,10 @@ test("TUI: Bot 页——改绑身份档案", async () => {
 
 test("TUI: Bot 页——归档后只读", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:打开 Bot 客服一号");
-  await view.waitFor("id:bot-capabilities");
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
   await view.press("label:更多 Bot 操作");
-  await view.press("text:归档 Bot");
+  await view.press("text:归档 Bot >> nth=1");
   await view.waitFor("id:bot-archive-dialog");
   await view.press("id:bot-archive-dialog-confirm");
   await view.waitFor("text:/Bot 已归档/");
@@ -457,7 +459,7 @@ test("TUI: 团队页——使命保存走账本确认", async () => {
   await view.press("id:team-section-mission");
   await view.waitFor("id:team-mission");
   await view.type("id:team-mission-input", "更新后的使命：先查订单，再升级人工。");
-  await view.waitFor("text:/有未保存的变更/");
+  await view.waitFor("text:/项未保存/");
   await view.press("id:team-save");
   await view.waitFor("text:确认 1 项变更");
   expect(view.texts().join("\n")).toContain("影响下一次启动");
@@ -528,34 +530,96 @@ test("TUI: 运行页——停止二次确认与停止后的状态", async () => 
   await view.waitFor("text:已停止");
 });
 
-test("TUI: 四档——1440 页边+检查器、1024 页边、768 摘要带+检查器入口、390 时间线", async () => {
-  const wide = await app(1440);
-  await wide.press("id:books-chapter-bots");
-  await wide.waitFor("id:bots-head");
-  await wide.press("label:打开 Bot 客服一号");
-  await wide.waitFor("id:bot-spine");
+test("TUI: 员工详情四档——宽屏顶部五 tab、768/390 五段 segment 与事实带", async () => {
+  const wide = await harness(1440, { scenario: "bot-ok", chapter: "bots", object: "bot-1" });
+  await wide.waitFor("id:bot-page");
+  await wide.waitFor("id:bot-identity");
   expect(wide.shows("id:bot-segment")).toBe(false);
+  expect(wide.shows("id:bot-tab-identity")).toBe(true);
+  expect(wide.shows("id:bot-fact-owner")).toBe(true);
+  expect(wide.shows("id:bot-fact-status")).toBe(true);
 
-  const mid = await app(1024);
-  await mid.press("id:books-chapter-bots");
-  await mid.waitFor("id:bots-head");
-  await mid.press("label:打开 Bot 客服一号");
-  await mid.waitFor("id:bot-spine");
+  const mid = await harness(1200, { scenario: "bot-ok", chapter: "bots", object: "bot-1" });
+  await mid.waitFor("id:bot-page");
+  expect(mid.shows("id:bot-tab-identity")).toBe(true);
+  expect(mid.shows("id:bot-fact-owner")).toBe(true);
 
-  const pad = await app(768);
-  await pad.press("id:books-chapter-bots");
-  await pad.waitFor("id:bots-head");
-  await pad.press("label:打开 Bot 客服一号");
+  const pad = await harness(768, { scenario: "bot-ok", chapter: "bots", object: "bot-1" });
+  await pad.waitFor("id:bot-page");
   await pad.waitFor("id:bot-segment");
   expect(pad.shows("id:bot-spine")).toBe(false);
+  expect(pad.shows("id:bot-fact-owner")).toBe(true);
 
-  const phone = await app(390);
-  await phone.press("id:books-tab-bots");
-  await phone.waitFor("id:bots-head");
-  await phone.press("label:打开 Bot 客服一号");
+  const phone = await harness(390, { scenario: "bot-ok", chapter: "bots", object: "bot-1" });
+  await phone.waitFor("id:bot-page");
   await phone.waitFor("id:bot-segment");
   expect(phone.shows("id:bot-spine")).toBe(false);
-  expect(phone.shows("id:bot-mobile-bar")).toBe(true);
+  // The five facts survive at 390 (two columns); 共享 is not dropped.
+  for (const id of ["owner", "persona", "activity", "shared", "status"]) {
+    expect(phone.shows(`id:bot-fact-${id}`)).toBe(true);
+  }
+});
+
+test("TUI: 详情「会话」的新会话打开同一草稿，并离开详情路由", async () => {
+  const view = await app(1440);
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-sessions");
+  await view.waitFor("id:bot-sessions");
+  await view.press("id:bot-sessions-new");
+  await view.waitFor("id:work-draft-page");
+  expect(view.shows("id:bot-page")).toBe(false);
+  expect(view.texts().join("\n")).toContain("会话会在你发出第一条消息时创建");
+});
+
+test("TUI: 详情缺 bot.read 渲染权限面且不泄露缓存内容", async () => {
+  const view = await harness(1280, { scenario: "detail-permission", chapter: "bots", object: "bot-1" });
+  await view.waitFor("id:bot-permission");
+  const text = view.texts().join("\n");
+  expect(text).toContain("bot.read");
+  expect(text).not.toContain("客服一线");
+  expect(view.shows("id:bot-identity")).toBe(false);
+});
+
+test("TUI: 详情已缓存后撤回 bot.read，头部与名单名称一并消失", async () => {
+  const view = await harness(1280, { scenario: "detail-revoke", chapter: "bots", object: "bot-1" });
+  await view.waitFor("id:bot-identity");
+  await view.waitFor("id:bot-permission");
+  const text = view.texts().join("\n");
+  expect(text).toContain("bot.read");
+  expect(text).not.toContain("客服一号");
+  expect(text).not.toContain("试跑");
+  expect(text).not.toContain("共享");
+  expect(view.shows("id:bot-detail-tabs")).toBe(false);
+});
+
+test("TUI: 草稿缺 session.write 渲染权限面，不显示 Composer", async () => {
+  const view = await harness(1280, { scenario: "draft-permission", chapter: "bots" });
+  await view.waitFor("id:work-draft-permission");
+  expect(view.texts().join("\n")).toContain("session.write");
+  expect(view.shows("id:composer-input")).toBe(false);
+});
+
+test("TUI: 二级会话读取失败在展开组内显示错误与重试，不冒充「还没有会话」", async () => {
+  const view = await harness(1280, { scenario: "group-error", chapter: "bots" });
+  await view.waitFor("id:work-bots-list");
+  await view.press("label:展开或收起员工 客服一号 的会话");
+  await view.waitFor("id:work-bot-group-error-bot-1");
+  expect(view.shows("id:work-bot-group-empty-bot-1")).toBe(false);
+  expect(view.texts().join("\n")).toContain("服务暂时没有响应");
+});
+
+test("TUI: 草稿失败后修改文本再重试，发送当前输入并在成功后清空", async () => {
+  const view = await harness(1280, { scenario: "draft-retry", chapter: "bots" });
+  await view.waitFor("id:work-draft-page");
+  await view.waitFor("id:work-draft-error");
+  expect(view.value("id:composer-input")).toBe("旧文本");
+  await view.clear("id:composer-input");
+  await view.type("id:composer-input", "新文本");
+  await view.press("id:work-draft-retry");
+  await view.waitFor("text:/sent=.*新文本/");
+  expect(view.texts().join("\n")).toContain('"pending":0');
+  expect(view.value("id:composer-input")).toBe("");
 });
 
 test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 Sheet", async () => {
@@ -589,32 +653,24 @@ test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 
 
 test("TUI: 员工五态——加载 / 空 / 错 / 权限不足", async () => {
   const loading = await harness(1440, { scenario: "bot-loading", chapter: "bots" });
-  await loading.waitFor("id:bots-index-loading");
-  // The Bot table is four tracks with an avatar in the first; the skeleton
-  // renders the same tracks, so a lost text bar is visible to this test.
-  for (const index of [0, 1, 2, 3]) {
-    expect(loading.shows(`id:skeleton-head-bar-${index}`)).toBe(true);
-    expect(loading.shows(`id:skeleton-row-0-bar-${index}`)).toBe(true);
-  }
-  expect(loading.shows("id:skeleton-row-0-lead")).toBe(true);
+  await loading.waitFor("id:work-navigation-loading");
+
   const loadedBots = await harness(1440, { scenario: "bots-success", chapter: "bots" });
-  await loadedBots.waitFor("id:bots-table-head", { timeout: 20_000 });
-  for (const index of [0, 1, 2, 3]) {
-    expect(loading.layout(`id:skeleton-head-cell-${index}`)?.x).toBe(loadedBots.layout(`id:bots-head-cell-${index}`)?.x);
-  }
+  await loadedBots.waitFor("id:work-bot-bot-1", { timeout: 20_000 });
+  expect(loadedBots.texts()).toContain("客服一号");
 
   const empty = await harness(1440, { scenario: "bot-empty", chapter: "bots" });
-  await empty.waitFor("id:bots-index-empty");
-  expect(empty.texts()).toContain("还没有 AI 员工");
+  await empty.waitFor("id:work-roster-empty");
+  expect(empty.texts()).toContain("还没有员工");
 
   const broken = await harness(1440, { scenario: "bot-error", chapter: "bots" });
-  await broken.waitFor("id:bots-index-error");
-  expect(broken.texts()).toContain("没能读到 Bot 列表");
-  expect(broken.texts()).toContain("请求编号 k-test-1");
+  await broken.waitFor("id:work-roster-error");
+  expect(broken.texts()).toContain("没能读到员工名单");
+  expect(broken.texts().join("\n")).toContain("请求编号 k-test-1");
 
   const denied = await harness(1440, { scenario: "bot-permission", chapter: "bots" });
-  await denied.waitFor("id:page-permission");
-  expect(denied.texts().join("\n")).toContain("需要「查看 Bot」能力");
+  await denied.waitFor("id:work-roster-permission");
+  expect(denied.texts().join("\n")).toContain("bot.read");
 });
 
 test("TUI: 团队五态——加载 / 空 / 错 / 权限不足", async () => {
@@ -670,9 +726,7 @@ test("TUI: 运行五态——错与权限不足（结构可见）", async () => 
 });
 
 test("TUI: 员工 / 团队详情五态——错误带请求编号与重试", async () => {
-  const bot = await harness(1440, { scenario: "bot-detail-error", chapter: "bots" });
-  await bot.waitFor("id:bots-head");
-  await bot.press("label:打开 Bot 客服一号");
+  const bot = await harness(1440, { scenario: "bot-detail-error", chapter: "bots", object: "bot-1" });
   await bot.waitFor("id:bot-error");
   expect(bot.texts()).toContain("没能读到这个 Bot");
   expect(bot.texts()).toContain("请求编号 k-test-1");
@@ -685,37 +739,32 @@ test("TUI: 员工 / 团队详情五态——错误带请求编号与重试", asy
   expect(team.texts()).toContain("请求编号 k-test-1");
 });
 
-test("TUI: 内联 Bot 创建四键门控；新建精灵同样需要 bot.create", async () => {
+test("TUI: 内联 Bot 创建四键门控；精灵账号只剩身份·账号一处入口", async () => {
   const noProfile = await harness(1440, { scenario: "no-profile-manage", chapter: "bots" });
-  await noProfile.waitFor("id:bots-head");
-  expect(noProfile.shows("id:bots-create")).toBe(false);
-  expect(noProfile.shows("id:bots-create-sprite")).toBe(false);
+  await noProfile.waitFor("id:work-roster-count");
+  expect(noProfile.shows("id:work-new-bot")).toBe(false);
 
   // bot.create alone is not enough to create an identity: bot-operator has no
-  // account/role/profile document keys, so neither create action appears.
+  // account/role/profile document keys, so the create action does not appear.
   const operator = await harness(1440, { scenario: "bot-operator", chapter: "bots" });
-  await operator.waitFor("id:bots-head");
-  expect(operator.shows("id:bots-create")).toBe(false);
-  expect(operator.shows("id:bots-create-sprite")).toBe(false);
+  await operator.waitFor("id:work-roster-count");
+  expect(operator.shows("id:work-new-bot")).toBe(false);
 
-  // 新建精灵账号 opens the same account dialog in fixed sprite mode, but a
-  // 精灵 is a real Bot: the submit path calls POST /v1/bots, which requires
-  // bot.create first. Identity-only (no bot.create) cannot start it.
   const identityOnly = await harness(1440, { scenario: "identity-only", chapter: "bots" });
-  await identityOnly.waitFor("id:bots-head");
-  expect(identityOnly.shows("id:bots-create")).toBe(false);
-  expect(identityOnly.shows("id:bots-create-sprite")).toBe(false);
+  await identityOnly.waitFor("id:work-roster-count");
+  expect(identityOnly.shows("id:work-new-bot")).toBe(false);
 
-  // Adding bot.create completes the server's inline-create gate, so the sprite
-  // entry appears and opens the fixed-type dialog.
-  const spriteCreator = await harness(1440, { scenario: "identity-bot-create", chapter: "bots" });
-  await spriteCreator.waitFor("id:bots-head");
-  expect(spriteCreator.shows("id:bots-create")).toBe(true);
-  expect(spriteCreator.shows("id:bots-create-sprite")).toBe(true);
-  await spriteCreator.press("id:bots-create-sprite");
-  await spriteCreator.waitFor("id:account-create-dialog");
-  expect(spriteCreator.texts().join("\n")).toContain("从 Bot 页打开：类型固定为精灵。");
+  // Adding bot.create completes the server's inline-create gate.
+  const creator = await harness(1440, { scenario: "identity-bot-create", chapter: "bots" });
+  await creator.waitFor("id:work-roster-count");
+  expect(creator.shows("id:work-new-bot")).toBe(true);
+  // The second sprite door is gone from the employee surface; identity · accounts
+  // keeps the one type-精灵 account entry.
+  expect(creator.shows("id:bots-create-sprite")).toBe(false);
+  await creator.press("id:work-new-bot");
+  await creator.waitFor("id:bot-create-dialog");
 });
+
 test("TUI: Teams English — index, table and detail are coherent English", async () => {
   const view = await open("../../../App.tsx", {
     width: 1280,
@@ -754,73 +803,69 @@ test("TUI: Bots/Teams permission faces are English and stay inside 390", async (
       localeSettings: { languages: ["en"] },
       host: { params },
     });
-  const check = async (params: Record<string, string>, capability: string) => {
-    const denied = await enHarness(params);
-    await denied.waitFor("id:page-permission");
-    const text = denied.texts().join("\n");
-    expect(text).toContain("You do not have permission to view this page");
-    expect(text).toContain(capability);
-    expect(text).toContain("Copy request");
-    expect(text).toContain("Back to workspace");
-    expect(text).not.toContain("你没有");
-    expect(text).not.toContain("复制申请说明");
-    const page = denied.layout("id:page-permission");
-    const back = denied.layout("id:page-permission-back");
-    const copy = denied.layout("id:page-permission-copy");
-    for (const [label, box] of [["page", page], ["back", back], ["copy", copy]] as const) {
-      expect({ label, inside: !!box && box.x >= 0 && box.x + box.width <= 390 + 4 && box.y >= 0 }).toEqual({
-        label,
-        inside: true,
-      });
-    }
-  };
-  await check({ scenario: "bot-permission", chapter: "bots" }, "View Bots");
-  await check({ scenario: "team-permission", chapter: "teams" }, "View teams");
+  const denied = await enHarness({ scenario: "bot-permission", chapter: "bots" });
+  await denied.waitFor("id:work-roster-permission");
+  const text = denied.texts().join("\n");
+  expect(text).toContain("No roster permission");
+  expect(text).toContain("bot.read");
+  expect(text).not.toContain("暂无员工名单权限");
+  const box = denied.layout("id:work-roster-permission");
+  expect(box).toBeDefined();
+  expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= 390 + 4).toBe(true);
+
+  const teamDenied = await enHarness({ scenario: "team-permission", chapter: "teams" });
+  await teamDenied.waitFor("id:page-permission");
+  const teamText = teamDenied.texts().join("\n");
+  expect(teamText).toContain("You do not have permission to view this page");
+  expect(teamText).toContain("View teams");
+  const page = teamDenied.layout("id:page-permission");
+  expect(page).toBeDefined();
+  expect((page?.x ?? -1) >= 0 && (page?.x ?? 0) + (page?.width ?? 0) <= 390 + 4).toBe(true);
 }, 120_000);
 
-test("TUI: Slice 4 P2 — Bots 表头合并模型列；Teams 使命在 1280 完整", async () => {
+test("TUI: 员工名单不是表；Teams 使命在 1280 完整", async () => {
   const view = await app(1280);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-table-head");
-  // The low-signal “Model kind” column is merged into the model cell; its
-  // English header used to wrap into two lines at 1280.
-  expect(view.count("id:bots-table-head >> text:模型类型")).toBe(0);
-  expect(view.count("id:bots-table-head >> text:默认模型")).toBe(1);
-  expect(view.texts()).toContain("DeepSeek V4.1 Flash");
+  await view.waitFor("id:work-roster-count");
+  // The old index table is gone: the roster is rows, not a table.
+  expect(view.shows("id:bots-table-head")).toBe(false);
+  expect(view.texts()).toContain("客服一号");
+  expect(view.texts()).toContain("订单查询");
   await view.press("id:books-chapter-teams");
   await view.waitFor("id:teams-table-head");
-  // The fixture mission is longer than the old 200px column; the table must
-  // carry the whole sentence, not a 12-character ellipsis.
   const mission = "先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。";
   expect(view.texts().join("\n")).toContain(mission);
-  // The table cell keeps two lines and the full sentence is still rendered
-  // there; the tooltip/accessibility wrapper is asserted by the component
-  // wiring (the kit's Tooltip tests), not by a TUI label lookup.
 }, 120_000);
 
-test("TUI: Slice 4 P2 — Bots 英文表头不折行，错误/空态不伪造计数与重复 Add", async () => {
+test("TUI: 员工名单英文不伪造计数，错误/空态各有说法", async () => {
   const en = () =>
     open("./bots.harness.tsx", {
       width: 1280,
       locale: "en",
       localeSettings: { languages: ["en"] },
-      host: { params: { scenario: "bot-success" } },
+      host: { params: { scenario: "bot-success", chapter: "bots" } },
     });
   const english = await en();
-  await english.waitFor("id:bots-table-head");
-  expect(english.count("id:bots-table-head >> text:Model kind")).toBe(0);
-  expect(english.count("id:bots-table-head >> text:Default model")).toBe(1);
+  await english.waitFor("id:work-roster-count");
+  expect(english.shows("id:bots-table-head")).toBe(false);
+  expect(english.texts()).toContain("New employee");
+  expect(english.texts().join("\n")).toContain("No sessions yet");
 
-  const error = await harness(1280, { scenario: "bot-error", chapter: "bots" });
-  await error.waitFor("id:bots-index-error");
+  const error = await open("./bots.harness.tsx", {
+    width: 1280,
+    locale: "en",
+    localeSettings: { languages: ["en"] },
+    host: { params: { scenario: "bot-error", chapter: "bots" } },
+  });
+  await error.waitFor("id:work-roster-error");
   const errorText = error.texts().join("\n");
-  expect(errorText).not.toContain("0 个 Bot");
-  expect(errorText).not.toContain("0 个可用");
+  // A failed read is not "0 employees": the count is withheld.
+  expect(errorText).not.toContain("0 employees");
+  expect(error.texts()).toContain("Could not read the roster");
 
   const empty = await harness(390, { scenario: "bot-empty", chapter: "bots" });
-  await empty.waitFor("id:bots-index-empty");
-  expect(empty.shows("id:bots-create")).toBe(false);
-  expect(empty.shows("id:bots-empty-create")).toBe(true);
+  await empty.waitFor("id:work-roster-empty");
+  expect(empty.shows("id:work-new-bot")).toBe(false);
+  expect(empty.shows("id:work-roster-empty-create")).toBe(true);
 
   const teamsEmpty = await harness(390, { scenario: "team-empty", chapter: "teams" });
   await teamsEmpty.waitFor("id:teams-index-empty");

@@ -75,6 +75,8 @@ async function openModels(width: number) {
   // A phone reaches Settings through 更多 (issue #381: four entries + More).
   if (view.shows("id:books-settings")) {
     await view.press("id:books-settings");
+  } else if (view.shows("id:books-tab-settings")) {
+    await view.press("id:books-tab-settings");
   } else {
     if (!view.shows("id:books-mobile-settings")) {
       await view.press("id:books-more");

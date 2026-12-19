@@ -132,6 +132,8 @@ test("TUI evidence: Records 1280 — selected glyph, event/meta rows, keyboard h
 
 test("TUI evidence: approval — cursor glyph and Enter hint", async () => {
   const app = await openApp(1280);
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
   await app.press("label:打开会话 发布审批");
   await app.waitFor("id:approval-option-hold", { timeout: 20_000 });

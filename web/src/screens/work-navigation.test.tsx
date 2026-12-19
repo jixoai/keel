@@ -93,6 +93,8 @@ test("work navigation: an account switch drops the search, hits, sheet, source a
   expect(app.shows("id:project-name")).toBe(false);
 
   // Even a sheet opened after the switch submits no old source session.
+  await app.waitFor("id:work-mode-tabs", { timeout: 10_000 });
+  await app.press("id:work-mode-projects");
   await app.waitFor("id:work-new-project", { timeout: 10_000 });
   await app.press("id:work-new-project");
   await app.waitFor("id:project-name");

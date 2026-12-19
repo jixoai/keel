@@ -5,7 +5,7 @@
 
 ### Requirement: Work's Bots tab is the employee roster
 
-「工作」的 Bots 模式 MUST 以**全部可见员工**为一级列表，而不是「在会话投影里出现过的 Bot」。一级行 MUST 来自员工索引（`botAccess.bots()`），MUST 包含零会话员工；MUST NOT 由 `SessionSummary[].bot` 推导名单。二级 MUST 是该员工的 Session 列表，按 `updated_at` 倒序，与 Sessions 模式共用同一份投影，MUST NOT 另建会话副本或第二次查询。归档员工 MUST 收在「已归档 N」开关内，不得与在任员工混排。
+「工作」的 Bots 模式 MUST 以**全部在任员工**为一级列表，而不是「在会话投影里出现过的 Bot」。一级行 MUST 来自员工索引（`botAccess.bots()`），MUST 包含零会话员工；MUST NOT 由 `SessionSummary[].bot` 推导名单。二级 MUST 是该员工的 Session 列表，按 `updated_at` 倒序，与 Sessions 模式共用同一份投影，MUST NOT 另建会话副本或第二次查询。归档员工 MUST NOT 进入名单（Owner 2026-12-19）：MUST NOT 有「已归档」切换、计数或占位行。
 
 #### Scenario: employee without a session is listed
 
@@ -13,11 +13,11 @@
 - **THEN** Bots 模式的一级列表包含它
 - **AND** 展开它时二级显示「还没有会话 · 发送第一条消息才创建」
 
-#### Scenario: archived employee is separated
+#### Scenario: archived employee does not enter the roster
 
 - **WHEN** 名单里有一位已归档员工
-- **THEN** 它不出现在在任列表里，计数出现在「已归档 N」
-- **AND** 打开它显示只读详情，不进入草稿
+- **THEN** 它不出现在在任列表里，也没有「已归档」开关或计数
+- **AND** 直接打开它的地址仍显示只读详情，不进入草稿
 
 #### Scenario: one projection for the second level
 
@@ -39,14 +39,20 @@
 - **WHEN** 一位零会话员工与一位有会话员工并列
 - **THEN** 零会话员工按 `createdAt` 参与排序，不沉底、不消失
 
-### Requirement: A Bot click opens a draft conversation page
+### Requirement: A Bot click expands its sessions; 新会话 opens a draft
 
-点击一级员工行 MUST 立即在主面板打开该员工的草稿会话页；MUST NOT 发送 `POST /v1/sessions`，MUST NOT 在列表里新增空行。Session MUST 只在第一条消息发出时创建：先 `POST /v1/sessions {botId}`，再写 `user.message`。创建成功而发送失败时 MUST 保留已创建会话并在输入区上方给出原因与重试；创建失败时 MUST 不产生任何会话并把草稿文本与附件还给读者。
+点击一级员工行 MUST 只展开/收起该员工的 Session 组（单展开：点另一位员工收起上一位），MUST NOT 直接进入草稿、MUST NOT 发送 `POST /v1/sessions`、MUST NOT 在列表里新增空行。创建入口只有一个动作——打开草稿——且只出现在「新会话」按钮（展开组底部与该员工的会话 tab）。Session MUST 只在第一条消息发出时创建：先 `POST /v1/sessions {botId}`，再写 `user.message`。创建成功而发送失败时 MUST 保留已创建会话并在输入区上方给出原因与重试；创建失败时 MUST 不产生任何会话并把草稿文本与附件还给读者。
 
-#### Scenario: click creates nothing
+#### Scenario: row click only expands
 
-- **WHEN** 读者点击一位员工并停在草稿页
-- **THEN** `GET /v1/sessions` 的结果不变
+- **WHEN** 读者点击一位员工
+- **THEN** 它的会话组展开，主面板与 `GET /v1/sessions` 都不变
+- **AND** 草稿页不会因点击行而出现
+
+#### Scenario: new-session button opens the draft
+
+- **WHEN** 读者在展开组底部按「新会话」
+- **THEN** 主面板打开该员工的草稿页
 - **AND** 草稿页写明「会话会在你发出第一条消息时创建」
 
 #### Scenario: first send creates the session
@@ -65,6 +71,21 @@
 
 - **WHEN** 读者在草稿页连按两次发送
 - **THEN** 只创建一个 Session、只写一条 `user.message`
+
+### Requirement: The expanded group has three footer actions and pages sessions by five
+
+展开组的底部 MUST 提供 `详情 · 新会话 · 加载更多` 三个动作：`详情` 打开主面板员工详情，`新会话` 打开该 Bot 的草稿，`加载更多` 再加载 5 条历史会话。组内首屏 MUST 显示最近 5 条；没有更多时 MUST 禁用或隐藏 `加载更多`，MUST NOT 显示一个无声失败的按钮。
+
+#### Scenario: first five then more
+
+- **WHEN** 一位员工有 7 条会话且读者展开它
+- **THEN** 组内显示 5 条，`加载更多` 可用
+- **AND** 按下后显示 7 条且 `加载更多` 消失
+
+#### Scenario: no more hides the control
+
+- **WHEN** 一位员工只有 3 条会话
+- **THEN** 组内显示 3 条，没有 `加载更多`
 
 ### Requirement: The employee detail renders in Work's main pane
 
