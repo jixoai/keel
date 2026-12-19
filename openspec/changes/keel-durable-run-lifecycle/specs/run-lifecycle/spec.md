@@ -488,13 +488,19 @@ Duplicate side effects MUST be prevented by both the takeover rule and attempt-i
 
 ### Requirement: Canceling runs with no live attempt converge
 
-A `canceling` Run with no active attempt or all attempt leases expired MUST be terminalized `canceled` by recovery, with old attempts `abandoned`, `run.canceled` written, `head_run_id` cleared, slot released and queue promoted. The sweep MUST be idempotent across workers. Recovery MUST NOT resume canceled/canceling Runs; normal interrupted Runs resume as a new attempt of the same Run/Task.
+A `canceling` Run with no active attempt or all leases expired MUST be terminalized `canceled` by recovery with `run.canceled`; only a live-status attempt with expired/NULL lease becomes abandoned, abandoned/terminal attempts are preserved (terminal as `attempt_terminal`), and absent attempts are not mutated. Head is promoted/cleared and slot released. Sweep MUST be idempotent; canceled/canceling Runs MUST NOT resume; normal interrupted Runs resume as a new attempt.
 
 #### Scenario: kill -9 after stop converges
 - **GIVEN** a stop marked Run R canceling and the worker died
 - **WHEN** the recovery sweep runs
 - **THEN** R becomes canceled with its old attempt abandoned
 - **AND** the group slot is released and the next queued Run is promoted
+
+#### Scenario: recovery preserves terminal and abandoned attempts
+- **GIVEN** a canceling Run has no active attempt and its latest historical attempt is settled/failed/canceled or already abandoned
+- **WHEN** the recovery sweep runs
+- **THEN** the Run becomes canceled and the historical attempt is not rewritten
+- **AND** a terminal attempt yields outcome `attempt_terminal`; an abandoned one stays abandoned
 
 #### Scenario: normal crash resumes the same run
 - **GIVEN** a running Run R without cancel state lost its worker
@@ -564,6 +570,7 @@ The registry MUST include `run.cancel_requested`, `run.canceled` and `run.admiss
 - **WHEN** Release commits
 - **THEN** the attempt becomes abandoned and Run becomes canceled in the same transaction
 - **AND** `run.canceled` outcome is `attempt_abandoned`; Run does not remain canceling
+- **AND** if it was head, the successor queue row is promoted or the head is cleared
 
 ### Requirement: Cancel event payloads are attempt-conditional
 
