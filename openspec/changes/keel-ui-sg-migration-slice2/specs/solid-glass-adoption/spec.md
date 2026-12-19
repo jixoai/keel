@@ -149,12 +149,12 @@ coverage with `UNCOVERED=0`, and the `base`/`code` commits plus
 
 ### Requirement: 2B-1 migrates Button, IconButton and Badge behind compatibility facades
 
-`web/src/ui/kit/components/button.tsx` and `badge.tsx` MUST keep their public
-export names, prop shapes and product call sites unchanged while implementing
-them with `sg.Button`, `sg.IconButton` and `sg.Badge`. The old Keel face
-functions (`buttonFace`, `badgeTint`, `badgeFinish`) and the `nsh/base` Button
-wiring MUST be deleted in the same batch. `ButtonGroup` MUST stay in the kit
-because sg has no group primitive.
+`button.tsx` and `badge.tsx` MUST keep their public export names, prop shapes
+and call sites unchanged while implementing them with `sg.Button`/`sg.Badge`.
+`IconButton` MUST be a square `sg.Button`, not the vendor `sg.IconButton`
+(26/32/38, 14/16 glyph, selected glass fill, which moved the Keel top bar). The
+old face functions and `NativeButton` wiring MUST be deleted; only the disabled
+path MAY keep `nsh/base`'s Button for Keel's 0.5 fade. `ButtonGroup` MUST stay.
 
 #### Scenario: the Button API mapping
 
@@ -162,18 +162,28 @@ because sg has no group primitive.
 - **THEN** `default → sg primary`, `secondary/ghost/outline/destructive → the
   same-named sg variant`, and `link → sg ghost` with the kit's `primary` ink and
   an underline (sg has no link variant)
-- **AND** `size` maps `sm/default → sg sm` (28px), `field/lg → sg md`
-  (34px), and `icon` is the kit's 28px square
-- **AND** `icon`/`iconTrailing` map to the leading/trailing composed slots,
-  `invalid` adds the kit's destructive ring, `loading` uses sg's Spinner,
-  `selected`/`disabled`/`onPress`/`accessibilityLabel`/`testID` pass through
+- **AND** `size` maps `sm/default → sg sm`, `field/lg → sg md`, and `icon` is a
+  28px square; the facade overrides sg's box with Keel's ladder (24/28/32/34px,
+  8/12px horizontal padding, 15px medium label, 4px gap)
+- **AND** the resting face stays Keel's: `glassPrimary` for `default`,
+  `glassControl` for `secondary/outline`, transparent for `ghost/link`, and a
+  solid `destructive` pane with `primaryForeground` ink; `selected` is
+  accessibility state only and never repaints the face
+- **AND** `icon`/`iconTrailing` map to the leading/trailing glyphs, `invalid`
+  adds the kit's destructive ring, `loading` uses sg's Spinner,
+  `disabled`/`onPress`/`accessibilityLabel`/`testID` pass through; disabled
+  renders at 0.5 opacity with no press target
 - **AND** `tooltip`, `hoverStyle` and `activeStyle` (which sg does not expose)
-  are carried by wrapper Views, and `focusStyle` is merged into the sg style
-- **AND** `IconButton` maps `label → accessibilityLabel`, its size ladder onto
-  sg's, and uses `sg.IconButton` when the icon has an sg glyph
-- **AND** because sg snapshots `variant`/`size`/`icon` at mount, a change to one
-  of them remounts the sg control (selected/disabled/loading stay in-place
-  bindings); NSH updates bindings rather than re-running child components
+  are carried by wrapper Views that keep the call site's radius/layout, and
+  `focusStyle` is merged into the sg style
+- **AND** `IconButton` keeps Keel's square box (24/28/32/34px), 16px glyph and
+  resting surface, and maps `label → accessibilityLabel`; a bare
+  `sg.IconButton` is never used
+- **AND** because sg snapshots `variant`/`size` at mount, a change to one of
+  them remounts the sg control (selected/disabled/loading stay in-place
+  bindings); NSH updates bindings rather than re-running child components, and
+  an icon-only change remounts the glyph rather than the press target, so focus
+  survives
 
 #### Scenario: every Keel icon name still renders
 
@@ -186,21 +196,31 @@ because sg has no group primitive.
   `key`, `keyboard`, `message`, `panel`, `paperclip`, `refresh`, `shield`,
   `spark`, `square`, `stop`, `terminal`, `tool`, `users`, `volume`,
   `volume-off`, `wifi`, `wifi-off`) draw Keel's `Icon`
+- **AND** the mapping table is exhaustive over all 56 Keel names
+  (`Record<IconName, …>`), and a test pins the two aliases and the 27 fallbacks
 - **AND** no direct `third_party` import is introduced
 
 #### Scenario: the Badge mapping and its fallbacks
 
 - **WHEN** `Badge` is rendered through the facade
-- **THEN** `default/secondary/destructive/outline/success/warning` map to the
-  same-named sg tone, and `label`/`icon`/`children`/`testID`/`truncate`/`style`
-  keep their meaning
+- **THEN** `default/secondary/destructive/outline/success/warning` ride the
+  same-named sg tone for its state/rim layer, and
+  `label`/`icon`/`children`/`testID`/`truncate`/`style` keep their meaning
+- **AND** the visible pill stays Keel's: a 20px box, 12px horizontal padding,
+  1px frame and 12px medium label; `default` is `primary`, `secondary` is
+  `secondary`, `destructive/success/warning/info` use their tint, and
+  `outline/ghost` are transparent
+- **AND** the label ink keeps WCAG 1.4.3: `default` uses `primaryForeground`,
+  `secondary` uses `secondaryForeground`, `ghost` uses `mutedForeground`, and
+  status/outline variants use `foreground` (the old hue inks measured
+  2.46–3.85:1 on their tints in light)
 - **AND** `info` and `ghost` (no sg tone) ride `secondary` and repaint the
-  surface/ink: `info` uses the link tint + foreground, `ghost` is transparent
-  with muted ink; both fallbacks are recorded, not silently dropped
+  surface/ink as above; both fallbacks are recorded, not silently dropped
 - **AND** `onPress` keeps a pressable outer View (role/button, disabled,
-  accessibility state, hover/focus), because sg's Badge is not pressable
-- **AND** the pill's padding/height and a clickable badge's hover wash are sg's,
-  and that visual difference is recorded
+  accessibility state, hover/focus), because sg's Badge is not pressable; a
+  call site's layout keys (`alignSelf`, `flexShrink`, margins) stay on that
+  wrapper and visual keys stay on the pill, so the wrapper never stretches the
+  frame and a call site's `borderColor` still wins
 - **AND** a `variant`/`icon` change remounts the sg pill (sg snapshots its tone
   at mount), so a provider status that resolves after first paint shows its
   final tone
@@ -219,10 +239,20 @@ because sg has no group primitive.
 
 - **WHEN** the evidence capture script runs
 - **THEN** it writes a script-generated report with the Button/IconButton/Badge
-  variant × size × state matrix and the affected main screens (Board, Records,
-  Teams, Settings/Models, Plugins, Login) at 1280/390 × light/dark, before and
-  after
-- **AND** it asserts light/dark luminance, a real before/after difference, every
-  icon rendering, and changed-file coverage with `UNCOVERED=0`
-- **AND** `report.json` records `baseCommit`, `codeCommit`, `diffBase` and
-  `sourceDirtyAtCapture`
+  variant × size × state matrix (selected, selected-primary, loading, disabled,
+  interactive, tooltip, hover/focus/press) and the affected main screens
+  (Board, Records, Teams, TeamsDetail, Settings/Models, Settings/About,
+  Plugins, Login) at 1280/390 × light/dark, before and after
+- **AND** it asserts light/dark luminance, the before/after build hashes differ,
+  a real difference in the states the facade intentionally changes (disabled,
+  selected, IconButton, Badge status), explicit parity where the resting face is
+  kept, every one of the 56 icons rendering through all three components, and
+  changed-file coverage with `UNCOVERED=0`
+- **AND** it asserts the facade's measured contract: Badge 20px, Button
+  24/28/32/34, IconButton 24/28/32/34 with a 16px glyph, disabled 0.5, the
+  primary selected face equal to the default face, the IconButton selected face
+  transparent, the Button label at 15px, and every Badge/Button label/background
+  contrast at or above 4.5:1
+- **AND** it writes component-region crops for every screen, and `report.json`
+  records `baseCommit`, `codeCommit`, `diffBase`, `sourceDirtyAtCapture` (what
+  `git status` actually reported at capture) and `changedFilesAtCapture`

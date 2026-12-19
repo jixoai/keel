@@ -6,58 +6,73 @@
 // (upstream jixoai/nsh-solid-glass#43 is not merged). Two of those names have
 // the same Solid Glass glyph under another spelling; the other 27 have no
 // equivalent and the facade falls back to Keel's own `Icon` so every existing
-// name still renders with the shape it shipped with. This module is internal:
-// it is not exported from the kit barrel.
+// name still renders with the shape it shipped with.
+//
+// The table is exhaustive on purpose: `Record<IconName, …>` makes a new Keel
+// icon a type error until it names either its sg glyph or `null` (Keel's own
+// drawing). `icon-alias.test.ts` keeps the runtime count honest.
 import type { IconName } from "../../icons";
 import type { IconName as GlassIconName } from "../../solid-glass";
 
-/** Keel names that Solid Glass spells differently but draws the same glyph.
- * Only exact/near-exact matches live here; a merely similar shape (alert's
- * circle vs sg's triangle, message's square bubble vs message-circle, the
- * single-arrow refresh vs refresh-cw) stays on Keel's own drawing so the
- * existing screens keep the icon they shipped with. */
-const GLASS_ALIASES: Partial<Record<IconName, GlassIconName>> = {
+const GLASS_ICON: Record<IconName, GlassIconName | null> = {
+  plus: "plus",
+  search: "search",
+  filter: null,
+  trash: "trash",
+  "chevron-left": "chevron-left",
+  "chevron-down": null,
+  "chevron-up": null,
+  "chevron-right": "chevron-right",
+  "arrow-up": "arrow-up",
+  "arrow-down": "arrow-down",
+  stop: null,
+  paperclip: null,
+  x: "x",
+  refresh: null,
+  check: "check",
+  alert: null,
+  clock: "clock",
+  tool: null,
+  brain: null,
+  file: null,
+  image: "image",
   dots: "ellipsis",
+  wifi: null,
+  "wifi-off": null,
+  sun: "sun",
+  moon: "moon",
+  volume: null,
+  "volume-off": null,
+  bell: "bell",
+  command: null,
+  minus: "minus",
+  square: null,
+  message: null,
+  panel: null,
+  spark: null,
+  terminal: null,
   external: "external-link",
+  layers: "layers",
+  users: null,
+  settings: "settings",
+  key: null,
+  keyboard: null,
+  info: "info",
+  play: "play",
+  pause: "pause",
+  copy: "copy",
+  shield: null,
+  bot: null,
+  activity: "activity",
+  download: "download",
+  lock: "lock",
+  eye: null,
+  "eye-off": null,
+  inbox: "inbox",
+  "user-plus": "user-plus",
+  database: "database",
 };
 
-/** Keel names with no equivalent Solid Glass glyph: the facade renders these
- * through Keel's `Icon` instead of asking sg for a name it does not have
- * (which would read `undefined` from its table). */
-const KEEL_ONLY: ReadonlySet<IconName> = new Set<IconName>([
-  "alert",
-  "bot",
-  "brain",
-  "chevron-down",
-  "chevron-up",
-  "command",
-  "eye",
-  "eye-off",
-  "file",
-  "filter",
-  "key",
-  "keyboard",
-  "message",
-  "panel",
-  "paperclip",
-  "refresh",
-  "shield",
-  "spark",
-  "square",
-  "stop",
-  "terminal",
-  "tool",
-  "users",
-  "volume",
-  "volume-off",
-  "wifi",
-  "wifi-off",
-]);
-
-/** The Solid Glass name to draw, or `undefined` when the Keel icon must be
- * drawn by Keel. Every `IconName` resolves one way or the other. */
-export const glassIconName = (name: IconName): GlassIconName | undefined => {
-  const alias = GLASS_ALIASES[name];
-  if (alias !== undefined) return alias;
-  return KEEL_ONLY.has(name) ? undefined : (name as GlassIconName);
-};
+/** The Solid Glass name to draw, or `null` when Keel must draw the glyph.
+ * Every `IconName` resolves one way or the other. */
+export const glassIconName = (name: IconName): GlassIconName | null => GLASS_ICON[name];

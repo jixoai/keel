@@ -173,12 +173,14 @@ Issue #519, batch 2B-1. The kit keeps its public component exports and the
   site (Button: variant/size/label/icon/iconTrailing/children/disabled/invalid/
   selected/loading/onPress/accessibilityLabel/testID/tooltip/style/hoverStyle/
   activeStyle/focusStyle; Badge adds onPress/truncate; IconButton adds size).
-- [x] 5.3 `button.tsx`: `Button` and `IconButton` are thin facades over
-  `sg.Button` / `sg.IconButton`; the old face table, `NativeButton` wiring,
-  Spinner swap and 28px square math are deleted. `ButtonGroup` stays the kit's
-  row (sg has no group). `buttonFace` is deleted and dropped from the preview
-  exclusion map; `mergeStyle` is the new style-boundary helper (excluded as a
-  helper).
+- [x] 5.3 `button.tsx`: `Button` is a thin facade over `sg.Button`;
+  `IconButton` is a square `sg.Button` (the vendor `sg.IconButton`'s 26/32/38
+  box, 14/16 glyph and selected glass fill did not match the Keel top bar). The
+  old face table, `NativeButton` face wiring, Spinner swap and 28px square math
+  are deleted; only the disabled face keeps `nsh/base`'s Button for the 0.5
+  fade. `ButtonGroup` stays the kit's row (sg has no group). `buttonFace` is
+  deleted and dropped from the preview exclusion map; `mergeStyle` is the new
+  style-boundary helper (excluded as a helper).
 - [x] 5.4 `badge.tsx`: `Badge` is a thin facade over `sg.Badge`; the old
   `badgeTint` / `badgeFinish` tables are deleted. `variant→tone` maps
   default/secondary/destructive/outline/success/warning directly; `info` and
@@ -275,3 +277,86 @@ Baseline: `origin/main` `6dd355b6`; sg submodule `30b40c0` (`sg-v1.2.0`).
   `Refs #485`, the API/icon mapping, the deleted-export list, the behavior
   differences, the verification numbers and the evidence report. It is open
   and not merged.
+
+## 7. 2B-1 independent review fixes (2026-12-19, round 2)
+
+Two independent reviews (delivery-gate A/B/C and vision) returned NO-MERGE:
+one P1 light-theme contrast cluster plus five vision P1 regressions from
+inheriting sg's surface/selected/size, and a batch of P2 metrics/evidence
+gaps. The fix keeps the facade but restores Keel's visual contract.
+
+- [x] 7.1 Contrast (P1). Badge status labels now use `foreground` instead of
+  the hue: light success 2.77, warning 2.46, info 3.38, destructive 3.85
+  before → 15.56 after (dark 18.62). Badge default/secondary/ghost ink keeps
+  `primaryForeground`/`secondaryForeground`/`mutedForeground` (17.34/14.49/
+  5.44 light). Destructive Button is a solid `destructive` pane with
+  `primaryForeground` ink (4.57 light / 6.49 dark). Measured minimum across all
+  Badge/Button variants is 4.57 light and 6.49 dark.
+- [x] 7.2 Badge margin double-apply (P2). `splitStyle` sends layout keys
+  (`alignSelf`, `flexShrink`, margins, box) to the accessible wrapper and keeps
+  visual keys on the pill; the border is a single 1px frame, so a call site's
+  `borderColor` still wins and the About build badge is under 200px, not 696.
+- [x] 7.3 Badge surface and info pill (vision P1). The old `FALLBACK`/`BORDER`
+  module snapshots were removed; `surfaceOf`/`borderOf` read tokens inside
+  render, so the info pill survives a theme switch and the app build. The pill
+  keeps Keel's 20px box, 12px padding, 4px gap and 12px label
+  (`justifyContent: "center"` for a stretched parent).
+- [x] 7.4 Primary/selected demotion (vision P1). Button keeps Keel's
+  `glassPrimary`/`glassControl` resting face; `selected` is accessibility state
+  only. Measured: default and selected-primary backgrounds are identical
+  (`rgb(22,22,22)` light, `rgb(235,235,235)` dark), so sg's selected grey glass
+  cannot demote a primary button.
+- [x] 7.5 IconButton regression (vision P1). It is a square `sg.Button`, not
+  `sg.IconButton`: box 24/28/32/34px, 16px glyph, selected face transparent;
+  the top-bar sound control no longer paints a grey block or shrinks its glyph
+  from 14 to 16.
+- [x] 7.6 Button/Badge metrics (vision P2). Button label 15px medium, gap 4px,
+  horizontal padding 8/12px, heights 24/28/32/34; Badge 20px/12px/1px/12px;
+  disabled opacity 0.5 on both Button and IconButton. All asserted from the
+  packaged build, not read from source.
+- [x] 7.7 Hover/active/focus and remount (P2). Hover/active wrapper copies the
+  call site's `borderRadius`/`borderCurve`/layout keys, focus is merged into
+  the sg style, and an icon-only change remounts the keyed glyph instead of the
+  press target, so focus survives `file→check`/volume switches.
+- [x] 7.8 Icons (P2). `icon-alias.ts` is an exhaustive `Record<IconName, …>`
+  over all 56 names (`dots`→`ellipsis`, `external`→`external-link`); 27 names
+  fall back to Keel's `Icon`. `icon-alias.test.ts` pins the aliases and the
+  fallback count; no vendor import was added.
+- [x] 7.9 Proposal (P2). `proposal.md` now records slice 2B-1 (scope, facade
+  contract, icon table, gates, evidence) instead of only 2A.
+- [x] 7.10 Evidence (P2). The capture now uses a fixed clock, component-region
+  crops for every screen and state, an enabled Login (both native fields
+  filled), Teams detail (captain badge), Settings/About (build badge), the
+  destructive confirm dialog, tooltip-wrapped buttons and all eight interaction
+  states. It asserts contrast, sizes, disabled 0.5, primary-selected parity,
+  IconButton-selected transparency, the 15px label and `UNCOVERED=0`, and
+  records `baseCommit`, `codeCommit`, `diffBase`, the real
+  `sourceDirtyAtCapture`/`gitStatusAtCapture`, `changedFilesAtCapture` and both
+  builds' bundle hashes.
+- [x] 7.11 Pixel-identical pairs are parity evidence, not failure: 216 kit
+  pairs = 96 changed + 120 identical (Button resting faces, Badge light/dark
+  halves); 32 screen pairs = 28 changed + 4 identical (Login at 1280/390 ×
+  light/dark, whose only changed controls are pixel-identical Buttons). The
+  freshness proof is the before/after bundle hash pair, not a forced pixel
+  difference.
+
+### Round-2 verification record
+
+- `cd web && nsh check` — exit 0. `cd web/kit && nsh check` — exit 0;
+  `cd web/kit && nsh test` — 61 passed, 0 failed.
+- `cd web && nsh test` — 1427 tests: 1385 passed, 40 failed, 2 skipped. The 40
+  failures are the same set `origin/main` `6dd355b6` produces (1426 tests: 1384
+  passed, 40 failed, 2 skipped); the extra pass is `icon-alias.test.ts`. One
+  current-only conversation TUI case failed under parallel load and passed on
+  its own rerun; it is absent from the base-only diff.
+- `node web/kit/gen-registry.mjs --check` — PASS; `pages-coverage --check` —
+  PASS; kit-imports, solid-glass-imports (self-test + scan), table-columns,
+  ui-alignment, kit-icon-lint — clean.
+- `openspec validate keel-ui-sg-migration-slice2 --strict` — valid;
+  `git diff --check` — clean.
+- Evidence: `evidence/2026-12-19-2b1-buttons/` — 216 kit pairs, 32 screen pairs
+  (Board, Records, Teams, TeamsDetail, SettingsModels, SettingsAbout, Plugins,
+  Login × 1280/390 × light/dark), 4 icon captures (56 names × 3 controls), 36
+  after-only state captures (8 states × 2 viewports × 2 themes + destructive
+  dialog × 4), `UNCOVERED=0`, capture errors 0. Bundle identity differs
+  before/after for both kit and app (freshness proof).

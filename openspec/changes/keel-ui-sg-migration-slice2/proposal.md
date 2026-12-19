@@ -1,4 +1,4 @@
-# Proposal — Keel UI on nsh-solid-glass: Slice 2A pilot
+# Proposal — Keel UI on nsh-solid-glass: Slices 2A + 2B-1
 
 ## Why
 
@@ -45,6 +45,31 @@ compatibility facades.
 - Change no product screen. `web/App.tsx` keeps its `ToastViewport` /
   `toast-*` call path unchanged.
 
+## Slice 2B-1 (implemented in this change)
+
+- Migrate `Button`, `IconButton` and `Badge` in
+  `web/src/ui/kit/components/` behind thin compatibility facades over sg's
+  `Button`/`Badge`; delete the old Keel faces. All 53 Button / 10 IconButton /
+  47 Badge call sites and the public exports stay unchanged; `ButtonGroup`
+  stays Keel-owned, and Card/Empty/Alert/Avatar remain for 2B-2.
+- The facade keeps Keel's visual contract rather than inheriting sg's surface,
+  selected fill, spacing or sizes: Keel control heights 24/28/32/34, Button
+  15 px/medium label with 8/12 padding and `space.xs` gap, Badge 20 px/12 px/1 px
+  frame/metrics, `glassPrimary`/`glassControl` faces, destructive solid red with
+  `primaryForeground` ink, status Badge labels on `foreground` (WCAG 1.4.3),
+  disabled at 0.5, and square 16 px IconButton glyphs.
+- Prop-only updates in NSH do not re-run a child component, so every
+  prop-derived value is an accessor read in JSX and sg's mount-time snapshots
+  (tone, width class, variant) remount through a keyed `Each`; an icon change
+  remounts only the glyph so the press target keeps focus.
+- Icons: an exhaustive `GLASS_ICON` table (56 Keel names) maps every
+  sg-supported name (`dots`→`ellipsis`, `external`→`external-link`), falls back
+  to Keel's `Icon` for the 27 names sg lacks, and has a test pinning coverage.
+- Gate: `nsh check` + kit tests + the affected basic/P0/container/overlay/p1
+  suites, registry/pages/import-table lint gates, and scripted evidence
+  (variant × size × state matrix, 8 app screens at 1280/390 × light/dark,
+  component crops, contrast/size assertions, all 56 icons, `UNCOVERED=0`).
+
 ## Direction recorded for 2B–2D (not implemented here)
 
 - **2B display/feedback** (Button/IconButton/Badge/Card/Empty/Alert/Avatar/
@@ -78,20 +103,25 @@ None.
 
 ## Impact
 
-- Web kit: the seven files above, the kit manifest / preview manifest, generated
-  registries, P0/container/overlay harnesses and their tests.
+- Web kit: the seven 2A files above plus `button.tsx`/`badge.tsx` (2B-1),
+  `icon-alias.ts` and its test, `styles.tsx`'s `mergeStyle` boundary, the kit
+  manifest / preview manifest, generated registries, P0/container/overlay
+  harnesses and their tests, and the evidence-only harnesses under
+  `web/evidence/`.
 - No product screen or route, no `web/App.tsx` call site, no theme, no shell, no
   go code, no API/schema.
 - Gates: `nsh check` (web + kit), kit tests, `gen-registry --check`,
   `pages-coverage --check`, `kit-imports`, `solid-glass-imports`,
   `table-columns`, `ui-alignment`, `kit-icon-lint`.
 - Evidence: affected `ComponentsPreview` entries before/after at 1280/390 ×
-  light/dark, TUI assertions, script-generated HTML report.
+  light/dark, the 2B-1 component matrix and main-screen crops, TUI assertions,
+  script-generated HTML report with `UNCOVERED=0`.
 
 ## Acceptance
 
 `openspec validate keel-ui-sg-migration-slice2 --strict` is valid; the migrated
 files export only from the barrel; `gen-registry --check` and
-`pages-coverage --check` pass; the affected TUI suites pass; every changed file
+`pages-coverage --check` pass; the affected TUI suites pass (with no failures
+beyond the identical set `origin/main` already produces); every changed file
 has an evidence row with `UNCOVERED=0`; no product screen changed; independent
 review finds no P0/P1.
