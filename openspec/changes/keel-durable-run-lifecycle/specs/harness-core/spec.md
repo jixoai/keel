@@ -77,8 +77,10 @@ Claim admission MUST enforce the full placement contract under the tenant placem
 
 #### Scenario: unknown memory estimate fails closed
 - **GIVEN** a bounded group and a Run whose memory estimate is unknown
-- **WHEN** Run creation or claim evaluates admission
-- **THEN** it returns typed `memory_estimate_unavailable` and does not queue forever
+- **WHEN** Run creation evaluates admission
+- **THEN** it returns typed `memory_estimate_unavailable` and creates no Run
+- **AND WHEN** claim later sees an existing legacy Run with no estimate
+- **THEN** that Run is terminal failed with `run.admission_failed`, head rule applied
 - **AND** no Attempt or slot is created
 
 #### Scenario: missing placement is reconciled

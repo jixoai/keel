@@ -345,6 +345,12 @@ On SQLite, BeginStop and every Run creation/input-append transaction MUST use `B
 - **AND** D has a cancels row canceling→canceled and gets one `run.canceled`
 - **AND** neither Run is omitted from the target list
 
+#### Scenario: historical attempts select the latest lease epoch
+- **GIVEN** a target Run has no active attempt but several historical attempts
+- **WHEN** stop snapshots it
+- **THEN** `run_cancels.attempt_id` is the attempt with greatest `lease_epoch` (tie by attempt_id)
+- **AND** its pre-mutation status/lease selects the outcome
+
 #### Scenario: finish interleaving is terminal
 - **GIVEN** a running Run is finishing concurrently with BeginStop
 - **WHEN** either acquires the Run row first
@@ -438,7 +444,7 @@ Every owner-scoped commit MUST lock the target Run row and verify `(attempt_id, 
 
 ### Requirement: Admission failure terminals are run-scoped and attemptless
 
-Claim admission closing a Run as unschedulable (legacy/unknown estimate) MUST write exactly one `run.admission_failed` in the same transaction with run/task, `outcome=admission_unschedulable`, reason and no attempt id; it MUST set Run failed and apply head promotion/clear plus queue cleanup. It MUST NOT write `run.finished`, which remains Finish-only and attempt-scoped. Migration done/failed rows are status-only imports; other terminal paths use `run.canceled` or Finish.
+Claim admission closing a Run as unschedulable MUST write exactly one registered `run.admission_failed` (key `run-admission-failed:<run_id>`) with run/task, outcome/reason and no attempt id, in the same transaction that sets Run failed and applies head promotion/clear plus queue cleanup. It MUST NOT write `run.finished`, which remains Finish-only and attempt-scoped. Migration done/failed rows are status-only imports; other terminal paths use `run.canceled` or Finish.
 
 #### Scenario: failed head promotes its successor
 - **GIVEN** pending head H is unschedulable and queued Run Q is its successor
@@ -506,13 +512,19 @@ Local cancellation MUST be keyed by `attempt_id` plus Run id. It MUST cancel onl
 
 ### Requirement: Stop and cancel events are durable
 
-The registry MUST include `run.cancel_requested` and `run.canceled`. `run.cancel_requested` MUST be written once per live-attempt target staying canceling, keyed `stop-run:<stop_id>:<run_id>`. `run.canceled` MUST be written once per Run at terminal canceled, keyed `run-canceled:<run_id>`. Payloads MUST carry run/attempt/task, `statusBefore`, `statusAfter`, stop/epoch/reason when stop-triggered, and optional `scopeKind/scopeId`; recovery/migration omissions are explicit.
+The registry MUST include `run.cancel_requested`, `run.canceled` and `run.admission_failed`. `run.cancel_requested` MUST be written once per live-attempt canceling target, keyed `stop-run:<stop_id>:<run_id>`. `run.canceled` MUST be written once per Run at terminal canceled, keyed `run-canceled:<run_id>`.
 
 #### Scenario: queued target gets a terminal event without an attempt
 - **GIVEN** a queued Run has no attempt
 - **WHEN** a stop cancels it
 - **THEN** its session ledger receives one `run.canceled` with stop id, epoch, statusBefore and statusAfter
 - **AND** no attempt id is fabricated
+
+#### Scenario: spawn placeholder stopped before input is queued_canceled
+- **GIVEN** a queued spawn placeholder has no attempt and no first input
+- **WHEN** a stop directly cancels it
+- **THEN** outcome is `queued_canceled`, not `attempt_missing`
+- **AND** the child session gets `spawn_state='canceled'`
 
 #### Scenario: running target gets requested then terminal
 - **GIVEN** a running Run with a live attempt is stopped
@@ -532,6 +544,33 @@ The registry MUST include `run.cancel_requested` and `run.canceled`. `run.cancel
 - **WHEN** they are terminalized
 - **THEN** outcomes are `attempt_abandoned`, `attempt_terminal`, and `recovered` by the ordered table
 - **AND** recovery outcome takes precedence over the expired attempt
+
+#### Scenario: spawn timeout outranks recovery
+- **GIVEN** an unstarted spawn placeholder with no first input
+- **WHEN** recovery sweep terminalizes it
+- **THEN** its outcome is `spawn_timeout`, not `recovered`
+- **AND** the spawn-specific row is evaluated before the recovery row
+
+#### Scenario: pre-terminalization snapshot sets the outcome
+- **GIVEN** a stop target's attempt is running with an expired lease, then the stop marks it abandoned
+- **WHEN** `run.canceled` is written
+- **THEN** outcome is `attempt_expired` from the pre-mutation snapshot, not `attempt_abandoned`
+- **AND** Finish on a live running attempt with an expired lease still yields `attempt_canceled`
+
+### Requirement: Cancel event payloads are attempt-conditional
+
+`run.canceled` payloads MUST carry run/task and statusBefore/After. `attemptId` MUST be present only when an attempt exists and MUST NOT be fabricated for queued/pending/recovery/spawn/migration. Stop-triggered events MUST also carry stop id/epoch/scope; recovery/migration omit them. `run.admission_failed` carries run/task, outcome/reason and no attempt.
+
+#### Scenario: attemptless cancel payloads omit attempt
+- **GIVEN** queued, recovery, spawn, migration or pending terminal paths
+- **WHEN** their `run.canceled` event is written
+- **THEN** statusBefore/statusAfter are present and attemptId is absent
+- **AND** no synthetic attempt id is fabricated
+
+#### Scenario: admission failure payload is attemptless
+- **WHEN** `run.admission_failed` is written
+- **THEN** it carries run/task, outcome/reason and no attemptId
+- **AND** it is distinct from `run.finished`
 
 ### Requirement: Stop events replay without synthetic merge
 
