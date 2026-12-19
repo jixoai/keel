@@ -37,14 +37,16 @@ below-threshold pair reported upstream rather than coloured in Keel.
   `activeStyle` wrapper Views (API adaptation; sg has no such props), `invalidRing`,
   `touchTargetStyle`, `loading`/`onPress`/`disabled`/`selected`/a11y/`testID`,
   `ButtonGroup`, remount keys. `focusStyle` stays in the type for call-site
-  compatibility but is no longer painted; sg's own focus ring replaces the
-  call-site inset rings (recorded).
+  compatibility but is no longer painted: eight Button/IconButton call sites
+  pass it (messages ×4, attachment-row ×2, command-invocation ×2) and sg's own
+  focus ring replaces their inset rings (recorded).
 - `web/src/ui/kit/components/badge.tsx` becomes a pure prop adapter over sg's
   `Badge` at `size="md"`. Deleted: `surfaceOf`, `borderOf`, `inkOf`, the fixed
   20px/12px/4px/1px pill, Keel tints and the override of a call site's border.
   Kept/add: `TONE` (`info`/`ghost`→`secondary`), the interactive outer View,
-  `truncate`, the layout/visual style split, icon mapping (three names use
-  Keel's glyph), sg's `toneInk` for composed labels, and disabled dimming.
+  `truncate` (API-only; no product call site today), the layout/visual style
+  split, icon mapping (three names use Keel's glyph), sg's `toneInk` for
+  composed labels. `disabled` is interaction-only (no Keel opacity/dim).
 - `icon-alias.ts` is a pure exhaustive map again: `sg-v1.4.0` covers 53 of 56
   names; `filter`, `eye` and `eye-off` keep Keel's glyph and are recorded as a
   remaining upstream gap (no Keel visual override).
@@ -63,7 +65,9 @@ below-threshold pair reported upstream rather than coloured in Keel.
 - **S2 Shell**: confirm desktop uses `NativeShell` and the gallery/preview uses
   `AppShell`; map `WorkspaceShell`/`SettingsShell`/`Sidebar`/`Resizable`
   navigation, header, status and mobile behaviour onto the sg shell contract;
-  enable `window.transparent` as INTEGRATION.md requires.
+  enable `window.transparent` as INTEGRATION.md requires. `books/shell.tsx`'s
+  product-side selected/accent styling stays untouched in S1 and is listed for
+  S2 cleanup (a product concern, not a kit facade).
 - **S3 Remaining components**: migrate Card/Empty/Alert/Avatar/Separator/
   Skeleton/Spinner/Progress/Kbd/Input/Textarea/Select/Combobox/Switch/Checkbox/
   RadioGroup/Dialog/AlertDialog/Sheet/Tooltip/DropdownMenu/ContextMenu/Command/

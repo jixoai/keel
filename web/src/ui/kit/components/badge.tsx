@@ -15,8 +15,9 @@
 // - `icon` maps through `glassIconName`; the three names sg still lacks
 //   (`filter`, `eye`, `eye-off`) draw Keel's glyph inside sg's Badge. Only the
 //   glyph is Keel's; the surface, padding and label are sg's.
-// - `disabled` dims the pill (0.5): sg's Badge has no disabled state and the
-//   product still reads a disabled badge as unavailable.
+// - `disabled` is interaction-only: sg's Badge has no disabled paint, so the
+//   outer View simply rejects presses and reports the a11y state. The pill is
+//   not dimmed (no Keel opacity override).
 //
 // Known S1 changes
 // - No Keel 1px frame: sg's tone supplies its own rim/shadow. A call site's
@@ -131,7 +132,6 @@ export function Badge(props: {
   const compose = () => truncate() || (props.icon !== undefined && !hasGlassGlyph(props.icon));
   const pillStyle = () =>
     mergeStyle(
-      props.disabled ? { opacity: 0.5 } : null,
       truncate() ? { flexShrink: 1, minWidth: 0 } : null,
       splitStyle(props.style, false),
     );

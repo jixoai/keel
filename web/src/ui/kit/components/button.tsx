@@ -37,8 +37,8 @@ import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, token, View } from "nsh";
 import {
   Button as GlassButton,
-  Icon as GlassIcon,
   IconButton as GlassIconButton,
+  toneInk,
   type ControlSize as GlassControlSize,
 } from "../../solid-glass";
 import { Icon, type IconName } from "../../icons";
@@ -78,24 +78,17 @@ const iconButtonBox = (size: GlassControlSize): { box: number; icon: number } =>
  * pane ink only while unselected; every other state draws the foreground. */
 const inkOf = (variant: ButtonVariant, selected: boolean): string => {
   if (variant === "default" && !selected) return token("primary-foreground");
-  if (variant === "destructive" && !selected) return token("destructive");
+  if (variant === "destructive" && !selected) return toneInk("destructive");
   return token("foreground");
 };
 
-/** One glyph: the sg table's name when it has one, otherwise Keel's drawing.
- * The keyed `Each` remounts only this small child on an icon change, so the
- * press target keeps focus while a file→check switch redraws. */
+/** One Keel-only glyph (one of the three names sg-v1.4.0 still lacks). The
+ * keyed `Each` remounts only this small child on an icon change, so the press
+ * target keeps focus while a file→check switch redraws. */
 function Glyph(props: { name: IconName; size: number; tint: string }) {
   return (
     <Each of={[props.name]} key={(name) => name}>
-      {() => {
-        const glass = glassIconName(props.name);
-        return glass === null ? (
-          <Icon name={props.name} size={props.size} tint={props.tint} />
-        ) : (
-          <GlassIcon name={glass} size={props.size} tint={props.tint} stroke={1.8} />
-        );
-      }}
+      {() => <Icon name={props.name} size={props.size} tint={props.tint} />}
     </Each>
   );
 }

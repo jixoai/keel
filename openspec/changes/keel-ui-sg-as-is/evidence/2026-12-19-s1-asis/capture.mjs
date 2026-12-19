@@ -92,6 +92,10 @@ const THEMES = ["light", "dark"];
 
 const BUTTON_VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "link", "sm", "lg", "field"];
 const BADGE_VARIANTS = ["default", "secondary", "destructive", "outline", "success", "warning", "info", "ghost"];
+/** The contrast probe's exact key set. A renamed/removed testID would silently
+ * drop a key from FACADE_PROBE; this set makes that a hard failure. */
+const EXPECTED_BADGE_KEYS = ["default", "secondary", "destructive", "outline", "success", "warning", "info", "ghost"];
+const EXPECTED_BUTTON_KEYS = ["default", "secondary", "outline", "ghost", "destructive", "link"];
 const KIT_ENTRIES = [
   ...BUTTON_VARIANTS.map((variant) => ({ id: "Button", variant, states: ["default", "disabled", "error"] })),
   ...BADGE_VARIANTS.map((variant) => ({ id: "Badge", variant, states: ["default", "disabled", "empty"] })),
@@ -113,14 +117,16 @@ const SCREENS = [
     path: "/",
     wait: '[data-testid="work-navigation"]',
     crop: '[data-testid="composer-surface"]',
-    action: async (chrome) => {
-      // The fixture's landing list may have no open session; pick the first
-      // row so the conversation (and its composer) mounts.
-      if (!(await chrome.evaluate('!!document.querySelector(\'[data-testid="composer-surface"]\')'))) {
-        await clickFirstTestIDPrefix(chrome, "session-row-");
-      }
-      await chrome.wait('document.querySelector(\'[data-testid="composer-surface"]\')', 20000);
-    },
+    action: openFirstSession,
+  },
+  {
+    // The selected session's header (model chip `selected`) and the composer
+    // in one frame: the plain Composer crop is only the input surface.
+    id: "ComposerSelected",
+    path: "/",
+    wait: '[data-testid="work-navigation"]',
+    crop: '[data-testid="workspace-shell"]',
+    action: openFirstSession,
   },
   {
     id: "ModelPicker",
@@ -128,8 +134,7 @@ const SCREENS = [
     wait: '[data-testid="work-navigation"]',
     crop: '[data-testid="session-model-picker"]',
     action: async (chrome) => {
-      await clickFirstTestIDPrefix(chrome, "session-row-");
-      await chrome.wait('document.querySelector(\'[data-testid="session-model-chip"]\')', 15000);
+      await openFirstSession(chrome);
       await clickTestID(chrome, "session-model-chip");
       await chrome.wait('document.querySelector(\'[data-testid="session-model-picker"]\')', 15000);
       await pause(400);
@@ -175,6 +180,14 @@ async function clickFirstTestIDPrefix(chrome, prefix) {
   })()`);
   if (!id) throw new Error(`press target missing with prefix: ${prefix}`);
   await clickTestID(chrome, id);
+}
+
+/** Open the first session row so the conversation composer and the header
+ * model chip (with its `selected` state) both mount. */
+async function openFirstSession(chrome) {
+  await clickFirstTestIDPrefix(chrome, "session-row-");
+  await chrome.wait('document.querySelector(\'[data-testid="composer-surface"]\')', 20000);
+  await chrome.wait('document.querySelector(\'[data-testid="session-model-chip"]\')', 15000);
 }
 
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
@@ -791,7 +804,7 @@ async function captureFacadeStates(chrome, base, viewport, theme, errors) {
     shots.push({ state, viewport: viewport.name, height: viewport.height, theme, file: rel(file), sha256: sha256(buffer), brightness: brightnessOfPng(buffer), clip, ...(extra ?? {}) });
     if (after) await after();
   };
-  for (const [state, id] of [["selected", "facade-state-selected"], ["selected-primary", "facade-state-selected-primary"], ["loading", "facade-state-loading"], ["disabled", "facade-state-disabled"], ["disabled-iconlabel", "facade-state-disabled-iconlabel"], ["disabled-iconbutton", "facade-state-disabled-iconbutton"]]) {
+  for (const [state, id] of [["selected", "facade-state-selected"], ["selected-primary", "facade-state-selected-primary"], ["loading", "facade-state-loading"], ["disabled", "facade-state-disabled"], ["disabled-iconlabel", "facade-state-disabled-iconlabel"], ["disabled-iconbutton", "facade-state-disabled-iconbutton"], ["model-picker-warning", "facade-model-picker-warning"]]) {
     await shoot(state, id);
   }
   const interactive = "facade-state-interactive";
@@ -1039,7 +1052,7 @@ function htmlReport(report) {
   <dt>generated at</dt><dd>${esc(report.generatedAt)}</dd>
   <dt>before / after</dt><dd>${esc(report.beforeDir)} / ${esc(report.afterDir)}</dd>
   <dt>kit matrix</dt><dd>${report.kitShots.length} pairs · 1280/390 · light/dark</dd>
-  <dt>main screens</dt><dd>${report.screenShots.length} pairs (Board, Records, Teams, TeamsDetail, Settings/Models, Settings/About, Plugins, Login) · 1280/390 · light/dark</dd>
+  <dt>main screens</dt><dd>${report.screenShots.length} pairs (Board, Records, Teams, TeamsDetail, Settings/Models, Settings/About, Plugins, Login, Work navigation, System bar, Composer, Composer selected, Model picker) · 1280/390 · light/dark</dd>
   <dt>icon matrix</dt><dd>${report.iconShots.length} after-only captures · ${report.iconNames.length} names × 3 controls</dd>
   <dt>build identity</dt><dd>kit ${esc(report.bundles.beforeKit?.sha256.slice(0, 12))} → ${esc(report.bundles.afterKit?.sha256.slice(0, 12))}; app ${esc(report.bundles.beforeApp?.sha256.slice(0, 12))} → ${esc(report.bundles.afterApp?.sha256.slice(0, 12))}</dd>
   <dt>pixel parity</dt><dd>kit ${report.parity.kitChanged} changed / ${report.parity.kitIdentical} identical · screens ${report.parity.screenChanged} changed / ${report.parity.screenIdentical} identical (identical = the pair did not move in this viewport)</dd>
@@ -1065,9 +1078,11 @@ function htmlReport(report) {
 <table><thead><tr><th>Command</th><th>Status</th><th>Tail</th></tr></thead><tbody>${tuiRows}</tbody></table>
 <h2>Notes</h2>
 <ul>
-  <li><strong>Contrast</strong>: sg's own palette is measured, never overridden. sg-v1.4.0's <code>toneInk</code> and button ink are asserted at ≥4.5:1 in light and dark; a below-threshold pair fails the run and is reported upstream rather than coloured in Keel.</li>
-  <li><strong>focusStyle</strong>: the call-site inset ring is no longer painted; sg's own focus ring is measured at outline-offset 1px. This is a recorded S1 visual change.</li>
-  <li><strong>model-picker</strong>: the call site's <code>borderColor</code> no longer paints over sg's badge surface (sg draws its edge as a shadow). Recorded; the migration recommendation is to use a tone, not a border shim.</li>
+  <li><strong>Contrast</strong>: sg's own palette is measured, never overridden. sg-v1.4.0's <code>toneInk</code> and button ink are asserted at ≥4.5:1 in light and dark; a below-threshold pair fails the run and is reported upstream rather than coloured in Keel. The probe asserts the exact 8 Badge tone / 6 Button variant key set, so a renamed testID fails instead of silently dropping a pair.</li>
+  <li><strong>focusStyle</strong>: the call-site inset ring is no longer painted; sg's own focus ring is measured at outline-offset 1px. Eight Button/IconButton call sites pass <code>focusStyle</code> today (messages ×4, attachment-row ×2, command-invocation ×2); the prop is accepted but ignored, recorded as an S1 visual change.</li>
+  <li><strong>model-picker</strong>: the call site's <code>borderColor</code> no longer paints over sg's badge surface (sg draws its edge as a shadow); the after-only <em>model-picker-warning</em> state shot records that face. The migration recommendation is to use a tone, not a border shim.</li>
+  <li><strong>Badge disabled</strong>: sg has no disabled paint, so <code>disabled</code> only rejects presses and reports the a11y state; the pill is not dimmed. <strong>Badge truncate</strong> is API-only today (no product call site).</li>
+  <li><strong>codeCommit</strong>: ${report.codeCommit} is the last source commit at capture. Later commits in this PR are evidence-only stamps (report.html/json); the captured bundles are built from the source tree at that code commit.</li>
   <li><strong>Login</strong> is the product <code>LoginScreen</code> mounted through its committed auth-gate harness: the fixture transport authenticates at boot, so the packaged product never shows the gate.</li>
   <li>The <strong>icon matrix</strong> harness is packaged without the app theme file; it is captured in both appearances and asserts all 56 names in Button, Badge and IconButton.</li>
   <li><strong>Provider status</strong> still remounts the sg control when <code>variant</code>/<code>icon</code> changes, so the resolved pill is green.</li>
@@ -1265,10 +1280,22 @@ async function main() {
           probe.sizes.iconbutton.field === 32 &&
           probe.sizes.iconbuttonGlyph === 16;
         if (!sizeOk) errors.push(`sizes ${viewport.name} ${theme}: ${JSON.stringify(probe.sizes)}`);
+        const badgeKeys = Object.keys(probe.contrast.badges);
+        const buttonKeys = Object.keys(probe.contrast.buttons);
+        const missingBadges = EXPECTED_BADGE_KEYS.filter((key) => !badgeKeys.includes(key));
+        const missingButtons = EXPECTED_BUTTON_KEYS.filter((key) => !buttonKeys.includes(key));
+        if (badgeKeys.length !== EXPECTED_BADGE_KEYS.length || missingBadges.length > 0) {
+          errors.push(`contrast keys badges ${viewport.name} ${theme}: expected ${EXPECTED_BADGE_KEYS.length}, got ${badgeKeys.join(",")}; missing ${missingBadges.join(",") || "none"}`);
+        }
+        if (buttonKeys.length !== EXPECTED_BUTTON_KEYS.length || missingButtons.length > 0) {
+          errors.push(`contrast keys buttons ${viewport.name} ${theme}: expected ${EXPECTED_BUTTON_KEYS.length}, got ${buttonKeys.join(",")}; missing ${missingButtons.join(",") || "none"}`);
+        }
         for (const [kind, entries] of Object.entries(probe.contrast)) {
           for (const [variant, ratio] of Object.entries(entries)) {
             const key = `${kind}.${variant}`;
-            if (!(ratio >= 4.5)) {
+            if (typeof ratio !== "number" || !Number.isFinite(ratio)) {
+              errors.push(`contrast ${key} ${viewport.name} ${theme}: non-numeric ${String(ratio)}`);
+            } else if (!(ratio >= 4.5)) {
               errors.push(`contrast ${key} ${viewport.name} ${theme}: ${ratio} (below 4.5; report upstream, do not colour in Keel)`);
             }
           }
@@ -1358,6 +1385,7 @@ async function main() {
     "src/ui/kit/components/p1-batch3.test.tsx",
     "src/ui/kit/components/toolbar-followup.test.tsx",
     "src/ui/kit/components/alignment.test.tsx",
+    "src/ui/kit/components/icon-alias.test.ts",
     "src/screens/settings-about.tui.test.tsx",
     "src/screens/settings-storage.test.tsx",
     "src/screens/books/table-geometry.tui.test.tsx",
@@ -1380,6 +1408,7 @@ async function main() {
     run("node", ["scripts/kit-size-vocabulary.mjs", "--check", "--require-typings"]),
     run("node", ["scripts/preview-boundary.mjs", "--web", "web"]),
     run("node", ["scripts/web-tests-shards.mjs", "--check"]),
+    run("node", ["scripts/theme-stock-equivalence.test.mjs"]),
     run("git", ["diff", "--check"]),
   ];
 
