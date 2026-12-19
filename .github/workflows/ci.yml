@@ -734,8 +734,13 @@ jobs:
     # environment limit, not a CI gate. The TUI suite is already sharded in
     # `web-tests`, and `board.web.test.tsx` + the headless mount case run in
     # `web-extras`.
+    #
+    # 30, not 20: a new `web/nsh.lock` identity (0.10.1) means the first PR
+    # builds the nsh-extra web runtime cold; with no main cache to restore, the
+    # package step alone can pass 20 minutes. 30 matches `web-extras`, which
+    # pays the same cold build alongside its tests.
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
         with:
