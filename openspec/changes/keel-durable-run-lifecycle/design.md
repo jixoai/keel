@@ -78,6 +78,7 @@ CREATE TABLE runs (
     kind                 text NOT NULL,
     status               text NOT NULL,
     queue_reason         text,                    -- session|placement|spawn, NULL when not queued
+    queue_block_reason   text,                    -- tenant_quota|group_concurrency|group_memory|group_status|placement_unavailable|placement_lease_expired|memory_estimate_unavailable, NULL when not blocked
     parent_run_id        uuid,                    -- 直接创建者 Run；顶层为 NULL
     root_run_id          uuid NOT NULL,           -- 全局 lineage 根（subagent/team 继承）
     created_epoch        bigint NOT NULL,
@@ -102,7 +103,13 @@ CREATE TABLE runs (
     CONSTRAINT runs_queue_reason_check CHECK
         (queue_reason IS NULL OR queue_reason IN ('session','placement','spawn')),
     CONSTRAINT runs_queue_status_check CHECK
-        ((status = 'queued') = (queue_reason IS NOT NULL))
+        ((status = 'queued') = (queue_reason IS NOT NULL)),
+    CONSTRAINT runs_queue_block_reason_check CHECK
+        (queue_block_reason IS NULL OR queue_block_reason IN
+            ('tenant_quota','group_concurrency','group_memory','group_status',
+             'placement_unavailable','placement_lease_expired','memory_estimate_unavailable')),
+    CONSTRAINT runs_queue_block_status_check CHECK
+        (queue_block_reason IS NULL OR status = 'queued')
 );
 
 -- At most one non-queued Run per session; queued heads wait in their queue (session/placement/spawn).
@@ -155,10 +162,10 @@ CREATE INDEX session_run_queue_order
 - `sessions.head_run_id` 是会话唯一的 head 指针，可以指向 `pending|running|canceling`，也可以指向 `queued`（session/placement/spawn）的 Run。只有会话没有任何非终态 Run 时才为 NULL。它是 claim/promotion 的唯一权威，不再是“active Run 才指向”。
 - 会话锁内 `next_run_queue_seq = next_run_queue_seq + 1` 分配 `seq`；同会话严格按 seq FIFO。每次 Run 创建 MUST 更新 `sessions.last_run_id`。
 - 创建新 Run 时：若 `head_run_id IS NULL`，新 Run 直接成为 head（无输入冲突时 `pending`；spawn 见 2.6 为 `queued/spawn`）；若 head 存在且非终态，新 Run MUST 成为 `queued/session` 并写 `session_run_queue`，head 不变。MUST NOT 因 head 处于 `queued/placement` 而新建 pending 绕过它。
-- head 进入终态（done/failed/canceled）时，同一事务按 `session_run_queue.seq` 取最小的 `status='queued'` 行（skipped 已 canceled 的行），置该 Run `status='pending'`、`queue_reason=NULL`、queue 行 `promoted`，并把 `head_run_id` 指向它；若无 queued 行则清空 `head_run_id`。**placement admission 由 claim 原子验证，不做异步补票**：claim 先从 `session_placement` 读该会话当前 group 并取 group placement advisory lock，再取 session/run 锁，在同一事务内计数**其它** `pending|running|canceling` Run（排除候选自身，候选尚未占槽）；若其它 active < `max_concurrent_runs`，CAS `pending→running` 并插入 attempt；否则 CAS `pending→queued/placement`、分配 `queue_seq/group_id`、保持 head 不变并结束本次 claim。MUST NOT 存在“pending 已提交、admission 稍后异步完成”的窗口；任何启动路径都必须先通过这次原子 admission。
+- head 进入终态（done/failed/canceled）时，同一事务按 `session_run_queue.seq` 取最小的 `status='queued'` 行（skipped 已 canceled 的行），置该 Run `status='pending'`、`queue_reason=NULL`、`queue_block_reason=NULL`、queue 行 `promoted`，并把 `head_run_id` 指向它；若无 queued 行则清空 `head_run_id`。**placement admission 由 claim 原子验证，不做异步补票**：claim 先取 tenant placement advisory lock，再取 session/run 锁，在同一事务内按 4.6 的完整 placement 合同计数**其它** `pending|running|canceling` Run（排除候选自身，候选尚未占槽）；若 `max_concurrent_runs = 0`（无组上限）或其它 active < `max_concurrent_runs`，且其它合同检查通过，CAS `pending→running` 并插入 attempt；否则 CAS `pending→queued/placement`、写入 `queue_block_reason`、分配 `queue_seq/group_id`、保持 head 不变并结束本次 claim。MUST NOT 存在“pending 已提交、admission 稍后异步完成”的窗口；任何启动路径都必须先通过这次原子 admission。
 - 一个 Run 在会话队列中时 `status='queued'`、`queue_reason='session'`、无 `group_id`；进入 placement 队列时 `queue_reason='placement'` 并分配 `queue_seq/group_id`。placement promotion 只选 `queue_reason='placement' AND head_run_id=run_id` 的行；session promotion 只选 `session_run_queue.status='queued'`。
 - `runs_one_active_per_session` partial unique 仍保证同一会话最多一个 `pending|running|canceling`；head 可以是 `queued`，因此该索引可以为空但 head 非空。claim 只允许 `head_run_id` 指向且 `status='pending'`（或 `running` 且 attempt 租约过期）的 Run；`queued` head 不可 claim。任何非 head 的 pending 都是不变量违例，必须由一致性测试捕获。
-- **queue_reason 不变量**：任何从 `queued` 出去的转换（session/placement/spawn promotion、stop/recovery/timeout 取消）MUST 在同一 UPDATE 置 `queue_reason=NULL`，否则 `runs_queue_status_check` 会拒绝。`group_id/queue_seq` 在离开 queued 后只作诊断/审计，保留最后 admission 值，不参与 claim/slot；重新进入 queued 时由 admission 覆盖。
+- **queue_reason 不变量**：任何从 `queued` 出去的转换（session/placement/spawn promotion、stop/recovery/timeout 取消）MUST 在同一 UPDATE 置 `queue_reason=NULL`、`queue_block_reason=NULL`，否则 `runs_queue_status_check`/`runs_queue_block_status_check` 会拒绝。`group_id/queue_seq` 在离开 queued 后只作诊断/审计，保留最后 admission 值，不参与 claim/slot；重新进入 queued 时由 admission 覆盖。
 - **一个 session 同时最多一个活跃 attempt**：claim 只允许 head Run 且该 Run 无活跃 attempt（partial unique `run_attempts_one_active`）。
 
 ### 2.4 RunAttempt 与 lease
@@ -211,7 +218,7 @@ ALTER TABLE sessions ADD COLUMN spawn_root_run_id    uuid; -- 父 Run 的 root�
 ALTER TABLE sessions ADD COLUMN spawn_parent_session_id uuid; -- 创建子会话的父 session（spawn 时写）
 ```
 
-  spawn/link 事务先写这些列并创建 spawn 占位 Run（2.6）；子会话首个输入 Attach 到占位 Run，不再创建第二个；崩溃/重启后创建/Attach 路径读同一行，lineage 不丢。顶层会话的每个 user-turn Run MUST `parent_run_id=NULL`、`root_run_id=自身`（后续 turn 不是前一个 turn 的子节点）；subagent/team 子会话首个 Run 把 `lineage_root_run_id=spawn_root_run_id`、`root_run_id=spawn_root_run_id`、`parent_run_id=spawn_parent_run_id`，后续 user-turn Run `parent_run_id=NULL`、`root_run_id=spawn_root_run_id`（仍属于 spawn root）。`parent_run_id` 只记录直接创建者（spawn parent），不记录对话 turn 链。HTTP 直接创建、没有 ambient Run 的子代理没有占位 Run，其首个输入按普通 Run 创建路径绑定自身 root。Run 创建读取 `sessions.lineage_root_run_id` 时 MUST 校验目标 Run 仍存在；若已被清理且本 session 无存活 Run，则以自身为 root 并更新 pointer；若仍有存活 Run，retention 的 root 引用保护保证该 root 存在。
+  spawn/link 事务先写这些列并创建 spawn 占位 Run（2.6）；子会话首个输入 Attach 到占位 Run，不再创建第二个；崩溃/重启后创建/Attach 路径读同一行，lineage 不丢。顶层会话的每个 user-turn Run MUST `parent_run_id=NULL`、`root_run_id=自身`（后续 turn 不是前一个 turn 的子节点）；subagent/team 子会话首个 Run 把 `lineage_root_run_id=spawn_root_run_id`、`root_run_id=spawn_root_run_id`、`parent_run_id=spawn_parent_run_id`，后续 user-turn Run `parent_run_id=NULL`、`root_run_id=spawn_root_run_id`（仍属于 spawn root）。`parent_run_id` 只记录直接创建者（spawn parent），不记录对话 turn 链。HTTP 直接创建、没有 ambient Run 的子代理没有占位 Run，其首个输入按普通 Run 创建路径绑定自身 root；若请求带已知 parent session，MUST 持久化 `spawn_parent_session_id`（即使没有 placeholder/parent Run），`session_subtree` 通过该 session 边包含它；没有 parent 的 root/standalone 会话明确不进入任何父树，不由快照猜测。`spawn_parent_run_id`/`spawn_root_run_id` 是历史审计指针，retention 后可能悬空，session_subtree 只用 `spawn_parent_session_id` 建边。Run 创建读取 `sessions.lineage_root_run_id` 时 MUST 校验目标 Run 仍存在；若已被清理且本 session 无存活 Run，则以自身为 root 并更新 pointer；若仍有存活 Run，retention 的 root 引用保护保证该 root 存在。
 - 停止 scope（`stop_batches.scope_kind`）：
   - `run`：精确一个 Run；
   - `root_run`：`root_run_id = scope_run_id` 的全部 Run；顶层 turn 各自为 root，因此不覆盖同 session 的后续 turn；
@@ -231,17 +238,18 @@ ALTER TABLE sessions ADD COLUMN spawn_state text NOT NULL DEFAULT 'none';
 
 - `spawn_state` 是独立于 head 的 durable spawn 事实：`pending`（link 已写、输入未 attach）、`consumed`（首个输入已 attach）、`canceled`（spawn 被 stop/超时取消）、`none`（非 spawn/fork/HTTP 会话）。即使 stop 把占位 Run 置 canceled 并清空 head，`spawn_state='canceled'` 仍能拒绝之后的第一个输入。
 
-1. **spawn 事务**（写 link 的同一事务）创建 child session 与一个 **spawn 占位 Run**：`kind=subagent|team`、`status='queued'`、`queue_reason='spawn'`、`start_seq=0`、`pending_input=false`、`cursor_seq=0`、`read_watermark=0`、`parent_run_id=spawn parent`、`root_run_id=spawn root`、`task_id=child card`；写 `sessions.head_run_id=占位 Run`、`sessions.active_task_id=child card`、`sessions.spawn_parent_session_id=parent session`、`spawn_state='pending'`。child 初始 Task card MUST 在同一事务之前用独立 `EnsureCard`/`LinkSubagent` 事务创建（`parentTaskId=parent card`；card-without-link 是可复用 benign crash window），因为 tasklog 不能嵌套；spawn 事务只原子写 link + placeholder Run + head + active_task_id + spawn_parent_session_id + spawn_state，且 MUST 先取 epoch 共享锁再锁 child session（epoch→session→run）。child Task 属于 child session（见 6.1），不继承 parent Task。
+1. **spawn 事务**（写 link 的同一事务）创建 child session 与一个 **spawn 占位 Run**：`kind=subagent|team`、`status='queued'`、`queue_reason='spawn'`、`start_seq=0`、`pending_input=false`、`cursor_seq=0`、`read_watermark=0`、`parent_run_id=spawn parent`、`root_run_id=spawn root`、`task_id=child card`；同一事务写 `sessions.head_run_id=占位 Run`、`sessions.active_task_id=child card`、`sessions.spawn_parent_session_id=parent session`、`sessions.spawn_parent_run_id=spawn parent`、`sessions.spawn_root_run_id=spawn root`、`sessions.lineage_root_run_id=spawn root`、`spawn_state='pending'`。child 初始 Task card MUST 在同一事务之前用独立 `EnsureChildCard`/`LinkSubagent` 事务创建（`parentTaskId=parent card`；card-without-link 是可复用 benign crash window），因为 tasklog 不能嵌套；spawn 事务只原子写 link + 上述四个 session lineage 列 + placeholder Run + head + active_task_id + spawn_state，且 MUST 先取 epoch 共享锁再锁 child session（epoch→session→run）。child Task 属于 child session（见 6.1），不继承 parent Task。
 2. **第一个输入 Attach**：StartTurn MUST 在 `BeginSessionCreatingRun` 已持有 epoch 共享锁、随后取得的会话锁内先读 `spawn_state`；该检查 MUST 先于 guide/queue 分支，第一个输入即使是 guide 也不能绕过。Attach、普通 Run 创建与 queue append 共用同一输入入口 helper，所有分支都先 epoch 后 session，MUST NOT 出现 session→epoch 的反向路径。guide/HTTP/trigger/retry 输入都经过同一 helper 和同一 `spawn_state` 检查，不得有绕过 Attach 的旁路：
    - `canceled`：立即返回 typed `run_canceled`，无论 head 是否存在，MUST NOT 创建新 Run；
    - `pending` 且 head 是 `queued/spawn` 且 `start_seq=0`：无 `run_cancels`/非 canceled 时置 `start_seq=input seq`、`cursor_seq=read_watermark=input seq-1`、`pending_input=true`、`status='pending'`、`queue_reason=NULL`、`spawn_state='consumed'`，append `user.message`；MUST NOT 再创建第二个 Run；若已被 stop 置 canceled/tombstone，返回 `run_canceled`；
-   - `pending` 但 head 不是该占位 Run：按 spawn corruption fail closed（typed），不创建新 Run；确定性失败（corruption、卡片 closed、fence 冲突）MUST 用独立事务把占位 Run 置 `canceled`、`queue_reason=NULL`、`spawn_state='canceled'`、写 `run.canceled`（`outcome=spawn_attach_failed`），后续输入永久被拒；可重试的 store 错误则整事务回滚、占位保持 `queued/spawn`，重试仍可 Attach；
+   - `pending` 但 head 不是该占位 Run：按 spawn corruption fail closed（typed），不创建新 Run；确定性失败（corruption、卡片 closed、fence 冲突）MUST 用独立事务把占位 Run 置 `canceled`、`queue_reason=NULL`、`queue_block_reason=NULL`、`spawn_state='canceled'`、写 `run.canceled`（`outcome=spawn_attach_failed`），并在同一事务按 2.3 晋升/清空 `sessions.head_run_id`（若它仍是 head），后续输入永久被拒；可重试的 store 错误则整事务回滚、占位保持 `queued/spawn`，重试仍可 Attach；
    - `none/consumed`：按普通 Run 创建/queue 路径处理。
    - `pending` 的占位 Run 也 MUST 经过 `BeginSessionCreatingRun` 的 epoch 共享锁；不得先锁 session 再尝试补 epoch（会与 BeginStop 形成死锁）。
 3. **stop 介于 link 与 input**：占位 Run 已存在、`created_epoch<E`，`session_subtree`/`root_run` 会选中它；`queued` 直接 canceled、写 `run.canceled`、`spawn_state='canceled'`；head 按 2.3 晋升/清空。随后 Attach 因 `spawn_state`/tombstone 被拒绝。
-4. **未启动清理**：占位 Run 在可配置窗口内没有 Attach，由恢复扫描终态化 `canceled`（`queue_reason=NULL`、`outcome=spawn_timeout`）并置 `spawn_state='canceled'`，避免非终态泄漏；child session/card 保留审计。
+4. **未启动清理**：占位 Run 在可配置窗口内没有 Attach，由恢复扫描终态化 `canceled`（`queue_reason=NULL`、`queue_block_reason=NULL`、`outcome=spawn_timeout`）并置 `spawn_state='canceled'`；若它是 head，同一事务按 2.3 晋升/清空，避免非终态泄漏；child session/card 保留审计。
 5. `queue_reason` 词汇为 `session|placement|spawn`；spawn 占位 Run 不占 group slot、不在 `session_run_queue` 中，只由 Attach 晋升。
 6. spawn link 按既有 `idempotencyKey/childID` 幂等：重放返回同一 child，不创建第二个占位 Run。若 child 已有非终态 head（例如重放前已输入），后续输入按 2.3 queue/guide 规则处理，MUST NOT 再 Attach 一个新占位。`spawn_state='canceled'` 对该 child delegation 是终态；继续工作需要新的 spawn/child session，不把已取消的 child 重新当作新任务。
+7. **卡片顺序（必须改代码路径）**：`EnsureChildCard` MUST 在 spawn link 事务之前由 `SubagentRunner`/fork 路径调用（独立 tasklog 事务，`parentTaskId=parent card`，按 child/request 幂等）；现有 `HookSubagentStarted` 在 `StartTurn` 之后才触发，MUST NOT 再作为卡片创建点，只做 link/验证。`internal/harnessext/subagent.go` 的顺序改为 `EnsureChildCard` → spawn/link transaction（placeholder + 四个 lineage 列）→ `StartTurn` Attach；`internal/harnessext/tasks.go` 的 hook 删除创建逻辑，仅保留可选的 link 校验。测试：crash 在 card 与 link 之间可复用同一 card；crash 在 link 与首个 input 之间仍是可 stop 的 placeholder。
 
 ## 3. 事务化停止：StopEpoch / StopBatch
 
@@ -342,17 +350,17 @@ CREATE INDEX run_cancels_run ON run_cancels (tenant_id, run_id);
    - 返回新行：继续。
 2. **递增 epoch**：按 3.1 的 upsert 得到 `E`；`UPDATE stop_batches SET epoch=$E WHERE tenant_id=$1 AND stop_id=$2`。
 3. **锁目标 session**：按 scope 只读解析目标 session 集合（`run/root_run` 从 `runs`；`session` 一个；`session_subtree` 按 2.5 的 session-set 规则从 scope session 扩展到后代 session，目标为这些 session 的全部 Run；`tenant` 为非终态 Run 的 distinct session）。按 `(tenant_id, session_id)` 升序 `SELECT ... FOR UPDATE`。锁住后重新用条件更新解析目标 Run；epoch 排他锁保证没有新 Run 能在这些 session 创建。
-4. **锁定并条件更新 Run（目标来自 affected rows）**：
-   - 在已锁 session 下 `SELECT ... FOR UPDATE` scope 内 `created_epoch < E` 的非终态 Run，记录 `status_before`；
-   - 对候选行按 status 类别执行状态谓词 `UPDATE ... RETURNING run_id, status`：`queued/pending→canceled`、`running→canceling`，所有从 queued 出去的 UPDATE MUST 同时置 `queue_reason=NULL`；已 `canceling` 不改 status；
-   - 只有 UPDATE 影响的行成为 target（并发已终态的行被丢弃）；`status_after` 取 UPDATE 返回值；
+4. **锁定目标 Run（显式包含已 `canceling`）**：
+   - 在已锁 session 下 `SELECT ... FOR UPDATE` scope 内 `created_epoch < E` 且 `status IN ('queued','pending','running','canceling')` 的 Run，记录 `status_before`；这些被锁定的候选全部成为 target，即使后续状态不变。
+   - 对候选执行条件 `UPDATE ... RETURNING`：`queued/pending→canceled`、`running→canceling`；已 `canceling` 使用 `SET status=status` 的 no-op `UPDATE ... RETURNING` 进入 affected rows，不得因为“状态没变”而丢失 target；所有从 queued 出去的 UPDATE 同时置 `queue_reason=NULL`、`queue_block_reason=NULL`。
+   - target 集 = 上述 locked candidates（已终态行在 session/run 锁与 epoch 下不会进入；与 Finish 的竞争由 Run 行锁线性化）；`status_after` 以第 5 步 attempt 处理后的最终状态为准。
    - scope 谓词只允许 `run_id = scope_run_id` / `root_run_id = scope_run_id` / `session_id = scope_session_id` / `session_id IN (session_subtree session set)` / tenant。
-5. **Attempt 处理**：对每个 `running`/`canceling` 目标 `SELECT ... FOR UPDATE` 其 `status IN ('running','canceling')` 的 attempt：
-   - 租约仍活：attempt 置 `canceling`，`status_after='canceling'`，返回 `attempt_id`；
-   - 无活跃 attempt 或租约已过期：attempt 置 `abandoned`（有旧 attempt 则把 attempt_id 记入 target），Run 直接置 `canceled`、`queue_reason=NULL`，`status_after='canceled'`；槽位按 Run 状态隐式释放（无独立计数行）。
-6. **队列/指针**：目标 Run 的 `session_run_queue.status='canceled'`；若目标是 `queue_reason='spawn'` 的占位 Run，置 child session `spawn_state='canceled'`（即使 head 被清空，后续输入仍被拒）。若目标就是 `head_run_id` 且被直接终态化为 `canceled`（queued/pending 或无活 attempt 的 running/canceling），按 2.3 取下一个非 canceled 队列头或清空 head；若 head 目标变为 `canceling`（有活 attempt），保留 head，待 Finish/recovery 终态化后再晋升。非 head 的 queued 目标 canceled 后，后续 session promotion 自然跳过。
-7. **写 `run_cancels`**：每个目标一行，含 `attempt_id`（无则 NULL）、`status_before`、`status_after`、reason。重复 stop 同一 Run 允许追加行（PK 含 stop_id）；终态事件只写一次。
-8. **写停止事件**（见 5.3）：仍在 `canceling` 且有活 attempt 的目标写 `run.cancel_requested`；直接终态化为 `canceled` 的目标（含 queued/pending 与无活 attempt 的 running/canceling）写 `run.canceled`（带 stop_id/epoch）。事件写入目标 session 账本，在同一事务内完成。
+5. **Attempt 处理**：对每个 `running`/`canceling` target `SELECT ... FOR UPDATE` 其 `status IN ('running','canceling')` 的 attempt：
+   - 租约仍活：attempt 置 `canceling`，Run 保持/成为 `canceling`，`status_after='canceling'`，返回 `attempt_id`；
+   - 无活跃 attempt 或租约已过期：attempt 置 `abandoned`（有旧 attempt 则把 attempt_id 记入 target），Run 直接置 `canceled`、`queue_reason=NULL`、`queue_block_reason=NULL`，`status_after='canceled'`；槽位按 Run 状态隐式释放（无独立计数行）。
+6. **队列/指针**：目标 Run 的 `session_run_queue.status='canceled'`；若目标是 `queue_reason='spawn'` 的占位 Run，置 child session `spawn_state='canceled'`（即使 head 被清空，后续输入仍被拒）。若目标就是 `head_run_id` 且被直接终态化为 `canceled`（queued/pending 或无活 attempt 的 running/canceling），按 2.3 取下一个非 canceled 队列头或清空 head；若 head 目标仍为 `canceling`（有活 attempt），保留 head，待 Finish/recovery 终态化后再晋升；已 `canceling` 的 target 同样按此规则保留/晋升。非 head 的 queued 目标 canceled 后，后续 session promotion 自然跳过。
+7. **写 `run_cancels`**：每个 target 一行（包括 stop 前已 `canceling` 的 Run），含 `attempt_id`（无则 NULL）、`status_before`（锁定前快照，可能已是 canceling）、`status_after`（第 5 步后的最终状态：canceling/canceled）、reason。重复 stop 同一 Run 允许追加行（PK 含 stop_id）；终态事件只写一次。
+8. **写停止事件**（见 5.3）：仍为 `canceling` 且有活 attempt 的 target 写 `run.cancel_requested`（含本批 stop_id；已 canceling 的 target 也写本批事件，dedupe 以 stop_id 区分）；直接终态化为 `canceled` 的 target（含 queued/pending、无活 attempt 的 running/canceling、以及 stop 前已 canceling 但无活 attempt 的 Run）写 `run.canceled`（带 stop_id/epoch、status_before/status_after）。事件写入目标 session 账本，在同一事务内完成。
 9. 提交并返回 `StopResult{StopID, Epoch, Targets}`。`Targets` 从 `run_cancels` 读 **历史** `status_before`（锁定前）与 `status_after`（提交时）；响应另带从 `runs` 重新读的当前 `status` 与 `terminal`。重放时历史字段不变，当前字段取重放时的真值。
 
 **返回状态**：`queued/pending` 目标提交时 `canceled`；`running`/`canceling` 有活 attempt 时 `canceling`；`running`/`canceling` 无活 attempt 或租约过期时 `canceled`。不存在“未知/推断”状态。
@@ -380,7 +388,7 @@ CREATE INDEX run_cancels_run ON run_cancels (tenant_id, run_id);
 全局锁顺序（PostgreSQL）：
 
 1. `tenant_stop_epochs` 行；
-2. placement/group advisory lock（仅需要 admission 的路径；按 group id 升序）；
+2. tenant placement advisory lock（`keel-placement-admission:<tenant>`，仅 claim/promotion 路径）；
 3. `sessions` 行（按 `(tenant_id, session_id)` 升序）；
 4. `runs` 行（按 `(tenant_id, run_id)` 升序）；
 5. `run_attempts` 行（按 `(tenant_id, attempt_id)` 升序）。
@@ -390,11 +398,11 @@ CREATE INDEX run_cancels_run ON run_cancels (tenant_id, run_id);
 - Run 创建/输入 append（`BeginSessionCreatingRun`）：epoch（S）→ session（X）→ run；
 - 非 Run owner commit（assistant/tool）：session（X）→ run，不取 epoch/placement；
 - BeginStop：epoch（X）→ sessions（X，排序）→ runs（X）→ attempts（X）；不取 placement 锁，槽位释放由 Run 状态变化隐式完成；
-- claim（首次启动 pending Run）：placement advisory（X）→ session（X）→ run（X）→ attempt（X）；无槽时在同一事务把 Run 转 `queued/placement`；
+- claim（首次启动 pending Run）：tenant placement advisory（X）→ session（X）→ run（X）→ attempt（X）；任一 placement 检查不通过时在同一事务把 Run 转 `queued/placement` + block reason；
 - takeover/renew/finish/release：session（X）→ run（X）→ attempt（X），不取 placement 锁（running Run 已占槽）；Finish/head promotion 只置 `pending`，admission 留给下一次首次 claim；
-- placement promotion：placement advisory → session（如需要）→ run；不反向取 epoch。
+- placement promotion：tenant placement advisory → session（如需要）→ run；不反向取 epoch。
 
-因此没有“stop 持 run 等 session”“commit 持 session 等 epoch”或“Finish 持 run 等 placement”的环：需要 placement 的路径都在 session 之前取 group 锁；不需要的路径只取其后缀。SQLite 由 `BEGIN IMMEDIATE` 单写者消除行锁环。所有多行锁按上述键升序获取。
+因此没有“stop 持 run 等 session”“commit 持 session 等 epoch”或“Finish 持 run 等 placement”的环：需要 placement 的路径都在 session 之前取 tenant placement 锁；不需要的路径只取其后缀。SQLite 由 `BEGIN IMMEDIATE` 单写者消除行锁环。所有多行锁按上述键升序获取。
 
 ## 4. 取消收敛与租约
 
@@ -466,7 +474,7 @@ Attempt 状态转换表：
 
 - **stuck canceling**：Run `canceling` 且无 `status IN ('running','canceling')` 的 attempt，或所有 attempt 租约已过期，由恢复扫描在 Run 行锁内直接置 `canceled`、attempt 置 `abandoned`、写 `run.canceled`；槽位按状态隐式释放，若它是 head，按 2.3 晋升下一个非 canceled 队列头或清空 `head_run_id`。该扫描幂等，多个 worker 并发只有一个生效。
 - **claim 谓词**：只选 `sessions.head_run_id = run_id` 且 `status='pending'`（首次启动，需先通过 placement admission），或 `status='running'` 且当前 attempt 租约已过期（takeover，已占槽、不再 admission），并且 `NOT EXISTS(run_cancels)` 且 `NOT EXISTS(run_attempts status IN ('running','canceling') 的未过期租约)`。`queued/canceling/canceled/done/failed` 永不被 claim；head 为 `queued` 时本会话没有可 claim 的 Run。
-- **placement 槽位**：计数状态为 `pending, running, canceling`；`queued` 不占槽。canceling 有活 attempt 时仍占槽（资源还在），终态 `canceled` 时释放。session promotion 只把 head 置为 `pending`；**claim MUST 在启动前原子验证 admission**（见 2.3）：先从 `session_placement` 读 group 并取 placement advisory lock，再 session→run，在锁内复核 session placement epoch/group（若已迁移则释放重试），计数其它 active Run（排除候选自身）；其它 active < `max_concurrent_runs` 时 CAS `pending→running`，否则 CAS `pending→queued/placement` 并结束。session 没有 active `session_placement` 时 MUST NOT 启动（typed `placement_required`，留给 placement 分配后重试），不得用空/默认 group 绕过配额。不存在“pending 未经 admission 被 claim”的路径；若实现选择在 promotion 事务内做 admission，则必须在取 session 锁之前取 placement 锁，不得反向。placement promotion 只选 `queue_reason='placement' AND sessions.head_run_id = run_id` 且非 canceled/canceling 的行，执行 `UPDATE ... SET status='pending', queue_reason=NULL ... WHERE status='queued'`；stop 对 queued 执行 `status='canceled', queue_reason=NULL`；两者条件更新只有一个生效。placement-queued head 期间新输入 MUST 追加到 session queue，MUST NOT 新建 pending 绕过 head。
+- **placement 槽位**：计数状态为 `pending, running, canceling`；`queued` 不占槽。canceling 有活 attempt 时仍占槽（资源还在），终态 `canceled` 时释放。session promotion 只把 head 置为 `pending`；**claim MUST 在启动前按 4.6 的完整 placement 合同原子 admission**：取 tenant placement advisory lock，再 session→run，复核 placement/组/租户配额/内存/组状态，并按 `max_concurrent_runs = 0`（无组上限）或其它 active < max 判断组槽位；任一检查不通过则 CAS `pending→queued/placement`、写 `queue_block_reason` 并结束，不得启动。placement promotion 只选 `queue_reason='placement' AND sessions.head_run_id = run_id` 且非 canceled/canceling 的行，执行 `UPDATE ... SET status='pending', queue_reason=NULL, queue_block_reason=NULL ... WHERE status='queued'`；stop 对 queued 执行 `status='canceled', queue_reason=NULL, queue_block_reason=NULL`；两者条件更新只有一个生效。placement-queued head 期间新输入 MUST 追加到 session queue，MUST NOT 新建 pending 绕过 head。
 - 恢复扫描不续跑 canceling/canceled（见 supervision delta）。
 
 ### 4.5 `RunControl` 精确取消
@@ -474,6 +482,24 @@ Attempt 状态转换表：
 - `RunControl` 改为 `map[attempt_id]*localAttempt`；`BeginRun(AttemptIdentity)` 注册，`Cancel(AttemptIdentity)` 只取消匹配 attempt。
 - 本地没有该 attempt 时不报 settled，不触碰同 session 的新 Run；返回 durable 状态或 `canceling`。
 - `OnRunStart/OnRunFinish`、hooks、事件、HTTP 响应都带完整 `RunIdentity/AttemptIdentity`。
+
+### 4.6 Placement admission at claim（取代预输入 `GatedCommitter` reservation）
+
+`internal/placement/committer.go` 的 `GatedCommitter.Commit` MUST NOT 在 `edge.Commit`/`BeginSessionCreatingRun` 之前调用 `gate.Admit`/`AdmitRun`，也 MUST NOT 预写 Run/queue/attempt/slot。native `user.message` 直接进入 kernel commit；Run 与触发输入在同一事务创建（2.2/3.1），claim 的 admission 才是唯一 reservation 点。若保留 preflight，只允许只读检查或 `EnsurePlacement` 写 placement 行（不写 Run/queue/slot），且 crash 在 preflight 与 commit 之间时 MUST 只有 placement 行、无 Run/queue/attempt/slot；否则该 preflight 也必须删除。
+
+claim 在一个事务内按以下顺序执行；锁顺序为 tenant placement advisory lock → session → run → attempt：
+
+1. 读 `session_placement`：行存在、lease 未过期、placement epoch 与 claim 候选一致；缺失/过期则 block `placement_unavailable`/`placement_lease_expired`。
+2. 读 group：不存在或 `retired` → block `group_status`；`draining` → block `group_status`（不再接新 Run，由 reconciler re-home）。
+3. 租户配额：`tenant_limit > 0 && activeTenant >= tenant_limit`（计数排除候选自身）→ block `tenant_quota`，不得因换组绕过。
+4. 组槽位：`max_concurrent_runs = 0`（无组上限）或“其它 active `pending|running|canceling` < max”才可启动；否则 block `group_concurrency`。计数排除候选自身。
+5. 组内存：`memory_limit_bytes > 0` 时必须有已知且 >0 的 estimate（取 `runs.memory_bytes`，由创建路径写入；0/未知不得伪造），且 `usedMemory`（排除候选自身）+ estimate `<= limit`；否则 block `group_memory`/`memory_estimate_unavailable`，不启动。
+6. 通过后 CAS `pending→running` 并插入 attempt；任一失败则 CAS `pending→queued/placement`、写 `queue_block_reason`、`queue_seq/group_id`，保持 head，不插入 attempt/不占槽。
+7. 返回 blocked 是 typed 结果，不做 busy loop；Run 留在 placement 队列等 promotion。
+
+**Owner/retry**：`placement.Service`（`EnsurePlacement`/`PromoteQueued` 的同一服务）拥有 placement reconciler，负责给无 placement 的 session 分配、给 draining/retired 组 re-home、给 `group_id/queue_seq` 为空的 placement-queued Run 补全并重试 blocked Run；在 slot release/placement lease 变化/组配置或配额变化时触发，定期 sweep 兜底。trigger/compaction/bare-commit 与 user.message 走同一 Run 创建/claim 路径，不得绕过；session 创建与 spawn 事务 MUST 先确保 placement（或由 reconciler 接管）。
+
+测试：`max=0` 的 pending head 直接启动、不进 placement queue；tenant quota/内存/组状态/无 placement 各自 block 且不启动；reconciler 分配后重试成功；preflight/commit 之间 crash 无 Run/queue/attempt/slot；代码搜索不存在 `gate.Admit` 在 `edge.Commit` 之前。
 
 ## 5. API 与事件
 
@@ -491,6 +517,8 @@ Attempt 状态转换表：
 | `POST /v1/subagents/{id}/cancel` | 固定映射 `session_subtree`（child session） | 无 |
 
 路由路径 id 即该 scope 的资源：session 路由只能以路径 session 为 `scope_session_id`；run 路由以路径 run 为 `scope_run_id`（`root_run` 还要求路径 Run 的 `root_run_id = run_id`，否则 400，child later turn 应改用 `session_subtree` 或 spawn root 的 id）；tenant 路由以路径 tenant 为租户。`scope_hash = SHA-256(canonical JSON{scope_kind, resource_id, tenant_id})`，包含路由资源 id，因此同一 `requestId` 换路由/换 scope 都得到 409，不会错误复用。
+
+`/v1/subagents/{id}/cancel` 与 stop 路由同一语义与幂等：body MUST 带 `requestId`，路径 id 是 child session，映射固定 `session_subtree`（`scope_session_id=child`，不是 parent）；缺少 requestId 返回 400，未知 subagent 返回 404，同一 requestId 重放返回同一 `stop_id/epoch/targets`，同一 requestId 指向另一个 child/scope 返回 409。该路由同样进入 access matrix，并有“child 停止不误杀 parent/兄弟、重复调用不重复 epoch”的测试。
 
 响应：
 
@@ -555,10 +583,15 @@ CREATE TABLE cu_action_ledger (
     owner_lease_until   timestamptz,
     state               text NOT NULL,     -- prepared|dispatched|succeeded|failed|unknown
     command_fingerprint text NOT NULL DEFAULT '',   -- SHA-256(canonical command)
+    result_payload      text NOT NULL DEFAULT '',   -- succeeded 时持久化的 receipt/结果（canonical JSON）
+    failure_payload     text NOT NULL DEFAULT '',   -- failed 时持久化的失败原因（canonical JSON）
+    resend_count        int NOT NULL DEFAULT 0,     -- unknown/expired 后同 key 重发次数，最多 1
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, task_id, logical_action_id),
     UNIQUE (tenant_id, idempotency_key),
+    CONSTRAINT cu_action_ledger_key_len_check CHECK (char_length(idempotency_key) <= 200),
+    CONSTRAINT cu_action_ledger_resend_check CHECK (resend_count >= 0 AND resend_count <= 1),
     CONSTRAINT cu_action_ledger_state_check CHECK
         (state IN ('prepared','dispatched','succeeded','failed','unknown'))
 );
@@ -566,12 +599,12 @@ CREATE TABLE cu_action_ledger (
 
 - 所有权：CU dispatch 层（`internal/deskcu`/harnessext）在调用 sidecar **之前**写 `prepared`，派发前写 `dispatched`，并写入 `owner/owner_epoch/owner_lease_until`；收到 receipt 后写 `succeeded/failed/unknown`。与账本同一 store，RLS tenant scoped。
 - **owner lease 与状态 CAS**：执行中的 dispatch MUST 周期性续 `owner_lease_until`（心跳，短于租约）；所有状态转换用 `WHERE tenant_id=? AND task_id=? AND logical_action_id=? AND owner=? AND owner_epoch=?` 的 CAS，旧 owner 的迟到写入被拒。租约过期后：
-  - `prepared`：可被新 owner 接管（同 key/fingerprint，`owner_epoch` 增大），尚未派发，安全；
-  - `dispatched`：先由恢复扫描按 CAS 置 `unknown`，MUST NOT 自动重发；同 key 重试可 CAS `unknown→prepared` 后只重发一次；
-  - `succeeded`：命中直接返回已存 receipt/结果，绝不重发；
-  - `failed`：命中返回失败；只有调用方显式重试且策略判定可重试时，才用同 key CAS 重新 `prepared`，否则必须使用新的逻辑动作/key；
-  - `unknown`：命中返回 unknown 并要求调用方回显/确认；同 key 重试可 CAS 接管并重发一次，恢复扫描自身永不自动重发。
-  这些命中语义对 prepared/dispatched/succeeded/failed/unknown 五态全部显式定义，不允许“命中即重发”或“命中即成功”的二选一模糊。
+  - `prepared`：owner 租约仍活时同 key 命中返回 `in_progress`，不得改 owner/state 或再次派发；租约过期后可被新 owner 接管（同 key/fingerprint，`owner_epoch` 增大），尚未派发，安全；
+  - `dispatched`：owner 租约仍活时同 key 命中返回 `in_progress`，绝不二次派发；租约过期后先由恢复扫描按 CAS 置 `unknown`，MUST NOT 自动重发；
+  - `succeeded`：命中直接返回持久化的 `result_payload`，绝不重发；
+  - `failed`：命中返回持久化的 `failure_payload`；只有调用方显式重试且策略判定可重试时，才用同 key CAS 重新 `prepared`，否则必须使用新的逻辑动作/key；
+  - `unknown`：命中返回 unknown 并要求调用方回显/确认；同 key 重试可 CAS `unknown→prepared`，仅当 `resend_count=0` 时把 `resend_count` 置 1 并增大 `owner_epoch`，之后只重发一次；`resend_count=1` 时返回 typed `action_unresolved`，不得再自动重发，需人工解决或新逻辑动作；恢复扫描自身永不自动重发。
+  这些命中语义对 prepared/dispatched/succeeded/failed/unknown 五态全部显式定义，不允许“命中即重发”或“命中即成功”的二选一模糊；`result_payload`/`failure_payload` 是 `succeeded`/`failed` 命中时的唯一返回来源。
 - 重试检测（优先级固定）：
   1. call 带 `idempotency_key`：先按 `(tenant_id, idempotency_key)` 查台账；命中则校验 `task_id` 一致并**复用该行及其 `logical_action_id`**（新 tool-call id 只是本次调用的别名，不再新建动作）；未命中则按新动作插入，key 用调用方给出值。带 key 但同一 `(task_id, logical_action_id)` 已有不同 key → `idempotency_key_conflict`；同一动作 fingerprint 不同 → `idempotency_key_conflict`。
   2. call 不带 key：按 `(task_id, logical_action_id)` 查；命中复用其 key；未命中 mint 新 key。
@@ -591,9 +624,9 @@ Alpha 零兼容，不做双写/旧字段别名：
 3. 对每条 legacy `runs` 行：
    - 取其 session 的 active/initial card 作为 `task_id`；
    - `done`→`done`，`failed`→`failed`；`pending/running/queued`→`canceled`（Alpha 升级不迁移半途执行，`last_error='migration: reopen required'`）；
-   - 复制 `cursor_seq/read_watermark/pending_input/group_id/queue_seq/memory_bytes`；`created_epoch` 取迁移时 tenant epoch；`start_seq=0`；`attempt_count=legacy.attempts`；`queue_reason=NULL`（迁移行均为终态）；`root_run_id=自身`、`parent_run_id=NULL`；
+   - 复制 `cursor_seq/read_watermark/pending_input/group_id/queue_seq/memory_bytes`；`created_epoch` 取迁移时 tenant epoch；`start_seq=0`；`attempt_count=legacy.attempts`；`queue_reason=NULL`、`queue_block_reason=NULL`（迁移行均为终态）；`root_run_id=自身`、`parent_run_id=NULL`；
    - 新增一条 synthetic attempt：`done→settled`、`failed→failed`、`migration canceled→canceled`，`owner='migration'`、`lease_epoch=1`，loadout 复制；`kind='migration'`。`attempt_count` 保留 legacy 计数，但只生成这一条 synthetic attempt 代表最终状态，MUST NOT 伪造 N 条 attempt 行；两者语义不同并有测试断言。
-   - 仅 migrated canceled 行写 `run.canceled`，使客户端看到终态；done/failed 行不写取消事件；
+   - 仅 migrated canceled 行写 `run.canceled`（`statusBefore=legacy.status` 的 `pending|running|queued`、`statusAfter='canceled'`、`outcome='migration'`，无 stop id），使客户端看到终态；done/failed 行不写 `run.finished`（迁移行是审计快照，不是一次新执行），也不写取消事件；
    - 更新 `sessions.last_run_id`；`head_run_id=NULL`；`active_task_id=card`；`lineage_root_run_id=该迁移 Run 的 root（自成一棵树）`；`spawn_parent_session_id/spawn_parent_run_id/spawn_root_run_id=NULL`（旧 in-flight lineage 不可重建，重开任务从新树开始）。
 4. **legacy open decisions**：迁移前打开的 approval/decision/provenance 行没有 `run_id`，MUST NOT 猜测绑定到 session 的某个 Run。迁移时 MUST 把所有这些 open 行关闭为 `expired`（或等价终态），写审计字段 `closed_reason='migration:no_run_identity'`，并在同一迁移事务记录计数；用户需要重新发起审批。历史已关闭行保留 nullable `run_id` 供审计；迁移后新写入 MUST 带非空 `run_id`。测试覆盖 legacy open decision 被关闭且不会在迁移后命中新 Run。
 5. `session_placement` 保留；`run_duration_samples` 保留；placement 槽位按新 status 重算（迁移行都终态，不占槽）。
@@ -610,20 +643,21 @@ Alpha 零兼容，不做双写/旧字段别名：
 ### 7.3 保留/清理
 
 - 非终态 Run/Attempt 永不清理；非终态 Run 的 `session_run_queue` 行永不清理。
-- 终态 Run/Attempt/`run_cancels` 默认保留 90 天（配置，最小 30 天），按 tenant 分批清理。清理按 lineage 叶子优先：仍有未清理后代或非终态后代的 Run MUST NOT 被清理。**引用保护**：删除 Run R 前 MUST 检查不存在任何存活 Run 的 `parent_run_id=R` 或 `root_run_id=R`；即使某个 child later turn 的 `parent_run_id=NULL`（只保留 `root_run_id=spawn root`），也不能让 spawn root 被删后悬空。仍有引用时保留 R；不采用“清理时改写/置空指针”，避免隐藏历史。
-- **FK 删除顺序**（PG 与 SQLite 一致，`session_run_queue` 的 FK 无 ON DELETE）：删除 Run 前 MUST 先确认它不被任何仍保留的 stop batch 通过 `run_cancels` 引用；若是，本轮跳过该 Run。仅当 batch 的全部目标 Run（含 scope_run_id 指向的 Run）都过保留期时，才在同一事务删除该批全部 `run_cancels` 和 `stop_batches`；随后删该 Run 的 `session_run_queue` 行（queued/promoted/canceled 全部状态），再删不再被任何 batch 引用的 `run_attempts`，最后删 `runs`。`session_run_queue` 行 MUST 在 Run 删除前显式删除或随 Run 级联删除；不得让 FK 阻止清理，也不得留下指向已删 Run 的队列行。保留期测试 MUST 覆盖 queue/stop_batches 在删除顺序中的位置（先 batch 的 run_cancels/stop_batches、再 queue、最后 runs；反序必须失败），以及 queued/promoted/canceled 三种队列行和“batch 未过期则 Run 不清理”。
+- 终态 Run/Attempt/`run_cancels` 默认保留 90 天（配置，最小 30 天），按 tenant 分批清理。清理按 lineage 叶子优先：仍有未清理后代或非终态后代的 Run MUST NOT 被清理。**引用保护**：删除 Run R 前 MUST 检查不存在**其它**存活 Run（`run_id <> R`）的 `parent_run_id=R` 或 `root_run_id=R`；“存活”指任何尚未清理的其它 Run，包括仍在审计窗口内的终态 Run。MUST 排除候选自身，否则 top-level Run 的 `root_run_id=self` 会永久自锁；child later turn 的 `root_run_id` 指向 spawn root 时仍会保留该 root。仍有引用时保留 R；不采用“清理时改写/置空指针”，避免隐藏历史。
+- **删除守卫与 FK 顺序**（PG 与 SQLite 一致，`session_run_queue` 的 FK 无 ON DELETE）：删除任何子行之前，先对候选 Run 计算全部守卫：非终态/未清理后代、其它存活 Run 的 `parent_run_id/root_run_id` 引用、仍保留的 stop batch（通过 `run_cancels`）。任一守卫命中就 **整簇跳过**（Run、queue、attempts、run_cancels 全部不动），MUST NOT 先删 queue/attempts 再发现 Run 保留。只有全部守卫通过，才在同一事务删除该批全部 `run_cancels` 和 `stop_batches`（batch 的全部目标含 scope_run_id 都过保留期）、该 Run 的 `session_run_queue` 行（queued/promoted/canceled 全状态）、不再被任何 batch 引用的 `run_attempts`，最后删 `runs`。`session_run_queue` 行 MUST 在 Run 删除前显式删除或随 Run 级联删除；不得让 FK 阻止清理，也不得留下指向已删 Run 的队列行。保留期测试 MUST 覆盖：先删 runs 失败、三种 queue 行、batch 未过期时整簇保留、root 被引用时其 attempts/queue 不被先删。
 - 按 stop batch 处理：仅当该批全部目标 Run **且 scope_run_id 指向的 Run** 都过保留期时，才在同一事务删除该批 `run_cancels` 和 `stop_batches`；否则保留 batch（不设 ON DELETE SET NULL，避免 composite FK 把 tenant_id 置空）。
 - **空批次/无 scope Run 的幂等窗口**：`stop_batches` 即使没有任何 `run_cancels`（scope 内无目标）或 `scope_run_id IS NULL`（session/tenant scope），也 MUST 至少保留 `max(stopReplayWindow, 24h)`；该窗口内同 requestId 重放仍返回原 stop_id/epoch。窗口结束后才可删除；不得因为“无目标 Run 可保留”而立即清掉批次。清理后重放按新 stop 处理（见下）。
 - 再删除无未清理后代/无引用的 `runs`；并清空 `sessions.head_run_id/last_run_id` 指向被清理行的指针。`session_run_queue` 的清理与指针清空在同一事务完成。
-- `stop_batches` 的 requestId 幂等保证只在批次存在期间成立；清理窗口外重放视为新 stop（文档写明）。
+- `stop_batches` 的 requestId 幂等保证只在批次存在期间成立；清理窗口外重放 MUST 视为新 stop：分配新的 stop_id/epoch，按当前 Run 状态重新解析 targets，不得返回旧 batch，也不得因旧 scope_hash 不存在而误报 409；响应文档写明该窗口。空批次也受 `max(stopReplayWindow,24h)` 保护。
 - `task_cards`/task 账本按既有账本保留策略，不随 Run 清理删除；CU 台账保留到 `max(Task 存在期, 90 天)`。
+- `approval_provenance`/decision 与 `cu_action_ledger` 的 `run_id`/`attempt_id` 是历史值引用，无 FK；Run/Attempt 清理后可能悬空，读取方 MUST NOT 把它当作仍存活的 Run，也不得据此重放/恢复。它们按各自保留策略清理（approval 随账本、CU 到 `max(Task 存续, 90 天)`），不随 Run 级联删除。`cu_action_ledger.idempotency_key` 与 `task_cards` 一样 `<=200` 字符。
 
 ## 8. 破坏性变更与备选方案
 
 Owner 允许破坏性更新，Alpha 零兼容：
 
 - schema：替换 per-session `runs` 形状；新增 stop/attempt/queue/ledger 表；无旧列别名/双写。
-- Go 接口：`kernel.Lease`、`CommitRequest`、`FinishRequest`、`RunControl`、`SubagentRunner`、`RunScope`、事件结构直接更新；所有调用方同 PR 更新。
+- Go 接口：`kernel.Lease`、`CommitRequest`、`FinishRequest`、`RunControl`、`SubagentRunner`、`RunScope`、事件结构直接更新；所有调用方同 PR 更新。`internal/placement/committer.go` 的预输入 `GatedCommitter` admission/reservation 删除；placement admission 只在 claim（4.6）执行，native input 直接进入 `BeginSessionCreatingRun`。
 - API/事件：stop/cancel 路由、响应、事件字段升级；旧客户端 Alpha 升级。
 - 已存在的 task card id 不重写；新 id 不再派生。
 

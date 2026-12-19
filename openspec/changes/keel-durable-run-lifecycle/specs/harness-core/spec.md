@@ -22,7 +22,7 @@
 
 ### Requirement: 组并发槽位与用户配额
 
-每个 Group MUST 用 `max_concurrent_runs` 限制同时运行的 Run；槽位满时 MUST 明确排队或拒绝（429 + `retry_after`），不得静默丢弃。用户配额 MUST 在 DB 侧跨组聚合，分组不得成为超卖通道。槽位计数以 Run 行为准：`pending`、以及有活跃 Attempt 的 `running/canceling` Run 占槽；`queued` 不占槽；`canceled/done/failed` 不占槽。canceling 在该 Attempt 结束或恢复终态化时 MUST 释放槽位并触发 FIFO promotion。
+每个 Group MUST 用 `max_concurrent_runs` 限制同时运行的 Run；`max_concurrent_runs = 0` MUST 表示无组级上限（部署 worker 并发和租户配额仍生效）；槽位满时 MUST 明确排队或拒绝（429 + `retry_after`），不得静默丢弃。用户配额 MUST 在 DB 侧跨组聚合，分组不得成为超卖通道。槽位计数以 Run 行为准：`pending`、以及有活跃 Attempt 的 `running/canceling` Run 占槽；`queued` 不占槽；`canceled/done/failed` 不占槽。canceling 在该 Attempt 结束或恢复终态化时 MUST 释放槽位并触发 FIFO promotion。
 
 #### Scenario: 组满时的可解释失败
 - **WHEN** 组内已有 `max_concurrent_runs` 个 Run 在跑，第 N+1 个请求到达
@@ -44,3 +44,27 @@
 - **WHEN** 另一个 Run 请求同一组槽位
 - **THEN** R 仍占一个槽直到 Attempt 结束/恢复
 - **AND** 恢复终态化后只释放一次
+
+## ADDED Requirements
+
+### Requirement: Claim admission enforces the full placement contract
+
+Claim admission MUST enforce the full placement contract in one transaction under the tenant placement advisory lock: placement lease, group status, tenant quota, group memory, and group concurrency. `max_concurrent_runs=0` means no group limit. A failed check MUST leave the Run `queued/placement` with `queue_block_reason`, no Attempt and no slot; the placement reconciler owns retry/re-home. Input MUST NOT reserve a Run or slot before commit.
+
+#### Scenario: zero group limit admits immediately
+- **GIVEN** a pending head Run in an active group with `max_concurrent_runs=0`
+- **WHEN** claim performs admission
+- **THEN** it starts without entering the placement queue
+- **AND** tenant quota and other group checks still apply
+
+#### Scenario: quota, memory or status blocks without starting
+- **GIVEN** the tenant quota is exhausted, the group memory budget is unavailable, or the group is draining
+- **WHEN** claim performs admission
+- **THEN** the Run moves to `queued/placement` with the matching `queue_block_reason`
+- **AND** no Attempt or slot is created until the reconciler retries
+
+#### Scenario: missing placement is reconciled
+- **GIVEN** a session has a non-terminal Run but no active placement row
+- **WHEN** claim runs
+- **THEN** the Run stays queued with `placement_unavailable`
+- **AND** the placement reconciler assigns the session and a later claim starts it
