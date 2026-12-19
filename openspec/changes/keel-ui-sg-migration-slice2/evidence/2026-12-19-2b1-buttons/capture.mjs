@@ -524,11 +524,32 @@ async function captureIconMatrix(chrome, base, viewport, theme, names) {
 
 
 const FACADE_PROBE = `(() => {
-  const parse = (s) => { const m = s.match(/rgba?\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)(?:,\\s*([\\d.]+))?\\)/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+  // Computed colors may be rgb(), rgba(), color(srgb …) or a resolved
+  // color-mix(); CSS color() used to fall through the old rgb-only parser and
+  // make every background look like the page. Resolve any CSS color through a
+  // 1x1 canvas, with the rgb parser as a fallback.
+  const parsed = (s) => { const m = String(s).match(/rgba?\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)(?:,\\s*([\\d.]+))?\\)/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+  const resolveColor = (value) => {
+    if (!value || value === "transparent") return [0, 0, 0, 0];
+    const rgb = parsed(value);
+    if (rgb) return rgb;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1; canvas.height = 1;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = value;
+      ctx.fillRect(0, 0, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 1).data;
+      return [d[0], d[1], d[2], d[3] / 255];
+    } catch { return [0, 0, 0, 0]; }
+  };
   const lum = (c) => { const x = c.slice(0,3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]; };
   const composite = (fg, bg) => [0,1,2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
-  const bgOf = (el) => { let n = (getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)" && el.firstElementChild) ? el.firstElementChild : el; let acc = [255,255,255]; while (n) { const p = parse(getComputedStyle(n).backgroundColor); if (p && p[3] > 0) { acc = composite(p, acc); if (p[3] >= 0.999) break; } n = n.parentElement; } return acc; };
-  const fgOf = (el) => { const nodes = [...el.querySelectorAll("*")].filter((n) => n.children.length === 0 && (n.textContent || "").trim() === "Aa"); const n = nodes[0] ?? el; return parse(getComputedStyle(n).color) ?? [0,0,0,1]; };
+  // Collect the layer stack from the element up, then composite bottom-up:
+  // a tint on the pill must stay over the page, not be replaced by it.
+  const bgOf = (el) => { let n = (resolveColor(getComputedStyle(el).backgroundColor)[3] === 0 && el.firstElementChild) ? el.firstElementChild : el; const layers = []; while (n) { const p = resolveColor(getComputedStyle(n).backgroundColor); if (p[3] > 0) { layers.push(p); if (p[3] >= 0.999) break; } n = n.parentElement; } let acc = [255,255,255]; for (let i = layers.length - 1; i >= 0; i--) acc = composite(layers[i], acc); return acc; };
+  const fgOf = (el) => { const nodes = [...el.querySelectorAll("*")].filter((n) => n.children.length === 0 && (n.textContent || "").trim() === "Aa"); const n = nodes[0] ?? el; return resolveColor(getComputedStyle(n).color); };
   const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return +(((Math.max(l1,l2) + 0.05) / (Math.min(l1,l2) + 0.05)).toFixed(2)); };
   const out = { contrast: { badges: {}, buttons: {} }, sizes: {}, opacity: {}, selected: {} };
   for (const v of ["default","secondary","destructive","outline","success","warning","info","ghost"]) {
@@ -558,6 +579,42 @@ const FACADE_PROBE = `(() => {
   out.selected.primarySelected = selectedPrimary ? getComputedStyle(selectedPrimary).backgroundColor : null;
   const selectedIcon = document.querySelector('[data-testid="facade-state-iconbutton-selected"]');
   out.selected.iconbutton = selectedIcon ? getComputedStyle(selectedIcon).backgroundColor : null;
+
+  const rect = (el) => el ? { left: el.getBoundingClientRect().left, top: el.getBoundingClientRect().top, right: el.getBoundingClientRect().right, bottom: el.getBoundingClientRect().bottom, width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height } : null;
+  const center = (r) => r ? { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 } : null;
+  const leaf = (text, root) => [...(root ?? document).querySelectorAll("*")].find((n) => n.children.length === 0 && (n.textContent || "").trim() === text);
+  const labelEl = (id, text) => { const root = document.querySelector('[data-testid="' + id + '"]'); return root ? leaf(text, root) : null; };
+
+  const defaultLabel = labelEl("facade-button-default", "Aa");
+  out.layout = {
+    buttonFontSize: defaultLabel ? getComputedStyle(defaultLabel).fontSize : null,
+    buttonWidth: w("facade-button-default"),
+  };
+  const disabled = document.querySelector('[data-testid="facade-state-disabled-iconlabel"]');
+  if (disabled) {
+    const br = rect(disabled);
+    const lr = rect(leaf("Export CSV", disabled));
+    const ir = rect(disabled.querySelector("canvas, svg, img"));
+    out.layout.disabledIconLabel = {
+      button: br && { width: Math.round(br.width), height: Math.round(br.height) },
+      label: lr && { width: Math.round(lr.width), height: Math.round(lr.height) },
+      icon: ir && { width: Math.round(ir.width), height: Math.round(ir.height) },
+      sameLine: !!(ir && lr && Math.abs(center(ir).y - center(lr).y) <= 2),
+      singleLine: !!(lr && lr.height <= 24),
+      inside: !!(br && lr && lr.left >= br.left - 0.5 && lr.right <= br.right + 0.5 && lr.top >= br.top - 0.5 && lr.bottom <= br.bottom + 0.5),
+      row: !!(br && Math.round(br.height) === 28),
+    };
+  }
+  const disabledIcon = document.querySelector('[data-testid="facade-state-disabled-iconbutton"]');
+  if (disabledIcon) {
+    const br = rect(disabledIcon);
+    const ir = rect(disabledIcon.querySelector("canvas, svg, img"));
+    out.layout.disabledIconButton = {
+      button: br && { width: Math.round(br.width), height: Math.round(br.height) },
+      glyph: ir && { width: Math.round(ir.width), height: Math.round(ir.height) },
+      centered: !!(br && ir && Math.abs(center(br).x - center(ir).x) <= 1.5 && Math.abs(center(br).y - center(ir).y) <= 1.5),
+    };
+  }
   return out;
 })()`;
 
@@ -581,26 +638,90 @@ const clipOf = async (chrome, testID, pad = 8) => chrome.evaluate(`(() => {
   return right - left > 1 && bottom - top > 1 ? { x: left, y: top, width: right - left, height: bottom - top } : null;
 })()`);
 
+/** The tooltip state's clip must contain the anchored control and the tooltip
+ * body (the first capture clipped only the 44px button and showed the tooltip's
+ * bottom edge). */
+const clipOfTooltip = async (chrome, testID, text, pad = 12) => chrome.evaluate(`(() => {
+  const el = document.querySelector('[data-testid=' + JSON.stringify(${JSON.stringify(testID)}) + ']');
+  if (!el) return null;
+  el.scrollIntoView({ block: "center", inline: "nearest" });
+  const leaf = [...document.querySelectorAll("*")].find((n) => n.children.length === 0 && (n.textContent || "").trim() === ${JSON.stringify(text)});
+  if (!leaf) return null;
+  const a = el.getBoundingClientRect();
+  const b = leaf.getBoundingClientRect();
+  const left = Math.max(0, Math.floor(Math.min(a.left, b.left) - ${pad}));
+  const top = Math.max(0, Math.floor(Math.min(a.top, b.top) - ${pad}));
+  const right = Math.min(window.innerWidth, Math.ceil(Math.max(a.right, b.right) + ${pad}));
+  const bottom = Math.min(window.innerHeight, Math.ceil(Math.max(a.bottom, b.bottom) + ${pad}));
+  return right - left > 1 && bottom - top > 1 ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+})()`);
+
+const contrastOf = async (chrome, testID) => chrome.evaluate(`(() => {
+  const parsed = (s) => { const m = String(s).match(/rgba?\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)(?:,\\s*([\\d.]+))?\\)/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+  const resolveColor = (value) => {
+    if (!value || value === "transparent") return [0, 0, 0, 0];
+    const rgb = parsed(value);
+    if (rgb) return rgb;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1; canvas.height = 1;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = value;
+      ctx.fillRect(0, 0, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 1).data;
+      return [d[0], d[1], d[2], d[3] / 255];
+    } catch { return [0, 0, 0, 0]; }
+  };
+  const lum = (c) => { const x = c.slice(0,3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]; };
+  const composite = (fg, bg) => [0,1,2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+  const el = document.querySelector('[data-testid=' + JSON.stringify(${JSON.stringify(testID)}) + ']');
+  if (!el) return null;
+  const label = [...el.querySelectorAll("*")].find((n) => n.children.length === 0 && (n.textContent || "").trim() === "Aa") ?? el;
+  const fg = resolveColor(getComputedStyle(label).color);
+  const layers = [];
+  let n = el;
+  while (n) { const p = resolveColor(getComputedStyle(n).backgroundColor); if (p[3] > 0) { layers.push(p); if (p[3] >= 0.999) break; } n = n.parentElement; }
+  let acc = [255,255,255];
+  for (let i = layers.length - 1; i >= 0; i--) acc = composite(layers[i], acc);
+  const l1 = lum(fg), l2 = lum(acc);
+  return { foreground: getComputedStyle(label).color, background: getComputedStyle(el).backgroundColor, compositedBackground: acc.map((v) => Math.round(v)), ratio: +(((Math.max(l1,l2) + 0.05) / (Math.min(l1,l2) + 0.05)).toFixed(2)) };
+})()`);
+
+/** The keyboard focus ring must keep the call-site inset (-2px), not sg's
+ * default outset (1px). */
+const outlineOf = async (chrome, testID) => chrome.evaluate(`(() => {
+  const el = document.querySelector('[data-testid=' + JSON.stringify(${JSON.stringify(testID)}) + ']');
+  if (!el) return null;
+  const s = getComputedStyle(el);
+  return { offset: s.outlineOffset, width: s.outlineWidth, style: s.outlineStyle, color: s.outlineColor };
+})()`);
+
 async function captureFacadeStates(chrome, base, viewport, theme, errors) {
   await chrome.viewport(viewport.width, viewport.height);
   await chrome.navigateWithAppearance(`${base}/`, theme, ICONS_APPEARANCE_KEY);
   await chrome.wait(`document.querySelector('[data-testid="facade-states"]')`, 30000);
   await pause(300);
   const shots = [];
-  const shoot = async (state, testID, action) => {
+  const shoot = async (state, testID, action, after, clipOfState = () => clipOf(chrome, testID), measure) => {
     await chrome.evaluate(`document.querySelector('[data-testid=' + JSON.stringify(${JSON.stringify(testID)}) + ']').scrollIntoView({ block: "center", inline: "nearest" })`);
     await pause(120);
     if (action) await action();
-    const clip = await clipOf(chrome, testID);
+    const extra = measure ? await measure() : null;
+    const clip = await clipOfState();
     if (!clip) {
       errors.push(`state ${state} ${viewport.name} ${theme}: no clip`);
+      if (after) await after();
       return;
     }
     const file = path.join(outDir, "shots", "state", `${state}-${viewport.name}-${theme}.png`);
     const buffer = await chrome.screenshot(file, clip);
-    shots.push({ state, viewport: viewport.name, height: viewport.height, theme, file: rel(file), sha256: sha256(buffer), brightness: brightnessOfPng(buffer) });
+    if (state === "tooltip" && (clip.height < 60 || clip.width < 100)) errors.push(`tooltip clip ${viewport.name} ${theme}: ${clip.width}x${clip.height} does not include the body`);
+    if (measure && extra && "ratio" in extra && !(extra.ratio >= 4.5)) errors.push(`state contrast ${state} ${viewport.name} ${theme}: ${extra.ratio}`);
+    shots.push({ state, viewport: viewport.name, height: viewport.height, theme, file: rel(file), sha256: sha256(buffer), brightness: brightnessOfPng(buffer), clip, ...(extra ?? {}) });
+    if (after) await after();
   };
-  for (const [state, id] of [["selected", "facade-state-selected"], ["selected-primary", "facade-state-selected-primary"], ["loading", "facade-state-loading"], ["disabled", "facade-state-disabled"]]) {
+  for (const [state, id] of [["selected", "facade-state-selected"], ["selected-primary", "facade-state-selected-primary"], ["loading", "facade-state-loading"], ["disabled", "facade-state-disabled"], ["disabled-iconlabel", "facade-state-disabled-iconlabel"], ["disabled-iconbutton", "facade-state-disabled-iconbutton"]]) {
     await shoot(state, id);
   }
   const interactive = "facade-state-interactive";
@@ -609,9 +730,35 @@ async function captureFacadeStates(chrome, base, viewport, theme, errors) {
     await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
     await pause(250);
   });
-  await shoot("focus", interactive, async () => {
-    await chrome.evaluate(`document.querySelector('[data-testid="${interactive}"]').focus()`);
-    await pause(200);
+  const destructive = "facade-button-destructive";
+  const destructivePoint = () => chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="${destructive}"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  await shoot("destructive-hover", destructive, async () => {
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await destructivePoint()) });
+    await pause(300);
+  }, undefined, undefined, () => contrastOf(chrome, destructive));
+  await shoot("destructive-press", destructive, async () => {
+    await chrome.evaluate("document.activeElement?.blur?.(); document.body.focus?.();");
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...(await destructivePoint()), button: "left", clickCount: 1 });
+    await pause(180);
+  }, async () => {
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...(await destructivePoint()), button: "left", clickCount: 1 });
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+    await pause(120);
+  }, undefined, () => contrastOf(chrome, destructive));
+  // Press before focus: any earlier `.focus()` would leave its ring in this
+  // shot, so the press state is taken with a blurred page and released before
+  // the focus shot.
+  await shoot("press", interactive, async () => {
+    await chrome.evaluate("document.activeElement?.blur?.(); document.body.focus?.();");
+    const point = await chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="${interactive}"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
+    await pause(180);
+  }, async () => {
+    const point = await chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="${interactive}"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
+    await chrome.evaluate("document.activeElement?.blur?.(); document.body.focus?.();");
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+    await pause(120);
   });
   await shoot("tooltip", "facade-tooltip-button", async () => {
     const point = await chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="facade-tooltip-button"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
@@ -619,14 +766,26 @@ async function captureFacadeStates(chrome, base, viewport, theme, errors) {
     await pause(900);
     const text = await chrome.evaluate("document.body.innerText");
     if (!text.includes("Tooltip body")) errors.push(`tooltip ${viewport.name} ${theme}: tooltip did not open`);
+  }, undefined, () => clipOfTooltip(chrome, "facade-tooltip-button", "Tooltip body"));
+  const tabFocus = async (fromID, targetID, shift) => {
+    await chrome.evaluate(`document.querySelector('[data-testid=' + JSON.stringify(${JSON.stringify(fromID)}) + ']').focus()`);
+    const modifiers = shift ? 8 : 0;
+    await chrome.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9, modifiers });
+    await chrome.cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9, modifiers });
+    await pause(200);
+    const active = await chrome.evaluate("document.activeElement?.getAttribute?.('data-testid') ?? ''");
+    if (active !== targetID) errors.push(`focus ${targetID} ${viewport.name} ${theme}: active is ${active}`);
+  };
+  await shoot("focus", interactive, async () => {
+    await tabFocus("facade-state-focus-inset", interactive, true);
   });
-  await shoot("press", interactive, async () => {
-    const point = await chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="${interactive}"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
-    await chrome.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
-    await pause(180);
+  await shoot("focus-inset", "facade-state-focus-inset", async () => {
+    await tabFocus(interactive, "facade-state-focus-inset", false);
+  }, undefined, undefined, async () => {
+    const outline = await outlineOf(chrome, "facade-state-focus-inset");
+    if (outline?.offset !== "-2px" || outline?.width !== "2px") errors.push(`focus inset ${viewport.name} ${theme}: ${JSON.stringify(outline)}`);
+    return { outline };
   });
-  const point = await chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="${interactive}"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
-  await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
   return shots;
 }
 
@@ -860,7 +1019,7 @@ async function main() {
   try {
     for (const viewport of VIEWPORTS) {
       for (const theme of THEMES) {
-        if (only !== "screens") {
+        if (only !== "screens" && only !== "states") {
         for (const item of KIT_ENTRIES) {
           for (const state of item.states) {
             const label = `${item.id}-${item.variant}-${state}`;
@@ -910,7 +1069,7 @@ async function main() {
           }
         }
         }
-        if (only !== "kit") {
+        if (only !== "kit" && only !== "states") {
         for (const screen of SCREENS) {
           const before = await captureScreen(chrome, url(beforeApp), screen, viewport, theme, APP_APPEARANCE_KEY);
           const beforeFile = path.join(outDir, "shots", "before", `${screen.id}-${viewport.name}-${theme}.png`);
@@ -1030,7 +1189,21 @@ async function main() {
         if (probe.opacity["facade-state-disabled"] !== "0.5") errors.push(`disabled opacity ${viewport.name} ${theme}: ${probe.opacity["facade-state-disabled"]}`);
         if (probe.selected.primary !== probe.selected.primarySelected) errors.push(`primary selected surface ${viewport.name} ${theme}: ${probe.selected.primary} vs ${probe.selected.primarySelected}`);
         if (probe.selected.iconbutton !== "rgba(0, 0, 0, 0)") errors.push(`iconbutton selected surface ${viewport.name} ${theme}: ${probe.selected.iconbutton}`);
-        contrastShots.push({ viewport: viewport.name, height: viewport.height, theme, ...probe, ok: sizeOk });
+        const layout = probe.layout ?? {};
+        const disabledLayout = layout.disabledIconLabel;
+        const layoutOk =
+          layout.buttonFontSize === "15px" &&
+          layout.buttonWidth > 0 &&
+          !!disabledLayout &&
+          disabledLayout.sameLine === true &&
+          disabledLayout.singleLine === true &&
+          disabledLayout.inside === true &&
+          disabledLayout.row === true &&
+          !!layout.disabledIconButton &&
+          layout.disabledIconButton.centered === true &&
+          layout.disabledIconButton.glyph?.width === 16;
+        if (!layoutOk) errors.push(`disabled layout ${viewport.name} ${theme}: ${JSON.stringify(layout)}`);
+        contrastShots.push({ viewport: viewport.name, height: viewport.height, theme, ...probe, ok: sizeOk && layoutOk });
         const states = await captureFacadeStates(chrome, url(afterIcons), viewport, theme, errors);
         stateShots.push(...states);
         stateShots.push(await captureDestructiveDialog(chrome, url(afterDialog), viewport, theme));
