@@ -448,7 +448,7 @@ const heightOf = (view: Awaited<ReturnType<typeof openBoard>>, selector: string)
   return box!.height;
 };
 
-test("WEB: 1440 控件按角色落到 kit 尺寸令牌（按钮 34 / tabs 38 / dense 28）", async () => {
+test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 38 / dense 34）", async () => {
   const view = await openBoard(1440);
   if (!(await browserTarget(view))) return;
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
@@ -462,11 +462,12 @@ test("WEB: 1440 控件按角色落到 kit 尺寸令牌（按钮 34 / tabs 38 / d
   expect(heightOf(view, "id:board-filter-archive")).toBe(34);
   await view.press("id:board-filter-done");
   await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
-  // View tabs are the 38px tab line; dense chrome (shortcut icon) stays 28.
+  // View tabs are the 38px tab line; the shortcut action keeps a desktop label,
+  // so it is an sg md Button (34), not the old 28px dense chrome.
   expect(heightOf(view, "id:board-view-queue")).toBe(38);
   expect(heightOf(view, "id:board-state-tab-open")).toBe(38);
-  expect(heightOf(view, "id:board-shortcuts")).toBe(28);
-  // The sheet's fields and footer use the same field height, not 28.
+  expect(heightOf(view, "id:board-shortcuts")).toBe(34);
+  // The sheet's fields and footer share the same 34px sg md control.
   await view.press("id:board-new-task");
   await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
   expect(heightOf(view, "id:board-new-task-channel")).toBe(34);

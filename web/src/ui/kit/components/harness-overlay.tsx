@@ -83,7 +83,7 @@ function Harness() {
         testID="tooltip-target"
         variant="outline"
         label="带提示的按钮"
-        tooltip={<Tooltip label="保存并继续" />}
+        tooltip="保存并继续"
       />
 
       {/* A controlled tooltip: the app opens it, so the terminal host shows the

@@ -1,36 +1,39 @@
-// C1 · Badge — slice 2B-1: a thin compatibility facade over Solid Glass's
-// `Badge` (issue #519, change keel-ui-sg-migration-slice2). Keel keeps its
-// `variant`/`onPress`/`icon`/`truncate` contract and 47 call sites; the old
-// tint/finish tables are deleted. sg supplies the tone's state/rim layer; the
-// visible surface and the 20px/12px/1px box stay Keel's.
+// C1 · Badge — issue #528 S1: consume Solid Glass as-is.
 //
-// Props (unchanged public contract)
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | variant | "default" \| "secondary" \| "destructive" \| "outline" \| "success" \| "warning" \| "info" \| "ghost" | "default" | mapped to sg tones; `info`/`ghost` have no sg tone and keep the kit's tint/ink as recorded fallbacks |
-// | label | string? | – | text; omit when `children` carries it |
-// | icon | IconName? | – | leading glyph in the variant's ink; Keel-only names fall back to Keel's `Icon` |
-// | children | JSX.Element? | – | richer content (counters, dots) |
-// | onPress | () => void? | – | interactive badge; sg's Badge is not pressable, so the facade wraps it in a pressable View |
-// | disabled | boolean? | false | dims and removes the press target |
-// | accessibilityLabel | string? | default | what screen readers say |
-// | testID | string? | – | `id:` selector for tests |
-// | truncate | boolean? | false | one line, ellipsis: a badge wider than its column shrinks instead of overflowing it |
+// Slice 2B-1 (#521) repainted sg's Badge with Keel's old 20px/12px/1px pill,
+// Keel tints, borders and ink. Issue #528 reverts that: the height, font,
+// padding, tone, surface and rim are sg-v1.4.0's native `Badge` at `size="md"`.
+// Keel keeps only the product contract the 47 call sites need.
 //
-// Contrast: success/warning/destructive labels use `foreground`, not the hue
-// (the old face measured those hues at 2.46–3.85:1 on their own tint in
-// light). The pill keeps the kit's 20px box, 1px border and 12px label; the
-// tone only supplies sg's state/rim layer. A call site's `borderColor`
-// therefore stays visible, including model-picker's warning outline.
+// Kept adapters
+// - `variant` names map to sg tones; `info` and `ghost` have no sg tone and
+//   stay on `secondary` (the recorded fallback).
+// - the interactive badge keeps its outer pressable View (sg's Badge is not
+//   pressable): role, disabled, a11y label, testID, hover/focus affordance.
+// - `truncate` keeps its one-line ellipsis and the layout split that puts
+//   `alignSelf`/`flexShrink`/margins on the wrapper and visual keys on the pill.
+// - `icon` maps through `glassIconName`; the three names sg still lacks
+//   (`filter`, `eye`, `eye-off`) draw Keel's glyph inside sg's Badge. Only the
+//   glyph is Keel's; the surface, padding and label are sg's.
+// - `disabled` dims the pill (0.5): sg's Badge has no disabled state and the
+//   product still reads a disabled badge as unavailable.
+//
+// Known S1 changes
+// - No Keel 1px frame: sg's tone supplies its own rim/shadow. A call site's
+//   `borderColor` (model-picker's warning outline) no longer paints because sg
+//   draws the edge as a box-shadow; recorded, not shimmed.
+// - Labels use sg's `toneInk` for status tones. sg-v1.4.0 mixes the tone toward
+//   the foreground so light/dark clear WCAG 4.5:1; the evidence report asserts
+//   that instead of Keel colouring anything.
 //
 // NSH updates bindings instead of re-running a child component, so every
-// prop-derived value is an accessor read in JSX; the tone (which sg snapshots
-// at mount) keys the `Each`, while an icon change remounts only the glyph.
+// prop-derived value is read inside JSX; the tone (which sg snapshots at mount)
+// keys the `Each`, while an icon change remounts only the glyph.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
-import { Badge as GlassBadge, Icon as GlassIcon, type BadgeTone } from "../../solid-glass";
+import { Text, token, View } from "nsh";
+import { Badge as GlassBadge, Icon as GlassIcon, toneInk, type BadgeTone } from "../../solid-glass";
 import { Icon, type IconName } from "../../icons";
-import { alpha, color, radius, space, typeScale, weight } from "../tokens";
+import { alpha, color, radius } from "../tokens";
 import { corners, mergeStyle } from "./styles";
 import { glassIconName } from "./icon-alias";
 
@@ -45,7 +48,7 @@ export type BadgeVariant =
   | "ghost";
 
 /** The sg tone each Keel variant rides. `info`/`ghost` have no sg tone; they
- * take `secondary` and repaint its surface/ink below. */
+ * take `secondary`. */
 const TONE: Record<BadgeVariant, BadgeTone> = {
   default: "default",
   secondary: "secondary",
@@ -57,72 +60,15 @@ const TONE: Record<BadgeVariant, BadgeTone> = {
   ghost: "secondary",
 };
 
-/** The resting face of each variant. Keel owns this, so a theme switch and the
- * app build cannot lose the pill (sg's tone material is only the motion/rim
- * layer beneath it). Read inside render: tokens are appearance-dependent. */
-const surfaceOf = (variant: BadgeVariant): ViewStyle => {
-  switch (variant) {
-    case "default":
-      return { backgroundColor: color.primary };
-    case "secondary":
-      return { backgroundColor: color.secondary };
-    case "destructive":
-      return { backgroundColor: alpha(color.destructive, 0.14) };
-    case "success":
-      return { backgroundColor: color.successTint };
-    case "warning":
-      return { backgroundColor: color.warningTint };
-    case "info":
-      return {
-        backgroundColor: color.infoTint,
-        boxShadow: `inset 0 1px 0 ${alpha(color.info, 0.3)}, inset 0 0 0 1px ${alpha(color.info, 0.24)}`,
-      };
-    case "ghost":
-      return { backgroundColor: "transparent", boxShadow: "none" };
-    case "outline":
-    default:
-      return { backgroundColor: "transparent" };
-  }
-};
-
-/** The visible 1px frame each variant carries (the old badge always had one);
- * a call site's `borderColor` overrides it through `style`. Read inside render. */
-const borderOf = (variant: BadgeVariant): string => {
-  switch (variant) {
-    case "outline":
-      return color.border;
-    case "destructive":
-      return alpha(color.destructive, 0.3);
-    case "success":
-      return alpha(color.success, 0.3);
-    case "warning":
-      return alpha(color.warning, 0.3);
-    case "info":
-      return alpha(color.info, 0.3);
-    default:
-      return "transparent";
-  }
-};
-
-/** The label/icon ink. Status hues stay `foreground` (WCAG 1.4.3 on the tint:
- * light success 2.77, warning 2.46, info 3.38, destructive 3.85 before; the
- * foreground ink measures 8.26–8.72 light and 7.19–7.73 dark). */
-const inkOf = (variant: BadgeVariant): string => {
-  switch (variant) {
-    case "default":
-      return color.primaryForeground;
-    case "secondary":
-      return color.secondaryForeground;
-    case "ghost":
-      return color.mutedForeground;
-    case "destructive":
-    case "success":
-    case "warning":
-    case "info":
-    case "outline":
-    default:
-      return color.foreground;
-  }
+/** sg's badge ink for a tone (`badgeInk` in sg-v1.4.0). Read only by the two
+ * composed paths (Keel-only glyph, truncate) so their label matches the native
+ * one; the native path never reads it. Status tones go through sg's `toneInk`,
+ * the same 40/60 mix that keeps them readable in both appearances. */
+const badgeInk = (tone: BadgeTone): string => {
+  if (tone === "default") return token("primary-foreground");
+  if (tone === "destructive" || tone === "success" || tone === "warning") return toneInk(tone);
+  if (tone === "outline") return token("foreground");
+  return token("secondary-foreground");
 };
 
 /** The layout keys a call site puts on the badge (`alignSelf: "flex-start"`,
@@ -153,14 +99,16 @@ function BadgeGlyph(props: { name: IconName; tint: string }) {
       {() => {
         const glass = glassIconName(props.name);
         return glass === null ? (
-          <Icon name={props.name} size={11} tint={props.tint} />
+          <Icon name={props.name} size={12} tint={props.tint} />
         ) : (
-          <GlassIcon name={glass} size={11} tint={props.tint} stroke={1.8} />
+          <GlassIcon name={glass} size={12} tint={props.tint} stroke={1.8} />
         );
       }}
     </Each>
   );
 }
+
+const hasGlassGlyph = (name: IconName | undefined): boolean => name !== undefined && glassIconName(name) !== null;
 
 export function Badge(props: {
   variant?: BadgeVariant;
@@ -175,47 +123,52 @@ export function Badge(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const variant = () => props.variant ?? "default";
-  const ink = () => inkOf(variant());
+  const tone = () => TONE[variant()];
   const interactive = () => props.onPress !== undefined;
   const truncate = () => props.truncate === true;
+  // sg's label slot cannot carry an ellipsis or a Keel-only leading glyph, so
+  // those two props compose the same sg surface with an explicit label.
+  const compose = () => truncate() || (props.icon !== undefined && !hasGlassGlyph(props.icon));
+  const pillStyle = () =>
+    mergeStyle(
+      props.disabled ? { opacity: 0.5 } : null,
+      truncate() ? { flexShrink: 1, minWidth: 0 } : null,
+      splitStyle(props.style, false),
+    );
+  const labelText = () => (
+    <Text
+      style={{
+        fontSize: 11,
+        fontWeight: "500",
+        color: badgeInk(tone()),
+        ...(truncate() ? { numberOfLines: 1, textOverflow: "ellipsis", flexShrink: 1, minWidth: 0 } : null),
+      }}
+    >
+      {props.label ?? ""}
+    </Text>
+  );
 
   const pill = (
-    <Each of={[variant()]} key={(tone) => tone}>
-      {() => (
-        <GlassBadge
-          tone={TONE[variant()]}
-          size="md"
-          style={mergeStyle(
-            {
-              height: 20,
-              paddingHorizontal: space.sm,
-              gap: space.xxs,
-              justifyContent: "center",
-              borderWidth: 1,
-              borderColor: borderOf(variant()),
-            },
-            surfaceOf(variant()),
-            props.disabled ? { opacity: 0.5 } : null,
-            truncate() ? { flexShrink: 1, minWidth: 0 } : null,
-            splitStyle(props.style, false),
-          )}
-        >
-          {props.icon ? <BadgeGlyph name={props.icon} tint={ink()} /> : null}
-          {props.label ? (
-            <Text
-              style={{
-                fontSize: typeScale.sm,
-                fontWeight: weight.medium,
-                color: ink(),
-                ...(truncate() ? { numberOfLines: 1, textOverflow: "ellipsis", flexShrink: 1, minWidth: 0 } : null),
-              }}
-            >
-              {props.label}
-            </Text>
-          ) : null}
-          {props.children}
-        </GlassBadge>
-      )}
+    <Each of={[variant()]} key={(toneKey) => toneKey}>
+      {() =>
+        !compose() ? (
+          <GlassBadge
+            tone={tone()}
+            size="md"
+            label={props.label}
+            icon={props.icon ? glassIconName(props.icon) ?? undefined : undefined}
+            style={pillStyle()}
+          >
+            {props.children}
+          </GlassBadge>
+        ) : (
+          <GlassBadge tone={tone()} size="md" style={pillStyle()}>
+            {props.icon ? <BadgeGlyph name={props.icon} tint={badgeInk(tone())} /> : null}
+            {props.label ? labelText() : null}
+            {props.children}
+          </GlassBadge>
+        )
+      }
     </Each>
   );
 
@@ -227,7 +180,7 @@ export function Badge(props: {
       onPress={interactive() && !props.disabled ? props.onPress : undefined}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityState={{ disabled: Boolean(props.disabled) }}
-      hoverStyle={interactive() && !props.disabled ? { backgroundColor: alpha(ink(), 0.08) } : undefined}
+      hoverStyle={interactive() && !props.disabled ? { backgroundColor: alpha(badgeInk(tone()), 0.08) } : undefined}
       focusStyle={
         interactive()
           ? {

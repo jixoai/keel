@@ -43,7 +43,6 @@ import {
   ScrollArea,
   Separator,
   Spinner,
-  Tooltip,
   alpha,
   color,
   font,
@@ -169,7 +168,7 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
         label={label()}
         selected={!!session()}
         accessibilityLabel={t("modelPicker.chip.a11y", { name: label() })}
-        tooltip={detail() ? <Tooltip label={detail()} /> : undefined}
+        tooltip={detail() || undefined}
         onPress={() => openModelPicker()}
       />
     </If>
@@ -257,7 +256,7 @@ function PickerModelRow(props: { model: () => ModelView }) {
             size="sm"
             label={displayNameOf(props.model().modelId)}
             accessibilityLabel={t("modelPicker.row.a11y", { name: displayNameOf(props.model().modelId) })}
-            tooltip={<Tooltip label={`${props.model().providerId}/${props.model().modelId}`} />}
+            tooltip={`${props.model().providerId}/${props.model().modelId}`}
             selected={isCurrent()}
             style={touchTargetStyle(isMobile())}
             onPress={() => selectModel(props.model())}
@@ -541,7 +540,7 @@ export function SessionModelPicker() {
             icon="refresh"
             label={t("modelPicker.reset")}
             accessibilityLabel={t("modelPicker.resetA11y")}
-            tooltip={<Tooltip label={t("modelPicker.resetTooltip")} />}
+            tooltip={t("modelPicker.resetTooltip")}
             disabled={!session()}
             style={touchTargetStyle(isMobile())}
             onPress={() => store.setSessionSelection(null)}

@@ -1,0 +1,85 @@
+# Tasks — keel-ui-sg-as-is (S1)
+
+Issue #528 (Refs #485). S1 removes the 2B-1 Keel visual layer from
+Button/IconButton/Badge and consumes `sg-v1.4.0` as-is. S2–S4 are direction only
+in this change.
+
+## 0. Setup
+
+- [x] 0.1 `git fetch origin`; worktree `/…/.worktrees/keel-sg-asis`, branch
+  `feat/sg-as-is` from `origin/main` `eabdd083`, then rebased onto the
+  `sg-v1.4.0` bump (`ff3cc5f`) once it merged.
+- [x] 0.2 `git submodule update --init third_party/nsh-solid-glass`; developed
+  against `ff3cc5f` (`sg-v1.4.0`, 141 Lucide names).
+
+## 1. OpenSpec
+
+- [x] 1.1 Add `openspec/changes/keel-ui-sg-as-is/` with `proposal.md`,
+  `tasks.md` and the `solid-glass-adoption` spec delta.
+- [x] 1.2 Record S1 plus the S2 (Shell), S3 (remaining primitives) and S4
+  (delete old kit styles/tokens/files) direction.
+- [x] 1.3 `pnpm exec openspec validate keel-ui-sg-as-is --strict` is valid.
+
+## 2. S1 implementation
+
+- [x] 2.1 `button.tsx`: delete `glassSizeOf` (surface-family), `SQUARE_PX`,
+  `surfaceOf`, `inkOf` faces, `hoverFaceOf`, `activeFaceOf`, the `styleOf`
+  geometry, the Keel label Text, the native `nsh/base` disabled/destructive/
+  focus branches and the 0.5 disabled fade.
+- [x] 2.2 `button.tsx`: keep variant/size translation (`sm`→sm, `default`/`field`
+  →md, `lg`→lg, `icon`→sg IconButton), icon mapping + sg `leading`/`trailing`
+  slots for the three remaining names, sg native tooltip (one-line hint),
+  hover/active wrappers (API adaptation), `invalidRing`, 44px touch,
+  loading/onPress/disabled/selected/a11y/testID and `ButtonGroup`; keep remount
+  keys.
+- [x] 2.3 `badge.tsx`: delete `surfaceOf`, `borderOf`, `inkOf`, the fixed
+  20px/12px/4px/1px pill and Keel label Text; render sg `Badge` at `size="md"`
+  with sg's `toneInk`.
+- [x] 2.4 `badge.tsx`: keep `TONE` (`info`/`ghost`→`secondary`), the interactive
+  outer View, `truncate`, the layout/visual style split, the three-name icon
+  fallback, and dim disabled badges; do not shim the model-picker `borderColor`.
+- [x] 2.5 `icon-alias.ts`: pure exhaustive map; 53/56 names resolve to sg,
+  `filter`/`eye`/`eye-off` keep Keel's glyph and are recorded.
+- [x] 2.6 No Button/IconButton/Badge import, variant, size or label changes.
+  Four one-line `tooltip` values move from `<Tooltip label>` to sg's native
+  string (session-list ×1, model-picker ×3); the controlled Tooltip harness
+  keeps a wrapper.
+
+## 3. Tests and evidence expectations
+
+- [x] 3.1 `board.web.test.tsx`: the shortcut Button (desktop label) reads sg md
+  34 instead of the old 28.
+- [x] 3.2 `table-geometry.tui.test.tsx`, `settings-about.tui.test.tsx`,
+  `settings-storage.test.tsx`: re-run against the sg Badge; no threshold needed
+  a change for the current fixture widths (the measured thresholds still hold).
+- [ ] 3.3 Evidence `capture.mjs`: assert sg's measured sizes/type/opacity/
+  selected state; do not assert the deleted Keel metrics.
+- [ ] 3.4 Contrast: measure every Button variant and Badge tone; assert
+  light/dark all >=4.5 with no allowlist; a below-threshold pair fails and is
+  reported upstream rather than coloured in Keel.
+
+## 4. Verification
+
+- [ ] 4.1 `cd web && nsh check` — exit 0.
+- [ ] 4.2 `cd web/kit && nsh check` — exit 0; `nsh test` — 61 passed.
+- [ ] 4.3 Affected kit TUI suites (basic, p0, container, toolbar-followup,
+  p1-batch2, p1-coverage) — all pass.
+- [ ] 4.4 `board.web.test.tsx --target web` (full file) — pass; affected screen
+  suites (table-geometry, settings-about, settings-storage) — pass.
+- [ ] 4.5 Gates: `gen-registry --check`, `pages-coverage --check`,
+  `kit-imports`, `solid-glass-imports`, `table-columns`, `ui-alignment`,
+  `kit-icon-lint`, `kit-size-vocabulary`, `kit-size-lint`, `preview-boundary`,
+  `web-tests-shards --check` — all clean.
+- [ ] 4.6 `git diff --check` — clean.
+- [ ] 4.7 Evidence: before `eabdd083` vs after head, 1280/390 × light/dark,
+  component matrix + Board/Records/Teams/Settings-Models/Settings-About/
+  Plugins/Login/Work navigation/System bar/Composer/Model picker, scripted HTML,
+  `UNCOVERED=0`, `sourceDirtyAtCapture` recorded.
+
+## 5. Delivery
+
+- [ ] 5.1 Commit `🤖jixoai/keel@wedge1⌨️` + `🤖 wedge1` trailer; push
+  `feat/sg-as-is`.
+- [ ] 5.2 Open a PR with `Refs #528`, `Refs #485`, the deleted list, the kept
+  adapter list, the visual changes, the >=4.5 contrast result and the evidence
+  path. Do not merge.

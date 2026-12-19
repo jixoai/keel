@@ -70,7 +70,6 @@ import {
   touchHeightProp,
   ScrollArea,
   Skeleton,
-  Tooltip,
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
   alpha,
   box,
@@ -352,7 +351,7 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
                 size="icon"
                 variant="ghost"
                 accessibilityLabel="会话操作"
-                tooltip={<Tooltip label="会话操作" />}
+                tooltip="会话操作"
               />
             }
           >
