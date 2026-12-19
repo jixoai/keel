@@ -398,6 +398,9 @@ func (r *SubagentRunner) ForkAsync(ctx context.Context, req ForkRequest) (Subage
 		StartSeq:         start.Seq,
 	}
 	r.store(record)
+	// The child input is durable: write the parent-side edge. A fork does not
+	// consume sub-agent depth, so the edge names depth 0 and the fork origin.
+	r.emitAgentDispatch(ctx, req.TenantID, req.ParentSessionID, childID, 0, "fork", task)
 	r.emit(HookSubagentStarted, record, map[string]string{
 		"seq":      fmt.Sprintf("%d", start.Seq),
 		"origin":   "fork",

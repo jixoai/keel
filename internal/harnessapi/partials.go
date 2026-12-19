@@ -63,12 +63,14 @@ func (p *partialSource) pump(in <-chan harnessext.Partial, cancelHub func()) (<-
 				if err != nil {
 					continue
 				}
-				select {
-				case out <- httpapi.PartialFrame{Event: "partial", Data: raw}:
-				case <-stop:
-					return
-				default:
-					// Slow client: drop the frame rather than block the run.
+				for _, frame := range partialFrames(partial, raw) {
+					select {
+					case out <- frame:
+					case <-stop:
+						return
+					default:
+						// Slow client: drop the frame rather than block the run.
+					}
 				}
 			}
 		}
@@ -83,3 +85,38 @@ func (p *partialSource) pump(in <-chan harnessext.Partial, cancelHub func()) (<-
 }
 
 const partialBufferFrames = 16
+
+// toolProgressPayload is the normalized transient frame jixoai/keel#524 asks
+// for. It keeps the correlation key (toolCallId) and a millisecond clock.
+type toolProgressPayload struct {
+	ToolCallID string   `json:"toolCallId"`
+	Progress   *float64 `json:"progress,omitempty"`
+	Total      *float64 `json:"total,omitempty"`
+	Message    string   `json:"message,omitempty"`
+	At         int64    `json:"at"`
+}
+
+// partialFrames maps one hub frame to its transport frames. The historical
+// "partial" event is always preserved byte for byte; an MCP progress frame
+// additionally gets the additive "tool.progress" event so a client can key the
+// explicit lifecycle without parsing the envelope. Both are id-less (the SSE
+// handler never writes an id for a partial), so neither moves a cursor.
+func partialFrames(partial harnessext.Partial, raw []byte) []httpapi.PartialFrame {
+	frames := make([]httpapi.PartialFrame, 0, 2)
+	frames = append(frames, httpapi.PartialFrame{Event: "partial", Data: raw})
+	if partial.Type != harnessext.PartialMCPProgress {
+		return frames
+	}
+	at := partial.At
+	payload, err := json.Marshal(toolProgressPayload{
+		ToolCallID: partial.MessageID,
+		Progress:   partial.Progress,
+		Total:      partial.Total,
+		Message:    partial.Message,
+		At:         at.UnixMilli(),
+	})
+	if err != nil {
+		return frames
+	}
+	return append(frames, httpapi.PartialFrame{Event: "tool.progress", Data: payload})
+}

@@ -19,7 +19,7 @@ Core 各包（`internal/kernel`、`internal/loop`、`internal/agentcore`、`inte
 | --- | --- | --- |
 | 这条事件可以落账吗？ | Core（契约内核） | `internal/kernel/validate.go:46` |
 | 此刻谁拥有这个会话？ | Core（租约 + fencing epoch） | `internal/kernel/lease.go:16` |
-| 模型看到什么？ | Harness 宿主装配 + loop | `internal/agent/runner.go:306` |
+| 模型看到什么？ | Harness 宿主装配 + loop | `internal/agent/runner.go:308` |
 | 这次 run 有哪些工具？ | Harness（宿主 registry + 插件工具） | `internal/agenttool/registry.go` |
 | 这个工具可以执行吗？它看到了什么？ | Harness（hooks、审批、策略） | `internal/harnessext/hooks.go:18` |
 | 哪些插件处于激活状态？ | Harness（插件运行时） | `internal/harnessext/plugin.go:216` |
@@ -73,9 +73,9 @@ keel serve（单进程）
 │   ├─ hook 总线        闭集事件、异步、有界队列                    internal/harnessext/hooks.go:318
 │   ├─ 审批             开/答/等/超时/取消 + durable 行             internal/harnessext/decisions.go:692
 │   ├─ 触发器           interval/cron/webhook + 幂等 + 审计         internal/harnessext/triggers.go:364
-│   ├─ 子代理           带预算与结构化结果的子会话                  internal/harnessext/subagent.go:203
-│   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:263
-│   └─ partials         进程本地 token 增量（永不进日志）           internal/harnessext/turns.go:400
+│   ├─ 子代理           带预算与结构化结果的子会话                  internal/harnessext/subagent.go:205
+│   ├─ run 控制         为正在执行的 attempt 注册取消               internal/harnessext/turns.go:321
+│   └─ partials         进程本地 token 增量（永不进日志）           internal/harnessext/turns.go:458
 ├─ 宿主装配             system prompt、技能、工具 registry、MCP     internal/host/host.go
 ├─ 服务图               store/llm/prompt/mcp/tools/pi-loop/…        internal/loadout/loadout.go:63
 ├─ Worker               claim → execute → settle                    internal/agent/worker.go:170
@@ -148,9 +148,9 @@ keel serve（单进程）
 | 创造模式（`keel.creation`） | 动作/模板已实现；端到端门 G8 为 Deferred | [创造模式](/zh/harness/creation-mode) |
 | 官方插件套件覆盖矩阵 | 已实现（catalog + CI 门）；逐插件状态以矩阵自己的词表为准 | [插件总览](/zh/harness/plugins/) |
 
-输入的状态码真值在 `internal/httpapi/server.go:570`：新建为 `201`、同一 `requestId` 重放为
+输入的状态码真值在 `internal/httpapi/server.go:573`：新建为 `201`、同一 `requestId` 重放为
 `200`、输入已落账但 run 在等组槽位为 `202`，`429` 只用于租户配额或内存上限
-（`internal/httpapi/server.go:951`）。
+（`internal/httpapi/server.go:954`）。
 
 ## 6. 接下来读什么
 

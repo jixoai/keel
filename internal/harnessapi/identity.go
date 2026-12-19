@@ -68,9 +68,13 @@ type BotSessionRequest struct {
 	// ActorAccountID is the caller (human, bot or trigger).
 	ActorAccountID uuid.UUID
 	TeamBotID      string
-	Mission        string
-	Text           string
-	RequestID      string
+	// TeamRevision and TeamHash identify the sealed roster content a team start
+	// runs under. They are only meaningful with TeamBotID.
+	TeamRevision int64
+	TeamHash     string
+	Mission      string
+	Text         string
+	RequestID    string
 }
 
 // BotSessionResult reports where the turn landed.

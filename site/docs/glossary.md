@@ -36,21 +36,21 @@ sidebar: false
 | Term | Definition | Source |
 | --- | --- | --- |
 | **Ledger** | The append-only event log; the only truth. Projections and checkpoints are derived from it. | `docs/KERNEL.md` |
-| **Event kind** | The closed vocabulary of durable facts — **25 registered kinds**: `user.message`, `assistant.message`, `tool.result`, `compaction`, `run.started`/`run.failed` (reserved), `run.finished` (carries a `run` key), `external.event`, the six `task.*` kinds, `fs.write`/`fs.capture`/`fs.capture_failed`, and the system kinds `config.rotated`, `placement.joined`/`placement.left`, `supervision.escalated`, `guardrail.tripped`, `resume.attempt`, `notification.ack`/`notification.push_sent`. | `internal/kernel/validate.go:46` |
-| **seq** | The per-session event sequence number; the cursor clients resume from (`id: <seq>`). | `internal/httpapi/server.go:1383` |
+| **Event kind** | The closed vocabulary of durable facts — **33 registered kinds**: `user.message`, `assistant.message`, `tool.started`, `tool.result`, `compaction`, `run.started`/`run.failed` (reserved), `run.finished` (carries a `run` key), `external.event`, `team.started`/`agent.dispatch`/`agent.message`, the six `task.*` kinds, `fs.write`/`fs.capture`/`fs.capture_failed`, `input.edit`/`input.withdraw`, `session.frozen`/`session.unfrozen`, and the system kinds `config.rotated`, `placement.joined`/`placement.left`, `supervision.escalated`, `guardrail.tripped`, `resume.attempt`, `notification.ack`/`notification.push_sent`. | `internal/kernel/validate.go:46` |
+| **seq** | The per-session event sequence number; the cursor clients resume from (`id: <seq>`). | `internal/httpapi/server.go:1386` |
 | **Session** | A conversation: one event log, at most one writer at a time. | `docs/KERNEL.md` |
 | **Run / attempt** | One execution of a session's pending work. A run can be attempted several times (retry); each attempt is claimed, fenced and settled. | `internal/kernel/lease.go`, `internal/agent/worker.go:223` |
 | **Claim / lease / epoch** | The kernel's ownership mechanism: an owner receives a lease with a fencing token `owner@epoch`; stale owners are refused. | `internal/kernel/lease.go:16` |
 | **Turn** | One model request/response cycle inside a run; a turn may include one tool batch. | `internal/loop/loop.go` |
-| **`inputSeqs`** | `assistant.message.payload.inputSeqs` — the user-message sequence numbers a request presented to the model. The consumption fact: an input is answered iff a completed assistant message references it. | `internal/agent/runner.go:787` |
-| **Read watermark** | The highest committed seq an attempt loaded; input above it re-queues the session at settle. | `internal/agent/worker.go:399` |
+| **`inputSeqs`** | `assistant.message.payload.inputSeqs` — the user-message sequence numbers a request presented to the model. The consumption fact: an input is answered iff a completed assistant message references it. | `internal/agent/runner.go:789` |
+| **Read watermark** | The highest committed seq an attempt loaded; input above it re-queues the session at settle. | `internal/agent/worker.go:402` |
 | **`delivery: queue` / `guide`** | How a committed input is consumed: `queue` waits for the next claim; `guide` is injected into the running turn at a drain point (and degrades to `queue` when no attempt is live, visibly in the event). | `docs/KERNEL.md` §2 |
 | **Partial** | A token-level delta streamed beside the log; never stored, never replayed, carries no cursor. | `internal/httpapi/partials.go:5` |
 | **Compaction** | Replacing the oldest transcript span with a committed summary event; history is never edited. | `internal/compaction/compact.go` |
 | **Handoff** | Cross-process succession: new runtime, drain the old one, new epoch, continue from the ledger. | `docs/HANDOFF.md` |
 | **Decision** | The approval/question primitive: durable row, idempotent answer, bounded timeout. Not a kernel event kind. | `internal/harnessext/decisions.go:692` |
 | **Trigger** | A scheduled or webhook-started turn (`interval`/`cron`/`webhook`) with idempotency keys and an audit trail. | `internal/harnessext/triggers.go:31` |
-| **Sub-agent** | A child session spawned by a tool or API call, with a budget and a structured result. | `internal/harnessext/subagent.go:22` |
+| **Sub-agent** | A child session spawned by a tool or API call, with a budget and a structured result. | `internal/harnessext/subagent.go:24` |
 
 ## Assembly vocabulary
 
@@ -59,7 +59,7 @@ sidebar: false
 | **Service graph** | The assembly of first-party services: capability-based dependency resolution, ordered activation, reverse-order teardown. | `internal/servicegraph/lifecycle.go:21` |
 | **Loadout** | An immutable snapshot of the assembled service set `{id, revision, version, summary, services}`, pinned per run. | `docs/LOADOUT.md` §1 |
 | **Generation** | A counter incremented once per reassembly; instances from an old generation serve in-flight runs and are retired afterwards. | `internal/servicegraph/engine.go:270`, `docs/LOADOUT.md` §4 |
-| **Selection** | The model/provider choice recorded with a run; validated against the current generation's provider configuration. | `internal/modelcfg`, `internal/agent/runner.go:347` |
+| **Selection** | The model/provider choice recorded with a run; validated against the current generation's provider configuration. | `internal/modelcfg`, `internal/agent/runner.go:349` |
 | **Assembly / row** | The configuration stack above the service graph: base → mode → preset → `config.toml`, overlaid by row id (`<plugin-id>#<row>`), last write wins; only base may add rows. | `docs/ASSEMBLY.md:41`, `docs/ASSEMBLY.md:53` |
 | **Plugin** | A Harness extension packaged as a `plugin.yaml` of one of three kinds (`in-process`/`sidecar`/`webview`), installed into a managed root and enabled through the plugin manager; lifecycle states `installed/enabled/disabled/failed/invalid` (`uninstalled` survives only in the audit trail). | `internal/pluginpkg/manifest.go:142`, `internal/harnessext/plugin_manager.go:45` |
 | **`plugin.yaml`** | The plugin package manifest: id/version/kind/layer/description/engines/provides/contributes/extensibility/requires/permissions/entry/source, validated strictly on load (an unknown field is an error, not a no-op). | `internal/pluginpkg/manifest.go:142` |

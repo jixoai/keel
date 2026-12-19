@@ -120,7 +120,7 @@ func (p *myProvider) StreamCompletion(ctx context.Context, req CompletionRequest
 - **流式，不要缓冲**。loop 消费增量；一次返回整条消息依然正确，但会失去 token 级体验
   （partial 是旁路，见[事件与协议](/zh/core/events)）。
 - **工具调用属于消息本体**，每个调用都要有 `id` 与 `name`——内核在提交时会拒绝无名或重复 id 的
-  assistant 载荷（`internal/kernel/validate.go:191`）。
+  assistant 载荷（`internal/kernel/validate.go:207`）。
 - **失败走流**。`stopReason: error` 变成 attempt failed；runner 按策略重试，且该终止消息不进模型上下文
   （[事件与协议](/zh/core/events) §5）。
 - **不要把凭据放进日志或错误串**。审计路径只记 provider/method/target/耗时/状态

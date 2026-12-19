@@ -1509,12 +1509,16 @@ func TestEventKindsMatchStore(t *testing.T) {
 	pairs := map[EventKind]string{
 		KindUserMessage:          store.EventUserMessage,
 		KindAssistantMessage:     store.EventAssistantMessage,
+		KindToolStarted:          store.EventToolStarted,
 		KindToolResult:           store.EventToolResult,
 		KindCompaction:           store.EventCompaction,
 		KindRunStarted:           store.EventRunStarted,
 		KindRunFailed:            store.EventRunFailed,
 		KindRunFinished:          store.EventRunFinished,
 		KindExternalEvent:        store.EventExternalEvent,
+		KindTeamStarted:          store.EventTeamStarted,
+		KindAgentDispatch:        store.EventAgentDispatch,
+		KindAgentMessage:         store.EventAgentMessage,
 		KindTaskCreated:          store.EventTaskCreated,
 		KindTaskUpdated:          store.EventTaskUpdated,
 		KindTaskAttached:         store.EventTaskAttached,
@@ -1555,6 +1559,7 @@ func TestEventKindsMatchStore(t *testing.T) {
 func TestDedupeKeyNamespace(t *testing.T) {
 	cases := map[KeyRef]string{
 		{Kind: KeyToolCall, Value: "c1"}:             "tool:c1",
+		{Kind: KeyToolStarted, Value: "c1"}:          "toolStartedId:c1",
 		{Kind: KeyRequest, Value: "r1"}:              "req:r1",
 		{Kind: KeyGeneration, Value: "g1"}:           "gen:g1",
 		{Kind: KeyTask, Value: "t1:created:1"}:       "task:t1:created:1",
@@ -1569,6 +1574,9 @@ func TestDedupeKeyNamespace(t *testing.T) {
 		{Kind: KeyNotificationAck, Value: "n1:c1"}:   "notif-ack:n1:c1",
 		{Kind: KeyNotificationPush, Value: "n1"}:     "notif-push:n1",
 		{Kind: KeyRun, Value: "run-1"}:               "run:run-1",
+		{Kind: KeyTeamStart, Value: "req-1"}:         "team-start:req-1",
+		{Kind: KeyAgentDispatch, Value: "child-1"}:   "agent-dispatch:child-1",
+		{Kind: KeyAgentMessage, Value: "parent-1"}:   "agent-message:parent-1",
 		{Kind: KeyKind("custom"), Value: "x"}:        "custom:x",
 		{}:                                           "",
 	}
@@ -1610,7 +1618,8 @@ func TestCommitClassesAndEdgeWhitelist(t *testing.T) {
 			KindPlacementLeft, KindSupervisionEscalated, KindGuardrailTripped,
 			KindResumeAttempt, KindNotificationAck, KindNotificationPushSent,
 			KindInputEdit, KindInputWithdraw,
-			KindSessionFrozen, KindSessionUnfrozen:
+			KindSessionFrozen, KindSessionUnfrozen,
+			KindTeamStarted, KindAgentDispatch, KindAgentMessage:
 			want = ClassSystem
 		}
 		if class != want {

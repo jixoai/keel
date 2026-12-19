@@ -37,7 +37,7 @@
 | `PUT`/`GET` | `/v1/tenants/{id}/config` | 替换/读取租户配置文档；未知字段或非法值 400，body 超限 413，租户不存在 404 |
 | `GET` | `/v1/tenants/{id}/usage` | 按 session/provider/model 分组的 token 计数与总计（只有计数，无金额） |
 | `POST` | `/v1/sessions` | 建会话；返回 `{"sessionId":"…"}` |
-| `POST` | `/v1/sessions/{id}/input` | 提交输入；body `{"text","requestId?","delivery?:queue\|guide","selection?"}`。**201** 新提交、**200** 幂等重投、**202** 该 run 正在等组槽位（`queued{position,etaSeconds}`）；429 只留给租户配额/内存上限，绝不用来表示排队（`internal/httpapi/server.go:570`） |
+| `POST` | `/v1/sessions/{id}/input` | 提交输入；body `{"text","requestId?","delivery?:queue\|guide","selection?"}`。**201** 新提交、**200** 幂等重投、**202** 该 run 正在等组槽位（`queued{position,etaSeconds}`）；429 只留给租户配额/内存上限，绝不用来表示排队（`internal/httpapi/server.go:573`） |
 | `POST` | `/v1/sessions/{id}/retry` | 重问早先的输入；账本记录 `retryOf` 与早先的 seq |
 | `POST` | `/v1/sessions/{id}/run` | 不新增输入也入队一个 run（缺失/跨租户会话 404，且不为它建 runs 行） |
 | `GET` | `/v1/sessions/{id}/run` | run 行：`status`/`attempts`/`cursorSeq`/`lastError`/`leaseUntil` |
@@ -45,6 +45,7 @@
 | `POST` | `/v1/sessions/{id}/events` | 追加事件——只接受 `user.message`，其他 400；跨租户/不存在 404 |
 | `GET` | `/v1/sessions/{id}/events` | 已提交事件，带 `after`/`limit`（快照与续传） |
 | `GET` | `/v1/sessions/{id}/events/stream` | SSE；`after`/`Last-Event-ID` 续传，`partials=1` 开启 token 帧 |
+| `GET` | `/v1/events/stream` | 租户级多会话 SSE；`sessions=` 列表、base64url `after` 映射、`flow`/`lag` 帧（jixoai/keel#523） |
 | `POST` | `/v1/files` | 上传 blob（multipart 或 raw body）；返回 `fileId` + `url` |
 | `GET` | `/v1/files/{id}` · `/v1/files/{id}/meta` | 流式读字节（Range/offset 续传）/ 元数据 |
 | `POST` | `/v1/mcp/servers/{name}/signin` · `/v1/mcp/callback` | MCP OAuth 登录起点与回调（缺 `KEEL_SECRET_KEY` 等配置时 fail-closed） |
@@ -52,7 +53,7 @@
 | `POST` | `/v1/runtime/stop` | 桌面优雅停止：先 shutdown 排水再退出（桌面 loopback 免 admin key，其余部署仍用 operator key；无停止路径答 501） |
 
 实测响应形状（`created` 区分 201 与幂等的 200；排队的 run 以 202 返回同一 body 外加 `queued` 块——
-`internal/httpapi/server.go:640`）：
+`internal/httpapi/server.go:643`）：
 
 ```json
 // POST /v1/sessions
@@ -161,7 +162,7 @@
 | 404 | 本租户视角下不存在的会话/租户（别家租户的资源给出完全相同的回答） |
 | 409 | 状态冲突：原生端点遇到外部会话、decision 已作答/锁定题被改成不同答案、向外部会话写原生 edge |
 | 413 | 请求体超过配置上限 |
-| 429 | 容量拒绝：租户 run 配额或内存预算已用尽，按 `Retry-After` 重试。**组槽位**满不是 429——而是上面的 202 排队准入（`internal/httpapi/server.go:640`） |
+| 429 | 容量拒绝：租户 run 配额或内存预算已用尽，按 `Retry-After` 重试。**组槽位**满不是 429——而是上面的 202 排队准入（`internal/httpapi/server.go:643`） |
 | 501 | 本进程未接线该操作（例如跨进程 cancel）——API 拒绝，而不是假装成功 |
 | 503 | 未就绪、排水中，或某产品 seam 未接线（"decisions are not wired"、"triggers are not wired"） |
 | 502 | 子代理或 backend 失败 |

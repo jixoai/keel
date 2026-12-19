@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/harnessext"
+	"github.com/jixoai/keel/internal/kernel"
 )
 
 // TestSpawnBotIDRequiresBotInvoke pins the HTTP half of A4.2b1's botId rule:
@@ -74,8 +75,14 @@ func TestSpawnBotIDRequiresBotInvoke(t *testing.T) {
 	}
 	committer.mu.Lock()
 	defer committer.mu.Unlock()
-	if len(committer.commits) != 1 {
-		t.Fatalf("commits = %d, want 1", len(committer.commits))
+	inputs := 0
+	for _, commit := range committer.commits {
+		if commit.Kind == kernel.KindUserMessage {
+			inputs++
+		}
+	}
+	if inputs != 1 {
+		t.Fatalf("commits = %+v, want exactly one user.message", committer.commits)
 	}
 }
 

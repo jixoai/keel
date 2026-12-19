@@ -3179,6 +3179,7 @@ func newBotSessionStarter(st *store.Store, starter *harnessext.TurnStarter) func
 			return harnessapi.BotSessionResult{}, err
 		}
 		var extras map[string]any
+		var teamStart *harnessext.TeamStart
 		if request.TeamBotID != "" {
 			// A team start names the TeamBot in the input's selection fact: the
 			// attempt resolves the captain/mission/roster from it, and the session
@@ -3190,6 +3191,10 @@ func newBotSessionStarter(st *store.Store, starter *harnessext.TurnStarter) func
 			if request.Mission != "" {
 				extras["teamMission"] = request.Mission
 			}
+			teamStart = &harnessext.TeamStart{
+				TeamID: request.TeamBotID, TeamRevision: request.TeamRevision,
+				TeamHash: request.TeamHash, CaptainBotID: request.BotID, Mission: request.Mission,
+			}
 		} else {
 			// A bot invoke names the Bot in the selection fact so the attempt uses
 			// that Bot's Role/Harness prompt, tool whitelist and default model.
@@ -3200,6 +3205,7 @@ func newBotSessionStarter(st *store.Store, starter *harnessext.TurnStarter) func
 		result, err := starter.StartTurn(ctx, harnessext.StartTurnRequest{
 			TenantID: request.TenantID, SessionID: sessionID,
 			Text: request.Text, RequestID: request.RequestID, Extras: extras,
+			TeamStart: teamStart,
 		})
 		if err != nil {
 			return harnessapi.BotSessionResult{}, err
