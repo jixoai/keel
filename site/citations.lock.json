@@ -828,7 +828,7 @@
       "13": "80d30f6b7b317ca825094cf4e2ef94d248505cd74c308cb7ba277a543fafb576"
     },
     "web/README.md": {
-      "295": "e3acd406396cfa1de7c9cec45902d0b8eb13a4e09502ab4f2f98e1db269f077a"
+      "296": "e3acd406396cfa1de7c9cec45902d0b8eb13a4e09502ab4f2f98e1db269f077a"
     },
     "web/src/plugins/base.ts": {
       "15": "6bb6d61b8b5eb76d9c1a68bffd00b0b53883999c476955c6878c6ed2875f90c6"
@@ -1451,7 +1451,7 @@
       "internal/harnessapi/plugins.go:56",
       "internal/store/schema.sql:729",
       "internal/store/schema.sql:754",
-      "web/README.md:295"
+      "web/README.md:296"
     ],
     "docs/harness/plugins/index.md": [
       "cmd/keel/main.go:519",
@@ -1618,7 +1618,7 @@
       "internal/harnessapi/plugin_bridge.go:75",
       "internal/harnessapi/plugin_bridge.go:151",
       "internal/harnessapi/plugin_bridge.go:295",
-      "web/README.md:295",
+      "web/README.md:296",
       "web/src/screens/plugins.tsx:13"
     ],
     "docs/harness/recovery-and-compaction.md": [
@@ -1652,7 +1652,7 @@
       "docs/HANDOFF.md:57",
       "docs/HANDOFF.md:84",
       "docs/HANDOFF.md:89",
-      "web/README.md:295"
+      "web/README.md:296"
     ],
     "docs/harness/streaming-and-partial.md": [
       "internal/harnessapi/api.go:863",
@@ -2276,7 +2276,7 @@
       "internal/harnessapi/plugins.go:56",
       "internal/store/schema.sql:729",
       "internal/store/schema.sql:754",
-      "web/README.md:295"
+      "web/README.md:296"
     ],
     "docs/zh/harness/plugins/index.md": [
       "cmd/keel/main.go:519",
@@ -2446,7 +2446,7 @@
       "internal/harnessapi/plugin_bridge.go:75",
       "internal/harnessapi/plugin_bridge.go:151",
       "internal/harnessapi/plugin_bridge.go:295",
-      "web/README.md:295",
+      "web/README.md:296",
       "web/src/screens/plugins.tsx:13"
     ],
     "docs/zh/harness/recovery-and-compaction.md": [
@@ -2480,7 +2480,7 @@
       "docs/HANDOFF.md:57",
       "docs/HANDOFF.md:84",
       "docs/HANDOFF.md:89",
-      "web/README.md:295"
+      "web/README.md:296"
     ],
     "docs/zh/harness/streaming-and-partial.md": [
       "internal/harnessapi/api.go:863",

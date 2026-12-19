@@ -49,11 +49,17 @@ trademarks of their owners and are used only to identify the provider being conf
 
 This product includes the Solid Glass theme tokens from the git submodule
 third_party/nsh-solid-glass (https://github.com/jixoai/nsh-solid-glass), pinned
-at tag sg-v1.2.0 (commit 30b40c0b288a7a722705fcdc6e00dc097309d5dd). The upstream
-repository currently has no LICENSE file. Its README states that
+at tag sg-v1.3.2 (commit 52b7f2a244ca88a2753520d3c4b96daa5633b5d4). The upstream
+repository is licensed under the MIT License — Copyright (c) 2026 jixoai. The
+license text is the upstream repository root LICENSE
+(https://github.com/jixoai/nsh-solid-glass/blob/main/LICENSE, added in commit
+b54f6fb); the pinned tag predates that file and carries the upstream NOTICE
+(third_party/nsh-solid-glass/NOTICE), which records the theme provenance below.
 theme/solid-glass.json is transcribed from deeplethe/solid-glass
-(https://github.com/deeplethe/solid-glass), which is licensed under the MIT
-License; the commit, blob SHA and license metadata are recorded in the upstream
-theme/solid-glass.lock.json. This entry records the upstream statements as
-facts; it is not a license grant from jixoai/nsh-solid-glass. No upstream source
-is copied into this NOTICE.
+(https://github.com/deeplethe/solid-glass), licensed under the MIT License —
+Copyright (c) 2026 DeepLethe; the commit, blob SHA and license metadata are
+recorded in the upstream theme/solid-glass.lock.json
+(third_party/nsh-solid-glass/theme/solid-glass.lock.json). The brand icon is
+inlined as a data URI in third_party/nsh-solid-glass/src/sg/assets/icon.ts,
+generated from the upstream assets/icon.svg. No upstream source is copied into
+this NOTICE.

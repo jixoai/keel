@@ -138,12 +138,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.10.0
+          version: v0.10.1
       - name: generate NSH typings
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.1"
           cd web && nsh check
       # The page sizing and icon gates (issues #142/#143): a screen writes no
       # one-off size and draws no icon from a character. Both are Node-only;
@@ -433,12 +433,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.10.0
+          version: v0.10.1
       - name: verify the NSH pin
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.1"
       # A cold suite pays ~14 minutes building NSH's Rust app module and the TUI
       # host. The generated workspace is `~/.nsh/builds/<fingerprint>` and its
       # Cargo target is `~/.nsh/target`; nsh installs the nshm in `~/.nsh/nshms`.
@@ -466,7 +466,7 @@ jobs:
       #
       # `web/nsh.json` is in the key because its `dependencies`/`features`
       # change what the `nsh-extra` crate builds; `web/nsh.lock` pins the
-      # resolved version. The key also names the NSH version (0.10.0). A
+      # resolved version. The key also names the NSH version (0.10.1). A
       # manifest change therefore lands on a fresh key instead of reusing
       # objects built for a different feature set.
       #
@@ -484,9 +484,9 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.10.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.10.1-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.10.0-ps2-
+            nsh-web-tests-${{ runner.os }}-0.10.1-ps2-
       # Issue #212: a self-hosted runner keeps its cache between jobs, so the
       # archive restore/save above is pure overhead there and the job is told to
       # reuse the persistent dirs in place. A hosted runner has a fresh home per
@@ -612,12 +612,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.10.0
+          version: v0.10.1
       - name: verify the NSH pin
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.1"
       - uses: actions/cache/restore@v4
         id: nsh-cache
         with:
@@ -627,9 +627,9 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.10.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.10.1-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.10.0-ps2-
+            nsh-web-tests-${{ runner.os }}-0.10.1-ps2-
       - name: web test toolchain (extras)
         # `nsh test --target web` builds the wasm test harness, so it needs the
         # wasm32 target and the wasm-bindgen CLI matching nsh's runtime. The CLI
@@ -734,8 +734,13 @@ jobs:
     # environment limit, not a CI gate. The TUI suite is already sharded in
     # `web-tests`, and `board.web.test.tsx` + the headless mount case run in
     # `web-extras`.
+    #
+    # 30, not 20: a new `web/nsh.lock` identity (0.10.1) means the first PR
+    # builds the nsh-extra web runtime cold; with no main cache to restore, the
+    # package step alone can pass 20 minutes. 30 matches `web-extras`, which
+    # pays the same cold build alongside its tests.
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -750,12 +755,12 @@ jobs:
       - uses: native-shell/setup-nsh@v1
         id: nsh
         with:
-          version: v0.10.0
+          version: v0.10.1
       - name: verify the NSH pin
         run: |
           set -euo pipefail
           echo "setup-nsh resolved: ${{ steps.nsh.outputs.nsh-version }}"
-          test "${{ steps.nsh.outputs.version }}" = "0.10.0"
+          test "${{ steps.nsh.outputs.version }}" = "0.10.1"
       # Read-only restore of the same identity the shards and web-extras use.
       # The product package's web runtime artifacts live in `~/.nsh/target`
       # (nsh forces its own cargo target dir), so a warm entry skips most of
@@ -770,9 +775,9 @@ jobs:
             ~/.nsh/target
             ~/.nsh/nshms
             ~/.nsh/builds
-          key: nsh-web-tests-${{ runner.os }}-0.10.0-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
+          key: nsh-web-tests-${{ runner.os }}-0.10.1-ps2-${{ hashFiles('web/nsh.lock', 'web/nsh.json') }}
           restore-keys: |
-            nsh-web-tests-${{ runner.os }}-0.10.0-ps2-
+            nsh-web-tests-${{ runner.os }}-0.10.1-ps2-
       # Issue #445: the product package needs the same wasm toolchain `web-extras`
       # installs (nsh 0.10 builds nsh-extra's web runtime from Rust/wasm), but
       # paying a `cargo install wasm-bindgen-cli` in a fourth job is waste.
