@@ -191,11 +191,34 @@ test("draft: a message failure can abandon the empty Session it created", async 
   let deleted: string | null = null;
   store.createBotSession = async () => ({ sessionId: "s-1" });
   store.sendFirstMessage = async () => ({ ok: false, error: "网络中断" });
-  store.deleteSession = async (sessionId) => { deleted = sessionId; };
+  store.deleteSession = async (sessionId) => { deleted = sessionId; return true; };
   workDraft.open("bot-1");
   workDraft.setText("bot-1", "重试我");
   await workDraft.submit("bot-1", "重试我", []);
-  await workDraft.abandon("bot-1");
+  expect(await workDraft.abandon("bot-1")).toBe(true);
   expect(deleted).toBe("s-1");
   expect(workDraft.entries()).toEqual({});
+});
+
+test("draft: a failed abandon keeps the draft and its empty Session id", async () => {
+  store.createBotSession = async () => ({ sessionId: "s-1" });
+  store.sendFirstMessage = async () => ({ ok: false, error: "网络中断" });
+  store.deleteSession = async () => false;
+  workDraft.open("bot-1");
+  workDraft.setText("bot-1", "重试我");
+  await workDraft.submit("bot-1", "重试我", []);
+  expect(await workDraft.abandon("bot-1")).toBe(false);
+  expect(workDraft.entry("bot-1").createdSessionId).toBe("s-1");
+  expect(workDraft.entry("bot-1").error).toContain("放弃失败");
+});
+
+test("draft: exitToSession closes the draft and clears the shared composer", () => {
+  let purged = 0;
+  registerDraftComposerPurge(() => { purged += 1; });
+  workDraft.open("bot-1");
+  workDraft.suspendComposer("KEEP", []);
+  workDraft.exitToSession();
+  expect(workDraft.botId()).toBe(null);
+  expect(workDraft.takeSuspendedComposer()).toBe(null);
+  expect(purged).toBe(1);
 });

@@ -16,7 +16,7 @@ import { restoreAppearance } from "../../ui/appearance";
 //
 // The success faces are driven by the app's own fixture transport
 // (`?fixture=1` / `host.params.fixture`), not here.
-import { host, mount, Text, View } from "nsh";
+import { host, mount, signal, Text, View } from "nsh";
 import { setIconUploaderForTest } from "../../data/blob-image";
 import { setIconRendererForTest } from "../../data/icon-save";
 import { setIconSaveAvailableForTest } from "../../data/icon-image";
@@ -157,6 +157,9 @@ const apiFor = (name: string): IdentityApi => ({
     return TEAM;
   },
   async listSessions() {
+    if (name === "group-error") throw failure();
+    if (name === "group-loading") return new Promise(() => {});
+    if (name === "group-empty") return [];
     return [SUMMARY];
   },
   async sessionEvents() {
@@ -190,6 +193,9 @@ const ALL_KEYS: Record<string, PermissionScope> = {
   "profile.manage": "tenant",
   "permission.read": "tenant",
   "session.read": "team",
+  "session.write": "tenant",
+  "session.delete": "tenant",
+  "session.pin": "tenant",
   "audit.read": "tenant",
 };
 
@@ -228,6 +234,17 @@ const identityBotCreateKeys = (): Record<string, PermissionScope> => ({
   ...identityOnlyKeys(),
   "bot.create": "tenant",
 });
+const draftPermissionKeys = (): Record<string, PermissionScope> => ({
+  "bot.read": "tenant",
+  "session.read": "team",
+  "bot.invoke": "tenant",
+});
+const detailPermissionKeys = (): Record<string, PermissionScope> => ({
+  "session.write": "tenant",
+});
+const groupPermissionKeys = (): Record<string, PermissionScope> => ({
+  "bot.read": "tenant",
+});
 seedEvidenceChrome();
 setClientCapabilities({ board: true });
 setDeploymentCapabilities({ features: { board: true } });
@@ -244,7 +261,13 @@ setEffectivePermissions(
             ? identityOnlyKeys()
             : scenario() === "identity-bot-create"
               ? identityBotCreateKeys()
-              : ALL_KEYS,
+              : scenario() === "draft-permission"
+                ? draftPermissionKeys()
+                : scenario() === "detail-permission"
+                  ? detailPermissionKeys()
+                  : scenario() === "group-permission"
+                    ? groupPermissionKeys()
+                    : ALL_KEYS,
   false,
 );
 const object = typeof host.params.object === "string" && host.params.object !== "" ? host.params.object : null;
@@ -268,9 +291,10 @@ function Harness() {
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
       <SystemBar />
+      <Text testID="harness-draft-sent" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`sent=${JSON.stringify(retrySent())}`}</Text>
       <Text testID="harness-bot-avatar" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`avatar=${JSON.stringify(botAccess.botDetail()?.avatar ?? null)}`}</Text>
       <View style={{ flex: 1, minHeight: 0 }}>
-        <If when={scenario() === "draft-error"} else={
+        <If when={scenario() === "draft-error" || scenario() === "draft-permission" || scenario() === "draft-retry"} else={
         <BooksChrome>
           <If when={chapter() !== "teams" && chapter() !== "run"} else={<BooksChapterRoute />}>
             <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "row" }}>
@@ -302,6 +326,34 @@ if (scenario() === "draft-error") {
   workDraft.open(BOT_ID);
   workDraft.setText(BOT_ID, "这条消息没有发出去");
   workDraft.setError(BOT_ID, "创建会话失败：服务暂时没有响应");
+}
+if (scenario() === "draft-permission") {
+  workDraft.open(BOT_ID);
+  workDraft.setText(BOT_ID, "只读草稿");
+}
+if (scenario() === "group-loading") {
+  store.sessionsError.set(null);
+  store.sessionsLoading.set(true);
+}
+if (scenario() === "group-empty") {
+  store.sessionsError.set(null);
+  store.sessions.set([]);
+  store.sessionsLoading.set(false);
+}
+if (scenario() === "group-error") {
+  store.sessionsError.set("服务暂时没有响应");
+  store.sessionsLoading.set(false);
+}
+const retrySent = signal<{ text: string; pending: number } | null>(null);
+if (scenario() === "draft-retry") {
+  store.createBotSession = async () => ({ sessionId: "sess-retry" });
+  store.sendFirstMessage = async (_sessionId, text, pending) => {
+    retrySent.set({ text, pending: pending?.length ?? 0 });
+    return { ok: true };
+  };
+  workDraft.open(BOT_ID);
+  workDraft.setText(BOT_ID, "旧文本");
+  workDraft.setError(BOT_ID, "会话已创建，但第一条消息没有发出去：网络中断。重试会复用这条会话。");
 }
 
 void restoreAppearance();

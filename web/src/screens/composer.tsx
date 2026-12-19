@@ -129,6 +129,16 @@ export const composerAttachments = attachments;
 
 /** Fill the composer with text — never send it. `pending` replaces the
  * attachment chips when provided (a draft owns its own attachment list). */
+/** Logout / account switch / session takeover: forget not only the words and
+ * chips but the in-flight flag, or the next account's send stays disabled. */
+export function clearComposerForAccount() {
+  draft.set("");
+  attachments.set([]);
+  sending.set(false);
+  inputHeight.set(0);
+  prefillTick.update((value) => value + 1);
+}
+
 export function prefillComposer(text: string, pending?: PendingAttachment[]) {
   draft.set(text);
   if (pending !== undefined) attachments.set(pending);

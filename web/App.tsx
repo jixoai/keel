@@ -197,10 +197,8 @@ const singleColumn = () => windowSize().width <= WORKSPACE_SHELL_SINGLE_COLUMN_M
 const screen = signal<"list" | "chat">("list");
 
 const selectSession = (sessionId: string) => {
-  // A session lives on the conversation face: opening one from the employee
-  // detail collapses that detail (its address goes back to Work's roster).
-  if (store.route() === "workspace" && store.routeObjectId() !== null) store.closeBot();
-  workDraft.close();
+  // A session lives on the conversation face: `store.openSession` itself
+  // clears the draft/detail faces (including the same-active-session case).
   void store.openSession(sessionId);
   // Set unconditionally: in the wide layout nothing reads it, but shrinking the
   // window to the single-column breakpoint must land on the session the reader
@@ -488,7 +486,7 @@ function Workspace() {
       header={
         // A list screen heads nothing; the draft and the employee detail bring
         // their own headers. The conversation keeps the shell's h-12 row.
-        (listVisible() && conversationFace()) || !store.activeId() || !conversationFace() ? undefined : <WorkspaceHeader />
+        (listVisible() && conversationFace()) || !can("session.read") || !store.activeId() || !conversationFace() ? undefined : <WorkspaceHeader />
       }
       sidebar={
         singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
@@ -507,7 +505,15 @@ function Workspace() {
             onOpenSession={selectSession}
           />
         ) : !can("session.read") ? (
-          <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
+          singleColumn() ? (
+            <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
+          ) : (
+            <View testID="workspace-session-permission" style={{ flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center", padding: space["2xl"] }}>
+              <Text style={{ fontSize: typeScale.base, color: color.mutedForeground, textAlign: "center" }}>
+                {t("work.column.permissionDescription")}
+              </Text>
+            </View>
+          )
         ) : listVisible() ? (
           <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
         ) : (

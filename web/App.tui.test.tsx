@@ -180,6 +180,96 @@ test("TUI: 多员工租户的新建入口是名单行，不再有头部「新建
   expect(app.texts().join("\n")).toContain("会话会在你发出第一条消息时创建");
 });
 
+test("TUI: 打开草稿预取会话输入，关闭草稿后原样恢复", async () => {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-sessions");
+  await app.waitFor("id:session-list");
+  await app.press("label:打开会话 发布准备周报");
+  await app.waitFor("id:composer-input");
+  await app.type("id:composer-input", "CONVERSATION-DRAFT-KEEP");
+  expect(app.value("id:composer-input")).toBe("CONVERSATION-DRAFT-KEEP");
+  await app.press("id:work-mode-bots");
+  await app.waitFor("id:work-bots-list");
+  await app.press("label:展开或收起员工 客服一号 的会话");
+  await app.waitFor("text:/客服一号 的会话/");
+  await app.press("label:为 客服一号 新建会话（草稿）");
+  await app.waitFor("id:work-draft-page");
+  expect(app.value("id:composer-input")).toBe("");
+  await app.press("id:work-draft-back");
+  await app.waitFor("id:composer-input");
+  await app.waitUntil(() => app.value("id:composer-input") === "CONVERSATION-DRAFT-KEEP");
+  expect(app.value("id:composer-input")).toBe("CONVERSATION-DRAFT-KEEP");
+});
+
+test("TUI: 草稿或详情打开时，外部打开会话会切回对话面", async () => {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-sessions");
+  await app.waitFor("id:session-list");
+  await app.press("label:打开会话 发布准备周报");
+  await app.waitFor("id:composer-input");
+  // Draft open, then open the already-active session from the sidebar.
+  await app.press("id:work-mode-bots");
+  await app.waitFor("id:work-bots-list");
+  await app.press("label:展开或收起员工 订单查询 的会话");
+  await app.waitFor("text:/订单查询 的会话/");
+  await app.press("label:为 订单查询 新建会话（草稿）");
+  await app.waitFor("id:work-draft-page");
+  await app.press("id:work-mode-sessions >> nth=0");
+  await app.waitFor("id:session-list");
+  await app.press("label:打开会话 发布准备周报");
+  await app.waitFor("id:composer-input");
+  expect(app.shows("id:work-draft-page")).toBe(false);
+  // Detail open, then open a session from the sidebar.
+  await app.press("id:work-mode-bots >> nth=0");
+  await app.waitFor("id:work-bots-list");
+  await app.press("label:展开或收起员工 客服一号 的会话");
+  await app.waitFor("text:/客服一号 的会话/");
+  await app.press("label:查看员工详情");
+  await app.waitFor("id:bot-page");
+  await app.press("id:work-mode-sessions >> nth=0");
+  await app.waitFor("id:session-list");
+  await app.press("label:打开会话 发布准备周报");
+  await app.waitFor("id:composer-input");
+  expect(app.shows("id:bot-page")).toBe(false);
+});
+
+test("TUI: 无 session.read 时 Projects 仍可用，宽屏只渲染一份 Workspace 主导航", async () => {
+  const app = await open("./App.tsx", {
+    locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440,
+    host: { params: { fixture: true, fixtureNavigationDeniedPermissions: ["session.read"] } },
+  });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-bots >> nth=0");
+  await app.waitFor("id:work-bots-list");
+  expect(app.texts().filter((text) => text === "新建员工").length).toBe(1);
+  await app.press("id:work-mode-projects >> nth=0");
+  await app.waitFor("id:work-projects-list");
+  expect(app.shows("id:work-permission")).toBe(false);
+  expect(app.shows("id:projects-permission")).toBe(false);
+  expect(app.texts().filter((text) => text === "新建员工").length).toBe(1);
+});
+
+test("TUI: 普通返回工作保留 Projects，只有名单入口强制 Bots", async () => {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("label:展开或收起员工 客服一号 的会话");
+  await app.waitFor("text:/客服一号 的会话/");
+  await app.press("label:查看员工详情");
+  await app.waitFor("id:bot-page");
+  await app.press("id:bot-collapse");
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-projects");
+  await app.waitFor("id:work-projects-list");
+  await app.press("id:books-chapter-teams");
+  await app.waitFor("id:teams-index");
+  await app.press("id:books-chapter-workspace");
+  await app.waitFor("id:work-mode-tabs");
+  await app.waitUntil(() => app.shows("id:work-projects-list"));
+  expect(app.shows("id:work-bots-list")).toBe(false);
+});
+
 test("TUI: 会话列表 → 打开会话 → 输入 → 显示回复", async () => {
   const app = await openApp();
   expect(app.texts()).toContain("发布准备周报");

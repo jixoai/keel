@@ -2088,6 +2088,7 @@ class BotAccessStore {
   async refreshForEvent(kinds: ReadonlySet<string>): Promise<void> {
     const bots = kinds.has("bots");
     const teams = kinds.has("teams");
+    if (bots && !can("bot.read")) this.clearBotDetail();
     if (bots && can("bot.read") && (this.botsAttempted || this.bots().length > 0)) {
       await this.refreshBotsList();
     }
@@ -2247,6 +2248,18 @@ class BotAccessStore {
     this.botsStatus.set("all");
     this.teamsQuery.set("");
     this.teamsStatus.set("all");
+  }
+
+  /** Drop the cached detail when its read permission is gone (or revoked). */
+  clearBotDetail(): void {
+    this.botDetail.set(null);
+    this.botDetailId.set(null);
+    this.botDetailError.set(null);
+    this.botDetailLoading.set(false);
+    this.botDetailTrailing = false;
+    this.botDraft.set(null);
+    this.botSaved.set(null);
+    this.botStale.set(false);
   }
 
   resetForTest(): void {

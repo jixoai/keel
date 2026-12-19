@@ -4,16 +4,19 @@
 //   cd web && nsh package --target web -o dist/web/keel
 //   node scripts/work-ia-evidence.mjs
 //
-// Environment:
-//   AFTER_BASE   static root of this branch's build   (default dist/web/keel)
-//   BEFORE_BASE  static root of the base build        (default /tmp/keel-before-wt/web/dist/web/keel)
-//   PLAYWRIGHT_CORE  path to playwright-core          (default /tmp/work-evidence-deps/node_modules/playwright-core)
+// Environment (see evidence/BUILD.md; no implicit /tmp fallbacks):
+//   AFTER_BASE       static root of this branch's build (default web/dist/web/keel)
+//   BEFORE_BASE      REQUIRED static root of the base build
+//   PLAYWRIGHT_CORE  REQUIRED path to playwright-core
+//   PNGJS            REQUIRED path to pngjs
+//   HARNESS_BASE     static root of bots.harness (default web/dist/web/harness)
 //
 // The script serves both builds locally, drives the fixture transport with a
 // headless Chrome, writes before/after PNGs into the change's evidence/screens
 // and generates report.json + report.html. It records the base commit, the
 // code commit and whether the working tree was dirty at capture time. The
-// changed-file coverage table is computed from `git diff`; UNCOVERED must be 0.
+// changed-file coverage table is computed from `git diff`; UNCOVERED must be 0
+// and every check must pass (otherwise the process exits non-zero).
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, unlinkSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -267,6 +270,12 @@ const captureAfter = async (scheme, width, height, locale, narrow = false) => {
     if (width === 390) addCheck(`after ${suffix}: draft has no bottom bar`, (await page.locator('[data-testid="books-tabbar"]:visible').count()) === 0);
     await go(page, `${afterUrl}/bots/${BOT_ID}`, '[data-testid="bot-page"]');
     await assertNoOverflow(page, `after ${suffix}: detail identity`);
+    await page.waitForFunction(() => {
+      const node = document.querySelector('[data-testid="bot-tab-keys"]:not([hidden]), [data-testid="bot-segment-keys"]');
+      return node !== null && /\b1\b/.test(node.textContent || "");
+    }, null, { timeout: 10000 }).catch(() => {});
+    const keysLabel = await page.locator('[data-testid="bot-tab-keys"]:visible, [data-testid="bot-segment-keys"]:visible').first().innerText().catch(() => "");
+    addCheck(`after ${suffix}: initial detail Keys count is already 1`, /\b1\b/.test(keysLabel), keysLabel);
     await shot(page, `after-${suffix}-detail-identity.png`, "after-1c", "Employee detail in the main pane, five top tabs, five facts");
     if (locale === "en") {
       const detail = await page.locator("body").innerText();
@@ -350,25 +359,41 @@ await captureTablet();
 // ---- five states from the in-app harness (real mounted components) -------
 const captureStates = async () => {
   const scenarios = [
-    ["bot-loading", "roster-loading", '[data-testid="work-navigation-loading"]'],
-    ["bot-empty", "roster-empty", '[data-testid="work-roster-empty"]'],
-    ["bot-error", "roster-error", '[data-testid="work-roster-error"]'],
-    ["bot-permission", "roster-permission", '[data-testid="work-roster-permission"]'],
-    ["bot-detail-loading", "detail-loading", '[data-testid="bot-loading"]'],
-    ["bot-detail-error", "detail-error", '[data-testid="bot-error"]'],
-    ["bot-not-found", "detail-not-found", '[data-testid="bot-not-found"]'],
-    ["draft-error", "draft-error", '[data-testid="work-draft-error"]'],
+    ["bot-loading", "roster-loading", '[data-testid="work-navigation-loading"]', "", ""],
+    ["bot-empty", "roster-empty", '[data-testid="work-roster-empty"]', "", ""],
+    ["bot-error", "roster-error", '[data-testid="work-roster-error"]', "", ""],
+    ["bot-permission", "roster-permission", '[data-testid="work-roster-permission"]', "", ""],
+    ["bot-detail-loading", "detail-loading", '[data-testid="bot-loading"]', "&object=bot-1", ""],
+    ["detail-permission", "detail-permission", '[data-testid="bot-permission"]', "&object=bot-1", ""],
+    ["bot-detail-error", "detail-error", '[data-testid="bot-error"]', "&object=bot-1", ""],
+    ["bot-not-found", "detail-not-found", '[data-testid="bot-not-found"]', "&object=bot-ghost", ""],
+    ["draft-error", "draft-error", '[data-testid="work-draft-error"]', "", ""],
+    ["draft-permission", "draft-permission", '[data-testid="work-draft-permission"]', "", ""],
+    ["group-loading", "sessions-loading", '[data-testid^="work-bot-group-loading-"]', "", "expand"],
+    ["group-empty", "sessions-empty", '[data-testid^="work-bot-group-empty-"]', "", "expand"],
+    ["group-error", "sessions-error", '[data-testid^="work-bot-group-error-"]', "", "expand"],
+    ["group-permission", "sessions-permission", '[data-testid^="work-bot-group-permission-"]', "", "expand"],
   ];
-  for (const [scenario, label, selector] of scenarios) {
+  for (const [scenario, label, selector, object, action] of scenarios) {
     const { context, page, failures } = await openPage(harnessUrl, 1280, 900, "dark");
     try {
-      const object = ["bot-not-found", "bot-detail-error", "bot-detail-loading"].includes(scenario) ? "&object=bot-1" : "";
       await page.goto(`${harnessUrl}/?fixture=1&scenario=${scenario}&chapter=bots${object}`, { waitUntil: "domcontentloaded" });
+      if (action === "expand") {
+        await page.waitForSelector('[data-testid^="work-roster-row-"]:visible', { timeout: 30000 });
+        await page.locator('[data-testid^="work-roster-row-"]:visible').first().click();
+      }
       await page.waitForSelector(selector, { state: "visible", timeout: 30000 });
       await page.waitForTimeout(200);
       await shot(page, `state-1280-dark-${label}.png`, "five-state", `${scenario}: ${label}`);
       if (scenario === "bot-permission") {
         addCheck("state bot-permission: no cached employee rows", (await page.locator('[data-testid^="work-roster-row-"]').count()) === 0 && (await page.locator('[data-testid^="work-bot-group-"]').count()) === 0);
+      }
+      if (scenario === "draft-error") {
+        addCheck("state draft-error: Composer, retry and kept text are visible", (await page.locator('[data-testid="composer-input"]:visible').count()) === 1 && (await page.locator('[data-testid="work-draft-retry"]:visible').count()) === 1 && (await page.locator('[data-testid="work-draft-error"]').innerText()).includes("创建会话失败"));
+      }
+      if (scenario === "detail-permission") {
+        const body = await page.locator("body").innerText();
+        addCheck("state detail-permission: secret bot content is not rendered", !body.includes("客服一线") && body.includes("bot.read"));
       }
       addCheck(`state ${scenario}: rendered without page error`, failures.length === 0, failures);
     } finally {
@@ -400,46 +425,68 @@ states.push(
   { surface: "roster", state: "error", reachable: true, screenshot: "state-1280-dark-roster-error.png", note: "mounted harness: reason, request id, retry" },
   { surface: "roster", state: "permission", reachable: true, screenshot: "state-1280-dark-roster-permission.png", note: "mounted harness: names bot.read" },
   { surface: "roster", state: "success", reachable: true, screenshot: "after-1280-dark-zh-CN-roster.png", note: "roster + expanded second level" },
+  { surface: "sessions", state: "loading", reachable: true, screenshot: "state-1280-dark-sessions-loading.png", note: "mounted harness: group skeleton while the session projection is pending" },
+  { surface: "sessions", state: "empty", reachable: true, screenshot: "state-1280-dark-sessions-empty.png", note: "mounted harness: zero-session employee expanded" },
+  { surface: "sessions", state: "error", reachable: true, screenshot: "state-1280-dark-sessions-error.png", note: "mounted harness: group error with retry" },
+  { surface: "sessions", state: "permission", reachable: true, screenshot: "state-1280-dark-sessions-permission.png", note: "mounted harness: group names session.read" },
+  { surface: "sessions", state: "success", reachable: true, screenshot: "after-1280-dark-zh-CN-roster-expanded.png", note: "expanded group with session rows and three footer actions" },
   { surface: "draft", state: "empty", reachable: true, screenshot: "after-1280-dark-zh-CN-draft.png", note: "the draft is the empty state; no Session exists" },
-  { surface: "draft", state: "error", reachable: true, screenshot: "state-1280-dark-draft-error.png", note: "mounted harness: create failure banner + retry, text kept" },
+  { surface: "draft", state: "error", reachable: true, screenshot: "state-1280-dark-draft-error.png", note: "mounted harness: create failure banner + retry with Composer and text kept" },
+  { surface: "draft", state: "permission", reachable: true, screenshot: "state-1280-dark-draft-permission.png", note: "mounted harness: missing session.write, input not rendered" },
   { surface: "detail", state: "loading", reachable: true, screenshot: "state-1280-dark-detail-loading.png", note: "mounted harness: the detail read is pending, skeleton rows" },
   { surface: "detail", state: "error", reachable: true, screenshot: "state-1280-dark-detail-error.png", note: "mounted harness: detail error with request id + retry" },
-  { surface: "detail", state: "not-found", reachable: true, screenshot: "state-1280-dark-detail-not-found.png", note: "mounted harness: foreign/deleted id" },
+  { surface: "detail", state: "permission", reachable: true, screenshot: "state-1280-dark-detail-permission.png", note: "mounted harness: missing bot.read, no secret bot content" },
+  { surface: "detail", state: "not-found", reachable: true, screenshot: "state-1280-dark-detail-not-found.png", note: "mounted harness: foreign/deleted id (ghost, not in the roster)" },
   { surface: "detail", state: "success", reachable: true, screenshot: "after-1280-dark-zh-CN-detail-identity.png", note: "five tabs + five facts" },
 );
 
-// ---- changed-file coverage ------------------------------------------------
-const changed = git("diff", "--name-only", `${baseCommit}...HEAD`)
-  .split("\n").filter(Boolean);
+// ---- changed-file coverage + three-class exemptions -----------------------
+const changed = git("diff", "--name-only", `${baseCommit}...HEAD`).split("\n").filter(Boolean);
 const uncommitted = git("diff", "--name-only").split("\n").filter(Boolean);
 const deleted = git("diff", "--diff-filter=D", "--name-only", `${baseCommit}...HEAD`).split("\n").filter(Boolean);
-// Coverage is the product source this change touches. Generated evidence,
-// test files and harnesses are proven by the TUI/unit table below, not by a
-// product screenshot; they are listed apart instead of getting a token shot.
+const allChanged = [...new Set([...changed, ...uncommitted])];
 const isTest = (file) => /\.test\.(ts|tsx)$/.test(file) || /\.tui\.test\.tsx$/.test(file) || /\.web\.test\.tsx$/.test(file);
-const isEvidence = (file) => file.startsWith("openspec/") || file.startsWith("web/dist/");
 const isHarness = (file) => file.endsWith(".harness.tsx");
-const files = [...new Set([...changed, ...uncommitted])].filter((file) => !isTest(file) && !isEvidence(file) && !isHarness(file));
-const excluded = [...new Set([...changed, ...uncommitted])].filter((file) => isTest(file) || isEvidence(file) || isHarness(file));
+const OWNER = "wedge1";
+const DATE = "2026-12-20";
+const exempt = (file) => {
+  if (file.startsWith("openspec/changes/keel-work-ia-reduction/evidence/screens/")) return null;
+  if (file.startsWith("openspec/")) {
+    return { file, type: 2, proof: "OpenSpec change document; openspec validate --strict", owner: OWNER, date: DATE };
+  }
+  if (isTest(file) || isHarness(file)) {
+    return { file, type: 1, proof: "TUI/unit test or harness; CI web-tests shards / kit", owner: OWNER, date: DATE };
+  }
+  if (file.startsWith("web/scripts/") || file.startsWith("scripts/")) {
+    return { file, type: 1, proof: "developer tooling / evidence script; renders no product UI", owner: OWNER, date: DATE };
+  }
+  if (file === "web/src/screens/session-list.tsx") {
+    return { file, type: 3, proof: "visual change only in retired/harness/preview path; product uses WorkNavigation", owner: OWNER, date: DATE };
+  }
+  return null;
+};
+const exemptions = allChanged.map(exempt).filter(Boolean);
+const screenCount = allChanged.filter((file) => file.startsWith("openspec/changes/keel-work-ia-reduction/evidence/screens/")).length;
+if (screenCount > 0) exemptions.push({ file: `openspec/changes/keel-work-ia-reduction/evidence/screens/*.png (${screenCount})`, type: 2, proof: "generated by this script; SHA-256 + luminance listed in the screenshot table", owner: OWNER, date: DATE });
+const files = allChanged.filter((file) => !exempt(file) && !file.startsWith("openspec/changes/keel-work-ia-reduction/evidence/screens/"));
 const ROSTER = ["after-1280-dark-zh-CN-roster.png", "after-390-dark-zh-CN-roster-expanded.png"];
 const DRAFT = ["after-1280-dark-zh-CN-draft.png", "after-390-light-zh-CN-draft.png"];
 const DETAIL = ["after-1280-dark-zh-CN-detail-identity.png", "after-390-light-zh-CN-detail-sessions.png"];
 const coverageOf = (file) => {
   if (file === "web/App.tsx") return [...DRAFT, ...DETAIL];
   if (file.includes("work-draft") || file.includes("composer") || file.includes("messages")) return DRAFT;
-  if (file.includes("work-navigation") || file.includes("work-navigation.ts")) return ROSTER;
+  if (file.includes("work-navigation")) return ROSTER;
   if (file.includes("books/bots")) return DETAIL;
   if (file.includes("bot-mark")) return ["after-1280-dark-zh-CN-detail-identity.png"];
   if (file.includes("books/shell") || file.includes("nav-model") || file.includes("system-bar")) return ["after-390-dark-zh-CN-roster.png", "after-390-light-zh-CN-roster-expanded.png"];
   if (file.includes("route")) return ["before-1280-dark-zh-CN-bots-index.png", "before-390-dark-zh-CN-bots-index.png", ...DETAIL];
   if (file.includes("store.ts") || file.includes("session-create")) return [...DRAFT, "after-1280-dark-zh-CN-detail-sessions.png"];
   if (file.includes("data/bots.ts") || file.includes("data/fixture.ts")) return ["after-1280-dark-zh-CN-detail-identity.png", "after-1280-dark-zh-CN-detail-sessions.png"];
-  if (file.includes("locales")) return ["after-1280-dark-en-roster.png", "after-1280-dark-en-detail-identity.png"];
+  if (file.includes("locales/zh-CN.json")) return ["after-1280-dark-zh-CN-roster.png", "after-1280-dark-zh-CN-detail-identity.png"];
+  if (file.includes("locales/en.json")) return ["after-1280-dark-en-roster.png", "after-1280-dark-en-detail-identity.png"];
   if (file.includes("books/chapters")) return ["before-1280-dark-zh-CN-bots-index.png", ...ROSTER];
   if (file.includes("books/accounts") || file.includes("books/teams") || file.includes("settings.tsx")) return ROSTER;
   if (file.includes("model-picker")) return ["after-1280-dark-zh-CN-detail-behavior.png"];
-  if (file.includes("session-list")) return ["before-1280-dark-zh-CN-work.png"];
-  if (file.startsWith("web/scripts/") || file.startsWith("scripts/")) return ROSTER;
   return [];
 };
 const coverage = files.map((file) => ({
@@ -471,7 +518,7 @@ const report = {
   checks,
   states,
   coverage,
-  excluded,
+  exemptions,
   tests,
   uncovered: uncovered.length,
 };
@@ -492,10 +539,11 @@ figcaption{font-size:12px;color:#6b7280;margin-top:6px}.meta{color:#6b7280}</sty
 <p class="meta">change keel-work-ia-reduction · Refs #530 · #371 · base ${esc(baseCommit)} · main ${esc(mainHead)} · code ${esc(codeCommit)} · dirty=${esc(sourceDirtyAtCapture)} · ${esc(report.capturedAt)}</p>
 <h2>门禁</h2><table><tr><th>检查</th><th>结果</th><th>细节</th></tr>${checks.map((check) => `<tr><td>${esc(check.label)}</td><td class="${check.ok ? "ok" : "bad"}">${check.ok ? "PASS" : "FAIL"}</td><td>${esc(JSON.stringify(check.detail))}</td></tr>`).join("")}</table>
 <h2>变更文件覆盖（UNCOVERED=${esc(uncovered.length)}，仅产品源；测试/证据另列）</h2><table><tr><th>文件</th><th>删除</th><th>证据</th></tr>${coverage.map((row) => `<tr><td>${esc(row.file)}</td><td>${row.deleted ? "是" : ""}</td><td>${esc(row.screens.join(", "))}</td></tr>`).join("")}</table>
+<h2>豁免登记（类型 1 非视觉 / 2 文档与生成证据 / 3 视觉但产品不可达）</h2><table><tr><th>文件</th><th>类型</th><th>证明</th><th>登记人</th><th>日期</th></tr>${exemptions.map((row) => `<tr><td>${esc(row.file)}</td><td>${esc(row.type)}</td><td>${esc(row.proof)}</td><td>${esc(row.owner)}</td><td>${esc(row.date)}</td></tr>`).join("")}</table>
 <h2>截图</h2><div class="grid">${screenshots.map((entry) => `<figure><img src="screens/${esc(entry.file)}" alt="${esc(entry.note)}"><figcaption><b>${esc(entry.step)}</b> · ${esc(entry.note)}<br>${esc(entry.file)} · lum ${esc(entry.luminance)} · sha ${esc((entry.sha256 || "").slice(0, 12))}</figcaption></figure>`).join("")}</div>
 <h2>五态</h2><table><tr><th>面</th><th>状态</th><th>可捕获</th><th>截图</th><th>说明</th></tr>${states.map((state) => `<tr><td>${esc(state.surface)}</td><td>${esc(state.state)}</td><td>${state.reachable ? "是" : "否"}</td><td>${state.screenshot ? esc(state.screenshot) : "—"}</td><td>${esc(state.note)}</td></tr>`).join("")}</table>
 <h2>测试</h2><p>${esc(tests.note)}</p><ul>${tests.commands.map((line) => `<li><code>${esc(line)}</code></li>`).join("")}</ul>
 </html>`;
 writeFileSync(join(EVIDENCE, "report.html"), html);
 console.log(`report ${join(EVIDENCE, "report.html")}: ${screenshots.length} shots, UNCOVERED=${uncovered.length}`);
-if (uncovered.length > 0) process.exitCode = 1;
+if (uncovered.length > 0 || checks.some((check) => !check.ok)) process.exitCode = 1;

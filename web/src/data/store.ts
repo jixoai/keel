@@ -601,10 +601,12 @@ class KeelStore {
    * Kept apart from `route` so the chapter comparisons above stay one word. */
   readonly routeSection = signal<IdentitySection>("accounts");
   readonly routeObjectId = signal<string | null>(null);
-  /** Bumped whenever navigation means 「员工名单」: `/bots`, Work's chapter
-   * entry, or a Bot address. The roster selects Bots mode so a persisted
-   * Projects/Sessions choice cannot swallow the entry. */
-  readonly workspaceRosterTick = signal(0);
+  /** One pending 「员工名单」 intent from `/bots`, `openRoster()` or a Bot
+   * address. The roster consumes it once, so a later generic 「返回工作」 keeps
+   * the reader's persisted Projects/Sessions mode. */
+  readonly workspaceRosterPending = signal(false);
+  /** Front-end faces that must yield when a session opens from any entry. */
+  private sessionEntryClearers: Array<() => void> = [];
   /** The open team run (the captain session id) below a team page. */
   readonly routeRunId = signal<string | null>(null);
   /** The board's view (`/board`, `/board/sync`, `/board/automation`). */
@@ -1757,7 +1759,7 @@ class KeelStore {
   private applyRoute(path: string, search = "") {
     const state = resolveRoute(path, this.dev);
     if (state.route === "workspace" && (path === "/bots" || path.startsWith("/bots/"))) {
-      this.workspaceRosterTick.update((value) => value + 1);
+      this.requestWorkspaceRoster();
     }
     this.routeTouched = true;
     this.route.set(state.route);
@@ -1868,7 +1870,23 @@ class KeelStore {
    * the persisted mode. A generic 「返回工作」 keeps the reader's mode. */
   openRoster() {
     this.openChapter("workspace");
-    this.workspaceRosterTick.update((value) => value + 1);
+    this.requestWorkspaceRoster();
+  }
+
+  requestWorkspaceRoster() {
+    this.workspaceRosterPending.set(true);
+  }
+
+  consumeWorkspaceRoster(): boolean {
+    if (!this.workspaceRosterPending()) return false;
+    this.workspaceRosterPending.set(false);
+    return true;
+  }
+
+  /** A draft/panel face registers here so every `openSession` (Cmd+K, a deep
+   * link, records, a run link) closes it before the conversation appears. */
+  registerSessionEntryClearer(clear: () => void) {
+    this.sessionEntryClearers.push(clear);
   }
 
   /** The board's own navigation: `view` picks the queue/sync/automation face,
@@ -1903,7 +1921,7 @@ class KeelStore {
   /** One employee's detail inside Work's main pane (`/bots/<id>`). */
   openBot(botId: string) {
     this.go(routeState("workspace", "accounts", botId));
-    this.workspaceRosterTick.update((value) => value + 1);
+    this.requestWorkspaceRoster();
   }
 
   /** Collapse the employee detail back to the conversation face. */
@@ -4092,6 +4110,10 @@ class KeelStore {
   }
 
   async openSession(sessionId: string) {
+    // Any entry that opens a session leaves the draft/detail faces first —
+    // including an already-active session (they were covering it).
+    for (const clear of this.sessionEntryClearers) clear();
+    if (this.route() === "workspace" && this.routeObjectId() !== null) this.closeBot();
     if (this.activeId() === sessionId) return;
     const token = ++this.openToken;
     this.closeStream();
@@ -5215,7 +5237,7 @@ class KeelStore {
       if (this.mode() === "http" && !botId) {
         this.notice.set({
           tone: "danger",
-          text: "这个租户还没有可用的员工（Bot）：先到「员工」页创建或选择一位。",
+          text: "这个租户还没有可用的员工：先到工作的员工名单创建或选择一位。",
         });
         return null;
       }
@@ -5309,13 +5331,15 @@ class KeelStore {
     }
   }
 
-  async deleteSession(sessionId: string) {
+  async deleteSession(sessionId: string): Promise<boolean> {
     try {
       await this.client.deleteSession(sessionId);
       if (this.activeId() === sessionId) this.closeSession();
       await this.refreshSessions();
+      return true;
     } catch (error) {
       this.notice.set({ tone: "danger", text: `删除会话失败：${messageOf(error)}` });
+      return false;
     }
   }
 

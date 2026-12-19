@@ -572,6 +572,44 @@ test("TUI: 详情「会话」的新会话打开同一草稿，并离开详情路
   expect(view.texts().join("\n")).toContain("会话会在你发出第一条消息时创建");
 });
 
+test("TUI: 详情缺 bot.read 渲染权限面且不泄露缓存内容", async () => {
+  const view = await harness(1280, { scenario: "detail-permission", chapter: "bots", object: "bot-1" });
+  await view.waitFor("id:bot-permission");
+  const text = view.texts().join("\n");
+  expect(text).toContain("bot.read");
+  expect(text).not.toContain("客服一线");
+  expect(view.shows("id:bot-identity")).toBe(false);
+});
+
+test("TUI: 草稿缺 session.write 渲染权限面，不显示 Composer", async () => {
+  const view = await harness(1280, { scenario: "draft-permission", chapter: "bots" });
+  await view.waitFor("id:work-draft-permission");
+  expect(view.texts().join("\n")).toContain("session.write");
+  expect(view.shows("id:composer-input")).toBe(false);
+});
+
+test("TUI: 二级会话读取失败在展开组内显示错误与重试，不冒充「还没有会话」", async () => {
+  const view = await harness(1280, { scenario: "group-error", chapter: "bots" });
+  await view.waitFor("id:work-bots-list");
+  await view.press("label:展开或收起员工 客服一号 的会话");
+  await view.waitFor("id:work-bot-group-error-bot-1");
+  expect(view.shows("id:work-bot-group-empty-bot-1")).toBe(false);
+  expect(view.texts().join("\n")).toContain("服务暂时没有响应");
+});
+
+test("TUI: 草稿失败后修改文本再重试，发送当前输入并在成功后清空", async () => {
+  const view = await harness(1280, { scenario: "draft-retry", chapter: "bots" });
+  await view.waitFor("id:work-draft-page");
+  await view.waitFor("id:work-draft-error");
+  expect(view.value("id:composer-input")).toBe("旧文本");
+  await view.clear("id:composer-input");
+  await view.type("id:composer-input", "新文本");
+  await view.press("id:work-draft-retry");
+  await view.waitFor("text:/sent=.*新文本/");
+  expect(view.texts().join("\n")).toContain('"pending":0');
+  expect(view.value("id:composer-input")).toBe("");
+});
+
 test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 Sheet", async () => {
   const pad = await app(768);
   await pad.press("id:books-chapter-teams");

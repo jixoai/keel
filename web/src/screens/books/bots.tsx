@@ -53,6 +53,7 @@ import {
   overlay,
   tracking,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
+import { runStateText, sessionState } from "../../ui/run-state";
 import { ProviderLogo } from "../../ui/provider-logo";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
@@ -246,6 +247,10 @@ export function EmployeeDetailPanel(props: {
 }) {
   const id = () => props.botId;
   effect(() => {
+    if (!can("bot.read")) {
+      botAccess.clearBotDetail();
+      return;
+    }
     const botId = id();
     if (lastBotId() !== botId) {
       lastBotId.set(botId);
@@ -255,6 +260,15 @@ export function EmployeeDetailPanel(props: {
       botConfirmHigh.set({});
     }
     if (botAccess.botDetailId() !== botId || botAccess.botDetail() === null) void botAccess.loadBot(botId);
+  });
+  // The Keys tab's count must be the real count on the identity face too; read
+  // the keys as soon as the detail opens when the caller may manage them.
+  effect(() => {
+    if (!can("bot.read")) return;
+    const botId = id();
+    if (can("bot.manage", { archived: botAccess.botDetail()?.archived === true }) && !botAccess.botKeysLoaded()) {
+      void botAccess.loadBotKeys(botId);
+    }
   });
   const bot = () => botAccess.botDetail();
   const loading = () => botAccess.botDetailLoading() && bot() === null;
@@ -293,9 +307,9 @@ export function EmployeeDetailPanel(props: {
       item.id === "capabilities"
         ? botAccess.botCapabilityRows(false, "").length
         : item.id === "keys"
-          ? botAccess.botKeys().filter((key) => !key.revokedAt).length
+          ? (botAccess.botKeysLoaded() ? botAccess.botKeys().filter((key) => !key.revokedAt).length : undefined)
           : item.id === "sessions"
-            ? sessions().length
+            ? (can("session.read") ? sessions().length : undefined)
             : undefined,
   }));
   const selectSection = (next: string) => {
@@ -500,10 +514,13 @@ export function EmployeeDetailPanel(props: {
             gap: space.lg,
           }}
         >
-          <If when={loading()}>
+          <If when={!can("bot.read")}>
+            <PagePermission capability={capabilityLabel("bot.read")} capabilityKey="bot.read" testID="bot-permission" />
+          </If>
+          <If when={can("bot.read") && loading()}>
             <PageLoading rows={6} shape="cards" cardLines={1} testID="bot-loading" />
           </If>
-          <If when={failed() && !loading()}>
+          <If when={can("bot.read") && failed() && !loading()}>
             <If when={error()?.status === 403} else={
               error()?.status === 404
                 ? <PageUnavailable
@@ -527,7 +544,7 @@ export function EmployeeDetailPanel(props: {
               />
             </If>
           </If>
-          <If when={bot() !== null && !failed()}>
+          <If when={can("bot.read") && bot() !== null && !failed()}>
             <If when={botAccess.botNotice() !== null}>
               <StateNote tone="success" icon="check" text={botAccess.botNotice() ?? ""} testID="bot-notice" />
             </If>
@@ -557,7 +574,7 @@ export function EmployeeDetailPanel(props: {
           </If>
         </View>
       </ScrollArea>
-      <If when={bot() !== null && !failed() && dirty()}>
+      <If when={can("bot.read") && bot() !== null && !failed() && dirty()}>
         <View style={{ width: "100%", maxWidth: column.prosePanel, alignSelf: "center", paddingHorizontal: isMobile() ? space.lg : space["2xl"], paddingBottom: isMobile() ? space.md : 0 }}>
           <BotSignoff />
         </View>
@@ -1365,7 +1382,7 @@ function BotSessionsSection(props: { botId: string; onOpenSession: (sessionId: s
     <View testID="bot-sessions" style={{ flexDirection: "column", gap: space.md, maxWidth: column.prosePanel }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
         <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {t("identity.bots.sessions.count", { count: rows().length })}
+          {canRead() ? t("identity.bots.sessions.count", { count: rows().length }) : t("identity.bots.sessions.permissionTitle")}
         </Text>
         <Button
           testID="bot-sessions-new"
@@ -1409,6 +1426,9 @@ function BotSessionsSection(props: { botId: string; onOpenSession: (sessionId: s
                   onPress={() => props.onOpenSession(row().sessionId)}
                   style={{ flex: 1, minWidth: 0, justifyContent: "flex-start" }}
                 />
+                <Text testID={`bot-session-status-${row().sessionId}`} style={{ flexShrink: 0, fontSize: typeScale.xs, color: color.mutedForeground }}>
+                  {runStateText(row().pendingDecision === true || store.waiting(row().sessionId) ? "waiting" : sessionState(row().runStatus))}
+                </Text>
                 <Text style={{ flexShrink: 0, fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}>
                   {formatWhen(row().updatedAt ?? row().lastMessageAt)}
                 </Text>

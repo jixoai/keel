@@ -35,9 +35,14 @@ const emptyEntry = (): DraftEntry => ({ text: "", pending: [], createdSessionId:
 /** Registered by the draft panel: logout must also purge the one shared
  * composer, or the next open would restore the previous account's words. */
 let purgeComposer: (() => void) | null = null;
+let restoreComposer: ((text: string, pending: PendingAttachment[]) => void) | null = null;
 
 export function registerDraftComposerPurge(purge: () => void): void {
   purgeComposer = purge;
+}
+
+export function registerDraftComposerRestore(restore: (text: string, pending: PendingAttachment[]) => void): void {
+  restoreComposer = restore;
 }
 
 class WorkDraftStore {
@@ -74,10 +79,25 @@ class WorkDraftStore {
 
   close(): void {
     this.botId.set(null);
+    // The panel unmounts in the same reactive turn, so the suspended
+    // conversation draft is restored here rather than in a panel effect.
+    const prior = this.takeSuspendedComposer();
+    if (prior) restoreComposer?.(prior.text, prior.pending);
+  }
+
+  /** An external session entry (Cmd+K, records, a run link, a desktop URL)
+   * takes over the main pane: drop the draft, never restore the old
+   * conversation's suspended words into the target session, and clear the
+   * shared composer. */
+  exitToSession(): void {
+    if (this.botId() === null) return;
+    this.botId.set(null);
+    this.suspended = null;
+    purgeComposer?.();
   }
 
   suspendComposer(text: string, pending: PendingAttachment[]): void {
-    if (this.botId() === null) this.suspended = { text, pending };
+    this.suspended = { text, pending };
   }
 
   takeSuspendedComposer(): { text: string; pending: PendingAttachment[] } | null {
@@ -186,12 +206,20 @@ class WorkDraftStore {
 
   /** Give up a draft whose Session was created but whose first message never
    * landed: delete that empty Session and forget the draft. */
-  async abandon(botId: string): Promise<void> {
+  async abandon(botId: string): Promise<boolean> {
     const sessionId = this.entry(botId).createdSessionId;
+    if (sessionId) {
+      const deleted = await store.deleteSession(sessionId);
+      if (!deleted) {
+        this.setError(botId, "放弃失败：空会话没有删除，草稿仍保留。");
+        return false;
+      }
+    }
     this.clear(botId);
-    if (sessionId) await store.deleteSession(sessionId);
+    return true;
   }
 }
 
 export const workDraft = new WorkDraftStore();
 store.registerSessionClearer(() => workDraft.clearAccount());
+store.registerSessionEntryClearer(() => workDraft.exitToSession());

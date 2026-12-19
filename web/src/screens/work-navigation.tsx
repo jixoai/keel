@@ -141,9 +141,10 @@ const loadMoreRoster = (botId: string): void => {
 };
 const openDraft = (botId: string, archived: boolean): void => {
   // An archived employee never gets a draft page, and neither does a decision
-  // model: both lead to the read-only detail instead (IA §2.2 / spec).
+  // model: both lead to the read-only detail instead (IA §2.2 / spec). A
+  // caller missing session.write still reaches the draft's permission face.
   const bot = botAccess.bots().find((row) => row.botId === botId);
-  if (archived || bot?.modelKind === "decision" || !can("session.write") || !can("bot.invoke", { archived })) {
+  if (archived || bot?.modelKind === "decision") {
     store.openBot(botId);
     return;
   }
@@ -1112,14 +1113,12 @@ function RosterEntry(props: {
   const limit = () => rosterLimitOf(bot().botId);
   const shown = () => rows().slice(0, limit());
   const more = () => rows().length > shown().length;
-  const canDraft = () =>
-    bot().archived !== true &&
-    bot().modelKind !== "decision" &&
-    can("session.write") &&
-    can("bot.invoke", { archived: bot().archived === true });
-  const countText = () => rows().length
-    ? tCount("work.roster.sessionCount", "work.roster.sessionCountOne", rows().length)
-    : t("work.roster.noSessions");
+  const canDraft = () => bot().archived !== true && bot().modelKind !== "decision";
+  const countText = () => !can("session.read")
+    ? t("work.roster.sessionsPermissionShort")
+    : rows().length
+      ? tCount("work.roster.sessionCount", "work.roster.sessionCountOne", rows().length)
+      : t("work.roster.noSessions");
   return (
     <View testID={`work-bot-${bot().botId}`} style={{ flexDirection: "column", gap: space.xxs }}>
       <ContextMenu
@@ -1213,12 +1212,22 @@ function RosterEntry(props: {
             <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>
               {t("work.roster.groupTitle", { name: bot().name })}
             </Text>
-            <Text style={{ fontSize: typeScale.key, color: color.shellMaterialMuted, fontVariant: ["tabular-nums"] }}>{rows().length}</Text>
+            <Text style={{ fontSize: typeScale.key, color: color.shellMaterialMuted, fontVariant: ["tabular-nums"] }}>{can("session.read") ? rows().length : ""}</Text>
           </View>
           {!can("session.read") ? (
             <Text testID={`work-bot-group-permission-${bot().botId}`} style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, paddingVertical: space.xs }}>
               {t("work.roster.sessionsPermission")}
             </Text>
+          ) : store.sessionsLoading() && rows().length === 0 ? (
+            <View testID={`work-bot-group-loading-${bot().botId}`} style={{ flexDirection: "column", gap: space.xs, paddingVertical: space.sm }}>
+              <Skeleton width={120} height={10} />
+              <Skeleton width={180} height={10} />
+            </View>
+          ) : store.sessionsError() !== null && rows().length === 0 ? (
+            <View testID={`work-bot-group-error-${bot().botId}`} style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.xs }}>
+              <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.danger }}>{store.sessionsError() ?? ""}</Text>
+              <Button testID={`work-bot-group-retry-${bot().botId}`} variant="ghost" size="sm" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={() => void store.refreshSessions()} />
+            </View>
           ) : rows().length === 0 ? (
             <View testID={`work-bot-group-empty-${bot().botId}`} style={{ flexDirection: "column", gap: space.xxs, paddingVertical: space.sm }}>
               <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{t("work.roster.noSessions")}</Text>
@@ -1279,7 +1288,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
   // An entry that means the employee roster (`/bots`, Work's chapter, a Bot
   // address) must show the roster even when Projects was the last mode.
   effect(() => {
-    if (store.workspaceRosterTick() > 0) workNavigation.selectMode("bots");
+    if (store.consumeWorkspaceRoster()) workNavigation.selectMode("bots");
   });
   let sessionOrder = "";
   effect(() => {
@@ -1337,7 +1346,13 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
   // refused with session.read) must not turn the employee rows into skeletons.
   const rosterLoading = () => botAccess.botsLoading() && botAccess.bots().length === 0;
   const activeBots = () => botAccess.bots().filter((bot) => !bot.archived);
-  const roster = () => rosterGroups(botAccess.bots(), normalRows(), rosterExpanded() ?? store.routeObjectId(), searchText());
+  const roster = () => rosterGroups(
+    botAccess.bots(),
+    normalRows(),
+    rosterExpanded() ?? store.routeObjectId(),
+    searchText(),
+    (bot) => botAccess.roleOf(botAccess.profileOf(bot))?.name ?? "",
+  );
   const modeCount = (mode: WorkMode): number => {
     if (mode === "bots") return activeBots().length;
     if (mode === "projects") return workNavigation.projects().length;
@@ -1360,6 +1375,9 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
     return `${mode === "bots" ? t("work.column.mode.bots") : mode === "projects" ? t("work.column.mode.projects") : t("work.column.mode.sessions")} ${modeCount(mode)}`;
   };
   const botModeLoading = () => workNavigation.mode() === "bots" && rosterLoading() && roster().length === 0;
+  // The roster only waits on the Bot index; a pending (or denied) session
+  // projection must not hide the employee rows.
+  const listLoading = () => (workNavigation.mode() === "bots" ? botModeLoading() : isLoading());
   const botModeError = () => workNavigation.mode() === "bots" && botAccess.botsError() !== null && botAccess.bots().length === 0;
   const botModePermission = () => workNavigation.mode() === "bots" && !can("bot.read");
   const botModeEmpty = () => workNavigation.mode() === "bots" && !botModePermission() && !botModeError() && !rosterLoading() && roster().length === 0;
@@ -1478,14 +1496,14 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         </View>
       </View>
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel={t("work.column.listA11y")} style={{ flex: 1, minHeight: 0 }}>
-        {(workNavigation.mode() === "bots" ? botModeLoading() : isLoading()) ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><View style={{ paddingHorizontal: space.xs, paddingVertical: space.xxs }}><Skeleton width={72} height={10} /></View><WorkRowSkeleton /><WorkRowSkeleton /><WorkRowSkeleton /></View> : null}
-        {workNavigation.mode() === "sessions" && !isLoading() && !botModeLoading() && store.sessionsError() && can("session.read") ? (
+        {listLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><View style={{ paddingHorizontal: space.xs, paddingVertical: space.xxs }}><Skeleton width={72} height={10} /></View><WorkRowSkeleton /><WorkRowSkeleton /><WorkRowSkeleton /></View> : null}
+        {workNavigation.mode() === "sessions" && !listLoading() && store.sessionsError() && can("session.read") ? (
           <Empty testID="work-load-error" accessibilityLabel={t("work.column.loadErrorTitle")}><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label={t("work.column.loadErrorTitle")} /><EmptyDescription label={store.sessionsError() ?? ""} /><EmptyContent><Button variant="outline" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={retry} /></EmptyContent></Empty>
         ) : null}
-        {!isLoading() && !botModeLoading() && !can("session.read") && workNavigation.mode() !== "bots" ? (
+        {!listLoading() && !can("session.read") && workNavigation.mode() === "sessions" ? (
           <Empty testID="work-permission" accessibilityLabel={t("work.column.permissionTitle")}><EmptyMedia icon="lock" /><EmptyTitle label={t("work.column.permissionTitle")} /><EmptyDescription label={t("work.column.permissionDescription")} /><EmptyContent><Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>session.read</Text></EmptyContent></Empty>
         ) : null}
-        {!isLoading() && !botModeLoading() && (workNavigation.mode() === "bots" || (store.sessionsError() === null && (workNavigation.mode() === "projects" || can("session.read")))) ? (
+        {!listLoading() && (workNavigation.mode() !== "sessions" || (store.sessionsError() === null && can("session.read"))) ? (
           <View style={{ flexDirection: "column", gap: space.md, paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingTop: space.xs, paddingBottom: space.xl }}>
             {/* The Pin projection is a separate read from the session list; its
                 failure must be visible instead of silently leaving the last

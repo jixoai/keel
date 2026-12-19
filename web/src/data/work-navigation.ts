@@ -73,6 +73,7 @@ export function rosterGroups(
   sessions: SessionSummary[],
   selectedBotId: string | null = null,
   query = "",
+  titleOf: (bot: BotView) => string = () => "",
 ): RosterGroup[] {
   const needle = query.trim().toLowerCase();
   const groups: RosterGroup[] = [];
@@ -84,7 +85,7 @@ export function rosterGroups(
       .filter((row) => row.bot?.id === bot.botId && row.sharedWithMe !== true)
       .sort((a, b) => sessionTime(b).localeCompare(sessionTime(a)));
     if (needle) {
-      const haystack = `${bot.name} ${rows[0]?.bot?.title ?? ""} ${bot.profileId ?? ""}`.toLowerCase();
+      const haystack = `${bot.name} ${rows[0]?.bot?.title ?? ""} ${titleOf(bot)} ${bot.profileId ?? ""}`.toLowerCase();
       if (!haystack.includes(needle)) continue;
     }
     const activityAt = [rows[0] ? sessionTime(rows[0]) : "", bot.createdAt ?? ""]

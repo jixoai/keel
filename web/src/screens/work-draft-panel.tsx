@@ -3,13 +3,14 @@
 // The reader can think, type and attach before a single byte is recorded. The
 // page owns only the shell; `workDraft` owns the per-Bot text and the create +
 // first-message lifecycle, and `Composer` stays the one editor.
-import { cleanup, effect, Text, untracked, View } from "nsh";
+import { cleanup, effect, signal, Text, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
 import { botAccess } from "../data/bots";
 import { can } from "../data/permissions";
 import { store, type PendingAttachment } from "../data/store";
-import { registerDraftComposerPurge, workDraft } from "../data/work-draft";
+import { registerDraftComposerPurge, registerDraftComposerRestore, workDraft } from "../data/work-draft";
 import {
+  AlertDialog,
   Button,
   color,
   ComposerDock,
@@ -24,14 +25,15 @@ import {
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
 } from "../ui/kit";
 import { Icon } from "../ui/icons";
-import { Composer, composerAttachments, composerDraft, prefillComposer } from "./composer";
+import { Composer, clearComposerForAccount, composerAttachments, composerDraft, prefillComposer } from "./composer";
 import { EmptyConversation } from "./messages";
 import { BotMark } from "./books/bot-mark";
 import { StateNote, isMobile, touchStyle } from "./books/common";
 
 // Logout/account switch clears the draft store; the one shared composer must
 // leave with it, or the next account could reopen the old words.
-registerDraftComposerPurge(() => prefillComposer("", []));
+registerDraftComposerPurge(() => clearComposerForAccount());
+registerDraftComposerRestore((text, pending) => prefillComposer(text, pending));
 
 export function WorkDraftPanel(props: {
   botId: string;
@@ -43,10 +45,12 @@ export function WorkDraftPanel(props: {
   const busy = () => workDraft.submitting() === props.botId;
   // The detail row's real state decides: an archived row or a decision model
   // never gets an input, no matter what the capability gate would say.
+  const abandonOpen = signal(false);
   const writable = () =>
+    bot()?.archived !== true &&
+    bot()?.modelKind !== "decision" &&
     can("session.write") &&
-    can("bot.invoke", { archived: bot()?.archived === true }) &&
-    bot()?.modelKind !== "decision";
+    can("bot.invoke", { archived: bot()?.archived === true });
   effect(() => {
     if (can("bot.read")) void botAccess.ensureBots();
   });
@@ -58,7 +62,7 @@ export function WorkDraftPanel(props: {
     // The submit already recorded this Bot's text and attachments; the shared
     // composer is intentionally empty while the request is in flight, so a
     // switch must not overwrite the draft with that empty editor.
-    if (active && workDraft.submitting() !== active) {
+    if (active && workDraft.botId() !== null && workDraft.submitting() !== active) {
       workDraft.setDraft(active, composerDraft(), composerAttachments());
     }
   };
@@ -81,13 +85,15 @@ export function WorkDraftPanel(props: {
   });
   cleanup(save);
 
-  const submit = async (text: string, pending: PendingAttachment[]): Promise<boolean> => {
+  const submit = async (text: string, pending: PendingAttachment[], fromRetry = false): Promise<boolean> => {
     workDraft.setDraft(props.botId, text, pending);
     const result = await workDraft.submit(props.botId, text, pending);
     if (result.sessionId) {
       // The new Session starts empty; do not put the previous conversation's
-      // unsent words into it.
+      // unsent words into it. A retry bypasses Composer.send's own clear, so
+      // clear the shared editor here.
       workDraft.discardSuspendedComposer();
+      if (fromRetry) clearComposerForAccount();
       props.onOpenSession(result.sessionId);
       return true;
     }
@@ -184,9 +190,9 @@ export function WorkDraftPanel(props: {
                   icon="refresh"
                   label={t("work.draft.retry")}
                   accessibilityLabel={t("work.draft.retry")}
-                  onPress={() => void submit(workDraft.entry(props.botId).text, workDraft.entry(props.botId).pending)}
+                  onPress={() => void submit(composerDraft(), composerAttachments(), true)}
                 />
-                <If when={entry().createdSessionId !== null}>
+                <If when={entry().createdSessionId !== null && can("session.delete")}>
                   <Button
                     testID="work-draft-abandon"
                     variant="ghost"
@@ -194,10 +200,7 @@ export function WorkDraftPanel(props: {
                     icon="trash"
                     label={t("work.draft.abandon")}
                     accessibilityLabel={t("work.draft.abandonA11y")}
-                    onPress={() => {
-                      const botId = props.botId;
-                      void workDraft.abandon(botId).then(() => prefillComposer("", []));
-                    }}
+                    onPress={() => abandonOpen.set(true)}
                   />
                 </If>
               </View>
@@ -226,15 +229,36 @@ export function WorkDraftPanel(props: {
             }}
           >
             <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-              {t("work.draft.permission", {
-                keys: [!can("session.write") ? "session.write" : "", !can("bot.invoke", { archived: false }) ? "bot.invoke" : ""]
-                  .filter(Boolean)
-                  .join(" · "),
-              })}
+              {bot()?.archived === true
+                ? t("work.draft.archivedBlocked")
+                : bot()?.modelKind === "decision"
+                  ? t("work.draft.decisionBlocked")
+                  : t("work.draft.permission", {
+                      keys: [!can("session.write") ? "session.write" : "", !can("bot.invoke", { archived: false }) ? "bot.invoke" : ""]
+                        .filter(Boolean)
+                        .join(" · "),
+                    })}
             </Text>
           </View>
         )}
       </ComposerDock>
+      <AlertDialog
+        testID="work-draft-abandon-dialog"
+        open={abandonOpen()}
+        title={t("work.draft.abandonTitle")}
+        description={t("work.draft.abandonBody")}
+        confirmLabel={t("work.draft.abandon")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        onConfirm={() => {
+          const botId = props.botId;
+          abandonOpen.set(false);
+          void workDraft.abandon(botId).then((ok) => {
+            if (ok) clearComposerForAccount();
+          });
+        }}
+        onCancel={() => abandonOpen.set(false)}
+      />
     </View>
   );
 }
