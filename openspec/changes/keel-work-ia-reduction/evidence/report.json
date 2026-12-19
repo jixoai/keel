@@ -4,9 +4,9 @@
     "#530",
     "#371"
   ],
-  "capturedAt": "2026-12-19T15:55:03.646Z",
+  "capturedAt": "2026-12-19T15:56:46.158Z",
   "baseCommit": "e8ce5957",
-  "codeCommit": "e8ce5957",
+  "codeCommit": "37b745ce",
   "sourceDirtyAtCapture": true,
   "views": {
     "before": [
@@ -42,14 +42,14 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 407861
+      "bytes": 407896
     },
     {
       "file": "before-390-dark-work.png",
       "step": "before",
       "note": "Work list with the header 新建 (eager create)",
       "url": "http://127.0.0.1:13698/?fixture=1",
-      "bytes": 159506
+      "bytes": 159472
     },
     {
       "file": "before-390-dark-bots-index.png",
@@ -70,7 +70,7 @@
       "step": "after-1a",
       "note": "Roster: every active employee, zero-session rows included",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 239603
+      "bytes": 240504
     },
     {
       "file": "after-1280-dark-roster-expanded.png",
@@ -91,21 +91,21 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 308526
+      "bytes": 308777
     },
     {
       "file": "after-1280-dark-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 319315
+      "bytes": 319480
     },
     {
       "file": "after-1280-dark-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 263831
+      "bytes": 264940
     },
     {
       "file": "after-390-dark-roster.png",
@@ -119,7 +119,7 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 128016
+      "bytes": 128365
     },
     {
       "file": "after-390-dark-draft.png",
@@ -133,28 +133,28 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 152650
+      "bytes": 152960
     },
     {
       "file": "after-390-dark-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 132471
+      "bytes": 132650
     },
     {
       "file": "after-390-dark-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 107411
+      "bytes": 108184
     },
     {
       "file": "before-1280-light-work.png",
       "step": "before",
       "note": "Work list with the header 新建 (eager create)",
       "url": "http://127.0.0.1:13698/?fixture=1",
-      "bytes": 352623
+      "bytes": 352308
     },
     {
       "file": "before-1280-light-bots-index.png",
@@ -168,7 +168,7 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 407861
+      "bytes": 407896
     },
     {
       "file": "before-390-light-work.png",
@@ -217,21 +217,21 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 308526
+      "bytes": 308777
     },
     {
       "file": "after-1280-light-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 319315
+      "bytes": 319480
     },
     {
       "file": "after-1280-light-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 263831
+      "bytes": 264940
     },
     {
       "file": "after-390-light-roster.png",
@@ -259,21 +259,21 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 152791
+      "bytes": 152960
     },
     {
       "file": "after-390-light-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 132567
+      "bytes": 132650
     },
     {
       "file": "after-390-light-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 106725
+      "bytes": 108184
     },
     {
       "file": "after-1280-dark-roster-en.png",
@@ -693,6 +693,265 @@
       ]
     },
     {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-detail-behavior.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-detail-identity.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-detail-sessions.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-draft.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-roster-en.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-roster-expanded.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-roster.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-detail-behavior.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-detail-identity.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-detail-sessions.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-draft.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-roster-expanded.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-roster.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-detail-behavior.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-detail-identity.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-detail-sessions.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-draft.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-roster-expanded.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-roster.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-detail-behavior.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-detail-identity.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-detail-sessions.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-draft.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-roster-expanded.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-roster.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-bot-detail.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-bots-index.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-work.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-bot-detail.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-bots-index.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-work.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-bot-detail.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-bots-index.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-work.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-bot-detail.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-bots-index.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-work.png",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
       "file": "openspec/changes/keel-work-ia-reduction/proposal.md",
       "deleted": false,
       "screens": [
@@ -708,6 +967,13 @@
     },
     {
       "file": "openspec/changes/keel-work-ia-reduction/tasks.md",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "scripts/web-tests-shards.json",
       "deleted": false,
       "screens": [
         "after-1280-dark-roster.png"
@@ -743,6 +1009,13 @@
       ]
     },
     {
+      "file": "web/scripts/work-ia-evidence.mjs",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
       "file": "web/src/data/bots.ts",
       "deleted": false,
       "screens": [
@@ -766,11 +1039,41 @@
       ]
     },
     {
+      "file": "web/src/data/session-create.test.ts",
+      "deleted": true,
+      "screens": [
+        "after-1280-dark-draft.png"
+      ]
+    },
+    {
+      "file": "web/src/data/session-create.ts",
+      "deleted": true,
+      "screens": [
+        "after-1280-dark-draft.png"
+      ]
+    },
+    {
       "file": "web/src/data/store.ts",
       "deleted": false,
       "screens": [
         "before-1280-dark-bots-index.png",
         "after-1280-dark-detail-identity.png"
+      ]
+    },
+    {
+      "file": "web/src/data/work-draft.test.ts",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-draft.png",
+        "after-390-dark-draft.png"
+      ]
+    },
+    {
+      "file": "web/src/data/work-draft.ts",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-draft.png",
+        "after-390-dark-draft.png"
       ]
     },
     {
@@ -910,6 +1213,14 @@
       "deleted": false,
       "screens": [
         "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/work-draft-panel.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-draft.png",
+        "after-390-dark-draft.png"
       ]
     },
     {
