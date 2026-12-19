@@ -1116,9 +1116,13 @@ function RosterEntry(props: {
   const canDraft = () => bot().archived !== true && bot().modelKind !== "decision";
   const countText = () => !can("session.read")
     ? t("work.roster.sessionsPermissionShort")
-    : rows().length
-      ? tCount("work.roster.sessionCount", "work.roster.sessionCountOne", rows().length)
-      : t("work.roster.noSessions");
+    : store.sessionsLoading() && rows().length === 0
+      ? t("work.roster.sessionsLoadingShort")
+      : store.sessionsError() !== null && rows().length === 0
+        ? t("work.roster.sessionsErrorShort")
+        : rows().length
+          ? tCount("work.roster.sessionCount", "work.roster.sessionCountOne", rows().length)
+          : t("work.roster.noSessions");
   return (
     <View testID={`work-bot-${bot().botId}`} style={{ flexDirection: "column", gap: space.xxs }}>
       <ContextMenu
@@ -1212,7 +1216,7 @@ function RosterEntry(props: {
             <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.shellMaterialMuted, numberOfLines: 1, textOverflow: "ellipsis" }}>
               {t("work.roster.groupTitle", { name: bot().name })}
             </Text>
-            <Text style={{ fontSize: typeScale.key, color: color.shellMaterialMuted, fontVariant: ["tabular-nums"] }}>{can("session.read") ? rows().length : ""}</Text>
+            <Text style={{ fontSize: typeScale.key, color: color.shellMaterialMuted, fontVariant: ["tabular-nums"] }}>{can("session.read") && !store.sessionsLoading() && store.sessionsError() === null ? rows().length : ""}</Text>
           </View>
           {!can("session.read") ? (
             <Text testID={`work-bot-group-permission-${bot().botId}`} style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted, paddingVertical: space.xs }}>

@@ -3137,6 +3137,8 @@
   "work.roster.groupTitle": "%{name}'s sessions",
   "work.roster.sessionsPermission": "Missing session.read: this employee's sessions are not readable.",
   "work.roster.sessionsPermissionShort": "Sessions unavailable",
+  "work.roster.sessionsLoadingShort": "Loading sessions…",
+  "work.roster.sessionsErrorShort": "Could not read sessions",
   "work.roster.detail": "Details",
   "work.roster.openDetail": "View employee details",
   "work.roster.newSession": "New session",

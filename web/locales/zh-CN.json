@@ -3137,6 +3137,8 @@
   "work.roster.groupTitle": "%{name} 的会话",
   "work.roster.sessionsPermission": "缺少 session.read：暂不能查看这位员工的会话。",
   "work.roster.sessionsPermissionShort": "无权限查看会话",
+  "work.roster.sessionsLoadingShort": "正在读取会话…",
+  "work.roster.sessionsErrorShort": "会话读取失败",
   "work.roster.detail": "详情",
   "work.roster.openDetail": "查看员工详情",
   "work.roster.newSession": "新会话",
