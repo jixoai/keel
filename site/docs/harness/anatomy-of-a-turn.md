@@ -83,7 +83,7 @@ claim is gone, so a superseded run cannot keep writing
 7. **present unread input last**: input that arrived while the previous attempt
    was running sits *before* that attempt's answer in the log; the runner moves
    the unread inputs to the end of the transcript so the model treats them as
-   its prompt instead of "already answered" (`internal/agent/runner.go:1660`,
+   its prompt instead of "already answered" (`internal/agent/runner.go:1684`,
    `:888`).
 
 ## 5. ⑤ The loop runs

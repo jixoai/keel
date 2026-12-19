@@ -114,6 +114,12 @@ type ToolExecutionStartEvent struct {
 	ToolCallID string
 	ToolName   string
 	Args       any
+	// Ack, when non-nil, is signalled by the ordered event consumer after it
+	// has committed the durable start fact. The executor waits for it before
+	// prepare/execute, which keeps the assistant tool-call message, the
+	// tool.started row and the execution in causal order even though the event
+	// stream itself is buffered. Nil keeps the pre-feature behavior.
+	Ack chan error
 }
 
 // ToolExecutionUpdateEvent carries a partial result during tool execution.
