@@ -295,13 +295,17 @@ func TestForkCreatesAPrefixSessionCardAndInheritedBinding(t *testing.T) {
 		forkResult.ParentTaskID != cards.origin.String() {
 		t.Fatalf("fork result = %+v", forkResult)
 	}
-	// The parent log did not gain the child's events.
+	// The parent log gains exactly the dispatch edge; the child's events are
+	// not copied into the parent.
 	parentAfter, err := st.LoadEvents(ctx, tenant, parent, 0, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(parentAfter) != len(parentEvents) {
-		t.Fatalf("parent log grew from %d to %d events", len(parentEvents), len(parentAfter))
+	if len(parentAfter) != len(parentEvents)+1 {
+		t.Fatalf("parent log grew from %d to %d events, want exactly one dispatch edge", len(parentEvents), len(parentAfter))
+	}
+	if kind := parentAfter[len(parentAfter)-1].Kind; kind != string(kernel.KindAgentDispatch) {
+		t.Fatalf("parent log tail = %q, want %q", kind, kernel.KindAgentDispatch)
 	}
 }
 

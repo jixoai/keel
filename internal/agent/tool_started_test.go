@@ -68,10 +68,14 @@ func TestToolStartedIsCommittedBeforeToolResult(t *testing.T) {
 	}
 
 	events := eventsOf(t, st, tenant, session)
+	assistant := indexOfKind(events, store.EventAssistantMessage)
 	started := indexOfKind(events, store.EventToolStarted)
 	result := indexOfKind(events, store.EventToolResult)
-	if started < 0 || result < 0 {
-		t.Fatalf("events = %+v, want tool.started and tool.result", events)
+	if assistant < 0 || started < 0 || result < 0 {
+		t.Fatalf("events = %+v, want assistant.message, tool.started and tool.result", events)
+	}
+	if assistant >= started {
+		t.Fatalf("tool.started seq %d is not after the assistant call seq %d", events[started].Seq, events[assistant].Seq)
 	}
 	if started >= result {
 		t.Fatalf("tool.started seq %d is not before tool.result seq %d", events[started].Seq, events[result].Seq)

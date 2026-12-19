@@ -235,7 +235,7 @@
       "998": "097c172d06b6c270aea406a86b17645344e79cc524f160b2f5ed413ec8e1fd64",
       "1030": "e52a1813c46049513e6beb0b5c9e2acaf4b3b4120089e4b3cb2df44544d5df11",
       "1040": "8d62fded958401a8ad5b44322e1462c0952f8aef47cebbd8e1ee86a18688fc87",
-      "1660": "f65c4d57546bf622b0e58e8cecfcb5d0aab78d1f0320bb44435884147497bb3f"
+      "1684": "f65c4d57546bf622b0e58e8cecfcb5d0aab78d1f0320bb44435884147497bb3f"
     },
     "internal/agent/worker.go": {
       "70": "a89093c2589a788dde6c76932fa5aaba714ef5327d8353851f9cd426088e2bc0",
@@ -1309,7 +1309,7 @@
       "internal/agent/runner.go:998",
       "internal/agent/runner.go:1030",
       "internal/agent/runner.go:1040",
-      "internal/agent/runner.go:1660",
+      "internal/agent/runner.go:1684",
       "internal/agent/worker.go:163",
       "internal/agent/worker.go:170",
       "internal/agent/worker.go:327",
@@ -2135,7 +2135,7 @@
       "internal/agent/runner.go:998",
       "internal/agent/runner.go:1030",
       "internal/agent/runner.go:1040",
-      "internal/agent/runner.go:1660",
+      "internal/agent/runner.go:1684",
       "internal/agent/worker.go:163",
       "internal/agent/worker.go:170",
       "internal/agent/worker.go:327",

@@ -196,7 +196,7 @@ func TestRunnerToolRoundTrip(t *testing.T) {
 	for i, ev := range events {
 		kinds[i] = ev.Kind
 	}
-	want := []string{store.EventUserMessage, store.EventAssistantMessage, store.EventToolResult, store.EventAssistantMessage}
+	want := []string{store.EventUserMessage, store.EventAssistantMessage, store.EventToolStarted, store.EventToolResult, store.EventAssistantMessage}
 	if len(kinds) != len(want) {
 		t.Fatalf("events = %v, want %v", kinds, want)
 	}
@@ -206,14 +206,14 @@ func TestRunnerToolRoundTrip(t *testing.T) {
 		}
 	}
 	var tr agentcore.ToolResultMessage
-	if err := json.Unmarshal(events[2].Payload, &tr); err != nil {
+	if err := json.Unmarshal(events[3].Payload, &tr); err != nil {
 		t.Fatal(err)
 	}
 	if ContentText(tr.Content) != "please echo this" {
 		t.Fatalf("tool result = %q", ContentText(tr.Content))
 	}
 	var final agentcore.AssistantMessage
-	if err := json.Unmarshal(events[3].Payload, &final); err != nil {
+	if err := json.Unmarshal(events[4].Payload, &final); err != nil {
 		t.Fatal(err)
 	}
 	if got := ContentText(final.Content); got != "tool echo returned: please echo this" {

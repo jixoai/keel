@@ -66,7 +66,7 @@ claim 是「恰好一个写者」成立的根源：attempt 的每次提交都携
    内核保证每个 `toolCallId` 恰好一条结果（`internal/agent/runner.go:915`）；
 7. **把未读输入挪到最后**：上一 attempt 运行期间到达的输入在日志里位于该 attempt 的答案
    *之前*；runner 把未读输入移到转录末尾，让模型把它当作自己的 prompt 而不是「已答过的
-   内容」（`internal/agent/runner.go:1660`、`:888`）。
+   内容」（`internal/agent/runner.go:1684`、`:888`）。
 
 ## 5. ⑤ loop 运行
 
