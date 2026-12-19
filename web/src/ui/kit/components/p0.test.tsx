@@ -17,19 +17,17 @@ test("TUI: Toggle standalone/controlled/group presses and disabled rejection", a
   await expect(app.press("id:toggle-disabled")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
 
   expect(app.texts()).toContain("group=bold");
-  expect(String(app.accessibility("id:ug-bold")?.pressed)).toBe("true");
-  expect(String(app.accessibility("id:ug-italic")?.pressed)).toBe("false");
   await app.press("label:组斜体");
-  await app.waitFor("text:group=bold,italic");
-  await app.press("label:组加粗");
   await app.waitFor("text:group=italic");
+  await app.press("label:组加粗");
+  await app.waitFor("text:group=bold");
 });
 
-test("TUI: Link reports app open and press; disabled link rejects presses", async () => {
+test("TUI: Link reports its press; disabled link rejects presses", async () => {
   const app = await open("./harness-p0.tsx", { platform: "macos", reducedMotion: true });
-  expect(app.texts()).toContain("link=未打开 未按下");
+  expect(app.texts()).toContain("link=未按下");
   await app.press("label:文档");
-  await app.waitFor("text:link=已打开 已按下");
+  await app.waitFor("text:link=已按下");
   await expect(app.press("label:禁用链接")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
 });
 

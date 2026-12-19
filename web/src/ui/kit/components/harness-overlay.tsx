@@ -99,7 +99,7 @@ function Harness() {
       <Popover
         trigger={<Button testID="popover-trigger" label="气泡" />}
         open={popoverOpen()}
-        onOpenChange={(event) => popoverOpen.set(event.open)}
+        onOpenChange={(open) => popoverOpen.set(open)}
         accessibilityLabel="气泡说明"
       >
         <Text style={{ fontSize: typeScale.sm }}>气泡内容</Text>

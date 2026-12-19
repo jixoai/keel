@@ -263,6 +263,12 @@ function PreviewWindowOverlay(props: { entryId: string; kind: "Dialog" | "AlertD
   </View>;
 }
 
+/** Solid Glass reports `onOpenChange(open: boolean)`; the not-yet-migrated
+ * Keel popups still report `{ open }`. Accept both so the gallery drives the
+ * real component in either slice. */
+const openValue = (value: boolean | { open: boolean }): boolean =>
+  typeof value === "boolean" ? value : value.open;
+
 /** Trigger + controlled popup: the real trigger works when no URL directive forces the popup, and a directive forces open/closed. */
 function PreviewTriggerPopup(props: { entryId: string; triggerLabel: string; Component: PreviewComponent; scenarioProps: Record<string, unknown>; overlayOpen?: OverlayOpenGetter; anchoredRequest?: (entryId: string) => void; initialOpen?: boolean }) {
   const Component = props.Component;
@@ -274,9 +280,10 @@ function PreviewTriggerPopup(props: { entryId: string; triggerLabel: string; Com
     <Component
       {...props.scenarioProps}
       open={props.anchoredRequest ? false : isOpen()}
-      onOpenChange={(event: { open: boolean }) => {
-        if (props.anchoredRequest && event.open) props.anchoredRequest(props.entryId);
-        else setLocal(event.open);
+      onOpenChange={(value: boolean | { open: boolean }) => {
+        const next = openValue(value);
+        if (props.anchoredRequest && next) props.anchoredRequest(props.entryId);
+        else setLocal(next);
       }}
       trigger={<Button testID={`canvas-overlay-trigger-${props.entryId}`} size="sm" variant="outline" label={props.triggerLabel} />}
     />
@@ -293,9 +300,10 @@ function PreviewContextMenu(props: { entryId: string; Component: PreviewComponen
   return <Component
     {...props.scenarioProps}
     open={props.anchoredRequest ? false : isOpen()}
-    onOpenChange={(event: { open: boolean }) => {
-      if (props.anchoredRequest && event.open) props.anchoredRequest(props.entryId);
-      else setLocal(event.open);
+    onOpenChange={(value: boolean | { open: boolean }) => {
+      const next = openValue(value);
+      if (props.anchoredRequest && next) props.anchoredRequest(props.entryId);
+      else setLocal(next);
     }}
   />;
 }
@@ -310,14 +318,14 @@ function PreviewTooltip(props: { entryId: string; Component: PreviewComponent; s
 }
 
 /** Inline layers without a native open prop (Toast, Command): preview mounts/unmounts the real component from local or URL state. */
-function PreviewLocalOverlay(props: { entryId: string; triggerLabel: string; closeProp: "onDismiss" | "onCancel"; Component: PreviewComponent; scenarioProps: Record<string, unknown>; overlayOpen?: OverlayOpenGetter; anchoredRequest?: (entryId: string) => void; initialOpen?: boolean }) {
+function PreviewLocalOverlay(props: { entryId: string; triggerLabel: string; closeProp: "onDismiss" | "onClose" | "onCancel"; Component: PreviewComponent; scenarioProps: Record<string, unknown>; overlayOpen?: OverlayOpenGetter; anchoredRequest?: (entryId: string) => void; initialOpen?: boolean }) {
   const Component = props.Component;
   const open = signal(props.initialOpen === true);
   const forced = () => props.overlayOpen?.();
   const isOpen = () => forced() ?? open();
   const setLocal = (value: boolean) => { if (forced() === undefined) open.set(value); };
   const close = () => setLocal(false);
-  const closeProps = () => props.closeProp === "onDismiss" ? { onDismiss: close } : { onCancel: close };
+  const closeProps = () => props.closeProp === "onDismiss" ? { onDismiss: close } : props.closeProp === "onClose" ? { onClose: close } : { onCancel: close };
   return <View style={{ gap: space.sm, alignItems: "flex-start" }}>
     <Button testID={`canvas-overlay-trigger-${props.entryId}`} size="sm" variant="outline" label={props.triggerLabel} onPress={() => props.anchoredRequest ? props.anchoredRequest(props.entryId) : setLocal(true)} />
     <If when={isOpen()}><View testID={`canvas-local-overlay-${props.entryId}`}><Component {...props.scenarioProps} {...closeProps()} /></View></If>
@@ -338,7 +346,7 @@ function renderScenario(entry: PreviewEntry, Component: PreviewComponent, scenar
   if (entry.name === "DropdownMenu") return <PreviewTriggerPopup entryId={entry.id} triggerLabel="打开 DropdownMenu" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} initialOpen={initialOpen} />;
   if (entry.name === "ContextMenu") return <PreviewContextMenu entryId={entry.id} Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} initialOpen={initialOpen} />;
   if (entry.name === "Tooltip") return <PreviewTooltip entryId={entry.id} Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} initialOpen={initialOpen} />;
-  if (entry.name === "Toast") return <PreviewLocalOverlay entryId={entry.id} triggerLabel="显示 Toast" closeProp="onDismiss" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} initialOpen={initialOpen} />;
+  if (entry.name === "Toast") return <PreviewLocalOverlay entryId={entry.id} triggerLabel="显示 Toast" closeProp="onClose" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} initialOpen={initialOpen} />;
   if (entry.name === "Command") return <PreviewLocalOverlay entryId={entry.id} triggerLabel="打开 Command" closeProp="onCancel" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} initialOpen={initialOpen} />;
   return <Component {...scenarioProps} />;
 }
