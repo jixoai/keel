@@ -254,3 +254,13 @@ Baseline: `origin/main` `6dd355b6`; sg submodule `30b40c0` (`sg-v1.2.0`).
   `variant`/`size`/`icon`, the same reproducer reports `success`. The temp
   fixtures were deleted before delivery; the Settings/Models evidence shows the
   provider pills green in the final build.
+
+## 6. 2B-1 delivery
+
+- [x] 6.1 Committed the code/spec as `949601fe` and the evidence as
+  `0815ad32` with the `🤖jixoai/keel@wedge1⌨️` subject and `🤖 wedge1`
+  trailer; pushed `feat/sg-slice2b`.
+- [x] 6.2 Opened https://github.com/jixoai/keel/pull/521 with `Refs #519`,
+  `Refs #485`, the API/icon mapping, the deleted-export list, the behavior
+  differences, the verification numbers and the evidence report. It is open
+  and not merged.
