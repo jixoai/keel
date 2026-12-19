@@ -5,13 +5,19 @@
 // fall back to the hard-coded Chinese labels.
 import { expect, open, test } from "nsh/test";
 
-const openEnglish = () =>
-  open("../../App.tsx", {
+const openEnglish = async () => {
+  const app = await open("../../App.tsx", {
     locale: "en",
     localeSettings: { languages: ["en"] },
     width: 1200,
     host: { params: { fixture: true } },
   });
+  // Work's default Bots roster only renders an expanded employee's sessions;
+  // these tests address the flat session list, which is the Sessions mode.
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
+  return app;
+};
 
 const screenOf = (app: { texts: () => string[] }) => app.texts().join("\n");
 

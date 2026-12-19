@@ -14,6 +14,8 @@ test("TUI: the running-session queue preview presents the pending cards", async 
     width: 1200,
     host: { params: { fixture: true } },
   });
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
   await app.waitFor("label:打开会话 会议纪要整理", { timeout: 30_000 });
   // The row press must open the conversation (the terminal row menu is a
   // short text button at the right edge; it must not cover the row centre —

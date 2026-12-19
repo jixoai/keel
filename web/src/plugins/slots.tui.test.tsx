@@ -8,13 +8,17 @@ import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 
 afterEach(() => setLocale(null));
-const openApp = () => {
+const openApp = async () => {
   setLocale("zh-CN");
-  return open("../../App.tsx", {
+  const app = await open("../../App.tsx", {
     locale: "zh-CN",
     localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, plugins: true } },
   });
+  // Work's Bots roster hides collapsed sessions; these cases open one.
+  await app.waitFor("id:work-mode-sessions");
+  await app.press("id:work-mode-sessions");
+  return app;
 };
 
 test("TUI: 系统栏的插件槽渲染 chunk 贡献，侧栏与设置同时保留", async () => {
@@ -34,6 +38,10 @@ test("TUI: 设置页渲染 action 与 settings-section 贡献", async () => {
   const app = await openApp();
   // The phone's primary navigation keeps four entries + 更多 (issue #381);
   // Settings is the overflow entry.
+  if (app.shows("id:books-tab-settings")) {
+    await app.press("id:books-tab-settings");
+    return;
+  }
   if (!app.shows("id:books-mobile-settings")) {
     await app.press("id:books-more");
     await app.waitFor("id:books-mobile-settings");
