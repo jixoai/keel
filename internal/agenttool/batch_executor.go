@@ -76,13 +76,9 @@ func ExecuteToolCalls(ctx context.Context, cfg BatchConfig, calls []agentcore.Ag
 				}
 				break
 			}
-			if emit != nil {
-				if err := emit(ctx, agentcore.ToolExecutionStartEvent{
-					ToolCallID: call.ID, ToolName: call.Name, Args: call.Arguments,
-				}); err != nil {
-					results[i] = errorToolResult(call, "aborted before execution: "+err.Error())
-					continue
-				}
+			if err := beginTool(ctx, cfg.ToolExecutorConfig, call, emit); err != nil {
+				results[i] = errorToolResult(call, "aborted before execution: "+err.Error())
+				continue
 			}
 			tool, args, prep, isError := prepareToolCall(ctx, cfg.ToolExecutorConfig, call)
 			if prep != nil {

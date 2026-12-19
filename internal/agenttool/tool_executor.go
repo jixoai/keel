@@ -51,6 +51,51 @@ type ToolExecutorConfig struct {
 	// negative value disables retrying (a single attempt). Mirrors the
 	// MaxResultBytes sentinel convention.
 	MaxToolRetries int
+	// OnToolStart, when set, runs synchronously after the tool_execution_start
+	// event and before prepare/execute. It is the durable start-fact seam used
+	// by recovery replay, where no ordered consumer is in play (#524).
+	// Returning an error aborts the call. Nil is a no-op.
+	OnToolStart func(ctx context.Context, call agentcore.AgentToolCall) error
+	// StartAck makes the start event carry an ack channel. The ordered consumer
+	// commits the start fact and acks before the executor prepares/executes, so
+	// the log order is assistant tool-call -> tool.started -> tool.result even
+	// though the event stream is buffered. OnToolStart is ignored when the ack
+	// path is active.
+	StartAck bool
+}
+
+// beginTool emits the start event and waits for the durable start fact. The
+// ack path is used by the live runner; OnToolStart is the recovery-only path
+// (no emitter, assistant message already committed).
+func beginTool(ctx context.Context, cfg ToolExecutorConfig, call agentcore.AgentToolCall, emit agentcore.EmitFunc) error {
+	var ack chan error
+	if emit != nil && cfg.StartAck {
+		ack = make(chan error, 1)
+	}
+	if emit != nil {
+		if err := emit(ctx, agentcore.ToolExecutionStartEvent{
+			ToolCallID: call.ID, ToolName: call.Name, Args: call.Arguments, Ack: ack,
+		}); err != nil {
+			return err
+		}
+	}
+	if ack != nil {
+		select {
+		case err := <-ack:
+			return err
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return notifyToolStart(ctx, cfg, call)
+}
+
+// notifyToolStart invokes the durable start-fact seam. A nil seam is a no-op.
+func notifyToolStart(ctx context.Context, cfg ToolExecutorConfig, call agentcore.AgentToolCall) error {
+	if cfg.OnToolStart == nil {
+		return nil
+	}
+	return cfg.OnToolStart(ctx, call)
 }
 
 // executeToolCall runs one tool call through prepare → execute → finalize and
@@ -59,11 +104,11 @@ type ToolExecutorConfig struct {
 // failure is encoded into the returned message with IsError=true.
 func executeToolCall(ctx context.Context, cfg ToolExecutorConfig, call agentcore.AgentToolCall, emit agentcore.EmitFunc) (agentcore.ToolResultMessage, bool) {
 	// tool_execution_start is emitted before prepare, with the raw arguments,
-	// matching pi's executeToolCallsSequential.
-	if emit != nil {
-		if err := emit(ctx, agentcore.ToolExecutionStartEvent{ToolCallID: call.ID, ToolName: call.Name, Args: call.Arguments}); err != nil {
-			return errorToolResult(call, "aborted before execution: "+err.Error()), false
-		}
+	// matching pi's executeToolCallsSequential. The ordered consumer commits the
+	// durable start fact and acks before execution (StartAck); recovery has no
+	// emitter and uses the synchronous OnToolStart seam instead.
+	if err := beginTool(ctx, cfg, call, emit); err != nil {
+		return errorToolResult(call, "aborted before execution: "+err.Error()), false
 	}
 
 	// 1. prepare: lookup, prepareArguments, validate, beforeToolCall.

@@ -371,6 +371,9 @@ func (w *Worker) execute(ctx context.Context, sem chan struct{}, lease kernel.Le
 			defer func() { finishControl(outcome) }()
 		}
 	}
+	// The durable attempt id rides the run context into every tool execution so
+	// tool.started can name the run that produced it (jixoai/keel#524).
+	runCtx = agentcore.WithRunAttempt(runCtx, runID)
 	// The pinned mode travels with the run context into every tool call. The
 	// bash backend copies it into the session identity; the workspace provider
 	// resolves it at mount time and never re-reads configuration at close time.

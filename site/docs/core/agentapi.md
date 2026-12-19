@@ -43,7 +43,7 @@ From `internal/httpapi/server.go:282`:
 | `PUT`/`GET` | `/v1/tenants/{id}/config` | replace / read the tenant configuration document; unknown fields or bad values 400, oversized body 413, unknown tenant 404 |
 | `GET` | `/v1/tenants/{id}/usage` | token counts grouped by session/provider/model plus totals (counts only — no prices) |
 | `POST` | `/v1/sessions` | create a session; returns `{"sessionId":"…"}` |
-| `POST` | `/v1/sessions/{id}/input` | commit an input; body `{"text","requestId?","delivery?:queue\|guide","selection?"}`. **201** new commit, **200** idempotent repeat, **202** when the run is waiting for a group slot (`queued{position,etaSeconds}`); 429 is reserved for the tenant quota / memory ceiling, never for queueing (`internal/httpapi/server.go:570`) |
+| `POST` | `/v1/sessions/{id}/input` | commit an input; body `{"text","requestId?","delivery?:queue\|guide","selection?"}`. **201** new commit, **200** idempotent repeat, **202** when the run is waiting for a group slot (`queued{position,etaSeconds}`); 429 is reserved for the tenant quota / memory ceiling, never for queueing (`internal/httpapi/server.go:573`) |
 | `POST` | `/v1/sessions/{id}/retry` | re-ask an earlier input; the ledger records `retryOf` with the earlier seq |
 | `POST` | `/v1/sessions/{id}/run` | queue a run without new input (404 for missing/cross-tenant sessions, and it does not create a runs row for them) |
 | `GET` | `/v1/sessions/{id}/run` | run row: `status`/`attempts`/`cursorSeq`/`lastError`/`leaseUntil` |
@@ -51,6 +51,7 @@ From `internal/httpapi/server.go:282`:
 | `POST` | `/v1/sessions/{id}/events` | append an event — accepts `user.message` only, anything else 400, cross-tenant/missing 404 |
 | `GET` | `/v1/sessions/{id}/events` | committed events with `after`/`limit` (snapshot and resume) |
 | `GET` | `/v1/sessions/{id}/events/stream` | SSE; `after`/`Last-Event-ID` resume, `partials=1` for token frames |
+| `GET` | `/v1/events/stream` | tenant-wide multiplexed SSE; `sessions=` list, base64url `after` map, `flow`/`lag` frames (jixoai/keel#523) |
 | `POST` | `/v1/files` | upload a blob (multipart or raw body); returns `fileId` + `url` |
 | `GET` | `/v1/files/{id}` · `/v1/files/{id}/meta` | stream the bytes (Range/offset resume) / metadata |
 | `POST` | `/v1/mcp/servers/{name}/signin` · `/v1/mcp/callback` | MCP OAuth sign-in start and callback (fail-closed without `KEEL_SECRET_KEY` etc.) |
@@ -58,7 +59,7 @@ From `internal/httpapi/server.go:282`:
 | `POST` | `/v1/runtime/stop` | graceful desktop stop: shutdown drain, then exit (loopback desktop needs no admin key; other deployments keep the operator key; 501 without a stop path) |
 
 Verified response shapes (`created` is what separates 201 from an idempotent 200; a queued run
-answers 202 with the same body plus a `queued` block — `internal/httpapi/server.go:640`):
+answers 202 with the same body plus a `queued` block — `internal/httpapi/server.go:643`):
 
 ```json
 // POST /v1/sessions
@@ -169,7 +170,7 @@ External sessions never enter the native run/lease flow; their events are Keel's
 | 404 | unknown session/tenant for this tenant (a foreign tenant's resource answers exactly the same way) |
 | 409 | conflicting state: external session on a native endpoint, a decision already answered/locked with a different answer, or a native edge write into an external session |
 | 413 | request body over the configured limit |
-| 429 | capacity refusal: the tenant run quota or a memory budget is spent; retry after `Retry-After`. A full *group slot* is not a 429 — it is the 202 queued admission above (`internal/httpapi/server.go:640`) |
+| 429 | capacity refusal: the tenant run quota or a memory budget is spent; retry after `Retry-After`. A full *group slot* is not a 429 — it is the 202 queued admission above (`internal/httpapi/server.go:643`) |
 | 501 | the operation is not wired in this process (for example cancel across processes) — the API refuses instead of pretending |
 | 503 | not ready, draining, or an unwired product seam ("decisions are not wired", "triggers are not wired") |
 | 502 | sub-agent or backend failure |

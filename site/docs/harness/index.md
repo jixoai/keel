@@ -26,7 +26,7 @@ partials (`internal/harnessext/doc.go:1`).
 | --- | --- | --- |
 | May this event be appended? | Core (contract kernel) | `internal/kernel/validate.go:46` |
 | Who owns the session right now? | Core (leases + fencing epoch) | `internal/kernel/lease.go:16` |
-| What does the model see? | Harness host assembly + the loop | `internal/agent/runner.go:306` |
+| What does the model see? | Harness host assembly + the loop | `internal/agent/runner.go:308` |
 | Which tools exist for this run? | Harness (host registry + plugin tools) | `internal/agenttool/registry.go` |
 | May this tool run? What did it see? | Harness (hooks, approvals, policy) | `internal/harnessext/hooks.go:18` |
 | Which plugins are active? | Harness (plugin runtime) | `internal/harnessext/plugin.go:216` |
@@ -87,9 +87,9 @@ keel serve (one process)
 │   ├─ hook bus         closed event set, async, bounded queue            internal/harnessext/hooks.go:318
 │   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:692
 │   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:364
-│   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:203
-│   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:263
-│   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:400
+│   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:205
+│   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:321
+│   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:458
 ├─ Host assembly        system prompt, skills, tool registry, MCP         internal/host/host.go
 ├─ Service graph        store/llm/prompt/mcp/tools/pi-loop/…              internal/loadout/loadout.go:63
 ├─ Worker               claim → execute → settle                          internal/agent/worker.go:170
@@ -170,10 +170,10 @@ This site uses three tiers, and every row below names the tier it is in:
 | Creation mode (`keel.creation`) | Implemented actions/template; end-to-end gate G8 Deferred | [Creation mode](/harness/creation-mode) |
 | Official plugin suite coverage matrix | Implemented (catalog + CI gate); per-plugin status is the matrix's own vocabulary | [Plugins overview](/harness/plugins/) |
 
-`internal/httpapi/server.go:570` is the status-code truth for input: `201` when
+`internal/httpapi/server.go:573` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:951`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:954`).
 
 ## 6. Where to go next
 

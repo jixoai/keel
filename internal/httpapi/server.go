@@ -302,6 +302,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /v1/sessions/{id}/events", s.appendEvent)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/events", s.listEvents)
 	s.mux.HandleFunc("GET /v1/sessions/{id}/events/stream", s.streamEvents)
+	// Tenant-wide multiplexed stream (jixoai/keel#523): one SSE connection for
+	// many sessions of the same tenant, with a per-session cursor map.
+	s.mux.HandleFunc("GET /v1/events/stream", s.streamMultiplexedEvents)
 	s.mux.HandleFunc("GET /v1/realtime/status", s.realtimeStatus)
 	s.mux.HandleFunc("GET /v1/realtime", s.realtime)
 	// Media gateway: the provider credential stays server-side and the client

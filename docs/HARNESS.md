@@ -83,7 +83,8 @@ keel version
 | POST | `/v1/sessions` | 建会话 |
 | POST | `/v1/sessions/{id}/input` | 提交输入；`{text, requestId?, delivery?: queue\|guide}` |
 | GET | `/v1/sessions/{id}/events?after=&limit=` | 已提交事件（快照/续传） |
-| GET | `/v1/sessions/{id}/events/stream?after=&partials=1` | SSE；`id:` = 事件 seq，partial 无 id |
+| GET | `/v1/sessions/{id}/events/stream?after=&partials=1` | SSE；`id:` = 事件 seq，partial 无 id（`tool.progress` 额外瞬态帧） |
+| GET | `/v1/events/stream?sessions=&after=&partials=1` | 租户级多会话 SSE：`event: flow` + `id: <base64url({sessionId,seq})>`；`after` 为 base64url JSON `{sessionId:seq}`（省略=live-only）；慢消费者发 `event: lag {sessionId,fromSeq,toSeq}`，客户端用 per-session `/events?after=` 补洞 |
 | GET | `/v1/sessions/{id}/run` | run 行（status/attempts/cursorSeq/lastError） |
 | POST | `/v1/runtime/drain`、`GET /v1/runtime/status` | 排空/交接 |
 | POST | `/v1/runtime/stop` | 优雅停止（shutdown 排水后退出；桌面 loopback 免 key，其余部署走 operator key；无停止路径答 501） |

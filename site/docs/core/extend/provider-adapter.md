@@ -131,7 +131,7 @@ Rules the rest of the runtime relies on:
   [Events and protocol](/core/events)).
 - **Tool calls are part of the message**, with `id` and `name` on every call — the kernel refuses an
   assistant payload with an unnamed or duplicated call id at commit time
-  (`internal/kernel/validate.go:191`).
+  (`internal/kernel/validate.go:207`).
 - **Failure rides the stream.** `stopReason: error` becomes an attempt failure; the runner retries
   per policy, and the terminal message never enters the model context
   ([Events and protocol](/core/events) §5).

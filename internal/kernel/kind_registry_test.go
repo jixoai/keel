@@ -14,6 +14,7 @@ func TestKindRegistryDeclaresClassAndKey(t *testing.T) {
 	keys := map[KeyKind]bool{
 		"":         true,
 		KeyRequest: true, KeyGeneration: true, KeyToolCall: true, KeyRun: true,
+		KeyToolStarted: true, KeyTeamStart: true, KeyAgentDispatch: true, KeyAgentMessage: true,
 		KeyTask: true, KeyFSWrite: true, KeyFSCapture: true, KeyFSCaptureFailed: true,
 		KeyConfig: true, KeyPlacement: true, KeySupervision: true, KeyGuardrail: true,
 		KeyResume: true, KeyNotificationAck: true, KeyNotificationPush: true,
@@ -43,6 +44,7 @@ func TestKindRegistryDeclaresClassAndKey(t *testing.T) {
 	}{
 		{KindUserMessage, ClassEdge, KeyRequest},
 		{KindAssistantMessage, ClassOwner, KeyGeneration},
+		{KindToolStarted, ClassOwner, KeyToolStarted},
 		{KindToolResult, ClassOwner, KeyToolCall},
 		{KindRunFinished, ClassOwner, KeyRun},
 		{KindTaskCreated, ClassOwner, KeyTask},
@@ -58,6 +60,9 @@ func TestKindRegistryDeclaresClassAndKey(t *testing.T) {
 		{KindResumeAttempt, ClassSystem, KeyResume},
 		{KindNotificationAck, ClassSystem, KeyNotificationAck},
 		{KindNotificationPushSent, ClassSystem, KeyNotificationPush},
+		{KindTeamStarted, ClassSystem, KeyTeamStart},
+		{KindAgentDispatch, ClassSystem, KeyAgentDispatch},
+		{KindAgentMessage, ClassSystem, KeyAgentMessage},
 	}
 	for _, want := range expected {
 		spec := kindRegistry[want.kind]

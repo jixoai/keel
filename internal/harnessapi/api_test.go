@@ -691,7 +691,13 @@ func TestSubagentRoutes(t *testing.T) {
 		t.Fatalf("record = %+v", async.Subagent)
 	}
 	committer.mu.Lock()
-	if len(committer.commits) != 1 || committer.commits[0].Kind != kernel.KindUserMessage {
+	inputs := 0
+	for _, commit := range committer.commits {
+		if commit.Kind == kernel.KindUserMessage {
+			inputs++
+		}
+	}
+	if inputs != 1 || committer.commits[0].Kind != kernel.KindUserMessage {
 		t.Fatalf("commits = %+v", committer.commits)
 	}
 	committer.mu.Unlock()

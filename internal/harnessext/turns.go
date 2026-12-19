@@ -2,6 +2,8 @@ package harnessext
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +19,17 @@ import (
 	"github.com/jixoai/keel/internal/sessionstate"
 	"github.com/jixoai/keel/internal/store"
 )
+
+// TeamStart is the team identity frozen when a captain session starts
+// (jixoai/keel#525). It is product-layer data carried into the one append seam;
+// the resulting team.started fact is parent-side bookkeeping.
+type TeamStart struct {
+	TeamID       string
+	TeamRevision int64
+	TeamHash     string
+	CaptainBotID string
+	Mission      string
+}
 
 // SessionGate is the narrow session seam the product layer needs: create an
 // idempotent session row and classify it (external sessions never enter the
@@ -71,6 +84,9 @@ type StartTurnRequest struct {
 	// SessionID may be zero: a fresh session id is generated and returned.
 	// Extras are merged into the user.message payload (e.g. sub-agent marks).
 	Extras map[string]any
+	// TeamStart, when set, commits the parent-side team.started fact after the
+	// input lands (jixoai/keel#525). It is nil for every non-team turn.
+	TeamStart *TeamStart
 }
 
 // StartTurnResult reports where the turn landed.
@@ -193,6 +209,15 @@ func (s *TurnStarter) StartTurn(ctx context.Context, req StartTurnRequest) (Star
 			return StartTurnResult{}, err
 		}
 	}
+	// The parent-side team identity is durable before the client can observe a
+	// captain turn (jixoai/keel#525). It is keyed by the turn's requestId, so a
+	// replayed start dedupes and a genuinely new start on the same session adds
+	// a new fact. System lane: no run exists yet and no fence applies.
+	if req.TeamStart != nil {
+		if err := s.commitTeamStarted(ctx, req.TenantID, sessionID, requestID, *req.TeamStart); err != nil {
+			return StartTurnResult{}, err
+		}
+	}
 	// No turn.started here: committing the input is a *submission*, not a start.
 	// The attempt-level emitter (TurnTelemetry, wrapping the runner's span) is the
 	// single source of the turn lifecycle, and it is the only one that can carry
@@ -205,6 +230,39 @@ func (s *TurnStarter) StartTurn(ctx context.Context, req StartTurnRequest) (Star
 		RequestID: requestID,
 		Deduped:   receipt.Deduped,
 	}, nil
+}
+
+// commitTeamStarted writes the parent-side team.started fact. The mission is
+// reduced to a digest; the team hash/revision identify the roster content the
+// session started under.
+func (s *TurnStarter) commitTeamStarted(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string, team TeamStart) error {
+	payload := map[string]any{
+		"teamId":           team.TeamID,
+		"teamRevision":     team.TeamRevision,
+		"teamHash":         team.TeamHash,
+		"captainSessionId": sessionID.String(),
+		"captainBotId":     team.CaptainBotID,
+		"at":               time.Now().UTC().UnixMilli(),
+	}
+	if team.Mission != "" {
+		sum := sha256.Sum256([]byte(team.Mission))
+		payload["missionSha256"] = hex.EncodeToString(sum[:])
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("harnessext: encode team.started: %w", err)
+	}
+	_, err = s.Edge.Commit(ctx, kernel.CommitRequest{
+		Scope:        kernel.Scope{TenantID: tenantID, SessionID: sessionID},
+		Kind:         kernel.KindTeamStarted,
+		System:       true,
+		TeamStartKey: requestID,
+		Payload:      raw,
+	})
+	if err != nil {
+		return fmt.Errorf("harnessext: commit team.started: %w", err)
+	}
+	return nil
 }
 
 // --- run control ---------------------------------------------------------
