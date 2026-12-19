@@ -5,7 +5,7 @@
   "issue": "jixoai/keel#528 (Refs #485)",
   "generatedAt": "2026-12-19T12:34:41.834Z",
   "baseCommit": "1f9acd54",
-  "codeCommit": "4d7ccc2ba01c88d86194f26a55286f977881f70d",
+  "codeCommit": "d90ba2e9",
   "diffBase": "1f9acd54",
   "sourceDirtyAtCapture": [],
   "gitStatusAtCapture": [
@@ -11121,5 +11121,6 @@
       "output": "warn Fallback from PingFang SC to Apple Color Emoji.\nwarn Fallback from PingFang SC to Apple Color Emoji.\nwarn Fallback from PingFang SC to Apple Color Emoji.\nwarn Fallback from PingFang SC to Apple Color Emoji.\nwarn Fallback from PingFang SC to Apple Color Emoji.\nwarn Fallback from PingFang SC to Apple Color Emoji.\nwarn Fallback from PingFang SC to Apple Color Emoji.\nwarn Fallback from PingFang SC to Apple Color Emoji.\nwarn Fallback from PingFang SC to Apple Color Emoji.\nwarn Fallback from PingFang SC to Apple Color Emoji.\n✓ Src/screens/books/table-geometry.tui.test.tsx › TUI 1440: 员工/团队/账号/权限组/记录的表头压住数据列 (410ms)\n✓ 3 tests: 3 passed, 0 failed (1.7s)"
     }
   ],
-  "errors": []
+  "errors": [],
+  "stampedAt": "2026-12-19T12:39:08.704Z"
 }
