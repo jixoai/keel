@@ -102,6 +102,26 @@ function BadgeGlyph(props: { name: IconName; tint: string }) {
   );
 }
 
+/** The layout keys a call site puts on the badge (`alignSelf: "flex-start"`,
+ * `flexShrink`, margins) must reach the pressable/accessible wrapper, not only
+ * the inner pill: the wrapper is the flex item in the parent. Visual keys stay
+ * on the pill. */
+const LAYOUT_KEYS: ReadonlySet<string> = new Set([
+  "alignSelf", "flexGrow", "flexShrink", "flexBasis", "width", "height",
+  "minWidth", "minHeight", "maxWidth", "maxHeight", "margin", "marginTop",
+  "marginRight", "marginBottom", "marginLeft", "marginHorizontal", "marginVertical",
+  "position", "top", "right", "bottom", "left", "zIndex",
+]);
+
+const layoutOf = (style: StyleProp<ViewStyle>): ViewStyle => {
+  const flat = mergeStyle(style);
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(flat)) {
+    if (LAYOUT_KEYS.has(key)) out[key] = value;
+  }
+  return out as ViewStyle;
+};
+
 export function Badge(props: {
   variant?: BadgeVariant;
   label?: string;
@@ -172,6 +192,7 @@ export function Badge(props: {
       }
       style={[
         { borderRadius: radius.pill, ...corners() },
+        layoutOf(props.style),
         truncate() ? { flexShrink: 1, minWidth: 0 } : null,
       ]}
     >
