@@ -4,10 +4,10 @@
     "#530",
     "#371"
   ],
-  "capturedAt": "2026-12-19T20:59:13.513Z",
+  "capturedAt": "2026-12-19T21:55:12.967Z",
   "baseCommit": "73bb8598",
   "mainHead": "73bb8598",
-  "codeCommit": "0d2a5c87",
+  "codeCommit": "a61e99f3",
   "sourceDirtyAtCapture": false,
   "views": {
     "before": [
@@ -53,8 +53,8 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 370342,
-      "sha256": "5824f72af791fe3293d8fd1b78e9588f635e936b9a5425157b6f6c4a48c1b545",
+      "bytes": 370239,
+      "sha256": "70d6fbff9ffbe7f9513e30f5ffef7cf81d87923a5030cc9501b9a87bfe748702",
       "luminance": 0.0828
     },
     {
@@ -116,8 +116,8 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 286281,
-      "sha256": "4205d4f4d3e01ba2102fa81761eacbd4297ab15a258c516bbaa8df2630d8f88b",
+      "bytes": 285999,
+      "sha256": "69a2e94ef7a58a05319cb90e67685689532e2518cfd55d926087282f8ba38583",
       "luminance": 0.0815
     },
     {
@@ -125,8 +125,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 287991,
-      "sha256": "4b9a7bc8893e24db000a5f70a49d68bc5f32ffee050db227c70bcdcdcf9968a5",
+      "bytes": 287886,
+      "sha256": "7c49ba0446937d186c9371465e2b8889f392b5032552b8f87f072143795270fc",
       "luminance": 0.0873
     },
     {
@@ -134,8 +134,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 437473,
-      "sha256": "af29b019486bc9ab00ac86548192982e8863bc84cf9ac284b8e6389db370e1a4",
+      "bytes": 437355,
+      "sha256": "80df43c6ac15a9c2b79fd7e3b2743c2d3caf1331984c4cdd01313e45f49c2051",
       "luminance": 0.0906
     },
     {
@@ -143,18 +143,18 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 248618,
-      "sha256": "659d6175783903233be6823be79ca0aed2bfebe56f67ea73006bcc07128f7f2e",
-      "luminance": 0.076
+      "bytes": 248500,
+      "sha256": "cc8bd324a1946b820213183d3436f7549f68c02fc8b3bc5441adc9db084226e7",
+      "luminance": 0.0761
     },
     {
       "file": "after-1280-dark-zh-CN-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 244165,
-      "sha256": "9a279758a258fc01f366cc4034efbfc4b4a8cd061c4152ede8e426e10b744f50",
-      "luminance": 0.0758
+      "bytes": 243671,
+      "sha256": "29f5db45a0bea68040f7c3e125810a62eef99c3c5f595fef3436c6975635b747",
+      "luminance": 0.0757
     },
     {
       "file": "after-390-dark-zh-CN-roster.png",
@@ -188,17 +188,17 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 144684,
-      "sha256": "756b8f83734feca26d1edce38da070dd92d85e0c0bc01cb0c2611be9d7035eaf",
-      "luminance": 0.0986
+      "bytes": 144534,
+      "sha256": "b55e01c4690ef1848ae51b8a5abcf0f0d843e4b8ddbb781a6e84ac02cc9509c1",
+      "luminance": 0.0985
     },
     {
       "file": "after-390-dark-zh-CN-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 131720,
-      "sha256": "d429fc8a3456de173ff0d450835b5fa7f7d33c79c7ac9cca7a157b274367b9da",
+      "bytes": 131632,
+      "sha256": "5dea356706e1a6709e9e46497ba56ffb0c2c469b5206e9bec7d48f3cf2e3ce4c",
       "luminance": 0.1042
     },
     {
@@ -206,17 +206,17 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 160737,
-      "sha256": "4c31951ecbca60fbd2bfd299d2fef72141c69b8cb0bf147b6798834b6dc7a5e5",
-      "luminance": 0.0994
+      "bytes": 160659,
+      "sha256": "71c80348f1de1735a56554c39cef1819d299a87065947c59697ad7fdc9c9181a",
+      "luminance": 0.0993
     },
     {
       "file": "after-390-dark-zh-CN-detail-keys.png",
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 107706,
-      "sha256": "49e7eea3a42d48e5c0a4cd526a14988f3704af5ccb842f72ae29ed621e7cb8b6",
+      "bytes": 107617,
+      "sha256": "2a577a7c5d3909f21d105f5714f2dd1ec5d16a68e0754ea03f423e1ee4e1bf67",
       "luminance": 0.0876
     },
     {
@@ -224,9 +224,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 103765,
-      "sha256": "6dcfe1f666aea0284c79159d659e857d4406cbb6814951a7a037d641172faf20",
-      "luminance": 0.0805
+      "bytes": 103181,
+      "sha256": "43ac6acee9e9397546feaa468770b3ad35582249049e65737bd723144a2c4ed0",
+      "luminance": 0.0804
     },
     {
       "file": "before-1280-dark-en-work.png",
@@ -251,8 +251,8 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 407956,
-      "sha256": "69975cc891db80f54694d584a500afa8405f0448052a2dd074ebc0b89325242c",
+      "bytes": 407744,
+      "sha256": "280fad279a7bcb6a2424cf3875d3f2fb76a42f7e5a07448b93ca5c30eaf74ad5",
       "luminance": 0.0847
     },
     {
@@ -314,8 +314,8 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 304077,
-      "sha256": "0394de55b1bfd5420d82af64565823b48fa188c4e6a513a4e8f86f78155a7be5",
+      "bytes": 303873,
+      "sha256": "32b6dfeec1847cc9958f8dec308366bef2a6ece6b1e1d376438f5661903e05d2",
       "luminance": 0.0836
     },
     {
@@ -323,8 +323,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 303746,
-      "sha256": "5eb7f4a9d99d6af80592e311d4306ed10c012b5c09fb108eee1a1b1110007b80",
+      "bytes": 303641,
+      "sha256": "4705988cdd0a4b0504e6b08b3d6c71821acbb26a813f2c66ac2b6c4bc17ffe76",
       "luminance": 0.0887
     },
     {
@@ -332,8 +332,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 470207,
-      "sha256": "ad85f5c2cd147ccb09a8dbd5cea113e3b06e7b930c03fac41158739ee5581235",
+      "bytes": 470095,
+      "sha256": "5d3f8c6242bfc07bcbf37fb5b0db271e5e715ec6b68cc2d7972c0d7785a72126",
       "luminance": 0.0922
     },
     {
@@ -341,8 +341,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 265377,
-      "sha256": "743c5e6ab5c1db8ce2a60cdf96baef2ce0ac3f1d52a346041d9232eed8b162ba",
+      "bytes": 265273,
+      "sha256": "4583d24bff356326d55737dd50aad0f5d8ab2784edf4490cc464374d523bd939",
       "luminance": 0.0774
     },
     {
@@ -350,9 +350,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 265627,
-      "sha256": "3495b0cf4beea66fc4a9ac2a6ab2276bc922adbe705f86ff3b3e616eab788be2",
-      "luminance": 0.0769
+      "bytes": 265006,
+      "sha256": "0704f05d7966f2543f9251b2051d1095863ed68513432b2f1a1cedc7f7272348",
+      "luminance": 0.0768
     },
     {
       "file": "after-390-dark-en-roster.png",
@@ -386,8 +386,8 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 150438,
-      "sha256": "0e8b04b57365bcf942551d714ab5a6aa30b25f7b52970b4f464e36cbd2502f38",
+      "bytes": 150343,
+      "sha256": "97a42f615aa96ee4b95d374d82f8928a6d67d33b41194da698a09836a97316dd",
       "luminance": 0.1006
     },
     {
@@ -395,8 +395,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 132292,
-      "sha256": "b4b70933f09b53cadea4d4d851b5352466563a7aa01266f0fc868e05bee78e64",
+      "bytes": 132234,
+      "sha256": "b99d64a4bfaa32a71f325988e0c5727c301932f66f413fe00d7a94aed2ab7854",
       "luminance": 0.1043
     },
     {
@@ -404,8 +404,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 165201,
-      "sha256": "8443069c1bf26d7c2db8e71f8547cc43430c9092a75262eda80c7cda83aa887a",
+      "bytes": 165149,
+      "sha256": "63600b976502824c2ac2c3b93ab07b6d00fcc6836a5e042f5cd8ef860f3352bf",
       "luminance": 0.1025
     },
     {
@@ -413,8 +413,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 111232,
-      "sha256": "517748df7ad5e5ed27310818b338cd68c4b5bf2d12f0baa46915d48bb1dc9584",
+      "bytes": 111175,
+      "sha256": "a5f8e88cabf25e991c5ba4787e2d5a8880b77e41c9fa780185f26bc42b1800ea",
       "luminance": 0.0891
     },
     {
@@ -422,9 +422,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 110219,
-      "sha256": "ebec0cda8dd4083dab0b84f977f544a7bd5c5aa2d9877cab61048e7ad0fee26c",
-      "luminance": 0.084
+      "bytes": 109483,
+      "sha256": "4e4a82d676440bad86d8dadfd93c0d643d9d5f37995523bf3f2bf8e65e31f56c",
+      "luminance": 0.0843
     },
     {
       "file": "before-1280-light-zh-CN-work.png",
@@ -449,8 +449,8 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 416754,
-      "sha256": "dfb4d18fb9e16b4db40acebada31dc74290c06daffde260640bcaa9b9305b4e1",
+      "bytes": 416615,
+      "sha256": "365af48e88e13374cbb70199815e336e305478b4ee6984c765798a91e6857f0b",
       "luminance": 0.8931
     },
     {
@@ -476,8 +476,8 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 180587,
-      "sha256": "78e654527d271e3e41ae689974254549a6e5b3a3eb914fbc1ee2f77d74736f73",
+      "bytes": 179828,
+      "sha256": "3b698748ea5d689d805ff146de0b8f494cec5d4e365455e4fd8d638ec6194587",
       "luminance": 0.8448
     },
     {
@@ -512,8 +512,8 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 341837,
-      "sha256": "22fa63ebb28a266354c8497182dd041e45b3cee925678920a38af9e0d9343f4a",
+      "bytes": 341615,
+      "sha256": "f917125dcbb4a3ee614ad9c55c88f24609444d38e4e4de4ab5403c1ace2026ac",
       "luminance": 0.9071
     },
     {
@@ -521,8 +521,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 346417,
-      "sha256": "f5f8995e02179a01855dda3c351bfc94706986af621557215f209ef0de301455",
+      "bytes": 346300,
+      "sha256": "63b184aa1b36ce34595504ba7c349587bc3266491993550ac62365c113b4d4a2",
       "luminance": 0.9169
     },
     {
@@ -530,17 +530,17 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 511186,
-      "sha256": "d5003a8c0b61626df8e44d05536bbe2056247ba12ccdc2600943cbbd1b274351",
-      "luminance": 0.9027
+      "bytes": 511079,
+      "sha256": "293a638bbaa3a2b5bf5f1111e9ed4b5e1fd60372c71ec066545b345b21283a8f",
+      "luminance": 0.9026
     },
     {
       "file": "after-1280-light-zh-CN-detail-keys.png",
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 308043,
-      "sha256": "2d72d19373d1262beb4589734dda423712a80a942d4f17368185d9925e477e42",
+      "bytes": 307924,
+      "sha256": "52e1d55e677a870354c61b335021cd6ceac4c69ef5c6aff6e468d4ef2b348cee",
       "luminance": 0.9099
     },
     {
@@ -548,9 +548,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 297684,
-      "sha256": "4b7cfb5fce56d661f296ed301d794142d85f4fa3cccd661ff5f5c6fa97c6e1e0",
-      "luminance": 0.9103
+      "bytes": 296999,
+      "sha256": "693e90f237f3d6ea46d96f97f57dd4fffd6bb1fbe862a9a0ac7ba1cecacf4a4d",
+      "luminance": 0.9104
     },
     {
       "file": "after-390-light-zh-CN-roster.png",
@@ -584,17 +584,17 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 161525,
-      "sha256": "968c58a9f264d84171ec36acd8b402f8fa48320f6e3a845dce4c731b0e93e7d2",
-      "luminance": 0.8737
+      "bytes": 161355,
+      "sha256": "88dfd9b65b13c472bb1371344529a240c926d4b42e3c1eeb275f7bcfc8cb0d21",
+      "luminance": 0.8738
     },
     {
       "file": "after-390-light-zh-CN-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 150990,
-      "sha256": "b9e91409a1fe5c1cf8ee8fce3eb0ecb463c12c2db512bcc89233d48a0dc4c2ff",
+      "bytes": 150906,
+      "sha256": "c4abc52c38f146d3aaf9620e4aa0d8219b2b6eedea3b85c6e39c14bc4050b6f5",
       "luminance": 0.9
     },
     {
@@ -602,17 +602,17 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 183197,
-      "sha256": "f9617acf0934e53493b32fbafb24913f7bb6d07d2985a0a7ccabe55d2a4f147f",
-      "luminance": 0.8872
+      "bytes": 183112,
+      "sha256": "a471351355b77aaf80d7dffa1a60f595f66e35d92c8c0d2b1a58e0e79ebab1e4",
+      "luminance": 0.8873
     },
     {
       "file": "after-390-light-zh-CN-detail-keys.png",
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 130200,
-      "sha256": "f2daf40b692d01834e525749d1a031ffea3766f91a23d68e14073b2c05c4e547",
+      "bytes": 130129,
+      "sha256": "389a31bed83ab641ac05ee8ab271bb40c47b86e0f60cd7c330f22a742fcdb103",
       "luminance": 0.8785
     },
     {
@@ -620,9 +620,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 122021,
-      "sha256": "311161ebc91b6da042031ea9f32b871bda1735075638374b4f98b0b5cdba88d1",
-      "luminance": 0.8858
+      "bytes": 121251,
+      "sha256": "5f9acd1fa6c556412593252013d8f121bf53d8b6a5640f0cb07114b1cd1d3c60",
+      "luminance": 0.8859
     },
     {
       "file": "before-1280-light-en-work.png",
@@ -647,8 +647,8 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 459617,
-      "sha256": "8e547c86a9980b922626746595da0da12e9b94f5990f4a5eaea88edcd599d815",
+      "bytes": 459393,
+      "sha256": "14c3d0085c247ddaf5b1b4c27394bee25dbe0f30065db27a54bca1b194d07807",
       "luminance": 0.8913
     },
     {
@@ -710,8 +710,8 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 363236,
-      "sha256": "208248920ec9551dcc86e6a50ede38ded6078bdd89f4a14331adb8062c6ed2c0",
+      "bytes": 362989,
+      "sha256": "944215ae93a5be628bc97cc91964c0a4bfa20386caf2df6af9b3ae5221f2bc19",
       "luminance": 0.9051
     },
     {
@@ -719,8 +719,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 368303,
-      "sha256": "bfcef9ae06b562d56dea90968a48a9fda54a85aab4e3be929f331962dc1629b2",
+      "bytes": 368199,
+      "sha256": "c3f519562bd900aea06db733cf3319c5f4a858599335fb223bfca78e7f4018eb",
       "luminance": 0.9156
     },
     {
@@ -728,17 +728,17 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 552448,
-      "sha256": "5d9c32a1431aa5463310d4a0bb5855d85299ea5b6e10e7c4577b610f99a2bddb",
-      "luminance": 0.901
+      "bytes": 552336,
+      "sha256": "6cc581c084c1e453e78cd9fda12ac1ea97d28572c63836331c0ba1c71e949804",
+      "luminance": 0.9011
     },
     {
       "file": "after-1280-light-en-detail-keys.png",
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 330339,
-      "sha256": "4da74dce4f5cbb85e49ea12b6acc8ea062b933f7ad790a7b843b27fbb5357ffb",
+      "bytes": 330218,
+      "sha256": "47fdc6a9565e2b98dbc3600c9a87194a230108059f6fec7332a6c7b275e99dab",
       "luminance": 0.9086
     },
     {
@@ -746,8 +746,8 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 325574,
-      "sha256": "ae5105cbc642068a26b5035ffaad4945326b0ab8718d12116bf6b9fbbc3ae7b3",
+      "bytes": 324635,
+      "sha256": "5b93c16d291b64721cae9b08b6e3959cd57e9e21f441129d942a4da42cb660bc",
       "luminance": 0.9093
     },
     {
@@ -782,8 +782,8 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 168574,
-      "sha256": "afeefb56fb3a0d306d1c58b508a1a3c9c674a25ee7488c7d05437e857c8721fb",
+      "bytes": 168377,
+      "sha256": "102c7e494e35575a1b6bb6fa6649aa2c00ad9512261d302d9b3283cfbf35e019",
       "luminance": 0.872
     },
     {
@@ -791,8 +791,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 151245,
-      "sha256": "51b8cd1041ad2968ee4d26b9c015639bbed30300e90ad31c8070a6be974d3585",
+      "bytes": 151150,
+      "sha256": "351ed91223d0ea15e8505ba4f9d711724ca3784dce1c0a71e78bbd8a23698e21",
       "luminance": 0.8973
     },
     {
@@ -800,8 +800,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 189461,
-      "sha256": "b7e5426307a3599f351033344a9a08530c4edaa573ec99e18635af0546642377",
+      "bytes": 189359,
+      "sha256": "ec47623db71d156de80e61e69713cca369bf931d73505687df3e218328a64ebb",
       "luminance": 0.8843
     },
     {
@@ -809,8 +809,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 134064,
-      "sha256": "9b8c04c47c6ae4c6da7234c4b8c4afab2124870a4cec007b2a9e98564b98b7e5",
+      "bytes": 134700,
+      "sha256": "2e44813895eb1b6a0c03c983d667b0c843f10b681389e811e700827607c65a5a",
       "luminance": 0.8769
     },
     {
@@ -818,9 +818,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 130021,
-      "sha256": "134a86b1ed2ee33bfafd1dae32c004f9aade975e2dbf767eb52a0eee3c00772c",
-      "luminance": 0.8845
+      "bytes": 130007,
+      "sha256": "b05379da675f7bdd0cd8d54ef187f722947fdecd458c0a4fe6b63eda613a54d1",
+      "luminance": 0.8846
     },
     {
       "file": "after-1440-dark-zh-CN-roster.png",
@@ -854,8 +854,8 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 305591,
-      "sha256": "d3d37ac51e1042f493aeeeaf620ca5182ed932cf80efe9a8dde719c56824b277",
+      "bytes": 305370,
+      "sha256": "23f803ddb3ec524fa0ea6e7eae8c1e0571c26c4bacb41377adfe9bad5b398a41",
       "luminance": 0.0764
     },
     {
@@ -863,8 +863,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 306239,
-      "sha256": "5a60b9a4e43d9a6f21055206876278dc1f1d8d735ccf028f65ad99b57d29551b",
+      "bytes": 306122,
+      "sha256": "aea3c220ca030e7be41c0ebc58f7adda4a06e19a69bf1236042dfd396e15f669",
       "luminance": 0.081
     },
     {
@@ -872,8 +872,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 461708,
-      "sha256": "a5b8da3d47653ebed628f9605d5267c24ddef4f411eccd99cfb8c0781616b361",
+      "bytes": 461596,
+      "sha256": "52ac48f207f23f1f25dc19b795ccbb0adb00daf9619cfb6e4cec9b46635cc8f7",
       "luminance": 0.0836
     },
     {
@@ -881,8 +881,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 266707,
-      "sha256": "8efefd258a6b3c78686b4c77415ca08cdb1cc6ff4ce8d71d636ca9f71d74e46b",
+      "bytes": 266605,
+      "sha256": "407233a91aa47bc32d477fb3b20189a821f6717434c2645bf19dd390cb4bc0e6",
       "luminance": 0.072
     },
     {
@@ -890,17 +890,17 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 261843,
-      "sha256": "16b6d610dbcde232a143c20ac60cdb46cf2b540ec78b041138240c6bc2982c74",
-      "luminance": 0.0718
+      "bytes": 261226,
+      "sha256": "6165a36b238c2cb0bda5c6990a9f6046f02ae0a43148b73fed0407f47e2e3d15",
+      "luminance": 0.0717
     },
     {
       "file": "after-768-dark-zh-CN-detail-identity.png",
       "step": "after-1c",
       "note": "768 tablet: employee detail, identity tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 190631,
-      "sha256": "748382d7306ee9cfac5fbd010e33990db985ce044c299a287deb2801fa8c02bf",
+      "bytes": 190570,
+      "sha256": "03ceadb4d6eb0dd0a2ef45286a774b93cd5bb623db4c567775d2f2eb042fb8a7",
       "luminance": 0.0789
     },
     {
@@ -908,8 +908,8 @@
       "step": "after-1c",
       "note": "768 tablet: work tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 188739,
-      "sha256": "f7bf7a38aca714348c69e8f2a8897feeb9834f78f279ab9fdeae09e6b95778c3",
+      "bytes": 188733,
+      "sha256": "6843098cb964f704a910330614eeacee5e7b85cc3fa85451d11eded971763df1",
       "luminance": 0.0844
     },
     {
@@ -917,8 +917,8 @@
       "step": "after-1c",
       "note": "768 tablet: capabilities tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 329447,
-      "sha256": "73fbe3066802d0140e6bd780141eee4316a6c5bdcf3866c5ecf02bd4f421a3e9",
+      "bytes": 329433,
+      "sha256": "9eff8fc7c5f3e61f93b4aae9ba8f0098e695076add639e7ce58a5fa2fee017bb",
       "luminance": 0.0915
     },
     {
@@ -926,8 +926,8 @@
       "step": "after-1c",
       "note": "768 tablet: keys tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 150498,
-      "sha256": "9226e93cacd4818823f75cac7b9efd3433034028790e10a8575d60287b4e969d",
+      "bytes": 150484,
+      "sha256": "88360a23276fdb68bfeaa9c9700076b28d6d431ac9c237d8b697f6741ca77ced",
       "luminance": 0.0708
     },
     {
@@ -935,8 +935,8 @@
       "step": "after-1c",
       "note": "768 tablet: sessions tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 145881,
-      "sha256": "a9140d3b52f4b916be383307450ba06ea35929537684467f9a384db8df80acd6",
+      "bytes": 144565,
+      "sha256": "1b35733edb2ba6b09bfdac722df470cb818bdbee9de664e6d35947810091d67a",
       "luminance": 0.0704
     },
     {
@@ -998,9 +998,9 @@
       "step": "five-state",
       "note": "detail-permission: detail-permission",
       "url": "http://127.0.0.1:13696/?fixture=1&scenario=detail-permission&chapter=bots&object=bot-1",
-      "bytes": 139181,
-      "sha256": "21e506b74007d42f557d71cd925d5c748d23b10009645da9eb020c50301c90e9",
-      "luminance": 0.0676
+      "bytes": 122745,
+      "sha256": "5ca8b1166f8f9aec25d348eaf40023f7f0f8e02c576acb066a65ab8437707955",
+      "luminance": 0.0646
     },
     {
       "file": "state-1280-dark-detail-error.png",
@@ -1061,9 +1061,9 @@
       "step": "five-state",
       "note": "group-error: sessions-error",
       "url": "http://127.0.0.1:13696/?fixture=1&scenario=group-error&chapter=bots",
-      "bytes": 94089,
-      "sha256": "63d492e220bf2bcbe4fd60501cde0f8e1f7a820fc991134e35a8f7d4dfd576cd",
-      "luminance": 0.064
+      "bytes": 110108,
+      "sha256": "e0690576231a20b4fd9223d778b4e669109298863b208ba7a3e63116199b8c4e",
+      "luminance": 0.0662
     },
     {
       "file": "state-1280-dark-sessions-permission.png",
@@ -2706,8 +2706,8 @@
       "label": "theme pair differs: before-1280-dark-zh-CN-bot-detail.png",
       "ok": true,
       "detail": {
-        "dark": "5824f72af791",
-        "light": "dfb4d18fb9e1"
+        "dark": "70d6fbff9ffb",
+        "light": "365af48e88e1"
       }
     },
     {
@@ -2776,7 +2776,7 @@
       "ok": true,
       "detail": {
         "dark": "21e6a1962492",
-        "light": "78e654527d27"
+        "light": "3b698748ea5d"
       }
     },
     {
@@ -2867,8 +2867,8 @@
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": "4205d4f4d3e0",
-        "light": "22fa63ebb28a"
+        "dark": "69a2e94ef7a5",
+        "light": "f917125dcbb4"
       }
     },
     {
@@ -2890,8 +2890,8 @@
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-behavior.png",
       "ok": true,
       "detail": {
-        "dark": "4b9a7bc8893e",
-        "light": "f5f8995e0217"
+        "dark": "7c49ba044693",
+        "light": "63b184aa1b36"
       }
     },
     {
@@ -2913,8 +2913,8 @@
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "dark": "af29b019486b",
-        "light": "d5003a8c0b61"
+        "dark": "80df43c6ac15",
+        "light": "293a638bbaa3"
       }
     },
     {
@@ -2922,7 +2922,7 @@
       "ok": true,
       "detail": {
         "dark": 0.0906,
-        "light": 0.9027
+        "light": 0.9026
       }
     },
     {
@@ -2936,15 +2936,15 @@
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-keys.png",
       "ok": true,
       "detail": {
-        "dark": "659d61757839",
-        "light": "2d72d19373d1"
+        "dark": "cc8bd324a194",
+        "light": "52e1d55e677a"
       }
     },
     {
       "label": "light is brighter than dark: after-1280-dark-zh-CN-detail-keys.png",
       "ok": true,
       "detail": {
-        "dark": 0.076,
+        "dark": 0.0761,
         "light": 0.9099
       }
     },
@@ -2952,30 +2952,30 @@
       "label": "dark shot is dark: after-1280-dark-zh-CN-detail-keys.png",
       "ok": true,
       "detail": {
-        "luminance": 0.076
+        "luminance": 0.0761
       }
     },
     {
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": "9a279758a258",
-        "light": "4b7cfb5fce56"
+        "dark": "29f5db45a0be",
+        "light": "693e90f237f3"
       }
     },
     {
       "label": "light is brighter than dark: after-1280-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": 0.0758,
-        "light": 0.9103
+        "dark": 0.0757,
+        "light": 0.9104
       }
     },
     {
       "label": "dark shot is dark: after-1280-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0758
+        "luminance": 0.0757
       }
     },
     {
@@ -3051,31 +3051,31 @@
       "label": "theme pair differs: after-390-dark-zh-CN-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": "756b8f83734f",
-        "light": "968c58a9f264"
+        "dark": "b55e01c4690e",
+        "light": "88dfd9b65b13"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-zh-CN-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": 0.0986,
-        "light": 0.8737
+        "dark": 0.0985,
+        "light": 0.8738
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-zh-CN-detail-identity.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0986
+        "luminance": 0.0985
       }
     },
     {
       "label": "theme pair differs: after-390-dark-zh-CN-detail-behavior.png",
       "ok": true,
       "detail": {
-        "dark": "d429fc8a3456",
-        "light": "b9e91409a1fe"
+        "dark": "5dea356706e1",
+        "light": "c4abc52c38f1"
       }
     },
     {
@@ -3097,31 +3097,31 @@
       "label": "theme pair differs: after-390-dark-zh-CN-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "dark": "4c31951ecbca",
-        "light": "f9617acf0934"
+        "dark": "71c80348f1de",
+        "light": "a471351355b7"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-zh-CN-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "dark": 0.0994,
-        "light": 0.8872
+        "dark": 0.0993,
+        "light": 0.8873
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-zh-CN-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0994
+        "luminance": 0.0993
       }
     },
     {
       "label": "theme pair differs: after-390-dark-zh-CN-detail-keys.png",
       "ok": true,
       "detail": {
-        "dark": "49e7eea3a42d",
-        "light": "f2daf40b692d"
+        "dark": "2a577a7c5d39",
+        "light": "389a31bed83a"
       }
     },
     {
@@ -3143,23 +3143,23 @@
       "label": "theme pair differs: after-390-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": "6dcfe1f666ae",
-        "light": "311161ebc91b"
+        "dark": "43ac6acee9e9",
+        "light": "5f9acd1fa6c5"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": 0.0805,
-        "light": 0.8858
+        "dark": 0.0804,
+        "light": 0.8859
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0805
+        "luminance": 0.0804
       }
     },
     {
@@ -3212,8 +3212,8 @@
       "label": "theme pair differs: before-1280-dark-en-bot-detail.png",
       "ok": true,
       "detail": {
-        "dark": "69975cc891db",
-        "light": "8e547c86a998"
+        "dark": "280fad279a7b",
+        "light": "14c3d0085c24"
       }
     },
     {
@@ -3373,8 +3373,8 @@
       "label": "theme pair differs: after-1280-dark-en-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": "0394de55b1bf",
-        "light": "208248920ec9"
+        "dark": "32b6dfeec184",
+        "light": "944215ae93a5"
       }
     },
     {
@@ -3396,8 +3396,8 @@
       "label": "theme pair differs: after-1280-dark-en-detail-behavior.png",
       "ok": true,
       "detail": {
-        "dark": "5eb7f4a9d99d",
-        "light": "bfcef9ae06b5"
+        "dark": "4705988cdd0a",
+        "light": "c3f519562bd9"
       }
     },
     {
@@ -3419,8 +3419,8 @@
       "label": "theme pair differs: after-1280-dark-en-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "dark": "ad85f5c2cd14",
-        "light": "5d9c32a1431a"
+        "dark": "5d3f8c6242bf",
+        "light": "6cc581c084c1"
       }
     },
     {
@@ -3428,7 +3428,7 @@
       "ok": true,
       "detail": {
         "dark": 0.0922,
-        "light": 0.901
+        "light": 0.9011
       }
     },
     {
@@ -3442,8 +3442,8 @@
       "label": "theme pair differs: after-1280-dark-en-detail-keys.png",
       "ok": true,
       "detail": {
-        "dark": "743c5e6ab5c1",
-        "light": "4da74dce4f5c"
+        "dark": "4583d24bff35",
+        "light": "47fdc6a9565e"
       }
     },
     {
@@ -3465,15 +3465,15 @@
       "label": "theme pair differs: after-1280-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": "3495b0cf4bee",
-        "light": "ae5105cbc642"
+        "dark": "0704f05d7966",
+        "light": "5b93c16d291b"
       }
     },
     {
       "label": "light is brighter than dark: after-1280-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": 0.0769,
+        "dark": 0.0768,
         "light": 0.9093
       }
     },
@@ -3481,7 +3481,7 @@
       "label": "dark shot is dark: after-1280-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0769
+        "luminance": 0.0768
       }
     },
     {
@@ -3557,8 +3557,8 @@
       "label": "theme pair differs: after-390-dark-en-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": "0e8b04b57365",
-        "light": "afeefb56fb3a"
+        "dark": "97a42f615aa9",
+        "light": "102c7e494e35"
       }
     },
     {
@@ -3580,8 +3580,8 @@
       "label": "theme pair differs: after-390-dark-en-detail-behavior.png",
       "ok": true,
       "detail": {
-        "dark": "b4b70933f09b",
-        "light": "51b8cd1041ad"
+        "dark": "b99d64a4bfaa",
+        "light": "351ed91223d0"
       }
     },
     {
@@ -3603,8 +3603,8 @@
       "label": "theme pair differs: after-390-dark-en-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "dark": "8443069c1bf2",
-        "light": "b7e5426307a3"
+        "dark": "63600b976502",
+        "light": "ec47623db71d"
       }
     },
     {
@@ -3626,8 +3626,8 @@
       "label": "theme pair differs: after-390-dark-en-detail-keys.png",
       "ok": true,
       "detail": {
-        "dark": "517748df7ad5",
-        "light": "9b8c04c47c6a"
+        "dark": "a5f8e88cabf2",
+        "light": "2e44813895eb"
       }
     },
     {
@@ -3649,23 +3649,23 @@
       "label": "theme pair differs: after-390-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": "ebec0cda8dd4",
-        "light": "134a86b1ed2e"
+        "dark": "4e4a82d67644",
+        "light": "b05379da675f"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": 0.084,
-        "light": 0.8845
+        "dark": 0.0843,
+        "light": 0.8846
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "luminance": 0.084
+        "luminance": 0.0843
       }
     },
     {
