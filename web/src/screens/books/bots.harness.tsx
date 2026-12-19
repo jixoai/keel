@@ -331,6 +331,12 @@ if (scenario() === "draft-permission") {
   workDraft.open(BOT_ID);
   workDraft.setText(BOT_ID, "只读草稿");
 }
+if (scenario() === "detail-revoke") {
+  setTimeout(() => {
+    setEffectivePermissions({}, false);
+    void botAccess.refreshForEvent(new Set(["bots"]));
+  }, 800);
+}
 if (scenario() === "group-loading") {
   store.sessionsError.set(null);
   store.sessionsLoading.set(true);

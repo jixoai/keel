@@ -83,6 +83,9 @@ const attachments = signal<PendingAttachment[]>([]);
 const inputHeight = signal(0);
 /** True while a submit is in flight: attachment uploads are not instant. */
 const sending = signal(false);
+/** Bumped when the account changes; an old request must not clear the new
+ * account's sending flag or write its words back. */
+let composerEpoch = 0;
 /** Bumped when text is placed into the draft from outside (the empty-state
  * suggestion chips): the input takes the caret, nothing is sent (C8). */
 const prefillTick = signal(0);
@@ -132,6 +135,7 @@ export const composerAttachments = attachments;
 /** Logout / account switch / session takeover: forget not only the words and
  * chips but the in-flight flag, or the next account's send stays disabled. */
 export function clearComposerForAccount() {
+  composerEpoch += 1;
   draft.set("");
   attachments.set([]);
   sending.set(false);
@@ -598,8 +602,10 @@ export function Composer(props: {
       }
       attachments.set([]);
       inputHeight.set(0);
+      const epoch = composerEpoch;
       sending.set(true);
       const ok = await props.onSubmit(raw, pending);
+      if (epoch !== composerEpoch) return;
       sending.set(false);
       const sameTarget = alive && target !== null && props.onSubmitTarget?.() === target;
       if (!ok && sameTarget) {
@@ -685,9 +691,11 @@ export function Composer(props: {
         return;
       }
       const args: Record<string, unknown> = word.rest ? { [field.name]: word.rest } : {};
+      const epoch = composerEpoch;
       sending.set(true);
       setDraftText("");
       const outcome = await submitCommand(command, args);
+      if (epoch !== composerEpoch) return;
       sending.set(false);
       if (outcome?.status === "error") setDraftText(raw);
       return;
@@ -718,6 +726,7 @@ export function Composer(props: {
     }
     attachments.set([]);
     inputHeight.set(0);
+    const epoch = composerEpoch;
     sending.set(true);
     if (learn) {
       store.flash({ tone: "info", text: t("composer.command.learnSent") });
@@ -733,6 +742,7 @@ export function Composer(props: {
         mentions,
       }));
     const ok = hostHandled ? true : await store.send(text, delivery, pending);
+    if (epoch !== composerEpoch) return;
     sending.set(false);
     if (!ok) {
       // Nothing was committed: give the writer their words back (attachment

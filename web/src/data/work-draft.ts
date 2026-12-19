@@ -36,6 +36,7 @@ const emptyEntry = (): DraftEntry => ({ text: "", pending: [], createdSessionId:
  * composer, or the next open would restore the previous account's words. */
 let purgeComposer: (() => void) | null = null;
 let restoreComposer: ((text: string, pending: PendingAttachment[]) => void) | null = null;
+let captureComposer: (() => { text: string; pending: PendingAttachment[] }) | null = null;
 
 export function registerDraftComposerPurge(purge: () => void): void {
   purgeComposer = purge;
@@ -43,6 +44,10 @@ export function registerDraftComposerPurge(purge: () => void): void {
 
 export function registerDraftComposerRestore(restore: (text: string, pending: PendingAttachment[]) => void): void {
   restoreComposer = restore;
+}
+
+export function registerDraftComposerCapture(capture: () => { text: string; pending: PendingAttachment[] }): void {
+  captureComposer = capture;
 }
 
 class WorkDraftStore {
@@ -58,6 +63,9 @@ class WorkDraftStore {
    * restored only on close; a successful first message belongs to the new
    * Session, so the panel discards it instead. */
   private suspended: { text: string; pending: PendingAttachment[] } | null = null;
+  /** The mounted panel's save callback. Store transitions that leave or
+   * switch a draft flush the editor BEFORE clearing the target. */
+  private activeFlusher: (() => void) | null = null;
 
   entry(botId: string): DraftEntry {
     return this.entries()[botId] ?? emptyEntry();
@@ -68,16 +76,40 @@ class WorkDraftStore {
   }
 
   open(botId: string): void {
+    const previous = this.botId();
+    if (previous === botId) return;
+    if (previous !== null) this.flushActive();
     // A draft is a main-pane face, not a layer over a Bot address: leaving a
     // detail route here is what lets the detail's 「新会话」 open the draft.
     if (store.routeObjectId() !== null) store.closeBot();
+    // Capture the conversation composer exactly once, when entering a draft
+    // from a non-draft face. A remount after a chapter detour finds `suspended`
+    // already set and must not overwrite it with the draft's own text.
+    if (previous === null && this.suspended === null) {
+      const captured = captureComposer?.();
+      if (captured) this.suspended = { text: captured.text, pending: captured.pending };
+    }
     this.botId.set(botId);
     if (!this.entries()[botId]) {
       this.entries.update((map) => ({ ...map, [botId]: emptyEntry() }));
     }
   }
 
+  registerActiveFlusher(flush: () => void): void {
+    this.activeFlusher = flush;
+  }
+
+  clearActiveFlusher(flush: () => void): void {
+    if (this.activeFlusher === flush) this.activeFlusher = null;
+  }
+
+  private flushActive(): void {
+    this.activeFlusher?.();
+  }
+
   close(): void {
+    // Save the editor while the draft is still the active target, then leave.
+    this.flushActive();
     this.botId.set(null);
     // The panel unmounts in the same reactive turn, so the suspended
     // conversation draft is restored here rather than in a panel effect.
@@ -91,6 +123,9 @@ class WorkDraftStore {
    * shared composer. */
   exitToSession(): void {
     if (this.botId() === null) return;
+    this.flushActive();
+    // Any in-flight submit belonged to the draft face we are leaving.
+    this.epoch += 1;
     this.botId.set(null);
     this.suspended = null;
     purgeComposer?.();

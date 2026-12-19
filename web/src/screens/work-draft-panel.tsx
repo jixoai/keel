@@ -8,7 +8,7 @@ import { t } from "nsh/i18n";
 import { botAccess } from "../data/bots";
 import { can } from "../data/permissions";
 import { store, type PendingAttachment } from "../data/store";
-import { registerDraftComposerPurge, registerDraftComposerRestore, workDraft } from "../data/work-draft";
+import { registerDraftComposerCapture, registerDraftComposerPurge, registerDraftComposerRestore, workDraft } from "../data/work-draft";
 import {
   AlertDialog,
   Button,
@@ -34,6 +34,7 @@ import { StateNote, isMobile, touchStyle } from "./books/common";
 // leave with it, or the next account could reopen the old words.
 registerDraftComposerPurge(() => clearComposerForAccount());
 registerDraftComposerRestore((text, pending) => prefillComposer(text, pending));
+registerDraftComposerCapture(() => ({ text: composerDraft(), pending: composerAttachments() }));
 
 export function WorkDraftPanel(props: {
   botId: string;
@@ -59,23 +60,23 @@ export function WorkDraftPanel(props: {
   // unmounts) and restores that Bot's text when it opens.
   let active: string | null = null;
   const save = () => {
-    // The submit already recorded this Bot's text and attachments; the shared
-    // composer is intentionally empty while the request is in flight, so a
-    // switch must not overwrite the draft with that empty editor.
-    if (active && workDraft.botId() !== null && workDraft.submitting() !== active) {
+    // Only save while this panel still owns the draft target. After close the
+    // composer already holds the restored conversation text, and a submitted
+    // draft has no entry to overwrite.
+    if (active && workDraft.botId() === active && workDraft.has(active) && workDraft.submitting() !== active) {
       workDraft.setDraft(active, composerDraft(), composerAttachments());
     }
   };
+  workDraft.registerActiveFlusher(save);
   effect(() => {
     const botId = workDraft.botId();
     if (botId === active) return;
     untracked(() => {
-      if (botId !== null && active === null) {
-        workDraft.suspendComposer(composerDraft(), composerAttachments());
-      }
-      save();
       active = botId;
       if (botId) {
+        // First mount and a remount after a chapter detour both restore the
+        // Bot's saved words; the suspended conversation snapshot is owned by
+        // the store and is never re-captured here.
         prefillComposer(workDraft.entry(botId).text, workDraft.entry(botId).pending);
       } else {
         const prior = workDraft.takeSuspendedComposer();
@@ -83,6 +84,7 @@ export function WorkDraftPanel(props: {
       }
     });
   });
+  cleanup(() => workDraft.clearActiveFlusher(save));
   cleanup(save);
 
   const submit = async (text: string, pending: PendingAttachment[], fromRetry = false): Promise<boolean> => {
@@ -254,7 +256,10 @@ export function WorkDraftPanel(props: {
           const botId = props.botId;
           abandonOpen.set(false);
           void workDraft.abandon(botId).then((ok) => {
-            if (ok) clearComposerForAccount();
+            if (!ok) return;
+            const prior = workDraft.takeSuspendedComposer();
+            if (prior) prefillComposer(prior.text, prior.pending);
+            else clearComposerForAccount();
           });
         }}
         onCancel={() => abandonOpen.set(false)}

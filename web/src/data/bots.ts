@@ -2088,7 +2088,14 @@ class BotAccessStore {
   async refreshForEvent(kinds: ReadonlySet<string>): Promise<void> {
     const bots = kinds.has("bots");
     const teams = kinds.has("teams");
-    if (bots && !can("bot.read")) this.clearBotDetail();
+    if (bots && !can("bot.read")) {
+      this.clearBotDetail();
+      this.bots.set([]);
+      this.botsAttempted = false;
+      this.botsError.set(null);
+      this.botKeys.set([]);
+      this.botKeysLoaded.set(false);
+    }
     if (bots && can("bot.read") && (this.botsAttempted || this.bots().length > 0)) {
       await this.refreshBotsList();
     }

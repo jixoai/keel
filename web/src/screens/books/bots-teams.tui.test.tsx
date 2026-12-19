@@ -581,6 +581,18 @@ test("TUI: 详情缺 bot.read 渲染权限面且不泄露缓存内容", async ()
   expect(view.shows("id:bot-identity")).toBe(false);
 });
 
+test("TUI: 详情已缓存后撤回 bot.read，头部与名单名称一并消失", async () => {
+  const view = await harness(1280, { scenario: "detail-revoke", chapter: "bots", object: "bot-1" });
+  await view.waitFor("id:bot-identity");
+  await view.waitFor("id:bot-permission");
+  const text = view.texts().join("\n");
+  expect(text).toContain("bot.read");
+  expect(text).not.toContain("客服一号");
+  expect(text).not.toContain("试跑");
+  expect(text).not.toContain("共享");
+  expect(view.shows("id:bot-detail-tabs")).toBe(false);
+});
+
 test("TUI: 草稿缺 session.write 渲染权限面，不显示 Composer", async () => {
   const view = await harness(1280, { scenario: "draft-permission", chapter: "bots" });
   await view.waitFor("id:work-draft-permission");

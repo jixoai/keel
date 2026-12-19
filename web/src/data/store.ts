@@ -4113,7 +4113,8 @@ class KeelStore {
     // Any entry that opens a session leaves the draft/detail faces first —
     // including an already-active session (they were covering it).
     for (const clear of this.sessionEntryClearers) clear();
-    if (this.route() === "workspace" && this.routeObjectId() !== null) this.closeBot();
+    if (this.route() !== "workspace") this.openChapter("workspace");
+    else if (this.routeObjectId() !== null) this.closeBot();
     if (this.activeId() === sessionId) return;
     const token = ++this.openToken;
     this.closeStream();

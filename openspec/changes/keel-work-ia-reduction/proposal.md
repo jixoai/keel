@@ -229,8 +229,12 @@ already requires.
 - Second level: loading (2 skeleton rows inside the group), empty (「还没有会话 ·
   发送第一条消息才创建」), error (inline line + retry, the group stays open),
   permission (`session.read`).
-- Draft: ready, write-denied (`session.write`), archived employee, create-failed
-  (banner above the composer, draft preserved), bot-read-failed.
+- Draft: ready (the draft is the empty state), write-denied (`session.write`
+  permission face, no Composer), create/message-failed (banner above the
+  Composer, text/attachments preserved, retry). An archived/decision employee
+  is redirected to read-only detail and never reaches a draft; a caller without
+  `bot.read` sees the roster/detail permission face first (`evidence/report.json`
+  `states` records all 18 rows).
 - Employee detail: loading, not-found (deleted/foreign id → 这个员工不在你的名单里),
   error, permission, archived (read-only band + every write disabled with reason).
 - Stale/duplicate: a second tab archiving the employee while the detail is open →

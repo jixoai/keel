@@ -1509,6 +1509,12 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         ) : null}
         {!listLoading() && (workNavigation.mode() !== "sessions" || (store.sessionsError() === null && can("session.read"))) ? (
           <View style={{ flexDirection: "column", gap: space.md, paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingTop: space.xs, paddingBottom: space.xl }}>
+            {store.sessionsError() !== null && can("session.read") ? (
+              <StateNote testID="work-sessions-error" tone="danger" icon="alert" text={t("work.column.loadErrorTitle")}>
+                <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{store.sessionsError() ?? ""}</Text>
+                <Button testID="work-sessions-error-retry" variant="outline" size="sm" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={() => void store.refreshSessions()} />
+              </StateNote>
+            ) : null}
             {/* The Pin projection is a separate read from the session list; its
                 failure must be visible instead of silently leaving the last
                 order in force. The rows stay (a server write still re-orders

@@ -274,7 +274,10 @@ export function EmployeeDetailPanel(props: {
   const loading = () => botAccess.botDetailLoading() && bot() === null;
   const failed = () => botAccess.botDetailError() !== null;
   const error = () => botAccess.botDetailError();
-  const name = () => bot()?.name ?? botAccess.bots().find((entry) => entry.botId === id())?.name ?? "Bot";
+  const name = () =>
+    can("bot.read")
+      ? (bot()?.name ?? botAccess.bots().find((entry) => entry.botId === id())?.name ?? "Bot")
+      : "";
   const role = () => botAccess.roleOf(botAccess.profileOf(bot()))?.name;
   const dirty = () => botAccess.botChanges().length > 0;
   const canManage = () => can("bot.manage", { archived: bot()?.archived === true });
@@ -318,6 +321,7 @@ export function EmployeeDetailPanel(props: {
   };
   return (
     <View testID="bot-page" style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
+      <If when={can("bot.read")}>
       <View
         testID="bot-page-header"
         style={{
@@ -500,8 +504,9 @@ export function EmployeeDetailPanel(props: {
           </Each>
         </View>
       </If>
+      </If>
 
-      <ScrollArea testID="bot-page-scroll" accessibilityLabel={t("identity.bots.pageLabel", { name: name() })} style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea testID="bot-page-scroll" accessibilityLabel={can("bot.read") ? t("identity.bots.pageLabel", { name: name() }) : t("work.column.title")} style={{ flex: 1, minHeight: 0 }}>
         <View
           style={{
             width: "100%",
@@ -1361,11 +1366,7 @@ function BotSessionsSection(props: { botId: string; onOpenSession: (sessionId: s
   const bot = () => botAccess.botDetail();
   const canRead = () => can("session.read");
   const draftable = () =>
-    !!bot() &&
-    bot()!.archived !== true &&
-    bot()!.modelKind !== "decision" &&
-    can("session.write") &&
-    can("bot.invoke", { archived: false });
+    !!bot() && bot()!.archived !== true && bot()!.modelKind !== "decision";
   const rows = () =>
     store.sessions()
       .filter((row) => row.bot?.id === props.botId && row.sharedWithMe !== true)

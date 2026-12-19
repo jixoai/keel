@@ -202,6 +202,75 @@ test("TUI: 打开草稿预取会话输入，关闭草稿后原样恢复", async 
   expect(app.value("id:composer-input")).toBe("CONVERSATION-DRAFT-KEEP");
 });
 
+test("TUI: 关闭草稿保留本 Bot 的输入，重新打开原样恢复", async () => {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-bots");
+  await app.waitFor("id:work-bots-list");
+  if (!app.texts().join("\n").includes("售后升级 的会话")) await app.press("label:展开或收起员工 售后升级 的会话");
+  await app.waitFor("text:/售后升级 的会话/");
+  await app.press("label:为 售后升级 新建会话（草稿）");
+  await app.waitFor("id:work-draft-page");
+  await app.type("id:composer-input", "DRAFT-KEEP-ON-BACK");
+  expect(app.value("id:composer-input")).toBe("DRAFT-KEEP-ON-BACK");
+  await app.press("id:work-draft-back");
+  await app.waitFor("id:work-mode-tabs");
+  if (!app.texts().join("\n").includes("售后升级 的会话")) await app.press("label:展开或收起员工 售后升级 的会话");
+  await app.press("label:为 售后升级 新建会话（草稿）");
+  await app.waitFor("id:work-draft-page");
+  await app.waitUntil(() => app.value("id:composer-input") === "DRAFT-KEEP-ON-BACK");
+  expect(app.value("id:composer-input")).toBe("DRAFT-KEEP-ON-BACK");
+});
+
+test("TUI: 草稿中从侧栏打开会话后，再开该 Bot 草稿保留输入", async () => {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-bots");
+  await app.waitFor("id:work-bots-list");
+  if (!app.texts().join("\n").includes("知识库 的会话")) await app.press("label:展开或收起员工 知识库 的会话");
+  await app.waitFor("text:/知识库 的会话/");
+  await app.press("label:为 知识库 新建会话（草稿）");
+  await app.waitFor("id:work-draft-page");
+  await app.type("id:composer-input", "DRAFT-KEEP-ON-SESSION");
+  await app.press("id:work-mode-sessions >> nth=0");
+  await app.waitFor("id:session-list");
+  await app.press("label:打开会话 发布准备周报");
+  await app.waitFor("id:composer-input");
+  expect(app.shows("id:work-draft-page")).toBe(false);
+  await app.press("id:work-mode-bots >> nth=0");
+  await app.waitFor("id:work-bots-list");
+  if (!app.texts().join("\n").includes("知识库 的会话")) await app.press("label:展开或收起员工 知识库 的会话");
+  await app.waitFor("text:/知识库 的会话/");
+  await app.press("label:为 知识库 新建会话（草稿）");
+  await app.waitFor("id:work-draft-page");
+  await app.waitUntil(() => app.value("id:composer-input") === "DRAFT-KEEP-ON-SESSION");
+  expect(app.value("id:composer-input")).toBe("DRAFT-KEEP-ON-SESSION");
+});
+
+test("TUI: 草稿章节往返后关闭，仍恢复首次打开前的对话输入", async () => {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-sessions >> nth=0");
+  await app.waitFor("id:session-list");
+  await app.press("label:打开会话 发布准备周报");
+  await app.waitFor("id:composer-input");
+  await app.type("id:composer-input", "CONV-KEEP-DETOUR");
+  await app.press("id:work-mode-bots >> nth=0");
+  await app.waitFor("id:work-bots-list");
+  if (!app.texts().join("\n").includes("管家 的会话")) await app.press("label:展开或收起员工 管家 的会话");
+  await app.waitFor("text:/管家 的会话/");
+  await app.press("label:为 管家 新建会话（草稿）");
+  await app.waitFor("id:work-draft-page");
+  await app.press("id:books-chapter-teams");
+  await app.waitFor("id:teams-index");
+  await app.press("id:books-chapter-workspace");
+  await app.waitFor("id:work-draft-page");
+  await app.press("id:work-draft-back");
+  await app.waitFor("id:composer-input");
+  await app.waitUntil(() => app.value("id:composer-input") === "CONV-KEEP-DETOUR");
+  expect(app.value("id:composer-input")).toBe("CONV-KEEP-DETOUR");
+});
+
 test("TUI: 草稿或详情打开时，外部打开会话会切回对话面", async () => {
   const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true } } });
   await app.waitFor("id:work-mode-tabs");
