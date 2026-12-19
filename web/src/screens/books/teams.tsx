@@ -301,7 +301,7 @@ export function TeamsIndex() {
               teamCreateOpen.set(true);
             }}
             secondaryLabel={t("teams.empty.secondary")}
-            onSecondary={() => store.openChapter("bots")}
+            onSecondary={() => store.openChapter("workspace")}
           />
         </If>
         <If when={!loading() && !failed() && botAccess.teams().length > 0 && visible().length === 0}>

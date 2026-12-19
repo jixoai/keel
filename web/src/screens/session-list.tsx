@@ -49,7 +49,6 @@
 import { Clipboard, cleanup, effect, signal, Text, type TextStyle, View } from "nsh";
 import type { SessionSummary } from "../data/contract";
 import { store } from "../data/store";
-import { createSessionFromWorkspace } from "../data/session-create";
 import { formatTime, plainPreview } from "../data/wire";
 import {
   Badge,
@@ -448,7 +447,7 @@ function SessionListEmpty(props: { searching: boolean }) {
       <EmptyContent>
         <If
           when={props.searching}
-          else={<Button icon="plus" label="新建会话" onPress={() => void createSessionFromWorkspace()} />}
+          else={<Button icon="plus" label="新建会话" onPress={() => void store.createSession()} />}
         >
           <Button variant="outline" icon="x" label="清除搜索" onPress={() => query.set("")} />
         </If>
@@ -569,7 +568,7 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
         </Text>
         <Button testID="session-new" variant="default" icon="plus" label="新建"
           accessibilityLabel="新建会话" style={touchTargetStyle(isMobile())}
-          onPress={() => void createSessionFromWorkspace().then((id) => { if (id) props.onSelect(id); })} />
+          onPress={() => void store.createSession().then((id) => { if (id) props.onSelect(id); })} />
       </View>
       {/* L1 · the search: the kit's Input, nothing drawn around it. */}
       <View style={{ paddingHorizontal: space.md, paddingVertical: space.md }}>

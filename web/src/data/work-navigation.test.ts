@@ -3,7 +3,8 @@ import type { SessionSummary } from "./contract";
 import { KeelApiError } from "./http";
 import { resetPermissions, setEffectivePermissions } from "./permissions";
 import { store } from "./store";
-import { workNavigation, botActivityAt, projectLatestSession, sessionsNewestFirst, visibleSharedSessions, visibleWorkSessions } from "./work-navigation";
+import { workNavigation, botActivityAt, projectLatestSession, rosterGroups, sessionsNewestFirst, visibleSharedSessions, visibleWorkSessions } from "./work-navigation";
+import type { BotView } from "./identity";
 import type { PinSnapshot, ProjectDetail, WorkApi, WorkProject } from "./work-contract";
 
 const project: WorkProject = {
@@ -34,6 +35,18 @@ function apiFor(detail: ProjectDetail = { ...initialDetail, members: [...initial
     },
   };
 }
+
+const botView = (botId: string): BotView => ({
+  botId,
+  name: botId,
+  profileId: "p-1",
+  accountId: "a-1",
+  modelKind: "text",
+  defaultModel: { providerId: "fake", modelId: "fake" },
+  harness: { tools: [], context: { instruction: "", permissions: [] } },
+  archived: false,
+  createdAt: "2026-12-01T00:00:00Z",
+});
 
 afterEach(() => {
   workNavigation.resetForTest();
@@ -189,4 +202,45 @@ test("work navigation: a same-account scope refresh keeps the draft; only a sess
   store.resetAuthForTest();
   expect(workNavigation.searchText()).toBe("");
   expect(workNavigation.projectName()).toBe("");
+});
+
+test("work roster: every active employee, including zero sessions; archived excluded", () => {
+  const bots: BotView[] = [
+    { ...botView("bot-a"), createdAt: "2026-12-01T00:00:00Z" },
+    { ...botView("bot-zero"), createdAt: "2026-12-02T00:00:00Z" },
+    { ...botView("bot-archived"), archived: true, createdAt: "2026-12-03T00:00:00Z" },
+  ];
+  const groups = rosterGroups(bots, [
+    { sessionId: "s-a", updatedAt: "2026-12-01T10:00:00Z", bot: { id: "bot-a", name: "A", title: "" } },
+  ]);
+  expect(groups.map((group) => group.bot.botId)).toEqual(["bot-zero", "bot-a"]);
+  expect(groups.find((group) => group.bot.botId === "bot-a")?.sessions.map((row) => row.sessionId)).toEqual(["s-a"]);
+  expect(groups.find((group) => group.bot.botId === "bot-zero")?.sessions).toEqual([]);
+});
+
+test("work roster: ordering is max(latest session, createdAt) and ignores last_user_message_at", () => {
+  const bots: BotView[] = [
+    { ...botView("bot-old-session"), createdAt: "2026-11-01T00:00:00Z" },
+    { ...botView("bot-new-created"), createdAt: "2026-12-05T00:00:00Z" },
+  ];
+  const groups = rosterGroups(bots, [
+    // The bot answered recently but the owner's last message is old: the row
+    // must not move on the reply.
+    { sessionId: "s-old", updatedAt: "2026-12-04T00:00:00Z", lastUserMessageAt: "2026-12-01T00:00:00Z", bot: { id: "bot-old-session", name: "A", title: "" } },
+  ]);
+  expect(groups.map((group) => group.bot.botId)).toEqual(["bot-new-created", "bot-old-session"]);
+});
+
+test("work roster: the selected employee is pinned first", () => {
+  const bots: BotView[] = [
+    { ...botView("bot-a"), createdAt: "2026-12-05T00:00:00Z" },
+    { ...botView("bot-b"), createdAt: "2026-12-01T00:00:00Z" },
+  ];
+  expect(rosterGroups(bots, [], null).map((group) => group.bot.botId)).toEqual(["bot-a", "bot-b"]);
+  expect(rosterGroups(bots, [], "bot-b").map((group) => group.bot.botId)).toEqual(["bot-b", "bot-a"]);
+});
+
+test("work roster: search matches the employee name, not the session title", () => {
+  const bots: BotView[] = [botView("bot-a"), botView("bot-b")];
+  expect(rosterGroups(bots, [], null, "bot-b").map((group) => group.bot.botId)).toEqual(["bot-b"]);
 });

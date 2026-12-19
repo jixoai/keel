@@ -1080,7 +1080,7 @@ function WorkspaceChaptersCard() {
               variant="outline"
               label="员工"
               accessibilityLabel="打开员工章节"
-              onPress={() => store.openChapter("bots")}
+              onPress={() => store.openChapter("workspace")}
               style={touchStyle()}
             />
           </If>

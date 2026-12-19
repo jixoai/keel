@@ -94,6 +94,8 @@ const modelText = (model: ModelRef | undefined): string =>
 export interface BotDraft {
   modelKind: string;
   defaultModel: ModelRef;
+  /** The existing Bot fact the Behavior tab now draws (`off|…|max`). */
+  defaultReasoning: string;
   instruction: string;
   /** The strict allow-list. Empty means "no capability", not "inherit". */
   permissions: string[];
@@ -836,6 +838,10 @@ class BotAccessStore {
     this.botDraft.update((draft) => (draft ? { ...draft, defaultModel: { ...model } } : draft));
   }
 
+  setBotReasoning(level: string): void {
+    this.botDraft.update((draft) => (draft ? { ...draft, defaultReasoning: level } : draft));
+  }
+
   setHarnessAllowed(key: string, allowed: boolean): void {
     this.botDraft.update((draft) => {
       if (!draft) return draft;
@@ -877,6 +883,16 @@ class BotAccessStore {
         label: "默认模型",
         from: modelText(saved.defaultModel),
         to: modelText(draft.defaultModel),
+        highRisk: false,
+      });
+    }
+    if ((saved.defaultReasoning ?? "") !== (draft.defaultReasoning ?? "")) {
+      changes.push({
+        kind: "edit",
+        field: "defaultReasoning",
+        label: "默认思考档",
+        from: saved.defaultReasoning || "未设置",
+        to: draft.defaultReasoning || "未设置",
         highRisk: false,
       });
     }
@@ -963,6 +979,7 @@ class BotAccessStore {
       const updated = await api.updateBot(bot.botId, {
         modelKind: draft.modelKind,
         defaultModel: draft.defaultModel,
+        defaultReasoning: draft.defaultReasoning,
         harness: {
           tools: bot.harness.tools,
           context: { instruction: draft.instruction, permissions: draft.permissions },
@@ -2276,6 +2293,7 @@ const identityAccessEffective = (accountId: string | undefined): Record<string, 
 const draftOf = (bot: BotView): BotDraft => ({
   modelKind: bot.modelKind,
   defaultModel: { ...bot.defaultModel },
+  defaultReasoning: bot.defaultReasoning ?? "",
   instruction: bot.harness.context.instruction,
   permissions: [...bot.harness.context.permissions],
 });

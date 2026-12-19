@@ -15,7 +15,6 @@ import { isMobile } from "./books/common";
 import type { ModelSelection, ModelView } from "../data/contract";
 import { isFree, outputPriceSummary, priceSummary } from "../data/model-catalog";
 import { store } from "../data/store";
-import { createSessionFromWorkspace } from "../data/session-create";
 import {
   checkSurfaceSwitch,
   resolveSelectionSurface,
@@ -122,7 +121,7 @@ const confirmSurfaceSwitch = async () => {
   const pending = pendingSwitch();
   if (!pending) return;
   pendingSwitch.set(null);
-  const id = await createSessionFromWorkspace();
+  const id = await store.createSession();
   if (!id) return;
   const next: ModelSelection = { providerId: pending.model.providerId, modelId: pending.model.modelId };
   if (pending.level) next.reasoningLevel = pending.level;
