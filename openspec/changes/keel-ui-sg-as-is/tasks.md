@@ -72,11 +72,12 @@ in this change.
   `web-tests-shards --check`, `theme-stock-equivalence` — all clean.
 - [x] 4.6 `git diff --check` — clean.
 - [x] 4.7 Evidence: before `1f9acd54` (sg-v1.4.0 bump) vs after head,
-  1280/390 × light/dark: 216 kit pairs + 48 screen pairs + 4 icon matrices + 56
+  1280/390 × light/dark: 216 kit pairs + 52 screen pairs + 4 icon matrices + 60
   interaction states; Board/Records/Teams/TeamsDetail/Settings-Models/
-  Settings-About/Plugins/Login/Work navigation/System bar/Composer/Model
-  picker; scripted HTML/JSON, `UNCOVERED=0`, `sourceDirtyAtCapture=[]`,
-  contrast min 7.82 light / 11.08 dark (no pair below 4.5).
+  Settings-About/Plugins/Login/Work navigation/System bar/Composer/
+  ComposerSelected/Model picker; scripted HTML/JSON, `UNCOVERED=0`,
+  `sourceDirtyAtCapture=[]`, contrast min 7.82 light / 11.08 dark (no pair
+  below 4.5).
 
 ## 5. Delivery
 
@@ -85,3 +86,24 @@ in this change.
 - [x] 5.2 Open https://github.com/jixoai/keel/pull/533 with `Refs #528`,
   `Refs #485`, the deleted list, the kept adapter list, the visual changes, the
   >=4.5 contrast result and the evidence path. It is open and not merged.
+
+## 6. Review fixes (NO-MERGE round)
+
+- [x] 6.1 P1: remove the Badge disabled `opacity: 0.5` override. `disabled`
+  is interaction/a11y only; sg Badge has no disabled paint.
+- [x] 6.2 P1: Composer evidence opens a session unconditionally and adds
+  `ComposerSelected` (workspace shell crop) so the selected model chip is
+  visible; no empty-state shot.
+- [x] 6.3 P2: fallback destructive glyph ink uses `toneInk("destructive")`
+  (matches sg `buttonInk`), and Button's unreachable `GlassIcon` branch is
+  deleted.
+- [x] 6.4 P2: contrast probe asserts the exact 8 Badge / 6 Button key set, so
+  a renamed/removed testID fails.
+- [x] 6.5 P2: report gates add `theme-stock-equivalence`; TUI adds
+  `icon-alias`; main-screen summary names Work navigation/System bar/Composer/
+  Model picker; codeCommit note records that later commits only stamp evidence.
+- [x] 6.6 P2: after-only model-picker tenantNotSet warning state shot; Badge
+  `truncate` recorded API-only; 8 Button/IconButton `focusStyle` call sites
+  recorded; `books/shell.tsx` selected/accent stays and moves to S2 cleanup.
+- [x] 6.7 Re-capture evidence with the P1/P2 source, push #533 and report the
+  new head; do not merge.
