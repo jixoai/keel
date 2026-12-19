@@ -458,7 +458,7 @@ CREATE INDEX run_cancels_run ON run_cancels (tenant_id, run_id);
 | Finish done/failed | `run.finished` | 必须有触发 attempt，key `attempt:<attempt_id>` |
 | Finish canceled | `run.finished` + `run.canceled` | 触发 attempt（可为 abandoned 状态），仍用 attempt key |
 | Stop 直接终态（queued/pending/无活 attempt） | `run.canceled` | 无 attempt 也合法；outcome 见 5.2 决策表 |
-| Recovery 终止 canceling | `run.canceled` | 可无 attempt；outcome=`recovered` |
+| Recovery 终止 canceling | `run.canceled` | attempt 可无；historical terminal→`attempt_terminal`，其它/无 attempt→`recovered`（见 5.2） |
 | Release/abandon 终止 canceling | `run.canceled` | attempt 必须存在；attemptless release 是 stale no-op、不写事件 |
 | Spawn attach 失败/超时 | `run.canceled` | 无 attempt；outcome=`spawn_attach_failed`/`spawn_timeout` |
 | Migration canceled | `run.canceled` | synthetic attempt 仅审计，`attemptId` 从事件省略；outcome=`migration` |
@@ -585,7 +585,7 @@ claim 在一个事务内按以下顺序执行；锁顺序为 tenant placement ad
 - registry 精确列表与 store 常量一致，包含 `run.admission_failed`；
 - admission failure：只写一条 run-scoped `run.admission_failed`、无 attemptId、无 `run.finished`；failed head 的 queued successor 同事务晋升；
 - stop 批量 queued + running 的事件序列：queued 只有 `run.canceled`；有活 attempt 的 running 先 `run.cancel_requested`，Finish/恢复后 `run.canceled`；无活 attempt 的 running 直接 `run.canceled`；
-- outcome 决策表测试：abandoned（lease 未过期）→`attempt_abandoned`、settled/failed/canceled→`attempt_terminal`、无 attempt→`attempt_missing`、expired→`attempt_expired`、recovery expired→`recovered`；
+- outcome 决策表测试：abandoned（lease 未过期）→`attempt_abandoned`、settled/failed/canceled→`attempt_terminal`、无 attempt→`attempt_missing`、expired→`attempt_expired`、recovery expired→`recovered`、recovery terminal historical→`attempt_terminal`（不被改写）；
 - 重放同一 stop requestId 不追加第二组事件；
 - 断线重连用 `Last-Event-ID` 能读到停止事件；
 - 旧 `run.finished.status:"cancelled"` 读侧映射为 `canceled`。

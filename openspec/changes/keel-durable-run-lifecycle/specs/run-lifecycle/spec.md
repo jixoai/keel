@@ -330,7 +330,7 @@ On SQLite, BeginStop and every Run creation/input-append transaction MUST use `B
 
 ### Requirement: Stop target status mapping is exact
 
-`queued|pending` targets MUST become `canceled`; `running` with a live attempt MUST become `canceling` with a `run_cancels` row; `running` without a live/expired attempt MUST become `canceled` with its attempt `abandoned`. Already `canceling` MUST still get target rows and follow the same live-attempt rule. Stop-terminalized attempts become `abandoned`; Finish-terminalized become `canceled`. Targets MUST carry `status_before`/`status_after`; no timestamp-derived status.
+`queued|pending` targets MUST become `canceled`; `running` with a live attempt MUST become `canceling` with `run_cancels`, else `canceled`. Only active `running|canceling` with expired/NULL lease becomes `abandoned`; abandoned/terminal historical attempts are preserved (`attempt_abandoned`/`attempt_terminal`); missing attempts are not rewritten. Already `canceling` gets targets under the same rule. Targets MUST carry `status_before`/`status_after`; no timestamp status.
 
 #### Scenario: queued and running targets get exact status
 - **GIVEN** queued Run Q and running Run R with a live attempt belong to the stop scope
@@ -493,7 +493,7 @@ A `canceling` Run with no active attempt or all leases expired MUST be terminali
 #### Scenario: kill -9 after stop converges
 - **GIVEN** a stop marked Run R canceling and the worker died
 - **WHEN** the recovery sweep runs
-- **THEN** R becomes canceled with its old attempt abandoned
+- **THEN** R becomes canceled with its old active attempt abandoned
 - **AND** the group slot is released and the next queued Run is promoted
 
 #### Scenario: recovery preserves terminal and abandoned attempts
