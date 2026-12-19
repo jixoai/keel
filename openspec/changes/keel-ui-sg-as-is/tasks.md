@@ -52,29 +52,31 @@ in this change.
 - [x] 3.2 `table-geometry.tui.test.tsx`, `settings-about.tui.test.tsx`,
   `settings-storage.test.tsx`: re-run against the sg Badge; no threshold needed
   a change for the current fixture widths (the measured thresholds still hold).
-- [ ] 3.3 Evidence `capture.mjs`: assert sg's measured sizes/type/opacity/
+- [x] 3.3 Evidence `capture.mjs`: assert sg's measured sizes/type/opacity/
   selected state; do not assert the deleted Keel metrics.
-- [ ] 3.4 Contrast: measure every Button variant and Badge tone; assert
+- [x] 3.4 Contrast: measure every Button variant and Badge tone; assert
   light/dark all >=4.5 with no allowlist; a below-threshold pair fails and is
   reported upstream rather than coloured in Keel.
 
 ## 4. Verification
 
-- [ ] 4.1 `cd web && nsh check` — exit 0.
-- [ ] 4.2 `cd web/kit && nsh check` — exit 0; `nsh test` — 61 passed.
-- [ ] 4.3 Affected kit TUI suites (basic, p0, container, toolbar-followup,
-  p1-batch2, p1-coverage) — all pass.
-- [ ] 4.4 `board.web.test.tsx --target web` (full file) — pass; affected screen
-  suites (table-geometry, settings-about, settings-storage) — pass.
-- [ ] 4.5 Gates: `gen-registry --check`, `pages-coverage --check`,
+- [x] 4.1 `cd web && nsh check` — exit 0.
+- [x] 4.2 `cd web/kit && nsh check` — exit 0; `nsh test` — 61 passed.
+- [x] 4.3 Affected kit TUI suites (basic, p0, container, overlay, alignment,
+  toolbar-followup, p1-batch2, p1-batch3, p1-coverage, icon-alias) — all pass.
+- [x] 4.4 `board.web.test.tsx --target web` (15/15) — pass; affected screen
+  suites (table-geometry 3/3, settings-about 3/3, settings-storage 15/15) — pass.
+- [x] 4.5 Gates: `gen-registry --check`, `pages-coverage --check`,
   `kit-imports`, `solid-glass-imports`, `table-columns`, `ui-alignment`,
   `kit-icon-lint`, `kit-size-vocabulary`, `kit-size-lint`, `preview-boundary`,
-  `web-tests-shards --check` — all clean.
-- [ ] 4.6 `git diff --check` — clean.
-- [ ] 4.7 Evidence: before `eabdd083` vs after head, 1280/390 × light/dark,
-  component matrix + Board/Records/Teams/Settings-Models/Settings-About/
-  Plugins/Login/Work navigation/System bar/Composer/Model picker, scripted HTML,
-  `UNCOVERED=0`, `sourceDirtyAtCapture` recorded.
+  `web-tests-shards --check`, `theme-stock-equivalence` — all clean.
+- [x] 4.6 `git diff --check` — clean.
+- [x] 4.7 Evidence: before `1f9acd54` (sg-v1.4.0 bump) vs after head,
+  1280/390 × light/dark: 216 kit pairs + 48 screen pairs + 4 icon matrices + 56
+  interaction states; Board/Records/Teams/TeamsDetail/Settings-Models/
+  Settings-About/Plugins/Login/Work navigation/System bar/Composer/Model
+  picker; scripted HTML/JSON, `UNCOVERED=0`, `sourceDirtyAtCapture=[]`,
+  contrast min 7.82 light / 11.08 dark (no pair below 4.5).
 
 ## 5. Delivery
 
