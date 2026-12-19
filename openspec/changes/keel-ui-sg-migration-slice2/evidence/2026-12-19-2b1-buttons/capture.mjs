@@ -1,0 +1,811 @@
+#!/usr/bin/env node
+// Evidence generator for change keel-ui-sg-migration-slice2 (batch 2B-1).
+//
+// Two real packaged builds are driven through headless Chrome over CDP:
+//   before = origin/main 6dd355b6 (old Keel Button/Badge implementations)
+//   after  = this branch (thin facades over sg Button/IconButton/Badge)
+//
+// Matrix:
+//   · kit gallery: Button (6 variants + 3 sizes) × 3 states; Badge (8 variants)
+//     × 3 states; IconButton × 3 states — 1280/390 × light/dark;
+//   · main screens: Board, Records, Teams, Settings/Models and Plugins in the
+//     real app, plus the product LoginScreen through its auth-gate harness —
+//     1280/390 × light/dark;
+//   · an after-only icon matrix that renders all 56 Keel icon names through
+//     Button, Badge and IconButton, with a box for every glyph.
+//
+// Every image, brightness, hash, count and coverage row is produced here; no
+// screenshot or number is hand-written.
+//
+// Builds (see tasks.md 5.12):
+//   before worktree: git worktree add --detach /tmp/keel-slice2b-before 6dd355b6
+//   (cd web/kit && nsh package --target web -o /tmp/keel-slice2b-before-kit)
+//   (cd web && nsh package --target web -o /tmp/keel-slice2b-before-app)
+//   (cd web && nsh package src/screens/login.harness.tsx --target web \
+//      --id com.fde2e.keel.loginevidence --name LoginEvidence \
+//      -o /tmp/keel-slice2b-before-login)
+//   the same three for the after worktree, plus
+//   (cd web && nsh package evidence/button-icon-matrix.harness.tsx --target web \
+//      --id com.fde2e.keel.iconmatrix --name IconMatrix \
+//      -o /tmp/keel-slice2b-after-icons)
+//
+// Usage:
+//   node openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/capture.mjs \
+//     --before-kit /tmp/keel-slice2b-before-kit/KitGallery \
+//     --after-kit  /tmp/keel-slice2b-after-kit/KitGallery \
+//     --before-app /tmp/keel-slice2b-before-app/Keel \
+//     --after-app  /tmp/keel-slice2b-after-app/Keel \
+//     --before-login /tmp/keel-slice2b-before-login/LoginEvidence \
+//     --after-login  /tmp/keel-slice2b-after-login/LoginEvidence \
+//     --after-icons  /tmp/keel-slice2b-after-icons/IconMatrix \
+//     --base-commit 6dd355b6
+// Afterwards stamp the delivery commit without recapturing:
+//   node .../capture.mjs --report-only --code-commit <hash>
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
+
+const RUST_BIN = path.join(homedir(), ".rustup/toolchains/stable-aarch64-apple-darwin/bin");
+if (existsSync(RUST_BIN)) process.env.PATH = `${RUST_BIN}:${process.env.PATH}`;
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = execFileSync("git", ["-C", HERE, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+const args = process.argv.slice(2);
+const arg = (name, fallback) => {
+  const index = args.indexOf(`--${name}`);
+  return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
+};
+const outDir = path.resolve(REPO, arg("out", path.relative(REPO, HERE)));
+const dirs = {
+  beforeKit: path.resolve(arg("before-kit", "/tmp/keel-slice2b-before-kit/KitGallery")),
+  afterKit: path.resolve(arg("after-kit", "/tmp/keel-slice2b-after-kit/KitGallery")),
+  beforeApp: path.resolve(arg("before-app", "/tmp/keel-slice2b-before-app/Keel")),
+  afterApp: path.resolve(arg("after-app", "/tmp/keel-slice2b-after-app/Keel")),
+  beforeLogin: path.resolve(arg("before-login", "/tmp/keel-slice2b-before-login/LoginEvidence")),
+  afterLogin: path.resolve(arg("after-login", "/tmp/keel-slice2b-after-login/LoginEvidence")),
+  afterIcons: path.resolve(arg("after-icons", "/tmp/keel-slice2b-after-icons/IconMatrix")),
+};
+const baseCommit = arg("base-commit", "6dd355b6");
+const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
+const diffBase = arg("diff-base", execFileSync("git", ["-C", REPO, "merge-base", codeCommit, baseCommit], { encoding: "utf8" }).trim());
+const only = arg("only", "all"); // all | kit | screens — a rerun/probe switch
+const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const REPO_ROOT = path.resolve(REPO);
+
+const VIEWPORTS = [
+  { name: "1280", width: 1280, height: 900 },
+  { name: "390", width: 390, height: 844 },
+];
+const THEMES = ["light", "dark"];
+
+const BUTTON_VARIANTS = ["default", "secondary", "outline", "ghost", "destructive", "link", "sm", "lg", "field"];
+const BADGE_VARIANTS = ["default", "secondary", "destructive", "outline", "success", "warning", "info", "ghost"];
+const KIT_ENTRIES = [
+  ...BUTTON_VARIANTS.map((variant) => ({ id: "Button", variant, states: ["default", "disabled", "error"] })),
+  ...BADGE_VARIANTS.map((variant) => ({ id: "Badge", variant, states: ["default", "disabled", "empty"] })),
+  { id: "IconButton", variant: "no-variants", states: ["default", "disabled", "error"] },
+];
+
+const SCREENS = [
+  { id: "Board", path: "/board", wait: '[data-testid="board-page"]' },
+  { id: "Records", path: "/records", wait: '[data-testid="records-head"], [data-testid="page-permission"], [data-testid="records-unavailable"]' },
+  { id: "Teams", path: "/teams", wait: '[data-testid="teams-chapter"]' },
+  { id: "SettingsModels", path: "/settings/models", wait: '[data-testid="settings-section-body"]' },
+  { id: "Plugins", path: "/plugins", wait: '[data-testid="plugins-scroll"], [data-testid="plugins-no-permission"], [data-testid="plugins-error"]' },
+];
+
+const APP_APPEARANCE_KEY = "nsh:com.fde2e.keel:keel:appearance";
+const LOGIN_APPEARANCE_KEY = "nsh:com.fde2e.keel.loginevidence:keel:appearance";
+const ICONS_APPEARANCE_KEY = "nsh:com.fde2e.keel.iconmatrix:keel:appearance";
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
+const rel = (file) => path.relative(REPO_ROOT, file).split(path.sep).join("/");
+const run = (command, commandArgs, cwd = REPO_ROOT) => {
+  const result = spawnSync(command, commandArgs, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+  return {
+    command: [command, ...commandArgs].join(" "),
+    cwd: rel(cwd),
+    status: typeof result.status === "number" ? result.status : 1,
+    output: output.split("\n").slice(-12).join("\n"),
+  };
+};
+const git = (gitArgs) => execFileSync("git", ["-C", REPO_ROOT, ...gitArgs], { encoding: "utf8" }).trim();
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".wasm": "application/wasm",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+};
+
+const servers = [];
+function startStatic(root, port = 0) {
+  return new Promise((resolve, reject) => {
+    if (!existsSync(path.join(root, "index.html"))) reject(new Error(`no index.html under ${root}`));
+    const server = createServer((req, res) => {
+      let pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+      if (pathname.endsWith("/")) pathname += "index.html";
+      const resolved = path.normalize(path.join(root, pathname));
+      const file = resolved.startsWith(root) && existsSync(resolved) && !statSync(resolved).isDirectory() ? resolved : path.join(root, "index.html");
+      try {
+        res.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+        res.end(readFileSync(file));
+      } catch {
+        res.writeHead(404);
+        res.end("not found");
+      }
+    });
+    server.on("error", reject);
+    server.listen(port, "127.0.0.1", () => {
+      servers.push(server);
+      resolve(server);
+    });
+  });
+}
+
+class Chrome {
+  constructor(port) {
+    this.port = port;
+    this.seq = 0;
+    this.pending = new Map();
+    this.listeners = new Map();
+    this.errors = [];
+    this.currentTheme = "dark";
+  }
+  once(method, timeout = 30000) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Event timeout: ${method}`)), timeout);
+      const list = this.listeners.get(method) ?? [];
+      list.push({ resolve, reject, timer });
+      this.listeners.set(method, list);
+    });
+  }
+  async start() {
+    this.profile = mkdtempSync(path.join(tmpdir(), "keel-slice2b-evidence-"));
+    this.proc = spawn(CHROME, [
+      "--headless=new",
+      "--disable-gpu",
+      "--hide-scrollbars",
+      "--no-first-run",
+      "--no-default-browser-check",
+      `--remote-debugging-port=${this.port}`,
+      `--user-data-dir=${this.profile}`,
+      "about:blank",
+    ], { stdio: "ignore" });
+    let target;
+    for (let attempt = 0; attempt < 120; attempt++) {
+      try {
+        const list = await (await fetch(`http://127.0.0.1:${this.port}/json/list`)).json();
+        target = list.find((entry) => entry.type === "page");
+      } catch {
+        // Chrome is starting.
+      }
+      if (target) break;
+      await pause(100);
+    }
+    if (!target) throw new Error("Chrome did not start");
+    this.ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener("open", resolve, { once: true });
+      this.ws.addEventListener("error", reject, { once: true });
+    });
+    this.ws.addEventListener("message", (event) => {
+      const message = JSON.parse(event.data);
+      if (message.method === "Runtime.exceptionThrown") this.errors.push(message.params.exceptionDetails?.text ?? "exception");
+      if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") {
+        this.errors.push(message.params.args.map((entry) => entry.value ?? entry.description ?? "").join(" "));
+      }
+      const listeners = this.listeners.get(message.method);
+      if (listeners?.length) {
+        this.listeners.delete(message.method);
+        for (const waiter of listeners) {
+          clearTimeout(waiter.timer);
+          waiter.resolve(message.params);
+        }
+      }
+      const waiter = this.pending.get(message.id);
+      if (!waiter) return;
+      this.pending.delete(message.id);
+      clearTimeout(waiter.timer);
+      message.error ? waiter.reject(new Error(`${waiter.method}: ${JSON.stringify(message.error)}`)) : waiter.resolve(message.result);
+    });
+    await this.cdp("Page.enable");
+    await this.cdp("Runtime.enable");
+    return this;
+  }
+  cdp(method, params = {}, timeout = 20000) {
+    return new Promise((resolve, reject) => {
+      const id = ++this.seq;
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`CDP timeout: ${method}`));
+      }, timeout);
+      this.pending.set(id, { resolve, reject, timer, method });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async evaluate(expression) {
+    const result = await this.cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(`evaluate failed: ${JSON.stringify(result.exceptionDetails).slice(0, 400)}`);
+    return result.result.value;
+  }
+  async wait(expression, timeout = 20000) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      const ok = await this.evaluate(`(() => { try { return !!(${expression}); } catch { return false; } })()`);
+      if (ok) return true;
+      await pause(80);
+    }
+    throw new Error(`Timed out waiting for: ${expression}`);
+  }
+  async viewport(width, height) {
+    await this.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 768, screenWidth: width, screenHeight: height });
+  }
+  async media(theme) {
+    this.currentTheme = theme;
+    await this.cdp("Emulation.setEmulatedMedia", {
+      features: [
+        { name: "prefers-color-scheme", value: theme },
+        { name: "prefers-reduced-motion", value: "reduce" },
+      ],
+    });
+  }
+  async navigate(url) {
+    const loaded = this.once("Page.loadEventFired", 30000);
+    await this.cdp("Page.navigate", { url });
+    await loaded;
+    await this.wait("document.readyState === 'complete'");
+  }
+  async reload() {
+    const loaded = this.once("Page.loadEventFired", 30000);
+    await this.cdp("Page.reload", { ignoreCache: true });
+    await loaded;
+    await this.wait("document.readyState === 'complete'");
+  }
+  async navigateWithAppearance(url, theme, storageKey) {
+    await this.navigate(url);
+    await this.evaluate(
+      `localStorage.clear(); localStorage.setItem(${JSON.stringify(storageKey)}, ${JSON.stringify(theme)})`,
+    );
+    await this.media(theme);
+    await this.reload();
+    await this.wait(`!!document.querySelector('.nsh-scheme-${theme}')`, 15000).catch(() => {});
+    await pause(220);
+  }
+  async screenshot(file) {
+    await this.evaluate("document.fonts.ready.then(() => true)");
+    await pause(180);
+    const { data } = await this.cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+    const buffer = Buffer.from(data, "base64");
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, buffer);
+    return buffer;
+  }
+  async close() {
+    try {
+      await this.cdp("Browser.close", {}, 3000);
+    } catch {
+      // SIGKILL below is the guarantee.
+    }
+    try {
+      this.ws?.close();
+    } catch {
+      // already closed
+    }
+    this.proc?.kill("SIGKILL");
+    await new Promise((resolve) => {
+      if (!this.proc || this.proc.exitCode !== null) return resolve();
+      this.proc.once("exit", resolve);
+      setTimeout(resolve, 2000);
+    });
+    if (this.profile) {
+      try {
+        rmSync(this.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch {
+        // Chrome may still be releasing its profile.
+      }
+    }
+  }
+}
+
+/** Average sRGB luma (0–255) of a Chrome PNG screenshot, sampled every 4px. */
+function brightnessOfPng(buf) {
+  let pos = 8;
+  let width = 0, height = 0, colorType = 0;
+  const idat = [];
+  while (pos + 8 <= buf.length) {
+    const length = buf.readUInt32BE(pos);
+    const type = buf.toString("ascii", pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + length);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      if (data[8] !== 8 || data[12] !== 0) throw new Error(`unsupported PNG (depth ${data[8]}, interlace ${data[12]})`);
+      colorType = data[9];
+    }
+    if (type === "IDAT") idat.push(data);
+    pos += 12 + length;
+  }
+  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1;
+  const stride = width * bpp;
+  const raw = inflateSync(Buffer.concat(idat));
+  const out = Buffer.alloc(stride * height);
+  const paeth = (a, b, c) => {
+    const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const dst = out.subarray(y * stride, (y + 1) * stride);
+    const prev = y > 0 ? out.subarray((y - 1) * stride, y * stride) : null;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? dst[x - bpp] : 0;
+      const b = prev ? prev[x] : 0;
+      const c = prev && x >= bpp ? prev[x - bpp] : 0;
+      let value = src[x];
+      if (filter === 1) value += a;
+      else if (filter === 2) value += b;
+      else if (filter === 3) value += (a + b) >> 1;
+      else if (filter === 4) value += paeth(a, b, c);
+      dst[x] = value & 0xff;
+    }
+  }
+  let sum = 0, count = 0;
+  for (let y = 0; y < height; y += 4) {
+    for (let x = 0; x < width; x += 4) {
+      const i = y * stride + x * bpp;
+      sum += 0.2126 * out[i] + 0.7152 * out[i + 1] + 0.0722 * out[i + 2];
+      count += 1;
+    }
+  }
+  return +(sum / count).toFixed(1);
+}
+
+const PLAYER_TEXT = "Components Preview";
+
+function kitUrl(base, item, state, theme) {
+  return `${base}?entry=${encodeURIComponent(item.id)}&state=${encodeURIComponent(state)}&variant=${encodeURIComponent(item.variant)}&theme=${theme}`;
+}
+
+async function captureKit(chrome, base, item, state, viewport, theme) {
+  await chrome.viewport(viewport.width, viewport.height);
+  await chrome.navigate(kitUrl(base, item, state, theme));
+  await chrome.wait(`document.body && document.body.innerText.includes(${JSON.stringify(PLAYER_TEXT)})`);
+  await chrome.wait(`document.body.innerText.includes(${JSON.stringify(item.id)})`);
+  await chrome.evaluate(`(() => { const scroller = document.querySelector('.nsh-scroll'); if (scroller) scroller.scrollTop = 0; return true; })()`);
+  await pause(240);
+  return chrome.evaluate(`(() => {
+    const text = document.body.innerText;
+    return {
+      missing: text.includes("missing: " + ${JSON.stringify(item.id)}),
+      unsupported: text.includes("此状态不支持预览"),
+      scenario: (text.split("\\n").find((line) => line.startsWith("scenario=")) ?? "").trim(),
+      bodyLength: text.length,
+    };
+  })()`);
+}
+
+async function captureScreen(chrome, base, screen, viewport, theme, storageKey) {
+  await chrome.viewport(viewport.width, viewport.height);
+  await chrome.navigateWithAppearance(`${base}${screen.path}?fixture=1`, theme, storageKey);
+  await chrome.wait(`document.querySelector(${JSON.stringify(screen.wait)})`, 30000);
+  await pause(1800);
+  return chrome.evaluate(`(() => ({
+    bodyLength: document.body.innerText.length,
+    title: document.title,
+  }))()`);
+}
+
+async function captureLogin(chrome, base, viewport, theme) {
+  await chrome.viewport(viewport.width, viewport.height);
+  await chrome.navigateWithAppearance(`${base}/`, theme, LOGIN_APPEARANCE_KEY);
+  await chrome.wait(`document.querySelector('[data-testid="login-gate"]')`, 30000);
+  await pause(400);
+  return chrome.evaluate(`(() => ({
+    bodyLength: document.body.innerText.length,
+    hasGate: !!document.querySelector('[data-testid="login-gate"]'),
+  }))()`);
+}
+
+function iconNames() {
+  const source = readFileSync(path.join(REPO_ROOT, "web/evidence/button-icon-matrix.harness.tsx"), "utf8");
+  const block = source.slice(source.indexOf("const NAMES: IconName[] = ["), source.indexOf("];", source.indexOf("const NAMES: IconName[] = [")));
+  return [...block.matchAll(/"([a-z0-9-]+)"/g)].map((match) => match[1]);
+}
+
+async function captureIconMatrix(chrome, base, viewport, theme, names) {
+  await chrome.viewport(viewport.width, viewport.height);
+  await chrome.navigateWithAppearance(`${base}/`, theme, ICONS_APPEARANCE_KEY);
+  await chrome.wait(`document.querySelector('[data-testid="icon-matrix"]')`, 30000);
+  await pause(400);
+  return chrome.evaluate(`(() => {
+    const names = ${JSON.stringify(names)};
+    const missing = [];
+    const counts = { button: 0, badge: 0, iconbutton: 0 };
+    for (const name of names) {
+      for (const [kind, prefix] of [["button", "icon-button-"], ["badge", "icon-badge-"], ["iconbutton", "icon-iconbutton-"]]) {
+        const el = document.querySelector('[data-testid="' + prefix + name + '"]');
+        if (!el) { missing.push(prefix + name); continue; }
+        counts[kind] += 1;
+        const canvas = el.querySelector("canvas");
+        const rect = canvas ? canvas.getBoundingClientRect() : null;
+        if (!canvas || !rect || rect.width < 4 || rect.height < 4) missing.push(prefix + name + ":no-canvas");
+      }
+    }
+    return { names: names.length, counts, missing, textHasAll: names.every((name) => document.body.innerText.includes(name)) };
+  })()`);
+}
+
+function changedFiles() {
+  const tracked = git(["diff", "--name-only", diffBase]).split("\n").filter(Boolean);
+  const untracked = git(["ls-files", "--others", "--exclude-standard"]).split("\n").filter(Boolean);
+  return [...new Set([...tracked, ...untracked])]
+    .filter((file) => !file.startsWith("openspec/changes/keel-ui-sg-migration-slice2/evidence/"))
+    .sort();
+}
+
+const ALL_KIT = [...new Set(KIT_ENTRIES.map((entry) => entry.id))];
+const ALL_SCREENS = [...SCREENS.map((screen) => screen.id), "Login"];
+const COVERAGE = [
+  { pattern: /^web\/src\/ui\/kit\/components\/button\.tsx$/, entries: ["Button", "IconButton"], screens: ALL_SCREENS, note: "Button/IconButton facades" },
+  { pattern: /^web\/src\/ui\/kit\/components\/badge\.tsx$/, entries: ["Badge"], screens: ALL_SCREENS, note: "Badge facade" },
+  { pattern: /^web\/src\/ui\/kit\/components\/styles\.tsx$/, entries: ALL_KIT, screens: ALL_SCREENS, note: "mergeStyle boundary helper" },
+  { pattern: /^web\/src\/ui\/kit\/components\/icon-alias\.ts$/, entries: [...ALL_KIT, "IconMatrix"], screens: ALL_SCREENS, note: "icon mapping/fallback" },
+  { pattern: /^web\/kit\/preview\/preview-manifest\.tsx$/, entries: ALL_KIT, screens: [], note: "gallery manifest exclusion update" },
+  { pattern: /^web\/kit\/kit-registry\.generated\.tsx$/, entries: ALL_KIT, screens: [], note: "generated registry" },
+  { pattern: /^web\/evidence\/button-icon-matrix\.harness\.tsx$/, entries: ["IconMatrix"], screens: [], note: "icon matrix evidence harness" },
+  { pattern: /^openspec\/changes\/keel-ui-sg-migration-slice2\/(proposal|tasks)\.md$/, entries: [], screens: [], note: "change documentation" },
+  { pattern: /^openspec\/changes\/keel-ui-sg-migration-slice2\/specs\//, entries: [], screens: [], note: "spec delta" },
+];
+
+function coverageRows(files, kitShots, screenShots, iconShots) {
+  return files.map((file) => {
+    const match = COVERAGE.find((rule) => rule.pattern.test(file));
+    if (!match) return { file, entries: [], screens: [], note: "", covered: false, screenshots: 0, status: "UNCOVERED" };
+    const kitCount = match.entries.reduce((total, entry) => total + kitShots.filter((shot) => shot.entry === entry).length, 0);
+    const iconCount = match.entries.includes("IconMatrix") ? iconShots.length : 0;
+    const screenCount = match.screens.reduce((total, screen) => total + screenShots.filter((shot) => shot.screen === screen).length, 0);
+    const screenshots = kitCount + iconCount + screenCount;
+    const nonVisual = match.entries.length === 0 && match.screens.length === 0;
+    return {
+      file,
+      entries: match.entries,
+      screens: match.screens,
+      note: match.note,
+      covered: nonVisual || screenshots > 0,
+      screenshots,
+      status: nonVisual ? "covered (non-visual)" : screenshots > 0 ? "covered" : "UNCOVERED",
+    };
+  });
+}
+
+function htmlReport(report) {
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  const kitRows = report.kitShots.map((shot) => `
+    <tr class="${shot.ok ? "" : "bad"}">
+      <td>${esc(shot.entry)}</td><td>${esc(shot.variant)}</td><td>${esc(shot.state)}</td>
+      <td>${esc(shot.viewport)}x${esc(shot.height)}</td><td>${esc(shot.theme)}</td>
+      <td>${shot.before ? `<a href="${esc(shot.before.file)}"><img src="${esc(shot.before.file)}" alt="before"></a><div class="hash">${esc(shot.before.sha256.slice(0, 12))} luma ${shot.before.brightness}</div>` : "—"}</td>
+      <td>${shot.after ? `<a href="${esc(shot.after.file)}"><img src="${esc(shot.after.file)}" alt="after"></a><div class="hash">${esc(shot.after.sha256.slice(0, 12))} luma ${shot.after.brightness}</div>` : "—"}</td>
+      <td>${shot.changed ? "changed" : "IDENTICAL"}</td>
+    </tr>`).join("");
+  const screenRows = report.screenShots.map((shot) => `
+    <tr class="${shot.ok ? "" : "bad"}">
+      <td>${esc(shot.screen)}</td><td>${esc(shot.viewport)}x${esc(shot.height)}</td><td>${esc(shot.theme)}</td>
+      <td>${shot.before ? `<a href="${esc(shot.before.file)}"><img src="${esc(shot.before.file)}" alt="before"></a><div class="hash">${esc(shot.before.sha256.slice(0, 12))} luma ${shot.before.brightness}</div>` : "—"}</td>
+      <td>${shot.after ? `<a href="${esc(shot.after.file)}"><img src="${esc(shot.after.file)}" alt="after"></a><div class="hash">${esc(shot.after.sha256.slice(0, 12))} luma ${shot.after.brightness}</div>` : "—"}</td>
+      <td>${shot.changed ? "changed" : "IDENTICAL"}</td>
+    </tr>`).join("");
+  const iconRows = report.iconShots.map((shot) => `
+    <tr class="${shot.missing.length === 0 ? "" : "bad"}">
+      <td>${esc(shot.viewport)}x${esc(shot.height)}</td><td>${esc(shot.theme)}</td>
+      <td>${shot.counts.button}/${shot.counts.badge}/${shot.counts.iconbutton}</td>
+      <td>${esc(shot.missing.join(", ") || "none")}</td>
+      <td>${shot.textHasAll ? "yes" : "NO"}</td>
+      <td><a href="${esc(shot.file)}"><img src="${esc(shot.file)}" alt="icon matrix"></a><div class="hash">${esc(shot.sha256.slice(0, 12))} luma ${shot.brightness}</div></td>
+    </tr>`).join("");
+  const coverageRowsHtml = report.coverage.map((row) => `
+    <tr class="${row.status === "UNCOVERED" ? "bad" : ""}">
+      <td><code>${esc(row.file)}</code></td><td>${esc(row.status)}</td>
+      <td>${esc(row.entries.join(", ") || "—")}</td><td>${esc(row.screens.join(", ") || "—")}</td>
+      <td>${row.screenshots}</td><td>${esc(row.note)}</td>
+    </tr>`).join("");
+  const checkRows = report.checks.map((check) => `
+    <tr class="${check.status === 0 ? "good" : "bad"}">
+      <td><code>${esc(check.command)}</code></td><td>${check.status === 0 ? "PASS" : `FAIL (${check.status})`}</td><td><pre>${esc(check.output)}</pre></td>
+    </tr>`).join("");
+  const tuiRows = report.tui.map((check) => `
+    <tr class="${check.status === 0 ? "good" : "bad"}">
+      <td><code>${esc(check.command)}</code></td><td>${check.status === 0 ? "PASS" : `FAIL (${check.status})`}</td><td>${esc(check.summary)}</td>
+    </tr>`).join("");
+  return `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>Slice 2B-1 · Button/IconButton/Badge evidence</title>
+<style>
+  body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 24px; color: #1b1b1b; background: #fafafa; }
+  h1 { font-size: 22px; } h2 { margin-top: 32px; font-size: 17px; }
+  table { border-collapse: collapse; width: 100%; background: #fff; }
+  th, td { border: 1px solid #ddd; padding: 8px; vertical-align: top; text-align: left; }
+  th { background: #f2f2f2; position: sticky; top: 0; }
+  img { max-width: 380px; max-height: 260px; display: block; border: 1px solid #ccc; }
+  .hash { font: 11px/1.4 ui-monospace, monospace; color: #666; margin-top: 4px; }
+  pre { margin: 0; white-space: pre-wrap; font: 11px/1.4 ui-monospace, monospace; color: #333; }
+  .bad { background: #fff1f0; } .good { background: #f6ffed; }
+  .meta { display: grid; grid-template-columns: 220px 1fr; gap: 4px 12px; background: #fff; border: 1px solid #ddd; padding: 12px; }
+  .meta dt { color: #555; } .meta dd { margin: 0; font-family: ui-monospace, monospace; }
+</style></head><body>
+<h1>Keel UI on nsh-solid-glass · Slice 2B-1 evidence</h1>
+<p>Button, IconButton and Badge facades, before (<code>origin/main</code>) vs after (this branch), plus the affected main screens and the full Keel icon matrix. Captured by headless Chrome over CDP from real packaged builds; every number and hash is computed by the capture script.</p>
+<h2>Run metadata</h2>
+<dl class="meta">
+  <dt>base commit</dt><dd>${esc(report.baseCommit)}</dd>
+  <dt>code commit</dt><dd>${esc(report.codeCommit)}</dd>
+  <dt>diff base</dt><dd>${esc(report.diffBase)}</dd>
+  <dt>sourceDirtyAtCapture</dt><dd>${report.sourceDirtyAtCapture.length === 0 ? "[]" : esc(report.sourceDirtyAtCapture.join("\n"))}</dd>
+  <dt>generated at</dt><dd>${esc(report.generatedAt)}</dd>
+  <dt>before / after</dt><dd>${esc(report.beforeDir)} / ${esc(report.afterDir)}</dd>
+  <dt>kit matrix</dt><dd>${report.kitShots.length} pairs · 1280/390 · light/dark</dd>
+  <dt>main screens</dt><dd>${report.screenShots.length} pairs (Board, Records, Teams, Settings/Models, Plugins, Login) · 1280/390 · light/dark</dd>
+  <dt>icon matrix</dt><dd>${report.iconShots.length} after-only captures · ${report.iconNames.length} names × 3 controls</dd>
+  <dt>UNCOVERED</dt><dd>${report.uncoveredCount}</dd>
+  <dt>errors</dt><dd>${report.errors.length}</dd>
+</dl>
+<h2>Kit matrix · Button / Badge / IconButton</h2>
+<table><thead><tr><th>Entry</th><th>Variant</th><th>State</th><th>Viewport</th><th>Theme</th><th>Before</th><th>After</th><th>Pixels</th></tr></thead><tbody>${kitRows}</tbody></table>
+<h2>Affected main screens</h2>
+<table><thead><tr><th>Screen</th><th>Viewport</th><th>Theme</th><th>Before</th><th>After</th><th>Pixels</th></tr></thead><tbody>${screenRows}</tbody></table>
+<h2>Icon matrix · all Keel icon names</h2>
+<table><thead><tr><th>Viewport</th><th>Theme</th><th>Button / Badge / IconButton</th><th>Missing</th><th>Text has all names</th><th>Shot</th></tr></thead><tbody>${iconRows}</tbody></table>
+<h2>Changed-file coverage</h2>
+<table><thead><tr><th>File</th><th>Status</th><th>Entries</th><th>Screens</th><th>Screenshots</th><th>Note</th></tr></thead><tbody>${coverageRowsHtml}</tbody></table>
+<h2>Static gates</h2>
+<table><thead><tr><th>Command</th><th>Status</th><th>Tail</th></tr></thead><tbody>${checkRows}</tbody></table>
+<h2>TUI assertions</h2>
+<table><thead><tr><th>Command</th><th>Status</th><th>Tail</th></tr></thead><tbody>${tuiRows}</tbody></table>
+<h2>Notes</h2>
+<ul>
+  <li><strong>Login</strong> is the product <code>LoginScreen</code> mounted through its committed auth-gate harness: the fixture transport authenticates at boot, so the packaged product never shows the gate.</li>
+  <li>The <strong>icon matrix</strong> harness is packaged without the app theme file, so it is captured in dark only (all 56 names are asserted in Button, Badge and IconButton). The product screens carry the light/dark assertion.</li>
+  <li><strong>Provider status</strong> is the reactivity reproducer: the card first renders before <code>/v1/providers</code> resolves (destructive), then resolves to success. The facade reads every prop-derived value in a binding and remounts the sg control when <code>variant</code>/<code>icon</code> changes, so the final pill is green.</li>
+  <li>Pairs are full viewport captures; the report asserts every pair changed (the migration is visual) and every same-screen light face is brighter than its dark pair.</li>
+</ul>
+</body></html>`;
+}
+
+async function main() {
+  for (const [name, dir] of Object.entries(dirs)) {
+    if (!existsSync(path.join(dir, "index.html"))) throw new Error(`${name} build missing: ${dir}`);
+  }
+  const names = iconNames();
+  const sourceDirtyAtCapture = changedFiles();
+  const beforeKit = await startStatic(dirs.beforeKit);
+  const afterKit = await startStatic(dirs.afterKit);
+  const beforeApp = await startStatic(dirs.beforeApp);
+  const afterApp = await startStatic(dirs.afterApp);
+  const beforeLogin = await startStatic(dirs.beforeLogin);
+  const afterLogin = await startStatic(dirs.afterLogin);
+  const afterIcons = await startStatic(dirs.afterIcons);
+  const url = (server) => `http://127.0.0.1:${server.address().port}`;
+  const chrome = await new Chrome(9400 + Math.floor(Math.random() * 400)).start();
+  const kitShots = [];
+  const screenShots = [];
+  const iconShots = [];
+  const errors = [];
+  try {
+    for (const viewport of VIEWPORTS) {
+      for (const theme of THEMES) {
+        if (only !== "screens") {
+        for (const item of KIT_ENTRIES) {
+          for (const state of item.states) {
+            const label = `${item.id}-${item.variant}-${state}`;
+            await captureKit(chrome, url(beforeKit), item, state, viewport, theme);
+            const beforeFile = path.join(outDir, "shots", "before", `${label}-${viewport.name}-${theme}.png`);
+            const beforeBuffer = await chrome.screenshot(beforeFile);
+            const beforeInfo = { file: rel(beforeFile), sha256: sha256(beforeBuffer), brightness: brightnessOfPng(beforeBuffer) };
+            const afterState = await captureKit(chrome, url(afterKit), item, state, viewport, theme);
+            const afterFile = path.join(outDir, "shots", "after", `${label}-${viewport.name}-${theme}.png`);
+            const afterBuffer = await chrome.screenshot(afterFile);
+            const afterInfo = { file: rel(afterFile), sha256: sha256(afterBuffer), brightness: brightnessOfPng(afterBuffer) };
+            if (afterState.missing) errors.push(`${label} ${viewport.name} ${theme}: after gallery reports a missing export`);
+            if (afterState.unsupported) errors.push(`${label} ${viewport.name} ${theme}: after gallery reports an unsupported state`);
+            kitShots.push({
+              entry: item.id,
+              variant: item.variant,
+              state,
+              viewport: viewport.name,
+              height: viewport.height,
+              theme,
+              before: beforeInfo,
+              after: afterInfo,
+              changed: beforeInfo.sha256 !== afterInfo.sha256,
+              ok: beforeInfo.sha256 !== afterInfo.sha256 && !afterState.missing && !afterState.unsupported,
+            });
+          }
+        }
+        }
+        if (only !== "kit") {
+        for (const screen of SCREENS) {
+          await captureScreen(chrome, url(beforeApp), screen, viewport, theme, APP_APPEARANCE_KEY);
+          const beforeFile = path.join(outDir, "shots", "before", `${screen.id}-${viewport.name}-${theme}.png`);
+          const beforeBuffer = await chrome.screenshot(beforeFile);
+          const beforeInfo = { file: rel(beforeFile), sha256: sha256(beforeBuffer), brightness: brightnessOfPng(beforeBuffer) };
+          await captureScreen(chrome, url(afterApp), screen, viewport, theme, APP_APPEARANCE_KEY);
+          const afterFile = path.join(outDir, "shots", "after", `${screen.id}-${viewport.name}-${theme}.png`);
+          const afterBuffer = await chrome.screenshot(afterFile);
+          const afterInfo = { file: rel(afterFile), sha256: sha256(afterBuffer), brightness: brightnessOfPng(afterBuffer) };
+          screenShots.push({
+            screen: screen.id,
+            viewport: viewport.name,
+            height: viewport.height,
+            theme,
+            before: beforeInfo,
+            after: afterInfo,
+            changed: beforeInfo.sha256 !== afterInfo.sha256,
+            ok: beforeInfo.sha256 !== afterInfo.sha256,
+          });
+        }
+        await captureLogin(chrome, url(beforeLogin), viewport, theme);
+        const beforeLoginFile = path.join(outDir, "shots", "before", `Login-${viewport.name}-${theme}.png`);
+        const beforeLoginBuffer = await chrome.screenshot(beforeLoginFile);
+        const beforeLoginInfo = { file: rel(beforeLoginFile), sha256: sha256(beforeLoginBuffer), brightness: brightnessOfPng(beforeLoginBuffer) };
+        await captureLogin(chrome, url(afterLogin), viewport, theme);
+        const afterLoginFile = path.join(outDir, "shots", "after", `Login-${viewport.name}-${theme}.png`);
+        const afterLoginBuffer = await chrome.screenshot(afterLoginFile);
+        const afterLoginInfo = { file: rel(afterLoginFile), sha256: sha256(afterLoginBuffer), brightness: brightnessOfPng(afterLoginBuffer) };
+        screenShots.push({
+          screen: "Login",
+          viewport: viewport.name,
+          height: viewport.height,
+          theme,
+          before: beforeLoginInfo,
+          after: afterLoginInfo,
+          changed: beforeLoginInfo.sha256 !== afterLoginInfo.sha256,
+          ok: beforeLoginInfo.sha256 !== afterLoginInfo.sha256,
+        });
+        }
+      }
+    }
+
+    if (only !== "kit") {
+    for (const viewport of VIEWPORTS) {
+      for (const theme of ["dark"]) {
+        const state = await captureIconMatrix(chrome, url(afterIcons), viewport, theme, names);
+        const file = path.join(outDir, "shots", "after", `IconMatrix-${viewport.name}-${theme}.png`);
+        const buffer = await chrome.screenshot(file);
+        const ok = state.missing.length === 0 && state.textHasAll && state.counts.button === names.length && state.counts.badge === names.length && state.counts.iconbutton === names.length;
+        if (!ok) errors.push(`IconMatrix ${viewport.name} ${theme}: ${state.missing.join(", ") || "count mismatch"}`);
+        iconShots.push({
+          viewport: viewport.name,
+          height: viewport.height,
+          theme,
+          file: rel(file),
+          sha256: sha256(buffer),
+          brightness: brightnessOfPng(buffer),
+          ...state,
+        });
+      }
+    }
+    }
+  } finally {
+    await chrome.close();
+    for (const server of servers) server.close();
+  }
+
+  // Every pair must differ; every light face must be brighter than its dark pair.
+  for (const shot of [...kitShots, ...screenShots]) {
+    if (!shot.changed) errors.push(`${shot.entry ?? shot.screen} ${shot.viewport} ${shot.theme}: before/after pixels are identical`);
+  }
+  const groups = [...kitShots.map((shot) => ({ key: `${shot.entry}-${shot.variant}-${shot.state}-${shot.viewport}`, shot })), ...screenShots.map((shot) => ({ key: `${shot.screen}-${shot.viewport}`, shot }))];
+  const byKey = new Map();
+  for (const { key, shot } of groups) {
+    const list = byKey.get(key) ?? [];
+    list.push(shot);
+    byKey.set(key, list);
+  }
+  for (const [key, list] of byKey) {
+    const light = list.find((shot) => shot.theme === "light");
+    const dark = list.find((shot) => shot.theme === "dark");
+    if (!light || !dark) {
+      errors.push(`${key}: missing a light/dark pair`);
+      continue;
+    }
+    for (const phase of ["before", "after"]) {
+      if (!(light[phase].brightness > dark[phase].brightness + 10)) {
+        errors.push(`${key} ${phase}: light luma ${light[phase].brightness} is not above dark luma ${dark[phase].brightness} + 10`);
+      }
+    }
+  }
+
+  const coverage = coverageRows(sourceDirtyAtCapture, kitShots, screenShots, iconShots);
+  const uncoveredCount = coverage.filter((row) => !row.covered).length;
+
+  const tuiCommands = [
+    "src/ui/kit/components/basic.test.tsx",
+    "src/ui/kit/components/p0.test.tsx",
+    "src/ui/kit/components/container.test.tsx",
+    "src/ui/kit/components/overlay.test.tsx",
+    "src/ui/kit/components/p1-coverage.test.tsx",
+    "src/ui/kit/components/p1-batch2.test.tsx",
+    "src/ui/kit/components/p1-batch3.test.tsx",
+    "src/ui/kit/components/toolbar-followup.test.tsx",
+    "src/ui/kit/components/alignment.test.tsx",
+  ].map((file) => {
+    const result = run("nsh", ["test", file], path.join(REPO_ROOT, "web"));
+    const summary = (result.output.match(/\d+ tests?: \d+ passed, \d+ failed[^\n]*/) ?? [result.output.split("\n").slice(-1)[0] ?? ""])[0].trim();
+    return { command: result.command, status: result.status, summary, output: result.output };
+  });
+
+  const checks = [
+    run("node", ["web/kit/gen-registry.mjs", "--check"]),
+    run("node", ["scripts/pages-coverage.mjs", "--check"]),
+    run("node", ["scripts/kit-imports.mjs", "--web", "web"]),
+    run("node", ["scripts/solid-glass-imports.mjs", "--self-test"]),
+    run("node", ["scripts/solid-glass-imports.mjs", "--web", "web"]),
+    run("node", ["scripts/table-columns.mjs", "--web", "web"]),
+    run("node", ["scripts/ui-alignment.mjs", "--web", "web"]),
+    run("node", ["scripts/kit-icon-lint.mjs", "--web", "web"]),
+    run("git", ["diff", "--check"]),
+  ];
+
+  const report = {
+    schemaVersion: 1,
+    change: "keel-ui-sg-migration-slice2",
+    batch: "2B-1",
+    issue: "jixoai/keel#519 (Refs #485)",
+    generatedAt: new Date().toISOString(),
+    baseCommit,
+    codeCommit,
+    diffBase,
+    sourceDirtyAtCapture,
+    beforeDir: rel(dirs.beforeKit),
+    afterDir: rel(dirs.afterKit),
+    appDirs: { before: rel(dirs.beforeApp), after: rel(dirs.afterApp) },
+    loginDirs: { before: rel(dirs.beforeLogin), after: rel(dirs.afterLogin) },
+    iconsDir: rel(dirs.afterIcons),
+    viewports: VIEWPORTS,
+    themes: THEMES,
+    kitEntries: KIT_ENTRIES,
+    screens: SCREENS,
+    iconNames: names,
+    kitShots,
+    screenShots,
+    iconShots,
+    coverage,
+    uncoveredCount,
+    checks,
+    tui: tuiCommands,
+    errors,
+  };
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(path.join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(path.join(outDir, "report.html"), htmlReport(report));
+  console.log(`evidence: ${kitShots.length} kit pairs, ${screenShots.length} screen pairs, ${iconShots.length} icon captures, ${coverage.length} changed files, UNCOVERED=${uncoveredCount}, errors=${errors.length}`);
+  console.log(`report: ${rel(path.join(outDir, "report.html"))}`);
+  if (uncoveredCount > 0 || errors.length > 0) process.exitCode = 1;
+}
+
+if (args.includes("--report-only")) {
+  const reportFile = path.join(outDir, "report.json");
+  const report = JSON.parse(readFileSync(reportFile, "utf8"));
+  report.codeCommit = codeCommit;
+  report.stampedAt = new Date().toISOString();
+  writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(path.join(outDir, "report.html"), htmlReport(report));
+  console.log(`stamped report: codeCommit=${codeCommit}`);
+} else {
+  await main();
+}
