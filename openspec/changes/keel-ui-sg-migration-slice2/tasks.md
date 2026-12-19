@@ -226,6 +226,10 @@ Baseline: `origin/main` `6dd355b6`; sg submodule `30b40c0` (`sg-v1.2.0`).
   warnings); `cd web/kit && nsh test` — 61 passed, 0 failed.
 - `cd web && nsh test` — basic 3, p0 3, container 3, overlay 10, p1-coverage 3,
   p1-batch2 3, p1-batch3 8, toolbar-followup 3, alignment 4: 40 passed.
+- `cd web && nsh test --target web src/screens/board/board.web.test.tsx` — 15
+  passed. The first size mapping grew `default` buttons to 34px and this gate
+  caught it (`expected 34 to be 28`); the final mapping is by height
+  (`sm/default → sg sm`, `field/lg → sg md`) and the 34/38/28 role ladder holds.
 - `node web/kit/gen-registry.mjs --check` — PASS; `node
   scripts/pages-coverage.mjs --check` — PASS.
 - `node scripts/kit-imports.mjs --web web` — clean;
@@ -257,9 +261,10 @@ Baseline: `origin/main` `6dd355b6`; sg submodule `30b40c0` (`sg-v1.2.0`).
 
 ## 6. 2B-1 delivery
 
-- [x] 6.1 Committed the code/spec as `949601fe` and the evidence as
-  `0815ad32` with the `🤖jixoai/keel@wedge1⌨️` subject and `🤖 wedge1`
-  trailer; pushed `feat/sg-slice2b`.
+- [x] 6.1 Committed the code/spec as `c17df1a4` (the 2B-1 facade and the
+  height-based size fix) and the evidence as `f9b907f6`, with the
+  `🤖jixoai/keel@wedge1⌨️` subject and `🤖 wedge1` trailer; pushed
+  `feat/sg-slice2b`.
 - [x] 6.2 Opened https://github.com/jixoai/keel/pull/521 with `Refs #519`,
   `Refs #485`, the API/icon mapping, the deleted-export list, the behavior
   differences, the verification numbers and the evidence report. It is open
