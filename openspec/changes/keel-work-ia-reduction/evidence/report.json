@@ -4,11 +4,11 @@
     "#530",
     "#371"
   ],
-  "capturedAt": "2026-12-19T18:29:46.557Z",
-  "baseCommit": "6f704b8d",
-  "mainHead": "6f704b8d",
-  "codeCommit": "699fbc0a",
-  "sourceDirtyAtCapture": true,
+  "capturedAt": "2026-12-19T19:28:13.843Z",
+  "baseCommit": "73bb8598",
+  "mainHead": "73bb8598",
+  "codeCommit": "c42f2f35",
+  "sourceDirtyAtCapture": false,
   "views": {
     "before": [
       "1280",
@@ -44,8 +44,8 @@
       "step": "before",
       "note": "Employee chapter index (/bots)",
       "url": "http://127.0.0.1:13698/bots?fixture=1",
-      "bytes": 216359,
-      "sha256": "210ab64d70c53b4ff94b4a0cec762bbb109b7e85fea7bf2298c31609fafc5dcf",
+      "bytes": 216434,
+      "sha256": "18f93ac4fe8977c03d72dd20799635370307682c7819623a230c8fc2bc139693",
       "luminance": 0.074
     },
     {
@@ -53,8 +53,8 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 370794,
-      "sha256": "c9d12c26cf7ced18e4bd21af9a3f48471881a5f32e0f534d028fff1d3d03d405",
+      "bytes": 370198,
+      "sha256": "71ddcb5b3501187d97bd595fe0a537ccc59539032533c7d39e1af68f525b83fd",
       "luminance": 0.0828
     },
     {
@@ -71,8 +71,8 @@
       "step": "before",
       "note": "Employee chapter index (/bots)",
       "url": "http://127.0.0.1:13698/bots?fixture=1",
-      "bytes": 180104,
-      "sha256": "75654a4a756e044e4d956afeaf0df06c3710ab6adde291a740f2b1b28bde8431",
+      "bytes": 180296,
+      "sha256": "a838baca962c0b91a1e9d5590390da214e17eebf5c5345629bed31afe4618636",
       "luminance": 0.1113
     },
     {
@@ -98,26 +98,26 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 247794,
-      "sha256": "8118af6b44f6bd70d9e9da106a98c8417d4179bfd7494c27f5060ba1e8bc89c2",
-      "luminance": 0.0896
+      "bytes": 288827,
+      "sha256": "3be3697dc5ae6c0b5ed601b576bfe7705a38f99437e7bae2b1cf67f05842456a",
+      "luminance": 0.0961
     },
     {
       "file": "after-1280-dark-zh-CN-draft.png",
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 287457,
-      "sha256": "febc182b19cfa576c5b176a9d22884c2ac13871940c4f5a394b2dd751e0c6377",
-      "luminance": 0.093
+      "bytes": 330492,
+      "sha256": "930680b858493c462e2acdc15e5af0f10b5309f117f80dece36c2d9a86ff013e",
+      "luminance": 0.0996
     },
     {
       "file": "after-1280-dark-zh-CN-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 286690,
-      "sha256": "70f42aa597e5b7b01870cadd9fb2dab94c98f45fa0b5251271491c09fe33d461",
+      "bytes": 286382,
+      "sha256": "bdb156609724fdcb399b0b0350d00a18172259fa27ca88bc86ad930944acbaca",
       "luminance": 0.0815
     },
     {
@@ -125,8 +125,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 288407,
-      "sha256": "2f852d75a3dc696c4c87417f2bf96e78458dfb8ee932694f0a477e5ef371f5f8",
+      "bytes": 288272,
+      "sha256": "ec705faacaa370af349dec00628939b4c9ca6c9577de3c6724f41f213bb95804",
       "luminance": 0.0873
     },
     {
@@ -134,8 +134,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 437816,
-      "sha256": "39da765d77c37c7af1eeb13943655803921df02e910952ccf947712d03446223",
+      "bytes": 437692,
+      "sha256": "c5a72b52dda7148edf4a6029fc1e0860532e6e0fe886b9c0cf0e8a23e2f90aaf",
       "luminance": 0.0906
     },
     {
@@ -143,8 +143,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 248619,
-      "sha256": "916e7d9b38f0f222a6c2a895cb7d8767364027b26a228b805a42dcb94490c279",
+      "bytes": 248477,
+      "sha256": "daa332bcd666d301d7f68f088803856289b1e6b50990644db820ea641368920c",
       "luminance": 0.076
     },
     {
@@ -152,9 +152,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 234707,
-      "sha256": "502e5080e8f1746db98a315128842a67369e31c254ab9c8f98f290e66275afab",
-      "luminance": 0.0754
+      "bytes": 234213,
+      "sha256": "eb63d161db6f2afc7632cac3cf925808ba87466ff7f01c3cef82524c87f45570",
+      "luminance": 0.0753
     },
     {
       "file": "after-390-dark-zh-CN-roster.png",
@@ -170,26 +170,26 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 113953,
-      "sha256": "00c17fb3c5947d7876b02a8bbfc65700196db2d7eeca4848fafaeb183599eb0a",
-      "luminance": 0.102
+      "bytes": 125198,
+      "sha256": "55bddf6466613edfd6517938e61f39e92706f5aa6afc5fcabfe8f1e00d8810a6",
+      "luminance": 0.1241
     },
     {
       "file": "after-390-dark-zh-CN-draft.png",
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 114268,
-      "sha256": "370610d7df8b1ba226171413921f2ebbe829537447aa62cba36322e5f3e0e8a4",
-      "luminance": 0.1071
+      "bytes": 113389,
+      "sha256": "083923f3752b6186b7a58177c371eadad89ad71e2b7e1ebce2f6cfcab14b0fac",
+      "luminance": 0.1069
     },
     {
       "file": "after-390-dark-zh-CN-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 144958,
-      "sha256": "582bfd0c0692b6c82664f6a106da3f21b33cb884ffee31f4fe8871a2cc75244c",
+      "bytes": 144698,
+      "sha256": "aefaf6fe13d9dc10cb5240292c52f22c31e566e25d49f1b0156c54e961ffb279",
       "luminance": 0.0985
     },
     {
@@ -197,17 +197,17 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 132007,
-      "sha256": "5d6ee1c5e296dea5b5f6931681b8c55bb0050eb9fd70f9ccefd77311105b4466",
-      "luminance": 0.1042
+      "bytes": 131858,
+      "sha256": "fa2fba2b4ce50f1f164fe8c3d9881d7ec757557d5a18bc331abaf7399b6ba921",
+      "luminance": 0.1041
     },
     {
       "file": "after-390-dark-zh-CN-detail-capabilities.png",
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 160997,
-      "sha256": "8eb434bb8aa5e4b82b7edc3d39485849770c29103bbc183a19572452d53188e3",
+      "bytes": 160772,
+      "sha256": "2030892f888854b99bae250250a8fba25bc0fb0f8eb31156ba3e9aefe52d136b",
       "luminance": 0.0993
     },
     {
@@ -215,8 +215,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 107723,
-      "sha256": "1cbb5b4443ac2122726568edce9662fb618b9824b678dbdca468bcdecf70583b",
+      "bytes": 107555,
+      "sha256": "570f054c850bbc342572e93a0f7ebcd303ebf48ad13e6998fca0851474a94abd",
       "luminance": 0.0876
     },
     {
@@ -224,9 +224,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 95810,
-      "sha256": "97bbacaa20cd9d475b1db45abbc820d551821256839879e4c30fe14f5fce8810",
-      "luminance": 0.079
+      "bytes": 95089,
+      "sha256": "7bed846eba34b1981f9982d33e5d1cd5c607c02e3887ed11466a58a26740858b",
+      "luminance": 0.0788
     },
     {
       "file": "before-1280-dark-en-work.png",
@@ -251,8 +251,8 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 407873,
-      "sha256": "76b15fd5bcd6321807cd46e6f794e4e679111a45fc379d9608705f3486401811",
+      "bytes": 407757,
+      "sha256": "e596054739c541ce3fe8637214700272278cf9d852caabdf928cf1a7f3b860c0",
       "luminance": 0.0847
     },
     {
@@ -260,8 +260,8 @@
       "step": "before",
       "note": "Work list with the header 新建 (eager create)",
       "url": "http://127.0.0.1:13698/?fixture=1",
-      "bytes": 159878,
-      "sha256": "5464dc2516f2c074708eae2184c42f045203f0feb65440e477ab040c0df3b4b9",
+      "bytes": 159472,
+      "sha256": "51ddd1650644b0879fa9da50ee690f7f0b6c677972448567fc2b88638c71eec6",
       "luminance": 0.1034
     },
     {
@@ -296,26 +296,26 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 267699,
-      "sha256": "3edf0843b10831c3cbd7bf2a33114ddcd74194c7fefbee35ab22e98f8b78e4d6",
-      "luminance": 0.091
+      "bytes": 305484,
+      "sha256": "b5e96034746b026ddc043c146498a267de9f7a7a290638df2863f2487e87ec99",
+      "luminance": 0.097
     },
     {
       "file": "after-1280-dark-en-draft.png",
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 303216,
-      "sha256": "e4a56e16e457946e709d2f2fcc31597329e42768f5082e96313206ee4e516779",
-      "luminance": 0.0946
+      "bytes": 343912,
+      "sha256": "3bb6920d52df4882fa7a0ed50927ce959f54f966e70b746d187fb4a872309f3a",
+      "luminance": 0.1006
     },
     {
       "file": "after-1280-dark-en-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 304449,
-      "sha256": "84f5a5f25c8df19d57e3379ec018412c98f51f5cd3e306f1899fe4a454bab155",
+      "bytes": 304158,
+      "sha256": "3d20cb26ce0ab54676c718606f02dab27b7295f70996fda16347c2357b2c8cf6",
       "luminance": 0.0836
     },
     {
@@ -323,8 +323,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 304103,
-      "sha256": "0052582be6d5666474a64f27240b3e64df3372dfcc67cd584fca04beea77209f",
+      "bytes": 303967,
+      "sha256": "fcefe4c054b61ba57dc8c4f4f58d4ef9c7cf0761fa67c116f27188dba820ee22",
       "luminance": 0.0887
     },
     {
@@ -332,8 +332,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 470558,
-      "sha256": "8a5207576138d301968eb28a2f17f630ec3c6b41a192ac07f657832a5b3214fa",
+      "bytes": 470453,
+      "sha256": "ce8d7bf14c5454ef5a03ef08d5a6e418135880506dd9ef125a2d8c05ab83cc35",
       "luminance": 0.0923
     },
     {
@@ -341,8 +341,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 265432,
-      "sha256": "73ce7328651d041f41380f4fc7c659e708e00f050f67702204fc645ffef7606c",
+      "bytes": 265325,
+      "sha256": "ebd346d7539579c80cfb76550c7cd9f4ebfd58f83281bc1a11c60962b4a41e14",
       "luminance": 0.0774
     },
     {
@@ -350,9 +350,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 255899,
-      "sha256": "b9e0fdf150a28040cf91a3b058a9c1142fec3acaf53430870dffc0a313ec5654",
-      "luminance": 0.0765
+      "bytes": 255124,
+      "sha256": "fe253449a9ff85c9032f7086491c2d00ffac5d9249e5f4862b2efd7d4191811b",
+      "luminance": 0.0764
     },
     {
       "file": "after-390-dark-en-roster.png",
@@ -368,35 +368,35 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 122657,
-      "sha256": "995fda63c3ea9eebb9b2d75c1b61ed74bfb46adf90ca2bae360353309fe6bce6",
-      "luminance": 0.1029
+      "bytes": 135886,
+      "sha256": "12dfcbbd7157947abc2e610b2e8ee266d28b638b7296d3117d0978790fb55aa2",
+      "luminance": 0.1246
     },
     {
       "file": "after-390-dark-en-draft.png",
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 118525,
-      "sha256": "7817093afcb65f7a101aff069006017063ff82c1d2412880bf9ff273f9abcc9f",
-      "luminance": 0.1076
+      "bytes": 117795,
+      "sha256": "1f7c1167ac7a9a188b252e25e5401d5df9e3f74e34b2648f1e9184c4d36b4dfe",
+      "luminance": 0.1074
     },
     {
       "file": "after-390-dark-en-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 150521,
-      "sha256": "efa635efda84f05e01a9fb93d8b85938038d3796947ef033edfb46c8b4d1253a",
-      "luminance": 0.1006
+      "bytes": 150333,
+      "sha256": "4e76465bc53a74cc5765d73d8d835fdfe84bed5613a3120f9da7bed1e469489c",
+      "luminance": 0.1005
     },
     {
       "file": "after-390-dark-en-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 132461,
-      "sha256": "134b25e224d1776a6d1ffe5c701bc854b69d0796fe9b552c1d7bbd97fd1437dc",
+      "bytes": 132377,
+      "sha256": "6ae2f318d7ea9dae2d52d6a7b49cff3310bbb7a6ef63397944a611ded33ba6dd",
       "luminance": 0.1043
     },
     {
@@ -404,8 +404,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 165382,
-      "sha256": "26a6b7046f848ea69ee334858f35f0c6f9ded71af3df7f97053153a4fb2b9a35",
+      "bytes": 165309,
+      "sha256": "ad2c0d9f7a81c5b47100a9c48593900ace2b8c80a0f9fda560841ad1cfee39d6",
       "luminance": 0.1025
     },
     {
@@ -413,8 +413,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 111284,
-      "sha256": "0ef0651879c9ba928ed54c400e0a6ea99ef11ffcad534082c78872d3b94ba312",
+      "bytes": 111193,
+      "sha256": "30d2b618ee76dc2a3b819b688ef7b1c18bc77edc3d7cfa898b63ec227a2bc6df",
       "luminance": 0.0891
     },
     {
@@ -422,17 +422,17 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 102231,
-      "sha256": "5b5ea5c845b9514a36ecb548019df51a8fba5960000e95cf823e41831a91eee3",
-      "luminance": 0.0826
+      "bytes": 101248,
+      "sha256": "939e60337de4aee58e9b040a6431cb33396e748bd46a5dd84135f7f255afb86f",
+      "luminance": 0.0825
     },
     {
       "file": "before-1280-light-zh-CN-work.png",
       "step": "before",
       "note": "Work list with the header 新建 (eager create)",
       "url": "http://127.0.0.1:13698/?fixture=1",
-      "bytes": 400824,
-      "sha256": "69d6d9ebdceca33dc9266e81767632c928a105d709684b984c73400aa7eead81",
+      "bytes": 400967,
+      "sha256": "020702dcfbbdf18cc8f7775ebe6bf96561f8806de0076a1c4dd082eebc2286d2",
       "luminance": 0.9087
     },
     {
@@ -449,8 +449,8 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 416754,
-      "sha256": "5c39001807173e83d7d28136442c7bd2c1d2e6a60dc03d699701bcdbc4a42cc3",
+      "bytes": 416582,
+      "sha256": "17609423e85450b598fbcd8bc44ca56dc4506ba196bc4b5b9edc3c5c6af2965b",
       "luminance": 0.8931
     },
     {
@@ -467,8 +467,8 @@
       "step": "before",
       "note": "Employee chapter index (/bots)",
       "url": "http://127.0.0.1:13698/bots?fixture=1",
-      "bytes": 208341,
-      "sha256": "e9f2684c4611b83a46b7f4ccc992632dce1ceb4b296d2106459d16de4b50c4af",
+      "bytes": 207155,
+      "sha256": "807e15fd112d1a9f02de6b0d8e8b17b90fc4301d5c1eb8fb6fddaf9e03d028b8",
       "luminance": 0.8691
     },
     {
@@ -494,26 +494,26 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 306302,
-      "sha256": "b9a5a5a4bb64dfbc0a18b456e94bb0a4dacb21a42d86345c2c838c07da933910",
-      "luminance": 0.9117
+      "bytes": 356345,
+      "sha256": "9048f665a58d35a82bf0b220ddd5964e2521091fff370547d8c63285c0796625",
+      "luminance": 0.9056
     },
     {
       "file": "after-1280-light-zh-CN-draft.png",
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 349858,
-      "sha256": "1704306b5ee301147c1c1be4f5e822b17258c436acd29d88273fd1efad21694d",
-      "luminance": 0.9091
+      "bytes": 406391,
+      "sha256": "bf88da09b981bdeca5bc08f2c9b875e8798ecbc9be3efc7a5c0e50e9738b5e4d",
+      "luminance": 0.9026
     },
     {
       "file": "after-1280-light-zh-CN-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 342338,
-      "sha256": "347f62524be84d7abf2aa4704fdb34155bfe7eabbbd08e66506e9b8fb437f989",
+      "bytes": 341982,
+      "sha256": "dd49d325bc6c950f8f96ed76ccffa68491cfbc608ff9d02327d36e28d3782e42",
       "luminance": 0.9071
     },
     {
@@ -521,8 +521,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 346935,
-      "sha256": "b4c3c517a7ff074b5f500ad873dd7d6f6a607f46b8143433866ff1916d5d143a",
+      "bytes": 346755,
+      "sha256": "3e1d68edfd87d14b348e5fd49d72e2a7da8a257b2df3eb61f221e5a7151765e6",
       "luminance": 0.9169
     },
     {
@@ -530,8 +530,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 511662,
-      "sha256": "f69b03e9b60ef9bf248e87af3bd2d0ec6b6c1632ba6a1e556fc8e8b69a79c913",
+      "bytes": 511471,
+      "sha256": "126995c6e501787f5aa737a109fdd37298436048313faf7df7f5e45408d474e9",
       "luminance": 0.9026
     },
     {
@@ -539,8 +539,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 308077,
-      "sha256": "dea8d9668a304ffbeef813023f4f78b73b22a2cf44141cb95deeac792f169acb",
+      "bytes": 307887,
+      "sha256": "1244f580e8a17c00766681ad208ef74fefe246c9b2063564b84ff5921cbbf91c",
       "luminance": 0.9099
     },
     {
@@ -548,8 +548,8 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 287214,
-      "sha256": "48889b1f51ead09d066536dfbfe0d3ac87f16934979c6572c41c6fbb2b8b2245",
+      "bytes": 286290,
+      "sha256": "61a3d7fd823925d9ce5a391f8c2bb7e6cdd6ba4fbf511cf69d7e6aae87a4ae6f",
       "luminance": 0.9107
     },
     {
@@ -566,17 +566,17 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 130124,
-      "sha256": "698200c4830e25954902f15142b482d49fe8e87ffae78f33bb0c9cd8ad0c30a1",
-      "luminance": 0.8734
+      "bytes": 143589,
+      "sha256": "700dd14dd6f953494fc2bd99edceb1a84fbe9bd1c0ca10d29bcbac1c034807fe",
+      "luminance": 0.8541
     },
     {
       "file": "after-390-light-zh-CN-draft.png",
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 131348,
-      "sha256": "b636a0aed63b1b5ce0a95af3cba07db49a892617214342a60b20d20fd5fd90b5",
+      "bytes": 129769,
+      "sha256": "529dd77a3ab59162190aca6e1e86edcf93143aecba1bf9dc7ae6f5a2536eff64",
       "luminance": 0.8837
     },
     {
@@ -584,8 +584,8 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 161926,
-      "sha256": "6c0e27fa43c9440c1eb3b2ead4a22083ffa8b68e8a9c71eb671be320f8de5e36",
+      "bytes": 161625,
+      "sha256": "c23bf38647a6837c472345810723d8c351272fc23019d044e3e9b6b80c0c0f59",
       "luminance": 0.8738
     },
     {
@@ -593,17 +593,17 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 151418,
-      "sha256": "d556d88f6e66daa15cf1f7acbd04717e7cceb8ee642ed2d2273857efd516877e",
-      "luminance": 0.9001
+      "bytes": 151249,
+      "sha256": "358248242d1d423d72bd875b7af3583a70644fcf49431405cbe6aecd620e91ac",
+      "luminance": 0.9
     },
     {
       "file": "after-390-light-zh-CN-detail-capabilities.png",
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 183520,
-      "sha256": "1a71901989ecfaea60b14eaa0da944fd9d70f3acf8254600cd4fb0ade143e8ba",
+      "bytes": 183366,
+      "sha256": "1503ca666b2f674bede21289e4c6b6eae1ccb48ee4819843fe8ae7923faeaf01",
       "luminance": 0.8873
     },
     {
@@ -611,18 +611,18 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 130986,
-      "sha256": "7bbad076f6d59af35e2dd159a76932f768e41f42f05fafa94da606a93e5db281",
-      "luminance": 0.8786
+      "bytes": 130853,
+      "sha256": "ab2575203a0c1cabb0a047e8a373eb09474d6b5455938085bd887860d10d9d01",
+      "luminance": 0.8785
     },
     {
       "file": "after-390-light-zh-CN-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 111392,
-      "sha256": "9a15cbc5129adbb5522e2224184778897396720e0c5a3db5ec8efdf7e1899931",
-      "luminance": 0.8871
+      "bytes": 110405,
+      "sha256": "e4b5d21f6b265c9aabacfb7b8254cc4ddcb36c47bb816b8ff954576f67fcf4c8",
+      "luminance": 0.8872
     },
     {
       "file": "before-1280-light-en-work.png",
@@ -647,8 +647,8 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 459531,
-      "sha256": "73a40ad91d6efabbbca1e01554930b96a51c16c9d87ec2bd1f8a71233167a339",
+      "bytes": 459404,
+      "sha256": "705b478d9793d8b12e6e3777bec8518f20f216f4be542dc76cf073a5775fb3b3",
       "luminance": 0.8913
     },
     {
@@ -656,8 +656,8 @@
       "step": "before",
       "note": "Work list with the header 新建 (eager create)",
       "url": "http://127.0.0.1:13698/?fixture=1",
-      "bytes": 184012,
-      "sha256": "75911b3306bde7eb0f13364bbd145cfa8f02a11c7ba69d4ebc3f6d90c6ecd5da",
+      "bytes": 183131,
+      "sha256": "34d95fe313865ac6c76a1bba05e71b848ccec1b117269c6f49fe06728d40781e",
       "luminance": 0.8721
     },
     {
@@ -692,26 +692,26 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 328746,
-      "sha256": "56f7fc05e5353d8367bc306d382411898205ece5828332af22e337072e853e44",
-      "luminance": 0.9103
+      "bytes": 373909,
+      "sha256": "05ba8b26e9027d07c5f30be7745323184e64f80415fa0fd1b0c8f6f3b15afe42",
+      "luminance": 0.9045
     },
     {
       "file": "after-1280-light-en-draft.png",
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 368794,
-      "sha256": "05e48eb5d13b4464b4e2955aaa14f9530ae9ad741cd0f2504c1d6c178004677a",
-      "luminance": 0.9074
+      "bytes": 419656,
+      "sha256": "608d74eb4c2f57b39ad23d265355843f5d95d512caaf74359891915e3acffd30",
+      "luminance": 0.9016
     },
     {
       "file": "after-1280-light-en-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 363579,
-      "sha256": "578a5e4fb4d287994fb1ce8bc16068294239b48ce6753ad1b531c3557f3ea136",
+      "bytes": 363299,
+      "sha256": "f840e52093d8b8057d7e38cd4983701955f3248e74fcd0a1e8e6b7d32389618d",
       "luminance": 0.9051
     },
     {
@@ -719,8 +719,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 368623,
-      "sha256": "506cc4cd34b12994f3e0b10f740954db116c6daadbd5c0924179c94efeb4e341",
+      "bytes": 368514,
+      "sha256": "63daec0d8adb9d35af6f34191934e8ffd30748b6ffa9cffda944890e308fd144",
       "luminance": 0.9156
     },
     {
@@ -728,8 +728,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 552802,
-      "sha256": "77759baf83048d697b5384b2c6d2553f5ab68cb54270f78065eac0577eb9ec8e",
+      "bytes": 552691,
+      "sha256": "a8ac0d51e7351bbbdbf0229e20564b3ed59acca2b6b0289386261895d51dde2f",
       "luminance": 0.901
     },
     {
@@ -737,8 +737,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 330300,
-      "sha256": "63b452ac625bd0fb867840917efa86c94eb553cb061fa73ba424712c93ddd50c",
+      "bytes": 330165,
+      "sha256": "7a53b9c2e73032e1283531b1f4c04371077fe9ea570030723a014dbcfb922d56",
       "luminance": 0.9086
     },
     {
@@ -746,9 +746,9 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 313828,
-      "sha256": "891c23c6348dae2badc759aa40c0b86a562c240a60dbe0e8bf235a90db5aae74",
-      "luminance": 0.9096
+      "bytes": 312863,
+      "sha256": "24060288f31ec78ecc53d7ed352775f41509180d560461ff5d37932e974fc638",
+      "luminance": 0.9097
     },
     {
       "file": "after-390-light-en-roster.png",
@@ -764,35 +764,35 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 141472,
-      "sha256": "e298205a5faf28c59a3b531d3fd24749881492cff624f1b4597fb5128d8c8cc6",
-      "luminance": 0.8723
+      "bytes": 157207,
+      "sha256": "09ec17a63aa346c26f9e1419b441bfde4c866ca7fbd78db9f567bc8cfe1bdb3e",
+      "luminance": 0.8533
     },
     {
       "file": "after-390-light-en-draft.png",
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 135299,
-      "sha256": "40761398e94c718162b1ba161279171d45577091b7d42fb0bd016a908560dcf2",
-      "luminance": 0.8829
+      "bytes": 134251,
+      "sha256": "2709df496f3217dc97cf17dedf5efbdd0cde590251eb4893741cb7b79b4c8c59",
+      "luminance": 0.883
     },
     {
       "file": "after-390-light-en-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 168646,
-      "sha256": "b22da2279cfe2aec04bdfd9ab3e832c5e83aa3c1c68e022f28cc4f187c1a97a0",
-      "luminance": 0.872
+      "bytes": 168396,
+      "sha256": "399a21c7ceb33fd269d0567fd22f738b2dce20a48221f13ffdb853a4c9618ba7",
+      "luminance": 0.8721
     },
     {
       "file": "after-390-light-en-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 151316,
-      "sha256": "48cbce8c4732702c88663f13b35d67f12a43e5416cb41928e5e09098bf11b284",
+      "bytes": 151222,
+      "sha256": "f4850269f1d2c768dcc54f4aab3fc8dfa5bfb4a8ee63658e6d137fe0fb686130",
       "luminance": 0.8973
     },
     {
@@ -800,8 +800,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 189593,
-      "sha256": "8c6e6911e285cab425867d759f000713d3ce840057ff9e65208bc6c2d20bf92e",
+      "bytes": 189495,
+      "sha256": "a029c9a8a0a732c7f4d2501ddc1f2608a3ec2535f808697a7f72f48c8a4a81c6",
       "luminance": 0.8843
     },
     {
@@ -809,18 +809,18 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 133995,
-      "sha256": "9bc236cc46c93ad4540ebf4b9a88a5baee27fc4dbf414956c9c8dc8d87a4e202",
-      "luminance": 0.877
+      "bytes": 133894,
+      "sha256": "c32c392facb850f65b23956fb894cebf49dc4985abd06b0ea04476cf71e2fe0f",
+      "luminance": 0.8769
     },
     {
       "file": "after-390-light-en-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 118711,
-      "sha256": "6825572bec7a3bff8238369cd887b56652fe022d7f309b252d27b2770fe93469",
-      "luminance": 0.8861
+      "bytes": 117657,
+      "sha256": "de6abd62b9cb5aa6fba468fbb5708d5a3269aeab594549c9f33e36175d991f9f",
+      "luminance": 0.886
     },
     {
       "file": "after-1440-dark-zh-CN-roster.png",
@@ -836,26 +836,26 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 267703,
-      "sha256": "b6d907095f5ab4c57943ede76966b83405b83ccfc00bf88586453375a75ef2e3",
-      "luminance": 0.0824
+      "bytes": 311834,
+      "sha256": "47258245d07f24546f3cceb690dcda3396188f87272d3899d097a639a0d902e5",
+      "luminance": 0.0878
     },
     {
       "file": "after-1440-dark-zh-CN-draft.png",
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 308586,
-      "sha256": "3f4a8cba98751ec585454056a215c4ad3fb90aacd24d6d926eb58d6d745c6397",
-      "luminance": 0.0857
+      "bytes": 363134,
+      "sha256": "08eac95e6e02b12e2d04b2e3573e8970b61300965fa93c311f742cd799c80efb",
+      "luminance": 0.0913
     },
     {
       "file": "after-1440-dark-zh-CN-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 306071,
-      "sha256": "832fd7d6a1b2c81afa8edc646db06c291a4d2d84b10b8c688dfc341691156973",
+      "bytes": 306270,
+      "sha256": "31210d85453b5b8a0656d855eb43873815d4cca15b8a2915ce85a6bc809aa91a",
       "luminance": 0.0764
     },
     {
@@ -863,8 +863,8 @@
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 306674,
-      "sha256": "8e3bbebec92411ec486883e66953e8cd5b515b54ca6f77e3a6ef746f7fd8954c",
+      "bytes": 306785,
+      "sha256": "189301a3bde03b2c335623092df6140ab07fad2e03ac1c582c6bad7fa72f34bc",
       "luminance": 0.081
     },
     {
@@ -872,8 +872,8 @@
       "step": "after-1c",
       "note": "Capabilities tab: effective range and harness limits",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 462072,
-      "sha256": "352c6806da5c2049b3d769495b819033a5ede8aa99fd02cffbf6701360add271",
+      "bytes": 462181,
+      "sha256": "81aa47df49910ff0af276da7a47ebbea6b2ba63bc245b205fca9963e54d26ab0",
       "luminance": 0.0836
     },
     {
@@ -881,8 +881,8 @@
       "step": "after-1c",
       "note": "Keys tab: issue, revoke and last use",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 266725,
-      "sha256": "cecf290a2b8d1fa0a7dee0344d4d77daeab5dc65ef33c684bf268aff32678f08",
+      "bytes": 266820,
+      "sha256": "78c6b1a82b1735d153ad35902d59bbfe4d765dcd8cb72bba711c0eb3f543bead",
       "luminance": 0.072
     },
     {
@@ -890,8 +890,8 @@
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 251504,
-      "sha256": "f1ed6ed941f30e5677d38839e89a96f3d1516fa708942f77218308a389d567ed",
+      "bytes": 252430,
+      "sha256": "5079821b7e90e4c3a027335eb5a93fd3bb6b6ed286642ee9b1c1cb2bdaefc06a",
       "luminance": 0.0714
     },
     {
@@ -899,17 +899,17 @@
       "step": "after-1c",
       "note": "768 tablet: employee detail, identity tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 190965,
-      "sha256": "bce34035311930d18fc2f18a868783c870d0c135957e9640df92ac9b9cded4cc",
-      "luminance": 0.0789
+      "bytes": 191164,
+      "sha256": "35f4f0dc9d7e62f84b74c743b486cc0963d09299e16c9f7e1cbebee3ba6836df",
+      "luminance": 0.079
     },
     {
       "file": "after-768-dark-zh-CN-detail-behavior.png",
       "step": "after-1c",
       "note": "768 tablet: work tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 189142,
-      "sha256": "73c2e9a855ab7e73722f3277da666961982d63cccb6eb3112ebac27dbdd1788b",
+      "bytes": 189266,
+      "sha256": "3b47297a1fa8468a7f7bb35cf4c940dbb205e978cff60a0e0d24716ee080b9f3",
       "luminance": 0.0845
     },
     {
@@ -917,8 +917,8 @@
       "step": "after-1c",
       "note": "768 tablet: capabilities tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 329717,
-      "sha256": "bbe859a7413b3307a378fc631678d7802a81a04df635789a5825cf5526bece02",
+      "bytes": 329823,
+      "sha256": "b04eea88c11ab2e04730741ae94ad869bb44d5d566f6dd7cab1b62af34dfb774",
       "luminance": 0.0915
     },
     {
@@ -926,8 +926,8 @@
       "step": "after-1c",
       "note": "768 tablet: keys tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 150516,
-      "sha256": "4b126c477fbce44bb7f7ebdb4cb23d3381ab785b955e06e24664b99531de1401",
+      "bytes": 150614,
+      "sha256": "67b28ce23650cbacc6ad36e1d719490d885597ca0a2846bb73e5853c5f9b3e06",
       "luminance": 0.0708
     },
     {
@@ -935,9 +935,9 @@
       "step": "after-1c",
       "note": "768 tablet: sessions tab",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 137760,
-      "sha256": "2e48caa472d3608d5b72f9d11e5cc98202a4571aafe9e25f01708f05a44ecf41",
-      "luminance": 0.0697
+      "bytes": 138392,
+      "sha256": "b881085b1ac7a9bce18bc0635283d1eda42e4dbe2ce22b3b390203a49549e215",
+      "luminance": 0.0698
     },
     {
       "file": "after-768-dark-zh-CN-draft.png",
@@ -962,8 +962,8 @@
       "step": "five-state",
       "note": "bot-empty: roster-empty",
       "url": "http://127.0.0.1:13696/?fixture=1&scenario=bot-empty&chapter=bots",
-      "bytes": 87620,
-      "sha256": "204f7060eb2bf56d31e1a3074867ca6a3b5745eb2d8ada350d422182808de464",
+      "bytes": 87845,
+      "sha256": "9d1d5f2aa8bb8fd73e584fe0ec0b1e2befa88c5f35f9054893cf96816189629e",
       "luminance": 0.0618
     },
     {
@@ -1016,8 +1016,8 @@
       "step": "five-state",
       "note": "draft-error: draft-error",
       "url": "http://127.0.0.1:13696/?fixture=1&scenario=draft-error&chapter=bots",
-      "bytes": 153361,
-      "sha256": "f6100314f0b8d28df1b49ba5c1f8dc8a8e4133832d22d36b692adb65b04f2a48",
+      "bytes": 153538,
+      "sha256": "da2f6b225194cf5d64293fa8241491c1653d6deeecdc8b47104162be1bfeb888",
       "luminance": 0.0741
     }
   ],
@@ -1669,6 +1669,11 @@
       }
     },
     {
+      "label": "after 390-dark-zh-CN: phone bar is three tabs + More",
+      "ok": true,
+      "detail": null
+    },
+    {
       "label": "after 390-dark-zh-CN: roster header names the sort and no New project",
       "ok": true,
       "detail": null
@@ -1694,6 +1699,11 @@
         "scrollWidth": 390,
         "clientWidth": 390
       }
+    },
+    {
+      "label": "after 390-dark-zh-CN: draft has no bottom bar",
+      "ok": true,
+      "detail": null
     },
     {
       "label": "after 390-dark-zh-CN: detail identity: no horizontal page overflow",
@@ -1850,6 +1860,11 @@
       }
     },
     {
+      "label": "after 390-dark-en: phone bar is three tabs + More",
+      "ok": true,
+      "detail": null
+    },
+    {
       "label": "after 390-dark-en: roster header names the sort and no New project",
       "ok": true,
       "detail": null
@@ -1875,6 +1890,11 @@
         "scrollWidth": 390,
         "clientWidth": 390
       }
+    },
+    {
+      "label": "after 390-dark-en: draft has no bottom bar",
+      "ok": true,
+      "detail": null
     },
     {
       "label": "after 390-dark-en: detail identity: no horizontal page overflow",
@@ -2031,6 +2051,11 @@
       }
     },
     {
+      "label": "after 390-light-zh-CN: phone bar is three tabs + More",
+      "ok": true,
+      "detail": null
+    },
+    {
       "label": "after 390-light-zh-CN: roster header names the sort and no New project",
       "ok": true,
       "detail": null
@@ -2056,6 +2081,11 @@
         "scrollWidth": 390,
         "clientWidth": 390
       }
+    },
+    {
+      "label": "after 390-light-zh-CN: draft has no bottom bar",
+      "ok": true,
+      "detail": null
     },
     {
       "label": "after 390-light-zh-CN: detail identity: no horizontal page overflow",
@@ -2212,6 +2242,11 @@
       }
     },
     {
+      "label": "after 390-light-en: phone bar is three tabs + More",
+      "ok": true,
+      "detail": null
+    },
+    {
       "label": "after 390-light-en: roster header names the sort and no New project",
       "ok": true,
       "detail": null
@@ -2237,6 +2272,11 @@
         "scrollWidth": 390,
         "clientWidth": 390
       }
+    },
+    {
+      "label": "after 390-light-en: draft has no bottom bar",
+      "ok": true,
+      "detail": null
     },
     {
       "label": "after 390-light-en: detail identity: no horizontal page overflow",
@@ -2418,6 +2458,11 @@
       "detail": []
     },
     {
+      "label": "state bot-permission: no cached employee rows",
+      "ok": true,
+      "detail": null
+    },
+    {
       "label": "state bot-permission: rendered without page error",
       "ok": true,
       "detail": []
@@ -2447,7 +2492,7 @@
       "ok": true,
       "detail": {
         "dark": "393f669aea38",
-        "light": "69d6d9ebdcec"
+        "light": "020702dcfbbd"
       }
     },
     {
@@ -2469,7 +2514,7 @@
       "label": "theme pair differs: before-1280-dark-zh-CN-bots-index.png",
       "ok": true,
       "detail": {
-        "dark": "210ab64d70c5",
+        "dark": "18f93ac4fe89",
         "light": "4308792c459e"
       }
     },
@@ -2492,8 +2537,8 @@
       "label": "theme pair differs: before-1280-dark-zh-CN-bot-detail.png",
       "ok": true,
       "detail": {
-        "dark": "c9d12c26cf7c",
-        "light": "5c3900180717"
+        "dark": "71ddcb5b3501",
+        "light": "17609423e854"
       }
     },
     {
@@ -2538,8 +2583,8 @@
       "label": "theme pair differs: before-390-dark-zh-CN-bots-index.png",
       "ok": true,
       "detail": {
-        "dark": "75654a4a756e",
-        "light": "e9f2684c4611"
+        "dark": "a838baca962c",
+        "light": "807e15fd112d"
       }
     },
     {
@@ -2607,54 +2652,54 @@
       "label": "theme pair differs: after-1280-dark-zh-CN-roster-expanded.png",
       "ok": true,
       "detail": {
-        "dark": "8118af6b44f6",
-        "light": "b9a5a5a4bb64"
+        "dark": "3be3697dc5ae",
+        "light": "9048f665a58d"
       }
     },
     {
       "label": "light is brighter than dark: after-1280-dark-zh-CN-roster-expanded.png",
       "ok": true,
       "detail": {
-        "dark": 0.0896,
-        "light": 0.9117
+        "dark": 0.0961,
+        "light": 0.9056
       }
     },
     {
       "label": "dark shot is dark: after-1280-dark-zh-CN-roster-expanded.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0896
+        "luminance": 0.0961
       }
     },
     {
       "label": "theme pair differs: after-1280-dark-zh-CN-draft.png",
       "ok": true,
       "detail": {
-        "dark": "febc182b19cf",
-        "light": "1704306b5ee3"
+        "dark": "930680b85849",
+        "light": "bf88da09b981"
       }
     },
     {
       "label": "light is brighter than dark: after-1280-dark-zh-CN-draft.png",
       "ok": true,
       "detail": {
-        "dark": 0.093,
-        "light": 0.9091
+        "dark": 0.0996,
+        "light": 0.9026
       }
     },
     {
       "label": "dark shot is dark: after-1280-dark-zh-CN-draft.png",
       "ok": true,
       "detail": {
-        "luminance": 0.093
+        "luminance": 0.0996
       }
     },
     {
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": "70f42aa597e5",
-        "light": "347f62524be8"
+        "dark": "bdb156609724",
+        "light": "dd49d325bc6c"
       }
     },
     {
@@ -2676,8 +2721,8 @@
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-behavior.png",
       "ok": true,
       "detail": {
-        "dark": "2f852d75a3dc",
-        "light": "b4c3c517a7ff"
+        "dark": "ec705faacaa3",
+        "light": "3e1d68edfd87"
       }
     },
     {
@@ -2699,8 +2744,8 @@
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "dark": "39da765d77c3",
-        "light": "f69b03e9b60e"
+        "dark": "c5a72b52dda7",
+        "light": "126995c6e501"
       }
     },
     {
@@ -2722,8 +2767,8 @@
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-keys.png",
       "ok": true,
       "detail": {
-        "dark": "916e7d9b38f0",
-        "light": "dea8d9668a30"
+        "dark": "daa332bcd666",
+        "light": "1244f580e8a1"
       }
     },
     {
@@ -2745,15 +2790,15 @@
       "label": "theme pair differs: after-1280-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": "502e5080e8f1",
-        "light": "48889b1f51ea"
+        "dark": "eb63d161db6f",
+        "light": "61a3d7fd8239"
       }
     },
     {
       "label": "light is brighter than dark: after-1280-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": 0.0754,
+        "dark": 0.0753,
         "light": 0.9107
       }
     },
@@ -2761,7 +2806,7 @@
       "label": "dark shot is dark: after-1280-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0754
+        "luminance": 0.0753
       }
     },
     {
@@ -2791,38 +2836,38 @@
       "label": "theme pair differs: after-390-dark-zh-CN-roster-expanded.png",
       "ok": true,
       "detail": {
-        "dark": "00c17fb3c594",
-        "light": "698200c4830e"
+        "dark": "55bddf646661",
+        "light": "700dd14dd6f9"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-zh-CN-roster-expanded.png",
       "ok": true,
       "detail": {
-        "dark": 0.102,
-        "light": 0.8734
+        "dark": 0.1241,
+        "light": 0.8541
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-zh-CN-roster-expanded.png",
       "ok": true,
       "detail": {
-        "luminance": 0.102
+        "luminance": 0.1241
       }
     },
     {
       "label": "theme pair differs: after-390-dark-zh-CN-draft.png",
       "ok": true,
       "detail": {
-        "dark": "370610d7df8b",
-        "light": "b636a0aed63b"
+        "dark": "083923f3752b",
+        "light": "529dd77a3ab5"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-zh-CN-draft.png",
       "ok": true,
       "detail": {
-        "dark": 0.1071,
+        "dark": 0.1069,
         "light": 0.8837
       }
     },
@@ -2830,15 +2875,15 @@
       "label": "dark shot is dark: after-390-dark-zh-CN-draft.png",
       "ok": true,
       "detail": {
-        "luminance": 0.1071
+        "luminance": 0.1069
       }
     },
     {
       "label": "theme pair differs: after-390-dark-zh-CN-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": "582bfd0c0692",
-        "light": "6c0e27fa43c9"
+        "dark": "aefaf6fe13d9",
+        "light": "c23bf38647a6"
       }
     },
     {
@@ -2860,31 +2905,31 @@
       "label": "theme pair differs: after-390-dark-zh-CN-detail-behavior.png",
       "ok": true,
       "detail": {
-        "dark": "5d6ee1c5e296",
-        "light": "d556d88f6e66"
+        "dark": "fa2fba2b4ce5",
+        "light": "358248242d1d"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-zh-CN-detail-behavior.png",
       "ok": true,
       "detail": {
-        "dark": 0.1042,
-        "light": 0.9001
+        "dark": 0.1041,
+        "light": 0.9
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-zh-CN-detail-behavior.png",
       "ok": true,
       "detail": {
-        "luminance": 0.1042
+        "luminance": 0.1041
       }
     },
     {
       "label": "theme pair differs: after-390-dark-zh-CN-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "dark": "8eb434bb8aa5",
-        "light": "1a71901989ec"
+        "dark": "2030892f8888",
+        "light": "1503ca666b2f"
       }
     },
     {
@@ -2906,8 +2951,8 @@
       "label": "theme pair differs: after-390-dark-zh-CN-detail-keys.png",
       "ok": true,
       "detail": {
-        "dark": "1cbb5b4443ac",
-        "light": "7bbad076f6d5"
+        "dark": "570f054c850b",
+        "light": "ab2575203a0c"
       }
     },
     {
@@ -2915,7 +2960,7 @@
       "ok": true,
       "detail": {
         "dark": 0.0876,
-        "light": 0.8786
+        "light": 0.8785
       }
     },
     {
@@ -2929,23 +2974,23 @@
       "label": "theme pair differs: after-390-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": "97bbacaa20cd",
-        "light": "9a15cbc5129a"
+        "dark": "7bed846eba34",
+        "light": "e4b5d21f6b26"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": 0.079,
-        "light": 0.8871
+        "dark": 0.0788,
+        "light": 0.8872
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-zh-CN-detail-sessions.png",
       "ok": true,
       "detail": {
-        "luminance": 0.079
+        "luminance": 0.0788
       }
     },
     {
@@ -2998,8 +3043,8 @@
       "label": "theme pair differs: before-1280-dark-en-bot-detail.png",
       "ok": true,
       "detail": {
-        "dark": "76b15fd5bcd6",
-        "light": "73a40ad91d6e"
+        "dark": "e596054739c5",
+        "light": "705b478d9793"
       }
     },
     {
@@ -3021,8 +3066,8 @@
       "label": "theme pair differs: before-390-dark-en-work.png",
       "ok": true,
       "detail": {
-        "dark": "5464dc2516f2",
-        "light": "75911b3306bd"
+        "dark": "51ddd1650644",
+        "light": "34d95fe31386"
       }
     },
     {
@@ -3113,54 +3158,54 @@
       "label": "theme pair differs: after-1280-dark-en-roster-expanded.png",
       "ok": true,
       "detail": {
-        "dark": "3edf0843b108",
-        "light": "56f7fc05e535"
+        "dark": "b5e96034746b",
+        "light": "05ba8b26e902"
       }
     },
     {
       "label": "light is brighter than dark: after-1280-dark-en-roster-expanded.png",
       "ok": true,
       "detail": {
-        "dark": 0.091,
-        "light": 0.9103
+        "dark": 0.097,
+        "light": 0.9045
       }
     },
     {
       "label": "dark shot is dark: after-1280-dark-en-roster-expanded.png",
       "ok": true,
       "detail": {
-        "luminance": 0.091
+        "luminance": 0.097
       }
     },
     {
       "label": "theme pair differs: after-1280-dark-en-draft.png",
       "ok": true,
       "detail": {
-        "dark": "e4a56e16e457",
-        "light": "05e48eb5d13b"
+        "dark": "3bb6920d52df",
+        "light": "608d74eb4c2f"
       }
     },
     {
       "label": "light is brighter than dark: after-1280-dark-en-draft.png",
       "ok": true,
       "detail": {
-        "dark": 0.0946,
-        "light": 0.9074
+        "dark": 0.1006,
+        "light": 0.9016
       }
     },
     {
       "label": "dark shot is dark: after-1280-dark-en-draft.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0946
+        "luminance": 0.1006
       }
     },
     {
       "label": "theme pair differs: after-1280-dark-en-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": "84f5a5f25c8d",
-        "light": "578a5e4fb4d2"
+        "dark": "3d20cb26ce0a",
+        "light": "f840e52093d8"
       }
     },
     {
@@ -3182,8 +3227,8 @@
       "label": "theme pair differs: after-1280-dark-en-detail-behavior.png",
       "ok": true,
       "detail": {
-        "dark": "0052582be6d5",
-        "light": "506cc4cd34b1"
+        "dark": "fcefe4c054b6",
+        "light": "63daec0d8adb"
       }
     },
     {
@@ -3205,8 +3250,8 @@
       "label": "theme pair differs: after-1280-dark-en-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "dark": "8a5207576138",
-        "light": "77759baf8304"
+        "dark": "ce8d7bf14c54",
+        "light": "a8ac0d51e735"
       }
     },
     {
@@ -3228,8 +3273,8 @@
       "label": "theme pair differs: after-1280-dark-en-detail-keys.png",
       "ok": true,
       "detail": {
-        "dark": "73ce7328651d",
-        "light": "63b452ac625b"
+        "dark": "ebd346d75395",
+        "light": "7a53b9c2e730"
       }
     },
     {
@@ -3251,23 +3296,23 @@
       "label": "theme pair differs: after-1280-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": "b9e0fdf150a2",
-        "light": "891c23c6348d"
+        "dark": "fe253449a9ff",
+        "light": "24060288f31e"
       }
     },
     {
       "label": "light is brighter than dark: after-1280-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": 0.0765,
-        "light": 0.9096
+        "dark": 0.0764,
+        "light": 0.9097
       }
     },
     {
       "label": "dark shot is dark: after-1280-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0765
+        "luminance": 0.0764
       }
     },
     {
@@ -3297,77 +3342,77 @@
       "label": "theme pair differs: after-390-dark-en-roster-expanded.png",
       "ok": true,
       "detail": {
-        "dark": "995fda63c3ea",
-        "light": "e298205a5faf"
+        "dark": "12dfcbbd7157",
+        "light": "09ec17a63aa3"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-en-roster-expanded.png",
       "ok": true,
       "detail": {
-        "dark": 0.1029,
-        "light": 0.8723
+        "dark": 0.1246,
+        "light": 0.8533
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-en-roster-expanded.png",
       "ok": true,
       "detail": {
-        "luminance": 0.1029
+        "luminance": 0.1246
       }
     },
     {
       "label": "theme pair differs: after-390-dark-en-draft.png",
       "ok": true,
       "detail": {
-        "dark": "7817093afcb6",
-        "light": "40761398e94c"
+        "dark": "1f7c1167ac7a",
+        "light": "2709df496f32"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-en-draft.png",
       "ok": true,
       "detail": {
-        "dark": 0.1076,
-        "light": 0.8829
+        "dark": 0.1074,
+        "light": 0.883
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-en-draft.png",
       "ok": true,
       "detail": {
-        "luminance": 0.1076
+        "luminance": 0.1074
       }
     },
     {
       "label": "theme pair differs: after-390-dark-en-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": "efa635efda84",
-        "light": "b22da2279cfe"
+        "dark": "4e76465bc53a",
+        "light": "399a21c7ceb3"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-en-detail-identity.png",
       "ok": true,
       "detail": {
-        "dark": 0.1006,
-        "light": 0.872
+        "dark": 0.1005,
+        "light": 0.8721
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-en-detail-identity.png",
       "ok": true,
       "detail": {
-        "luminance": 0.1006
+        "luminance": 0.1005
       }
     },
     {
       "label": "theme pair differs: after-390-dark-en-detail-behavior.png",
       "ok": true,
       "detail": {
-        "dark": "134b25e224d1",
-        "light": "48cbce8c4732"
+        "dark": "6ae2f318d7ea",
+        "light": "f4850269f1d2"
       }
     },
     {
@@ -3389,8 +3434,8 @@
       "label": "theme pair differs: after-390-dark-en-detail-capabilities.png",
       "ok": true,
       "detail": {
-        "dark": "26a6b7046f84",
-        "light": "8c6e6911e285"
+        "dark": "ad2c0d9f7a81",
+        "light": "a029c9a8a0a7"
       }
     },
     {
@@ -3412,8 +3457,8 @@
       "label": "theme pair differs: after-390-dark-en-detail-keys.png",
       "ok": true,
       "detail": {
-        "dark": "0ef0651879c9",
-        "light": "9bc236cc46c9"
+        "dark": "30d2b618ee76",
+        "light": "c32c392facb8"
       }
     },
     {
@@ -3421,7 +3466,7 @@
       "ok": true,
       "detail": {
         "dark": 0.0891,
-        "light": 0.877
+        "light": 0.8769
       }
     },
     {
@@ -3435,30 +3480,30 @@
       "label": "theme pair differs: after-390-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": "5b5ea5c845b9",
-        "light": "6825572bec7a"
+        "dark": "939e60337de4",
+        "light": "de6abd62b9cb"
       }
     },
     {
       "label": "light is brighter than dark: after-390-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "dark": 0.0826,
-        "light": 0.8861
+        "dark": 0.0825,
+        "light": 0.886
       }
     },
     {
       "label": "dark shot is dark: after-390-dark-en-detail-sessions.png",
       "ok": true,
       "detail": {
-        "luminance": 0.0826
+        "luminance": 0.0825
       }
     },
     {
       "label": "source tree was clean at capture",
-      "ok": false,
+      "ok": true,
       "detail": {
-        "sourceDirtyAtCapture": true
+        "sourceDirtyAtCapture": false
       }
     },
     {
@@ -3468,69 +3513,8 @@
     },
     {
       "label": "every mapped screenshot exists",
-      "ok": false,
-      "detail": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-detail-identity.png",
-        "after-390-light-zh-detail-sessions.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-1280-dark-zh-detail-identity.png",
-        "after-1280-dark-zh-detail-sessions.png",
-        "before-1280-dark-zh-bots-index.png",
-        "before-390-dark-zh-bots-index.png",
-        "after-1280-dark-zh-detail-identity.png",
-        "after-390-light-zh-detail-sessions.png",
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-detail-sessions.png",
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-detail-sessions.png",
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-1280-dark-zh-detail-identity.png",
-        "after-390-light-zh-detail-sessions.png",
-        "before-1280-dark-zh-bots-index.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-390-dark-zh-roster.png",
-        "after-390-light-zh-roster-expanded.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-detail-behavior.png",
-        "before-1280-dark-zh-work.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-390-dark-zh-roster.png",
-        "after-390-light-zh-roster-expanded.png",
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png",
-        "after-1280-dark-zh-detail-identity.png",
-        "after-1280-dark-zh-detail-sessions.png",
-        "after-1280-dark-zh-detail-identity.png",
-        "after-390-dark-zh-roster.png",
-        "after-390-light-zh-roster-expanded.png"
-      ]
+      "ok": true,
+      "detail": []
     }
   ],
   "states": [
@@ -3566,14 +3550,14 @@
       "surface": "roster",
       "state": "success",
       "reachable": true,
-      "screenshot": "after-1280-dark-zh-roster.png",
+      "screenshot": "after-1280-dark-zh-CN-roster.png",
       "note": "roster + expanded second level"
     },
     {
       "surface": "draft",
       "state": "empty",
       "reachable": true,
-      "screenshot": "after-1280-dark-zh-draft.png",
+      "screenshot": "after-1280-dark-zh-CN-draft.png",
       "note": "the draft is the empty state; no Session exists"
     },
     {
@@ -3608,7 +3592,7 @@
       "surface": "detail",
       "state": "success",
       "reachable": true,
-      "screenshot": "after-1280-dark-zh-detail-identity.png",
+      "screenshot": "after-1280-dark-zh-CN-detail-identity.png",
       "note": "five tabs + five facts"
     }
   ],
@@ -3617,26 +3601,26 @@
       "file": "scripts/table-columns.mjs",
       "deleted": false,
       "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
       ]
     },
     {
       "file": "scripts/web-tests-shards.json",
       "deleted": false,
       "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
       ]
     },
     {
       "file": "web/App.tsx",
       "deleted": false,
       "screens": [
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-detail-identity.png",
-        "after-390-light-zh-detail-sessions.png"
+        "after-1280-dark-zh-CN-draft.png",
+        "after-390-light-zh-CN-draft.png",
+        "after-1280-dark-zh-CN-detail-identity.png",
+        "after-390-light-zh-CN-detail-sessions.png"
       ]
     },
     {
@@ -3659,245 +3643,320 @@
       "file": "web/scripts/identity-evidence.mjs",
       "deleted": false,
       "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
       ]
     },
     {
       "file": "web/scripts/table-column-geometry.mjs",
       "deleted": false,
       "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
       ]
     },
     {
       "file": "web/scripts/work-ia-evidence.mjs",
       "deleted": false,
       "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
       ]
     },
     {
       "file": "web/src/data/bots.ts",
       "deleted": false,
       "screens": [
-        "after-1280-dark-zh-detail-identity.png",
-        "after-1280-dark-zh-detail-sessions.png"
-      ]
-    },
-    {
-      "file": "web/src/data/route.ts",
-      "deleted": false,
-      "screens": [
-        "before-1280-dark-zh-bots-index.png",
-        "before-390-dark-zh-bots-index.png",
-        "after-1280-dark-zh-detail-identity.png",
-        "after-390-light-zh-detail-sessions.png"
-      ]
-    },
-    {
-      "file": "web/src/data/session-create.ts",
-      "deleted": true,
-      "screens": [
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-detail-sessions.png"
-      ]
-    },
-    {
-      "file": "web/src/data/store.ts",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png",
-        "after-1280-dark-zh-detail-sessions.png"
-      ]
-    },
-    {
-      "file": "web/src/data/work-draft.ts",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png"
-      ]
-    },
-    {
-      "file": "web/src/data/work-navigation.ts",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/books/accounts.tsx",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/books/bots.tsx",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-detail-identity.png",
-        "after-390-light-zh-detail-sessions.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/books/chapters.tsx",
-      "deleted": false,
-      "screens": [
-        "before-1280-dark-zh-bots-index.png",
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/books/nav-model.ts",
-      "deleted": false,
-      "screens": [
-        "after-390-dark-zh-roster.png",
-        "after-390-light-zh-roster-expanded.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/books/teams.tsx",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/composer.tsx",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/messages.tsx",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/model-picker.tsx",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-detail-behavior.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/session-list.tsx",
-      "deleted": false,
-      "screens": [
-        "before-1280-dark-zh-work.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/settings.tsx",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/system-bar.tsx",
-      "deleted": false,
-      "screens": [
-        "after-390-dark-zh-roster.png",
-        "after-390-light-zh-roster-expanded.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/work-draft-panel.tsx",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-draft.png",
-        "after-390-light-zh-draft.png"
-      ]
-    },
-    {
-      "file": "web/src/screens/work-navigation.tsx",
-      "deleted": false,
-      "screens": [
-        "after-1280-dark-zh-roster.png",
-        "after-390-dark-zh-roster-expanded.png"
+        "after-1280-dark-zh-CN-detail-identity.png",
+        "after-1280-dark-zh-CN-detail-sessions.png"
       ]
     },
     {
       "file": "web/src/data/fixture.ts",
       "deleted": false,
       "screens": [
-        "after-1280-dark-zh-detail-identity.png",
-        "after-1280-dark-zh-detail-sessions.png"
+        "after-1280-dark-zh-CN-detail-identity.png",
+        "after-1280-dark-zh-CN-detail-sessions.png"
+      ]
+    },
+    {
+      "file": "web/src/data/route.ts",
+      "deleted": false,
+      "screens": [
+        "before-1280-dark-zh-CN-bots-index.png",
+        "before-390-dark-zh-CN-bots-index.png",
+        "after-1280-dark-zh-CN-detail-identity.png",
+        "after-390-light-zh-CN-detail-sessions.png"
+      ]
+    },
+    {
+      "file": "web/src/data/session-create.ts",
+      "deleted": true,
+      "screens": [
+        "after-1280-dark-zh-CN-draft.png",
+        "after-390-light-zh-CN-draft.png",
+        "after-1280-dark-zh-CN-detail-sessions.png"
+      ]
+    },
+    {
+      "file": "web/src/data/store.ts",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-draft.png",
+        "after-390-light-zh-CN-draft.png",
+        "after-1280-dark-zh-CN-detail-sessions.png"
+      ]
+    },
+    {
+      "file": "web/src/data/work-draft.ts",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-draft.png",
+        "after-390-light-zh-CN-draft.png"
+      ]
+    },
+    {
+      "file": "web/src/data/work-navigation.ts",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/books/accounts.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
       ]
     },
     {
       "file": "web/src/screens/books/bot-mark.tsx",
       "deleted": false,
       "screens": [
-        "after-1280-dark-zh-detail-identity.png"
+        "after-1280-dark-zh-CN-detail-identity.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/books/bots.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-detail-identity.png",
+        "after-390-light-zh-CN-detail-sessions.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/books/chapters.tsx",
+      "deleted": false,
+      "screens": [
+        "before-1280-dark-zh-CN-bots-index.png",
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/books/nav-model.ts",
+      "deleted": false,
+      "screens": [
+        "after-390-dark-zh-CN-roster.png",
+        "after-390-light-zh-CN-roster-expanded.png"
       ]
     },
     {
       "file": "web/src/screens/books/shell.tsx",
       "deleted": false,
       "screens": [
-        "after-390-dark-zh-roster.png",
-        "after-390-light-zh-roster-expanded.png"
+        "after-390-dark-zh-CN-roster.png",
+        "after-390-light-zh-CN-roster-expanded.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/books/teams.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/composer.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-draft.png",
+        "after-390-light-zh-CN-draft.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/messages.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-draft.png",
+        "after-390-light-zh-CN-draft.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/model-picker.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-detail-behavior.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/session-list.tsx",
+      "deleted": false,
+      "screens": [
+        "before-1280-dark-zh-CN-work.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/settings.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/system-bar.tsx",
+      "deleted": false,
+      "screens": [
+        "after-390-dark-zh-CN-roster.png",
+        "after-390-light-zh-CN-roster-expanded.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/work-draft-panel.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-draft.png",
+        "after-390-light-zh-CN-draft.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/work-navigation.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-zh-CN-roster.png",
+        "after-390-dark-zh-CN-roster-expanded.png"
       ]
     }
   ],
   "excluded": [
+    "openspec/changes/keel-work-ia-reduction/design/IA.md",
+    "openspec/changes/keel-work-ia-reduction/evidence/BUILD.md",
     "openspec/changes/keel-work-ia-reduction/evidence/report.html",
     "openspec/changes/keel-work-ia-reduction/evidence/report.json",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-detail-behavior.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-detail-identity.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-detail-sessions.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-draft.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-roster-en.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-roster-expanded.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-roster.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-detail-behavior.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-detail-identity.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-detail-sessions.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-draft.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-roster-expanded.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-roster.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-detail-behavior.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-detail-identity.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-detail-sessions.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-draft.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-roster-expanded.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-roster.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-detail-behavior.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-detail-identity.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-detail-sessions.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-draft.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-roster-expanded.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-roster.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-bot-detail.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-bots-index.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-work.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-bot-detail.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-bots-index.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-work.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-bot-detail.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-bots-index.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-work.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-bot-detail.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-bots-index.png",
-    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-work.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-en-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-en-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-en-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-en-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-en-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-en-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-en-roster-expanded.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-en-roster.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-zh-CN-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-zh-CN-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-zh-CN-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-zh-CN-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-zh-CN-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-zh-CN-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-zh-CN-roster-expanded.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-dark-zh-CN-roster.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-en-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-en-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-en-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-en-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-en-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-en-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-en-roster-expanded.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-en-roster.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-zh-CN-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-zh-CN-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-zh-CN-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-zh-CN-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-zh-CN-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-zh-CN-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-zh-CN-roster-expanded.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1280-light-zh-CN-roster.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1440-dark-zh-CN-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1440-dark-zh-CN-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1440-dark-zh-CN-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1440-dark-zh-CN-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1440-dark-zh-CN-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1440-dark-zh-CN-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1440-dark-zh-CN-roster-expanded.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-1440-dark-zh-CN-roster.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-en-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-en-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-en-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-en-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-en-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-en-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-en-roster-expanded.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-en-roster.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-zh-CN-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-zh-CN-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-zh-CN-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-zh-CN-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-zh-CN-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-zh-CN-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-zh-CN-roster-expanded.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-dark-zh-CN-roster.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-en-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-en-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-en-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-en-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-en-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-en-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-en-roster-expanded.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-en-roster.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-zh-CN-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-zh-CN-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-zh-CN-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-zh-CN-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-zh-CN-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-zh-CN-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-zh-CN-roster-expanded.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-390-light-zh-CN-roster.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-768-dark-zh-CN-detail-behavior.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-768-dark-zh-CN-detail-capabilities.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-768-dark-zh-CN-detail-identity.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-768-dark-zh-CN-detail-keys.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-768-dark-zh-CN-detail-sessions.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/after-768-dark-zh-CN-draft.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-en-bot-detail.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-en-bots-index.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-en-work.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-zh-CN-bot-detail.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-zh-CN-bots-index.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-dark-zh-CN-work.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-en-bot-detail.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-en-bots-index.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-en-work.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-zh-CN-bot-detail.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-zh-CN-bots-index.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-1280-light-zh-CN-work.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-en-bot-detail.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-en-bots-index.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-en-work.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-zh-CN-bot-detail.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-zh-CN-bots-index.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-dark-zh-CN-work.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-en-bot-detail.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-en-bots-index.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-en-work.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-zh-CN-bot-detail.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-zh-CN-bots-index.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/before-390-light-zh-CN-work.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/state-1280-dark-detail-error.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/state-1280-dark-detail-loading.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/state-1280-dark-detail-not-found.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/state-1280-dark-draft-error.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/state-1280-dark-roster-empty.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/state-1280-dark-roster-error.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/state-1280-dark-roster-loading.png",
+    "openspec/changes/keel-work-ia-reduction/evidence/screens/state-1280-dark-roster-permission.png",
     "openspec/changes/keel-work-ia-reduction/proposal.md",
     "openspec/changes/keel-work-ia-reduction/specs/work-roster/spec.md",
     "openspec/changes/keel-work-ia-reduction/tasks.md",
@@ -3925,7 +3984,6 @@
     "web/src/screens/settings-models.web.test.tsx",
     "web/src/screens/share.tui.test.tsx",
     "web/src/screens/slice5-tui.evidence.test.tsx",
-    "openspec/changes/keel-work-ia-reduction/design/IA.md",
     "web/src/screens/work-navigation.test.tsx"
   ],
   "tests": {
