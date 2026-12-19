@@ -230,6 +230,12 @@ Baseline: `origin/main` `6dd355b6`; sg submodule `30b40c0` (`sg-v1.2.0`).
   passed. The first size mapping grew `default` buttons to 34px and this gate
   caught it (`expected 34 to be 28`); the final mapping is by height
   (`sm/default → sg sm`, `field/lg → sg md`) and the 34/38/28 role ladder holds.
+- `cd web && nsh test --target tui src/screens/settings-about.tui.test.tsx` —
+  3 passed. The CI shard caught the Badge facade's first wrapper: a call site's
+  `alignSelf: "flex-start"` stayed on the inner pill, so the accessible outer
+  wrapper stretched to 696px. The facade now copies layout keys
+  (`alignSelf`/`flexShrink`/margins/box) to the wrapper and keeps visual keys on
+  the pill; the build badge is back under 200px.
 - `node web/kit/gen-registry.mjs --check` — PASS; `node
   scripts/pages-coverage.mjs --check` — PASS.
 - `node scripts/kit-imports.mjs --web web` — clean;
@@ -261,10 +267,10 @@ Baseline: `origin/main` `6dd355b6`; sg submodule `30b40c0` (`sg-v1.2.0`).
 
 ## 6. 2B-1 delivery
 
-- [x] 6.1 Committed the code/spec as `c17df1a4` (the 2B-1 facade and the
-  height-based size fix) and the evidence as `f9b907f6`, with the
-  `🤖jixoai/keel@wedge1⌨️` subject and `🤖 wedge1` trailer; pushed
-  `feat/sg-slice2b`.
+- [x] 6.1 Committed the code/spec as `b5a4f201` (the 2B-1 facade, the
+  height-based size fix and the Badge wrapper layout fix) and the evidence as
+  `580732b9`, with the `🤖jixoai/keel@wedge1⌨️` subject and `🤖 wedge1`
+  trailer; pushed `feat/sg-slice2b`.
 - [x] 6.2 Opened https://github.com/jixoai/keel/pull/521 with `Refs #519`,
   `Refs #485`, the API/icon mapping, the deleted-export list, the behavior
   differences, the verification numbers and the evidence report. It is open
