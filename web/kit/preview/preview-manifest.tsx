@@ -587,6 +587,7 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   TabsVariant: "Type alias declared by web/src/ui/kit/components/tabs.tsx; no runtime value or renderer.",
   ToastTone: "Type alias declared by web/src/ui/kit/components/toast.tsx; no runtime value or renderer.",
   ToastItem: "Interface declared by web/src/ui/kit/components/toast.tsx; no runtime value or renderer.",
+  glassToastTone: "Toast tone mapping helper; not a renderable component.",
   KitResizablePanelGroupProps: "Interface declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.",
   KitResizablePanelProps: "Interface declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.",
   ResizeHandleCommand: "Type alias declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.",

@@ -93,7 +93,7 @@ function ReviewSurface(props: { previewRegistry?: Record<string, unknown>; previ
           <Choice label="主题" value={scheme()} values={["dark", "light"]} onChange={(value) => { const next = value as "dark" | "light"; scheme.set(next); setColorScheme(next); }} />
         </View>
         <Scroll style={{ flex: 1 }} contentStyle={{ padding: space.xl, gap: space.lg }}>
-          <View style={{ padding: space.lg, gap: space.sm, borderWidth: 1, borderColor: color.border, borderRadius: radius.lg, backgroundColor: color.card }}>
+          <View testID={`preview-entry-card-${selected().id}`} style={{ padding: space.lg, gap: space.sm, borderWidth: 1, borderColor: color.border, borderRadius: radius.lg, backgroundColor: color.card }}>
             <Text style={{ fontSize: typeScale.lg, fontWeight: weight.semibold, color: color.foreground }}>{selected().name} · {selected().category} · {selected().source}</Text>
             <Text style={{ color: color.mutedForeground }}>{`scenario=${selected().id}:${variantId()}:${stateId()}:${selected().support[stateId()].supported ? "rendered" : "unsupported-not-rendered"} · section=${selected().section} · renderer=${resolvedName() ?? "unresolved"} · variant=${variantId()} · state=${stateId()} · source=${resolvedName() ? registrySource() : "unresolved"}`}</Text>
             <If when={selected().name === "ContainerProof" && selected().support[stateId()].supported} else={<EntryScenario entry={selected()} options={{ stateId, variantId, previewRegistry: props.previewRegistry, overlayOpen: () => overlayControlOpen(singleOverlayControl, selected().id) }} />}>

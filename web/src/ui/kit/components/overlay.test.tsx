@@ -3,6 +3,7 @@
 // ContextMenu act, Toast dismisses, Empty / Breadcrumb render, and the Dialog
 // frame keeps its header/footer/nav fixed while only the body Scroll moves.
 import { expect, open, test } from "nsh/test";
+import { glassToastTone } from "./toast";
 
 type Box = { x: number; y: number; width: number; height: number; clipped: boolean };
 const layoutOf = (app: { layout: (selector: string) => Box | null }, testID: string): Box => {
@@ -83,6 +84,14 @@ test("TUI: error Toast renders through sg and dismisses", async () => {
   await app.press("id:toast-t-danger >> label:关闭提示");
   await app.waitFor("text:/提示数 1/");
   await app.waitFor("text:新建会话失败", { state: "gone" });
+});
+
+test("TUI: ToastViewport maps the kit tone names onto Solid Glass tones", () => {
+  expect(glassToastTone("default")).toBe("info");
+  expect(glassToastTone("success")).toBe("success");
+  expect(glassToastTone("warning")).toBe("warning");
+  expect(glassToastTone("danger")).toBe("error");
+  expect(glassToastTone(undefined)).toBe("info");
 });
 
 // ---- dialog layout contract ------------------------------------------------

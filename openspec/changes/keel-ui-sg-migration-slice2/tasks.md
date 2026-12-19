@@ -105,7 +105,8 @@ Baseline: `origin/main` `b348fbd0`; sg submodule `30b40c0` (`sg-v1.2.0`).
 - `cd web && nsh test src/ui/kit/components/basic.test.tsx` — 3 passed.
 - `cd web && nsh test src/ui/kit/components/p0.test.tsx` — 3 passed.
 - `cd web && nsh test src/ui/kit/components/container.test.tsx` — 3 passed.
-- `cd web && nsh test src/ui/kit/components/overlay.test.tsx` — 9 passed.
+- `cd web && nsh test src/ui/kit/components/overlay.test.tsx` — 10 passed
+  (including the four-way tone mapping test).
 - `cd web && nsh test src/ui/kit/components/p1-coverage.test.tsx` — 3 passed.
 - `cd web && nsh test src/ui/kit/components/p1-batch2.test.tsx` — 3 passed.
 - `cd web && nsh test src/ui/kit/components/toolbar-followup.test.tsx` — 3
@@ -126,14 +127,35 @@ Baseline: `origin/main` `b348fbd0`; sg submodule `30b40c0` (`sg-v1.2.0`).
 - `pnpm exec openspec validate keel-ui-sg-migration-slice2 --strict` — valid.
 - `git diff --check` — clean.
 
-Evidence: `evidence/2026-12-19-2a-components/` — 36 before/after pairs
-(72 PNGs), 9 entries (8 migrated + the retained NumberInput control) × 1280/390
-× light/dark; 17 changed files, `UNCOVERED=0`, capture errors 0; six TUI
-commands recorded with their pass counts; `report.json` records `baseCommit`
-`b348fbd0`, `diffBase` `b348fbd0`, `sourceDirtyAtCapture` (the 17 files) and the
-`codeCommit` stamped after the delivery commit.
+Evidence: `evidence/2026-12-19-2a-components/` — 36 full before/after pairs plus
+36 component-region pairs (144 PNGs), 9 entries (8 migrated + the retained
+NumberInput control) × 1280/390 × light/dark; 19 changed files, `UNCOVERED=0`,
+capture errors 0; six TUI commands recorded with their pass counts;
+`report.json` records `baseCommit` `b348fbd0`, `diffBase` `b348fbd0`,
+`sourceDirtyAtCapture` (the 19 files) and the `codeCommit` stamped after the
+delivery commit.
 
 NumberInput is the control: it is absent from the changed-file list (retained),
-but its screenshots may differ in the gallery header because the header reports
-the kit's public export counts, which changed when the old compound exports were
-deleted.
+and its component-region pairs are asserted pixel-identical. The full-page pairs
+may differ in the gallery header because the header reports the kit's public
+export counts, which changed when the old compound exports were deleted.
+
+## Review fixes (2026-12-19, NO-MERGE P1s)
+
+- [x] P1-1 `web/kit/preview/components-canvas.tsx`: `PreviewTriggerPopup` and
+  `PreviewContextMenu` accept both sg's `onOpenChange(open: boolean)` and the
+  old `{ open }` event, so the gallery Popover trigger opens again.
+- [x] P1-2 `web/kit/preview/components-canvas.tsx`: the Toast preview passes
+  `onClose` to sg's Toast (not `onDismiss`); the product `ToastViewport`
+  `toasts[]`/`onDismiss` contract is untouched.
+- [x] P1-3 Evidence: Popover/Toast captures force the real overlay open from
+  the preview URL, assert the opened entity's text in both phases, and require
+  their component-region pair to differ. NumberInput's component region is
+  required to be pixel-identical. The report now shows full + component crops
+  and an `Open` column.
+- [x] P1-4 `toast.tsx` exports `glassToastTone` (excluded as a helper);
+  `overlay.test.tsx` asserts `default→info`, `success→success`,
+  `warning→warning`, `danger→error`, `undefined→info`. Mutation check:
+  changing `danger→success` made the suite fail
+  (`9 passed, 1 failed`, `expected "success" to be "error"`); restoring the
+  mapping returned `10 passed, 0 failed`.

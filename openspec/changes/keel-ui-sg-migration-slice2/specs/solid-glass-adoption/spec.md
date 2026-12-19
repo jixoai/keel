@@ -121,10 +121,11 @@ sg counterpart. The shell MUST move only in Slice 3.
 
 ### Requirement: 2A ships visual and TUI evidence
 
-The change MUST ship a script-generated HTML report, before/after screenshots of
-every affected `ComponentsPreview` entry at 1280 and 390 widths in light and
-dark, TUI assertions, changed-file coverage with `UNCOVERED=0`, and the
-`base`/`code` commits plus `sourceDirtyAtCapture`. Nothing may be hand-written.
+The change MUST ship a script-generated HTML report, full-page plus
+component-region before/after screenshots of every affected `ComponentsPreview`
+entry at 1280 and 390 widths in light and dark, TUI assertions, changed-file
+coverage with `UNCOVERED=0`, and the `base`/`code` commits plus
+`sourceDirtyAtCapture`. Nothing may be hand-written.
 
 #### Scenario: the evidence report is reproducible
 
@@ -135,3 +136,13 @@ dark, TUI assertions, changed-file coverage with `UNCOVERED=0`, and the
 - **AND** `report.json` records `baseCommit`, `codeCommit`,
   `sourceDirtyAtCapture` and a coverage row per changed file
 - **AND** the coverage table reports `UNCOVERED=0`
+
+#### Scenario: overlay entries prove the real entity, not the trigger
+
+- **WHEN** the script captures `Popover` and `Toast`
+- **THEN** it forces the real overlay open from the preview URL
+- **AND** it asserts the opened entity's text is visible in both the before and
+  after phases
+- **AND** the before/after component-region pair differs
+- **AND** the retained `NumberInput` control's component-region pair is
+  pixel-identical

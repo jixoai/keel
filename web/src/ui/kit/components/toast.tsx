@@ -25,7 +25,10 @@ export interface ToastItem {
   tone?: ToastTone;
 }
 
-const glassTone = (tone: ToastTone | undefined): "success" | "info" | "warning" | "error" =>
+/** The kit tone names stay the product's (`web/App.tsx` feeds notices
+ * through them); the viewport maps them onto Solid Glass's four tones. Exported
+ * so the TUI suite proves the mapping, not just the rendered card. */
+export const glassToastTone = (tone: ToastTone | undefined): "success" | "info" | "warning" | "error" =>
   tone === "success" ? "success" : tone === "warning" ? "warning" : tone === "danger" ? "error" : "info";
 
 /** A toast layer fed by a list: the shape the kit's callers already use. */
@@ -44,7 +47,7 @@ export function ToastViewport(props: {
           <GlassToast
             title={item().title}
             description={item().description}
-            tone={glassTone(item().tone)}
+            tone={glassToastTone(item().tone)}
             closeLabel="关闭提示"
             onClose={() => props.onDismiss?.(item().id)}
             testID={`toast-${item().id}`}
