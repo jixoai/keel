@@ -162,8 +162,8 @@ because sg has no group primitive.
 - **THEN** `default → sg primary`, `secondary/ghost/outline/destructive → the
   same-named sg variant`, and `link → sg ghost` with the kit's `primary` ink and
   an underline (sg has no link variant)
-- **AND** `size` maps `sm → sm`, `default → md`, `field → md`, `lg → lg`, and
-  `icon` is a square `md`
+- **AND** `size` maps `sm/default → sg sm` (28px), `field/lg → sg md`
+  (34px), and `icon` is the kit's 28px square
 - **AND** `icon`/`iconTrailing` map to the leading/trailing composed slots,
   `invalid` adds the kit's destructive ring, `loading` uses sg's Spinner,
   `selected`/`disabled`/`onPress`/`accessibilityLabel`/`testID` pass through

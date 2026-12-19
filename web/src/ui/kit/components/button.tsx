@@ -8,7 +8,7 @@
 // | prop | type | default | notes |
 // |---|---|---|---|
 // | variant | "default" \| "secondary" \| "ghost" \| "outline" \| "destructive" \| "link" | "default" | mapped to sg `primary`/`secondary`/`ghost`/`outline`/`destructive`; `link` has no sg variant and is drawn as `ghost` with the kit ink and an underline |
-// | size | "sm" \| "default" \| "lg" \| "field" \| "icon" | "default" | sg `sm`/`md`/`lg` (field→md, default→md); `icon` is a square `md` |
+// | size | "sm" \| "default" \| "lg" \| "field" \| "icon" | "default" | mapped by height: sm/default→sg sm (28), field/lg→sg md (34); `icon` is the kit's 28px square |
 // | label | string? | – | text content; omit when `children` carries it |
 // | icon | IconName? | – | leading Keel glyph; aliased to the sg set where it exists, drawn by Keel `Icon` otherwise |
 // | iconTrailing | IconName? | – | trailing glyph (menus, disclosure) |
@@ -33,7 +33,7 @@
 //   when they change.
 // - `ButtonGroup` has no sg equivalent and stays the kit's View row.
 // - Behavior differences (link surface, disabled fade 0.42 instead of 0.5,
-//   sg's size ladder 28/34/40 vs 24/28/32, hover/active wrapping) are recorded
+//   sm 24→28 and lg 32→34 by sg's ladder, hover/active wrapping) are recorded
 //   in the change spec.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
@@ -45,17 +45,21 @@ import {
 } from "../../solid-glass";
 import { Icon, type IconName } from "../../icons";
 import { color, space, weight } from "../tokens";
-import { invalidRing, mergeStyle, touchTargetStyle, type ControlSize } from "./styles";
+import { controlHeight, invalidRing, mergeStyle, touchTargetStyle, type ControlSize } from "./styles";
 import { glassIconName } from "./icon-alias";
 import { TouchTargetContext } from "./touch-target";
 
 export type ButtonVariant = "default" | "secondary" | "ghost" | "outline" | "destructive" | "link";
 export type ButtonSize = ControlSize | "icon";
 
-/** Keel's size ladder → Solid Glass's three control sizes. `field` (34px) and
- * `default` (28px) both land on sg `md` (34px); `icon` is a square `md`. */
+/** Keel's size ladder → Solid Glass's three control sizes, chosen by height:
+ * `default` (28px) and `sm` land on sg `sm` (28px); `field` (34px) and `lg`
+ * land on sg `md` (34px). `icon` keeps the kit's 28px square. */
 const glassSizeOf = (size: ButtonSize | ControlSize | undefined): GlassControlSize =>
-  size === "sm" ? "sm" : size === "lg" ? "lg" : "md";
+  size === "lg" || size === "field" ? "md" : "sm";
+
+/** The kit's `size="icon"` square: the old default height, 28px. */
+const SQUARE_PX = controlHeight("default");
 
 /** Solid Glass's button metrics, repeated only so the composed label/icon use
  * the same type sizes as the slot sg would have drawn. */
@@ -134,7 +138,7 @@ export function Button(props: {
           onPress={props.onPress}
           style={mergeStyle(
             square()
-              ? { width: ICON_BOX[glassSize()], height: ICON_BOX[glassSize()], paddingHorizontal: space.none, gap: space.none }
+              ? { width: SQUARE_PX, height: SQUARE_PX, paddingHorizontal: space.none, gap: space.none }
               : null,
             props.invalid ? invalidRing() : null,
             props.style,
