@@ -27,6 +27,7 @@
 import { effect, mount, platform, signal, Storage, Text, View, windowSize } from "nsh";
 import { t } from "nsh/i18n";
 import { Scrollbar } from "nsh/base";
+import { Head } from "nsh/web";
 
 import type { SessionSummary } from "./src/data/contract";
 import { setClientCapabilities } from "./src/data/capabilities";
@@ -62,7 +63,7 @@ import { canShareResource, openSessionShare } from "./src/data/shares";
 import { can } from "./src/data/permissions";
 import { applyPluginInventory, installPluginRuntime } from "./src/plugins";
 import { restoreAppearance } from "./src/ui/appearance";
-import { restoreLocale } from "./src/ui/locale";
+import { documentLang, restoreLocale, syncDocumentLang } from "./src/ui/locale";
 import { type IconName } from "./src/ui/icons";
 import {
   AlertDialog,
@@ -715,6 +716,13 @@ export function App() {
     localeApplied = true;
     void restoreLocale();
   });
+  // The page's `<html lang>` follows the language in force (screen readers and
+  // font shaping): the settings page's change and a system-language change
+  // while `system` is chosen both land here. A native host and a terminal have
+  // no page, so `syncDocumentLang` is a no-op there.
+  effect(() => {
+    syncDocumentLang();
+  });
   // … and the primary navigation's collapsed state, so the system bar's toggle
   // agrees with the shell on the first frame (a settings-only launch never
   // mounts the books shell).
@@ -776,6 +784,12 @@ export function App() {
           shellWindowSurface(currentShellHost()) === "theme" ? color.background : "transparent",
       }}
     >
+      {/* The page's language (issue #506): `nsh/web`'s Head is the web page's
+          `<html lang>` (the runtime owns that attribute and rewrites it from
+          the mounted head), so the language the app shows reaches screen
+          readers and font shaping. Native hosts and a terminal have no page
+          and ignore it. */}
+      <Head lang={documentLang()} />
       {/* The global system bar: brand / drag area, the plugin top-band slot and
           the system controls. It is the app's top-level chrome on every route;
           the screens below keep their own toolbars. */}

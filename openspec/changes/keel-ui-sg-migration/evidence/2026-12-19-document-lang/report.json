@@ -1,0 +1,118 @@
+{
+  "issue": "jixoai/keel#506",
+  "generatedAt": "2026-12-19T09:46:41.658Z",
+  "codeCommit": "2c9995f595bdbfccd3ad24868fa9796c2fcb25b5",
+  "branch": "fix/document-lang",
+  "sourceDirtyAtCapture": [
+    "M openspec/changes/keel-ui-sg-migration/evidence/2026-12-19-stock-theme/capture.mjs",
+    "M web/App.tsx",
+    "M web/nsh.lock",
+    "M web/src/ui/locale.test.ts",
+    "M web/src/ui/locale.ts",
+    "?? openspec/changes/keel-ui-sg-migration/evidence/2026-12-19-document-lang/"
+  ],
+  "build": {
+    "id": "fixed",
+    "root": "/tmp/keel-506-build/Keel",
+    "indexSha256": "bfe3ec8c2c24873d9246066821f8474af318f96c28d98ba1be16d2fc632c2ab9",
+    "bytes": 6986
+  },
+  "control": {
+    "id": "control",
+    "root": "/tmp/keel-stock-builds/after/Keel",
+    "indexSha256": "f6d12b41d59bfc9ff89910331e1cae5b724f8e4099b18f3ba1bd102b198f0c59",
+    "bytes": 6914
+  },
+  "locales": [
+    {
+      "id": "en",
+      "cdp": "en-US",
+      "expectedLang": "en"
+    },
+    {
+      "id": "zh",
+      "cdp": "zh-CN",
+      "expectedLang": "zh-CN"
+    }
+  ],
+  "rows": [
+    {
+      "phase": "fixed",
+      "locale": "en",
+      "expectedLang": "en",
+      "lang": "en",
+      "cjk": 190,
+      "textLength": 665,
+      "title": "Keel",
+      "sample": "Work 4 Work New project New Bots Projects Sessions 客服一号 客服专员 6 items 新会话 · Just "
+    },
+    {
+      "phase": "fixed",
+      "locale": "zh",
+      "expectedLang": "zh-CN",
+      "lang": "zh-CN",
+      "cjk": 295,
+      "textLength": 432,
+      "title": "Keel",
+      "sample": "工作台 4 工作 新建项目 新建 智能体 项目 会话 客服一号 客服专员 6 条 新会话 · 刚刚 还没有消息 刚刚 发布审批 等待确认 是否在 22:00–2"
+    },
+    {
+      "phase": "control",
+      "locale": "en",
+      "expectedLang": "en",
+      "lang": "en",
+      "cjk": 190,
+      "textLength": 665,
+      "title": "Keel",
+      "sample": "Work 4 Work New project New Bots Projects Sessions 客服一号 客服专员 6 items 新会话 · Just "
+    },
+    {
+      "phase": "control",
+      "locale": "zh",
+      "expectedLang": "zh-CN",
+      "lang": "en",
+      "cjk": 295,
+      "textLength": 432,
+      "title": "Keel",
+      "sample": "工作台 4 工作 新建项目 新建 智能体 项目 会话 客服一号 客服专员 6 条 新会话 · 刚刚 还没有消息 刚刚 发布审批 等待确认 是否在 22:00–2"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "fixed/en: <html lang> is en",
+      "pass": true,
+      "detail": "lang=en expected=en"
+    },
+    {
+      "name": "fixed/en: the page rendered copy",
+      "pass": true,
+      "detail": "textLength=665 cjk=190"
+    },
+    {
+      "name": "fixed/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "fixed/zh: the page rendered copy",
+      "pass": true,
+      "detail": "textLength=432 cjk=295"
+    },
+    {
+      "name": "fixed/zh: Chinese copy and Chinese page language together",
+      "pass": true,
+      "detail": "lang=zh-CN cjk=295 sample=\"工作台 4 工作 新建项目 新建 智能体 项目 会话 客服一号 客服专员 6 条 新会话 · 刚刚 还没有消息 刚刚 发布审批 等待确认 是否在 22:00–2\""
+    },
+    {
+      "name": "control/en: control build reproduced #506 (lang stayed en under zh)",
+      "pass": true,
+      "detail": "lang=en cjk=190"
+    },
+    {
+      "name": "control/zh: control build reproduced #506 (lang stayed en under zh)",
+      "pass": true,
+      "detail": "lang=en cjk=295"
+    }
+  ],
+  "allPass": true
+}
