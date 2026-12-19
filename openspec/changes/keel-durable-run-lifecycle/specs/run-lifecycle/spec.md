@@ -346,10 +346,11 @@ On SQLite, BeginStop and every Run creation/input-append transaction MUST use `B
 - **AND** neither Run is omitted from the target list
 
 #### Scenario: historical attempts select the latest lease epoch
-- **GIVEN** a target Run has no active attempt but several historical attempts
+- **GIVEN** a running/canceling target has no active attempt but several historical attempts
 - **WHEN** stop snapshots it
 - **THEN** `run_cancels.attempt_id` is the attempt with greatest `lease_epoch` (tie by attempt_id)
 - **AND** its pre-mutation status/lease selects the outcome
+- **AND** queued/pending targets never select historical attempts
 
 #### Scenario: finish interleaving is terminal
 - **GIVEN** a running Run is finishing concurrently with BeginStop
@@ -451,6 +452,7 @@ Claim admission closing a Run as unschedulable MUST write exactly one registered
 - **WHEN** claim closes H
 - **THEN** H is failed with one attemptless `run.admission_failed` and no `run.finished`
 - **AND** Q becomes head pending in the same transaction
+- **AND** if H is a direct pending head with no session queue row, queue cleanup is a no-op
 - **AND** no later claim can observe H as runnable
 
 #### Scenario: migration done row has no execution event
@@ -557,15 +559,21 @@ The registry MUST include `run.cancel_requested`, `run.canceled` and `run.admiss
 - **THEN** outcome is `attempt_expired` from the pre-mutation snapshot, not `attempt_abandoned`
 - **AND** Finish on a live running attempt with an expired lease still yields `attempt_canceled`
 
+#### Scenario: release abandons a live canceling attempt
+- **GIVEN** a canceling Run still has a live running attempt and Release is called
+- **WHEN** Release commits
+- **THEN** the attempt becomes abandoned and Run becomes canceled in the same transaction
+- **AND** `run.canceled` outcome is `attempt_abandoned`; Run does not remain canceling
+
 ### Requirement: Cancel event payloads are attempt-conditional
 
-`run.canceled` payloads MUST carry run/task and statusBefore/After. `attemptId` MUST be present only when an attempt exists and MUST NOT be fabricated for queued/pending/recovery/spawn/migration. Stop-triggered events MUST also carry stop id/epoch/scope; recovery/migration omit them. `run.admission_failed` carries run/task, outcome/reason and no attempt.
+`run.canceled` MUST carry run/task and statusBefore/After. `attemptId` appears only when an applicable attempt exists; genuinely attemptless queued/pending/spawn/recovery/migration omit it. Migration canceled's synthetic attempt is audit-only and omitted; a canceling recovery with expired attempt MAY include it. Stop-triggered events also carry stop id/epoch/scope; recovery/migration omit them. `run.admission_failed` carries run/task, outcome/reason and no attempt.
 
 #### Scenario: attemptless cancel payloads omit attempt
-- **GIVEN** queued, recovery, spawn, migration or pending terminal paths
+- **GIVEN** genuinely attemptless queued/pending/spawn paths and migration canceled (synthetic audit)
 - **WHEN** their `run.canceled` event is written
 - **THEN** statusBefore/statusAfter are present and attemptId is absent
-- **AND** no synthetic attempt id is fabricated
+- **AND** recovery of a canceling Run with an expired attempt may carry that attemptId
 
 #### Scenario: admission failure payload is attemptless
 - **WHEN** `run.admission_failed` is written
