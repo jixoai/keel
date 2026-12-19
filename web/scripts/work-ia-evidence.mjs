@@ -72,6 +72,7 @@ const git = (...args) => {
   try { return execFileSync("git", args, { cwd: REPO }).toString().trim(); } catch { return ""; }
 };
 const baseCommit = (git("merge-base", "origin/main", "HEAD") || git("rev-parse", "HEAD")).slice(0, 8);
+const mainHead = (git("rev-parse", "origin/main") || "").slice(0, 8);
 const codeCommit = git("rev-parse", "HEAD").slice(0, 8);
 const sourceDirtyAtCapture = git("status", "--porcelain").length > 0;
 
@@ -267,6 +268,7 @@ const report = {
   issue: ["#530", "#371"],
   capturedAt: new Date().toISOString(),
   baseCommit,
+  mainHead,
   codeCommit,
   sourceDirtyAtCapture,
   views: { before: ["1280", "390"], after: ["1280", "390"], schemes: ["dark", "light"] },
@@ -292,7 +294,7 @@ th{background:#f3f4f6}.ok{color:#0f7b4f;font-weight:600}.bad{color:#b42318;font-
 figure{margin:0;background:#fff;border:1px solid #e5e7eb;padding:8px}img{width:100%;height:auto;display:block}
 figcaption{font-size:12px;color:#6b7280;margin-top:6px}.meta{color:#6b7280}</style>
 <h1>工作 IA 减法 · 证据</h1>
-<p class="meta">change keel-work-ia-reduction · Refs #530 · #371 · base ${esc(baseCommit)} · code ${esc(codeCommit)} · dirty=${esc(sourceDirtyAtCapture)} · ${esc(report.capturedAt)}</p>
+<p class="meta">change keel-work-ia-reduction · Refs #530 · #371 · base ${esc(baseCommit)} · main ${esc(mainHead)} · code ${esc(codeCommit)} · dirty=${esc(sourceDirtyAtCapture)} · ${esc(report.capturedAt)}</p>
 <h2>门禁</h2><table><tr><th>检查</th><th>结果</th><th>细节</th></tr>${checks.map((check) => `<tr><td>${esc(check.label)}</td><td class="${check.ok ? "ok" : "bad"}">${check.ok ? "PASS" : "FAIL"}</td><td>${esc(JSON.stringify(check.detail))}</td></tr>`).join("")}</table>
 <h2>变更文件覆盖（UNCOVERED=${esc(uncovered.length)}）</h2><table><tr><th>文件</th><th>删除</th><th>证据</th></tr>${coverage.map((row) => `<tr><td>${esc(row.file)}</td><td>${row.deleted ? "是" : ""}</td><td>${esc(row.screens.join(", "))}</td></tr>`).join("")}</table>
 <h2>截图</h2><div class="grid">${screenshots.map((entry) => `<figure><img src="screens/${esc(entry.file)}" alt="${esc(entry.note)}"><figcaption><b>${esc(entry.step)}</b> · ${esc(entry.note)}<br>${esc(entry.file)}</figcaption></figure>`).join("")}</div>

@@ -4,9 +4,10 @@
     "#530",
     "#371"
   ],
-  "capturedAt": "2026-12-19T16:16:56.067Z",
+  "capturedAt": "2026-12-19T17:36:09.385Z",
   "baseCommit": "e8ce5957",
-  "codeCommit": "19cc971c",
+  "mainHead": "6f704b8d",
+  "codeCommit": "e4a91942",
   "sourceDirtyAtCapture": true,
   "views": {
     "before": [
@@ -42,7 +43,7 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 407801
+      "bytes": 407690
     },
     {
       "file": "before-390-dark-work.png",
@@ -84,28 +85,28 @@
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 300251
+      "bytes": 300219
     },
     {
       "file": "after-1280-dark-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 308332
+      "bytes": 308609
     },
     {
       "file": "after-1280-dark-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 319212
+      "bytes": 319273
     },
     {
       "file": "after-1280-dark-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 262084
+      "bytes": 263289
     },
     {
       "file": "after-390-dark-roster.png",
@@ -133,21 +134,21 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 152543
+      "bytes": 152780
     },
     {
       "file": "after-390-dark-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 132466
+      "bytes": 132491
     },
     {
       "file": "after-390-dark-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 106021
+      "bytes": 106890
     },
     {
       "file": "before-1280-light-work.png",
@@ -168,7 +169,7 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 407801
+      "bytes": 407690
     },
     {
       "file": "before-390-light-work.png",
@@ -210,28 +211,28 @@
       "step": "after-1b",
       "note": "Draft page: no Session is created before the first message",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 300251
+      "bytes": 300219
     },
     {
       "file": "after-1280-light-detail-identity.png",
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 308332
+      "bytes": 308705
     },
     {
       "file": "after-1280-light-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 319212
+      "bytes": 319281
     },
     {
       "file": "after-1280-light-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 262084
+      "bytes": 263799
     },
     {
       "file": "after-390-light-roster.png",
@@ -259,28 +260,28 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 152543
+      "bytes": 152912
     },
     {
       "file": "after-390-light-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 132466
+      "bytes": 132555
     },
     {
       "file": "after-390-light-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 105685
+      "bytes": 107252
     },
     {
       "file": "after-1280-dark-roster-en.png",
       "step": "after-i18n",
       "note": "English roster labels",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 239603
+      "bytes": 239749
     }
   ],
   "steps": [
@@ -1114,6 +1115,27 @@
       ]
     },
     {
+      "file": "web/src/plugins/slots.tui.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/approval-prompt.tui.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/approval-visibility.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
       "file": "web/src/screens/books/accounts.tsx",
       "deleted": false,
       "screens": [
@@ -1166,6 +1188,14 @@
       ]
     },
     {
+      "file": "web/src/screens/books/nav-model.test.ts",
+      "deleted": false,
+      "screens": [
+        "after-390-dark-roster.png",
+        "after-1280-dark-detail-identity.png"
+      ]
+    },
+    {
       "file": "web/src/screens/books/nav-model.ts",
       "deleted": false,
       "screens": [
@@ -1188,10 +1218,38 @@
       ]
     },
     {
+      "file": "web/src/screens/command-palette.tui.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/composer-queue-preview.tui.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-draft.png"
+      ]
+    },
+    {
       "file": "web/src/screens/composer.tsx",
       "deleted": false,
       "screens": [
         "after-1280-dark-draft.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/conversation-i18n.tui.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/conversation.tui.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
       ]
     },
     {
@@ -1209,7 +1267,35 @@
       ]
     },
     {
+      "file": "web/src/screens/oar-run.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/open-intelligent.tui.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
       "file": "web/src/screens/session-list.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/settings-about.tui.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/settings-models.web.test.tsx",
       "deleted": false,
       "screens": [
         "after-1280-dark-roster.png"
@@ -1224,6 +1310,13 @@
     },
     {
       "file": "web/src/screens/share.tui.test.tsx",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/src/screens/slice5-tui.evidence.test.tsx",
       "deleted": false,
       "screens": [
         "after-1280-dark-roster.png"
