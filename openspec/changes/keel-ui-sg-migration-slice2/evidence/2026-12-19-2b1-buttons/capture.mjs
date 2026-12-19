@@ -44,7 +44,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -68,7 +68,8 @@ const dirs = {
   afterApp: path.resolve(arg("after-app", "/tmp/keel-slice2b-after-app/Keel")),
   beforeLogin: path.resolve(arg("before-login", "/tmp/keel-slice2b-before-login/LoginEvidence")),
   afterLogin: path.resolve(arg("after-login", "/tmp/keel-slice2b-after-login/LoginEvidence")),
-  afterIcons: path.resolve(arg("after-icons", "/tmp/keel-slice2b-after-icons/IconMatrix")),
+  afterIcons: path.resolve(arg("after-icons", "/tmp/keel-slice2b-after-facade/FacadeEvidence")),
+  afterDialog: path.resolve(arg("after-dialog", "/tmp/keel-slice2b-after-dialog/DialogEvidence")),
 };
 const baseCommit = arg("base-commit", "6dd355b6");
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
@@ -92,16 +93,19 @@ const KIT_ENTRIES = [
 ];
 
 const SCREENS = [
-  { id: "Board", path: "/board", wait: '[data-testid="board-page"]' },
-  { id: "Records", path: "/records", wait: '[data-testid="records-head"], [data-testid="page-permission"], [data-testid="records-unavailable"]' },
-  { id: "Teams", path: "/teams", wait: '[data-testid="teams-chapter"]' },
-  { id: "SettingsModels", path: "/settings/models", wait: '[data-testid="settings-section-body"]' },
-  { id: "Plugins", path: "/plugins", wait: '[data-testid="plugins-scroll"], [data-testid="plugins-no-permission"], [data-testid="plugins-error"]' },
+  { id: "Board", path: "/board", wait: '[data-testid="board-page"]', crop: '[data-testid="board-page"]' },
+  { id: "Records", path: "/records", wait: '[data-testid="records-head"], [data-testid="page-permission"], [data-testid="records-unavailable"]', crop: '[data-testid="records-page-scroll"], [data-testid="records-unavailable"]' },
+  { id: "Teams", path: "/teams", wait: '[data-testid="teams-chapter"]', crop: '[data-testid="teams-chapter"]' },
+  { id: "TeamsDetail", path: "/teams/bfb7f85f-1111-4111-8111-bfb7f85fbfb7", wait: '[data-testid="team-page"]', crop: '[data-testid="team-page"]' },
+  { id: "SettingsModels", path: "/settings/models", wait: '[data-testid="settings-section-body"]', crop: '[data-testid="settings-section-body"]' },
+  { id: "SettingsAbout", path: "/settings/about", wait: '[data-testid="settings-about"]', crop: '[data-testid="settings-about"]' },
+  { id: "Plugins", path: "/plugins", wait: '[data-testid="plugins-scroll"], [data-testid="plugins-no-permission"], [data-testid="plugins-error"]', crop: '[data-testid="plugins-scroll"], [data-testid="plugins-no-permission"], [data-testid="plugins-error"]' },
 ];
 
 const APP_APPEARANCE_KEY = "nsh:com.fde2e.keel:keel:appearance";
 const LOGIN_APPEARANCE_KEY = "nsh:com.fde2e.keel.loginevidence:keel:appearance";
-const ICONS_APPEARANCE_KEY = "nsh:com.fde2e.keel.iconmatrix:keel:appearance";
+const ICONS_APPEARANCE_KEY = "nsh:com.fde2e.keel.facadeevidence:keel:appearance";
+const DIALOG_APPEARANCE_KEY = "nsh:com.fde2e.keel.dialogevidence:keel:appearance";
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
@@ -224,6 +228,20 @@ class Chrome {
     });
     await this.cdp("Page.enable");
     await this.cdp("Runtime.enable");
+    // Freeze the wall clock before any app script runs: the Board queue and
+    // other screens print relative times, and the before/after pair must not
+    // change with the capture minute.
+    await this.cdp("Page.addScriptToEvaluateOnNewDocument", {
+      source: `(() => {
+        const fixed = Date.parse("2026-12-19T12:00:00Z");
+        const RealDate = Date;
+        class FixedDate extends RealDate {
+          constructor(...parts) { super(...(parts.length === 0 ? [fixed] : parts)); }
+          static now() { return fixed; }
+        }
+        window.Date = FixedDate;
+      })();`,
+    });
     return this;
   }
   cdp(method, params = {}, timeout = 20000) {
@@ -285,10 +303,14 @@ class Chrome {
     await this.wait(`!!document.querySelector('.nsh-scheme-${theme}')`, 15000).catch(() => {});
     await pause(220);
   }
-  async screenshot(file) {
+  async screenshot(file, clip) {
     await this.evaluate("document.fonts.ready.then(() => true)");
     await pause(180);
-    const { data } = await this.cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+    const { data } = await this.cdp("Page.captureScreenshot", {
+      format: "png",
+      captureBeyondViewport: false,
+      ...(clip ? { clip: { ...clip, scale: 1 } } : {}),
+    });
     const buffer = Buffer.from(data, "base64");
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, buffer);
@@ -390,11 +412,23 @@ async function captureKit(chrome, base, item, state, viewport, theme) {
   await pause(240);
   return chrome.evaluate(`(() => {
     const text = document.body.innerText;
+    const card = document.querySelector('[data-testid="preview-entry-card-' + ${JSON.stringify(item.id)} + '"]');
+    let clip = null;
+    if (card) {
+      const r = card.getBoundingClientRect();
+      const pad = 10;
+      const left = Math.max(0, Math.floor(r.left - pad));
+      const top = Math.max(0, Math.floor(r.top - pad));
+      const right = Math.min(window.innerWidth, Math.ceil(r.right + pad));
+      const bottom = Math.min(window.innerHeight, Math.ceil(r.bottom + pad));
+      if (right - left > 1 && bottom - top > 1) clip = { x: left, y: top, width: right - left, height: bottom - top };
+    }
     return {
       missing: text.includes("missing: " + ${JSON.stringify(item.id)}),
       unsupported: text.includes("此状态不支持预览"),
       scenario: (text.split("\\n").find((line) => line.startsWith("scenario=")) ?? "").trim(),
       bodyLength: text.length,
+      clip,
     };
   })()`);
 }
@@ -404,10 +438,20 @@ async function captureScreen(chrome, base, screen, viewport, theme, storageKey) 
   await chrome.navigateWithAppearance(`${base}${screen.path}?fixture=1`, theme, storageKey);
   await chrome.wait(`document.querySelector(${JSON.stringify(screen.wait)})`, 30000);
   await pause(1800);
-  return chrome.evaluate(`(() => ({
-    bodyLength: document.body.innerText.length,
-    title: document.title,
-  }))()`);
+  return chrome.evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(screen.crop)});
+    let clip = null;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      const pad = 8;
+      const left = Math.max(0, Math.floor(r.left - pad));
+      const top = Math.max(0, Math.floor(r.top - pad));
+      const right = Math.min(window.innerWidth, Math.ceil(r.right + pad));
+      const bottom = Math.min(window.innerHeight, Math.ceil(r.bottom + pad));
+      if (right - left > 1 && bottom - top > 1) clip = { x: left, y: top, width: right - left, height: bottom - top };
+    }
+    return { bodyLength: document.body.innerText.length, title: document.title, clip };
+  })()`);
 }
 
 async function captureLogin(chrome, base, viewport, theme) {
@@ -415,10 +459,38 @@ async function captureLogin(chrome, base, viewport, theme) {
   await chrome.navigateWithAppearance(`${base}/`, theme, LOGIN_APPEARANCE_KEY);
   await chrome.wait(`document.querySelector('[data-testid="login-gate"]')`, 30000);
   await pause(400);
-  return chrome.evaluate(`(() => ({
-    bodyLength: document.body.innerText.length,
-    hasGate: !!document.querySelector('[data-testid="login-gate"]'),
-  }))()`);
+  // The gate starts with an empty form, so the primary button is disabled.
+  // Fill both native fields to capture the enabled (solid primary) face too.
+  await chrome.evaluate(`(() => {
+    const set = (selector, value) => {
+      const el = document.querySelector(selector);
+      if (!el) return false;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    };
+    return {
+      username: set('input[aria-label="Username"]', "evidence-user"),
+      password: set('input[aria-label="Password"]', "evidence-password"),
+    };
+  })()`);
+  await pause(350);
+  return chrome.evaluate(`(() => {
+    const el = document.querySelector('[data-testid="login-gate"]');
+    let clip = null;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      const pad = 8;
+      const left = Math.max(0, Math.floor(r.left - pad));
+      const top = Math.max(0, Math.floor(r.top - pad));
+      const right = Math.min(window.innerWidth, Math.ceil(r.right + pad));
+      const bottom = Math.min(window.innerHeight, Math.ceil(r.bottom + pad));
+      if (right - left > 1 && bottom - top > 1) clip = { x: left, y: top, width: right - left, height: bottom - top };
+    }
+    return { bodyLength: document.body.innerText.length, hasGate: !!el, clip };
+  })()`);
 }
 
 function iconNames() {
@@ -450,12 +522,149 @@ async function captureIconMatrix(chrome, base, viewport, theme, names) {
   })()`);
 }
 
+
+const FACADE_PROBE = `(() => {
+  const parse = (s) => { const m = s.match(/rgba?\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)(?:,\\s*([\\d.]+))?\\)/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
+  const lum = (c) => { const x = c.slice(0,3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]; };
+  const composite = (fg, bg) => [0,1,2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
+  const bgOf = (el) => { let n = (getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)" && el.firstElementChild) ? el.firstElementChild : el; let acc = [255,255,255]; while (n) { const p = parse(getComputedStyle(n).backgroundColor); if (p && p[3] > 0) { acc = composite(p, acc); if (p[3] >= 0.999) break; } n = n.parentElement; } return acc; };
+  const fgOf = (el) => { const nodes = [...el.querySelectorAll("*")].filter((n) => n.children.length === 0 && (n.textContent || "").trim() === "Aa"); const n = nodes[0] ?? el; return parse(getComputedStyle(n).color) ?? [0,0,0,1]; };
+  const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return +(((Math.max(l1,l2) + 0.05) / (Math.min(l1,l2) + 0.05)).toFixed(2)); };
+  const out = { contrast: { badges: {}, buttons: {} }, sizes: {}, opacity: {}, selected: {} };
+  for (const v of ["default","secondary","destructive","outline","success","warning","info","ghost"]) {
+    const el = document.querySelector('[data-testid="facade-badge-' + v + '"]');
+    if (el) out.contrast.badges[v] = ratio(fgOf(el), bgOf(el));
+  }
+  for (const v of ["default","secondary","outline","ghost","destructive","link"]) {
+    const el = document.querySelector('[data-testid="facade-button-' + v + '"]');
+    if (el) out.contrast.buttons[v] = ratio(fgOf(el), bgOf(el));
+  }
+  const h = (id) => { const el = document.querySelector('[data-testid="' + id + '"]'); return el ? Math.round(el.getBoundingClientRect().height) : null; };
+  const w = (id) => { const el = document.querySelector('[data-testid="' + id + '"]'); return el ? Math.round(el.getBoundingClientRect().width) : null; };
+  out.sizes = {
+    badge: h("facade-badge-default"),
+    button: { sm: h("facade-size-sm"), default: h("facade-size-default"), lg: h("facade-size-lg"), field: h("facade-size-field"), icon: h("facade-size-icon") },
+    iconbutton: { default: w("facade-size-iconbutton-default"), sm: w("facade-size-iconbutton-sm"), lg: w("facade-size-iconbutton-lg"), field: w("facade-size-iconbutton-field") },
+  };
+  const glyph = document.querySelector('[data-testid="facade-size-iconbutton-default"] canvas');
+  out.sizes.iconbuttonGlyph = glyph ? Math.round(glyph.getBoundingClientRect().width) : null;
+  for (const id of ["facade-state-selected","facade-state-selected-primary","facade-state-loading","facade-state-disabled","facade-state-interactive","facade-state-iconbutton-selected"]) {
+    const el = document.querySelector('[data-testid="' + id + '"]');
+    if (el) out.opacity[id] = getComputedStyle(el).opacity;
+  }
+  const primary = document.querySelector('[data-testid="facade-button-default"]');
+  const selectedPrimary = document.querySelector('[data-testid="facade-state-selected-primary"]');
+  out.selected.primary = primary ? getComputedStyle(primary).backgroundColor : null;
+  out.selected.primarySelected = selectedPrimary ? getComputedStyle(selectedPrimary).backgroundColor : null;
+  const selectedIcon = document.querySelector('[data-testid="facade-state-iconbutton-selected"]');
+  out.selected.iconbutton = selectedIcon ? getComputedStyle(selectedIcon).backgroundColor : null;
+  return out;
+})()`;
+
+async function captureFacadeProbe(chrome, base, viewport, theme) {
+  await chrome.viewport(viewport.width, viewport.height);
+  await chrome.navigateWithAppearance(`${base}/`, theme, ICONS_APPEARANCE_KEY);
+  await chrome.wait(`document.querySelector('[data-testid="facade-contrast-badges"]')`, 30000);
+  await pause(300);
+  return chrome.evaluate(FACADE_PROBE);
+}
+
+const clipOf = async (chrome, testID, pad = 8) => chrome.evaluate(`(() => {
+  const el = document.querySelector('[data-testid=' + JSON.stringify(${JSON.stringify(testID)}) + ']');
+  if (!el) return null;
+  el.scrollIntoView({ block: "center", inline: "nearest" });
+  const r = el.getBoundingClientRect();
+  const left = Math.max(0, Math.floor(r.left - ${pad}));
+  const top = Math.max(0, Math.floor(r.top - ${pad}));
+  const right = Math.min(window.innerWidth, Math.ceil(r.right + ${pad}));
+  const bottom = Math.min(window.innerHeight, Math.ceil(r.bottom + ${pad}));
+  return right - left > 1 && bottom - top > 1 ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+})()`);
+
+async function captureFacadeStates(chrome, base, viewport, theme, errors) {
+  await chrome.viewport(viewport.width, viewport.height);
+  await chrome.navigateWithAppearance(`${base}/`, theme, ICONS_APPEARANCE_KEY);
+  await chrome.wait(`document.querySelector('[data-testid="facade-states"]')`, 30000);
+  await pause(300);
+  const shots = [];
+  const shoot = async (state, testID, action) => {
+    await chrome.evaluate(`document.querySelector('[data-testid=' + JSON.stringify(${JSON.stringify(testID)}) + ']').scrollIntoView({ block: "center", inline: "nearest" })`);
+    await pause(120);
+    if (action) await action();
+    const clip = await clipOf(chrome, testID);
+    if (!clip) {
+      errors.push(`state ${state} ${viewport.name} ${theme}: no clip`);
+      return;
+    }
+    const file = path.join(outDir, "shots", "state", `${state}-${viewport.name}-${theme}.png`);
+    const buffer = await chrome.screenshot(file, clip);
+    shots.push({ state, viewport: viewport.name, height: viewport.height, theme, file: rel(file), sha256: sha256(buffer), brightness: brightnessOfPng(buffer) });
+  };
+  for (const [state, id] of [["selected", "facade-state-selected"], ["selected-primary", "facade-state-selected-primary"], ["loading", "facade-state-loading"], ["disabled", "facade-state-disabled"]]) {
+    await shoot(state, id);
+  }
+  const interactive = "facade-state-interactive";
+  await shoot("hover", interactive, async () => {
+    const point = await chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="${interactive}"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+    await pause(250);
+  });
+  await shoot("focus", interactive, async () => {
+    await chrome.evaluate(`document.querySelector('[data-testid="${interactive}"]').focus()`);
+    await pause(200);
+  });
+  await shoot("tooltip", "facade-tooltip-button", async () => {
+    const point = await chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="facade-tooltip-button"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+    await pause(900);
+    const text = await chrome.evaluate("document.body.innerText");
+    if (!text.includes("Tooltip body")) errors.push(`tooltip ${viewport.name} ${theme}: tooltip did not open`);
+  });
+  await shoot("press", interactive, async () => {
+    const point = await chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="${interactive}"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await chrome.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
+    await pause(180);
+  });
+  const point = await chrome.evaluate(`(() => { const el = document.querySelector('[data-testid="${interactive}"]'); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
+  return shots;
+}
+
+/** The destructive Button in its real container: an open AlertDialog confirm
+ * (the kit AlertDialog is not migrated in 2B-1, but it renders the Button
+ * facade, and the review asked for this pair). */
+async function captureDestructiveDialog(chrome, base, viewport, theme) {
+  await chrome.viewport(viewport.width, viewport.height);
+  await chrome.navigateWithAppearance(`${base}/`, theme, DIALOG_APPEARANCE_KEY);
+  await chrome.wait(`document.querySelector('[data-testid="facade-confirm-dialog"]')`, 30000);
+  await pause(350);
+  const file = path.join(outDir, "shots", "state", `destructive-dialog-${viewport.name}-${theme}.png`);
+  const buffer = await chrome.screenshot(file);
+  return { state: "destructive-dialog", viewport: viewport.name, height: viewport.height, theme, file: rel(file), sha256: sha256(buffer), brightness: brightnessOfPng(buffer) };
+}
+
 function changedFiles() {
   const tracked = git(["diff", "--name-only", diffBase]).split("\n").filter(Boolean);
   const untracked = git(["ls-files", "--others", "--exclude-standard"]).split("\n").filter(Boolean);
   return [...new Set([...tracked, ...untracked])]
     .filter((file) => !file.startsWith("openspec/changes/keel-ui-sg-migration-slice2/evidence/"))
+    // `nsh` refreshes its package cache while packaging; the lock is a local
+    // toolchain artifact, not a file this change edits (it is reverted).
+    .filter((file) => file !== "web/nsh.lock" && file !== "web/kit/nsh.lock")
     .sort();
+}
+
+/** A packaged app's identity: the largest JavaScript chunk's sha256. Two
+ * captures are only comparable when these differ (the facade is really in the
+ * after build) and equal inputs reproduce them (the fixed clock keeps the
+ * before shots stable). */
+function bundleHash(dir) {
+  const walk = (current) => readdirSync(current, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(current, entry.name);
+    return entry.isDirectory() ? walk(file) : entry.name.endsWith(".js") ? [file] : [];
+  });
+  const largest = walk(dir).sort((a, b) => statSync(b).size - statSync(a).size)[0];
+  return largest ? { file: rel(largest), sha256: sha256(readFileSync(largest)) } : null;
 }
 
 const ALL_KIT = [...new Set(KIT_ENTRIES.map((entry) => entry.id))];
@@ -468,23 +677,33 @@ const COVERAGE = [
   { pattern: /^web\/kit\/preview\/preview-manifest\.tsx$/, entries: ALL_KIT, screens: [], note: "gallery manifest exclusion update" },
   { pattern: /^web\/kit\/kit-registry\.generated\.tsx$/, entries: ALL_KIT, screens: [], note: "generated registry" },
   { pattern: /^web\/evidence\/button-icon-matrix\.harness\.tsx$/, entries: ["IconMatrix"], screens: [], note: "icon matrix evidence harness" },
+  { pattern: /^web\/evidence\/facade\/App\.tsx$/, entries: ["IconMatrix"], screens: [], note: "facade evidence app root" },
+  { pattern: /^web\/evidence\/facade\/nsh\.json$/, entries: ["IconMatrix"], screens: [], note: "facade evidence app manifest" },
+  { pattern: /^web\/evidence\/destructive-confirm\.harness\.tsx$/, entries: [], screens: [], states: ["destructive-dialog"], note: "destructive confirm harness" },
+  { pattern: /^web\/evidence\/dialog\/App\.tsx$/, entries: [], screens: [], states: ["destructive-dialog"], note: "dialog evidence app root" },
+  { pattern: /^web\/evidence\/dialog\/nsh\.json$/, entries: [], screens: [], states: ["destructive-dialog"], note: "dialog evidence app manifest" },
+  { pattern: /^web\/src\/ui\/kit\/components\/icon-alias\.test\.ts$/, entries: [], screens: [], note: "icon alias unit test" },
   { pattern: /^openspec\/changes\/keel-ui-sg-migration-slice2\/(proposal|tasks)\.md$/, entries: [], screens: [], note: "change documentation" },
   { pattern: /^openspec\/changes\/keel-ui-sg-migration-slice2\/specs\//, entries: [], screens: [], note: "spec delta" },
 ];
 
-function coverageRows(files, kitShots, screenShots, iconShots) {
+function coverageRows(files, kitShots, screenShots, iconShots, stateShots) {
   return files.map((file) => {
     const match = COVERAGE.find((rule) => rule.pattern.test(file));
     if (!match) return { file, entries: [], screens: [], note: "", covered: false, screenshots: 0, status: "UNCOVERED" };
-    const kitCount = match.entries.reduce((total, entry) => total + kitShots.filter((shot) => shot.entry === entry).length, 0);
-    const iconCount = match.entries.includes("IconMatrix") ? iconShots.length : 0;
-    const screenCount = match.screens.reduce((total, screen) => total + screenShots.filter((shot) => shot.screen === screen).length, 0);
-    const screenshots = kitCount + iconCount + screenCount;
-    const nonVisual = match.entries.length === 0 && match.screens.length === 0;
+    const entries = match.entries ?? [];
+    const screens = match.screens ?? [];
+    const states = match.states ?? [];
+    const kitCount = entries.reduce((total, entry) => total + kitShots.filter((shot) => shot.entry === entry).length, 0);
+    const iconCount = entries.includes("IconMatrix") ? iconShots.length : 0;
+    const screenCount = screens.reduce((total, screen) => total + screenShots.filter((shot) => shot.screen === screen).length, 0);
+    const stateCount = states.reduce((total, state) => total + stateShots.filter((shot) => shot.state === state).length, 0);
+    const screenshots = kitCount + iconCount + screenCount + stateCount;
+    const nonVisual = entries.length === 0 && screens.length === 0 && states.length === 0;
     return {
       file,
-      entries: match.entries,
-      screens: match.screens,
+      entries,
+      screens,
       note: match.note,
       covered: nonVisual || screenshots > 0,
       screenshots,
@@ -501,14 +720,18 @@ function htmlReport(report) {
       <td>${esc(shot.viewport)}x${esc(shot.height)}</td><td>${esc(shot.theme)}</td>
       <td>${shot.before ? `<a href="${esc(shot.before.file)}"><img src="${esc(shot.before.file)}" alt="before"></a><div class="hash">${esc(shot.before.sha256.slice(0, 12))} luma ${shot.before.brightness}</div>` : "—"}</td>
       <td>${shot.after ? `<a href="${esc(shot.after.file)}"><img src="${esc(shot.after.file)}" alt="after"></a><div class="hash">${esc(shot.after.sha256.slice(0, 12))} luma ${shot.after.brightness}</div>` : "—"}</td>
-      <td>${shot.changed ? "changed" : "IDENTICAL"}</td>
+      <td>${shot.before?.componentFile ? `<a href="${esc(shot.before.componentFile)}"><img src="${esc(shot.before.componentFile)}" alt="before component"></a>` : "—"}</td>
+      <td>${shot.after?.componentFile ? `<a href="${esc(shot.after.componentFile)}"><img src="${esc(shot.after.componentFile)}" alt="after component"></a>` : "—"}</td>
+      <td>${shot.changed ? "changed" : "IDENTICAL"} / ${shot.componentIdentical === false ? "component changed" : shot.componentIdentical === true ? "component IDENTICAL" : "—"}</td>
     </tr>`).join("");
   const screenRows = report.screenShots.map((shot) => `
     <tr class="${shot.ok ? "" : "bad"}">
       <td>${esc(shot.screen)}</td><td>${esc(shot.viewport)}x${esc(shot.height)}</td><td>${esc(shot.theme)}</td>
       <td>${shot.before ? `<a href="${esc(shot.before.file)}"><img src="${esc(shot.before.file)}" alt="before"></a><div class="hash">${esc(shot.before.sha256.slice(0, 12))} luma ${shot.before.brightness}</div>` : "—"}</td>
       <td>${shot.after ? `<a href="${esc(shot.after.file)}"><img src="${esc(shot.after.file)}" alt="after"></a><div class="hash">${esc(shot.after.sha256.slice(0, 12))} luma ${shot.after.brightness}</div>` : "—"}</td>
-      <td>${shot.changed ? "changed" : "IDENTICAL"}</td>
+      <td>${shot.before?.componentFile ? `<a href="${esc(shot.before.componentFile)}"><img src="${esc(shot.before.componentFile)}" alt="before component"></a>` : "—"}</td>
+      <td>${shot.after?.componentFile ? `<a href="${esc(shot.after.componentFile)}"><img src="${esc(shot.after.componentFile)}" alt="after component"></a>` : "—"}</td>
+      <td>${shot.changed ? "changed" : "IDENTICAL"} / ${shot.componentIdentical === false ? "component changed" : shot.componentIdentical === true ? "component IDENTICAL" : "—"}</td>
     </tr>`).join("");
   const iconRows = report.iconShots.map((shot) => `
     <tr class="${shot.missing.length === 0 ? "" : "bad"}">
@@ -531,6 +754,22 @@ function htmlReport(report) {
   const tuiRows = report.tui.map((check) => `
     <tr class="${check.status === 0 ? "good" : "bad"}">
       <td><code>${esc(check.command)}</code></td><td>${check.status === 0 ? "PASS" : `FAIL (${check.status})`}</td><td>${esc(check.summary)}</td>
+    </tr>`).join("");
+  const contrastRows = report.contrastShots.map((probe) => {
+    const ratios = [...Object.entries(probe.contrast.badges).map(([k, v]) => `badge.${k} ${v}`), ...Object.entries(probe.contrast.buttons).map(([k, v]) => `button.${k} ${v}`)];
+    const min = Math.min(...Object.values(probe.contrast.badges), ...Object.values(probe.contrast.buttons));
+    return `
+    <tr class="${min >= 4.5 ? "good" : "bad"}">
+      <td>${esc(probe.viewport)}x${esc(probe.height)}</td><td>${esc(probe.theme)}</td>
+      <td>${min}</td><td>${esc(ratios.join(" · "))}</td>
+      <td>badge ${esc(probe.sizes.badge)} / button ${esc(probe.sizes.button.sm)}·${esc(probe.sizes.button.default)}·${esc(probe.sizes.button.lg)}·${esc(probe.sizes.button.field)}·${esc(probe.sizes.button.icon)} / icon ${esc(probe.sizes.iconbutton.default)}·${esc(probe.sizes.iconbutton.sm)}·${esc(probe.sizes.iconbutton.lg)}·${esc(probe.sizes.iconbutton.field)} glyph ${esc(probe.sizes.iconbuttonGlyph)}</td>
+      <td>disabled ${esc(probe.opacity["facade-state-disabled"])}; primary ${esc(probe.selected.primary)} = ${esc(probe.selected.primarySelected)}; icon selected ${esc(probe.selected.iconbutton)}</td>
+    </tr>`;
+  }).join("");
+  const stateRows = report.stateShots.map((shot) => `
+    <tr class="${shot ? "" : "bad"}">
+      <td>${esc(shot.state)}</td><td>${esc(shot.viewport)}x${esc(shot.height)}</td><td>${esc(shot.theme)}</td>
+      <td><a href="${esc(shot.file)}"><img src="${esc(shot.file)}" alt="${esc(shot.state)}"></a><div class="hash">${esc(shot.sha256.slice(0, 12))} luma ${shot.brightness}</div></td>
     </tr>`).join("");
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -556,20 +795,28 @@ function htmlReport(report) {
   <dt>code commit</dt><dd>${esc(report.codeCommit)}</dd>
   <dt>diff base</dt><dd>${esc(report.diffBase)}</dd>
   <dt>sourceDirtyAtCapture</dt><dd>${report.sourceDirtyAtCapture.length === 0 ? "[]" : esc(report.sourceDirtyAtCapture.join("\n"))}</dd>
+  <dt>gitStatusAtCapture</dt><dd>${report.gitStatusAtCapture.length === 0 ? "[]" : esc(report.gitStatusAtCapture.join("\n"))}</dd>
+  <dt>changedFilesAtCapture</dt><dd>${report.changedFilesAtCapture.length}</dd>
   <dt>generated at</dt><dd>${esc(report.generatedAt)}</dd>
   <dt>before / after</dt><dd>${esc(report.beforeDir)} / ${esc(report.afterDir)}</dd>
   <dt>kit matrix</dt><dd>${report.kitShots.length} pairs · 1280/390 · light/dark</dd>
-  <dt>main screens</dt><dd>${report.screenShots.length} pairs (Board, Records, Teams, Settings/Models, Plugins, Login) · 1280/390 · light/dark</dd>
+  <dt>main screens</dt><dd>${report.screenShots.length} pairs (Board, Records, Teams, TeamsDetail, Settings/Models, Settings/About, Plugins, Login) · 1280/390 · light/dark</dd>
   <dt>icon matrix</dt><dd>${report.iconShots.length} after-only captures · ${report.iconNames.length} names × 3 controls</dd>
+  <dt>build identity</dt><dd>kit ${esc(report.bundles.beforeKit?.sha256.slice(0, 12))} → ${esc(report.bundles.afterKit?.sha256.slice(0, 12))}; app ${esc(report.bundles.beforeApp?.sha256.slice(0, 12))} → ${esc(report.bundles.afterApp?.sha256.slice(0, 12))}</dd>
+  <dt>pixel parity</dt><dd>kit ${report.parity.kitChanged} changed / ${report.parity.kitIdentical} identical · screens ${report.parity.screenChanged} changed / ${report.parity.screenIdentical} identical (identical = the facade keeps the old face)</dd>
   <dt>UNCOVERED</dt><dd>${report.uncoveredCount}</dd>
   <dt>errors</dt><dd>${report.errors.length}</dd>
 </dl>
 <h2>Kit matrix · Button / Badge / IconButton</h2>
-<table><thead><tr><th>Entry</th><th>Variant</th><th>State</th><th>Viewport</th><th>Theme</th><th>Before</th><th>After</th><th>Pixels</th></tr></thead><tbody>${kitRows}</tbody></table>
+<table><thead><tr><th>Entry</th><th>Variant</th><th>State</th><th>Viewport</th><th>Theme</th><th>Before</th><th>After</th><th>Component before</th><th>Component after</th><th>Pixels</th></tr></thead><tbody>${kitRows}</tbody></table>
 <h2>Affected main screens</h2>
-<table><thead><tr><th>Screen</th><th>Viewport</th><th>Theme</th><th>Before</th><th>After</th><th>Pixels</th></tr></thead><tbody>${screenRows}</tbody></table>
+<table><thead><tr><th>Screen</th><th>Viewport</th><th>Theme</th><th>Before</th><th>After</th><th>Component before</th><th>Component after</th><th>Pixels</th></tr></thead><tbody>${screenRows}</tbody></table>
 <h2>Icon matrix · all Keel icon names</h2>
 <table><thead><tr><th>Viewport</th><th>Theme</th><th>Button / Badge / IconButton</th><th>Missing</th><th>Text has all names</th><th>Shot</th></tr></thead><tbody>${iconRows}</tbody></table>
+<h2>Facade contrast, size and selected-state assertions</h2>
+<table><thead><tr><th>Viewport</th><th>Theme</th><th>Min contrast</th><th>Ratios</th><th>Sizes (px)</th><th>State facts</th></tr></thead><tbody>${contrastRows}</tbody></table>
+<h2>Interaction state matrix (after)</h2>
+<table><thead><tr><th>State</th><th>Viewport</th><th>Theme</th><th>Shot</th></tr></thead><tbody>${stateRows}</tbody></table>
 <h2>Changed-file coverage</h2>
 <table><thead><tr><th>File</th><th>Status</th><th>Entries</th><th>Screens</th><th>Screenshots</th><th>Note</th></tr></thead><tbody>${coverageRowsHtml}</tbody></table>
 <h2>Static gates</h2>
@@ -591,7 +838,9 @@ async function main() {
     if (!existsSync(path.join(dir, "index.html"))) throw new Error(`${name} build missing: ${dir}`);
   }
   const names = iconNames();
-  const sourceDirtyAtCapture = changedFiles();
+  const gitStatusAtCapture = git(["status", "--porcelain"]).split("\n").filter(Boolean);
+  const sourceDirtyAtCapture = gitStatusAtCapture.filter((line) => !line.includes("openspec/changes/keel-ui-sg-migration-slice2/evidence/"));
+  const changedFilesAtCapture = changedFiles();
   const beforeKit = await startStatic(dirs.beforeKit);
   const afterKit = await startStatic(dirs.afterKit);
   const beforeApp = await startStatic(dirs.beforeApp);
@@ -599,11 +848,14 @@ async function main() {
   const beforeLogin = await startStatic(dirs.beforeLogin);
   const afterLogin = await startStatic(dirs.afterLogin);
   const afterIcons = await startStatic(dirs.afterIcons);
+  const afterDialog = await startStatic(dirs.afterDialog);
   const url = (server) => `http://127.0.0.1:${server.address().port}`;
   const chrome = await new Chrome(9400 + Math.floor(Math.random() * 400)).start();
   const kitShots = [];
   const screenShots = [];
   const iconShots = [];
+  const contrastShots = [];
+  const stateShots = [];
   const errors = [];
   try {
     for (const viewport of VIEWPORTS) {
@@ -612,14 +864,34 @@ async function main() {
         for (const item of KIT_ENTRIES) {
           for (const state of item.states) {
             const label = `${item.id}-${item.variant}-${state}`;
-            await captureKit(chrome, url(beforeKit), item, state, viewport, theme);
+            const before = await captureKit(chrome, url(beforeKit), item, state, viewport, theme);
             const beforeFile = path.join(outDir, "shots", "before", `${label}-${viewport.name}-${theme}.png`);
             const beforeBuffer = await chrome.screenshot(beforeFile);
-            const beforeInfo = { file: rel(beforeFile), sha256: sha256(beforeBuffer), brightness: brightnessOfPng(beforeBuffer) };
+            const beforeComponentFile = path.join(outDir, "shots", "before", `${label}-${viewport.name}-${theme}-component.png`);
+            const beforeComponent = before.clip ? await chrome.screenshot(beforeComponentFile, before.clip) : null;
+            const beforeInfo = {
+              file: rel(beforeFile),
+              sha256: sha256(beforeBuffer),
+              brightness: brightnessOfPng(beforeBuffer),
+              componentFile: beforeComponent ? rel(beforeComponentFile) : null,
+              componentSha256: beforeComponent ? sha256(beforeComponent) : null,
+              clip: before.clip,
+            };
             const afterState = await captureKit(chrome, url(afterKit), item, state, viewport, theme);
             const afterFile = path.join(outDir, "shots", "after", `${label}-${viewport.name}-${theme}.png`);
             const afterBuffer = await chrome.screenshot(afterFile);
-            const afterInfo = { file: rel(afterFile), sha256: sha256(afterBuffer), brightness: brightnessOfPng(afterBuffer) };
+            const afterComponentFile = path.join(outDir, "shots", "after", `${label}-${viewport.name}-${theme}-component.png`);
+            const afterComponent = afterState.clip ? await chrome.screenshot(afterComponentFile, afterState.clip) : null;
+            const afterInfo = {
+              file: rel(afterFile),
+              sha256: sha256(afterBuffer),
+              brightness: brightnessOfPng(afterBuffer),
+              componentFile: afterComponent ? rel(afterComponentFile) : null,
+              componentSha256: afterComponent ? sha256(afterComponent) : null,
+              clip: afterState.clip,
+            };
+            const componentIdentical = beforeComponent && afterComponent ? sha256(beforeComponent) === sha256(afterComponent) : null;
+            if (!beforeComponent || !afterComponent) errors.push(`${label} ${viewport.name} ${theme}: no component crop`);
             if (afterState.missing) errors.push(`${label} ${viewport.name} ${theme}: after gallery reports a missing export`);
             if (afterState.unsupported) errors.push(`${label} ${viewport.name} ${theme}: after gallery reports an unsupported state`);
             kitShots.push({
@@ -632,21 +904,40 @@ async function main() {
               before: beforeInfo,
               after: afterInfo,
               changed: beforeInfo.sha256 !== afterInfo.sha256,
-              ok: beforeInfo.sha256 !== afterInfo.sha256 && !afterState.missing && !afterState.unsupported,
+              componentIdentical,
+              ok: !afterState.missing && !afterState.unsupported,
             });
           }
         }
         }
         if (only !== "kit") {
         for (const screen of SCREENS) {
-          await captureScreen(chrome, url(beforeApp), screen, viewport, theme, APP_APPEARANCE_KEY);
+          const before = await captureScreen(chrome, url(beforeApp), screen, viewport, theme, APP_APPEARANCE_KEY);
           const beforeFile = path.join(outDir, "shots", "before", `${screen.id}-${viewport.name}-${theme}.png`);
           const beforeBuffer = await chrome.screenshot(beforeFile);
-          const beforeInfo = { file: rel(beforeFile), sha256: sha256(beforeBuffer), brightness: brightnessOfPng(beforeBuffer) };
-          await captureScreen(chrome, url(afterApp), screen, viewport, theme, APP_APPEARANCE_KEY);
+          const beforeCropFile = path.join(outDir, "shots", "before", `${screen.id}-${viewport.name}-${theme}-component.png`);
+          const beforeCrop = before.clip ? await chrome.screenshot(beforeCropFile, before.clip) : null;
+          const beforeInfo = {
+            file: rel(beforeFile),
+            sha256: sha256(beforeBuffer),
+            brightness: brightnessOfPng(beforeBuffer),
+            componentFile: beforeCrop ? rel(beforeCropFile) : null,
+            componentSha256: beforeCrop ? sha256(beforeCrop) : null,
+          };
+          const after = await captureScreen(chrome, url(afterApp), screen, viewport, theme, APP_APPEARANCE_KEY);
           const afterFile = path.join(outDir, "shots", "after", `${screen.id}-${viewport.name}-${theme}.png`);
           const afterBuffer = await chrome.screenshot(afterFile);
-          const afterInfo = { file: rel(afterFile), sha256: sha256(afterBuffer), brightness: brightnessOfPng(afterBuffer) };
+          const afterCropFile = path.join(outDir, "shots", "after", `${screen.id}-${viewport.name}-${theme}-component.png`);
+          const afterCrop = after.clip ? await chrome.screenshot(afterCropFile, after.clip) : null;
+          const afterInfo = {
+            file: rel(afterFile),
+            sha256: sha256(afterBuffer),
+            brightness: brightnessOfPng(afterBuffer),
+            componentFile: afterCrop ? rel(afterCropFile) : null,
+            componentSha256: afterCrop ? sha256(afterCrop) : null,
+          };
+          const componentIdentical = beforeCrop && afterCrop ? sha256(beforeCrop) === sha256(afterCrop) : null;
+          if (!beforeCrop || !afterCrop) errors.push(`${screen.id} ${viewport.name} ${theme}: no component crop`);
           screenShots.push({
             screen: screen.id,
             viewport: viewport.name,
@@ -655,17 +946,36 @@ async function main() {
             before: beforeInfo,
             after: afterInfo,
             changed: beforeInfo.sha256 !== afterInfo.sha256,
-            ok: beforeInfo.sha256 !== afterInfo.sha256,
+            componentIdentical,
+            ok: true,
           });
         }
-        await captureLogin(chrome, url(beforeLogin), viewport, theme);
+        const loginBefore = await captureLogin(chrome, url(beforeLogin), viewport, theme);
         const beforeLoginFile = path.join(outDir, "shots", "before", `Login-${viewport.name}-${theme}.png`);
         const beforeLoginBuffer = await chrome.screenshot(beforeLoginFile);
-        const beforeLoginInfo = { file: rel(beforeLoginFile), sha256: sha256(beforeLoginBuffer), brightness: brightnessOfPng(beforeLoginBuffer) };
-        await captureLogin(chrome, url(afterLogin), viewport, theme);
+        const beforeLoginCropFile = path.join(outDir, "shots", "before", `Login-${viewport.name}-${theme}-component.png`);
+        const beforeLoginCrop = loginBefore.clip ? await chrome.screenshot(beforeLoginCropFile, beforeLogin.clip) : null;
+        const beforeLoginInfo = {
+          file: rel(beforeLoginFile),
+          sha256: sha256(beforeLoginBuffer),
+          brightness: brightnessOfPng(beforeLoginBuffer),
+          componentFile: beforeLoginCrop ? rel(beforeLoginCropFile) : null,
+          componentSha256: beforeLoginCrop ? sha256(beforeLoginCrop) : null,
+        };
+        const loginAfter = await captureLogin(chrome, url(afterLogin), viewport, theme);
         const afterLoginFile = path.join(outDir, "shots", "after", `Login-${viewport.name}-${theme}.png`);
         const afterLoginBuffer = await chrome.screenshot(afterLoginFile);
-        const afterLoginInfo = { file: rel(afterLoginFile), sha256: sha256(afterLoginBuffer), brightness: brightnessOfPng(afterLoginBuffer) };
+        const afterLoginCropFile = path.join(outDir, "shots", "after", `Login-${viewport.name}-${theme}-component.png`);
+        const afterLoginCrop = loginAfter.clip ? await chrome.screenshot(afterLoginCropFile, afterLogin.clip) : null;
+        const afterLoginInfo = {
+          file: rel(afterLoginFile),
+          sha256: sha256(afterLoginBuffer),
+          brightness: brightnessOfPng(afterLoginBuffer),
+          componentFile: afterLoginCrop ? rel(afterLoginCropFile) : null,
+          componentSha256: afterLoginCrop ? sha256(afterLoginCrop) : null,
+        };
+        const loginComponentIdentical = beforeLoginCrop && afterLoginCrop ? sha256(beforeLoginCrop) === sha256(afterLoginCrop) : null;
+        if (!beforeLoginCrop || !afterLoginCrop) errors.push(`Login ${viewport.name} ${theme}: no component crop`);
         screenShots.push({
           screen: "Login",
           viewport: viewport.name,
@@ -674,7 +984,8 @@ async function main() {
           before: beforeLoginInfo,
           after: afterLoginInfo,
           changed: beforeLoginInfo.sha256 !== afterLoginInfo.sha256,
-          ok: beforeLoginInfo.sha256 !== afterLoginInfo.sha256,
+          componentIdentical: loginComponentIdentical,
+          ok: true,
         });
         }
       }
@@ -682,7 +993,7 @@ async function main() {
 
     if (only !== "kit") {
     for (const viewport of VIEWPORTS) {
-      for (const theme of ["dark"]) {
+      for (const theme of THEMES) {
         const state = await captureIconMatrix(chrome, url(afterIcons), viewport, theme, names);
         const file = path.join(outDir, "shots", "after", `IconMatrix-${viewport.name}-${theme}.png`);
         const buffer = await chrome.screenshot(file);
@@ -697,6 +1008,32 @@ async function main() {
           brightness: brightnessOfPng(buffer),
           ...state,
         });
+        const probe = await captureFacadeProbe(chrome, url(afterIcons), viewport, theme);
+        const sizeOk =
+          probe.sizes.badge === 20 &&
+          probe.sizes.button.sm === 24 &&
+          probe.sizes.button.default === 28 &&
+          probe.sizes.button.lg === 32 &&
+          probe.sizes.button.field === 34 &&
+          probe.sizes.button.icon === 28 &&
+          probe.sizes.iconbutton.default === 28 &&
+          probe.sizes.iconbutton.sm === 24 &&
+          probe.sizes.iconbutton.lg === 32 &&
+          probe.sizes.iconbutton.field === 34 &&
+          probe.sizes.iconbuttonGlyph === 16;
+        if (!sizeOk) errors.push(`sizes ${viewport.name} ${theme}: ${JSON.stringify(probe.sizes)}`);
+        for (const [kind, entries] of Object.entries(probe.contrast)) {
+          for (const [variant, ratio] of Object.entries(entries)) {
+            if (!(ratio >= 4.5)) errors.push(`contrast ${kind}.${variant} ${viewport.name} ${theme}: ${ratio}`);
+          }
+        }
+        if (probe.opacity["facade-state-disabled"] !== "0.5") errors.push(`disabled opacity ${viewport.name} ${theme}: ${probe.opacity["facade-state-disabled"]}`);
+        if (probe.selected.primary !== probe.selected.primarySelected) errors.push(`primary selected surface ${viewport.name} ${theme}: ${probe.selected.primary} vs ${probe.selected.primarySelected}`);
+        if (probe.selected.iconbutton !== "rgba(0, 0, 0, 0)") errors.push(`iconbutton selected surface ${viewport.name} ${theme}: ${probe.selected.iconbutton}`);
+        contrastShots.push({ viewport: viewport.name, height: viewport.height, theme, ...probe, ok: sizeOk });
+        const states = await captureFacadeStates(chrome, url(afterIcons), viewport, theme, errors);
+        stateShots.push(...states);
+        stateShots.push(await captureDestructiveDialog(chrome, url(afterDialog), viewport, theme));
       }
     }
     }
@@ -705,10 +1042,28 @@ async function main() {
     for (const server of servers) server.close();
   }
 
-  // Every pair must differ; every light face must be brighter than its dark pair.
-  for (const shot of [...kitShots, ...screenShots]) {
-    if (!shot.changed) errors.push(`${shot.entry ?? shot.screen} ${shot.viewport} ${shot.theme}: before/after pixels are identical`);
+  // Fidelity is a pass, not a failure: the facade is supposed to keep Keel's
+  // resting faces, so many crops are byte-identical. The freshness proof is the
+  // build below (the after bundles must differ from the before ones) plus the
+  // intentionally-changed states (disabled, selected, IconButton, half the
+  // Badge cases) that show the capture really reads the new code.
+  const bundles = {
+    beforeKit: bundleHash(dirs.beforeKit),
+    afterKit: bundleHash(dirs.afterKit),
+    beforeApp: bundleHash(dirs.beforeApp),
+    afterApp: bundleHash(dirs.afterApp),
+  };
+  for (const pair of [["beforeKit", "afterKit"], ["beforeApp", "afterApp"]]) {
+    if (!bundles[pair[0]] || !bundles[pair[1]]) errors.push(`build ${pair.join("/")}: no JavaScript chunk found`);
+    else if (bundles[pair[0]].sha256 === bundles[pair[1]].sha256) errors.push(`build ${pair.join("/")}: identical bundle (stale capture)`);
   }
+  const parity = {
+    kitIdentical: kitShots.filter((shot) => !shot.changed).length,
+    kitChanged: kitShots.filter((shot) => shot.changed).length,
+    screenIdentical: screenShots.filter((shot) => !shot.changed).length,
+    screenChanged: screenShots.filter((shot) => shot.changed).length,
+  };
+  if (parity.kitChanged === 0) errors.push("kit matrix: no kit pair changed (capture does not see the facade)");
   const groups = [...kitShots.map((shot) => ({ key: `${shot.entry}-${shot.variant}-${shot.state}-${shot.viewport}`, shot })), ...screenShots.map((shot) => ({ key: `${shot.screen}-${shot.viewport}`, shot }))];
   const byKey = new Map();
   for (const { key, shot } of groups) {
@@ -730,7 +1085,7 @@ async function main() {
     }
   }
 
-  const coverage = coverageRows(sourceDirtyAtCapture, kitShots, screenShots, iconShots);
+  const coverage = coverageRows(changedFilesAtCapture, kitShots, screenShots, iconShots, stateShots);
   const uncoveredCount = coverage.filter((row) => !row.covered).length;
 
   const tuiCommands = [
@@ -771,11 +1126,14 @@ async function main() {
     codeCommit,
     diffBase,
     sourceDirtyAtCapture,
+    gitStatusAtCapture,
+    changedFilesAtCapture,
     beforeDir: rel(dirs.beforeKit),
     afterDir: rel(dirs.afterKit),
     appDirs: { before: rel(dirs.beforeApp), after: rel(dirs.afterApp) },
     loginDirs: { before: rel(dirs.beforeLogin), after: rel(dirs.afterLogin) },
     iconsDir: rel(dirs.afterIcons),
+    dialogDir: rel(dirs.afterDialog),
     viewports: VIEWPORTS,
     themes: THEMES,
     kitEntries: KIT_ENTRIES,
@@ -784,6 +1142,10 @@ async function main() {
     kitShots,
     screenShots,
     iconShots,
+    bundles,
+    parity,
+    contrastShots,
+    stateShots,
     coverage,
     uncoveredCount,
     checks,
