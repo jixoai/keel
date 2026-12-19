@@ -69,8 +69,6 @@ test("TUI: kind=prompt with allowFreeText=false still offers no text input", asy
     localeSettings: { languages: ["zh-CN"] },
     host: { params: { scenario: "prompt-no-text" } },
   });
-  await app.waitFor("id:work-mode-sessions");
-  await app.press("id:work-mode-sessions");
   await app.waitFor("id:approval-sensitive-harness");
   await app.waitFor("text:此请求不允许自由文本回答。");
   expect(app.shows("id:approval-prompt-input")).toBe(false);
@@ -245,8 +243,9 @@ test("TUI: unmount 时 pause 仍在进行——结算后恢复该会话的倒计
   // wait for that write, then resume its own session.
   await app.press("label:返回会话列表");
   await typing;
-  await app.waitFor("label:打开会话 审批输入", { timeout: 10_000 });
-  await app.press("label:打开会话 审批输入");
+  await app.waitFor("id:session-row-demo-approval-prompt", { timeout: 10_000 });
+  // Press the title area: the trailing menu owns the right edge.
+  await app.press("id:session-row-demo-approval-prompt", { position: { x: 20, y: 16 } });
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
   await app.waitFor("id:approval-deadline-pause", { timeout: 10_000 });
   expect(app.texts().some((text) => /^已暂停/.test(text))).toBe(false);
