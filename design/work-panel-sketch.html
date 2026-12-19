@@ -1,0 +1,1895 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-zcode-design>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>工作面板草图 · Keel #530</title>
+<style>
+  /* ============================================================
+     页面壳 · 暖中性纸面 + 浮动 pill 导航 + 双 bezel 场景卡
+     产品画面 · stock Solid Glass 令牌（light / dark 同一份）
+     ============================================================ */
+  :root {
+    --page-bg: #f1efea;
+    --page-bg-2: #e9e6df;
+    --page-ink: #141413;
+    --page-muted: #57544d;
+    --page-muted-2: #6b675f;
+    --page-card: #faf9f6;
+    --page-card-2: #f6f4ef;
+    --page-hair: rgba(20, 20, 19, .09);
+    --page-hair-2: rgba(20, 20, 19, .14);
+    --page-rim: rgba(255, 255, 255, .72);
+    --page-shadow: 0 30px 70px -38px rgba(20, 20, 19, .32);
+    --page-shadow-soft: 0 16px 38px -26px rgba(20, 20, 19, .24);
+    --mint: #2eb184;
+    --mint-ink: #177a5b;
+    --mint-soft: rgba(46, 177, 132, .12);
+    --anno-bg: #161616;
+    --anno-fg: #fbfbf9;
+    --anno-ring: rgba(255, 255, 255, .22);
+    --tip-bg: #161616;
+    --tip-fg: #fbfbf9;
+    --sans: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+      "PingFang SC", "Microsoft YaHei", monospace;
+    --ease: cubic-bezier(.32, .72, 0, 1);
+    --ease-spring: cubic-bezier(.16, 1.08, .3, 1);
+    --wrap: 1240px;
+    --wide: 1500px;
+  }
+
+  [data-theme="dark"] {
+    --page-bg: #111110;
+    --page-bg-2: #171715;
+    --page-ink: #f0eee8;
+    --page-muted: #a8a49b;
+    --page-muted-2: #928e85;
+    --page-card: #1a1a18;
+    --page-card-2: #1f1f1c;
+    --page-hair: rgba(255, 255, 255, .1);
+    --page-hair-2: rgba(255, 255, 255, .16);
+    --page-rim: rgba(255, 255, 255, .12);
+    --page-shadow: 0 30px 70px -38px rgba(0, 0, 0, .8);
+    --page-shadow-soft: 0 16px 38px -26px rgba(0, 0, 0, .6);
+    --mint: #63d6ab;
+    --mint-ink: #7fe0b8;
+    --mint-soft: rgba(99, 214, 171, .14);
+    --anno-bg: #f2f0ea;
+    --anno-fg: #141413;
+    --anno-ring: rgba(0, 0, 0, .16);
+    --tip-bg: #f2f0ea;
+    --tip-fg: #141413;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--page-bg);
+    color: var(--page-ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.55;
+    letter-spacing: -.004em;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+    transition: background-color 260ms var(--ease), color 260ms var(--ease);
+  }
+  ::selection { background: var(--mint-soft); color: var(--page-ink); }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--mint-ink); outline-offset: 3px; border-radius: 4px; }
+
+  .ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .ambient span {
+    position: absolute; border-radius: 50%; filter: blur(110px); opacity: .5;
+    will-change: transform;
+  }
+  .ambient span:nth-child(1) {
+    width: 760px; height: 760px; top: -260px; left: -180px;
+    background: radial-gradient(circle at 35% 35%, rgba(46, 177, 132, .2), transparent 64%);
+  }
+  .ambient span:nth-child(2) {
+    width: 640px; height: 640px; top: 30vh; right: -220px;
+    background: radial-gradient(circle at 60% 60%, rgba(96, 122, 196, .13), transparent 66%);
+  }
+  [data-theme="dark"] .ambient span:nth-child(1) { background: radial-gradient(circle at 35% 35%, rgba(99, 214, 171, .06), transparent 64%); }
+  [data-theme="dark"] .ambient span:nth-child(2) { background: radial-gradient(circle at 60% 60%, rgba(110, 140, 255, .04), transparent 66%); }
+  @keyframes drift-a { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(90px, 70px, 0); } }
+  @keyframes drift-b { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-70px, 50px, 0); } }
+
+  .wrap, .wide { position: relative; z-index: 1; }
+  .wrap, .wide { width: 100%; max-width: var(--wide); margin: 0 auto; padding: 0 24px; }
+  .mono { font-family: var(--mono); font-size: .92em; letter-spacing: .01em; }
+
+  .reveal { opacity: 1; transform: none; filter: none; }
+  .js .reveal {
+    opacity: 0; transform: translateY(16px); filter: blur(6px);
+    transition: opacity 760ms var(--ease), transform 760ms var(--ease), filter 760ms var(--ease);
+  }
+  .js .reveal.is-in { opacity: 1; transform: none; filter: none; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; z-index: 90;
+    transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+    max-width: calc(100vw - 32px);
+    padding: 10px 15px; border-radius: 999px;
+    background: var(--page-ink); color: var(--page-bg);
+    font-size: 12.5px; line-height: 1.45; letter-spacing: .01em;
+    box-shadow: 0 16px 36px -18px rgba(0, 0, 0, .5);
+    transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- 浮动 pill 导航 ---------- */
+  .nav-outer {
+    position: relative; z-index: 60;
+    display: flex; justify-content: center;
+    padding: 0 18px; margin-top: 18px;
+    pointer-events: none;
+  }
+  .nav {
+    pointer-events: auto;
+    display: flex; align-items: center; gap: 10px;
+    max-width: 100%;
+    padding: 7px 8px 7px 16px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--page-card) 62%, transparent);
+    border: 1px solid var(--page-hair);
+    box-shadow: inset 0 1px 0 var(--page-rim), 0 12px 34px -18px rgba(20, 20, 19, .3);
+    backdrop-filter: saturate(160%) blur(22px);
+    -webkit-backdrop-filter: saturate(160%) blur(22px);
+    transition: background-color 240ms var(--ease), border-color 240ms var(--ease);
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 12px; font-weight: 600;
+    letter-spacing: .16em; text-decoration: none; white-space: nowrap;
+  }
+  .brand-mark {
+    width: 24px; height: 24px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: var(--page-ink); color: var(--page-bg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
+  }
+  .brand-mark svg { width: 14px; height: 14px; }
+  .nav-sep { width: 1px; height: 18px; background: var(--page-hair-2); }
+  .nav-link {
+    font-size: 12.5px; font-weight: 500; color: var(--page-muted);
+    text-decoration: none; white-space: nowrap; padding: 6px 4px; border-radius: 999px;
+    transition: color 180ms var(--ease);
+  }
+  .nav-link:hover { color: var(--page-ink); }
+  .nav-issue { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; }
+  .theme-btn {
+    margin-left: 2px;
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 34px; padding: 0 13px 0 11px;
+    border-radius: 999px; border: 1px solid var(--page-hair-2);
+    background: var(--page-card); color: var(--page-ink);
+    font-size: 12px; font-weight: 550; letter-spacing: .02em; cursor: pointer;
+    transition: background-color 200ms var(--ease), transform 200ms var(--ease);
+  }
+  .theme-btn:hover { background: var(--page-card-2); }
+  .theme-btn:active { transform: scale(.97); }
+  .theme-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+  .theme-btn .i-moon { display: none; }
+  [data-theme="dark"] .theme-btn .i-sun { display: none; }
+  [data-theme="dark"] .theme-btn .i-moon { display: block; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr);
+    gap: 56px; align-items: end;
+    padding-top: 92px; padding-bottom: 78px;
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 11px; border-radius: 999px;
+    background: color-mix(in srgb, var(--page-card) 72%, transparent);
+    border: 1px solid var(--page-hair);
+    font-family: var(--mono); font-size: 11px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--page-muted); white-space: nowrap;
+  }
+  .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 4px var(--mint-soft); }
+  .hero h1 {
+    margin: 24px 0 26px;
+    font-size: clamp(46px, 6vw, 78px);
+    font-weight: 700; line-height: .98; letter-spacing: -.035em;
+    max-width: 15ch;
+  }
+  .hero h1 .soft { color: var(--page-muted-2); font-weight: 500; }
+  .change-list { list-style: none; margin: 0 0 30px; padding: 0; max-width: 62ch; }
+  .change-list li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--page-hair); }
+  .change-list li:last-child { border-bottom: 1px solid var(--page-hair); }
+  .cl-n { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--page-muted-2); padding-top: 3px; }
+  .change-list p { margin: 0; font-size: 15px; line-height: 1.65; color: var(--page-muted); }
+  .change-list b { color: var(--page-ink); font-weight: 600; }
+  .hero-status { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 32px; padding: 0 13px; border-radius: 999px;
+    background: var(--page-ink); color: var(--page-bg);
+    font-size: 12px; font-weight: 550; letter-spacing: .02em;
+  }
+  .status-pill .ring { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .8; }
+  .hero-hint { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--page-muted-2); }
+
+  .hero-aside {
+    width: 100%; max-width: 360px; justify-self: end;
+    padding: 22px;
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--page-card) 76%, transparent);
+    border: 1px solid var(--page-hair);
+    box-shadow: inset 0 1px 0 var(--page-rim), var(--page-shadow-soft);
+  }
+  .aside-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .aside-num { font-family: var(--mono); font-size: 46px; line-height: .9; letter-spacing: -.05em; color: var(--page-muted-2); opacity: .55; }
+  .hero-aside > p { margin: 18px 0 20px; font-size: 13.5px; line-height: 1.65; color: var(--page-muted); }
+  .aside-facts { margin: 0; display: grid; gap: 10px; }
+  .aside-facts div { display: grid; grid-template-columns: 56px 1fr; gap: 10px; padding-top: 10px; border-top: 1px solid var(--page-hair); }
+  .aside-facts dt { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--page-muted-2); }
+  .aside-facts dd { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--page-ink); }
+
+  /* ---------- Section heads ---------- */
+  .section { padding: 76px 0 20px; }
+  .section-head {
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
+    gap: 36px; align-items: end; margin-bottom: 32px;
+  }
+  .section-head h2 {
+    margin: 16px 0 0;
+    font-size: clamp(30px, 3.4vw, 44px);
+    line-height: 1.08; letter-spacing: -.03em; font-weight: 700; max-width: 20ch;
+  }
+  .section-note { margin: 0; color: var(--page-muted); font-size: 14px; line-height: 1.65; }
+  .section-note b { color: var(--page-ink); font-weight: 600; }
+  .section-note code, .task code, .minus-list code {
+    font-family: var(--mono); font-size: .92em; letter-spacing: -.01em;
+    background: var(--page-card-2); border: 1px solid var(--page-hair);
+    border-radius: 5px; padding: 1px 5px;
+  }
+
+  /* ---------- 场景卡（双 bezel） ---------- */
+  .scene-card {
+    position: relative;
+    width: 100%; max-width: 1456px; margin: 0 auto 30px;
+    padding: 8px;
+    border-radius: 30px;
+    background: color-mix(in srgb, var(--page-card) 70%, transparent);
+    border: 1px solid var(--page-hair);
+    box-shadow: inset 0 1px 0 var(--page-rim), var(--page-shadow);
+  }
+  .scene-bar {
+    display: flex; align-items: center; gap: 12px;
+    padding: 6px 10px 10px;
+  }
+  .scene-bar .idx { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--page-muted-2); }
+  .scene-bar .name { font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; }
+  .scene-bar .size { margin-left: auto; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--page-muted-2); }
+  .scene-core {
+    position: relative;
+    border-radius: 22px;
+    overflow: hidden;
+    background: #e8e8ec;
+    box-shadow: inset 0 0 0 1px rgba(20, 20, 19, .08), inset 0 1px 0 rgba(255, 255, 255, .5);
+  }
+  [data-theme="dark"] .scene-core { background: #101010; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+  .frame-wrap { position: relative; width: 100%; overflow: hidden; }
+  .frame { position: relative; width: 1440px; height: 880px; display: flex; overflow: hidden; transform-origin: top left; }
+  .scene-foot {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 20px;
+    margin-top: 9px; padding: 0 10px;
+    font-size: 12.5px; line-height: 1.6; color: var(--page-muted-2);
+  }
+  .scene-foot b { color: var(--page-ink); font-weight: 550; }
+  .desktop-only-note { display: none; }
+
+  /* ---------- 产品令牌 · stock Solid Glass ---------- */
+  .keel {
+    --sg-bg: #e8e8ec;
+    --sg-panel: rgba(249, 249, 251, .44);
+    --sg-card: rgba(252, 252, 253, .62);
+    --sg-fg: #161616;
+    --sg-muted: #5b5b5b;
+    --sg-border: rgba(0, 0, 0, .12);
+    --sg-border-soft: rgba(0, 0, 0, .08);
+    --sg-hair: rgba(0, 0, 0, .07);
+    --sg-rim: rgba(255, 255, 255, .9);
+    --sg-inner: rgba(255, 255, 255, .35);
+    --sg-primary: #161616;
+    --sg-primary-fg: #fafafa;
+    --sg-brand: #2eb184;
+    --sg-brand-soft: rgba(46, 177, 132, .14);
+    --sg-link: #0060c1;
+    --sg-success: #146038;
+    --sg-success-dot: #2f9d5f;
+    --sg-success-soft: rgba(47, 157, 95, .12);
+    --sg-warning: #8a5a00;
+    --sg-warning-dot: #c9861b;
+    --sg-warning-soft: rgba(201, 134, 27, .13);
+    --sg-danger: #b02a30;
+    --sg-danger-dot: #d93a3f;
+    --sg-danger-soft: rgba(217, 58, 63, .11);
+    --sg-hover: rgba(0, 0, 0, .045);
+    --sg-input: rgba(255, 255, 255, .66);
+    --sg-well: rgba(0, 0, 0, .035);
+    --sg-tip: rgba(255, 255, 255, .85);
+    background-color: var(--sg-bg);
+    color: var(--sg-fg);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: -.006em;
+    -webkit-font-smoothing: antialiased;
+  }
+  [data-theme="dark"] .keel {
+    --sg-bg: #101010;
+    --sg-panel: rgba(255, 255, 255, .048);
+    --sg-card: rgba(255, 255, 255, .075);
+    --sg-fg: #f4f4f2;
+    --sg-muted: #a9a9a6;
+    --sg-border: rgba(255, 255, 255, .13);
+    --sg-border-soft: rgba(255, 255, 255, .09);
+    --sg-hair: rgba(255, 255, 255, .08);
+    --sg-rim: rgba(255, 255, 255, .16);
+    --sg-inner: rgba(255, 255, 255, .04);
+    --sg-primary: #f2f2ef;
+    --sg-primary-fg: #151515;
+    --sg-brand: #63d6ab;
+    --sg-brand-soft: rgba(99, 214, 171, .16);
+    --sg-link: #82bcf5;
+    --sg-success: #7fe0b0;
+    --sg-success-dot: #63d193;
+    --sg-success-soft: rgba(99, 209, 147, .14);
+    --sg-warning: #f0c06a;
+    --sg-warning-dot: #e0a94a;
+    --sg-warning-soft: rgba(224, 169, 74, .14);
+    --sg-danger: #ff9a9e;
+    --sg-danger-dot: #f07377;
+    --sg-danger-soft: rgba(240, 115, 119, .14);
+    --sg-hover: rgba(255, 255, 255, .06);
+    --sg-input: rgba(255, 255, 255, .07);
+    --sg-well: rgba(255, 255, 255, .04);
+    --sg-tip: rgba(40, 40, 40, .92);
+  }
+  .keel h2, .keel h3 { margin: 0; }
+  .keel button { border: 0; background: none; padding: 0; color: inherit; text-align: left; cursor: pointer; }
+  .keel svg { display: block; }
+  .k-ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .k-ic-sm { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* 产品 · 左 rail */
+  .k-rail {
+    width: 208px; flex: 0 0 208px; min-height: 0;
+    display: flex; flex-direction: column;
+    padding: 14px 12px 12px;
+    border-right: 1px solid var(--sg-border);
+    background: var(--sg-panel);
+  }
+  .k-rail-brand { display: flex; align-items: center; gap: 8px; padding: 2px 8px 12px; }
+  .k-rail-mark {
+    width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--sg-primary); color: var(--sg-primary-fg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
+  }
+  .k-rail-mark svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+  .k-rail-word { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .16em; }
+  .k-kicker { padding: 0 10px 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--sg-muted); }
+  .k-rail-nav { display: grid; gap: 3px; }
+  .k-rail-item {
+    position: relative; height: 40px; display: flex; align-items: center; gap: 10px;
+    padding: 0 10px; border-radius: 10px;
+    font-size: 13.5px; font-weight: 500; color: var(--sg-muted);
+  }
+  .k-rail-item.is-on { background: var(--sg-card); color: var(--sg-fg); box-shadow: inset 0 0 0 1px var(--sg-border-soft); }
+  .k-rail-item.is-on .k-rail-bar { position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--sg-brand); }
+  .k-rail-item.is-on svg { color: var(--sg-fg); }
+  .k-rail-foot { margin-top: auto; display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--sg-border-soft); }
+  .k-user { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 10px; background: var(--sg-well); }
+  .k-user-txt { display: flex; flex-direction: column; min-width: 0; }
+  .k-user-txt b { font-size: 12.5px; font-weight: 600; line-height: 1.5; }
+  .k-user-txt em { font-style: normal; font-size: 11px; letter-spacing: .06em; color: var(--sg-muted); line-height: 1.5; }
+
+  .k-avatar {
+    display: inline-grid; place-items: center; flex: none;
+    border-radius: 10px;
+    background: var(--sg-card);
+    border: 1px solid var(--sg-border-soft);
+    box-shadow: inset 0 1px 0 var(--sg-rim);
+    font-weight: 600; color: var(--sg-fg); letter-spacing: 0;
+  }
+  .k-av-24 { width: 24px; height: 24px; font-size: 12px; border-radius: 8px; }
+  .k-av-26 { width: 26px; height: 26px; font-size: 12px; border-radius: 8px; }
+  .k-av-32 { width: 32px; height: 32px; font-size: 12.5px; }
+  .k-av-48 { width: 48px; height: 48px; font-size: 18px; border-radius: 15px; }
+  .k-av-52 { width: 52px; height: 52px; font-size: 19px; border-radius: 16px; }
+  .k-av-64 { width: 64px; height: 64px; font-size: 23px; border-radius: 18px; }
+
+  /* 产品 · 名单面板 */
+  .k-roster { width: 320px; flex: 0 0 320px; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--sg-border); background: var(--sg-panel); }
+  .k-roster-head { padding: 14px 16px 10px; }
+  .k-title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 28px; }
+  .k-title-wrap { display: flex; align-items: baseline; gap: 7px; }
+  .k-roster-title { font-size: 19px; line-height: 1.2; font-weight: 650; letter-spacing: -.025em; }
+  .k-count { font-family: var(--mono); font-size: 12px; color: var(--sg-muted); }
+  .k-new-emp {
+    height: 28px; display: inline-flex; align-items: center; gap: 5px;
+    padding: 0 9px; border-radius: 10px;
+    border: 1px solid var(--sg-border); background: var(--sg-card);
+    font-size: 12px; font-weight: 550; color: var(--sg-fg);
+    box-shadow: inset 0 1px 0 var(--sg-rim);
+  }
+  .k-modes {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
+    margin-top: 10px; padding: 2px; border-radius: 11px;
+    background: var(--sg-well); border: 1px solid var(--sg-border-soft);
+  }
+  .k-mode { height: 28px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 8px; font-size: 12px; color: var(--sg-muted); }
+  .k-mode b { font-family: var(--mono); font-size: 11px; font-weight: 500; }
+  .k-mode.is-on { background: var(--sg-card); color: var(--sg-fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .05), inset 0 0 0 1px var(--sg-border-soft); font-weight: 550; }
+  .k-search {
+    margin-top: 9px; height: 32px; display: flex; align-items: center; gap: 7px;
+    padding: 0 10px; border-radius: 11px;
+    background: var(--sg-input); border: 1px solid var(--sg-border-soft);
+    font-size: 12px; color: var(--sg-muted);
+  }
+  .k-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
+  .k-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--sg-well); }
+  .k-seg-btn { height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--sg-muted); display: inline-flex; align-items: center; gap: 4px; }
+  .k-seg-btn b { font-family: var(--mono); font-size: 11px; font-weight: 500; }
+  .k-seg-btn.is-on { background: var(--sg-card); color: var(--sg-fg); box-shadow: inset 0 0 0 1px var(--sg-border-soft); font-weight: 600; }
+  .k-sort { font-size: 12px; color: var(--sg-muted); white-space: nowrap; }
+  .k-roster-list { flex: 1; min-height: 0; padding: 0 8px 10px; }
+  .k-emp {
+    position: relative; height: 64px; display: flex; align-items: center; gap: 10px;
+    padding: 0 8px; border-radius: 10px;
+  }
+  .k-emp .k-emp-main { flex: 1; min-width: 0; }
+  .k-emp-name { font-size: 14.5px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; }
+  .k-emp-sub { font-size: 12px; line-height: 1.5; color: var(--sg-muted); white-space: nowrap; }
+  .k-emp-more { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; color: var(--sg-muted); }
+  .k-emp.is-sel {
+    border-radius: 9px 9px 0 0;
+    background: var(--sg-card);
+    box-shadow: inset 3px 0 0 var(--sg-brand), inset 0 1px 0 var(--sg-rim);
+    padding-left: 11px;
+  }
+  .k-emp.is-sel .k-emp-name { font-weight: 650; }
+  .k-emp.is-sel .k-emp-more { opacity: .7; }
+  .k-group { background: var(--sg-card); border-radius: 0 0 9px 9px; padding: 0 8px 8px; box-shadow: inset 0 -1px 0 var(--sg-border-soft); }
+  .k-group-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding: 6px 2px 6px; border-top: 1px solid var(--sg-hair);
+    font-size: 12px; color: var(--sg-muted);
+  }
+  .k-group-head b { font-weight: 550; color: var(--sg-fg); }
+  .k-srow {
+    height: 54px; display: flex; align-items: center; gap: 9px;
+    padding: 0 7px; border-radius: 7px;
+  }
+  .k-srow:hover { background: var(--sg-hover); }
+  .k-srow-main { flex: 1; min-width: 0; }
+  .k-srow-title { font-size: 13.5px; font-weight: 550; line-height: 1.5; letter-spacing: -.005em; }
+  .k-srow-last { font-size: 12px; line-height: 1.5; color: var(--sg-muted); white-space: nowrap; }
+  .k-srow-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .k-time { font-family: var(--mono); font-size: 12px; letter-spacing: .02em; color: var(--sg-muted); white-space: nowrap; }
+  .k-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .k-dot.run { background: var(--sg-success-dot); }
+  .k-dot.wait { background: var(--sg-warning-dot); }
+  .k-dot.fail { background: var(--sg-danger-dot); }
+  .k-snew {
+    height: 34px; display: flex; align-items: center; gap: 6px;
+    padding: 0 9px; margin-top: 3px; border-radius: 9px;
+    border: 1px dashed var(--sg-border);
+    font-size: 12px; color: var(--sg-muted);
+  }
+  .k-arch-list { display: none; }
+  .k-arch-note { padding: 9px 8px 3px; font-size: 12px; line-height: 1.5; color: var(--sg-muted); }
+  .k-emp.is-arch { opacity: .82; }
+  .k-emp-tag { font-size: 11px; letter-spacing: .06em; color: var(--sg-muted); border: 1px solid var(--sg-border-soft); border-radius: 5px; padding: 1px 5px; }
+  .roster[data-arch="archived"] .k-live-list { display: none; }
+  .roster[data-arch="archived"] .k-arch-list { display: block; }
+
+  /* 产品 · 主面板公共 */
+  .k-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; background: var(--sg-bg); }
+  .k-dhead, .k-ehead {
+    height: 60px; flex: 0 0 60px; display: flex; align-items: center; gap: 10px;
+    padding: 0 28px; border-bottom: 1px solid var(--sg-border-soft);
+    background: var(--sg-panel);
+  }
+  .k-dtitle { font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+  .k-lock {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 26px; padding: 0 9px; border-radius: 999px;
+    background: var(--sg-card); border: 1px solid var(--sg-border-soft);
+    font-size: 12px; color: var(--sg-muted); white-space: nowrap;
+  }
+  .k-dhead-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .k-linkbtn { font-size: 12px; font-weight: 550; color: var(--sg-link); white-space: nowrap; }
+  .k-iconbtn { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; color: var(--sg-muted); border: 1px solid transparent; }
+  .k-iconbtn:hover { background: var(--sg-hover); }
+
+  /* 产品 · 草稿页 */
+  .k-draft { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 28px; }
+  .k-draft-inner { width: 640px; max-width: 100%; margin: auto; padding-top: 12px; }
+  .k-draft-hero { text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .k-draft-hero h2 { margin-top: 12px; font-size: 22px; line-height: 1.35; font-weight: 650; letter-spacing: -.025em; }
+  .k-draft-sub { margin-top: 5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 12.5px; color: var(--sg-muted); }
+  .k-chip { font-size: 11px; letter-spacing: .06em; color: var(--sg-muted); border: 1px solid var(--sg-border); background: var(--sg-card); border-radius: 999px; padding: 2px 8px; }
+  .k-suggest-head { margin-top: 26px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; line-height: 1.5; }
+  .k-suggest-lede { margin: 5px 0 0; font-size: 13px; line-height: 1.65; color: var(--sg-muted); max-width: 54ch; }
+  .k-suggests { margin-top: 13px; border-top: 1px solid var(--sg-hair); }
+  .k-sug {
+    width: 100%; min-height: 46px; display: flex; align-items: center; gap: 10px;
+    padding: 7px 2px; border-bottom: 1px solid var(--sg-hair);
+    font-size: 13px; line-height: 1.5; color: var(--sg-fg);
+  }
+  .k-sug span { flex: 1; min-width: 0; }
+  .k-sug svg { color: var(--sg-muted); }
+  .k-draft-note {
+    display: flex; align-items: flex-start; gap: 7px;
+    margin-top: 14px; font-size: 12px; line-height: 1.55; color: var(--sg-muted);
+  }
+  .k-draft-note svg { margin-top: 2px; flex: none; }
+  .k-composer-wrap { width: 720px; max-width: 100%; margin: 0 auto; padding: 18px 0 22px; }
+  .k-composer {
+    border-radius: 14px; padding: 12px 12px 9px;
+    background: var(--sg-input);
+    border: 1px solid var(--sg-border);
+    box-shadow: inset 0 1px 0 var(--sg-rim), 0 14px 34px -22px rgba(20, 24, 32, .35);
+  }
+  .k-composer-input {
+    width: 100%; height: 26px; border: 0; outline: none; background: transparent;
+    font-family: var(--sans); font-size: 14px; color: var(--sg-fg); letter-spacing: -.005em;
+    padding: 0 2px;
+  }
+  .k-composer-input::placeholder { color: var(--sg-muted); opacity: .9; }
+  .k-composer-foot { display: flex; align-items: center; gap: 10px; padding: 4px 2px 0; }
+  .k-attach { color: var(--sg-muted); display: grid; place-items: center; width: 22px; height: 22px; }
+  .k-hint { font-family: var(--mono); font-size: 12px; letter-spacing: .03em; color: var(--sg-muted); }
+  .k-send {
+    margin-left: auto; width: 32px; height: 32px; border-radius: 999px;
+    display: grid; place-items: center;
+    background: var(--sg-primary); color: var(--sg-primary-fg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+  }
+  .k-send svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 产品 · 详情 */
+  .k-back { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 550; color: var(--sg-muted); white-space: nowrap; }
+  .k-vline { width: 1px; height: 20px; background: var(--sg-border); }
+  .k-ename { font-size: 15px; font-weight: 650; letter-spacing: -.015em; white-space: nowrap; }
+  .k-emeta { font-family: var(--mono); font-size: 12px; letter-spacing: .02em; color: var(--sg-muted); white-space: nowrap; }
+  .k-badge-ok {
+    display: inline-flex; align-items: center; height: 20px; padding: 0 7px;
+    border-radius: 999px; background: var(--sg-success-soft); color: var(--sg-success);
+    font-size: 11px; font-weight: 550; letter-spacing: .08em; white-space: nowrap;
+  }
+  .k-eactions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .k-btn {
+    height: 30px; display: inline-flex; align-items: center; gap: 6px;
+    padding: 0 11px; border-radius: 10px;
+    border: 1px solid var(--sg-border); background: var(--sg-card);
+    font-size: 12px; font-weight: 550; color: var(--sg-fg); white-space: nowrap;
+    box-shadow: inset 0 1px 0 var(--sg-rim);
+  }
+  .k-btn.dark { background: var(--sg-primary); color: var(--sg-primary-fg); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18); }
+  .k-btn.ghost { background: transparent; box-shadow: none; }
+  .k-tabs { height: 44px; flex: 0 0 44px; display: flex; align-items: stretch; gap: 22px; padding: 0 28px; border-bottom: 1px solid var(--sg-border-soft); background: var(--sg-panel); }
+  .k-tab {
+    position: relative; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13px; line-height: 1.5; color: var(--sg-muted); padding: 0 1px;
+  }
+  .k-tab.is-on { color: var(--sg-fg); font-weight: 600; }
+  .k-tab.is-on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--sg-fg); }
+  .k-tabn { font-family: var(--mono); font-size: 10.5px; color: var(--sg-muted); background: var(--sg-well); border-radius: 5px; padding: 1px 5px; }
+  .k-facts {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px;
+    padding: 13px 28px 14px; border-bottom: 1px solid var(--sg-border-soft);
+    background: var(--sg-panel);
+  }
+  .k-flabel { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--sg-muted); white-space: nowrap; }
+  .k-fval { margin-top: 2px; font-size: 12.5px; font-weight: 550; line-height: 1.5; white-space: nowrap; }
+  .k-fval .k-dot { margin-right: 5px; }
+  .k-detail-scroll { flex: 1; min-height: 0; overflow: hidden; }
+  .k-paper { width: 720px; max-width: calc(100% - 56px); margin: 0 auto; padding: 22px 0 20px; }
+  .k-sec { padding: 14px 0 16px; border-bottom: 1px solid var(--sg-hair); }
+  .k-sec:first-child { padding-top: 2px; }
+  .k-sec:last-child { border-bottom: 0; }
+  .k-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+  .k-sec-head h3 { font-size: 14px; line-height: 1.5; font-weight: 650; letter-spacing: -.01em; }
+  .k-stamp { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--sg-muted); border: 1px solid var(--sg-border); border-radius: 5px; padding: 1px 6px; }
+  .k-stamp.warn { color: var(--sg-warning); background: var(--sg-warning-soft); border-color: transparent; letter-spacing: .04em; text-transform: none; }
+  .k-factlist { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .k-factlist div { padding: 8px 0; border-top: 1px solid var(--sg-hair); }
+  .k-factlist dt { font-size: 11px; letter-spacing: .06em; color: var(--sg-muted); line-height: 1.5; }
+  .k-factlist dd { margin: 2px 0 0; font-size: 13px; line-height: 1.5; font-weight: 500; }
+  .k-mono { font-family: var(--mono); font-size: 12px; letter-spacing: .01em; }
+  .k-avatar-edit { display: flex; align-items: center; gap: 16px; }
+  .k-fine { margin: 0; font-size: 12px; line-height: 1.6; color: var(--sg-muted); }
+  .k-avatar-edit .k-fine { margin-top: 8px; max-width: 46ch; }
+  .k-formgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; }
+  .k-field { padding: 9px 0; border-top: 1px solid var(--sg-hair); }
+  .k-field label { display: block; font-size: 11px; letter-spacing: .06em; color: var(--sg-muted); line-height: 1.5; }
+  .k-field .val { margin-top: 3px; font-size: 13px; font-weight: 500; line-height: 1.5; display: flex; align-items: center; gap: 8px; }
+  .k-levels { display: inline-flex; padding: 2px; border-radius: 7px; background: var(--sg-well); border: 1px solid var(--sg-border-soft); }
+  .k-level { height: 22px; padding: 0 9px; border-radius: 5px; font-size: 12px; color: var(--sg-muted); display: inline-flex; align-items: center; }
+  .k-level.is-on { background: var(--sg-card); color: var(--sg-fg); box-shadow: inset 0 0 0 1px var(--sg-border-soft); }
+  .k-newflag { font-size: 11px; letter-spacing: .08em; color: var(--sg-link); }
+  .k-bodycopy { margin: 0; font-size: 13px; line-height: 1.7; color: var(--sg-muted); max-width: 62ch; }
+  .k-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .k-chips span { height: 24px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 6px; background: var(--sg-well); border: 1px solid var(--sg-border-soft); font-size: 12px; color: var(--sg-muted); }
+  .k-cap-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+  .k-cap-top b { font-size: 13px; font-weight: 600; }
+  .k-matrix { border-top: 1px solid var(--sg-hair); }
+  .k-mrow { display: grid; grid-template-columns: 1fr 120px 92px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--sg-hair); font-size: 12.5px; line-height: 1.5; }
+  .k-mrow.is-head { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--sg-muted); padding: 7px 0 5px; }
+  .k-mrow .src { color: var(--sg-muted); font-size: 12px; }
+  .k-state { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 550; }
+  .k-state.ok { color: var(--sg-success); }
+  .k-state.limit { color: var(--sg-warning); }
+  .k-state.no { color: var(--sg-danger); }
+  .k-keys { border-top: 1px solid var(--sg-hair); }
+  .k-key { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--sg-hair); }
+  .k-key-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .k-key-main b { font-size: 12.5px; font-weight: 550; line-height: 1.5; }
+  .k-key-main span { font-size: 12px; color: var(--sg-muted); line-height: 1.5; }
+  .k-sess-list { border-top: 1px solid var(--sg-hair); }
+  .k-drow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--sg-hair); }
+  .k-drow svg { color: var(--sg-muted); flex: none; }
+  .k-drow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .k-drow-main b { font-size: 13px; font-weight: 550; line-height: 1.5; }
+  .k-drow-main span { font-size: 12px; color: var(--sg-muted); line-height: 1.5; }
+  .k-savebar {
+    height: 56px; flex: 0 0 56px; display: flex; align-items: center; gap: 14px;
+    padding: 0 28px; border-top: 1px solid var(--sg-border);
+    background: var(--sg-panel);
+  }
+  .k-warn { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 550; color: var(--sg-warning); white-space: nowrap; }
+  .k-saved { font-size: 12px; color: var(--sg-muted); white-space: nowrap; }
+  .k-save-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .k-empty { padding: 26px; text-align: center; font-size: 12.5px; color: var(--sg-muted); }
+
+  /* ---------- 标注 pill ---------- */
+  .anno {
+    position: absolute; z-index: 9;
+    width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--anno-bg); color: var(--anno-fg);
+    border: 1px solid var(--anno-ring);
+    font-family: var(--mono); font-size: 12px; font-weight: 600; line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 5px 14px -7px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .18);
+    transition: transform 180ms var(--ease), box-shadow 180ms var(--ease), outline-color 180ms var(--ease);
+  }
+  .anno:hover { transform: scale(1.1); }
+  .anno:active { transform: scale(.96); }
+  .anno.is-active { outline: 2px solid var(--mint); outline-offset: 3px; }
+  .anno-tip {
+    display: none; position: absolute; left: 50%; top: calc(100% + 8px);
+    transform: translateX(-50%);
+    width: max-content; max-width: 236px;
+    padding: 7px 9px; border-radius: 8px;
+    background: var(--tip-bg); color: var(--tip-fg);
+    font-family: var(--sans); font-size: 12px; font-weight: 500; line-height: 1.45; letter-spacing: 0;
+    text-align: left; white-space: normal;
+    box-shadow: 0 10px 26px -12px rgba(0, 0, 0, .5);
+    pointer-events: none;
+  }
+  .anno:hover .anno-tip, .anno:focus-visible .anno-tip { display: block; }
+  .anno.tip-left .anno-tip { left: auto; right: 0; transform: none; }
+
+  /* ---------- 390 三屏 ---------- */
+  .mobile-grid { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding-top: 20px; }
+  .phone-card {
+    position: relative; padding: 8px; border-radius: 30px;
+    background: color-mix(in srgb, var(--page-card) 70%, transparent);
+    border: 1px solid var(--page-hair);
+    box-shadow: inset 0 1px 0 var(--page-rim), var(--page-shadow-soft);
+  }
+  .phone-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 4px 8px 9px; }
+  .phone-bar b { font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; }
+  .phone-bar span { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; color: var(--page-muted-2); }
+  .phone-screen {
+    width: 100%; height: 704px; border-radius: 23px; overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(20, 20, 19, .08);
+    display: flex; flex-direction: column;
+  }
+  [data-theme="dark"] .phone-screen { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+  .phone-foot { padding: 9px 8px 2px; font-size: 12.5px; line-height: 1.55; color: var(--page-muted-2); }
+  .phone-foot b { color: var(--page-ink); font-weight: 550; }
+  .anno.page-anno { top: 0; right: 2px; left: auto; }
+  .m-head { height: 52px; flex: 0 0 52px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--sg-border-soft); background: var(--sg-panel); }
+  .m-title { font-size: 17px; font-weight: 650; letter-spacing: -.02em; }
+  .m-count { font-family: var(--mono); font-size: 12px; color: var(--sg-muted); }
+  .m-top-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .m-iconbtn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; color: var(--sg-muted); border: 1px solid var(--sg-border-soft); background: var(--sg-card); }
+  .m-body { flex: 1; min-height: 0; padding: 12px 14px; overflow: hidden; }
+  .m-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 9px; background: var(--sg-well); border: 1px solid var(--sg-border-soft); }
+  .m-mode { height: 28px; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 7px; font-size: 12px; color: var(--sg-muted); }
+  .m-mode b { font-family: var(--mono); font-size: 10.5px; font-weight: 500; }
+  .m-mode.is-on { background: var(--sg-card); color: var(--sg-fg); font-weight: 550; box-shadow: inset 0 0 0 1px var(--sg-border-soft); }
+  .m-search { margin-top: 8px; height: 31px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 8px; background: var(--sg-input); border: 1px solid var(--sg-border-soft); font-size: 12px; color: var(--sg-muted); }
+  .m-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .m-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--sg-well); }
+  .m-seg button { height: 24px; padding: 0 7px; border-radius: 5px; font-size: 12px; color: var(--sg-muted); display: inline-flex; align-items: center; gap: 4px; }
+  .m-seg button.is-on { background: var(--sg-card); color: var(--sg-fg); box-shadow: inset 0 0 0 1px var(--sg-border-soft); font-weight: 600; }
+  .m-seg b { font-family: var(--mono); font-size: 10.5px; font-weight: 500; }
+  .m-sort { font-size: 12px; color: var(--sg-muted); white-space: nowrap; }
+  .m-list { margin-top: 7px; }
+  .m-emp { height: 62px; display: flex; align-items: center; gap: 10px; padding: 0 4px; border-radius: 9px; }
+  .m-emp.is-sel { background: var(--sg-card); box-shadow: inset 3px 0 0 var(--sg-brand), inset 0 0 0 1px var(--sg-border-soft); padding-left: 7px; border-radius: 9px; }
+  .m-emp-main { flex: 1; min-width: 0; }
+  .m-emp-name { font-size: 14.5px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; }
+  .m-emp-sub { font-size: 12px; line-height: 1.5; color: var(--sg-muted); white-space: nowrap; }
+  .m-tail { width: 44px; height: 44px; display: grid; place-items: center; color: var(--sg-muted); }
+  .m-arch-note { padding: 4px 4px 2px; font-size: 12px; color: var(--sg-muted); line-height: 1.5; }
+  .m-tabbar {
+    height: 58px; flex: 0 0 58px; display: grid; grid-template-columns: repeat(5, 1fr);
+    align-items: center; padding: 4px 6px 6px;
+    border-top: 1px solid var(--sg-border); background: var(--sg-panel);
+  }
+  .m-tabbtn { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; letter-spacing: .02em; color: var(--sg-muted); }
+  .m-tabbtn.is-on { color: var(--sg-fg); font-weight: 600; }
+  .m-tabbtn.is-on svg { color: var(--sg-brand); }
+  .m-back { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 550; color: var(--sg-muted); white-space: nowrap; }
+  .m-htitle { font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+  .m-more { margin-left: auto; }
+  .m-lockline { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--sg-hair); font-size: 12px; color: var(--sg-muted); background: var(--sg-panel); }
+  .m-draft { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 14px; }
+  .m-draft-hero { text-align: center; padding-top: 14px; display: flex; flex-direction: column; align-items: center; }
+  .m-draft-hero h2 { margin-top: 9px; font-size: 18px; line-height: 1.5; font-weight: 650; letter-spacing: -.02em; }
+  .m-draft-hero .sub { margin-top: 3px; font-size: 12px; color: var(--sg-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .m-suggest-head { margin-top: 18px; font-size: 14px; font-weight: 600; line-height: 1.5; }
+  .m-suggest-lede { margin: 3px 0 0; font-size: 12px; line-height: 1.6; color: var(--sg-muted); }
+  .m-suggests { margin-top: 9px; border-top: 1px solid var(--sg-hair); }
+  .m-sug { width: 100%; min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--sg-hair); font-size: 12px; line-height: 1.5; }
+  .m-sug span { flex: 1; min-width: 0; }
+  .m-sug svg { color: var(--sg-muted); }
+  .m-note { display: flex; gap: 6px; margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--sg-muted); }
+  .m-note svg { margin-top: 1px; flex: none; }
+  .m-composer { margin-top: auto; padding: 10px 0 14px; }
+  .m-composer-box { border-radius: 14px; padding: 10px 10px 8px; background: var(--sg-input); border: 1px solid var(--sg-border); box-shadow: inset 0 1px 0 var(--sg-rim); }
+  .m-composer-box .k-composer-input { height: 26px; font-size: 13px; }
+  .m-composer-foot { display: flex; align-items: center; gap: 8px; padding-top: 3px; }
+  .m-composer-foot .k-hint { font-size: 11px; letter-spacing: .08em; }
+  .m-composer-foot .k-send { width: 30px; height: 30px; }
+  .m-subhead { padding: 10px 14px 8px; font-size: 12px; color: var(--sg-muted); border-bottom: 1px solid var(--sg-hair); }
+  .m-srow { display: flex; align-items: center; gap: 9px; padding: 11px 0; border-bottom: 1px solid var(--sg-hair); }
+  .m-srow-main { flex: 1; min-width: 0; }
+  .m-srow-title { font-size: 13.5px; font-weight: 550; line-height: 1.5; }
+  .m-srow-last { font-size: 12px; color: var(--sg-muted); line-height: 1.5; white-space: nowrap; }
+  .m-srow-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .m-new { height: 38px; display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 0 10px; border-radius: 9px; border: 1px dashed var(--sg-border); font-size: 12px; color: var(--sg-muted); }
+  .m-hintline { margin-top: 9px; font-size: 12px; line-height: 1.55; color: var(--sg-muted); }
+  .m-spacer { flex: 1; }
+
+  /* ---------- 减法 ---------- */
+  .minus-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .minus-card {
+    position: relative; padding: 22px 24px 20px; border-radius: 24px;
+    background: color-mix(in srgb, var(--page-card) 74%, transparent);
+    border: 1px solid var(--page-hair);
+    box-shadow: inset 0 1px 0 var(--page-rim), var(--page-shadow-soft);
+  }
+  .minus-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+  .col-eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--page-muted-2); }
+  .col-count { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: var(--page-muted-2); }
+  .minus-head h3 { margin: 0; font-size: 20px; letter-spacing: -.02em; line-height: 1.3; font-weight: 650; }
+  .minus-list { list-style: none; margin: 0; padding: 0; counter-reset: minus; }
+  .minus-list li { position: relative; padding: 13px 0 13px 30px; border-top: 1px solid var(--page-hair); }
+  .minus-list li:last-child { border-bottom: 1px solid var(--page-hair); }
+  .minus-list li::before {
+    counter-increment: minus; content: counter(minus, decimal-leading-zero);
+    position: absolute; left: 0; top: 14px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: var(--page-muted-2);
+  }
+  .minus-list b { display: block; font-size: 14px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; }
+  .minus-list p { margin: 3px 0 0; font-size: 14px; line-height: 1.6; color: var(--page-muted); }
+  .keep-list li::before { color: var(--mint-ink); }
+  .minus-note { margin: 16px 0 0; font-size: 13px; line-height: 1.6; color: var(--page-muted); }
+
+  /* ---------- 任务卡 ---------- */
+  .task-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .task {
+    position: relative; display: flex; flex-direction: column;
+    padding: 18px 18px 16px; border-radius: 18px;
+    background: var(--page-card);
+    border: 1px solid var(--page-hair);
+    box-shadow: inset 0 1px 0 var(--page-rim), 0 12px 30px -24px rgba(20, 20, 19, .3);
+    cursor: pointer;
+    scroll-margin-top: 110px;
+    transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), border-color 220ms var(--ease);
+  }
+  .task:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 var(--page-rim), 0 20px 42px -26px rgba(20, 20, 19, .38); }
+  .task.is-active { border-color: var(--mint); box-shadow: 0 0 0 2px var(--mint-soft), inset 0 1px 0 var(--page-rim), 0 18px 40px -26px rgba(20, 20, 19, .35); }
+  .task-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .task-num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--page-ink); color: var(--page-bg); font-family: var(--mono); font-size: 11px; font-weight: 600; }
+  .slice { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--page-hair-2); color: var(--page-muted); white-space: nowrap; }
+  .slice.s1a { background: rgba(46, 177, 132, .08); color: var(--mint-ink); border-color: rgba(46, 177, 132, .28); }
+  .slice.s1b { background: rgba(0, 96, 193, .07); color: #0a5aa8; border-color: rgba(0, 96, 193, .24); }
+  .slice.s1c { background: rgba(138, 90, 0, .08); color: #7a5000; border-color: rgba(138, 90, 0, .22); }
+  .slice.s1d { background: rgba(176, 42, 48, .07); color: #9e2a30; border-color: rgba(176, 42, 48, .22); }
+  .slice.s1e { background: rgba(80, 80, 80, .07); color: var(--page-muted); border-color: var(--page-hair-2); }
+  [data-theme="dark"] .slice.s1a { color: var(--mint-ink); background: rgba(99, 214, 171, .1); border-color: rgba(99, 214, 171, .3); }
+  [data-theme="dark"] .slice.s1b { color: #8fc4f7; background: rgba(120, 170, 255, .1); border-color: rgba(120, 170, 255, .28); }
+  [data-theme="dark"] .slice.s1c { color: #ecc47a; background: rgba(224, 169, 74, .1); border-color: rgba(224, 169, 74, .28); }
+  [data-theme="dark"] .slice.s1d { color: #ff9a9e; background: rgba(240, 115, 119, .1); border-color: rgba(240, 115, 119, .28); }
+  .task h3 { margin: 0 0 7px; font-size: 15.5px; line-height: 1.5; font-weight: 650; letter-spacing: -.015em; }
+  .task p { margin: 0; font-size: 14px; line-height: 1.62; color: var(--page-muted); }
+  .task-accept { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--page-hair); font-size: 14px; line-height: 1.6; color: var(--page-muted); }
+  .task-accept .lab { display: inline-block; margin-right: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--mint-ink); }
+  .task-accept b { color: var(--page-ink); font-weight: 550; }
+
+  /* ---------- 页脚 ---------- */
+  .foot { margin-top: 72px; padding-top: 30px; padding-bottom: 40px; border-top: 1px solid var(--page-hair); }
+  .foot-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  .foot p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--page-muted-2); max-width: 74ch; }
+  .foot a { color: var(--page-muted); text-decoration: underline; text-decoration-color: var(--page-hair-2); text-underline-offset: 3px; }
+  .foot a:hover { color: var(--page-ink); }
+  .foot-mono { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--page-muted-2); white-space: nowrap; }
+
+  /* ---------- 响应 ---------- */
+  @media (min-width: 1300px) {
+    .task-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1120px) {
+    .hero { grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; }
+    .task-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 900px) {
+    .nav-sec { display: none; }
+    .hero { grid-template-columns: 1fr; align-items: start; gap: 34px; padding-top: 64px; padding-bottom: 54px; }
+    .hero-aside { max-width: 520px; }
+    .section-head { grid-template-columns: 1fr; gap: 14px; align-items: start; }
+    .scene-card.desktop { display: none; }
+    .desktop-only-note { display: block; margin: 18px 0 8px; padding: 22px; border-radius: 18px; border: 1px dashed var(--page-hair-2); background: var(--page-card-2); font-size: 14px; line-height: 1.7; color: var(--page-muted); }
+    .desktop-only-note b { color: var(--page-ink); }
+    .minus-grid { grid-template-columns: 1fr; }
+    .mobile-grid { grid-template-columns: 1fr; gap: 16px; }
+    .phone-card { max-width: 430px; margin: 0 auto; width: 100%; }
+    .anno.page-anno { right: 4px; }
+  }
+  @media (max-width: 640px) {
+    .wrap, .wide { padding: 0 16px; }
+    .nav-outer { padding: 0 12px; }
+    .nav { gap: 8px; padding-left: 12px; }
+    .nav-link { font-size: 12px; }
+    .nav-sep { display: none; }
+    .hero h1 { font-size: clamp(40px, 11vw, 56px); }
+    .task-grid { grid-template-columns: 1fr; }
+    .section { padding-top: 56px; }
+    .scene-foot { flex-direction: column; gap: 2px; }
+    .phone-screen { height: 680px; }
+    .minus-card { padding: 18px 18px 16px; }
+    .foot { margin-top: 54px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .ambient span:nth-child(1), .ambient span:nth-child(2) { animation: none; }
+    .reveal { opacity: 1; transform: none; filter: none; transition: none; }
+    *, *::before, *::after { transition-duration: 1ms !important; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-mark" viewBox="0 0 24 24"><path d="M5 4.5v15M12 4.5c4.2 0 7 2.9 7 7.5s-2.8 7.5-7 7.5M12 12h7"/></symbol>
+  <symbol id="i-work" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="3.2"/><path d="M3.5 9h17M8.5 4v16"/></symbol>
+  <symbol id="i-task" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.4"/><path d="M8 12.4l2.6 2.6L16.4 9"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.1"/><path d="M3.6 19.4c.5-3.2 2.6-5 5.4-5s4.9 1.8 5.4 5"/><path d="M15.6 6.4a2.9 2.9 0 010 5.4M17.2 14.9c1.8.6 2.9 2.3 3.2 4.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="17" r="2.1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="5.6"/><path d="M15.4 15.4L20 20"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 6L8.5 12l6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9" rx="2.6"/><path d="M8.5 10.5V8.2a3.5 3.5 0 017 0v2.3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5L12 5l5.5 5.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4.6l8.4 14.6H3.6L12 4.6z"/><path d="M12 9.6v4.2M12 16.8v.2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5z"/><path d="M12 14v6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.4"/><path d="M10.5 10.5L20 20M16 16l2-2M18.5 18.5l2-2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.8l7 2.6v5.4c0 4.1-2.7 7-7 8.4-4.3-1.4-7-4.3-7-8.4V6.4l7-2.6z"/><path d="M9 12l2 2 4-4.2"/></symbol>
+  <symbol id="i-attach" viewBox="0 0 24 24"><path d="M8.2 12.8l5.7-5.7a3.1 3.1 0 014.4 4.4l-7.1 7.1a4.6 4.6 0 01-6.5-6.5l7-7"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.8v2.1M12 19.1v2.1M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M2.8 12h2.1M19.1 12h2.1M4.9 19.1l1.5-1.5M17.6 6.4l1.5-1.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.2 14.6A7.6 7.6 0 019.4 4.8a7.7 7.7 0 109.8 9.8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.2 4.2L19 7.2"/></symbol>
+</svg>
+<div class="ambient" aria-hidden="true"><span></span><span></span></div>
+
+<header class="nav-outer">
+  <nav class="nav" aria-label="页面导航">
+    <a class="brand" href="#top" aria-label="回到页首">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mark"/></svg></span>
+      KEEL
+    </a>
+    <span class="nav-sep" aria-hidden="true"></span>
+    <a class="nav-link nav-title" href="#scenes">工作面板草图</a>
+    <a class="nav-link nav-sec" href="#scenes">场景</a>
+    <a class="nav-link nav-sec" href="#mobile">390</a>
+    <a class="nav-link nav-sec" href="#subtract">减法</a>
+    <a class="nav-link nav-sec" href="#tasks">任务</a>
+    <a class="nav-link nav-issue" href="https://github.com/jixoai/keel/issues/530" target="_blank" rel="noreferrer">#530</a>
+    <button class="theme-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="切换明暗主题">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sun"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-moon"/></svg>
+      <span id="theme-label">暗色</span>
+    </button>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="wrap hero reveal" data-od-id="hero">
+    <div class="hero-copy">
+      <span class="eyebrow"><span class="dot"></span>target shape · issue 530</span>
+      <h1>工作：把员工名单<br><span class="soft">交还给『工作』</span></h1>
+      <ol class="change-list">
+        <li><span class="cl-n">01</span><p><b>一级是全员名单。</b>零会话员工也在，归档的收进「已归档 3」；会话是选中员工下面的第二层。</p></li>
+        <li><span class="cl-n">02</span><p><b>点员工先开草稿。</b>欢迎语、三条建议、真实输入框；第一条消息发出才创建会话，列表不再堆空「新会话」。</p></li>
+        <li><span class="cl-n">03</span><p><b>详情搬进主面板。</b>身份 / 行为 / 能力 / 密钥 / 会话五个 tab；独立「员工」章节、<span class="mono">/bots</span> 索引与 226px 窄栏一起删除。</p></li>
+      </ol>
+      <div class="hero-status">
+        <span class="status-pill"><span class="ring" aria-hidden="true"></span>目标形态 · 未实现</span>
+        <span class="hero-hint">示例数据 · 客服团队 · 5 位在任 / 3 位已归档</span>
+      </div>
+    </div>
+    <aside class="hero-aside" aria-label="读法">
+      <div class="aside-top">
+        <span class="eyebrow">read me</span>
+        <span class="aside-num" aria-hidden="true">530</span>
+      </div>
+      <p>设计草图，不是产品代码；画面里的数字都是示例，不是租户读数。</p>
+      <dl class="aside-facts">
+        <div><dt>范围</dt><dd>员工名单 · 草稿对话 · 员工详情 · 390 三屏</dd></div>
+        <div><dt>主题</dt><dd>stock sg（Solid Glass v1.4.0）· 中性灰 + mint</dd></div>
+        <div><dt>边界</dt><dd>不改产品代码，不部署；实现见 tasks 1a–1e</dd></div>
+      </dl>
+    </aside>
+  </section>
+
+  <section class="wide" id="scenes">
+    <div class="section-head reveal">
+      <div>
+        <span class="eyebrow">01 · desktop 1440</span>
+        <h2>一级是名单，点开是草稿</h2>
+      </div>
+      <p class="section-note">左侧 rail、中间 320px 员工名单、右侧主面板。编号可点：编号 ↔ 任务卡互相定位，悬停显示标题。<b>画面是 1440 × 880 的设计稿，按容器等比缩放。</b></p>
+    </div>
+
+    <article class="scene-card desktop reveal" data-od-id="scene-a">
+      <div class="scene-bar">
+        <span class="idx">场景 A</span>
+        <span class="name">全员名单 + 草稿对话页</span>
+        <span class="size">1440 × 880 · stock sg</span>
+      </div>
+      <div class="scene-core">
+        <div class="frame-wrap">
+          <div class="frame keel" id="frame-a">
+            <aside class="k-rail" aria-label="主导航">
+              <div class="k-rail-brand">
+                <span class="k-rail-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mark"/></svg></span>
+                <span class="k-rail-word">Keel</span>
+              </div>
+              <div class="k-kicker">导航</div>
+              <nav class="k-rail-nav" aria-label="章节">
+                <div class="k-rail-item is-on">
+                  <span class="k-rail-bar" aria-hidden="true"></span>
+                  <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-work"/></svg>
+                  <span>工作</span>
+                </div>
+                <div class="k-rail-item">
+                  <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-task"/></svg>
+                  <span>任务</span>
+                </div>
+                <div class="k-rail-item">
+                  <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-team"/></svg>
+                  <span>团队</span>
+                </div>
+              </nav>
+              <div class="k-rail-foot">
+                <div class="k-rail-item">
+                  <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg>
+                  <span>设置</span>
+                </div>
+                <div class="k-user">
+                  <span class="k-avatar k-av-24">林</span>
+                  <span class="k-user-txt"><b>林然</b><em>客服团队</em></span>
+                </div>
+              </div>
+            </aside>
+
+            <section class="k-roster roster" data-arch="live" aria-label="工作 · 员工名单">
+              <div class="k-roster-head">
+                <div class="k-title-row">
+                  <div class="k-title-wrap"><h2 class="k-roster-title">工作</h2><span class="k-count">5</span></div>
+                  <div class="k-new-emp"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>新建员工</div>
+                </div>
+                <div class="k-modes" aria-label="工作模式">
+                  <div class="k-mode is-on">Bots <b>5</b></div>
+                  <div class="k-mode">Projects <b>3</b></div>
+                  <div class="k-mode">Sessions <b>24</b></div>
+                </div>
+                <div class="k-search">
+                  <svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>
+                  <span>搜索员工</span>
+                </div>
+                <div class="k-meta">
+                  <div class="k-seg">
+                    <button class="k-seg-btn is-on" type="button" data-arch-btn="live" aria-pressed="true">在任 <b>5</b></button>
+                    <button class="k-seg-btn" type="button" data-arch-btn="archived" aria-pressed="false">已归档 <b>3</b></button>
+                  </div>
+                  <span class="k-sort">按最近活动</span>
+                </div>
+              </div>
+              <div class="k-roster-list">
+                <div class="k-live-list">
+                  <div class="k-emp is-sel">
+                    <span class="k-avatar k-av-32">客</span>
+                    <div class="k-emp-main">
+                      <div class="k-emp-name">客服一号</div>
+                      <div class="k-emp-sub">售后客服主管 · 2 条会话</div>
+                    </div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                  <div class="k-group">
+                    <div class="k-group-head"><span><b>客服一号</b> 的会话</span><span>2 条</span></div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">退款申请批处理</div>
+                        <div class="k-srow-last">已整理 12 条，等你确认</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">2 分钟前</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">客户到账说明</div>
+                        <div class="k-srow-last">改完第二版，等待回复</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">昨天 18:02</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+                    <div class="k-snew"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>新建会话（草稿，发送时才创建）</div>
+                  </div>
+                  <div class="k-emp">
+                    <span class="k-avatar k-av-32">数</span>
+                    <div class="k-emp-main"><div class="k-emp-name">数据分析师</div><div class="k-emp-sub">经营分析 · 还没有会话</div></div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                  <div class="k-emp">
+                    <span class="k-avatar k-av-32">文</span>
+                    <div class="k-emp-main"><div class="k-emp-name">文案校对</div><div class="k-emp-sub">品牌文案 · 3 条会话</div></div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                  <div class="k-emp">
+                    <span class="k-avatar k-av-32">资</span>
+                    <div class="k-emp-main"><div class="k-emp-name">资料整理</div><div class="k-emp-sub">知识库 · 还没有会话</div></div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                  <div class="k-emp">
+                    <span class="k-avatar k-av-32">排</span>
+                    <div class="k-emp-main"><div class="k-emp-name">排班助手</div><div class="k-emp-sub">门店排班 · 1 条会话</div></div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                </div>
+                <div class="k-arch-list">
+                  <div class="k-arch-note">归档员工只读；点行进入只读详情。</div>
+                  <div class="k-emp is-arch">
+                    <span class="k-avatar k-av-32">旧</span>
+                    <div class="k-emp-main"><div class="k-emp-name">旧版客服</div><div class="k-emp-sub">售后客服 · 4 条会话</div></div>
+                    <span class="k-emp-tag">已归档</span>
+                  </div>
+                  <div class="k-emp is-arch">
+                    <span class="k-avatar k-av-32">测</span>
+                    <div class="k-emp-main"><div class="k-emp-name">测试账目</div><div class="k-emp-sub">财务 · 还没有会话</div></div>
+                    <span class="k-emp-tag">已归档</span>
+                  </div>
+                  <div class="k-emp is-arch">
+                    <span class="k-avatar k-av-32">归</span>
+                    <div class="k-emp-main"><div class="k-emp-name">归档文案</div><div class="k-emp-sub">品牌文案 · 2 条会话</div></div>
+                    <span class="k-emp-tag">已归档</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <main class="k-main" aria-label="草稿对话页">
+              <header class="k-dhead">
+                <span class="k-dtitle">新对话 · 客服一号</span>
+                <span class="k-lock"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg>会话会在第一条消息时创建</span>
+                <div class="k-dhead-right">
+                  <span class="k-linkbtn">员工详情</span>
+                  <span class="k-iconbtn"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                </div>
+              </header>
+              <div class="k-draft">
+                <div class="k-draft-inner">
+                  <div class="k-draft-hero">
+                    <span class="k-avatar k-av-52">客</span>
+                    <h2>与 客服一号 开始</h2>
+                    <div class="k-draft-sub">售后客服主管<span class="k-chip">草稿 · 尚未创建会话</span></div>
+                  </div>
+                  <div class="k-suggest-head">从一件事开始</div>
+                  <p class="k-suggest-lede">说清你想完成什么。客服一号会协助推进，并把过程与结果留在这里。</p>
+                  <div class="k-suggests">
+                    <button class="k-sug" type="button"><span>把这周的退款申请整理成一张清单</span><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
+                    <button class="k-sug" type="button"><span>写一封给客户的到账说明，语气克制</span><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
+                    <button class="k-sug" type="button"><span>检查一项工作，并说明结果依据</span><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
+                  </div>
+                  <div class="k-draft-note"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg><span>会话会在你发出第一条消息时创建；在此之前不会写入任何会话记录。</span></div>
+                </div>
+                <div class="k-composer-wrap">
+                  <div class="k-composer">
+                    <input class="k-composer-input" type="text" placeholder="写下第一条消息…" aria-label="写下第一条消息">
+                    <div class="k-composer-foot">
+                      <span class="k-attach"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-attach"/></svg></span>
+                      <span class="k-hint">Enter 发送 · Shift + Enter 换行</span>
+                      <button class="k-send" type="button" aria-label="发送第一条消息"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-up"/></svg></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </main>
+
+            <button class="anno" type="button" data-n="1" aria-label="一级导航：删除独立「员工」章节" style="left:164px;top:64px">1<span class="anno-tip" aria-hidden="true">一级导航：删除独立「员工」章节，CHAPTERS 收成 工作 / 任务 / 团队 / 设置</span></button>
+            <button class="anno" type="button" data-n="2" aria-label="名单头部：三模式、搜索、在任与已归档" style="left:531px;top:58px">2<span class="anno-tip" aria-hidden="true">名单头部：三模式、搜索、在任 / 已归档；删掉模型种类与状态筛选</span></button>
+            <button class="anno" type="button" data-n="3" aria-label="员工行：全员索引，含零会话员工" style="left:531px;top:187px">3<span class="anno-tip" aria-hidden="true">员工行：全员索引，零会话员工也在；名字 / 头衔 / N 条会话 / ⋯</span></button>
+            <button class="anno" type="button" data-n="4" aria-label="二级会话：选中员工下方展开" style="left:531px;top:272px">4<span class="anno-tip" aria-hidden="true">二级会话：选中员工下方展开，同色块 9px 顶角；组底新建会话</span></button>
+            <button class="anno" type="button" data-n="5" aria-label="唯一创建入口：三处都只开同一份草稿" style="left:531px;top:373px">5<span class="anno-tip" aria-hidden="true">唯一创建入口：员工行、组底、会话 tab 三处只开同一份内存草稿</span></button>
+            <button class="anno tip-left" type="button" data-n="6" aria-label="草稿页：欢迎语、三条建议与真实 Composer" style="left:1376px;top:68px">6<span class="anno-tip" aria-hidden="true">草稿页：欢迎语 + 三条建议（只预填）+ Composer + 页头说明 + 员工详情入口</span></button>
+            <button class="anno tip-left" type="button" data-n="7" aria-label="首条发送生命周期" style="left:1376px;top:700px">7<span class="anno-tip" aria-hidden="true">首条发送：POST /v1/sessions {botId} → user.message；失败留草稿 + 重试</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="scene-foot"><span><b>读法</b>：选中「客服一号」后展开两条会话；其余四位员工含零会话。</span><span>画面数据为示例</span></div>
+    </article>
+    <article class="scene-card desktop reveal" data-od-id="scene-b">
+      <div class="scene-bar">
+        <span class="idx">场景 B</span>
+        <span class="name">员工详情 · 主面板五 tab</span>
+        <span class="size">1440 × 880 · stock sg</span>
+      </div>
+      <div class="scene-core">
+        <div class="frame-wrap">
+          <div class="frame keel" id="frame-b">
+            <aside class="k-rail" aria-label="主导航">
+              <div class="k-rail-brand">
+                <span class="k-rail-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mark"/></svg></span>
+                <span class="k-rail-word">Keel</span>
+              </div>
+              <div class="k-kicker">导航</div>
+              <nav class="k-rail-nav" aria-label="章节">
+                <div class="k-rail-item is-on">
+                  <span class="k-rail-bar" aria-hidden="true"></span>
+                  <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-work"/></svg>
+                  <span>工作</span>
+                </div>
+                <div class="k-rail-item"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-task"/></svg><span>任务</span></div>
+                <div class="k-rail-item"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-team"/></svg><span>团队</span></div>
+              </nav>
+              <div class="k-rail-foot">
+                <div class="k-rail-item"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg><span>设置</span></div>
+                <div class="k-user">
+                  <span class="k-avatar k-av-24">林</span>
+                  <span class="k-user-txt"><b>林然</b><em>客服团队</em></span>
+                </div>
+              </div>
+            </aside>
+
+            <section class="k-roster roster" data-arch="live" aria-label="工作 · 员工名单">
+              <div class="k-roster-head">
+                <div class="k-title-row">
+                  <div class="k-title-wrap"><h2 class="k-roster-title">工作</h2><span class="k-count">5</span></div>
+                  <div class="k-new-emp"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>新建员工</div>
+                </div>
+                <div class="k-modes" aria-label="工作模式">
+                  <div class="k-mode is-on">Bots <b>5</b></div>
+                  <div class="k-mode">Projects <b>3</b></div>
+                  <div class="k-mode">Sessions <b>24</b></div>
+                </div>
+                <div class="k-search"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><span>搜索员工</span></div>
+                <div class="k-meta">
+                  <div class="k-seg">
+                    <button class="k-seg-btn is-on" type="button" data-arch-btn="live" aria-pressed="true">在任 <b>5</b></button>
+                    <button class="k-seg-btn" type="button" data-arch-btn="archived" aria-pressed="false">已归档 <b>3</b></button>
+                  </div>
+                  <span class="k-sort">按最近活动</span>
+                </div>
+              </div>
+              <div class="k-roster-list">
+                <div class="k-live-list">
+                  <div class="k-emp is-sel">
+                    <span class="k-avatar k-av-32">客</span>
+                    <div class="k-emp-main"><div class="k-emp-name">客服一号</div><div class="k-emp-sub">售后客服主管 · 2 条会话</div></div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                  <div class="k-group">
+                    <div class="k-group-head"><span><b>客服一号</b> 的会话</span><span>2 条</span></div>
+                    <div class="k-srow">
+                      <div class="k-srow-main"><div class="k-srow-title">退款申请批处理</div><div class="k-srow-last">已整理 12 条，等你确认</div></div>
+                      <div class="k-srow-side"><span class="k-time">2 分钟前</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+                    <div class="k-srow">
+                      <div class="k-srow-main"><div class="k-srow-title">客户到账说明</div><div class="k-srow-last">改完第二版，等待回复</div></div>
+                      <div class="k-srow-side"><span class="k-time">昨天 18:02</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+                    <div class="k-snew"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>新建会话（草稿，发送时才创建）</div>
+                  </div>
+                  <div class="k-emp">
+                    <span class="k-avatar k-av-32">数</span>
+                    <div class="k-emp-main"><div class="k-emp-name">数据分析师</div><div class="k-emp-sub">经营分析 · 还没有会话</div></div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                  <div class="k-emp">
+                    <span class="k-avatar k-av-32">文</span>
+                    <div class="k-emp-main"><div class="k-emp-name">文案校对</div><div class="k-emp-sub">品牌文案 · 3 条会话</div></div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                  <div class="k-emp">
+                    <span class="k-avatar k-av-32">资</span>
+                    <div class="k-emp-main"><div class="k-emp-name">资料整理</div><div class="k-emp-sub">知识库 · 还没有会话</div></div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                  <div class="k-emp">
+                    <span class="k-avatar k-av-32">排</span>
+                    <div class="k-emp-main"><div class="k-emp-name">排班助手</div><div class="k-emp-sub">门店排班 · 1 条会话</div></div>
+                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </div>
+                </div>
+                <div class="k-arch-list">
+                  <div class="k-arch-note">归档员工只读；点行进入只读详情。</div>
+                  <div class="k-emp is-arch">
+                    <span class="k-avatar k-av-32">旧</span>
+                    <div class="k-emp-main"><div class="k-emp-name">旧版客服</div><div class="k-emp-sub">售后客服 · 4 条会话</div></div>
+                    <span class="k-emp-tag">已归档</span>
+                  </div>
+                  <div class="k-emp is-arch">
+                    <span class="k-avatar k-av-32">测</span>
+                    <div class="k-emp-main"><div class="k-emp-name">测试账目</div><div class="k-emp-sub">财务 · 还没有会话</div></div>
+                    <span class="k-emp-tag">已归档</span>
+                  </div>
+                  <div class="k-emp is-arch">
+                    <span class="k-avatar k-av-32">归</span>
+                    <div class="k-emp-main"><div class="k-emp-name">归档文案</div><div class="k-emp-sub">品牌文案 · 2 条会话</div></div>
+                    <span class="k-emp-tag">已归档</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <main class="k-main" aria-label="员工详情">
+              <header class="k-ehead">
+                <span class="k-back"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg>收起</span>
+                <span class="k-vline" aria-hidden="true"></span>
+                <span class="k-avatar k-av-26">客</span>
+                <span class="k-ename">客服一号</span>
+                <span class="k-emeta">text · glm-4.6</span>
+                <span class="k-badge-ok">可用</span>
+                <div class="k-eactions">
+                  <span class="k-btn dark">试跑</span>
+                  <span class="k-btn">共享</span>
+                  <span class="k-iconbtn"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                </div>
+              </header>
+
+              <div class="k-tabs" role="tablist" aria-label="员工详情栏目">
+                <button class="k-tab is-on" type="button" role="tab" data-tab="identity" id="tab-identity" aria-controls="panel-identity" aria-selected="true">身份</button>
+                <button class="k-tab" type="button" role="tab" data-tab="behavior" id="tab-behavior" aria-controls="panel-behavior" aria-selected="false">行为</button>
+                <button class="k-tab" type="button" role="tab" data-tab="capabilities" id="tab-capabilities" aria-controls="panel-capabilities" aria-selected="false">能力 <span class="k-tabn">12</span></button>
+                <button class="k-tab" type="button" role="tab" data-tab="keys" id="tab-keys" aria-controls="panel-keys" aria-selected="false">密钥 <span class="k-tabn">2</span></button>
+                <button class="k-tab" type="button" role="tab" data-tab="sessions" id="tab-sessions" aria-controls="panel-sessions" aria-selected="false">会话 <span class="k-tabn">2</span></button>
+              </div>
+
+              <div class="k-facts">
+                <div class="k-fact"><div class="k-flabel">OWNER</div><div class="k-fval">客服团队 · 林然</div></div>
+                <div class="k-fact"><div class="k-flabel">PERSONA</div><div class="k-fval">售后客服主管</div></div>
+                <div class="k-fact"><div class="k-flabel">最近活动</div><div class="k-fval">2 小时前 · 回复</div></div>
+                <div class="k-fact"><div class="k-flabel">共享</div><div class="k-fval">2 位查看者</div></div>
+                <div class="k-fact"><div class="k-flabel">状态</div><div class="k-fval"><span class="k-dot run" aria-hidden="true"></span>在任 · 未归档</div></div>
+              </div>
+
+              <div class="k-detail-scroll">
+                <div class="k-paper">
+                  <div class="k-panel" id="panel-identity" role="tabpanel" aria-labelledby="tab-identity">
+                    <section class="k-sec">
+                      <div class="k-sec-head"><h3>身份档案</h3><span class="k-stamp">只读</span></div>
+                      <dl class="k-factlist">
+                        <div><dt>账号类型</dt><dd>服务账号 · 客服</dd></div>
+                        <div><dt>身份档案</dt><dd>售后客服主管</dd></div>
+                        <div><dt>创建</dt><dd class="k-mono">2026-11-02</dd></div>
+                        <div><dt>最后更新</dt><dd class="k-mono">12-17 21:40</dd></div>
+                      </dl>
+                    </section>
+                    <section class="k-sec">
+                      <div class="k-sec-head"><h3>头像</h3><span class="k-fine">PNG / JPG，至少 128px</span></div>
+                      <div class="k-avatar-edit">
+                        <span class="k-avatar k-av-64">客</span>
+                        <div>
+                          <span class="k-btn">更换头像</span>
+                          <p class="k-fine">名字、头衔与人设在创建时确定；这里只更换头像。</p>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+
+                  <div class="k-panel" id="panel-behavior" role="tabpanel" aria-labelledby="tab-behavior" hidden>
+                    <section class="k-sec">
+                      <div class="k-sec-head"><h3>模型与思考</h3><span class="k-fine">新会话默认使用</span></div>
+                      <div class="k-formgrid">
+                        <div class="k-field"><label>模型种类</label><div class="val">文本 · 推理</div></div>
+                        <div class="k-field"><label>默认模型</label><div class="val k-mono">glm-4.6</div></div>
+                        <div class="k-field">
+                          <label>默认思考档</label>
+                          <div class="val"><span class="k-levels"><span class="k-level">低</span><span class="k-level is-on">中</span><span class="k-level">高</span></span></div>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="k-sec">
+                      <div class="k-sec-head"><h3>工作说明</h3><span class="k-fine">仅对该员工生效</span></div>
+                      <p class="k-bodycopy">先查订单与退款政策，再给结论；不确定时标记待确认，不替客户做承诺。</p>
+                    </section>
+                    <section class="k-sec">
+                      <div class="k-sec-head"><h3>工具清单</h3><span class="k-fine">5 项</span></div>
+                      <div class="k-chips"><span>检索</span><span>文件</span><span>表格</span><span>通知</span><span>任务</span></div>
+                    </section>
+                  </div>
+
+                  <div class="k-panel" id="panel-capabilities" role="tabpanel" aria-labelledby="tab-capabilities" hidden>
+                    <section class="k-sec">
+                      <div class="k-cap-top"><b>账号范围 ∩ Harness 授权</b><span class="k-stamp warn">有效 · 可写 · 中风险</span></div>
+                      <div class="k-matrix">
+                        <div class="k-mrow is-head"><span>能力</span><span>来源</span><span>判定</span></div>
+                        <div class="k-mrow"><span>session.read</span><span class="src">账号范围</span><span class="k-state ok">允许</span></div>
+                        <div class="k-mrow"><span>session.write</span><span class="src">账号范围</span><span class="k-state ok">允许</span></div>
+                        <div class="k-mrow"><span>bot.invoke</span><span class="src">Harness</span><span class="k-state ok">允许</span></div>
+                        <div class="k-mrow"><span>file.read</span><span class="src">Harness</span><span class="k-state limit">只读工作区</span></div>
+                        <div class="k-mrow"><span>board.write</span><span class="src">Harness</span><span class="k-state no">未授权</span></div>
+                        <div class="k-mrow"><span>secret.manage</span><span class="src">仅 Owner</span><span class="k-state no">拒绝</span></div>
+                      </div>
+                      <p class="k-fine" style="margin-top:10px">账号范围 客服团队 · 3 个账号；Harness 授权共 12 条，以下为其中 6 条。</p>
+                    </section>
+                  </div>
+
+                  <div class="k-panel" id="panel-keys" role="tabpanel" aria-labelledby="tab-keys" hidden>
+                    <section class="k-sec">
+                      <div class="k-sec-head"><h3>密钥账本</h3><span class="k-btn dark">签发密钥</span></div>
+                      <div class="k-keys">
+                        <div class="k-key">
+                          <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-key"/></svg>
+                          <div class="k-key-main"><b class="k-mono">k_7f2a…91</b><span>签发 12-10 · 最近使用 2 小时前</span></div>
+                          <span class="k-badge-ok">有效</span>
+                        </div>
+                        <div class="k-key">
+                          <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-key"/></svg>
+                          <div class="k-key-main"><b class="k-mono">k_91c4…0e</b><span>签发 11-28 · 最近使用 3 天前</span></div>
+                          <span class="k-badge-ok">有效</span>
+                        </div>
+                      </div>
+                      <p class="k-fine" style="margin-top:10px">只显示密钥前缀；吊销后立即失效。</p>
+                    </section>
+                  </div>
+
+                  <div class="k-panel" id="panel-sessions" role="tabpanel" aria-labelledby="tab-sessions" hidden>
+                    <section class="k-sec">
+                      <div class="k-sec-head"><h3>客服一号 的会话</h3><span class="k-fine">updated_at 倒序 · 只读投影</span></div>
+                      <div class="k-sess-list">
+                        <div class="k-drow">
+                          <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg>
+                          <div class="k-drow-main"><b>退款申请批处理</b><span>已整理 12 条，等你确认</span></div>
+                          <div class="k-srow-side"><span class="k-time">2 分钟前</span><span class="k-dot run" aria-label="运行中"></span></div>
+                        </div>
+                        <div class="k-drow">
+                          <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg>
+                          <div class="k-drow-main"><b>客户到账说明</b><span>改完第二版，等待回复</span></div>
+                          <div class="k-srow-side"><span class="k-time">昨天 18:02</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                        </div>
+                      </div>
+                      <div class="k-snew" style="margin-top:10px"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>新建会话（草稿，发送时才创建）</div>
+                      <p class="k-fine" style="margin-top:10px">在这里打开或置顶；编辑与会话搜索在会话页。</p>
+                    </section>
+                  </div>
+                </div>
+              </div>
+
+              <div class="k-savebar">
+                <span class="k-warn"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-warn"/></svg>有 2 处未保存修改</span>
+                <span class="k-saved">上次保存 3 天前</span>
+                <div class="k-save-actions"><span class="k-btn ghost">放弃</span><span class="k-btn dark">登记修改</span></div>
+              </div>
+            </main>
+
+            <button class="anno" type="button" data-n="8" aria-label="员工详情进主面板：五个 tab，默认身份" style="left:531px;top:68px">8<span class="anno-tip" aria-hidden="true">员工详情进主面板：五 tab，默认身份；删除 226px ObjectSpine 窄栏</span></button>
+            <button class="anno" type="button" data-n="9" aria-label="事实带、页头动作与保存带" style="left:531px;top:116px">9<span class="anno-tip" aria-hidden="true">事实带五项在 1280/1440/390 都保留；页头 试跑 / 共享 / ⋯；底部保存带</span></button>
+            <button class="anno" type="button" data-n="10" aria-label="会话 tab：真实列表 + 新建会话开草稿" style="left:880px;top:68px">10<span class="anno-tip" aria-hidden="true">会话 tab：真实列表（open / pin，updated_at 倒序）+ 新建会话开草稿</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="scene-foot"><span><b>读法</b>：点上方 tab 可切换；「会话」tab 是这次从占位换成的真列表。</span><span>画面数据为示例</span></div>
+    </article>
+  </section>
+  <div class="wide">
+    <div class="desktop-only-note reveal">
+      <b>桌面场景 A / B 需要宽屏查看。</b>当前窗口不足 900px，1440 画面会缩到难以读清；下面保留 390 三屏、删除清单与 12 张任务卡。用宽屏打开同一文件即可看到完整桌面场景。
+    </div>
+  </div>
+
+  <section class="wide" id="mobile">
+    <div class="section-head reveal">
+      <div>
+        <span class="eyebrow">03 · mobile 390</span>
+        <h2>三屏，列表不展开</h2>
+      </div>
+      <p class="section-note">列表、草稿、该员工的会话各占一屏；列表不把第二层塞进来。底部四格 + More，与桌面 rail 读同一张章节表。<b>每屏都有显式返回。</b></p>
+    </div>
+    <div class="mobile-grid reveal">
+      <div class="phone-card">
+        <div class="phone-bar"><b>01 · 列表</b><span>390 × 704</span></div>
+        <div class="phone-screen keel">
+          <div class="m-head">
+            <span class="m-title">工作</span><span class="m-count">5</span>
+            <div class="m-top-actions">
+              <span class="m-iconbtn"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></span>
+            </div>
+          </div>
+          <div class="m-body">
+            <div class="m-modes" aria-label="工作模式">
+              <div class="m-mode is-on">Bots <b>5</b></div>
+              <div class="m-mode">Projects <b>3</b></div>
+              <div class="m-mode">Sessions <b>24</b></div>
+            </div>
+            <div class="m-search"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><span>搜索员工</span></div>
+            <div class="m-meta">
+              <div class="m-seg">
+                <button class="is-on" type="button" data-arch-btn="live" aria-pressed="true">在任 <b>5</b></button>
+                <button type="button" data-arch-btn="archived" aria-pressed="false">已归档 <b>3</b></button>
+              </div>
+              <span class="m-sort">按最近活动</span>
+            </div>
+            <div class="m-list roster" data-arch="live">
+              <div class="k-live-list">
+                <div class="m-emp is-sel">
+                  <span class="k-avatar k-av-32">客</span>
+                  <div class="m-emp-main"><div class="m-emp-name">客服一号</div><div class="m-emp-sub">售后客服主管 · 2 条会话</div></div>
+                  <span class="m-tail"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></span>
+                </div>
+                <div class="m-emp">
+                  <span class="k-avatar k-av-32">数</span>
+                  <div class="m-emp-main"><div class="m-emp-name">数据分析师</div><div class="m-emp-sub">经营分析 · 还没有会话</div></div>
+                  <span class="m-tail"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></span>
+                </div>
+                <div class="m-emp">
+                  <span class="k-avatar k-av-32">文</span>
+                  <div class="m-emp-main"><div class="m-emp-name">文案校对</div><div class="m-emp-sub">品牌文案 · 3 条会话</div></div>
+                  <span class="m-tail"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></span>
+                </div>
+                <div class="m-emp">
+                  <span class="k-avatar k-av-32">资</span>
+                  <div class="m-emp-main"><div class="m-emp-name">资料整理</div><div class="m-emp-sub">知识库 · 还没有会话</div></div>
+                  <span class="m-tail"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></span>
+                </div>
+                <div class="m-emp">
+                  <span class="k-avatar k-av-32">排</span>
+                  <div class="m-emp-main"><div class="m-emp-name">排班助手</div><div class="m-emp-sub">门店排班 · 1 条会话</div></div>
+                  <span class="m-tail"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></span>
+                </div>
+              </div>
+              <div class="k-arch-list">
+                <div class="m-arch-note">归档员工只读；点行进入只读详情。</div>
+                <div class="m-emp">
+                  <span class="k-avatar k-av-32">旧</span>
+                  <div class="m-emp-main"><div class="m-emp-name">旧版客服</div><div class="m-emp-sub">售后客服 · 4 条会话</div></div>
+                  <span class="k-emp-tag">已归档</span>
+                </div>
+                <div class="m-emp">
+                  <span class="k-avatar k-av-32">测</span>
+                  <div class="m-emp-main"><div class="m-emp-name">测试账目</div><div class="m-emp-sub">财务 · 还没有会话</div></div>
+                  <span class="k-emp-tag">已归档</span>
+                </div>
+                <div class="m-emp">
+                  <span class="k-avatar k-av-32">归</span>
+                  <div class="m-emp-main"><div class="m-emp-name">归档文案</div><div class="m-emp-sub">品牌文案 · 2 条会话</div></div>
+                  <span class="k-emp-tag">已归档</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <nav class="m-tabbar" aria-label="章节">
+            <span class="m-tabbtn is-on"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-work"/></svg>工作</span>
+            <span class="m-tabbtn"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-task"/></svg>任务</span>
+            <span class="m-tabbtn"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-team"/></svg>团队</span>
+            <span class="m-tabbtn"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg>设置</span>
+            <span class="m-tabbtn"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg>More</span>
+          </nav>
+        </div>
+        <div class="phone-foot">点行主体进<b>草稿</b>，点箭尾进<b>该员工会话</b>；列表不展开第二层。</div>
+      </div>
+
+      <div class="phone-card">
+        <div class="phone-bar"><b>02 · 草稿</b><span>390 × 704</span></div>
+        <div class="phone-screen keel">
+          <div class="m-head">
+            <span class="m-back"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg>工作</span>
+            <span class="m-htitle">新对话 · 客服一号</span>
+            <span class="m-more"><span class="m-iconbtn"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span></span>
+          </div>
+          <div class="m-lockline"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg>会话会在第一条消息时创建</div>
+          <div class="m-draft">
+            <div class="m-draft-hero">
+              <span class="k-avatar k-av-48">客</span>
+              <h2>与 客服一号 开始</h2>
+              <div class="sub">售后客服主管<span class="k-chip">草稿 · 尚未创建会话</span></div>
+            </div>
+            <div class="m-suggest-head">从一件事开始</div>
+            <p class="m-suggest-lede">说清你想完成什么。客服一号会协助推进，并把过程与结果留在这里。</p>
+            <div class="m-suggests">
+              <button class="m-sug" type="button"><span>把这周的退款申请整理成一张清单</span><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
+              <button class="m-sug" type="button"><span>写一封给客户的到账说明，语气克制</span><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
+              <button class="m-sug" type="button"><span>检查一项工作，并说明结果依据</span><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
+            </div>
+            <div class="m-note"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg><span>建议只预填；发出第一条消息前不写任何会话记录。</span></div>
+            <div class="m-composer">
+              <div class="m-composer-box">
+                <input class="k-composer-input" type="text" placeholder="写下第一条消息…" aria-label="写下第一条消息">
+                <div class="m-composer-foot">
+                  <span class="k-attach"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-attach"/></svg></span>
+                  <span class="k-hint">Enter 发送</span>
+                  <button class="k-send" type="button" aria-label="发送第一条消息"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-up"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phone-foot">草稿只在内存；建议只<b>预填</b>，从不发送。</div>
+      </div>
+
+      <div class="phone-card">
+        <div class="phone-bar"><b>03 · 该员工会话</b><span>390 × 704</span></div>
+        <div class="phone-screen keel">
+          <div class="m-head">
+            <span class="m-back"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg>工作</span>
+            <span class="m-htitle">客服一号</span>
+            <span class="m-more"><span class="m-iconbtn"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span></span>
+          </div>
+          <div class="m-subhead">售后客服主管 · 2 条会话</div>
+          <div class="m-body">
+            <div class="m-srow">
+              <div class="m-srow-main"><div class="m-srow-title">退款申请批处理</div><div class="m-srow-last">已整理 12 条，等你确认</div></div>
+              <div class="m-srow-side"><span class="k-time">2 分钟前</span><span class="k-dot run" aria-label="运行中"></span></div>
+            </div>
+            <div class="m-srow">
+              <div class="m-srow-main"><div class="m-srow-title">客户到账说明</div><div class="m-srow-last">改完第二版，等待回复</div></div>
+              <div class="m-srow-side"><span class="k-time">昨天 18:02</span><span class="k-dot wait" aria-label="等待中"></span></div>
+            </div>
+            <div class="m-new"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>新建会话（草稿，发送时才创建）</div>
+            <p class="m-hintline">再开一条会打开同一份草稿；发出第一条消息时才创建会话。</p>
+          </div>
+        </div>
+        <div class="phone-foot">⋯ 进<b>员工详情</b>；每屏显式返回「‹ 工作」。</div>
+      </div>
+      <button class="anno page-anno tip-left" type="button" data-n="11" aria-label="390 三屏：列表、草稿、会话" style="top:0;right:2px">11<span class="anno-tip" aria-hidden="true">390 三屏：列表 / 草稿 / 会话；列表不展开第二层；底部 4 + More</span></button>
+    </div>
+  </section>
+
+  <section class="wrap" id="subtract">
+    <div class="section-head reveal">
+      <div>
+        <span class="eyebrow">04 · subtraction</span>
+        <h2>删掉第二份呈现，<br>留下业务能力</h2>
+      </div>
+      <p class="section-note">删除项逐条对应替代；保留项说明为什么不动。<b>没有新路由、没有新权限键、没有新字段。</b></p>
+    </div>
+    <div class="minus-grid reveal">
+      <div class="minus-card">
+        <div class="minus-head"><span class="col-eyebrow">delete</span><h3>删除</h3><span class="col-count">5 项</span></div>
+        <button class="anno tip-left" type="button" data-n="12" aria-label="做减法：删除五项、保留五项" style="top:18px;right:18px">12<span class="anno-tip" aria-hidden="true">做减法：删顶级员工章节、/bots 索引、ObjectSpine、新建精灵账号、模型/状态筛选</span></button>
+        <ul class="minus-list">
+          <li><b>顶级「员工」章节</b><p>第二套索引与详情。替代：工作名单 + 主面板详情；rail 只留 工作 / 任务 / 团队 / 设置。</p></li>
+          <li><b>员工索引页 <code>/bots</code></b><p><code>BotsChapter</code> / <code>BotsIndex</code> / <code>BotsTable</code> / <code>BotsCards</code> 一起删除；<code>/bots</code> 落工作名单，<code>/bots/:id</code> 落详情。</p></li>
+          <li><b>226px <code>ObjectSpine</code> 窄栏</b><p>一屏两套导航，最该看清的权限矩阵反而最挤。替代：页头 + 五段事实带 + 顶部五 tab。</p></li>
+          <li><b>「新建精灵账号」</b><p>与「身份 · 账号 → 新建账号（类型 精灵）」重复；关掉第二扇门，<code>fixedSprite</code> 文案随入口删除。</p></li>
+          <li><b>模型种类 / 状态筛选</b><p>296px 面板里的管理表残留。替代：搜索 + 在任 / 已归档两态；名单不是管理表。</p></li>
+        </ul>
+        <p class="minus-note">地址语义变化，不做兼容层：<code>/bots</code> 与 <code>/bots/:id</code> 不复活旧页，也不需要重定向垫片。</p>
+      </div>
+      <div class="minus-card keep">
+        <div class="minus-head"><span class="col-eyebrow">keep</span><h3>保留</h3><span class="col-count">5 项</span></div>
+        <ul class="minus-list keep-list">
+          <li><b>Bots / Projects / Sessions 三模式</b><p>同一批会话的三种投影；计数来自同一份数据，不造第二份会话。</p></li>
+          <li><b>项目、任务、团队章节</b><p>这次只删「员工」；Projects / Pin / Project × Board 不动（#366）。</p></li>
+          <li><b>设置内容（身份 / 记录）</b><p>管理入口留在设置页，不再占日常 rail；能力门仍是 <code>can(key)</code>。</p></li>
+          <li><b>命令面板</b><p>高频动作的键盘路径，不随章节删除；新建会话仍可从面板找到。</p></li>
+          <li><b>试跑 / 共享 / ⋯ 与密钥、能力 tab</b><p>详情页头动作原样；能力矩阵、密钥账本、行为字段都不减，只换位置。</p></li>
+        </ul>
+        <p class="minus-note">新增只有三项：全员名单、草稿页、详情五 tab + 事实带。三项都长在既有面上。</p>
+      </div>
+    </div>
+  </section>
+  <section class="wrap" id="tasks">
+    <div class="section-head reveal">
+      <div>
+        <span class="eyebrow">05 · annotation tasks</span>
+        <h2>12 个标注，12 条验收</h2>
+      </div>
+      <p class="section-note">宽屏下编号 ↔ 卡片互相定位；窄屏点卡片只高亮当前项。slice 按 <code>tasks.md</code>：<b>1a 名单 / 1b 草稿 / 1c 详情 / 1d 删除 / 1e 证据</b>。</p>
+    </div>
+    <div class="task-grid reveal">
+      <article class="task" data-n="1" role="button" tabindex="0" aria-label="标注 1：一级导航">
+        <div class="task-top"><span class="task-num">1</span><span class="slice s1d">1d 删除</span></div>
+        <h3>一级导航：删掉独立「员工」章节</h3>
+        <p>CHAPTERS 从 工作 / 任务 / 员工 / 团队 / 设置 收成 工作 / 任务 / 团队 / 设置。<code>/bots</code> 落工作名单，<code>/bots/:id</code> 落员工详情，不再有第二套索引页。</p>
+        <div class="task-accept"><span class="lab">验收</span>rail 上找不到「员工」；两个旧地址都落在新面上，且没有重定向垫片。</div>
+      </article>
+
+      <article class="task" data-n="2" role="button" tabindex="0" aria-label="标注 2：名单头部">
+        <div class="task-top"><span class="task-num">2</span><span class="slice s1a">1a 名单</span></div>
+        <h3>名单头部：三模式、搜索、两态</h3>
+        <p>保留 Bots / Projects / Sessions 三模式与搜索；在任 / 已归档两态替换模型种类与状态两个 Select。计数来自同一份投影，不另算一套。</p>
+        <div class="task-accept"><span class="lab">验收</span>头部没有模型种类 / 状态筛选；三模式计数与名单、会话数一致。</div>
+      </article>
+
+      <article class="task" data-n="3" role="button" tabindex="0" aria-label="标注 3：员工行">
+        <div class="task-top"><span class="task-num">3</span><span class="slice s1a">1a 名单</span></div>
+        <h3>员工行：全员索引，含零会话</h3>
+        <p>一级行来自 <code>botAccess.bots()</code> 的员工索引，不是从会话反推。名字、头衔、「N 条会话 / 还没有会话」、<code>⋯</code>；零会话不降级、不留空。</p>
+        <div class="task-accept"><span class="lab">验收</span>零会话员工出现在名单里，副行写「还没有会话」；选中行有 3px brand 竖条与 9px 顶角。</div>
+      </article>
+
+      <article class="task" data-n="4" role="button" tabindex="0" aria-label="标注 4：二级会话">
+        <div class="task-top"><span class="task-num">4</span><span class="slice s1a">1a 名单</span></div>
+        <h3>二级会话：选中行下方展开</h3>
+        <p>组头写「&lt;名字&gt; 的会话」+ hairline；会话行带标题、最后内容、相对时间与状态点。组底固定一条虚线「新建会话（草稿，发送时才创建）」。</p>
+        <div class="task-accept"><span class="lab">验收</span>选中员工的会话紧贴其行下方、同色块 9px 顶角；排序只在数据变化时动画，不在回复时跳行。</div>
+      </article>
+
+      <article class="task" data-n="5" role="button" tabindex="0" aria-label="标注 5：唯一创建入口">
+        <div class="task-top"><span class="task-num">5</span><span class="slice s1b">1b 草稿</span></div>
+        <h3>唯一创建入口：三处都只开草稿</h3>
+        <p>员工行、组底、会话 tab 三个位置只回答三种读者意图，全部打开同一份内存草稿。没有第四个位置，也没有哪个位置直接 POST。</p>
+        <div class="task-accept"><span class="lab">验收</span>从任一处打开后切换入口，草稿文本与附件原样；点击瞬间 <code>GET /v1/sessions</code> 不变。</div>
+      </article>
+
+      <article class="task" data-n="6" role="button" tabindex="0" aria-label="标注 6：草稿页">
+        <div class="task-top"><span class="task-num">6</span><span class="slice s1b">1b 草稿</span></div>
+        <h3>草稿页：欢迎语 + 三条建议 + Composer</h3>
+        <p>沿用 <code>EmptyConversation</code> 的文案；三条建议只预填，从不发送。页头一行说明「会话会在第一条消息时创建」，<code>员工详情</code> 是唯一的次要入口。</p>
+        <div class="task-accept"><span class="lab">验收</span>打开草稿没有网络写入；建议点击只预填输入框；页头说明不弹窗、不横幅、不进记录。</div>
+      </article>
+
+      <article class="task" data-n="7" role="button" tabindex="0" aria-label="标注 7：首条发送生命周期">
+        <div class="task-top"><span class="task-num">7</span><span class="slice s1b">1b 草稿</span></div>
+        <h3>首条发送：先建会话，再写消息</h3>
+        <p><code>POST /v1/sessions {botId}</code> → <code>user.message</code>；成功后清草稿、插入组首位、选中并切到会话页。创建失败留草稿 + 重试；消息失败复用刚建的会话。</p>
+        <div class="task-accept"><span class="lab">验收</span>双击只产生一个会话一条消息；创建失败草稿与附件不丢；归档员工不出现草稿，服务端 409。</div>
+      </article>
+
+      <article class="task" data-n="8" role="button" tabindex="0" aria-label="标注 8：员工详情进主面板">
+        <div class="task-top"><span class="task-num">8</span><span class="slice s1c">1c 详情</span></div>
+        <h3>员工详情：进主面板，五个 tab</h3>
+        <p>面板模式 <code>conversation | employee</code>；顶部 身份 / 行为 / 能力 / 密钥 / 会话，默认身份。删除 226px <code>ObjectSpine</code>，宽度给到 720px 纸面；行为 tab 补画既有的默认思考档。</p>
+        <div class="task-accept"><span class="lab">验收</span>详情恰好五个 tab 且默认身份；<code>/bots/:id</code> 直接进详情；「收起」回到来时的会话面。</div>
+      </article>
+
+      <article class="task" data-n="9" role="button" tabindex="0" aria-label="标注 9：事实带、动作与保存带">
+        <div class="task-top"><span class="task-num">9</span><span class="slice s1c">1c 详情</span></div>
+        <h3>事实带、动作、保存带常驻</h3>
+        <p>Owner / Persona / 最近活动 / 共享 / 状态五项在每个 tab 都在；页头保留 试跑 / 共享 / ⋯。保存带只在 dirty 时出现，高度 56。</p>
+        <div class="task-accept"><span class="lab">验收</span>1280 / 1440 / 390 都保留五段事实；切 tab 不丢上下文；未修改时没有保存带。</div>
+      </article>
+
+      <article class="task" data-n="10" role="button" tabindex="0" aria-label="标注 10：会话 tab">
+        <div class="task-top"><span class="task-num">10</span><span class="slice s1c">1c 详情</span></div>
+        <h3>会话 tab：从占位换成真列表</h3>
+        <p>该员工的会话按 <code>updated_at</code> 倒序，可打开、可置顶；「新建会话」打开同一份草稿。这里不编辑、不搜索，搜索只在 Sessions 模式。</p>
+        <div class="task-accept"><span class="lab">验收</span>会话 tab 显示真实条数与行；新建会话后仍停在草稿，第一条消息发出才出现新行。</div>
+      </article>
+
+      <article class="task" data-n="11" role="button" tabindex="0" aria-label="标注 11：390 三屏">
+        <div class="task-top"><span class="task-num">11</span><span class="slice s1a">1a 名单</span></div>
+        <h3>390：列表 / 草稿 / 会话三屏</h3>
+        <p>列表不展开第二层；点行主体进草稿，点 44px 箭尾进该员工会话。底部四格 + More，与桌面 rail 同一张章节表；每屏都有显式返回。</p>
+        <div class="task-accept"><span class="lab">验收</span>390 从列表进任一屏不超过两次点击；没有手势独占返回；底部四格 + More 都在。</div>
+      </article>
+
+      <article class="task" data-n="12" role="button" tabindex="0" aria-label="标注 12：做减法">
+        <div class="task-top"><span class="task-num">12</span><span class="slice s1d">1d 删除</span></div>
+        <h3>做减法：删五项，不删业务</h3>
+        <p>删除顶级员工章节、<code>/bots</code> 索引、<code>ObjectSpine</code>、新建精灵账号、模型 / 状态筛选。<code>/bots</code> → 工作名单，<code>/bots/:id</code> → 详情。</p>
+        <div class="task-accept"><span class="lab">验收</span>五个删除项各有替代入口；能力、密钥、共享、试跑、命令面板一条不少。</div>
+      </article>
+    </div>
+  </section>
+
+  <footer class="foot wrap">
+    <div class="foot-row">
+      <p>来源：<a href="https://github.com/jixoai/keel/issues/530" target="_blank" rel="noreferrer">jixoai/keel #530</a> · <a href="https://github.com/jixoai/keel/issues/371" target="_blank" rel="noreferrer">#371</a> · <code>openspec/changes/keel-work-ia-reduction/design/IA.md</code>（内容单源）。主题：<code>web/theme.solid-glass.json</code>。</p>
+      <span class="foot-mono">2026-12-19 · DESIGN SKETCH</span>
+    </div>
+    <p style="margin-top:10px">设计草图，非已实现界面。画面数据为示例，不构成产品读数；实现切片 1a–1e 见 <code>tasks.md</code>。</p>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  root.classList.add("js");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  // ---- 1440 frames scale to their container, keeping the declared size ----
+  var raf = 0;
+  function fitFrames() {
+    var wraps = document.querySelectorAll(".frame-wrap");
+    for (var i = 0; i < wraps.length; i++) {
+      var w = wraps[i];
+      var f = w.querySelector(".frame");
+      if (!f) continue;
+      var s = Math.min(1, w.clientWidth / 1440);
+      f.style.transform = "scale(" + s + ")";
+      w.style.height = Math.round(880 * s) + "px";
+    }
+  }
+  function scheduleFit() {
+    window.cancelAnimationFrame(raf);
+    raf = window.requestAnimationFrame(fitFrames);
+  }
+  window.addEventListener("resize", scheduleFit, { passive: true });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitFrames);
+  fitFrames();
+
+  // ---- theme ----
+  var themeBtn = document.getElementById("theme-toggle");
+  var themeLabel = document.getElementById("theme-label");
+  themeBtn.addEventListener("click", function () {
+    var dark = root.dataset.theme !== "dark";
+    root.dataset.theme = dark ? "dark" : "light";
+    themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+    themeBtn.setAttribute("aria-label", dark ? "切换到亮色主题" : "切换到暗色主题");
+    themeLabel.textContent = dark ? "亮色" : "暗色";
+    scheduleFit();
+  });
+
+  // ---- employee detail tabs ----
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  function showTab(key) {
+    tabs.forEach(function (t) {
+      var on = t.dataset.tab === key;
+      t.classList.toggle("is-on", on);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      var p = document.getElementById("panel-" + t.dataset.tab);
+      if (p) p.hidden = !on;
+    });
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener("click", function () { showTab(t.dataset.tab); });
+    t.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      var n = (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      tabs[n].focus();
+      showTab(tabs[n].dataset.tab);
+    });
+  });
+
+  // ---- active / archived ----
+  function setArch(mode) {
+    var rosters = document.querySelectorAll(".roster");
+    for (var i = 0; i < rosters.length; i++) rosters[i].dataset.arch = mode;
+    var btns = document.querySelectorAll("[data-arch-btn]");
+    for (var j = 0; j < btns.length; j++) {
+      var on = btns[j].dataset.archBtn === mode;
+      btns[j].classList.toggle("is-on", on);
+      btns[j].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+  var archBtns = document.querySelectorAll("[data-arch-btn]");
+  for (var a = 0; a < archBtns.length; a++) {
+    archBtns[a].addEventListener("click", function () { setArch(this.dataset.archBtn); });
+  }
+
+  // ---- annotations and task cards ----
+  var toastEl = document.getElementById("toast");
+  var toastTimer = 0;
+  function toast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toastEl.classList.remove("show"); }, 3400);
+  }
+  function setActive(n) {
+    var act = document.querySelectorAll(".is-active");
+    for (var i = 0; i < act.length; i++) act[i].classList.remove("is-active");
+    var hits = document.querySelectorAll('[data-n="' + n + '"]');
+    for (var j = 0; j < hits.length; j++) hits[j].classList.add("is-active");
+  }
+  function scrollToEl(el) {
+    if (!el || el.offsetParent === null) return;
+    el.scrollIntoView({ behavior: reduce.matches ? "auto" : "smooth", block: "center" });
+  }
+  function link(n, to) {
+    setActive(n);
+    if (n === "10") showTab("sessions");
+    var target = to === "task"
+      ? document.querySelector('.task[data-n="' + n + '"]')
+      : document.querySelector('.anno[data-n="' + n + '"]');
+    scrollToEl(target);
+  }
+  var annos = document.querySelectorAll(".anno");
+  for (var b = 0; b < annos.length; b++) {
+    annos[b].addEventListener("click", function (e) {
+      e.stopPropagation();
+      link(this.dataset.n, "task");
+    });
+  }
+  var cards = document.querySelectorAll(".task");
+  for (var c = 0; c < cards.length; c++) {
+    cards[c].addEventListener("click", function () { link(this.dataset.n, "anno"); });
+    cards[c].addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        link(this.dataset.n, "anno");
+      }
+    });
+  }
+
+  // ---- suggestions prefill only ----
+  var sugs = document.querySelectorAll(".k-sug, .m-sug");
+  for (var d = 0; d < sugs.length; d++) {
+    sugs[d].addEventListener("click", function () {
+      var scope = this.closest(".frame, .phone-screen");
+      if (!scope) return;
+      var input = scope.querySelector(".k-composer-input");
+      if (!input) return;
+      var label = this.querySelector("span");
+      input.value = label ? label.textContent.trim() : "";
+      input.focus();
+      toast("已预填到输入框；建议不会自动发送。");
+    });
+  }
+
+  // ---- send is a sketch, never a fake create ----
+  var sends = document.querySelectorAll(".k-send");
+  for (var e = 0; e < sends.length; e++) {
+    sends[e].addEventListener("click", function () {
+      toast("设计草图：发送未接入；真实实现会在这一下 POST /v1/sessions。");
+    });
+  }
+
+  // ---- scroll reveal ----
+  var reveals = document.querySelectorAll(".reveal");
+  function revealInView() {
+    for (var i = 0; i < reveals.length; i++) {
+      var el = reveals[i];
+      if (el.classList.contains("is-in")) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width > 0 && r.top < window.innerHeight * 1.06 && r.bottom > -window.innerHeight * 0.12) {
+        el.classList.add("is-in");
+      }
+    }
+  }
+  if (reduce.matches) {
+    for (var g = 0; g < reveals.length; g++) reveals[g].classList.add("is-in");
+  } else if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-in");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.01, rootMargin: "0px 0px -2% 0px" });
+    for (var f = 0; f < reveals.length; f++) io.observe(reveals[f]);
+    window.addEventListener("scroll", revealInView, { passive: true });
+    window.addEventListener("resize", revealInView);
+    revealInView();
+  } else {
+    for (var h = 0; h < reveals.length; h++) reveals[h].classList.add("is-in");
+  }
+})();
+</script>
+</body>
+</html>
