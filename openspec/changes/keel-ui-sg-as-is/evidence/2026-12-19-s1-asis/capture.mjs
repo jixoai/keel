@@ -3,7 +3,7 @@
 //
 // Two real packaged builds are driven through headless Chrome over CDP:
 //   before = origin/main 1f9acd54 (2B-1 Keel visual overrides on sg-v1.4.0)
-//   after  = this branch (Button/IconButton/Badge render sg-v1.3.2 as-is)
+//   after  = this branch (Button/IconButton/Badge render sg-v1.4.0 as-is)
 //
 // Matrix:
 //   · kit gallery: Button (6 variants + 3 sizes) × 3 states; Badge (8 variants)
@@ -1027,7 +1027,7 @@ function htmlReport(report) {
   .meta dt { color: #555; } .meta dd { margin: 0; font-family: ui-monospace, monospace; }
 </style></head><body>
 <h1>Keel UI on nsh-solid-glass · S1 as-is evidence</h1>
-<p>Button, IconButton and Badge render sg-v1.3.2 as-is, before (2B-1 Keel visual overrides) vs after (this branch), plus the affected main screens, work navigation, composer, model picker and system bar. Captured by headless Chrome over CDP from real packaged builds; every number and hash is computed by the capture script.</p>
+<p>Button, IconButton and Badge render sg-v1.4.0 as-is, before (2B-1 Keel visual overrides) vs after (this branch), plus the affected main screens, work navigation, composer, model picker and system bar. Captured by headless Chrome over CDP from real packaged builds; every number and hash is computed by the capture script.</p>
 <h2>Run metadata</h2>
 <dl class="meta">
   <dt>base commit</dt><dd>${esc(report.baseCommit)}</dd>

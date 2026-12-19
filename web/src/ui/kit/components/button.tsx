@@ -65,7 +65,7 @@ const glassVariant = (variant: ButtonVariant): GlassVariant =>
 
 /** sg's own button metrics, read only by the Keel-only glyph fallback so the
  * composed row matches the native one. Mirrors `BUTTON_METRICS` in the pinned
- * sg-v1.3.2 `src/sg/kit/base.tsx`; the native path never reads it. */
+ * sg-v1.4.0 `src/sg/kit/base.tsx`; the native path never reads it. */
 const fallbackMetrics = (size: GlassControlSize): { fontSize: number; icon: number } =>
   size === "sm" ? { fontSize: 12.5, icon: 14 } : size === "lg" ? { fontSize: 15, icon: 18 } : { fontSize: 14, icon: 16 };
 
@@ -74,7 +74,7 @@ const fallbackMetrics = (size: GlassControlSize): { fontSize: number; icon: numb
 const iconButtonBox = (size: GlassControlSize): { box: number; icon: number } =>
   size === "sm" ? { box: 26, icon: 14 } : size === "lg" ? { box: 38, icon: 18 } : { box: 32, icon: 16 };
 
-/** sg's ink rule (`buttonInk` in sg-v1.3.2): primary and destructive keep their
+/** sg's ink rule (`buttonInk` in sg-v1.4.0): primary and destructive keep their
  * pane ink only while unselected; every other state draws the foreground. */
 const inkOf = (variant: ButtonVariant, selected: boolean): string => {
   if (variant === "default" && !selected) return token("primary-foreground");
