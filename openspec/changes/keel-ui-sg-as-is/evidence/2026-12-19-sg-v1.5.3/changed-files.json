@@ -1,0 +1,96 @@
+[
+  {
+    "path": "NOTICE",
+    "status": "waived",
+    "exemption": 1,
+    "screens": [],
+    "proof": "documentation: attribution text only; no rendered face."
+  },
+  {
+    "path": "design/PRODUCT-DESIGN.md",
+    "status": "waived",
+    "exemption": 1,
+    "screens": [],
+    "proof": "documentation: pin text only."
+  },
+  {
+    "path": "third_party/nsh-solid-glass",
+    "status": "waived",
+    "exemption": 1,
+    "screens": [],
+    "proof": "configuration: public-tag gitlink; the before/after builds are at e8ce5957 and 9f98166c."
+  },
+  {
+    "path": "web/README.md",
+    "status": "waived",
+    "exemption": 1,
+    "screens": [],
+    "proof": "documentation: pin text only."
+  },
+  {
+    "path": "web/src/ui/kit/components/button.tsx",
+    "status": "covered",
+    "exemption": null,
+    "screens": [
+      "Board",
+      "KitGallery",
+      "IconMatrix"
+    ],
+    "proof": "before/after PNG hashes in this report."
+  },
+  {
+    "path": "web/src/ui/kit/components/badge.tsx",
+    "status": "covered",
+    "exemption": null,
+    "screens": [
+      "Board",
+      "KitGallery",
+      "IconMatrix"
+    ],
+    "proof": "before/after PNG hashes in this report."
+  },
+  {
+    "path": "web/src/ui/kit/components/icon-alias.ts",
+    "status": "covered",
+    "exemption": null,
+    "screens": [
+      "IconMatrix"
+    ],
+    "proof": "56 names x 3 controls in the before/after icon matrices."
+  },
+  {
+    "path": "web/src/ui/kit/components/icon-alias.test.ts",
+    "status": "waived",
+    "exemption": 1,
+    "screens": [],
+    "proof": "test: 1/1; type-level key-set guard against IconName."
+  },
+  {
+    "path": "web/src/ui/solid-glass.smoke.test.tsx",
+    "status": "waived",
+    "exemption": 1,
+    "screens": [],
+    "proof": "test: 1/1; asserts sgVersion=1.5.3 through the barrel."
+  },
+  {
+    "path": "openspec/changes/keel-ui-sg-as-is/proposal.md",
+    "status": "waived",
+    "exemption": 1,
+    "screens": [],
+    "proof": "documentation: openspec validate --strict is valid."
+  },
+  {
+    "path": "openspec/changes/keel-ui-sg-as-is/tasks.md",
+    "status": "waived",
+    "exemption": 1,
+    "screens": [],
+    "proof": "documentation: openspec validate --strict is valid."
+  },
+  {
+    "path": "openspec/changes/keel-ui-sg-as-is/specs/solid-glass-adoption/spec.md",
+    "status": "waived",
+    "exemption": 1,
+    "screens": [],
+    "proof": "documentation: openspec validate --strict is valid."
+  }
+]

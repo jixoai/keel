@@ -12,13 +12,18 @@
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const STORAGE = "nsh:com.fde2e.keel:keel:appearance";
-const OUT = process.env.OUT || "/tmp/sg153-evidence";
-const APP_BEFORE = process.env.BEFORE_APP || "/tmp/keel-sg153-before-app/Keel";
-const APP_AFTER = process.env.AFTER_APP || "/Users/admin/Development/GitHub/jixoai/fde2e/keel/.worktrees/keel-sg153/web/dist/web/keel/Keel";
-const KIT_BEFORE = process.env.BEFORE_KIT || "/tmp/keel-sg153-before-kit/KitGallery";
-const KIT_AFTER = process.env.AFTER_KIT || "/tmp/keel-sg153-after-kit/KitGallery";
-const ICONS_BEFORE = process.env.BEFORE_ICONS || "/tmp/keel-sg153-before-icons/IconMatrix";
-const ICONS_AFTER = process.env.AFTER_ICONS || "/tmp/keel-sg153-icons/IconMatrix";
+const requireEnv = (name) => {
+  const value = process.env[name];
+  if (!value) throw new Error(`capture: ${name} is required (see BUILD.md)`);
+  return value;
+};
+const OUT = requireEnv("OUT");
+const APP_BEFORE = requireEnv("BEFORE_APP");
+const APP_AFTER = requireEnv("AFTER_APP");
+const KIT_BEFORE = requireEnv("BEFORE_KIT");
+const KIT_AFTER = requireEnv("AFTER_KIT");
+const ICONS_BEFORE = requireEnv("BEFORE_ICONS");
+const ICONS_AFTER = requireEnv("AFTER_ICONS");
 const KIT_STORAGE = "nsh:com.fde2e.keel.kitgallery:keel:appearance";
 const ICON_STORAGE = "nsh:com.fde2e.keel.iconmatrix:keel:appearance";
 const SCREENS = [
