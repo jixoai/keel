@@ -2,7 +2,7 @@
 // It consumes the layer only through the barrel, so the test proves the pinned
 // submodule compiles, imports and reads its theme — not just that files exist.
 import { mount, Text, token, View } from "nsh";
-import { AppShell, Badge, Btn, Button, NativeShell, Panel } from "./solid-glass";
+import { AppShell, Badge, Btn, Button, NativeShell, Panel, SG_VERSION } from "./solid-glass";
 
 function SolidGlassSmoke() {
   return (
@@ -16,6 +16,7 @@ function SolidGlassSmoke() {
         <Text>{`nativeShell=${typeof NativeShell}`}</Text>
         <Text>{`button=${typeof Button}`}</Text>
         <Text>{`badge=${typeof Badge}`}</Text>
+        <Text>{`sgVersion=${SG_VERSION}`}</Text>
       </View>
     </Panel>
   );
