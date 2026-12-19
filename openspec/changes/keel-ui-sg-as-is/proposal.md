@@ -38,7 +38,9 @@ below-threshold pair reported upstream rather than coloured in Keel.
   `touchTargetStyle`, `loading`/`onPress`/`disabled`/`selected`/a11y/`testID`,
   `ButtonGroup`, remount keys. `focusStyle` stays in the type for call-site
   compatibility but is no longer painted: eight Button/IconButton call sites
-  pass it (messages ×4, attachment-row ×2, command-invocation ×2) and sg's own
+  pass it (of 46 `focusStyle=` occurrences in web/src; the other 38 are
+  controls that still honor it; messages ×4, attachment-row ×2,
+  command-invocation ×2) and sg's own
   focus ring replaces their inset rings (recorded).
 - `web/src/ui/kit/components/badge.tsx` becomes a pure prop adapter over sg's
   `Badge` at `size="md"`. Deleted: `surfaceOf`, `borderOf`, `inkOf`, the fixed

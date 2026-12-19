@@ -19,7 +19,7 @@
 <h2>Run metadata</h2>
 <dl class="meta">
   <dt>base commit</dt><dd>1f9acd54</dd>
-  <dt>code commit</dt><dd>60301806ae5ba94a006ee36efb6374a0e7e1a9d0</dd>
+  <dt>code commit</dt><dd>60301806</dd>
   <dt>diff base</dt><dd>1f9acd54</dd>
   <dt>sourceDirtyAtCapture</dt><dd>[]</dd>
   <dt>gitStatusAtCapture</dt><dd>D openspec/changes/keel-ui-sg-as-is/evidence/2026-12-19-s1-asis/report.html
@@ -4009,10 +4009,10 @@ web-tests shards: 188 files (a=61, b=64, c=63); union matches git ls-files and t
 <h2>Notes</h2>
 <ul>
   <li><strong>Contrast</strong>: sg's own palette is measured, never overridden. sg-v1.4.0's <code>toneInk</code> and button ink are asserted at ≥4.5:1 in light and dark; a below-threshold pair fails the run and is reported upstream rather than coloured in Keel. The probe asserts the exact 8 Badge tone / 6 Button variant key set, so a renamed testID fails instead of silently dropping a pair.</li>
-  <li><strong>focusStyle</strong>: the call-site inset ring is no longer painted; sg's own focus ring is measured at outline-offset 1px. Eight Button/IconButton call sites pass <code>focusStyle</code> today (messages ×4, attachment-row ×2, command-invocation ×2); the prop is accepted but ignored, recorded as an S1 visual change.</li>
+  <li><strong>focusStyle</strong>: the call-site inset ring is no longer painted; sg's own focus ring is measured at outline-offset 1px. Eight Button/IconButton call sites pass <code>focusStyle</code> today (of 46 <code>focusStyle=</code> occurrences in web/src; the other 38 are controls that still honor it; messages ×4, attachment-row ×2, command-invocation ×2); the prop is accepted but ignored, recorded as an S1 visual change.</li>
   <li><strong>model-picker</strong>: the call site's <code>borderColor</code> no longer paints over sg's badge surface (sg draws its edge as a shadow); the after-only <em>model-picker-warning</em> state shot records that face. The migration recommendation is to use a tone, not a border shim.</li>
   <li><strong>Badge disabled</strong>: sg has no disabled paint, so <code>disabled</code> only rejects presses and reports the a11y state; the pill is not dimmed. <strong>Badge truncate</strong> is API-only today (no product call site).</li>
-  <li><strong>codeCommit</strong>: 60301806ae5ba94a006ee36efb6374a0e7e1a9d0 is the last source commit at capture. Later commits in this PR are evidence-only stamps (report.html/json); the captured bundles are built from the source tree at that code commit.</li>
+  <li><strong>codeCommit</strong>: 60301806 is the last source commit at capture. Later commits in this PR are evidence-only stamps (report.html/json); the captured bundles are built from the source tree at that code commit.</li>
   <li><strong>Login</strong> is the product <code>LoginScreen</code> mounted through its committed auth-gate harness: the fixture transport authenticates at boot, so the packaged product never shows the gate.</li>
   <li>The <strong>icon matrix</strong> harness is packaged without the app theme file; it is captured in both appearances and asserts all 56 names in Button, Badge and IconButton.</li>
   <li><strong>Provider status</strong> still remounts the sg control when <code>variant</code>/<code>icon</code> changes, so the resolved pill is green.</li>

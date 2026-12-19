@@ -46,8 +46,9 @@ keep only prop/behaviour adaptation at the kit boundary.
   Badge md type/padding) and the pass-through `selected` glass state as the new
   baseline
 - **AND** it records the dropped call-site `focusStyle` inset rings (eight
-  Button/IconButton call sites: messages ×4, attachment-row ×2,
-  command-invocation ×2), the after-only model-picker warning state shot and
+  Button/IconButton call sites (of 46 `focusStyle=` occurrences in web/src;
+  the other 38 are controls that still honor it): messages ×4,
+  attachment-row ×2, command-invocation ×2), the after-only model-picker warning state shot and
   the `borderColor` change as known S1 changes, without a facade shim
 
 ### Requirement: Contrast is asserted on sg's own palette
