@@ -846,11 +846,20 @@ async function main() {
       capture.facts.textLength > 80,
       `textLength=${capture.facts.textLength} lang=${capture.facts.lang}`,
     );
+    // #506: the page language must follow the language the capture asked for.
+    // The before build (10dd30ad) predates the fix, so its Chinese captures
+    // still report `en`; only the after build must report `zh-CN`.
+    const expectedLang = capture.phase === "before" ? "en" : capture.locale === "zh" ? "zh-CN" : "en";
+    note(
+      `${capture.phase}/${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}: <html lang> is ${expectedLang}`,
+      capture.facts.lang === expectedLang,
+      `lang=${capture.facts.lang || "(missing)"} expected=${expectedLang}`,
+    );
     if (capture.locale === "zh") {
       note(
-        `${capture.phase}/${capture.screen}/${capture.viewport}/${capture.theme}: zh-CN copy`,
-        capture.facts.cjk > 0,
-        `cjk=${capture.facts.cjk} lang=${capture.facts.lang}`,
+        `${capture.phase}/${capture.screen}/${capture.viewport}/${capture.theme}: zh-CN copy and page language`,
+        capture.facts.cjk > 0 && capture.facts.lang === expectedLang,
+        `cjk=${capture.facts.cjk} lang=${capture.facts.lang} expected=${expectedLang}`,
       );
     }
   }
