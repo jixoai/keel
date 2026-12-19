@@ -752,14 +752,16 @@ func TestDeskEventSupervisorPreLatchQueuedRootDurablyCancelled(t *testing.T) {
 	source.send(deskcu.Event{Type: deskcu.EventStop, Reason: "user", Epoch: 1})
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
+		seen := map[int64]bool{}
 		for _, generation := range probe.snapshot() {
-			if generation == 2 {
-				return
-			}
+			seen[generation] = true
+		}
+		if seen[1] && seen[2] {
+			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatalf("pre-latch queued root was not durably cancelled: calls=%v", probe.snapshot())
+	t.Fatalf("pre-latch queued root/member were not durably cancelled: calls=%v", probe.snapshot())
 }
 
 func TestDeskEventSupervisorLatchesBeforePendingSnapshot(t *testing.T) {
@@ -1196,7 +1198,7 @@ func TestDeskEventSupervisorPostLatchCaptainNotDurableTarget(t *testing.T) {
 			// Keep reporting both rows: the Captain is a skipped post-latch
 			// task and the member already finished before the latch.
 			return []RunScope{
-				{TenantID: tenant, SessionID: captain, AttemptID: "1", RunGeneration: 1},
+				{TenantID: tenant, SessionID: captain, AttemptID: "2", RunGeneration: 2},
 				{TenantID: tenant, SessionID: member, AttemptID: "1", RunGeneration: 1},
 			}, nil
 		},
@@ -1216,7 +1218,7 @@ func TestDeskEventSupervisorPostLatchCaptainNotDurableTarget(t *testing.T) {
 	if captainCtx.Err() != nil {
 		t.Fatal("post-latch captain context was cancelled")
 	}
-	if calls := probe.snapshot(); len(calls) != 0 {
+	if calls := probe.snapshot(); containsGeneration(calls, 2) {
 		t.Fatalf("post-latch captain row became a durable target: %v", calls)
 	}
 	if scopes := controller.SweepScopes(controller.LastSweepID()); len(scopes) == 0 {
@@ -1526,6 +1528,200 @@ func TestDeskEventSupervisorDetachesGenuinelyNewCaptain(t *testing.T) {
 	}
 }
 
+func TestDeskEventSupervisorPreLatchPromotedRootStillCancelled(t *testing.T) {
+	tenant := uuid.New()
+	root := uuid.New()
+	member := uuid.New()
+	probe := &durableAttemptProbe{outcome: "failed"}
+	control := NewRunControlWithCanceller(nil, probe, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	controller := NewCUStopController()
+	if stop, release := controller.BeginCall(cuTestContext(tenant, member, "member-run"), "task", false); stop != nil {
+		t.Fatalf("unexpected member stop: %+v", stop)
+	} else {
+		release()
+	}
+	source := newFakeDeskEventSource()
+	supervisor := NewDeskEventSupervisor(DeskEventSupervisorOptions{
+		Source: source, Controller: controller, Control: control,
+		TenantID: tenant,
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Lineage:  fakeLineage{member: root},
+		PendingRuns: func(context.Context) ([]RunScope, error) {
+			return []RunScope{{TenantID: tenant, SessionID: root, AttemptID: "2",
+				RunGeneration: 2, UpdatedAt: time.Now().Add(time.Hour)}}, nil
+		},
+	})
+	supervisor.Start(context.Background())
+	defer supervisor.Close()
+	waitChan(t, source.started, "stream start")
+	source.send(deskcu.Event{Type: deskcu.EventStop, Reason: "user", Epoch: 1})
+	waitForDurableGeneration(t, probe, 2)
+}
+
+func TestDeskEventSupervisorAutomaticSnapshotRetryCancelled(t *testing.T) {
+	tenant := uuid.New()
+	root := uuid.New()
+	member := uuid.New()
+	probe := &durableAttemptProbe{outcome: "failed"}
+	control := NewRunControlWithCanceller(nil, probe, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	controller := NewCUStopController()
+	if stop, release := controller.BeginCall(cuTestContext(tenant, member, "member-run"), "task", false); stop != nil {
+		t.Fatalf("unexpected member stop: %+v", stop)
+	} else {
+		release()
+	}
+	source := newFakeDeskEventSource()
+	supervisor := NewDeskEventSupervisor(DeskEventSupervisorOptions{
+		Source: source, Controller: controller, Control: control,
+		TenantID: tenant,
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Lineage:  fakeLineage{member: root},
+		PendingRuns: func(context.Context) ([]RunScope, error) {
+			return []RunScope{{TenantID: tenant, SessionID: root, AttemptID: "2",
+				RunGeneration: 2, Automatic: true, UpdatedAt: time.Now().Add(time.Hour)}}, nil
+		},
+	})
+	supervisor.Start(context.Background())
+	defer supervisor.Close()
+	waitChan(t, source.started, "stream start")
+	source.send(deskcu.Event{Type: deskcu.EventStop, Reason: "user", Epoch: 1})
+	waitForDurableGeneration(t, probe, 2)
+}
+
+func TestDeskEventSupervisorDetachedTargetReattachesForAutomaticRetry(t *testing.T) {
+	tenant := uuid.New()
+	captain := uuid.New()
+	member := uuid.New()
+	probe := &durableAttemptProbe{outcome: "failed"}
+	control := NewRunControlWithCanceller(nil, probe, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	controller := NewCUStopController()
+	control.OnRunStart = controller.RunStarted
+	control.OnRunFinish = controller.RunFinished
+	if stop, release := controller.BeginCall(cuTestContext(tenant, member, "member-run"), "task", false); stop != nil {
+		t.Fatalf("unexpected member stop: %+v", stop)
+	} else {
+		release()
+	}
+	var captainCtx context.Context
+	reads := 0
+	source := newFakeDeskEventSource()
+	supervisor := NewDeskEventSupervisor(DeskEventSupervisorOptions{
+		Source: source, Controller: controller, Control: control,
+		TenantID: tenant,
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Lineage:  fakeLineage{member: captain},
+		PendingRuns: func(context.Context) ([]RunScope, error) {
+			reads++
+			switch reads {
+			case 1:
+				var finish func(string)
+				captainCtx, finish = control.BeginRun(context.Background(),
+					kernel.Scope{TenantID: tenant, SessionID: captain}, "captain-new")
+				_ = finish
+				return []RunScope{{TenantID: tenant, SessionID: captain,
+					AttemptID: "1", RunGeneration: 1}}, nil
+			case 2:
+				return []RunScope{{TenantID: tenant, SessionID: captain,
+					AttemptID: "2", RunGeneration: 2, Automatic: true}}, nil
+			default:
+				return nil, nil
+			}
+		},
+	})
+	supervisor.Start(context.Background())
+	defer supervisor.Close()
+	waitChan(t, source.started, "stream start")
+	source.send(deskcu.Event{Type: deskcu.EventStop, Reason: "user", Epoch: 1})
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if len(controller.SweepScopes(controller.LastSweepID())) == 0 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if calls := probe.snapshot(); len(calls) == 0 || calls[len(calls)-1] != 2 {
+		t.Fatalf("reopened automatic retry was not durably cancelled: calls=%v", calls)
+	}
+	if captainCtx != nil && captainCtx.Err() != nil {
+		t.Fatal("reopening the durable retry cancelled the new local attempt")
+	}
+	if scopes := controller.SweepScopes(controller.LastSweepID()); len(scopes) != 0 {
+		t.Fatalf("reattached automatic retry left the sweep unresolved: %+v", scopes)
+	}
+}
+
+func TestDeskEventSupervisorFinishedMemberQueuedDurablyCancelled(t *testing.T) {
+	tenant := uuid.New()
+	root := uuid.New()
+	member := uuid.New()
+	probe := &durableAttemptProbe{outcome: "failed"}
+	control := NewRunControlWithCanceller(nil, probe, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	controller := NewCUStopController()
+	control.OnRunStart = controller.RunStarted
+	control.OnRunFinish = controller.RunFinished
+	memberCtx, memberFinish := control.BeginRun(context.Background(),
+		kernel.Scope{TenantID: tenant, SessionID: member}, "member-old")
+	if stop, release := controller.BeginCall(memberCtx, "task", false); stop != nil {
+		t.Fatalf("unexpected member stop: %+v", stop)
+	} else {
+		release()
+	}
+	memberFinish("cancelled")
+	preLatch := time.Now().Add(-time.Minute)
+	source := newFakeDeskEventSource()
+	supervisor := NewDeskEventSupervisor(DeskEventSupervisorOptions{
+		Source: source, Controller: controller, Control: control,
+		TenantID: tenant,
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Lineage:  fakeLineage{member: root},
+		PendingRuns: func(context.Context) ([]RunScope, error) {
+			return []RunScope{
+				{TenantID: tenant, SessionID: root, AttemptID: "2", RunGeneration: 2, UpdatedAt: preLatch},
+				{TenantID: tenant, SessionID: member, AttemptID: "1", RunGeneration: 1, UpdatedAt: preLatch},
+			}, nil
+		},
+	})
+	supervisor.Start(context.Background())
+	defer supervisor.Close()
+	waitChan(t, source.started, "stream start")
+	source.send(deskcu.Event{Type: deskcu.EventStop, Reason: "user", Epoch: 1})
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		seen := map[int64]bool{}
+		for _, generation := range probe.snapshot() {
+			seen[generation] = true
+		}
+		if seen[1] && seen[2] {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("finished member queued row was not durably cancelled: calls=%v", probe.snapshot())
+}
+
+func containsGeneration(generations []int64, want int64) bool {
+	for _, generation := range generations {
+		if generation == want {
+			return true
+		}
+	}
+	return false
+}
+
+func waitForDurableGeneration(t *testing.T, probe *durableAttemptProbe, generation int64) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		for _, got := range probe.snapshot() {
+			if got == generation {
+				return
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("durable generation %d was not cancelled: calls=%v", generation, probe.snapshot())
+}
+
 func TestDeskEventSupervisorPostLatchQueuedRootNotDurablyCancelled(t *testing.T) {
 	tenant := uuid.New()
 	member := uuid.New()
@@ -1552,7 +1748,7 @@ func TestDeskEventSupervisorPostLatchQueuedRootNotDurablyCancelled(t *testing.T)
 		Lineage:  fakeLineage{member: captain},
 		PendingRuns: func(context.Context) ([]RunScope, error) {
 			return []RunScope{{TenantID: tenant, SessionID: captain,
-				AttemptID: "2", RunGeneration: 2, UpdatedAt: time.Now().Add(time.Hour)}}, nil
+				AttemptID: "2", RunGeneration: 2}}, nil
 		},
 	})
 	supervisor.Start(context.Background())

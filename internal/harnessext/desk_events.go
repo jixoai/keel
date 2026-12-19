@@ -364,7 +364,6 @@ func (s *DeskEventSupervisor) applyStop(stop CUStop, unstable bool) {
 	// a call racing the event is refused before this method returns. The
 	// durable snapshot is read afterwards; the pause blocks acts until every
 	// sweep scope is confirmed terminal.
-	latchAt := time.Now().UTC()
 	sweepID, known := s.opts.Controller.BeginSweepForTenant(stop, unstable, s.opts.TenantID)
 	s.mu.Lock()
 	s.stops++
@@ -377,7 +376,7 @@ func (s *DeskEventSupervisor) applyStop(stop CUStop, unstable bool) {
 	s.work.Add(1)
 	go func() {
 		defer s.work.Done()
-		s.runSweep(runCtx, sweepID, known, stop, latchAt)
+		s.runSweep(runCtx, sweepID, known, stop)
 	}()
 }
 
@@ -385,7 +384,7 @@ func (s *DeskEventSupervisor) applyStop(stop CUStop, unstable bool) {
 // rows until every scope is confirmed terminal. A failed/still-cancelling
 // scope keeps the tenant pause; the loop retries with backoff so a recovered
 // store releases the gate without a restart.
-func (s *DeskEventSupervisor) runSweep(ctx context.Context, sweepID uint64, known []RunScope, stop CUStop, latchAt time.Time) {
+func (s *DeskEventSupervisor) runSweep(ctx context.Context, sweepID uint64, known []RunScope, stop CUStop) {
 	const (
 		attemptBudget = 5 * time.Second
 		maxBackoff    = 5 * time.Second
@@ -399,6 +398,17 @@ func (s *DeskEventSupervisor) runSweep(ctx context.Context, sweepID uint64, know
 
 	targets := make(map[cuScopeKey]*sweepTarget)
 	targetOrder := make([]*sweepTarget, 0, len(known)+8)
+	preLatchEvidence := func(scope RunScope) bool {
+		// Automatic is an explicit same-task origin. A snapshot row with a
+		// durable identity and a stored updated_at is an existing durable row;
+		// we intentionally do not compare clocks, so a row touched after the
+		// latch is still treated as pre-existing. A row without either signal is
+		// not assumed pre-latch.
+		if scope.Automatic {
+			return true
+		}
+		return !scope.UpdatedAt.IsZero() && (scope.AttemptID != "" || scope.RunGeneration != 0)
+	}
 	addTargets := func(scopes []RunScope, knownCU bool) []RunScope {
 		added := make([]RunScope, 0, len(scopes))
 		for _, scope := range scopes {
@@ -420,7 +430,7 @@ func (s *DeskEventSupervisor) runSweep(ctx context.Context, sweepID uint64, know
 					existing.scope.Automatic = scope.Automatic
 				}
 				existing.knownCU = existing.knownCU || knownCU
-				if knownCU || (!scope.UpdatedAt.IsZero() && scope.UpdatedAt.Before(latchAt)) {
+				if knownCU || preLatchEvidence(scope) {
 					existing.preLatch = true
 				}
 				continue
@@ -428,8 +438,7 @@ func (s *DeskEventSupervisor) runSweep(ctx context.Context, sweepID uint64, know
 			target := &sweepTarget{
 				scope:    scope,
 				knownCU:  knownCU,
-				preLatch: knownCU || (!scope.UpdatedAt.IsZero() && scope.UpdatedAt.Before(latchAt)),
-				latchAt:  latchAt,
+				preLatch: knownCU || preLatchEvidence(scope),
 				sweepID:  sweepID,
 			}
 			targets[key] = target
@@ -614,7 +623,14 @@ func (s *DeskEventSupervisor) runSweep(ctx context.Context, sweepID uint64, know
 					target.scope.RunID = ""
 					target.scope.DurableOnly = true
 					target.scope.SkipCancel = false
+					target.done = false
 					target.cancelled = false
+					if target.detached {
+						target.detached = false
+						if target.sweepID != 0 {
+							s.opts.Controller.AttachSweep(target.sweepID, []RunScope{target.scope})
+						}
+					}
 					if s.opts.Control != nil {
 						if local, ok := s.opts.Control.LocalRunScope(target.scope.TenantID, target.scope.SessionID); ok && local.Automatic {
 							target.scope.RunID = local.RunID
@@ -672,14 +688,13 @@ type sweepTarget struct {
 	// call or an active local attempt), not merely a row discovered afterwards.
 	// It is pre-latch evidence; snapshot rows need UpdatedAt to prove the same.
 	knownCU bool
-	// preLatch marks a durable row that existed before this sweep's latch
-	// (known CU identity or an updated_at before latchAt). Only such rows may be
-	// durably cancelled.
+	// preLatch marks a durable old target: known CU identity, explicit automatic
+	// continuation, or an existing durable row with an updated_at. Only such rows
+	// may be durably cancelled. No process/DB clock comparison is used.
 	preLatch bool
 	// detached marks a genuinely new post-latch task. Its scope is removed from
 	// the sweep blocking set; it is not an old target and must not hold the pause.
 	detached bool
-	latchAt  time.Time
 	sweepID  uint64
 }
 
@@ -689,83 +704,110 @@ func (s *DeskEventSupervisor) enrichTarget(target *sweepTarget, sweepGen uint64)
 	}
 	local, ok := s.opts.Control.LocalRunScope(target.scope.TenantID, target.scope.SessionID)
 	runID := local.RunID
-	skipLocal := func() {
-		// Do not cancel the current local attempt, but keep the old durable
-		// target unresolved: only confirmation can resolve it.
+	skipOld := func() {
+		// Do not cancel the current local attempt or the durable row; keep the
+		// old target unresolved. Only confirmation may resolve it.
 		target.scope.RunID = ""
 		target.scope.SkipCancel = true
+		target.scope.DurableOnly = false
+		target.detached = false
+		target.done = false
+	}
+	durableTarget := func() bool {
+		if target.scope.AttemptID == "" && target.scope.RunGeneration == 0 {
+			skipOld()
+			return false
+		}
+		wasDetached := target.detached
+		target.scope.RunID = ""
+		target.scope.SkipCancel = false
+		target.scope.DurableOnly = true
+		target.detached = false
+		target.done = false
+		if wasDetached && target.sweepID != 0 {
+			s.opts.Controller.AttachSweep(target.sweepID, []RunScope{target.scope})
+		}
+		return true
 	}
 	detachNew := func() {
 		// A genuinely new post-latch task is not an old target. Remove its scope
 		// from the sweep blocking set instead of marking an old row resolved.
-		skipLocal()
+		target.scope.RunID = ""
+		target.scope.SkipCancel = true
+		target.scope.DurableOnly = false
 		target.detached = true
 		target.done = true
 		if target.sweepID != 0 {
 			s.opts.Controller.DetachSweep(target.sweepID, target.scope.TenantID, target.scope.SessionID)
 		}
 	}
-	startedBeforeLatch := func(runID string) bool {
-		runGen, tracked := s.opts.Controller.RunStartGeneration(RunScope{
+	startGeneration := func(runID string) (uint64, bool) {
+		return s.opts.Controller.RunStartGeneration(RunScope{
 			TenantID: target.scope.TenantID, SessionID: target.scope.SessionID, RunID: runID,
 		})
-		return tracked && runGen < sweepGen
 	}
-	hasDurableIdentity := target.scope.AttemptID != "" || target.scope.RunGeneration != 0
 	if target.scope.RunID != "" {
 		if ok && runID == target.scope.RunID {
 			target.scope.DurableOnly = false
+			target.scope.SkipCancel = false
+			target.detached = false
 			return
 		}
 		if ok {
 			// A different current local attempt may be a pre-latch replacement
 			// (part of the same action) or a post-latch new task. Its start
 			// generation decides; an automatic retry is always the same task.
-			if local.Automatic || startedBeforeLatch(runID) {
+			runGen, tracked := startGeneration(runID)
+			if local.Automatic || (tracked && runGen < sweepGen) {
 				target.scope.RunID = runID
 				target.scope.DurableOnly = false
+				target.scope.SkipCancel = false
+				target.detached = false
 				return
 			}
-			if target.preLatch {
-				skipLocal()
-			} else {
+			if tracked && target.preLatch {
+				durableTarget()
+			} else if tracked {
 				detachNew()
+			} else {
+				skipOld()
 			}
 			return
 		}
 		if target.preLatch {
-			if hasDurableIdentity {
-				target.scope.DurableOnly = true
-			} else {
-				skipLocal()
-			}
+			durableTarget()
 			return
 		}
-		detachNew()
+		skipOld()
 		return
 	}
 	if !ok {
 		if target.preLatch {
-			if hasDurableIdentity {
-				target.scope.DurableOnly = true
-			} else {
-				skipLocal()
-			}
+			durableTarget()
 			return
 		}
-		detachNew()
+		// No local attempt and no pre-latch evidence: fail closed and keep the
+		// gate rather than guessing a new task or cancelling a row.
+		skipOld()
 		return
 	}
-	if local.Automatic || startedBeforeLatch(runID) {
+	runGen, tracked := startGeneration(runID)
+	if local.Automatic || (tracked && runGen < sweepGen) {
 		// A pre-latch local attempt (for example a Captain root with no CU call
 		// of its own) or an automatic retry of the same task is the exact target
 		// even when it is absent from known CU state.
 		target.scope.RunID = runID
 		target.scope.DurableOnly = false
+		target.scope.SkipCancel = false
+		target.detached = false
+		return
+	}
+	if !tracked {
+		skipOld()
 		return
 	}
 	if target.preLatch {
-		skipLocal()
+		durableTarget()
 		return
 	}
 	detachNew()
