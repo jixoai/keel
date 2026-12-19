@@ -65,6 +65,7 @@
   }
 
   *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { scroll-behavior: smooth; }
   body {
     margin: 0;
@@ -438,18 +439,20 @@
     background: var(--sg-input); border: 1px solid var(--sg-border-soft);
     font-size: 12px; color: var(--sg-muted);
   }
-  .k-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; }
-  .k-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--sg-well); }
-  .k-seg-btn { height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--sg-muted); display: inline-flex; align-items: center; gap: 4px; }
-  .k-seg-btn b { font-family: var(--mono); font-size: 11px; font-weight: 500; }
-  .k-seg-btn.is-on { background: var(--sg-card); color: var(--sg-fg); box-shadow: inset 0 0 0 1px var(--sg-border-soft); font-weight: 600; }
+  .k-meta { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 9px; }
   .k-sort { font-size: 12px; color: var(--sg-muted); white-space: nowrap; }
-  .k-roster-list { flex: 1; min-height: 0; padding: 0 8px 10px; }
+  .k-roster-list { flex: 1; min-height: 0; padding: 0 8px 10px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sg-border) transparent; }
+  .k-roster-list::-webkit-scrollbar { width: 6px; }
+  .k-roster-list::-webkit-scrollbar-thumb { background: var(--sg-border); border-radius: 999px; }
+  .k-roster-list::-webkit-scrollbar-track { background: transparent; }
   .k-emp {
-    position: relative; height: 64px; display: flex; align-items: center; gap: 10px;
-    padding: 0 8px; border-radius: 10px;
+    position: relative; width: 100%; height: 64px; display: flex; align-items: center; gap: 10px;
+    padding: 0 8px; border-radius: 10px; text-align: left;
   }
-  .k-emp .k-emp-main { flex: 1; min-width: 0; }
+  .k-emp:hover { background: var(--sg-hover); }
+  .k-emp.is-sel:hover { background: var(--sg-card); }
+  .k-emp .k-emp-main { display: block; flex: 1; min-width: 0; }
+  .k-emp-name, .k-emp-sub { display: block; }
   .k-emp-name { font-size: 14.5px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; }
   .k-emp-sub { font-size: 12px; line-height: 1.5; color: var(--sg-muted); white-space: nowrap; }
   .k-emp-more { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; color: var(--sg-muted); }
@@ -488,12 +491,13 @@
     border: 1px dashed var(--sg-border);
     font-size: 12px; color: var(--sg-muted);
   }
-  .k-arch-list { display: none; }
-  .k-arch-note { padding: 9px 8px 3px; font-size: 12px; line-height: 1.5; color: var(--sg-muted); }
-  .k-emp.is-arch { opacity: .82; }
-  .k-emp-tag { font-size: 11px; letter-spacing: .06em; color: var(--sg-muted); border: 1px solid var(--sg-border-soft); border-radius: 5px; padding: 1px 5px; }
-  .roster[data-arch="archived"] .k-live-list { display: none; }
-  .roster[data-arch="archived"] .k-arch-list { display: block; }
+  .k-sactions { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 9px 2px 2px; margin-top: 2px; border-top: 1px solid var(--sg-hair); }
+  .k-sact { font-size: 12px; font-weight: 550; line-height: 1.5; color: var(--sg-fg); padding: 2px 0; border-radius: 4px; }
+  .k-sact:hover { color: var(--sg-link); text-decoration: underline; text-underline-offset: 2px; }
+  .k-sact[disabled] { color: var(--sg-muted); text-decoration: none; cursor: default; }
+  .k-sdot { color: var(--sg-muted); font-size: 12px; }
+  .k-empty-sess { padding: 8px 2px 10px; font-size: 12px; line-height: 1.5; color: var(--sg-muted); }
+  .k-main.is-pulse { box-shadow: inset 0 0 0 2px var(--sg-brand); }
 
   /* 产品 · 主面板公共 */
   .k-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; background: var(--sg-bg); }
@@ -715,11 +719,7 @@
   .m-mode b { font-family: var(--mono); font-size: 10.5px; font-weight: 500; }
   .m-mode.is-on { background: var(--sg-card); color: var(--sg-fg); font-weight: 550; box-shadow: inset 0 0 0 1px var(--sg-border-soft); }
   .m-search { margin-top: 8px; height: 31px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 8px; background: var(--sg-input); border: 1px solid var(--sg-border-soft); font-size: 12px; color: var(--sg-muted); }
-  .m-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-  .m-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--sg-well); }
-  .m-seg button { height: 24px; padding: 0 7px; border-radius: 5px; font-size: 12px; color: var(--sg-muted); display: inline-flex; align-items: center; gap: 4px; }
-  .m-seg button.is-on { background: var(--sg-card); color: var(--sg-fg); box-shadow: inset 0 0 0 1px var(--sg-border-soft); font-weight: 600; }
-  .m-seg b { font-family: var(--mono); font-size: 10.5px; font-weight: 500; }
+  .m-meta { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
   .m-sort { font-size: 12px; color: var(--sg-muted); white-space: nowrap; }
   .m-list { margin-top: 7px; }
   .m-emp { height: 62px; display: flex; align-items: center; gap: 10px; padding: 0 4px; border-radius: 9px; }
@@ -728,7 +728,6 @@
   .m-emp-name { font-size: 14.5px; font-weight: 600; line-height: 1.5; letter-spacing: -.01em; }
   .m-emp-sub { font-size: 12px; line-height: 1.5; color: var(--sg-muted); white-space: nowrap; }
   .m-tail { width: 44px; height: 44px; display: grid; place-items: center; color: var(--sg-muted); }
-  .m-arch-note { padding: 4px 4px 2px; font-size: 12px; color: var(--sg-muted); line-height: 1.5; }
   .m-tabbar {
     height: 58px; flex: 0 0 58px; display: grid; grid-template-columns: repeat(5, 1fr);
     align-items: center; padding: 4px 6px 6px;
@@ -929,13 +928,13 @@
       <span class="eyebrow"><span class="dot"></span>target shape · issue 530</span>
       <h1>工作：把员工名单<br><span class="soft">交还给『工作』</span></h1>
       <ol class="change-list">
-        <li><span class="cl-n">01</span><p><b>一级是全员名单。</b>零会话员工也在，归档的收进「已归档 3」；会话是选中员工下面的第二层。</p></li>
-        <li><span class="cl-n">02</span><p><b>点员工先开草稿。</b>欢迎语、三条建议、真实输入框；第一条消息发出才创建会话，列表不再堆空「新会话」。</p></li>
+        <li><span class="cl-n">01</span><p><b>一级是全员名单。</b>零会话员工也在；会话是展开员工后的第二层。</p></li>
+        <li><span class="cl-n">02</span><p><b>点员工先展开会话组。</b>组底 详情 · 新会话 · 加载更多；只有「新会话」进草稿，第一条消息发出才创建会话。</p></li>
         <li><span class="cl-n">03</span><p><b>详情搬进主面板。</b>身份 / 行为 / 能力 / 密钥 / 会话五个 tab；独立「员工」章节、<span class="mono">/bots</span> 索引与 226px 窄栏一起删除。</p></li>
       </ol>
       <div class="hero-status">
         <span class="status-pill"><span class="ring" aria-hidden="true"></span>目标形态 · 未实现</span>
-        <span class="hero-hint">示例数据 · 客服团队 · 5 位在任 / 3 位已归档</span>
+        <span class="hero-hint">示例数据 · 客服团队 · 5 位员工</span>
       </div>
     </div>
     <aside class="hero-aside" aria-label="读法">
@@ -1003,7 +1002,7 @@
               </div>
             </aside>
 
-            <section class="k-roster roster" data-arch="live" aria-label="工作 · 员工名单">
+            <section class="k-roster" aria-label="工作 · 员工名单">
               <div class="k-roster-head">
                 <div class="k-title-row">
                   <div class="k-title-wrap"><h2 class="k-roster-title">工作</h2><span class="k-count">5</span></div>
@@ -1014,30 +1013,23 @@
                   <div class="k-mode">Projects <b>3</b></div>
                   <div class="k-mode">Sessions <b>24</b></div>
                 </div>
-                <div class="k-search">
-                  <svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg>
-                  <span>搜索员工</span>
-                </div>
+                <div class="k-search"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><span>搜索员工</span></div>
                 <div class="k-meta">
-                  <div class="k-seg">
-                    <button class="k-seg-btn is-on" type="button" data-arch-btn="live" aria-pressed="true">在任 <b>5</b></button>
-                    <button class="k-seg-btn" type="button" data-arch-btn="archived" aria-pressed="false">已归档 <b>3</b></button>
-                  </div>
                   <span class="k-sort">按最近活动</span>
                 </div>
               </div>
               <div class="k-roster-list">
-                <div class="k-live-list">
-                  <div class="k-emp is-sel">
+                <div class="k-bot" data-bot="kefu">
+                  <button class="k-emp is-sel" type="button" data-bot="kefu" aria-expanded="true">
                     <span class="k-avatar k-av-32">客</span>
-                    <div class="k-emp-main">
-                      <div class="k-emp-name">客服一号</div>
-                      <div class="k-emp-sub">售后客服主管 · 2 条会话</div>
-                    </div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
-                  </div>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">客服一号</span>
+                      <span class="k-emp-sub"><span data-sub data-title="售后客服主管">售后客服主管 · 2 条会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
                   <div class="k-group">
-                    <div class="k-group-head"><span><b>客服一号</b> 的会话</span><span>2 条</span></div>
+                    <div class="k-group-head"><span><b>客服一号</b> 的会话</span><span data-count>2 条</span></div>
                     <div class="k-srow">
                       <div class="k-srow-main">
                         <div class="k-srow-title">退款申请批处理</div>
@@ -1052,51 +1044,173 @@
                       </div>
                       <div class="k-srow-side"><span class="k-time">昨天 18:02</span><span class="k-dot wait" aria-label="等待中"></span></div>
                     </div>
-                    <div class="k-snew"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>新建会话（草稿，发送时才创建）</div>
-                  </div>
-                  <div class="k-emp">
-                    <span class="k-avatar k-av-32">数</span>
-                    <div class="k-emp-main"><div class="k-emp-name">数据分析师</div><div class="k-emp-sub">经营分析 · 还没有会话</div></div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
-                  </div>
-                  <div class="k-emp">
-                    <span class="k-avatar k-av-32">文</span>
-                    <div class="k-emp-main"><div class="k-emp-name">文案校对</div><div class="k-emp-sub">品牌文案 · 3 条会话</div></div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
-                  </div>
-                  <div class="k-emp">
-                    <span class="k-avatar k-av-32">资</span>
-                    <div class="k-emp-main"><div class="k-emp-name">资料整理</div><div class="k-emp-sub">知识库 · 还没有会话</div></div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
-                  </div>
-                  <div class="k-emp">
-                    <span class="k-avatar k-av-32">排</span>
-                    <div class="k-emp-main"><div class="k-emp-name">排班助手</div><div class="k-emp-sub">门店排班 · 1 条会话</div></div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">发票抬头核对</div>
+                        <div class="k-srow-last">已列出 4 个不一致</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">3 天前</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">退款政策问答</div>
+                        <div class="k-srow-last">引用 2 条政策原文</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">3 天前</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">客户分级回访</div>
+                        <div class="k-srow-last">生成 6 条回访建议</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">上周</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">工单摘要</div>
+                        <div class="k-srow-last">压缩为 5 行结论</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">上周</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">话术一致性检查</div>
+                        <div class="k-srow-last">标出 3 处口径冲突</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">上周</span><span class="k-dot fail" aria-label="失败"></span></div>
+                    </div>
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="kefu">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="kefu">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="kefu">加载更多</button>
+                    </div>
                   </div>
                 </div>
-                <div class="k-arch-list">
-                  <div class="k-arch-note">归档员工只读；点行进入只读详情。</div>
-                  <div class="k-emp is-arch">
-                    <span class="k-avatar k-av-32">旧</span>
-                    <div class="k-emp-main"><div class="k-emp-name">旧版客服</div><div class="k-emp-sub">售后客服 · 4 条会话</div></div>
-                    <span class="k-emp-tag">已归档</span>
+                <div class="k-bot" data-bot="data">
+                  <button class="k-emp" type="button" data-bot="data" aria-expanded="false">
+                    <span class="k-avatar k-av-32">数</span>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">数据分析师</span>
+                      <span class="k-emp-sub"><span data-sub data-title="经营分析">经营分析 · 还没有会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
+                  <div class="k-group" hidden>
+                    <div class="k-group-head"><span><b>数据分析师</b> 的会话</span><span data-count>0 条</span></div>
+
+                <div class="k-empty-sess">还没有会话<br>点「新会话」开始草稿——第一条消息发出时才会创建会话。</div>
+
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="data">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="data">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="data" disabled>加载更多</button>
+                    </div>
                   </div>
-                  <div class="k-emp is-arch">
-                    <span class="k-avatar k-av-32">测</span>
-                    <div class="k-emp-main"><div class="k-emp-name">测试账目</div><div class="k-emp-sub">财务 · 还没有会话</div></div>
-                    <span class="k-emp-tag">已归档</span>
+                </div>
+                <div class="k-bot" data-bot="copy">
+                  <button class="k-emp" type="button" data-bot="copy" aria-expanded="false">
+                    <span class="k-avatar k-av-32">文</span>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">文案校对</span>
+                      <span class="k-emp-sub"><span data-sub data-title="品牌文案">品牌文案 · 3 条会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
+                  <div class="k-group" hidden>
+                    <div class="k-group-head"><span><b>文案校对</b> 的会话</span><span data-count>3 条</span></div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">品牌语气校准</div>
+                        <div class="k-srow-last">统一 8 处用词</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">昨天 16:20</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">新品发布文案</div>
+                        <div class="k-srow-last">给出 3 版标题</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">前天</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">落地页校对</div>
+                        <div class="k-srow-last">标出 5 处断句</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">3 天前</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+
+
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="copy">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="copy">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="copy">加载更多</button>
+                    </div>
                   </div>
-                  <div class="k-emp is-arch">
-                    <span class="k-avatar k-av-32">归</span>
-                    <div class="k-emp-main"><div class="k-emp-name">归档文案</div><div class="k-emp-sub">品牌文案 · 2 条会话</div></div>
-                    <span class="k-emp-tag">已归档</span>
+                </div>
+                <div class="k-bot" data-bot="docs">
+                  <button class="k-emp" type="button" data-bot="docs" aria-expanded="false">
+                    <span class="k-avatar k-av-32">资</span>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">资料整理</span>
+                      <span class="k-emp-sub"><span data-sub data-title="知识库">知识库 · 还没有会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
+                  <div class="k-group" hidden>
+                    <div class="k-group-head"><span><b>资料整理</b> 的会话</span><span data-count>0 条</span></div>
+
+                <div class="k-empty-sess">还没有会话<br>点「新会话」开始草稿——第一条消息发出时才会创建会话。</div>
+
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="docs">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="docs">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="docs" disabled>加载更多</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="k-bot" data-bot="shift">
+                  <button class="k-emp" type="button" data-bot="shift" aria-expanded="false">
+                    <span class="k-avatar k-av-32">排</span>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">排班助手</span>
+                      <span class="k-emp-sub"><span data-sub data-title="门店排班">门店排班 · 1 条会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
+                  <div class="k-group" hidden>
+                    <div class="k-group-head"><span><b>排班助手</b> 的会话</span><span data-count>1 条</span></div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">下周门店排班</div>
+                        <div class="k-srow-last">已生成初稿，等你确认</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">昨天 09:20</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+
+
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="shift">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="shift">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="shift">加载更多</button>
+                    </div>
                   </div>
                 </div>
               </div>
             </section>
 
-            <main class="k-main" aria-label="草稿对话页">
+            <main class="k-main" id="main-a" aria-label="草稿对话页">
               <header class="k-dhead">
                 <span class="k-dtitle">新对话 · 客服一号</span>
                 <span class="k-lock"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg>会话会在第一条消息时创建</span>
@@ -1135,16 +1249,16 @@
             </main>
 
             <button class="anno" type="button" data-n="1" aria-label="一级导航：删除独立「员工」章节" style="left:164px;top:64px">1<span class="anno-tip" aria-hidden="true">一级导航：删除独立「员工」章节，CHAPTERS 收成 工作 / 任务 / 团队 / 设置</span></button>
-            <button class="anno" type="button" data-n="2" aria-label="名单头部：三模式、搜索、在任与已归档" style="left:531px;top:58px">2<span class="anno-tip" aria-hidden="true">名单头部：三模式、搜索、在任 / 已归档；删掉模型种类与状态筛选</span></button>
-            <button class="anno" type="button" data-n="3" aria-label="员工行：全员索引，含零会话员工" style="left:531px;top:187px">3<span class="anno-tip" aria-hidden="true">员工行：全员索引，零会话员工也在；名字 / 头衔 / N 条会话 / ⋯</span></button>
-            <button class="anno" type="button" data-n="4" aria-label="二级会话：选中员工下方展开" style="left:531px;top:272px">4<span class="anno-tip" aria-hidden="true">二级会话：选中员工下方展开，同色块 9px 顶角；组底新建会话</span></button>
-            <button class="anno" type="button" data-n="5" aria-label="唯一创建入口：三处都只开同一份草稿" style="left:531px;top:373px">5<span class="anno-tip" aria-hidden="true">唯一创建入口：员工行、组底、会话 tab 三处只开同一份内存草稿</span></button>
+            <button class="anno" type="button" data-n="2" aria-label="名单头部：无归档，只留三模式、搜索与按最近活动" style="left:531px;top:58px">2<span class="anno-tip" aria-hidden="true">名单头部：无归档；三模式、搜索、按最近活动；删掉模型种类与状态筛选</span></button>
+            <button class="anno" type="button" data-n="3" aria-label="员工行：点击展开或收起该员工的会话组" style="left:531px;top:187px">3<span class="anno-tip" aria-hidden="true">员工行：点行展开/收起该员工会话组；全员索引含零会话；选中竖条</span></button>
+            <button class="anno" type="button" data-n="4" aria-label="二级会话：组底三按钮 详情、新会话、加载更多" style="left:531px;top:272px">4<span class="anno-tip" aria-hidden="true">二级会话：选中员工下方展开，同色块 9px 顶角；组底 详情 · 新会话 · 加载更多</span></button>
+            <button class="anno" type="button" data-n="5" aria-label="三按钮：详情、新会话、加载更多" style="left:531px;top:373px">5<span class="anno-tip" aria-hidden="true">三按钮：详情进员工详情；新会话开草稿；加载更多追加 5 条或切换已加载全部</span></button>
             <button class="anno tip-left" type="button" data-n="6" aria-label="草稿页：欢迎语、三条建议与真实 Composer" style="left:1376px;top:68px">6<span class="anno-tip" aria-hidden="true">草稿页：欢迎语 + 三条建议（只预填）+ Composer + 页头说明 + 员工详情入口</span></button>
             <button class="anno tip-left" type="button" data-n="7" aria-label="首条发送生命周期" style="left:1376px;top:700px">7<span class="anno-tip" aria-hidden="true">首条发送：POST /v1/sessions {botId} → user.message；失败留草稿 + 重试</span></button>
           </div>
         </div>
       </div>
-      <div class="scene-foot"><span><b>读法</b>：选中「客服一号」后展开两条会话；其余四位员工含零会话。</span><span>画面数据为示例</span></div>
+      <div class="scene-foot"><span><b>读法</b>：点任意员工行展开/收起会话组，主面板不随行点击切换；组底三按钮是 详情 / 新会话 / 加载更多。其余四位员工含零会话。</span><span>画面数据为示例</span></div>
     </article>
     <article class="scene-card desktop reveal" data-od-id="scene-b">
       <div class="scene-bar">
@@ -1179,7 +1293,7 @@
               </div>
             </aside>
 
-            <section class="k-roster roster" data-arch="live" aria-label="工作 · 员工名单">
+            <section class="k-roster" aria-label="工作 · 员工名单">
               <div class="k-roster-head">
                 <div class="k-title-row">
                   <div class="k-title-wrap"><h2 class="k-roster-title">工作</h2><span class="k-count">5</span></div>
@@ -1192,75 +1306,202 @@
                 </div>
                 <div class="k-search"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><span>搜索员工</span></div>
                 <div class="k-meta">
-                  <div class="k-seg">
-                    <button class="k-seg-btn is-on" type="button" data-arch-btn="live" aria-pressed="true">在任 <b>5</b></button>
-                    <button class="k-seg-btn" type="button" data-arch-btn="archived" aria-pressed="false">已归档 <b>3</b></button>
-                  </div>
                   <span class="k-sort">按最近活动</span>
                 </div>
               </div>
               <div class="k-roster-list">
-                <div class="k-live-list">
-                  <div class="k-emp is-sel">
+                <div class="k-bot" data-bot="kefu">
+                  <button class="k-emp is-sel" type="button" data-bot="kefu" aria-expanded="true">
                     <span class="k-avatar k-av-32">客</span>
-                    <div class="k-emp-main"><div class="k-emp-name">客服一号</div><div class="k-emp-sub">售后客服主管 · 2 条会话</div></div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
-                  </div>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">客服一号</span>
+                      <span class="k-emp-sub"><span data-sub data-title="售后客服主管">售后客服主管 · 2 条会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
                   <div class="k-group">
-                    <div class="k-group-head"><span><b>客服一号</b> 的会话</span><span>2 条</span></div>
+                    <div class="k-group-head"><span><b>客服一号</b> 的会话</span><span data-count>2 条</span></div>
                     <div class="k-srow">
-                      <div class="k-srow-main"><div class="k-srow-title">退款申请批处理</div><div class="k-srow-last">已整理 12 条，等你确认</div></div>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">退款申请批处理</div>
+                        <div class="k-srow-last">已整理 12 条，等你确认</div>
+                      </div>
                       <div class="k-srow-side"><span class="k-time">2 分钟前</span><span class="k-dot run" aria-label="运行中"></span></div>
                     </div>
                     <div class="k-srow">
-                      <div class="k-srow-main"><div class="k-srow-title">客户到账说明</div><div class="k-srow-last">改完第二版，等待回复</div></div>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">客户到账说明</div>
+                        <div class="k-srow-last">改完第二版，等待回复</div>
+                      </div>
                       <div class="k-srow-side"><span class="k-time">昨天 18:02</span><span class="k-dot wait" aria-label="等待中"></span></div>
                     </div>
-                    <div class="k-snew"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>新建会话（草稿，发送时才创建）</div>
-                  </div>
-                  <div class="k-emp">
-                    <span class="k-avatar k-av-32">数</span>
-                    <div class="k-emp-main"><div class="k-emp-name">数据分析师</div><div class="k-emp-sub">经营分析 · 还没有会话</div></div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
-                  </div>
-                  <div class="k-emp">
-                    <span class="k-avatar k-av-32">文</span>
-                    <div class="k-emp-main"><div class="k-emp-name">文案校对</div><div class="k-emp-sub">品牌文案 · 3 条会话</div></div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
-                  </div>
-                  <div class="k-emp">
-                    <span class="k-avatar k-av-32">资</span>
-                    <div class="k-emp-main"><div class="k-emp-name">资料整理</div><div class="k-emp-sub">知识库 · 还没有会话</div></div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
-                  </div>
-                  <div class="k-emp">
-                    <span class="k-avatar k-av-32">排</span>
-                    <div class="k-emp-main"><div class="k-emp-name">排班助手</div><div class="k-emp-sub">门店排班 · 1 条会话</div></div>
-                    <span class="k-emp-more"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">发票抬头核对</div>
+                        <div class="k-srow-last">已列出 4 个不一致</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">3 天前</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">退款政策问答</div>
+                        <div class="k-srow-last">引用 2 条政策原文</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">3 天前</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">客户分级回访</div>
+                        <div class="k-srow-last">生成 6 条回访建议</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">上周</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">工单摘要</div>
+                        <div class="k-srow-last">压缩为 5 行结论</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">上周</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+                    <div class="k-srow k-extra" hidden>
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">话术一致性检查</div>
+                        <div class="k-srow-last">标出 3 处口径冲突</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">上周</span><span class="k-dot fail" aria-label="失败"></span></div>
+                    </div>
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="kefu">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="kefu">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="kefu">加载更多</button>
+                    </div>
                   </div>
                 </div>
-                <div class="k-arch-list">
-                  <div class="k-arch-note">归档员工只读；点行进入只读详情。</div>
-                  <div class="k-emp is-arch">
-                    <span class="k-avatar k-av-32">旧</span>
-                    <div class="k-emp-main"><div class="k-emp-name">旧版客服</div><div class="k-emp-sub">售后客服 · 4 条会话</div></div>
-                    <span class="k-emp-tag">已归档</span>
+                <div class="k-bot" data-bot="data">
+                  <button class="k-emp" type="button" data-bot="data" aria-expanded="false">
+                    <span class="k-avatar k-av-32">数</span>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">数据分析师</span>
+                      <span class="k-emp-sub"><span data-sub data-title="经营分析">经营分析 · 还没有会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
+                  <div class="k-group" hidden>
+                    <div class="k-group-head"><span><b>数据分析师</b> 的会话</span><span data-count>0 条</span></div>
+
+                <div class="k-empty-sess">还没有会话<br>点「新会话」开始草稿——第一条消息发出时才会创建会话。</div>
+
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="data">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="data">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="data" disabled>加载更多</button>
+                    </div>
                   </div>
-                  <div class="k-emp is-arch">
-                    <span class="k-avatar k-av-32">测</span>
-                    <div class="k-emp-main"><div class="k-emp-name">测试账目</div><div class="k-emp-sub">财务 · 还没有会话</div></div>
-                    <span class="k-emp-tag">已归档</span>
+                </div>
+                <div class="k-bot" data-bot="copy">
+                  <button class="k-emp" type="button" data-bot="copy" aria-expanded="false">
+                    <span class="k-avatar k-av-32">文</span>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">文案校对</span>
+                      <span class="k-emp-sub"><span data-sub data-title="品牌文案">品牌文案 · 3 条会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
+                  <div class="k-group" hidden>
+                    <div class="k-group-head"><span><b>文案校对</b> 的会话</span><span data-count>3 条</span></div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">品牌语气校准</div>
+                        <div class="k-srow-last">统一 8 处用词</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">昨天 16:20</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">新品发布文案</div>
+                        <div class="k-srow-last">给出 3 版标题</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">前天</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">落地页校对</div>
+                        <div class="k-srow-last">标出 5 处断句</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">3 天前</span><span class="k-dot run" aria-label="运行中"></span></div>
+                    </div>
+
+
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="copy">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="copy">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="copy">加载更多</button>
+                    </div>
                   </div>
-                  <div class="k-emp is-arch">
-                    <span class="k-avatar k-av-32">归</span>
-                    <div class="k-emp-main"><div class="k-emp-name">归档文案</div><div class="k-emp-sub">品牌文案 · 2 条会话</div></div>
-                    <span class="k-emp-tag">已归档</span>
+                </div>
+                <div class="k-bot" data-bot="docs">
+                  <button class="k-emp" type="button" data-bot="docs" aria-expanded="false">
+                    <span class="k-avatar k-av-32">资</span>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">资料整理</span>
+                      <span class="k-emp-sub"><span data-sub data-title="知识库">知识库 · 还没有会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
+                  <div class="k-group" hidden>
+                    <div class="k-group-head"><span><b>资料整理</b> 的会话</span><span data-count>0 条</span></div>
+
+                <div class="k-empty-sess">还没有会话<br>点「新会话」开始草稿——第一条消息发出时才会创建会话。</div>
+
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="docs">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="docs">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="docs" disabled>加载更多</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="k-bot" data-bot="shift">
+                  <button class="k-emp" type="button" data-bot="shift" aria-expanded="false">
+                    <span class="k-avatar k-av-32">排</span>
+                    <span class="k-emp-main">
+                      <span class="k-emp-name">排班助手</span>
+                      <span class="k-emp-sub"><span data-sub data-title="门店排班">门店排班 · 1 条会话</span></span>
+                    </span>
+                    <span class="k-emp-more" aria-hidden="true"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg></span>
+                  </button>
+                  <div class="k-group" hidden>
+                    <div class="k-group-head"><span><b>排班助手</b> 的会话</span><span data-count>1 条</span></div>
+                    <div class="k-srow">
+                      <div class="k-srow-main">
+                        <div class="k-srow-title">下周门店排班</div>
+                        <div class="k-srow-last">已生成初稿，等你确认</div>
+                      </div>
+                      <div class="k-srow-side"><span class="k-time">昨天 09:20</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                    </div>
+
+
+                    <div class="k-sactions">
+                      <button class="k-sact" type="button" data-act="detail" data-bot="shift">详情</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="new" data-bot="shift">新会话</button>
+                      <span class="k-sdot" aria-hidden="true">·</span>
+                      <button class="k-sact" type="button" data-act="more" data-bot="shift">加载更多</button>
+                    </div>
                   </div>
                 </div>
               </div>
             </section>
 
-            <main class="k-main" aria-label="员工详情">
+            <main class="k-main" id="main-b" aria-label="员工详情">
               <header class="k-ehead">
                 <span class="k-back"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg>收起</span>
                 <span class="k-vline" aria-hidden="true"></span>
@@ -1280,7 +1521,7 @@
                 <button class="k-tab" type="button" role="tab" data-tab="behavior" id="tab-behavior" aria-controls="panel-behavior" aria-selected="false">行为</button>
                 <button class="k-tab" type="button" role="tab" data-tab="capabilities" id="tab-capabilities" aria-controls="panel-capabilities" aria-selected="false">能力 <span class="k-tabn">12</span></button>
                 <button class="k-tab" type="button" role="tab" data-tab="keys" id="tab-keys" aria-controls="panel-keys" aria-selected="false">密钥 <span class="k-tabn">2</span></button>
-                <button class="k-tab" type="button" role="tab" data-tab="sessions" id="tab-sessions" aria-controls="panel-sessions" aria-selected="false">会话 <span class="k-tabn">2</span></button>
+                <button class="k-tab" type="button" role="tab" data-tab="sessions" id="tab-sessions" aria-controls="panel-sessions" aria-selected="false">会话 <span class="k-tabn" data-sess-count>2</span></button>
               </div>
 
               <div class="k-facts">
@@ -1288,7 +1529,7 @@
                 <div class="k-fact"><div class="k-flabel">PERSONA</div><div class="k-fval">售后客服主管</div></div>
                 <div class="k-fact"><div class="k-flabel">最近活动</div><div class="k-fval">2 小时前 · 回复</div></div>
                 <div class="k-fact"><div class="k-flabel">共享</div><div class="k-fval">2 位查看者</div></div>
-                <div class="k-fact"><div class="k-flabel">状态</div><div class="k-fval"><span class="k-dot run" aria-hidden="true"></span>在任 · 未归档</div></div>
+                <div class="k-fact"><div class="k-flabel">状态</div><div class="k-fval"><span class="k-dot run" aria-hidden="true"></span>在任</div></div>
               </div>
 
               <div class="k-detail-scroll">
@@ -1386,6 +1627,31 @@
                           <div class="k-drow-main"><b>客户到账说明</b><span>改完第二版，等待回复</span></div>
                           <div class="k-srow-side"><span class="k-time">昨天 18:02</span><span class="k-dot wait" aria-label="等待中"></span></div>
                         </div>
+                        <div class="k-drow k-extra-detail" hidden>
+                          <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg>
+                          <div class="k-drow-main"><b>发票抬头核对</b><span>已列出 4 个不一致</span></div>
+                          <div class="k-srow-side"><span class="k-time">3 天前</span><span class="k-dot run" aria-label="运行中"></span></div>
+                        </div>
+                        <div class="k-drow k-extra-detail" hidden>
+                          <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg>
+                          <div class="k-drow-main"><b>退款政策问答</b><span>引用 2 条政策原文</span></div>
+                          <div class="k-srow-side"><span class="k-time">3 天前</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                        </div>
+                        <div class="k-drow k-extra-detail" hidden>
+                          <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg>
+                          <div class="k-drow-main"><b>客户分级回访</b><span>生成 6 条回访建议</span></div>
+                          <div class="k-srow-side"><span class="k-time">上周</span><span class="k-dot run" aria-label="运行中"></span></div>
+                        </div>
+                        <div class="k-drow k-extra-detail" hidden>
+                          <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg>
+                          <div class="k-drow-main"><b>工单摘要</b><span>压缩为 5 行结论</span></div>
+                          <div class="k-srow-side"><span class="k-time">上周</span><span class="k-dot wait" aria-label="等待中"></span></div>
+                        </div>
+                        <div class="k-drow k-extra-detail" hidden>
+                          <svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg>
+                          <div class="k-drow-main"><b>话术一致性检查</b><span>标出 3 处口径冲突</span></div>
+                          <div class="k-srow-side"><span class="k-time">上周</span><span class="k-dot fail" aria-label="失败"></span></div>
+                        </div>
                       </div>
                       <div class="k-snew" style="margin-top:10px"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>新建会话（草稿，发送时才创建）</div>
                       <p class="k-fine" style="margin-top:10px">在这里打开或置顶；编辑与会话搜索在会话页。</p>
@@ -1407,7 +1673,7 @@
           </div>
         </div>
       </div>
-      <div class="scene-foot"><span><b>读法</b>：点上方 tab 可切换；「会话」tab 是这次从占位换成的真列表。</span><span>画面数据为示例</span></div>
+      <div class="scene-foot"><span><b>读法</b>：点上方 tab 可切换；点名单行展开/收起会话组；「会话」tab 是这次从占位换成的真列表。</span><span>画面数据为示例</span></div>
     </article>
   </section>
   <div class="wide">
@@ -1442,14 +1708,9 @@
             </div>
             <div class="m-search"><svg class="k-ic-sm" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"/></svg><span>搜索员工</span></div>
             <div class="m-meta">
-              <div class="m-seg">
-                <button class="is-on" type="button" data-arch-btn="live" aria-pressed="true">在任 <b>5</b></button>
-                <button type="button" data-arch-btn="archived" aria-pressed="false">已归档 <b>3</b></button>
-              </div>
               <span class="m-sort">按最近活动</span>
             </div>
-            <div class="m-list roster" data-arch="live">
-              <div class="k-live-list">
+            <div class="m-list">
                 <div class="m-emp is-sel">
                   <span class="k-avatar k-av-32">客</span>
                   <div class="m-emp-main"><div class="m-emp-name">客服一号</div><div class="m-emp-sub">售后客服主管 · 2 条会话</div></div>
@@ -1475,25 +1736,6 @@
                   <div class="m-emp-main"><div class="m-emp-name">排班助手</div><div class="m-emp-sub">门店排班 · 1 条会话</div></div>
                   <span class="m-tail"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></span>
                 </div>
-              </div>
-              <div class="k-arch-list">
-                <div class="m-arch-note">归档员工只读；点行进入只读详情。</div>
-                <div class="m-emp">
-                  <span class="k-avatar k-av-32">旧</span>
-                  <div class="m-emp-main"><div class="m-emp-name">旧版客服</div><div class="m-emp-sub">售后客服 · 4 条会话</div></div>
-                  <span class="k-emp-tag">已归档</span>
-                </div>
-                <div class="m-emp">
-                  <span class="k-avatar k-av-32">测</span>
-                  <div class="m-emp-main"><div class="m-emp-name">测试账目</div><div class="m-emp-sub">财务 · 还没有会话</div></div>
-                  <span class="k-emp-tag">已归档</span>
-                </div>
-                <div class="m-emp">
-                  <span class="k-avatar k-av-32">归</span>
-                  <div class="m-emp-main"><div class="m-emp-name">归档文案</div><div class="m-emp-sub">品牌文案 · 2 条会话</div></div>
-                  <span class="k-emp-tag">已归档</span>
-                </div>
-              </div>
             </div>
           </div>
           <nav class="m-tabbar" aria-label="章节">
@@ -1504,7 +1746,7 @@
             <span class="m-tabbtn"><svg class="k-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-dots"/></svg>More</span>
           </nav>
         </div>
-        <div class="phone-foot">点行主体进<b>草稿</b>，点箭尾进<b>该员工会话</b>；列表不展开第二层。</div>
+        <div class="phone-foot">点行进入<b>该员工会话</b>；在会话屏点<b>新建会话</b>开草稿。列表不展开第二层。</div>
       </div>
 
       <div class="phone-card">
@@ -1567,7 +1809,7 @@
             <p class="m-hintline">再开一条会打开同一份草稿；发出第一条消息时才创建会话。</p>
           </div>
         </div>
-        <div class="phone-foot">⋯ 进<b>员工详情</b>；每屏显式返回「‹ 工作」。</div>
+        <div class="phone-foot">⋯ 进<b>员工详情</b>；<b>新建会话</b>开草稿；每屏显式返回「‹ 工作」。</div>
       </div>
       <button class="anno page-anno tip-left" type="button" data-n="11" aria-label="390 三屏：列表、草稿、会话" style="top:0;right:2px">11<span class="anno-tip" aria-hidden="true">390 三屏：列表 / 草稿 / 会话；列表不展开第二层；底部 4 + More</span></button>
     </div>
@@ -1590,7 +1832,7 @@
           <li><b>员工索引页 <code>/bots</code></b><p><code>BotsChapter</code> / <code>BotsIndex</code> / <code>BotsTable</code> / <code>BotsCards</code> 一起删除；<code>/bots</code> 落工作名单，<code>/bots/:id</code> 落详情。</p></li>
           <li><b>226px <code>ObjectSpine</code> 窄栏</b><p>一屏两套导航，最该看清的权限矩阵反而最挤。替代：页头 + 五段事实带 + 顶部五 tab。</p></li>
           <li><b>「新建精灵账号」</b><p>与「身份 · 账号 → 新建账号（类型 精灵）」重复；关掉第二扇门，<code>fixedSprite</code> 文案随入口删除。</p></li>
-          <li><b>模型种类 / 状态筛选</b><p>296px 面板里的管理表残留。替代：搜索 + 在任 / 已归档两态；名单不是管理表。</p></li>
+          <li><b>模型种类 / 状态 / 归档筛选</b><p>296px 面板里的管理表残留；归档员工不进入名单。替代：搜索 + 按最近活动；名单不是管理表。</p></li>
         </ul>
         <p class="minus-note">地址语义变化，不做兼容层：<code>/bots</code> 与 <code>/bots/:id</code> 不复活旧页，也不需要重定向垫片。</p>
       </div>
@@ -1618,85 +1860,85 @@
     <div class="task-grid reveal">
       <article class="task" data-n="1" role="button" tabindex="0" aria-label="标注 1：一级导航">
         <div class="task-top"><span class="task-num">1</span><span class="slice s1d">1d 删除</span></div>
-        <h3>一级导航：删掉独立「员工」章节</h3>
-        <p>CHAPTERS 从 工作 / 任务 / 员工 / 团队 / 设置 收成 工作 / 任务 / 团队 / 设置。<code>/bots</code> 落工作名单，<code>/bots/:id</code> 落员工详情，不再有第二套索引页。</p>
+        <h3>一级导航</h3>
+        <p>CHAPTERS 从 工作 / 任务 / 员工 / 团队 / 设置 收成 工作 / 任务 / 团队 / 设置。<code>/bots</code> 落工作名单，<code>/bots/:id</code> 落员工详情。</p>
         <div class="task-accept"><span class="lab">验收</span>rail 上找不到「员工」；两个旧地址都落在新面上，且没有重定向垫片。</div>
       </article>
 
-      <article class="task" data-n="2" role="button" tabindex="0" aria-label="标注 2：名单头部">
+      <article class="task" data-n="2" role="button" tabindex="0" aria-label="标注 2：名单头部（无归档）">
         <div class="task-top"><span class="task-num">2</span><span class="slice s1a">1a 名单</span></div>
-        <h3>名单头部：三模式、搜索、两态</h3>
-        <p>保留 Bots / Projects / Sessions 三模式与搜索；在任 / 已归档两态替换模型种类与状态两个 Select。计数来自同一份投影，不另算一套。</p>
-        <div class="task-accept"><span class="lab">验收</span>头部没有模型种类 / 状态筛选；三模式计数与名单、会话数一致。</div>
+        <h3>名单头部（无归档）</h3>
+        <p>保留 Bots / Projects / Sessions 三模式与搜索；名单只留「按最近活动」。模型种类、状态、在任/已归档筛选全部删除，归档员工不显示也不占行。</p>
+        <div class="task-accept"><span class="lab">验收</span>头部没有归档切换或归档计数，也没有模型/状态筛选；归档员工不出现。</div>
       </article>
 
-      <article class="task" data-n="3" role="button" tabindex="0" aria-label="标注 3：员工行">
+      <article class="task" data-n="3" role="button" tabindex="0" aria-label="标注 3：员工行（点击展开/收起）">
         <div class="task-top"><span class="task-num">3</span><span class="slice s1a">1a 名单</span></div>
-        <h3>员工行：全员索引，含零会话</h3>
-        <p>一级行来自 <code>botAccess.bots()</code> 的员工索引，不是从会话反推。名字、头衔、「N 条会话 / 还没有会话」、<code>⋯</code>；零会话不降级、不留空。</p>
-        <div class="task-accept"><span class="lab">验收</span>零会话员工出现在名单里，副行写「还没有会话」；选中行有 3px brand 竖条与 9px 顶角。</div>
+        <h3>员工行（点击展开/收起）</h3>
+        <p>一级行来自员工索引，含零会话；名字、头衔、「N 条会话 / 还没有会话」、<code>⋯</code>。点行展开/收起该员工的会话组，点其他行时前一组收起，不直接进草稿。</p>
+        <div class="task-accept"><span class="lab">验收</span>同一行可收起；切换行只保留一个展开组；主面板不随行点击切换。</div>
       </article>
 
       <article class="task" data-n="4" role="button" tabindex="0" aria-label="标注 4：二级会话">
         <div class="task-top"><span class="task-num">4</span><span class="slice s1a">1a 名单</span></div>
-        <h3>二级会话：选中行下方展开</h3>
-        <p>组头写「&lt;名字&gt; 的会话」+ hairline；会话行带标题、最后内容、相对时间与状态点。组底固定一条虚线「新建会话（草稿，发送时才创建）」。</p>
-        <div class="task-accept"><span class="lab">验收</span>选中员工的会话紧贴其行下方、同色块 9px 顶角；排序只在数据变化时动画，不在回复时跳行。</div>
+        <h3>二级会话</h3>
+        <p>组头写「&lt;名字&gt; 的会话」+ hairline；会话行带标题、最后内容、相对时间与状态点。组底固定 <b>详情 · 新会话 · 加载更多</b> 三按钮，不再是一条「新建会话」。</p>
+        <div class="task-accept"><span class="lab">验收</span>选中员工的会话紧贴其行下方、同色块 9px 顶角；组底只有三按钮。</div>
       </article>
 
-      <article class="task" data-n="5" role="button" tabindex="0" aria-label="标注 5：唯一创建入口">
+      <article class="task" data-n="5" role="button" tabindex="0" aria-label="标注 5：三按钮（详情/新会话/加载更多）">
         <div class="task-top"><span class="task-num">5</span><span class="slice s1b">1b 草稿</span></div>
-        <h3>唯一创建入口：三处都只开草稿</h3>
-        <p>员工行、组底、会话 tab 三个位置只回答三种读者意图，全部打开同一份内存草稿。没有第四个位置，也没有哪个位置直接 POST。</p>
-        <div class="task-accept"><span class="lab">验收</span>从任一处打开后切换入口，草稿文本与附件原样；点击瞬间 <code>GET /v1/sessions</code> 不变。</div>
+        <h3>三按钮（详情/新会话/加载更多）</h3>
+        <p>详情打开场景 B 的员工详情主面板；新会话打开场景 A 的草稿页；加载更多追加 5 条历史会话，或切换为「已加载全部」。新会话仍是唯一创建入口，三处入口共用同一份草稿。</p>
+        <div class="task-accept"><span class="lab">验收</span>点详情/新会话分别定位到对应主面板；加载更多可见追加 5 条；点击瞬间 <code>GET /v1/sessions</code> 不变。</div>
       </article>
 
       <article class="task" data-n="6" role="button" tabindex="0" aria-label="标注 6：草稿页">
         <div class="task-top"><span class="task-num">6</span><span class="slice s1b">1b 草稿</span></div>
-        <h3>草稿页：欢迎语 + 三条建议 + Composer</h3>
+        <h3>草稿页</h3>
         <p>沿用 <code>EmptyConversation</code> 的文案；三条建议只预填，从不发送。页头一行说明「会话会在第一条消息时创建」，<code>员工详情</code> 是唯一的次要入口。</p>
         <div class="task-accept"><span class="lab">验收</span>打开草稿没有网络写入；建议点击只预填输入框；页头说明不弹窗、不横幅、不进记录。</div>
       </article>
 
-      <article class="task" data-n="7" role="button" tabindex="0" aria-label="标注 7：首条发送生命周期">
+      <article class="task" data-n="7" role="button" tabindex="0" aria-label="标注 7：首条发送">
         <div class="task-top"><span class="task-num">7</span><span class="slice s1b">1b 草稿</span></div>
-        <h3>首条发送：先建会话，再写消息</h3>
+        <h3>首条发送</h3>
         <p><code>POST /v1/sessions {botId}</code> → <code>user.message</code>；成功后清草稿、插入组首位、选中并切到会话页。创建失败留草稿 + 重试；消息失败复用刚建的会话。</p>
-        <div class="task-accept"><span class="lab">验收</span>双击只产生一个会话一条消息；创建失败草稿与附件不丢；归档员工不出现草稿，服务端 409。</div>
+        <div class="task-accept"><span class="lab">验收</span>双击只产生一个会话一条消息；创建失败草稿与附件不丢；空文本不发送。</div>
       </article>
 
-      <article class="task" data-n="8" role="button" tabindex="0" aria-label="标注 8：员工详情进主面板">
+      <article class="task" data-n="8" role="button" tabindex="0" aria-label="标注 8：五 tab">
         <div class="task-top"><span class="task-num">8</span><span class="slice s1c">1c 详情</span></div>
-        <h3>员工详情：进主面板，五个 tab</h3>
+        <h3>五 tab</h3>
         <p>面板模式 <code>conversation | employee</code>；顶部 身份 / 行为 / 能力 / 密钥 / 会话，默认身份。删除 226px <code>ObjectSpine</code>，宽度给到 720px 纸面；行为 tab 补画既有的默认思考档。</p>
         <div class="task-accept"><span class="lab">验收</span>详情恰好五个 tab 且默认身份；<code>/bots/:id</code> 直接进详情；「收起」回到来时的会话面。</div>
       </article>
 
-      <article class="task" data-n="9" role="button" tabindex="0" aria-label="标注 9：事实带、动作与保存带">
+      <article class="task" data-n="9" role="button" tabindex="0" aria-label="标注 9：事实带">
         <div class="task-top"><span class="task-num">9</span><span class="slice s1c">1c 详情</span></div>
-        <h3>事实带、动作、保存带常驻</h3>
+        <h3>事实带</h3>
         <p>Owner / Persona / 最近活动 / 共享 / 状态五项在每个 tab 都在；页头保留 试跑 / 共享 / ⋯。保存带只在 dirty 时出现，高度 56。</p>
         <div class="task-accept"><span class="lab">验收</span>1280 / 1440 / 390 都保留五段事实；切 tab 不丢上下文；未修改时没有保存带。</div>
       </article>
 
       <article class="task" data-n="10" role="button" tabindex="0" aria-label="标注 10：会话 tab">
         <div class="task-top"><span class="task-num">10</span><span class="slice s1c">1c 详情</span></div>
-        <h3>会话 tab：从占位换成真列表</h3>
+        <h3>会话 tab</h3>
         <p>该员工的会话按 <code>updated_at</code> 倒序，可打开、可置顶；「新建会话」打开同一份草稿。这里不编辑、不搜索，搜索只在 Sessions 模式。</p>
         <div class="task-accept"><span class="lab">验收</span>会话 tab 显示真实条数与行；新建会话后仍停在草稿，第一条消息发出才出现新行。</div>
       </article>
 
       <article class="task" data-n="11" role="button" tabindex="0" aria-label="标注 11：390 三屏">
         <div class="task-top"><span class="task-num">11</span><span class="slice s1a">1a 名单</span></div>
-        <h3>390：列表 / 草稿 / 会话三屏</h3>
-        <p>列表不展开第二层；点行主体进草稿，点 44px 箭尾进该员工会话。底部四格 + More，与桌面 rail 同一张章节表；每屏都有显式返回。</p>
+        <h3>390 三屏</h3>
+        <p>列表不展开第二层；点行进入该员工会话，在会话屏点「新建会话」开草稿。底部四格 + More，与桌面 rail 同一张章节表；每屏都有显式返回。</p>
         <div class="task-accept"><span class="lab">验收</span>390 从列表进任一屏不超过两次点击；没有手势独占返回；底部四格 + More 都在。</div>
       </article>
 
       <article class="task" data-n="12" role="button" tabindex="0" aria-label="标注 12：做减法">
         <div class="task-top"><span class="task-num">12</span><span class="slice s1d">1d 删除</span></div>
-        <h3>做减法：删五项，不删业务</h3>
-        <p>删除顶级员工章节、<code>/bots</code> 索引、<code>ObjectSpine</code>、新建精灵账号、模型 / 状态筛选。<code>/bots</code> → 工作名单，<code>/bots/:id</code> → 详情。</p>
+        <h3>做减法</h3>
+        <p>删除顶级员工章节、<code>/bots</code> 索引、<code>ObjectSpine</code>、新建精灵账号、模型 / 状态 / 归档筛选。<code>/bots</code> → 工作名单，<code>/bots/:id</code> → 详情。</p>
         <div class="task-accept"><span class="lab">验收</span>五个删除项各有替代入口；能力、密钥、共享、试跑、命令面板一条不少。</div>
       </article>
     </div>
@@ -1774,22 +2016,6 @@
     });
   });
 
-  // ---- active / archived ----
-  function setArch(mode) {
-    var rosters = document.querySelectorAll(".roster");
-    for (var i = 0; i < rosters.length; i++) rosters[i].dataset.arch = mode;
-    var btns = document.querySelectorAll("[data-arch-btn]");
-    for (var j = 0; j < btns.length; j++) {
-      var on = btns[j].dataset.archBtn === mode;
-      btns[j].classList.toggle("is-on", on);
-      btns[j].setAttribute("aria-pressed", on ? "true" : "false");
-    }
-  }
-  var archBtns = document.querySelectorAll("[data-arch-btn]");
-  for (var a = 0; a < archBtns.length; a++) {
-    archBtns[a].addEventListener("click", function () { setArch(this.dataset.archBtn); });
-  }
-
   // ---- annotations and task cards ----
   var toastEl = document.getElementById("toast");
   var toastTimer = 0;
@@ -1800,6 +2026,103 @@
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(function () { toastEl.classList.remove("show"); }, 3400);
   }
+  // ---- bot rows: click to expand/collapse; group actions ----
+  function rosterOf(el) { return el.closest(".k-roster"); }
+  function closeRoster(roster) {
+    var rows = roster.querySelectorAll(".k-emp");
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.remove("is-sel");
+      rows[i].setAttribute("aria-expanded", "false");
+    }
+    var groups = roster.querySelectorAll(".k-group");
+    for (var j = 0; j < groups.length; j++) groups[j].hidden = true;
+  }
+  function openBot(roster, bot) {
+    var row = roster.querySelector('.k-emp[data-bot="' + bot + '"]');
+    if (!row) return;
+    closeRoster(roster);
+    row.classList.add("is-sel");
+    row.setAttribute("aria-expanded", "true");
+    var group = row.parentElement.querySelector(".k-group");
+    if (group) group.hidden = false;
+  }
+  var botRows = document.querySelectorAll(".k-emp[data-bot]");
+  for (var r = 0; r < botRows.length; r++) {
+    botRows[r].addEventListener("click", function () {
+      var roster = rosterOf(this);
+      var open = this.getAttribute("aria-expanded") === "true";
+      closeRoster(roster);
+      if (!open) {
+        this.classList.add("is-sel");
+        this.setAttribute("aria-expanded", "true");
+        var group = this.parentElement.querySelector(".k-group");
+        if (group) group.hidden = false;
+      }
+    });
+  }
+  function pulseMain(id) {
+    var m = document.getElementById(id);
+    if (!m) return;
+    m.classList.add("is-pulse");
+    scrollToEl(m);
+    window.setTimeout(function () { m.classList.remove("is-pulse"); }, 1700);
+  }
+  function loadMore(btn) {
+    if (btn.disabled) return;
+    var bot = btn.dataset.bot;
+    var extras = document.querySelectorAll('.k-bot[data-bot="' + bot + '"] .k-extra');
+    var moreBtns = document.querySelectorAll('.k-sact[data-act="more"][data-bot="' + bot + '"]');
+    if (extras.length) {
+      for (var i = 0; i < extras.length; i++) extras[i].hidden = false;
+      var bots = document.querySelectorAll('.k-bot[data-bot="' + bot + '"]');
+      for (var j = 0; j < bots.length; j++) {
+        var b = bots[j];
+        var count = b.querySelectorAll(".k-srow:not([hidden])").length;
+        var c = b.querySelector("[data-count]");
+        if (c) c.textContent = count + " 条";
+        var sub = b.querySelector("[data-sub]");
+        if (sub && sub.dataset.title) sub.textContent = sub.dataset.title + " · " + count + " 条会话";
+      }
+      for (var k = 0; k < moreBtns.length; k++) {
+        moreBtns[k].textContent = "已加载全部";
+        moreBtns[k].disabled = true;
+      }
+      if (bot === "kefu") {
+        var sessCount = document.querySelector("[data-sess-count]");
+        if (sessCount) sessCount.textContent = "7";
+        var detailExtras = document.querySelectorAll(".k-extra-detail");
+        for (var m = 0; m < detailExtras.length; m++) detailExtras[m].hidden = false;
+      }
+      toast("已追加 5 条历史会话。");
+    } else {
+      for (var n = 0; n < moreBtns.length; n++) {
+        moreBtns[n].textContent = "已加载全部";
+        moreBtns[n].disabled = true;
+      }
+      toast("没有更多会话。");
+    }
+  }
+  var acts = document.querySelectorAll(".k-sact");
+  for (var q = 0; q < acts.length; q++) {
+    acts[q].addEventListener("click", function () {
+      var bot = this.dataset.bot;
+      var act = this.dataset.act;
+      if (act === "detail") {
+        var rosterB = document.getElementById("main-b").closest(".frame").querySelector(".k-roster");
+        if (rosterB) openBot(rosterB, bot);
+        pulseMain("main-b");
+        toast(bot === "kefu" ? "已打开场景 B · 员工详情" : "示例：详情面板固定演示客服一号；已定位到场景 B。");
+      } else if (act === "new") {
+        var rosterA = document.getElementById("main-a").closest(".frame").querySelector(".k-roster");
+        if (rosterA) openBot(rosterA, bot);
+        pulseMain("main-a");
+        toast(bot === "kefu" ? "已打开场景 A · 草稿页" : "示例：草稿页固定演示客服一号；已定位到场景 A。");
+      } else if (act === "more") {
+        loadMore(this);
+      }
+    });
+  }
+
   function setActive(n) {
     var act = document.querySelectorAll(".is-active");
     for (var i = 0; i < act.length; i++) act[i].classList.remove("is-active");
