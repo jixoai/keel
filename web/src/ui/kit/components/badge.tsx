@@ -2,7 +2,7 @@
 //
 // Slice 2B-1 (#521) repainted sg's Badge with Keel's old 20px/12px/1px pill,
 // Keel tints, borders and ink. Issue #528 reverts that: the height, font,
-// padding, tone, surface and rim are sg-v1.4.0's native `Badge` at `size="md"`.
+// padding, tone, surface and rim are sg-v1.5.3's native `Badge` at `size="md"`.
 // Keel keeps only the product contract the 47 call sites need.
 //
 // Kept adapters
@@ -12,9 +12,8 @@
 //   pressable): role, disabled, a11y label, testID, hover/focus affordance.
 // - `truncate` keeps its one-line ellipsis and the layout split that puts
 //   `alignSelf`/`flexShrink`/margins on the wrapper and visual keys on the pill.
-// - `icon` maps through `glassIconName`; the three names sg still lacks
-//   (`filter`, `eye`, `eye-off`) draw Keel's glyph inside sg's Badge. Only the
-//   glyph is Keel's; the surface, padding and label are sg's.
+// - `icon` maps through `glassIconName`; all 56 Keel names map directly in
+//   sg-v1.5.3, so sg's Badge draws every glyph.
 // - `disabled` is interaction-only: sg's Badge has no disabled paint, so the
 //   outer View simply rejects presses and reports the a11y state. The pill is
 //   not dimmed (no Keel opacity override).
@@ -23,7 +22,7 @@
 // - No Keel 1px frame: sg's tone supplies its own rim/shadow. A call site's
 //   `borderColor` (model-picker's warning outline) no longer paints because sg
 //   draws the edge as a box-shadow; recorded, not shimmed.
-// - Labels use sg's `toneInk` for status tones. sg-v1.4.0 mixes the tone toward
+// - Labels use sg's `toneInk` for status tones. sg-v1.5.3 mixes the tone toward
 //   the foreground so light/dark clear WCAG 4.5:1; the evidence report asserts
 //   that instead of Keel colouring anything.
 //
@@ -33,7 +32,7 @@
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, token, View } from "nsh";
 import { Badge as GlassBadge, Icon as GlassIcon, toneInk, type BadgeTone } from "../../solid-glass";
-import { Icon, type IconName } from "../../icons";
+import type { IconName } from "../../icons";
 import { alpha, color, radius } from "../tokens";
 import { corners, mergeStyle } from "./styles";
 import { glassIconName } from "./icon-alias";
@@ -61,7 +60,7 @@ const TONE: Record<BadgeVariant, BadgeTone> = {
   ghost: "secondary",
 };
 
-/** sg's badge ink for a tone (`badgeInk` in sg-v1.4.0). Read only by the two
+/** sg's badge ink for a tone (`badgeInk` in sg-v1.5.3). Read only by the two
  * composed paths (Keel-only glyph, truncate) so their label matches the native
  * one; the native path never reads it. Status tones go through sg's `toneInk`,
  * the same 40/60 mix that keeps them readable in both appearances. */
@@ -91,25 +90,15 @@ const splitStyle = (style: StyleProp<ViewStyle>, keepLayout: boolean): ViewStyle
   return out as ViewStyle;
 };
 
-/** One leading glyph: sg's glyph where the table names it, Keel's otherwise.
- * The keyed `Each` remounts this small child on an icon change (not the pill,
- * so focus is not lost). */
+/** One leading glyph, always sg's. The keyed `Each` remounts this small child
+ * on an icon change (not the pill, so focus is not lost). */
 function BadgeGlyph(props: { name: IconName; tint: string }) {
   return (
     <Each of={[props.name]} key={(name) => name}>
-      {() => {
-        const glass = glassIconName(props.name);
-        return glass === null ? (
-          <Icon name={props.name} size={12} tint={props.tint} />
-        ) : (
-          <GlassIcon name={glass} size={12} tint={props.tint} stroke={1.8} />
-        );
-      }}
+      {() => <GlassIcon name={glassIconName(props.name)} size={12} tint={props.tint} stroke={1.8} />}
     </Each>
   );
 }
-
-const hasGlassGlyph = (name: IconName | undefined): boolean => name !== undefined && glassIconName(name) !== null;
 
 export function Badge(props: {
   variant?: BadgeVariant;
@@ -127,9 +116,9 @@ export function Badge(props: {
   const tone = () => TONE[variant()];
   const interactive = () => props.onPress !== undefined;
   const truncate = () => props.truncate === true;
-  // sg's label slot cannot carry an ellipsis or a Keel-only leading glyph, so
-  // those two props compose the same sg surface with an explicit label.
-  const compose = () => truncate() || (props.icon !== undefined && !hasGlassGlyph(props.icon));
+  // sg's label slot cannot carry an ellipsis, so `truncate` composes the same
+  // sg surface with an explicit label.
+  const compose = () => truncate();
   const pillStyle = () =>
     mergeStyle(
       truncate() ? { flexShrink: 1, minWidth: 0 } : null,
@@ -156,7 +145,7 @@ export function Badge(props: {
             tone={tone()}
             size="md"
             label={props.label}
-            icon={props.icon ? glassIconName(props.icon) ?? undefined : undefined}
+            icon={props.icon ? glassIconName(props.icon) : undefined}
             style={pillStyle()}
           >
             {props.children}

@@ -1,5 +1,5 @@
-// The icon mapping is exhaustive; this test keeps the runtime table in step
-// with the type-level Record and pins the remaining fallback count.
+// The icon mapping is exhaustive and total: all 56 Keel names map to an sg
+// glyph, with no Keel fallback left.
 import { expect, test } from "nsh/test";
 import type { IconName } from "../../icons";
 import { glassIconName } from "./icon-alias";
@@ -13,14 +13,17 @@ const NAMES: IconName[] = [
   "lock", "eye", "eye-off", "inbox", "user-plus", "database",
 ];
 
-test("icon-alias: every Keel name is mapped or explicitly falls back", () => {
-  // The `Record<IconName, …>` table is the exhaustive compile-time gate; this
-  // list is the runtime cross-check and must stay complete and duplicate-free.
+test("icon-alias: all 56 Keel names map directly to an sg glyph", () => {
+  // The `Record<IconName, GlassIconName>` table is the exhaustive compile-time
+  // gate; this list is the runtime cross-check and must stay complete and
+  // duplicate-free.
   expect(NAMES.length).toBe(56);
   expect(new Set(NAMES).size).toBe(NAMES.length);
-  for (const name of NAMES) expect(glassIconName(name)).not.toBe(undefined);
+  expect(NAMES.filter((name) => glassIconName(name) === null)).toEqual([]);
+  for (const name of NAMES) expect(typeof glassIconName(name)).toBe("string");
   expect(glassIconName("dots")).toBe("dots");
   expect(glassIconName("external")).toBe("external");
-  const fallbacks = NAMES.filter((name) => glassIconName(name) === null);
-  expect(fallbacks).toEqual(["filter", "eye", "eye-off"]);
+  expect(glassIconName("filter")).toBe("filter");
+  expect(glassIconName("eye")).toBe("eye");
+  expect(glassIconName("eye-off")).toBe("eye-off");
 });
