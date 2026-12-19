@@ -54,6 +54,12 @@ Every accepted logical execution MUST create a new immutable Run bound to tenant
 - **THEN** the existing event is reused and no second Run is created
 - **AND** the session queue is unchanged
 
+#### Scenario: external session never gets a run
+- **GIVEN** a session is owned by an external backend
+- **WHEN** input or a fact arrives
+- **THEN** no Run or Attempt is created
+- **AND** the existing external-session refusal path is preserved
+
 ### Requirement: Run granularity is one accepted input or fact
 
 One accepted `user.message`, trigger fire, subagent/team child first input, or standalone compaction execution MUST produce exactly one Run. Guide input MUST join an active `pending|running` Run without creating a Run; guide that cannot join MUST take queue semantics and create a Run. Queue input MUST create a new `queued` Run when an active Run exists, or a `pending` Run when none exists.

@@ -53,6 +53,7 @@ Run 是“一次被接受的逻辑执行请求”：
 - guide 输入：若存在 active Run 且状态为 `pending`/`running`，guide 加入该 Run（只更新 `pending_input`/`read_watermark` 事实，不新建 Run）；若 active Run 不存在或已 `canceling`/终态，guide 按 queue 处理并创建新 Run。
 - queue 输入（默认）：若会话已有 active Run，创建 `status='queued'` 的新 Run 并写 `session_run_queue`；否则创建 `status='pending'` 的 Run 并设 `sessions.active_run_id`。
 - compaction：只有当 compaction 作为独立后台执行（不在某个 agent Run 内）时才创建 `kind='compaction'` 的 Run；Run 内触发的压缩属于该 Run 的事件，不新建 Run。
+- 外部会话（`state_owner='external'`）MUST NOT 创建 Run/Attempt，沿用现有拒绝路径；Run 创建事务在写 Run 前检查 `sessions.state_owner`。
 
 Run 身份字段 `run_id, task_id, session_id, kind, parent_run_id, root_run_id, created_epoch` 创建后不可变；`status` 是可变生命周期字段，**不得把 status 当身份**。retry/takeover 只新增 Attempt，不改 Run 身份。
 
