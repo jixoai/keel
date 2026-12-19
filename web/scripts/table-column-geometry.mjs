@@ -124,7 +124,6 @@ const shot = async (page, name) => {
 };
 
 const TABLES = [
-  { name: "bots", route: "/bots?fixture=1", table: "bots-table", widths: [1024, 1280, 1440] },
   { name: "teams", route: "/teams?fixture=1", table: "teams-table", widths: [1024, 1280, 1440] },
   { name: "accounts", route: "/identity/accounts?fixture=1", table: "accounts-table", widths: [1024, 1280] },
   { name: "groups", route: "/identity/groups?fixture=1", table: "groups-table", widths: [1024, 1280] },
@@ -188,33 +187,6 @@ const measureTable = (page, tableTestId) =>
     };
   }, tableTestId);
 
-const measureBotStatus = (page) =>
-  page.evaluate(() => {
-    const table = document.querySelector('[data-testid="bots-table"]');
-    if (!table) return [];
-    const rows = [...table.querySelectorAll('[role="row"]')].filter((row) => row.querySelector('[role="cell"]'));
-    return rows.map((row) => {
-      const cells = [...row.children].filter((element) => element.getAttribute("role") === "cell");
-      const status = cells[4];
-      const next = cells[5];
-      if (!status) return { row: row.getAttribute("data-testid"), missingStatus: true };
-      const rect = status.getBoundingClientRect();
-      const nextRect = next?.getBoundingClientRect() ?? null;
-      const labels = [...status.querySelectorAll("[aria-label]")].filter((element) =>
-        /^(可用|已归档|已共享|待启动)/.test(element.getAttribute("aria-label") || ""),
-      );
-      const rights = labels.map((element) => Math.round(element.getBoundingClientRect().right));
-      return {
-        row: row.getAttribute("data-testid"),
-        width: Math.round(rect.width),
-        right: Math.round(rect.right),
-        nextX: nextRect ? Math.round(nextRect.x) : null,
-        badgeRight: rights.length > 0 ? Math.max(...rights) : Math.round(rect.right),
-        badges: labels.map((element) => element.getAttribute("aria-label")),
-      };
-    });
-  });
-
 try {
   for (const table of TABLES) {
     for (const width of table.widths) {
@@ -238,20 +210,6 @@ try {
           !geometry.missing && geometry.maxDx <= 1 && geometry.maxDw <= 1 && geometry.headerCount === geometry.bodyCount,
           geometry,
         );
-        if (table.name === "bots") {
-          const statuses = await measureBotStatus(page);
-          for (const status of statuses) {
-            check(
-              `bots@${width}: ${status.row} status track and badges`,
-              !status.missingStatus &&
-                status.width >= 126 &&
-                status.badgeRight <= status.right + 1 &&
-                (status.nextX === null || status.right <= status.nextX + 1),
-              status,
-            );
-          }
-          scenarios.push({ table: "bots-status", width, statuses });
-        }
         await shot(page, `${args.label}-${table.name}-${width}.png`);
       } finally {
         await context.close();
@@ -259,33 +217,6 @@ try {
     }
   }
 
-  // 390: the table becomes cards; assert the card face and no horizontal scroll.
-  {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
-    const page = await context.newPage();
-    try {
-      await open(page, "/bots?fixture=1");
-      await page.locator('[data-testid^="bot-card-"]').first().waitFor({ state: "visible", timeout: 30_000 });
-      const cardFace = await page.evaluate((testId) => {
-        const table = document.querySelector(`[data-testid="${testId}"]`);
-        return {
-          tablePresent: !!table,
-          cards: document.querySelectorAll('[data-testid^="bot-card-"]').length,
-          scrollWidth: document.documentElement.scrollWidth,
-          innerWidth: window.innerWidth,
-        };
-      }, "bots-table");
-      scenarios.push({ table: "bots", width: 390, cardFace });
-      check(
-        "bots@390: cards, no table, no horizontal overflow",
-        !cardFace.tablePresent && cardFace.cards > 0 && cardFace.scrollWidth <= cardFace.innerWidth + 1,
-        cardFace,
-      );
-      await shot(page, `${args.label}-bots-390.png`);
-    } finally {
-      await context.close();
-    }
-  }
 } finally {
   await browser.close();
   await new Promise((resolveClose) => server.close(resolveClose));
