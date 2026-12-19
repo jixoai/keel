@@ -4,7 +4,6 @@ import { mount, signal, Text, View } from "nsh";
 import { typeScale } from "../tokens";
 import {
   Accordion,
-  AccordionItem,
   Button,
   Card,
   CardContent,
@@ -58,11 +57,17 @@ function Harness() {
         />
       </Collapsible>
 
-      <Accordion value={accordionOpen()} onChange={(value) => accordionOpen.set(value)}>
-        <AccordionItem value="faq" title="什么是 Keel？" testID="accordion-item">
-          <Text style={{ fontSize: typeScale.sm }}>Keel 是任务外壳。</Text>
-        </AccordionItem>
-      </Accordion>
+      <Accordion
+        open={accordionOpen()}
+        onOpenChange={(value) => accordionOpen.set(value)}
+        items={[
+          {
+            value: "faq",
+            title: "什么是 Keel？",
+            content: <Text style={{ fontSize: typeScale.sm }}>Keel 是任务外壳。</Text>,
+          },
+        ]}
+      />
 
       <Tabs variant="line" accessibilityLabel="详情标签">
         <Tab testID="tab-overview" label="概览" selected={tab() === "overview"} onPress={() => tab.set("overview")} />

@@ -9,8 +9,7 @@ import { Button, createNavStack, Link, NavPage, NavStack, PageHeader, Toggle, To
 
 const standalone = signal(0);
 const controlled = signal(false);
-const group = signal<string[]>(["bold"]);
-const opened = signal("未打开");
+const group = signal<string | null>("bold");
 const pressed = signal("未按下");
 const routes = signal("首页");
 const headerBacks = signal(0);
@@ -36,35 +35,28 @@ function Harness() {
       <ToggleGroup
         testID="toggle-group"
         accessibilityLabel="文本样式"
-        multiple
+        options={[
+          { value: "bold", label: "组加粗" },
+          { value: "italic", label: "组斜体" },
+        ]}
         value={group()}
-        onValueChange={(next) => group.set(next)}
-      >
-        <Toggle value="bold" label="组加粗" />
-        <Toggle value="italic" label="组斜体" />
-      </ToggleGroup>
+        onChange={(next) => group.set(next)}
+      />
       <Text testID="toggle-group-readout" style={{ fontSize: typeScale.sm }}>
-        {`group=${group().join(",") || "none"}`}
+        {`group=${group() ?? "none"}`}
       </Text>
-      <ToggleGroup testID="toggle-group-default" accessibilityLabel="默认样式" multiple defaultValue={["bold"]}>
-        <Toggle testID="ug-bold" value="bold" label="默认加粗" />
-        <Toggle testID="ug-italic" value="italic" label="默认斜体" />
-      </ToggleGroup>
 
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
         <Link
           testID="link-docs"
           href="https://keel.test/docs"
-          openWith="app"
           label="文档"
-          icon
-          onOpen={() => opened.set("已打开")}
           onPress={() => pressed.set("已按下")}
         />
         <Link testID="link-disabled" href="https://keel.test/docs" label="禁用链接" disabled />
       </View>
       <Text testID="link-readout" style={{ fontSize: typeScale.sm }}>
-        {`link=${opened()} ${pressed()}`}
+        {`link=${pressed()}`}
       </Text>
 
       <Text testID="nav-routes" style={{ fontSize: typeScale.sm }}>

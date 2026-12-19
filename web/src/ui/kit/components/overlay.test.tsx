@@ -74,17 +74,15 @@ test("TUI: C4 Empty / Breadcrumb / Toast", async () => {
   await app.waitFor("text:常显提示");
 });
 
-test("TUI: danger Toast 提供复制错误入口", async () => {
+test("TUI: error Toast renders through sg and dismisses", async () => {
   const app = await open("./harness-overlay.tsx");
   await app.press("id:add-danger-toast");
   await app.waitFor("text:新建会话失败");
-  expect(app.shows("label:复制错误")).toBe(true);
-  await app.press("label:复制错误");
-  // The copy action writes title + reason through the platform clipboard and
-  // only claims success when the platform did not answer "failed".
-  expect(app.clipboard()).toBe("新建会话失败\nauthentication required");
-  await app.waitFor("label:已复制错误");
-  await app.waitFor("text:新建会话失败");
+  expect(app.texts()).toContain("authentication required");
+  expect(app.shows("label:关闭提示")).toBe(true);
+  await app.press("id:toast-t-danger >> label:关闭提示");
+  await app.waitFor("text:/提示数 1/");
+  await app.waitFor("text:新建会话失败", { state: "gone" });
 });
 
 // ---- dialog layout contract ------------------------------------------------

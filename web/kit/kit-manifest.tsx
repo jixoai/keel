@@ -379,24 +379,20 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "ToggleGroup",
     group: "form",
-    base: { defaultValue: ["bold"], multiple: true, accessibilityLabel: "文本样式" },
-    compose: (need) => {
-      const ToggleItem = need("Toggle");
-      return {
-        children: () => (
-          <>
-            <ToggleItem value="bold" label="加粗" />
-            <ToggleItem value="italic" label="斜体" />
-          </>
-        ),
-      };
+    // Slice 2A: sg's data API (`options`, single `value`, `onChange`) replaces
+    // the old child-toggle/multiple-selection shape; the kit had zero callers.
+    base: {
+      options: [{ value: "bold", label: "加粗" }, { value: "italic", label: "斜体" }],
+      value: "bold",
+      onChange: () => {},
+      accessibilityLabel: "文本样式",
     },
     states: [
       { id: "default" },
       { id: "disabled", props: { disabled: true } },
-      { id: "empty", props: { children: null } },
+      { id: "empty", props: { options: [], value: null } },
     ],
-    note: "开关组：单/多选、可反选、水平/垂直与内嵌托盘。",
+    note: "开关组（sg 数据 API）：单值选择、水平/垂直轴与禁用态。",
   },
   {
     name: "RadioGroup",
@@ -742,23 +738,22 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Accordion",
     group: "container",
-    base: { value: ["a"], multiple: true },
-    compose: (need) => {
-      const Item = need("AccordionItem");
-      return {
-        children: (
-          <>
-            <Item value="a" title="问题 A">
-              {text("答案 A")}
-            </Item>
-            <Item value="b" title="问题 B">
-              {text("答案 B")}
-            </Item>
-          </>
-        ),
-      };
+    // Slice 2A: sg's data API (`items`, `open`, `onOpenChange`) replaces the
+    // old compound AccordionItem children; the kit had zero callers.
+    base: {
+      items: [
+        { value: "a", title: "问题 A", content: text("答案 A") },
+        { value: "b", title: "问题 B", content: text("答案 B") },
+      ],
+      open: ["a"],
+      multiple: true,
+      onOpenChange: () => {},
     },
-    states: defaultThenEmpty({ children: null }),
+    states: [
+      { id: "default" },
+      { id: "empty", props: { items: [], open: [] } },
+    ],
+    note: "手风琴（sg 数据 API）：问题/答案列表、单开/多开与原生展开动画。",
   },
   {
     name: "Tabs",
@@ -909,10 +904,10 @@ export const KIT_MANIFEST: KitEntry[] = [
     base: { title: "已保存", description: "模型配置", tone: "success" },
     states: [
       { id: "default" },
-      { id: "error", props: { tone: "danger", title: "保存失败", description: "网络不可达" } },
-      { id: "empty", props: { title: "", description: "", children: null } },
+      { id: "error", props: { tone: "error", title: "保存失败", description: "网络不可达" } },
+      { id: "empty", props: { title: "", description: "" } },
     ],
-    note: "轻量提示条：支持 default / success / warning / danger 色调。",
+    note: "sg 提示条：success / info / warning / error 色调与关闭入口。",
   },
   {
     name: "Empty",
@@ -971,13 +966,13 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Link",
     group: "overlay",
-    base: { href: "https://keel.dev/docs", openWith: "app", onOpen: () => {}, label: "文档" },
+    base: { href: "https://keel.dev/docs", onPress: () => {}, label: "文档" },
     states: [
       { id: "default" },
       { id: "disabled", props: { disabled: true } },
       { id: "empty", props: { label: "" } },
     ],
-    note: "文本链接：default / quiet / current / visited / external 与禁用态。",
+    note: "sg 文本链接：default / muted / brand 墨色、current 与禁用态。",
   },
   {
     name: "NavStack",
@@ -1010,42 +1005,16 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Pagination",
     group: "overlay",
-    compose: (need) => {
-      const Content = need("PaginationContent");
-      const Item = need("PaginationItem");
-      const Link = need("PaginationLink");
-      const Previous = need("PaginationPrevious");
-      const Next = need("PaginationNext");
-      const Ellipsis = need("PaginationEllipsis");
-      return {
-        children: (
-          <Content>
-            <>
-              <Item>
-                <Previous />
-              </Item>
-              <Item>
-                <Link label="1" active />
-              </Item>
-              <Item>
-                <Link label="2" />
-              </Item>
-              <Item>
-                <Ellipsis />
-              </Item>
-              <Item>
-                <Link label="9" />
-              </Item>
-              <Item>
-                <Next />
-              </Item>
-            </>
-          </Content>
-        ),
-      };
-    },
-    states: defaultThenEmpty({ children: null }),
-    note: "分页导航：当前页实心、其余清玻璃。",
+    // Slice 2A: sg's data API (`page`, `pageCount`, `onPageChange`,
+    // `previousLabel`, `nextLabel`) replaces the old compound pager; the kit
+    // had zero callers.
+    base: { page: 3, pageCount: 12, previousLabel: "上一页", nextLabel: "下一页", onPageChange: () => {} },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "empty", props: { page: 1, pageCount: 1 } },
+    ],
+    note: "sg 分页导航：当前页实心、其余清玻璃，省略号折叠远端页。",
   },
 
   // C5 · 布局原语

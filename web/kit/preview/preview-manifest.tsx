@@ -176,9 +176,8 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "icon", props: { label: "", icon: "check", accessibilityLabel: "已完成" } },
   ],
   ToggleGroup: [
-    { id: "horizontal", props: { orientation: "horizontal" } },
-    { id: "vertical", props: { orientation: "vertical" } },
-    { id: "multiple", props: { multiple: true, defaultValue: ["bold", "italic"] } },
+    { id: "horizontal", props: { axis: "horizontal" } },
+    { id: "vertical", props: { axis: "vertical" } },
   ],
   NumberInput: [
     { id: "pair", props: { steps: "pair" } },
@@ -209,10 +208,10 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
   ],
   Link: [
     { id: "default" },
-    { id: "quiet", props: { quiet: true } },
+    { id: "muted", props: { tone: "muted" } },
+    { id: "brand", props: { tone: "brand" } },
     { id: "current", props: { current: true } },
-    { id: "visited", props: { visited: true } },
-    { id: "external", props: { icon: true } },
+    { id: "disabled", props: { disabled: true } },
   ],
   NavStack: [
     { id: "stacked", props: { initialRoutes: ["工作区", "任务详情"] } },
@@ -226,10 +225,10 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "horizontal", props: { orientation: "horizontal", defaultValue: "recent" } },
   ],
   Toast: [
-    { id: "default", props: { tone: "default" } },
+    { id: "info", props: { tone: "info" } },
     { id: "success", props: { tone: "success" } },
     { id: "warning", props: { tone: "warning" } },
-    { id: "danger", props: { tone: "danger" } },
+    { id: "error", props: { tone: "error" } },
   ],
   Tooltip: [
     { id: "top", props: { placement: "top" } },
@@ -506,9 +505,6 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
 
 /** 仅列真实 renderer 内部使用的子组件；生成器逐条验证运行时引用可达。 */
 export const KIT_COMPOSITE_CHILDREN = [
-  { parent: "AccordionItem", child: "AccordionHeader" },
-  { parent: "AccordionItem", child: "AccordionTrigger" },
-  { parent: "AccordionItem", child: "AccordionPanel" },
   { parent: "Kbd", child: "KbdCap" },
   { parent: "Td", child: "TableCell" },
   { parent: "Th", child: "TableHead" },
