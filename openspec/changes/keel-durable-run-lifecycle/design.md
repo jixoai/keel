@@ -233,6 +233,7 @@ ALTER TABLE sessions ADD COLUMN spawn_state text NOT NULL DEFAULT 'none';
 2. **第一个输入 Attach**：StartTurn MUST 在会话锁内先读 `spawn_state`：
    - `canceled`：立即返回 typed `run_canceled`，无论 head 是否存在，MUST NOT 创建新 Run；
    - `pending` 且 head 是 `queued/spawn` 且 `start_seq=0`：无 `run_cancels`/非 canceled 时置 `start_seq=input seq`、`cursor_seq=read_watermark=input seq-1`、`pending_input=true`、`status='pending'`、`queue_reason=NULL`、`spawn_state='consumed'`，append `user.message`；MUST NOT 再创建第二个 Run；若已被 stop 置 canceled/tombstone，返回 `run_canceled`；
+   - `pending` 但 head 不是该占位 Run：按 spawn corruption fail closed（typed），不创建新 Run；
    - `none/consumed`：按普通 Run 创建/queue 路径处理。
 3. **stop 介于 link 与 input**：占位 Run 已存在、`created_epoch<E`，`session_subtree`/`root_run` 会选中它；`queued` 直接 canceled、写 `run.canceled`、`spawn_state='canceled'`；head 按 2.3 晋升/清空。随后 Attach 因 `spawn_state`/tombstone 被拒绝。
 4. **未启动清理**：占位 Run 在可配置窗口内没有 Attach，由恢复扫描终态化 canceled（`outcome=spawn_timeout`）并置 `spawn_state='canceled'`，避免非终态泄漏；child session/card 保留审计。
