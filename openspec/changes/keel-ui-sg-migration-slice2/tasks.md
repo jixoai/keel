@@ -287,11 +287,13 @@ gaps. The fix keeps the facade but restores Keel's visual contract.
 
 - [x] 7.1 Contrast (P1). Badge status labels now use `foreground` instead of
   the hue: light success 2.77, warning 2.46, info 3.38, destructive 3.85
-  before → 15.56 after (dark 18.62). Badge default/secondary/ghost ink keeps
-  `primaryForeground`/`secondaryForeground`/`mutedForeground` (17.34/14.49/
-  5.44 light). Destructive Button is a solid `destructive` pane with
-  `primaryForeground` ink (4.57 light / 6.49 dark). Measured minimum across all
-  Badge/Button variants is 4.57 light and 6.49 dark.
+  before → measured on the actual tint 13.63 (success), 13.89 (warning), 13.17
+  (info), 12.25 (destructive); dark 15.61/15.58/15.53/15.77. Badge
+  default/secondary/ghost ink keeps `primaryForeground`/`secondaryForeground`/
+  `mutedForeground` (17.34/12.37/5.44 light; 15.71/14.65/7.8 dark).
+  Destructive Button is a solid `destructive` pane with `primaryForeground` ink
+  (4.57 light / 6.49 dark). Measured minimum across all Badge/Button variants is
+  4.57 light and 6.49 dark.
 - [x] 7.2 Badge margin double-apply (P2). `splitStyle` sends layout keys
   (`alignSelf`, `flexShrink`, margins, box) to the accessible wrapper and keeps
   visual keys on the pill; the border is a single 1px frame, so a call site's
@@ -311,9 +313,10 @@ gaps. The fix keeps the facade but restores Keel's visual contract.
   the top-bar sound control no longer paints a grey block or shrinks its glyph
   from 14 to 16.
 - [x] 7.6 Button/Badge metrics (vision P2). Button label 15px medium, gap 4px,
-  horizontal padding 8/12px, heights 24/28/32/34; Badge 20px/12px/1px/12px;
-  disabled opacity 0.5 on both Button and IconButton. All asserted from the
-  packaged build, not read from source.
+  horizontal padding 8/12px, heights 24/28/32/34; Badge 20px box / 4px
+  horizontal padding / 1px frame / 12px label; disabled opacity 0.5 on both
+  Button and IconButton. The probe reads the 15px label font size and the
+  Button width from the packaged build.
 - [x] 7.7 Hover/active/focus and remount (P2). Hover/active wrapper copies the
   call site's `borderRadius`/`borderCurve`/layout keys, focus is merged into
   the sg style, and an icon-only change remounts the keyed glyph instead of the
@@ -327,28 +330,73 @@ gaps. The fix keeps the facade but restores Keel's visual contract.
 - [x] 7.10 Evidence (P2). The capture now uses a fixed clock, component-region
   crops for every screen and state, an enabled Login (both native fields
   filled), Teams detail (captain badge), Settings/About (build badge), the
-  destructive confirm dialog, tooltip-wrapped buttons and all eight interaction
-  states. It asserts contrast, sizes, disabled 0.5, primary-selected parity,
-  IconButton-selected transparency, the 15px label and `UNCOVERED=0`, and
-  records `baseCommit`, `codeCommit`, `diffBase`, the real
+  destructive confirm dialog, tooltip-wrapped buttons and every interaction
+  state (selected, selected-primary, loading, disabled, disabled icon+label,
+  disabled IconButton, hover, destructive hover/press, press, focus,
+  focus-inset, tooltip). It asserts contrast, sizes, disabled 0.5,
+  primary-selected parity, IconButton-selected transparency, the 15px label
+  from the packaged build, and `UNCOVERED=0`, and records `baseCommit`,
+  `codeCommit` (from `HEAD`), `diffBase`, the real
   `sourceDirtyAtCapture`/`gitStatusAtCapture`, `changedFilesAtCapture` and both
   builds' bundle hashes.
 - [x] 7.11 Pixel-identical pairs are parity evidence, not failure: 216 kit
-  pairs = 96 changed + 120 identical (Button resting faces, Badge light/dark
-  halves); 32 screen pairs = 28 changed + 4 identical (Login at 1280/390 ×
-  light/dark, whose only changed controls are pixel-identical Buttons). The
-  freshness proof is the before/after bundle hash pair, not a forced pixel
-  difference.
+  pairs = 60 changed + 156 identical (Keel's restored destructive/solid faces,
+  Button resting faces, Badge light/dark halves); 32 screen pairs = 28 changed
+  + 4 identical (Login at 1280/390 × light/dark, whose only changed controls are
+  pixel-identical Buttons). The freshness proof is the before/after bundle hash
+  pair, not a forced pixel difference.
+- [x] 7.12 Disabled icon+label (P1). `styleOf()` now states
+  `flexDirection:"row"`/`alignItems:"center"`/`justifyContent:"center"` for both
+  faces; the disabled `nsh/base` face no longer stacks the glyph above the
+  label or overflows the pill. Evidence adds disabled `icon+label` Button and
+  disabled IconButton at 1280/390 × light/dark, and asserts the icon and label
+  are on one line, the label is single-line and inside the button box, the row
+  stays 28px, and the IconButton glyph is 16px and centered.
+- [x] 7.13 Tooltip crop (P2). The tooltip state clip is the union of the
+  anchored control and the `Tooltip body` leaf; the capture asserts the clip is
+  at least 100×60 and still reads the tooltip body, instead of the old 132×44
+  button-only crop.
+- [x] 7.14 Press isolation (P2). Press is captured before focus, with
+  `document.activeElement.blur()` and the mouse moved away before pressing;
+  the release and another blur happen after the shot, so the focus ring cannot
+  leak into the press image.
+- [x] 7.15 Probe truth (P2). `FACADE_PROBE` now measures the Button label
+  `fontSize` (asserted 15px), the Button width (>0), and the disabled geometry,
+  so the 7.6/7.10 claims about the packaged build are backed by assertions.
+- [x] 7.16 Destructive hover/press (P1). Destructive runs on `nsh/base` with a
+  facade-owned state face: hover mixes the destructive token 88% toward the
+  theme foreground, press 82% (darker in light, lighter in dark), so the
+  `primaryForeground` ink keeps its contrast instead of sg's glass-state wash
+  (~1.1–1.4:1). Evidence adds destructive hover/press at 1280/390 × light/dark
+  and asserts the live composited contrast ≥4.5. Mutation check: swapping the
+  face back to `glassState` measured 1.40 (light) / 1.12 (dark) and failed the
+  assertion, so the gate is not vacuous.
+- [x] 7.17 focusStyle semantics (P2). `focusStyle` is no longer merged into the
+  resting style; any control with a call-site `focusStyle` (including the eight
+  `focusRingInset()` sites) runs on `nsh/base` with
+  `focusVisibleStyle={mergeStyle(focusRing(), focusStyle)}`, so the inset
+  `outlineOffset: -2` survives keyboard focus instead of sg's `1`. Evidence
+  adds a focused inset control and asserts `outlineOffset === "-2px"` and a 2px
+  outline.
+- [x] 7.18 Contrast probe (P2). The probe resolves `color(srgb …)`/resolved
+  `color-mix()` through a 1×1 canvas instead of the rgb-only regex, so Badge
+  tint contrast is measured against the actual pill; the info/status tint
+  assertions now read the tint, not the page.
+- [x] 7.19 Docs. Spec corrected to Badge 4px horizontal padding, variant-only
+  pill remount (icon remounts the glyph), and disabled switching/remounting;
+  `icon-alias.test.ts` adds a uniqueness/length check on its 56-name list while
+  the `Record<IconName, …>` remains the exhaustive compile-time gate; evidence
+  `codeCommit` is derived from `HEAD` (no hand-written hash).
 
 ### Round-2 verification record
 
 - `cd web && nsh check` — exit 0. `cd web/kit && nsh check` — exit 0;
   `cd web/kit && nsh test` — 61 passed, 0 failed.
-- `cd web && nsh test` — 1427 tests: 1385 passed, 40 failed, 2 skipped. The 40
+- `cd web && nsh test` — 1427 tests: 1384 passed, 41 failed, 2 skipped. Forty
   failures are the same set `origin/main` `6dd355b6` produces (1426 tests: 1384
-  passed, 40 failed, 2 skipped); the extra pass is `icon-alias.test.ts`. One
-  current-only conversation TUI case failed under parallel load and passed on
-  its own rerun; it is absent from the base-only diff.
+  passed, 40 failed, 2 skipped); the extra is the conversation TUI case
+  "运行中的队列、引导与停止保留明确状态", which passes on its own rerun (5.4s)
+  and is a parallel-load flake.
 - `node web/kit/gen-registry.mjs --check` — PASS; `pages-coverage --check` —
   PASS; kit-imports, solid-glass-imports (self-test + scan), table-columns,
   ui-alignment, kit-icon-lint — clean.
@@ -356,7 +404,7 @@ gaps. The fix keeps the facade but restores Keel's visual contract.
   `git diff --check` — clean.
 - Evidence: `evidence/2026-12-19-2b1-buttons/` — 216 kit pairs, 32 screen pairs
   (Board, Records, Teams, TeamsDetail, SettingsModels, SettingsAbout, Plugins,
-  Login × 1280/390 × light/dark), 4 icon captures (56 names × 3 controls), 36
-  after-only state captures (8 states × 2 viewports × 2 themes + destructive
+  Login × 1280/390 × light/dark), 4 icon captures (56 names × 3 controls), 56
+  after-only state captures (13 states × 2 viewports × 2 themes + destructive
   dialog × 4), `UNCOVERED=0`, capture errors 0. Bundle identity differs
   before/after for both kit and app (freshness proof).

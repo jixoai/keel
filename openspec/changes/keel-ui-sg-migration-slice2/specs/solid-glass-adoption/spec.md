@@ -172,18 +172,23 @@ path MAY keep `nsh/base`'s Button for Keel's 0.5 fade. `ButtonGroup` MUST stay.
 - **AND** `icon`/`iconTrailing` map to the leading/trailing glyphs, `invalid`
   adds the kit's destructive ring, `loading` uses sg's Spinner,
   `disabled`/`onPress`/`accessibilityLabel`/`testID` pass through; disabled
-  renders at 0.5 opacity with no press target
+  renders at 0.5 opacity with no press target and keeps the same row face
+  (`flexDirection:row`, centred), so an icon+label stays on one line inside the
+  pill
 - **AND** `tooltip`, `hoverStyle` and `activeStyle` (which sg does not expose)
   are carried by wrapper Views that keep the call site's radius/layout, and
-  `focusStyle` is merged into the sg style
+  `focusStyle` is applied only in the keyboard-focus state (merged with the
+  kit's ring, preserving an inset `outlineOffset`); destructive's own
+  hover/press faces mix toward the theme foreground so its ink stays at
+  ≥4.5:1 instead of inheriting sg's glass-state wash
 - **AND** `IconButton` keeps Keel's square box (24/28/32/34px), 16px glyph and
   resting surface, and maps `label → accessibilityLabel`; a bare
   `sg.IconButton` is never used
 - **AND** because sg snapshots `variant`/`size` at mount, a change to one of
-  them remounts the sg control (selected/disabled/loading stay in-place
-  bindings); NSH updates bindings rather than re-running child components, and
-  an icon-only change remounts the glyph rather than the press target, so focus
-  survives
+  them remounts the sg control (selected/loading stay in-place bindings;
+  disabled switches between the sg and native faces and remounts); NSH updates
+  bindings rather than re-running child components, and an icon-only change
+  remounts the glyph rather than the press target, so focus survives
 
 #### Scenario: every Keel icon name still renders
 
@@ -206,7 +211,7 @@ path MAY keep `nsh/base`'s Button for Keel's 0.5 fade. `ButtonGroup` MUST stay.
 - **THEN** `default/secondary/destructive/outline/success/warning` ride the
   same-named sg tone for its state/rim layer, and
   `label`/`icon`/`children`/`testID`/`truncate`/`style` keep their meaning
-- **AND** the visible pill stays Keel's: a 20px box, 12px horizontal padding,
+- **AND** the visible pill stays Keel's: a 20px box, 4px horizontal padding,
   1px frame and 12px medium label; `default` is `primary`, `secondary` is
   `secondary`, `destructive/success/warning/info` use their tint, and
   `outline/ghost` are transparent
@@ -221,9 +226,9 @@ path MAY keep `nsh/base`'s Button for Keel's 0.5 fade. `ButtonGroup` MUST stay.
   call site's layout keys (`alignSelf`, `flexShrink`, margins) stay on that
   wrapper and visual keys stay on the pill, so the wrapper never stretches the
   frame and a call site's `borderColor` still wins
-- **AND** a `variant`/`icon` change remounts the sg pill (sg snapshots its tone
-  at mount), so a provider status that resolves after first paint shows its
-  final tone
+- **AND** a `variant` change remounts the sg pill (sg snapshots its tone at
+  mount) and an icon-only change remounts just the glyph, so a provider status
+  that resolves after first paint shows its final tone without losing focus
 
 #### Scenario: deletions and the untouched batch
 
@@ -240,7 +245,8 @@ path MAY keep `nsh/base`'s Button for Keel's 0.5 fade. `ButtonGroup` MUST stay.
 - **WHEN** the evidence capture script runs
 - **THEN** it writes a script-generated report with the Button/IconButton/Badge
   variant × size × state matrix (selected, selected-primary, loading, disabled,
-  interactive, tooltip, hover/focus/press) and the affected main screens
+  disabled icon+label, disabled IconButton, interactive, tooltip,
+  hover/press/focus) and the affected main screens
   (Board, Records, Teams, TeamsDetail, Settings/Models, Settings/About,
   Plugins, Login) at 1280/390 × light/dark, before and after
 - **AND** it asserts light/dark luminance, the before/after build hashes differ,
@@ -251,8 +257,9 @@ path MAY keep `nsh/base`'s Button for Keel's 0.5 fade. `ButtonGroup` MUST stay.
 - **AND** it asserts the facade's measured contract: Badge 20px, Button
   24/28/32/34, IconButton 24/28/32/34 with a 16px glyph, disabled 0.5, the
   primary selected face equal to the default face, the IconButton selected face
-  transparent, the Button label at 15px, and every Badge/Button label/background
-  contrast at or above 4.5:1
+  transparent, the Button label at 15px and the Button width from the packaged
+  build, the disabled icon+label on one line inside the pill, and every
+  Badge/Button label/background contrast at or above 4.5:1
 - **AND** it writes component-region crops for every screen, and `report.json`
   records `baseCommit`, `codeCommit`, `diffBase`, `sourceDirtyAtCapture` (what
   `git status` actually reported at capture) and `changedFilesAtCapture`

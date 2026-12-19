@@ -8,7 +8,7 @@
 // Never shipped: no product module imports it.
 import { mount, Text, View } from "nsh";
 import { restoreAppearance } from "../src/ui/appearance";
-import { Badge, Button, IconButton, Tooltip, type BadgeVariant, type ButtonVariant } from "../src/ui/kit";
+import { Badge, Button, focusRingInset, IconButton, Tooltip, type BadgeVariant, type ButtonVariant } from "../src/ui/kit";
 import { color, space, typeScale } from "../src/ui/kit/tokens";
 import type { IconName } from "../src/ui/icons";
 
@@ -47,7 +47,10 @@ function Harness() {
         <Button testID="facade-state-selected-primary" variant="default" selected label="Selected primary" />
         <Button testID="facade-state-loading" label="Loading" loading />
         <Button testID="facade-state-disabled" label="Disabled" disabled />
+        <Button testID="facade-state-disabled-iconlabel" icon="download" label="Export CSV" disabled />
+        <IconButton testID="facade-state-disabled-iconbutton" icon="refresh" label="Disabled icon" disabled />
         <Button testID="facade-state-interactive" variant="ghost" label="Interactive" />
+        <Button testID="facade-state-focus-inset" variant="ghost" label="Focus inset" focusStyle={focusRingInset()} />
         <IconButton testID="facade-state-iconbutton-selected" icon="volume" label="Selected icon" selected />
         <Button testID="facade-tooltip-button" label="Tooltip button" tooltip={<Tooltip label="Tooltip body" />} />
         <IconButton testID="facade-tooltip-iconbutton" icon="dots" label="Tooltip icon" tooltip={<Tooltip label="Tooltip body" />} />

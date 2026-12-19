@@ -50,8 +50,10 @@ import {
   controlPadding,
   controlRadius,
   corners,
+  focusRing,
   glassControl,
   glassPrimary,
+  glassStateFill,
   invalidRing,
   mergeStyle,
   touchTargetStyle,
@@ -135,6 +137,23 @@ function Glyph(props: { name: IconName; size: number; tint: string }) {
   );
 }
 
+/** The state faces the native path owns (sg hard-codes glass-state hover for
+ * non-primary, which erases a solid destructive pane). */
+const hoverFaceOf = (variant: ButtonVariant): StyleProp<ViewStyle> => {
+  // Solid destructive stays readable on hover: mixing toward the theme
+  // foreground darkens it in light and lightens it in dark, so the
+  // `primaryForeground` ink keeps its contrast instead of sg's glass-state
+  // wash (which measured ~1.1–1.4:1).
+  if (variant === "destructive") return { backgroundColor: `color-mix(in oklab, ${color.destructive} 88%, ${color.foreground})` };
+  if (variant === "default") return { opacity: 0.94 };
+  return glassStateFill();
+};
+
+const activeFaceOf = (variant: ButtonVariant): StyleProp<ViewStyle> =>
+  variant === "destructive"
+    ? { backgroundColor: `color-mix(in oklab, ${color.destructive} 82%, ${color.foreground})`, scale: 0.985 }
+    : { opacity: 0.82, scale: 0.985 };
+
 export function Button(props: {
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -164,6 +183,11 @@ export function Button(props: {
   const ink = () => inkOf(variant());
   const toolTouch = TouchTargetContext();
   const remountKey = () => `${variant()}|${size()}|${props.disabled ? "1" : "0"}`;
+  // sg hard-codes hover/active for non-primary variants (a glass-state fill)
+  // and its own focus ring. Destructive must keep a readable red face on
+  // hover/press, and a call-site `focusStyle` (the inset ring) must survive.
+  // Those cases run on `nsh/base` with the facade's own state faces.
+  const nativeFace = () => props.disabled || variant() === "destructive" || props.focusStyle !== undefined;
   const styleOf = () =>
     mergeStyle(
       square()
@@ -182,47 +206,43 @@ export function Button(props: {
             borderRadius: controlRadius(controlSize()),
             ...corners(),
           },
+      // `sg.Button` centers its row itself; the native face starts from
+      // `nsh/base`'s column default. State the row on the shared style so both
+      // faces match and an icon+label cannot stack.
+      { flexDirection: "row", alignItems: "center", justifyContent: "center" },
       surfaceOf(variant()),
       props.invalid ? invalidRing() : null,
       props.style,
-      props.focusStyle,
       touchTargetStyle(toolTouch()),
     );
+
+  const hoverOf = () => hoverFaceOf(variant());
+  const activeOf = () => activeFaceOf(variant());
+
+  const content = (native: boolean) => (
+    <>
+      {native && props.loading ? <Spinner size={controlIconSize(controlSize())} tint={ink()} /> : !props.loading && props.icon ? <Glyph name={props.icon} size={controlIconSize(controlSize())} tint={ink()} /> : null}
+      {props.label ? (
+        <Text
+          style={{
+            fontSize: typeScale.base,
+            fontWeight: weight.medium,
+            color: ink(),
+            textDecorationLine: variant() === "link" ? "underline" : undefined,
+          }}
+        >
+          {props.label}
+        </Text>
+      ) : null}
+      {props.children}
+      {props.iconTrailing ? <Glyph name={props.iconTrailing} size={controlIconSize(controlSize())} tint={ink()} /> : null}
+    </>
+  );
 
   const button = (
     <Each of={[remountKey()]} key={(key) => key}>
       {() =>
-        props.disabled ? (
-          // A disabled sg Button hard-codes a 0.42 fade; the old control's 0.5
-          // is part of the Keel contract, so the disabled face runs on the same
-          // headless Button with the same surface and the 0.5 fade.
-          <BaseButton
-            testID={props.testID}
-            disabled
-            selected={props.selected}
-            accessibilityLabel={props.accessibilityLabel ?? props.label}
-            onPress={props.onPress}
-            style={styleOf()}
-            disabledStyle={{ opacity: 0.5 }}
-            focusStyle={props.focusStyle}
-          >
-            {props.loading ? <Spinner size={controlIconSize(controlSize())} tint={ink()} /> : props.icon ? <Glyph name={props.icon} size={controlIconSize(controlSize())} tint={ink()} /> : null}
-            {props.label ? (
-              <Text
-                style={{
-                  fontSize: typeScale.base,
-                  fontWeight: weight.medium,
-                  color: ink(),
-                  textDecorationLine: variant() === "link" ? "underline" : undefined,
-                }}
-              >
-                {props.label}
-              </Text>
-            ) : null}
-            {props.children}
-            {props.iconTrailing ? <Glyph name={props.iconTrailing} size={controlIconSize(controlSize())} tint={ink()} /> : null}
-          </BaseButton>
-        ) : (
+        !nativeFace() ? (
           <GlassButton
             testID={props.testID}
             variant={variantOf(variant())}
@@ -233,22 +253,31 @@ export function Button(props: {
             onPress={props.onPress}
             style={styleOf()}
           >
-            {props.loading ? null : props.icon ? <Glyph name={props.icon} size={controlIconSize(controlSize())} tint={ink()} /> : null}
-            {props.label ? (
-              <Text
-                style={{
-                  fontSize: typeScale.base,
-                  fontWeight: weight.medium,
-                  color: ink(),
-                  textDecorationLine: variant() === "link" ? "underline" : undefined,
-                }}
-              >
-                {props.label}
-              </Text>
-            ) : null}
-            {props.children}
-            {props.iconTrailing ? <Glyph name={props.iconTrailing} size={controlIconSize(controlSize())} tint={ink()} /> : null}
+            {content(false)}
           </GlassButton>
+        ) : (
+          // A disabled sg Button hard-codes a 0.42 fade; the old control's 0.5
+          // is part of the Keel contract. Destructive and call-site focus rings
+          // need state faces sg does not expose. All three run on the same
+          // headless Button with the facade's row geometry.
+          <BaseButton
+            testID={props.testID}
+            disabled={props.disabled}
+            selected={props.selected}
+            busy={props.loading}
+            accessibilityLabel={props.accessibilityLabel ?? props.label}
+            onPress={() => {
+              if (props.loading) return;
+              props.onPress?.();
+            }}
+            style={styleOf()}
+            hoverStyle={hoverOf()}
+            activeStyle={activeOf()}
+            disabledStyle={{ opacity: 0.5 }}
+            focusVisibleStyle={mergeStyle(focusRing(), props.focusStyle)}
+          >
+            {content(true)}
+          </BaseButton>
         )
       }
     </Each>
@@ -344,6 +373,7 @@ export function IconButton(props: {
   const selected = () => Boolean(props.selected);
   const ink = () => inkOf(variant());
   const toolTouch = TouchTargetContext();
+  const nativeFace = () => props.disabled || variant() === "destructive" || props.focusStyle !== undefined;
   const style = () =>
     mergeStyle(
       {
@@ -354,28 +384,16 @@ export function IconButton(props: {
         borderRadius: controlRadius(controlSize()),
         ...corners(),
       },
+      // `sg.Button` centers its child; the `nsh/base` face needs the row.
+      { flexDirection: "row", alignItems: "center", justifyContent: "center" },
       surfaceOf(variant()),
       props.style,
-      props.focusStyle,
       touchTargetStyle(toolTouch()),
     );
   const button = (
     <Each of={[`${variant()}|${controlSize()}|${props.disabled ? "1" : "0"}`]} key={(key) => key}>
       {() =>
-        props.disabled ? (
-          <BaseButton
-            testID={props.testID}
-            disabled
-            selected={props.selected}
-            accessibilityLabel={props.label}
-            onPress={props.onPress}
-            style={style()}
-            disabledStyle={{ opacity: 0.5 }}
-            focusStyle={props.focusStyle}
-          >
-            <Glyph name={props.icon} size={16} tint={ink()} />
-          </BaseButton>
-        ) : (
+        !nativeFace() ? (
           <GlassButton
             testID={props.testID}
             variant={variantOf(variant())}
@@ -387,6 +405,21 @@ export function IconButton(props: {
           >
             <Glyph name={props.icon} size={16} tint={ink()} />
           </GlassButton>
+        ) : (
+          <BaseButton
+            testID={props.testID}
+            disabled={props.disabled}
+            selected={props.selected}
+            accessibilityLabel={props.label}
+            onPress={props.onPress}
+            style={style()}
+            hoverStyle={hoverFaceOf(variant())}
+            activeStyle={activeFaceOf(variant())}
+            disabledStyle={{ opacity: 0.5 }}
+            focusVisibleStyle={mergeStyle(focusRing(), props.focusStyle)}
+          >
+            <Glyph name={props.icon} size={16} tint={ink()} />
+          </BaseButton>
         )
       }
     </Each>
