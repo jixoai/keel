@@ -4,7 +4,7 @@
 
 ### Requirement: 会话归属是 lease，不是静态绑定
 
-`session → group` MUST 记录为带 `epoch` 与 `lease_until` 的 placement 事实；任何 Harness 进程 MUST 能接管任何会话，迁移 MUST 走「旧组排水 → 新组从账本重建」。placement lease 与 run attempt lease MUST 分离：placement epoch 只决定承载者，MUST NOT 授予 Run 写入权；Run 写入权只来自 `run_attempts(attempt_id, lease_epoch)`。两者都 MUST NOT 用进程内状态替代。
+`session → group` MUST 记录为带 `worker_id`、`epoch` 与 `lease_until` 的 placement 事实；任何 Harness 进程 MUST 能接管任何会话，迁移 MUST 走「旧组排水 → 新组从账本重建」。placement lease 与 run attempt lease MUST 分离：placement epoch 只决定承载者，MUST NOT 授予 Run 写入权；Run 写入权只来自 `run_attempts(attempt_id, lease_epoch)`。两者都 MUST NOT 用进程内状态替代。
 
 #### Scenario: 排水迁移后 seq 连续
 - **WHEN** 组 G1 排水，会话被 G2 接管
@@ -49,7 +49,7 @@
 
 ### Requirement: Claim admission enforces the full placement contract
 
-Claim admission MUST enforce the full placement contract in one transaction under the tenant placement advisory lock: placement lease, group status, tenant quota, group memory, and group concurrency. `max_concurrent_runs=0` means no group limit. A failed check MUST leave the Run `queued/placement` with `queue_block_reason`, no Attempt and no slot; the placement reconciler owns retry/re-home. Input MUST NOT reserve a Run or slot before commit.
+Claim admission MUST enforce the full placement contract under the tenant placement advisory lock: the worker must hold the live placement lease (worker/epoch), and group status, tenant quota, memory estimate, and concurrency pass. `max_concurrent_runs=0` means no group limit. Retryable failures leave the Run queued/placement with `queue_block_reason`, no Attempt/slot; missing estimate fails closed. The reconciler owns retry; input reserves nothing before commit.
 
 #### Scenario: zero group limit admits immediately
 - **GIVEN** a pending head Run in an active group with `max_concurrent_runs=0`
@@ -57,11 +57,23 @@ Claim admission MUST enforce the full placement contract in one transaction unde
 - **THEN** it starts without entering the placement queue
 - **AND** tenant quota and other group checks still apply
 
-#### Scenario: quota, memory or status blocks without starting
-- **GIVEN** the tenant quota is exhausted, the group memory budget is unavailable, or the group is draining
+#### Scenario: quota, over-budget or status blocks without starting
+- **GIVEN** the tenant quota is exhausted, the group memory estimate would exceed its budget, or the group is draining
 - **WHEN** claim performs admission
 - **THEN** the Run moves to `queued/placement` with the matching `queue_block_reason`
 - **AND** no Attempt or slot is created until the reconciler retries
+
+#### Scenario: another worker's live placement blocks claim
+- **GIVEN** worker A holds a live `session_placement` lease and worker B tries to claim the session's pending Run
+- **WHEN** B performs admission with a different worker/epoch
+- **THEN** B receives `placement_lease_held` and starts nothing
+- **AND** after A expires and the reconciler adopts, B can claim
+
+#### Scenario: unknown memory estimate fails closed
+- **GIVEN** a bounded group and a Run whose memory estimate is unknown
+- **WHEN** Run creation or claim evaluates admission
+- **THEN** it returns typed `memory_estimate_unavailable` and does not queue forever
+- **AND** no Attempt or slot is created
 
 #### Scenario: missing placement is reconciled
 - **GIVEN** a session has a non-terminal Run but no active placement row

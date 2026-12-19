@@ -269,9 +269,10 @@ Stop scopes MUST be exactly `run`, `root_run`, `session`, `session_subtree` and 
 - **AND** the later user-turn Run is included because its whole session is in the subtree set
 
 #### Scenario: HTTP child with a parent session is included
-- **GIVEN** an HTTP-created child session C recorded parent session P but has no placeholder Run
+- **GIVEN** an HTTP-created child session C recorded parent session P, has no placeholder Run, and already has a Run
 - **WHEN** a `session_subtree` stop targets P
-- **THEN** C's Runs are targets through `spawn_parent_session_id`
+- **THEN** C's existing Runs are targets through `spawn_parent_session_id`
+- **AND** C's creation with no Run is not a target; a later first input is a new task, not pre-stop work
 - **AND** a parentless standalone session is not guessed into the tree
 
 ### Requirement: Stop epoch is linearized with Run creation
@@ -312,7 +313,7 @@ On SQLite, BeginStop and every Run creation/input-append transaction MUST use `B
 
 ### Requirement: Stop targets are selected and mutated under one lock
 
-`BeginStop` MUST select and mutate targets in one transaction. Run selection MUST be `SELECT ... FOR UPDATE` followed by a status-predicated `UPDATE ... RETURNING`; attempt selection MUST be `SELECT ... FOR UPDATE` followed by a status-predicated update. Targets MUST come from affected rows, never an unlocked snapshot. Sessions MUST be locked in `(tenant_id, session_id)` order, Runs in `(tenant_id, run_id)` order, attempts in `(tenant_id, attempt_id)` order. Terminal Runs MUST NOT be targets.
+`BeginStop` MUST select and mutate targets in one transaction. Run selection MUST lock scope `queued|pending|running|canceling` candidates with `SELECT ... FOR UPDATE`; the locked candidate set, after the status update and including no-op canceling rows, IS the target set, never an unlocked snapshot. Attempt selection MUST lock `running|canceling` attempts. Sessions/Runs/attempts MUST be locked in ascending key order. Terminal Runs MUST NOT be targets.
 
 #### Scenario: claim interleaving cannot escape
 - **GIVEN** a pending Run is being claimed concurrently with BeginStop
@@ -320,11 +321,12 @@ On SQLite, BeginStop and every Run creation/input-append transaction MUST use `B
 - **THEN** claim-before-stop yields a running target set to canceling
 - **AND** stop-before-claim leaves a canceled Run that the claim predicate cannot select
 
-#### Scenario: targets come from the affected rows
-- **GIVEN** a Run settles between scope resolution and the target update
-- **WHEN** BeginStop applies its conditional update
-- **THEN** the settled Run matches no target update
-- **AND** the returned target list contains no terminal Run
+#### Scenario: targets are the locked candidates
+- **GIVEN** a Run settles before locking and an already-canceling Run stays unchanged
+- **WHEN** BeginStop locks candidates and applies updates
+- **THEN** the settled Run is not a target
+- **AND** the already-canceling Run is a target through its no-op update
+- **AND** no target comes from an unlocked snapshot
 
 ### Requirement: Stop target status mapping is exact
 
@@ -502,6 +504,12 @@ The registry MUST include `run.cancel_requested` and `run.canceled`. `run.cancel
 - **AND** `run.canceled` is committed at terminal time with statusBefore/statusAfter
 - **AND** replaying the same stop request adds neither twice
 
+#### Scenario: terminal outcome is path-specific
+- **GIVEN** a queued Run, a running Run with no attempt row, and a canceling Run with an expired attempt
+- **WHEN** one stop terminalizes all three
+- **THEN** outcomes are `queued_canceled`, `attempt_missing`, and `attempt_expired`
+- **AND** each gets exactly one `run.canceled` with its own statusBefore/statusAfter
+
 ### Requirement: Stop events replay without synthetic merge
 
 Stop events MUST be written to the target Run's session ledger and replayed by SSE in seq order with no synthetic event. They MUST NOT enter the model transcript.
@@ -638,6 +646,13 @@ An executing CU dispatch MUST refresh `owner_lease_until`, and every ledger tran
 - **WHEN** a caller reuses its key
 - **THEN** `succeeded` returns the stored result and `failed` returns the stored failure
 - **AND** neither state resends the command or resets the row implicitly
+- **AND** an explicit same-key failed retry is bounded by `resend_count <= 1`, then `action_unresolved`
+
+#### Scenario: payloads and leases are state-bound
+- **GIVEN** a ledger row is prepared, dispatched, succeeded or failed
+- **WHEN** the row is read or transitioned
+- **THEN** only `succeeded` carries a non-empty result payload and only `failed` carries a non-empty failure payload
+- **AND** prepared/dispatched rows have a non-null owner lease; null counts as expired
 
 ### Requirement: Migration preserves truth and session projections
 
@@ -704,13 +719,19 @@ Non-terminal Runs and Attempts MUST NOT be pruned. Terminal Runs/Attempts/`run_c
 
 ### Requirement: Retention preserves queue and reference integrity
 
-Pruning MUST delete `session_run_queue` rows before the Run (FK has no cascade) and test that order. A Run referenced by another surviving Run (`run_id <> R`, including terminal Runs in the audit window) via `parent_run_id`/`root_run_id`, or by a retained batch, MUST be retained; pointers MUST NOT be cleared/remapped. Every batch, even empty or with `scope_run_id` NULL, MUST keep idempotency for `max(stopReplayWindow,24h)`.
+Pruning MUST delete `session_run_queue` rows before the Run (FK has no cascade) and test that order. A Run referenced by another surviving Run (`run_id <> R`, including terminal Runs in the audit window) via `parent_run_id`/`root_run_id`, or by a retained batch through `run_cancels` or its `scope_run_id`, MUST be retained; pointers MUST NOT be cleared/remapped. Every batch, even empty or with `scope_run_id` NULL, MUST keep idempotency for `max(stopReplayWindow,24h)`.
 
 #### Scenario: top-level self-root does not block pruning
 - **GIVEN** an old terminal top-level Run has `root_run_id` equal to itself and no other Run references it
 - **WHEN** retention prunes it
 - **THEN** the self-reference is excluded and the Run is pruned
 - **AND** its queue rows and attempts are removed in FK order
+
+#### Scenario: retained batch scope Run survives
+- **GIVEN** a run-scoped stop on a terminal Run produced an empty batch whose `scope_run_id` points at it
+- **WHEN** retention considers that Run while the batch is still retained
+- **THEN** the Run and its queue/attempts are retained as one cluster
+- **AND** no `stop_batches.scope_run_id` FK dangles
 
 #### Scenario: queue rows are removed before the run
 - **GIVEN** a terminal Run past retention has queued/promoted/canceled queue rows
