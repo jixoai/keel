@@ -428,7 +428,7 @@ const accountName = (kind, suffix) => `${kind}${suffix}`;
 async function flowBotCreate() {
   const { context, page } = await newFlow("bot-create-1440", VIEWPORT_DESKTOP);
   try {
-    await go(page, "/bots", '[data-testid="bots-create"]');
+    await go(page, "/", '[data-testid="work-new-bot"]');
     const s1 = step(
       "bot-index",
       "Bot 索引：创建入口",
@@ -446,7 +446,7 @@ async function flowBotCreate() {
       "新建 Bot：人设编辑器",
       "Bot 创建对话框用 Markdown 人设编辑器替代旧的 Profile 选择；填写名称、账号用户名、人设与默认模型。",
     );
-    await click(page, "bots-create");
+    await click(page, "work-new-bot");
     await page.waitForSelector('[data-testid="bot-create-dialog"]', { state: "visible" });
     await shot(page, "id-02-bot-create-empty-1440.png", "新建 Bot（空表单）", s2);
     await fill(page, "bot-create-name", name);
@@ -507,7 +507,7 @@ async function flowBotCreate() {
       await row.locator('[role="button"]').first().click();
       await page.waitForSelector('[data-testid="bot-page"]', { state: "visible", timeout: 20_000 });
     }
-    await click(page, "bot-section-identity");
+    await click(page, "bot-tab-identity");
     await page.waitForSelector('[data-testid="bot-identity"]', { state: "visible", timeout: 20_000 });
     await page.waitForTimeout(700);
     const identityText = await page.locator('[data-testid="bot-identity"]').innerText();
@@ -1013,14 +1013,14 @@ async function flowNarrowAccount() {
 async function flowNarrowBot() {
   const { context, page } = await newFlow("narrow-bot-390", VIEWPORT_PHONE);
   try {
-    await go(page, "/bots", '[data-testid="bots-create"]');
+    await go(page, "/", '[data-testid="work-new-bot"]');
     const s1 = step(
       "narrow-bot",
       "390px：Bot 创建与身份页",
       "窄屏 Bot 创建对话框使用同一 Markdown 人设编辑器；创建成功后在列表与身份页可读，不横向溢出。",
     );
     await shot(page, "id-30-bots-list-390.png", "390：Bot 列表", s1);
-    await click(page, "bots-create");
+    await click(page, "work-new-bot");
     await page.waitForSelector('[data-testid="bot-create-dialog"]', { state: "visible" });
     await shot(page, "id-31-bot-create-dialog-390.png", "390：新建 Bot 对话框", s1);
     const suffix = String(Date.now()).slice(-4);
@@ -1043,8 +1043,7 @@ async function flowNarrowBot() {
       await card.click();
     }
     await page.waitForSelector('[data-testid="bot-page"]', { state: "visible" });
-    const identityTab = page.getByRole("button", { name: "身份", exact: true }).first();
-    await identityTab.click();
+    await click(page, "bot-segment-identity");
     await page.waitForSelector('[data-testid="bot-identity"]', { state: "visible" });
     await page.waitForTimeout(700);
     const text = await page.locator('[data-testid="bot-identity"]').innerText();
@@ -1419,7 +1418,7 @@ browserInfo = browser.version();
 try {
   await flowBotCreate();
   await flowAccountDialog();
-  await flowSpriteCreate();
+  // flowSpriteCreate retired: the employee surface has no second sprite door.
   await flowGroups();
   await flowLanguage();
   await flowServiceKeys();
