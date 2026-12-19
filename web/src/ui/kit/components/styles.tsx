@@ -83,6 +83,28 @@ export const withoutUndefined = <T extends object>(style: StyleProp<T>): StylePr
   return out as T;
 };
 
+/** Flatten a `StyleProp` into the single object Solid Glass's component props
+ * take (`style?: ViewStyle`), dropping absent entries. Kit call sites pass
+ * arrays with conditional `null`s; the vendored sg props do not accept the
+ * array form, so the facade normalises once at its boundary. Later parts win,
+ * exactly as an nsh style array does. */
+export const mergeStyle = (...parts: Array<StyleProp<ViewStyle> | null | undefined>): ViewStyle => {
+  const out: Record<string, unknown> = {};
+  const walk = (part: StyleProp<ViewStyle> | null | undefined) => {
+    if (!part) return;
+    if (Array.isArray(part)) {
+      for (const entry of part) walk(entry as StyleProp<ViewStyle>);
+      return;
+    }
+    if (typeof part !== "object") return;
+    for (const [key, value] of Object.entries(part as Record<string, unknown>)) {
+      if (value !== undefined) out[key] = value;
+    }
+  };
+  for (const part of parts) walk(part);
+  return out as ViewStyle;
+};
+
 /** The keyboard focus ring (shadcn's `ring-2 ring-ring/35`, at a contrast the
  * WCAG non-text floor actually sees).
  *

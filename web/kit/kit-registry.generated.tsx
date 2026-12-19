@@ -8,7 +8,7 @@
 // a module no manifest entry needs cannot break the gallery's build.
 // kit:      ../src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// public runtime exports: 277; scanned module value names: 288 (imported 118, unlisted 170)
+// public runtime exports: 277; scanned module value names: 289 (imported 118, unlisted 171)
 // composite sub-components: 59
 
 import { Accordion as kit0 } from "../src/ui/kit/index";
@@ -524,7 +524,6 @@ export const kitDetected: string[] = [
   "BreadcrumbPage",
   "BreadcrumbSeparator",
   "Button",
-  "buttonFace",
   "ButtonGroup",
   "Card",
   "CardContent",
@@ -603,6 +602,7 @@ export const kitDetected: string[] = [
   "glassControl",
   "glassField",
   "glassGroove",
+  "glassIconName",
   "glassKnob",
   "glassPanel",
   "glassPopover",
@@ -649,6 +649,7 @@ export const kitDetected: string[] = [
   "majorVersion",
   "materialHost",
   "menuRow",
+  "mergeStyle",
   "motion",
   "NavPage",
   "NavStack",
@@ -801,7 +802,6 @@ export const kitUnlisted: string[] = [
   "autoCollapseDecision",
   "bandHeight",
   "box",
-  "buttonFace",
   "clampMaxSize",
   "clampPaneWidth",
   "clampWorkspaceSidebarWidth",
@@ -851,6 +851,7 @@ export const kitUnlisted: string[] = [
   "glassControl",
   "glassField",
   "glassGroove",
+  "glassIconName",
   "glassKnob",
   "glassPanel",
   "glassPopover",
@@ -870,6 +871,7 @@ export const kitUnlisted: string[] = [
   "majorVersion",
   "materialHost",
   "menuRow",
+  "mergeStyle",
   "motion",
   "offset",
   "overlay",

@@ -644,7 +644,7 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   shellWindowSurface: "Shell material plan helper; not a renderable component.",
   autoCollapseDecision: "Workspace layout decision function; not a renderable component.",
   bandHeight: "Resize geometry helper; not a renderable component.", box: "Token geometry helper; not a renderable component.",
-buttonFace: "Button style helper; not a renderable component.",
+  mergeStyle: "Style helper; not a renderable component.",
   clampMaxSize: "Resize math helper; not a renderable component.", clampPaneWidth: "Pane math helper; not a renderable component.",
   clampWorkspaceSidebarWidth: "Sidebar math helper; not a renderable component.", color: "Design token map; not a renderable component.", column: "Table layout helper; not a renderable component.",
   COMPOSER_BACK_TO_BOTTOM_GAP_PX: "Layout measurement constant; not a renderable component.", COMPOSER_BACK_TO_BOTTOM_SIZE_PX: "Layout measurement constant; not a renderable component.",
