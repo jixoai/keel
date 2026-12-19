@@ -86,11 +86,13 @@ Solid Glass through the barrel. 2B–2D are direction-only here.
 
 ## 4. Delivery
 
-- [ ] 4.1 Commit with `🤖jixoai/keel@wedge1⌨️` plus trailer `🤖 wedge1`; push
-  `feat/sg-slice2a`.
-- [ ] 4.2 Open a PR with `Refs #519`, `Refs #485`, the per-component treatment,
-  the deleted-export list, verification numbers, evidence link and the 2A
-  exclusions (NumberInput retained). Do not merge.
+- [x] 4.1 Committed with `🤖jixoai/keel@wedge1⌨️` plus the `🤖 wedge1`
+  trailer and pushed `feat/sg-slice2a`:
+  `f8e82f03` (code/spec), `e9460688` (evidence).
+- [x] 4.2 Opened https://github.com/jixoai/keel/pull/520 with `Refs #519`,
+  `Refs #485`, the per-component treatment, the deleted-export list,
+  verification numbers, the evidence report and the 2A exclusions
+  (NumberInput retained). It is open and not merged.
 
 ## Verification record (2026-12-19, worktree `keel-slice2a`)
 
