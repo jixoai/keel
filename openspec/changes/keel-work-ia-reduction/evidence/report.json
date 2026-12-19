@@ -4,9 +4,9 @@
     "#530",
     "#371"
   ],
-  "capturedAt": "2026-12-19T15:56:46.158Z",
+  "capturedAt": "2026-12-19T16:16:56.067Z",
   "baseCommit": "e8ce5957",
-  "codeCommit": "37b745ce",
+  "codeCommit": "19cc971c",
   "sourceDirtyAtCapture": true,
   "views": {
     "before": [
@@ -42,7 +42,7 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 407896
+      "bytes": 407801
     },
     {
       "file": "before-390-dark-work.png",
@@ -70,7 +70,7 @@
       "step": "after-1a",
       "note": "Roster: every active employee, zero-session rows included",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 240504
+      "bytes": 239603
     },
     {
       "file": "after-1280-dark-roster-expanded.png",
@@ -91,21 +91,21 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 308777
+      "bytes": 308332
     },
     {
       "file": "after-1280-dark-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 319480
+      "bytes": 319212
     },
     {
       "file": "after-1280-dark-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 264940
+      "bytes": 262084
     },
     {
       "file": "after-390-dark-roster.png",
@@ -119,7 +119,7 @@
       "step": "after-1a",
       "note": "Row click expands the sessions; footer is 详情 · 新会话 · 加载更多",
       "url": "http://127.0.0.1:13697/?fixture=1",
-      "bytes": 128365
+      "bytes": 128016
     },
     {
       "file": "after-390-dark-draft.png",
@@ -133,21 +133,21 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 152960
+      "bytes": 152543
     },
     {
       "file": "after-390-dark-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 132650
+      "bytes": 132466
     },
     {
       "file": "after-390-dark-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 108184
+      "bytes": 106021
     },
     {
       "file": "before-1280-light-work.png",
@@ -168,7 +168,7 @@
       "step": "before",
       "note": "Employee page with the 226px ObjectSpine",
       "url": "http://127.0.0.1:13698/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 407896
+      "bytes": 407801
     },
     {
       "file": "before-390-light-work.png",
@@ -217,21 +217,21 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 308777
+      "bytes": 308332
     },
     {
       "file": "after-1280-light-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 319480
+      "bytes": 319212
     },
     {
       "file": "after-1280-light-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 264940
+      "bytes": 262084
     },
     {
       "file": "after-390-light-roster.png",
@@ -259,21 +259,21 @@
       "step": "after-1c",
       "note": "Employee detail in the main pane, five top tabs, five facts",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 152960
+      "bytes": 152543
     },
     {
       "file": "after-390-light-detail-behavior.png",
       "step": "after-1c",
       "note": "Behavior tab includes the default thinking level",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 132650
+      "bytes": 132466
     },
     {
       "file": "after-390-light-detail-sessions.png",
       "step": "after-1c",
       "note": "Sessions tab is a real list with New session → draft",
       "url": "http://127.0.0.1:13697/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1",
-      "bytes": 108184
+      "bytes": 105685
     },
     {
       "file": "after-1280-dark-roster-en.png",
@@ -973,6 +973,13 @@
       ]
     },
     {
+      "file": "scripts/table-columns.mjs",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
       "file": "scripts/web-tests-shards.json",
       "deleted": false,
       "screens": [
@@ -1006,6 +1013,20 @@
       "deleted": false,
       "screens": [
         "after-1280-dark-roster-en.png"
+      ]
+    },
+    {
+      "file": "web/scripts/identity-evidence.mjs",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
+      ]
+    },
+    {
+      "file": "web/scripts/table-column-geometry.mjs",
+      "deleted": false,
+      "screens": [
+        "after-1280-dark-roster.png"
       ]
     },
     {
