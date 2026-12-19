@@ -3,9 +3,9 @@
   "change": "keel-ui-sg-migration-slice2",
   "batch": "2B-1",
   "issue": "jixoai/keel#519 (Refs #485)",
-  "generatedAt": "2026-12-19T02:40:09.993Z",
+  "generatedAt": "2026-12-19T03:08:51.560Z",
   "baseCommit": "6dd355b6",
-  "codeCommit": "c17df1a4",
+  "codeCommit": "b5a4f2012b9a44b0e38e5c9682e99c1f1b7b8ab4",
   "diffBase": "6dd355b61cdf2a6df44330fdb3506b0538a6177b",
   "sourceDirtyAtCapture": [
     "openspec/changes/keel-ui-sg-migration-slice2/specs/solid-glass-adoption/spec.md",
@@ -4696,12 +4696,12 @@
       "theme": "light",
       "before": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/before/Plugins-1280-light.png",
-        "sha256": "df6e57114483c5ad03022d938a7cdcae275ccd98437ca5cbbb0b2baaf2076018",
+        "sha256": "3a21ac7a531ff41a86e64af5f043fb3fa8d78f6d7909afe9e1d6ecae877e8196",
         "brightness": 234.8
       },
       "after": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/after/Plugins-1280-light.png",
-        "sha256": "ff4a13e30e6f1939ea6a7bdf59f83015022e51bb6c2d82ad36dabe70709c8d93",
+        "sha256": "ff5737017912ac1010b49680bbfce6bf04be4f490c77c7ba4bb1398428cedf69",
         "brightness": 235.1
       },
       "changed": true,
@@ -4804,12 +4804,12 @@
       "theme": "dark",
       "before": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/before/Plugins-1280-dark.png",
-        "sha256": "ce4f70b08e40416901fc010197c2a1ac9c7a1ca4b4c73241b58e753da21f7c66",
+        "sha256": "aee81e5475805b76df62ea20b490cca341a5699bc51a0ddce9c79f3fd81aed0a",
         "brightness": 29.5
       },
       "after": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/after/Plugins-1280-dark.png",
-        "sha256": "b158bff2d3125b842fd91f35a989e7a93c432d441a5d6be0a8e67a2026aae21d",
+        "sha256": "28b0262ddea03b3a6cb5077b7271116f704275506c59cf89861cd307c039df4b",
         "brightness": 28.8
       },
       "changed": true,
@@ -4881,7 +4881,7 @@
       },
       "after": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/after/Teams-390-light.png",
-        "sha256": "208838223f60eef44ffd13258a3f7f174024cc7709281c0a8f762c79f6948f7e",
+        "sha256": "12cf07de4ce1fa76946b16088dd6c54ce149f66a6e104c03584d0d514bbed9ec",
         "brightness": 223.2
       },
       "changed": true,
@@ -4912,12 +4912,12 @@
       "theme": "light",
       "before": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/before/Plugins-390-light.png",
-        "sha256": "3d6463fd757713ba04e0ee98d554dc5b3d747eb1f38a89fecdc5194ba566206a",
+        "sha256": "ea1e2599c9ffa1edf8125c4281ea28518bfd4f8ca89c5d87598da11423afc2a2",
         "brightness": 231.4
       },
       "after": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/after/Plugins-390-light.png",
-        "sha256": "ca0fd56813ea2f9c25413872ebedcdaa2ce2c48e82571d7e45904a5119ec8830",
+        "sha256": "52890e16ff39a76b5774d62164b31ebccf165182e9d283c4d2d728f009eb1fa7",
         "brightness": 231.6
       },
       "changed": true,
@@ -4989,7 +4989,7 @@
       },
       "after": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/after/Teams-390-dark.png",
-        "sha256": "028b8c8d16e2d317b40ced2085f00c57399adc09d083d05c8676f3ab2c9d620a",
+        "sha256": "e27736a7c9a6653dd54a91bd2412570d98140586d965bfef18c834c886eff911",
         "brightness": 26.1
       },
       "changed": true,
@@ -5020,12 +5020,12 @@
       "theme": "dark",
       "before": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/before/Plugins-390-dark.png",
-        "sha256": "74ee05e49fa0c900c0f1383985179fa27159df8f9e451746392b7c0ac3922980",
+        "sha256": "c61409bd6d2b0b7ab2dab2ccf462456e02f01b9cba1409626a538a1bcbb8d907",
         "brightness": 38.9
       },
       "after": {
         "file": "openspec/changes/keel-ui-sg-migration-slice2/evidence/2026-12-19-2b1-buttons/shots/after/Plugins-390-dark.png",
-        "sha256": "b23d4d3cb5231e92339bad793d933df181fc0376e07cc849a6ffd7431af442bb",
+        "sha256": "e32483201492b06487e85945d7c51916b8811d8047827973f75bb6f7d1e0d699",
         "brightness": 38
       },
       "changed": true,
@@ -5280,58 +5280,57 @@
     {
       "command": "nsh test src/ui/kit/components/basic.test.tsx",
       "status": 0,
-      "summary": "3 tests: 3 passed, 0 failed (1.9s)",
-      "output": "✓ Built the Rust crate nsh-extra (340ms)\n✓ Built the headless runner of nsh-extra (363ms)\n✓ Bundled src/ui/kit/components/harness-basic.tsx (521972 B in 34.6 ms)\n✓ Src/ui/kit/components/basic.test.tsx › TUI: C1 基础件渲染（Button/Badge/Separator/Kbd/Spinner/Avatar/Skeleton） (47ms)\n✓ Src/ui/kit/components/basic.test.tsx › TUI: C1 disabled 按钮不可按（ERR_NSH_TEST_DISABLED） (5ms)\n✓ Src/ui/kit/components/basic.test.tsx › TUI: C1 状态切换（Button onPress 驱动应用状态） (5ms)\n✓ 3 tests: 3 passed, 0 failed (1.9s)"
+      "summary": "3 tests: 3 passed, 0 failed (1.3s)",
+      "output": "✓ Built the Rust crate nsh-extra (364ms)\n✓ Built the headless runner of nsh-extra (407ms)\n✓ Bundled src/ui/kit/components/harness-basic.tsx (522813 B in 36.5 ms)\n✓ Src/ui/kit/components/basic.test.tsx › TUI: C1 基础件渲染（Button/Badge/Separator/Kbd/Spinner/Avatar/Skeleton） (49ms)\n✓ Src/ui/kit/components/basic.test.tsx › TUI: C1 disabled 按钮不可按（ERR_NSH_TEST_DISABLED） (5ms)\n✓ Src/ui/kit/components/basic.test.tsx › TUI: C1 状态切换（Button onPress 驱动应用状态） (5ms)\n✓ 3 tests: 3 passed, 0 failed (1.3s)"
     },
     {
       "command": "nsh test src/ui/kit/components/p0.test.tsx",
       "status": 0,
-      "summary": "3 tests: 3 passed, 0 failed (106ms)",
-      "output": "✓ Bundled src/ui/kit/components/harness-p0.tsx (523551 B in 27.9 ms)\n✓ Src/ui/kit/components/p0.test.tsx › TUI: Toggle standalone/controlled/group presses and disabled rejection (41ms)\n✓ Src/ui/kit/components/p0.test.tsx › TUI: Link reports its press; disabled link rejects presses (6ms)\n✓ Src/ui/kit/components/p0.test.tsx › TUI: NavStack routes, page titles, custom header depth and PageHeader back (7ms)\n✓ 3 tests: 3 passed, 0 failed (106ms)"
+      "summary": "3 tests: 3 passed, 0 failed (104ms)",
+      "output": "✓ Bundled src/ui/kit/components/harness-p0.tsx (523551 B in 29.0 ms)\n✓ Src/ui/kit/components/p0.test.tsx › TUI: Toggle standalone/controlled/group presses and disabled rejection (41ms)\n✓ Src/ui/kit/components/p0.test.tsx › TUI: Link reports its press; disabled link rejects presses (5ms)\n✓ Src/ui/kit/components/p0.test.tsx › TUI: NavStack routes, page titles, custom header depth and PageHeader back (6ms)\n✓ 3 tests: 3 passed, 0 failed (104ms)"
     },
     {
       "command": "nsh test src/ui/kit/components/container.test.tsx",
       "status": 0,
-      "summary": "3 tests: 3 passed, 0 failed (146ms)",
-      "output": "✓ Bundled src/ui/kit/components/harness-container.tsx (538930 B in 29.3 ms)\n✓ Src/ui/kit/components/container.test.tsx › TUI: C3 Card 三件套与 Collapsible 开合 (41ms)\n✓ Src/ui/kit/components/container.test.tsx › TUI: C3 Accordion 展开与 Tabs 切换面板 (6ms)\n✓ Src/ui/kit/components/container.test.tsx › TUI: C3 Table 表头与表体渲染与 ScrollArea 滚动 (43ms)\n✓ 3 tests: 3 passed, 0 failed (146ms)"
+      "summary": "3 tests: 3 passed, 0 failed (155ms)",
+      "output": "✓ Bundled src/ui/kit/components/harness-container.tsx (538930 B in 31.3 ms)\n✓ Src/ui/kit/components/container.test.tsx › TUI: C3 Card 三件套与 Collapsible 开合 (44ms)\n✓ Src/ui/kit/components/container.test.tsx › TUI: C3 Accordion 展开与 Tabs 切换面板 (7ms)\n✓ Src/ui/kit/components/container.test.tsx › TUI: C3 Table 表头与表体渲染与 ScrollArea 滚动 (48ms)\n✓ 3 tests: 3 passed, 0 failed (155ms)"
     },
     {
       "command": "nsh test src/ui/kit/components/overlay.test.tsx",
       "status": 0,
       "summary": "10 tests: 10 passed, 0 failed (3.9s)",
-      "output": "✓ Bundled src/ui/kit/components/harness-overlay.tsx (564241 B in 29.9 ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Dialog / AlertDialog / Sheet 打开与关闭 (600ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Popover / DropdownMenu / ContextMenu 交互 (822ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Empty / Breadcrumb / Toast (59ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: error Toast renders through sg and dismisses (2.0s)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: ToastViewport maps the kit tone names onto Solid Glass tones (0ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog 短卡片按内容收缩 (68ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog 长正文只滚动 body，标题与页脚偏移不变 (65ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog 左侧导航固定，只有右侧正文滚动 (66ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog fill 让正文占满剩余高度，页脚仍然固定 (66ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog maxHeight 不把短正文撑满 (69ms)\n✓ 10 tests: 10 passed, 0 failed (3.9s)"
+      "output": "✓ Bundled src/ui/kit/components/harness-overlay.tsx (564241 B in 35.2 ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Dialog / AlertDialog / Sheet 打开与关闭 (593ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Popover / DropdownMenu / ContextMenu 交互 (824ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Empty / Breadcrumb / Toast (59ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: error Toast renders through sg and dismisses (2.0s)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: ToastViewport maps the kit tone names onto Solid Glass tones (0ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog 短卡片按内容收缩 (67ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog 长正文只滚动 body，标题与页脚偏移不变 (68ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog 左侧导航固定，只有右侧正文滚动 (67ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog fill 让正文占满剩余高度，页脚仍然固定 (68ms)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: Dialog maxHeight 不把短正文撑满 (59ms)\n✓ 10 tests: 10 passed, 0 failed (3.9s)"
     },
     {
       "command": "nsh test src/ui/kit/components/p1-coverage.test.tsx",
       "status": 0,
-      "summary": "3 tests: 3 passed, 0 failed (239ms)",
-      "output": "✓ Bundled src/ui/kit/components/harness-p1-coverage.tsx (524620 B in 30.4 ms)\n✓ Src/ui/kit/components/p1-coverage.test.tsx › TUI: NumberInput types, steps within min/max and keeps its layouts (164ms)\n✓ Src/ui/kit/components/p1-coverage.test.tsx › TUI: PasswordInput types, toggles the eye and honors controlled visibility (10ms)\n✓ Src/ui/kit/components/p1-coverage.test.tsx › TUI: Status renders a dot + word per tone through the status role (9ms)\n✓ 3 tests: 3 passed, 0 failed (239ms)"
+      "summary": "3 tests: 3 passed, 0 failed (242ms)",
+      "output": "✓ Bundled src/ui/kit/components/harness-p1-coverage.tsx (524620 B in 33.0 ms)\n✓ Src/ui/kit/components/p1-coverage.test.tsx › TUI: NumberInput types, steps within min/max and keeps its layouts (171ms)\n✓ Src/ui/kit/components/p1-coverage.test.tsx › TUI: PasswordInput types, toggles the eye and honors controlled visibility (9ms)\n✓ Src/ui/kit/components/p1-coverage.test.tsx › TUI: Status renders a dot + word per tone through the status role (7ms)\n✓ 3 tests: 3 passed, 0 failed (242ms)"
     },
     {
       "command": "nsh test src/ui/kit/components/p1-batch2.test.tsx",
       "status": 0,
-      "summary": "3 tests: 3 passed, 0 failed (507ms)",
-      "output": "✓ Bundled src/ui/kit/components/harness-p1-batch2.tsx (546292 B in 31.8 ms)\n✓ Src/ui/kit/components/p1-batch2.test.tsx › TUI: Toolbar exposes one toolbar, presses its items and honors disabled (170ms)\n✓ Src/ui/kit/components/p1-batch2.test.tsx › TUI: ToolbarOverflow keeps a permanent trigger and honors disabled (135ms)\n✓ Src/ui/kit/components/p1-batch2.test.tsx › TUI: Item family renders a list, titles, descriptions and actions (147ms)\n✓ 3 tests: 3 passed, 0 failed (507ms)"
+      "summary": "3 tests: 3 passed, 0 failed (532ms)",
+      "output": "✓ Bundled src/ui/kit/components/harness-p1-batch2.tsx (546292 B in 29.8 ms)\n✓ Src/ui/kit/components/p1-batch2.test.tsx › TUI: Toolbar exposes one toolbar, presses its items and honors disabled (175ms)\n✓ Src/ui/kit/components/p1-batch2.test.tsx › TUI: ToolbarOverflow keeps a permanent trigger and honors disabled (144ms)\n✓ Src/ui/kit/components/p1-batch2.test.tsx › TUI: Item family renders a list, titles, descriptions and actions (156ms)\n✓ 3 tests: 3 passed, 0 failed (532ms)"
     },
     {
       "command": "nsh test src/ui/kit/components/p1-batch3.test.tsx",
       "status": 0,
-      "summary": "8 tests: 8 passed, 0 failed (704ms)",
-      "output": "✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox single selection presses, keyboard walk, loop and disabled (176ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox multiple toggles, Shift ranges and Ctrl/Cmd+A (12ms)\n✓ Bundled src/ui/kit/components/harness-p1-batch3-nav.tsx (475152 B in 35.7 ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox automatic navigation, typeahead, Home/End and page keys (50ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox deselectable and readOnly keep their value contracts (151ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox focus hand-off keeps each list's keys to itself (29ms)\n✓ Bundled src/ui/kit/components/harness-p1-batch3-dynamic.tsx (534747 B in 37.0 ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox rows added and removed keep the key walk current (50ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox horizontal orientation, groups and labels (7ms)\n✓ Bundled src/ui/kit/components/harness-p1-batch3-boundary.tsx (475721 B in 26.8 ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox loop=false stops at the ends and skips a disabled row (172ms)\n✓ 8 tests: 8 passed, 0 failed (704ms)"
+      "summary": "8 tests: 8 passed, 0 failed (831ms)",
+      "output": "✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox single selection presses, keyboard walk, loop and disabled (177ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox multiple toggles, Shift ranges and Ctrl/Cmd+A (11ms)\n✓ Bundled src/ui/kit/components/harness-p1-batch3-nav.tsx (475152 B in 35.4 ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox automatic navigation, typeahead, Home/End and page keys (51ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox deselectable and readOnly keep their value contracts (162ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox focus hand-off keeps each list's keys to itself (134ms)\n✓ Bundled src/ui/kit/components/harness-p1-batch3-dynamic.tsx (534747 B in 58.3 ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox rows added and removed keep the key walk current (74ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox horizontal orientation, groups and labels (7ms)\n✓ Bundled src/ui/kit/components/harness-p1-batch3-boundary.tsx (475721 B in 27.9 ms)\n✓ Src/ui/kit/components/p1-batch3.test.tsx › TUI: Listbox loop=false stops at the ends and skips a disabled row (159ms)\n✓ 8 tests: 8 passed, 0 failed (831ms)"
     },
     {
       "command": "nsh test src/ui/kit/components/toolbar-followup.test.tsx",
       "status": 0,
-      "summary": "3 tests: 3 passed, 0 failed (500ms)",
-      "output": "✓ Bundled src/ui/kit/components/harness-toolbar-followup.tsx (539960 B in 31.4 ms)\n✓ Src/ui/kit/components/toolbar-followup.test.tsx › TUI: a ToolbarItem without menu never folds and stays pressable (173ms)\n✓ Src/ui/kit/components/toolbar-followup.test.tsx › TUI 390: overflow trigger and toolbar tools hold the 44×44 touch floor (125ms)\n✓ Src/ui/kit/components/toolbar-followup.test.tsx › TUI 180: no-menu tools and the overflow trigger stay inside the bar (146ms)\n✓ 3 tests: 3 passed, 0 failed (500ms)"
+      "summary": "3 tests: 3 passed, 0 failed (511ms)",
+      "output": "✓ Bundled src/ui/kit/components/harness-toolbar-followup.tsx (539960 B in 34.0 ms)\n✓ Src/ui/kit/components/toolbar-followup.test.tsx › TUI: a ToolbarItem without menu never folds and stays pressable (179ms)\n✓ Src/ui/kit/components/toolbar-followup.test.tsx › TUI 390: overflow trigger and toolbar tools hold the 44×44 touch floor (122ms)\n✓ Src/ui/kit/components/toolbar-followup.test.tsx › TUI 180: no-menu tools and the overflow trigger stay inside the bar (147ms)\n✓ 3 tests: 3 passed, 0 failed (511ms)"
     },
     {
       "command": "nsh test src/ui/kit/components/alignment.test.tsx",
       "status": 0,
-      "summary": "4 tests: 4 passed, 0 failed (117ms)",
-      "output": "✓ Bundled src/ui/kit/components/alignment.harness.tsx (480770 B in 29.6 ms)\n✓ Src/ui/kit/components/alignment.test.tsx › TUI 1280: prefix 与输入同一垂直中心、同高 (40ms)\n✓ Src/ui/kit/components/alignment.test.tsx › TUI 390: prefix 与输入同一垂直中心、同高 (5ms)\n✓ Src/ui/kit/components/alignment.test.tsx › 触屏 44 外壳里 prefix 同轴、同高 (5ms)\n✓ Src/ui/kit/components/alignment.test.tsx › 几何: prefix 与输入的像素盒子（1280/390，graphical target） (11ms)\n✓ 4 tests: 4 passed, 0 failed (117ms)"
+      "summary": "4 tests: 4 passed, 0 failed (113ms)",
+      "output": "✓ Bundled src/ui/kit/components/alignment.harness.tsx (480770 B in 29.1 ms)\n✓ Src/ui/kit/components/alignment.test.tsx › TUI 1280: prefix 与输入同一垂直中心、同高 (40ms)\n✓ Src/ui/kit/components/alignment.test.tsx › TUI 390: prefix 与输入同一垂直中心、同高 (5ms)\n✓ Src/ui/kit/components/alignment.test.tsx › 触屏 44 外壳里 prefix 同轴、同高 (5ms)\n✓ Src/ui/kit/components/alignment.test.tsx › 几何: prefix 与输入的像素盒子（1280/390，graphical target） (10ms)\n✓ 4 tests: 4 passed, 0 failed (113ms)"
     }
   ],
-  "errors": [],
-  "stampedAt": "2026-12-19T02:40:27.059Z"
+  "errors": []
 }
