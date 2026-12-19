@@ -1,21 +1,16 @@
 // Keel icon names → Solid Glass icon names (issue #528 S1).
 //
-// `sg-v1.4.0` carries the 26 navigation/status names from
-// jixoai/nsh-solid-glass#43, so almost every Keel name now resolves to an sg
-// glyph directly. The map stays exhaustive (`Record<IconName, …>`): a new Keel
-// icon is a type error until it names an sg glyph or `null`.
-//
-// Three names still have no sg table entry: `filter` (sg has `list-filter`,
-// a different drawing), `eye` and `eye-off`. They keep Keel's own `Icon` so the
-// existing controls render, and the gap is recorded as
-// `upstream:nsh-solid-glass` follow-up (not a visual override of an sg face).
+// `sg-v1.5.3` carries every Keel name: `filter`, `eye` and `eye-off` joined
+// the table in v1.5.1, so all 56 names resolve to an sg glyph directly. The map
+// stays exhaustive (`Record<IconName, GlassIconName>`): a new Keel icon is a
+// type error until it names an sg glyph.
 import type { IconName } from "../../icons";
 import type { IconName as GlassIconName } from "../../solid-glass";
 
-const GLASS_ICON: Record<IconName, GlassIconName | null> = {
+const GLASS_ICON: Record<IconName, GlassIconName> = {
   plus: "plus",
   search: "search",
-  filter: null,
+  filter: "filter",
   trash: "trash",
   "chevron-left": "chevron-left",
   "chevron-down": "chevron-down",
@@ -64,14 +59,13 @@ const GLASS_ICON: Record<IconName, GlassIconName | null> = {
   activity: "activity",
   download: "download",
   lock: "lock",
-  eye: null,
-  "eye-off": null,
+  eye: "eye",
+  "eye-off": "eye-off",
   inbox: "inbox",
   "user-plus": "user-plus",
   database: "database",
 };
 
-/** The Solid Glass name to draw, or `null` when Keel's own glyph is still the
- * only drawing (three names today). Every `IconName` resolves one way or the
- * other. */
-export const glassIconName = (name: IconName): GlassIconName | null => GLASS_ICON[name];
+/** The Solid Glass name to draw. Every `IconName` resolves directly; there is
+ * no Keel glyph fallback left. */
+export const glassIconName = (name: IconName): GlassIconName => GLASS_ICON[name];

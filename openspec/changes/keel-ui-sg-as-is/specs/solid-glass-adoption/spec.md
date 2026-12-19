@@ -5,7 +5,7 @@
 ### Requirement: Keel kit primitives consume Solid Glass as-is
 
 `Button`, `IconButton` and `Badge` MUST render the pinned Solid Glass
-components (`sg-v1.4.0`) without re-drawing Keel's visual layer, and Keel MUST
+components (`sg-v1.5.3`) without re-drawing Keel's visual layer, and Keel MUST
 keep only prop/behaviour adaptation at the kit boundary.
 
 #### Scenario: the deleted visual layer stays deleted
@@ -28,8 +28,8 @@ keep only prop/behaviour adaptation at the kit boundary.
   `ButtonGroup`
 - **AND** they translate `variant` and `size` names to sg's (`default`→`md`,
   `field`→`md`, `icon`→sg IconButton), map `icon`/`iconTrailing` through
-  `glassIconName`, use sg's native `leading`/`trailing` slots for the three
-  names sg still lacks, use sg's native `tooltip` string for the product's
+  `glassIconName`; all 56 names map directly (no Keel glyph fallback and no
+  `leading`/`trailing` fallback slots), use sg's native `tooltip` string for the product's
   one-line hints (the controlled Tooltip harness keeps a wrapper),
   keep the `hoverStyle`/`activeStyle` wrapper Views (sg has no such props), the
   `invalidRing` and the 44px touch floor, and forward `loading`/`onPress`/

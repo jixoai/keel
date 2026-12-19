@@ -1,0 +1,130 @@
+{
+  "app": {
+    "before": {
+      "chunkCount": 16,
+      "appEntry": {
+        "file": "app.750d228e01.js",
+        "sha256": "750d228e01368126a85ad04a42c1a4d62b5b05bb902c623389e2a32ac6f314b3"
+      },
+      "kitChunk": {
+        "file": "kit.29a952ca2f.js",
+        "sha256": "29a952ca2f824926535627040d4b78fed75ed6bceaab613f9339ebdabf16be9d"
+      },
+      "manifest": {
+        "app.750d228e01.js": "750d228e01368126a85ad04a42c1a4d62b5b05bb902c623389e2a32ac6f314b3",
+        "chunk.fb45f96781.js": "fb45f96781c8c5e004339adf57cdf271201bcd71343ab0df9ccded5107452138",
+        "hello-chunk.b6f13266b5.js": "b6f13266b593409f15ac7771d378cd6fe76301037ef62c96bc5ce0b7c8b01782",
+        "host.902071e615.js": "902071e6157d987a62c6f4d3c333c2c743d94e2949800baf9f33dc4dde314de5",
+        "inventory.bb5a39d21a.js": "bb5a39d21a1eee07bea188bb3970ddf6ad9382e96bfc1ec432a05830fa790fc1",
+        "keel-build-info.js": "9e7a9a2d9d2c95a37fb5e77282a91e47c8047e41482d4b8080f9462a1f489d67",
+        "kit.29a952ca2f.js": "29a952ca2f824926535627040d4b78fed75ed6bceaab613f9339ebdabf16be9d",
+        "nsh-bindgen.7c227191d8.js": "7c227191d81f8269833ea7d9baa6be51019d5b103d0c0d2c4eef2d9ba0fbc006",
+        "nsh-prefetch.ff4f135702.js": "ff4f1357023b8933d3d7d40f00882181770a5b748494f10121f12efa047640bc",
+        "nsh-start.c2514b10c2.js": "c2514b10c24c192b7221b71a074b1b6b7941242e6279c47e38cb0d0330959a9b",
+        "nsh.9092e24391.js": "9092e2439118a0ca51040d46215fcd73e4afa4d49622db329b098f228dd77d6c",
+        "oar-projection.20c7682aba.js": "20c7682abab720057669c229b10e8dbadee6b49bb187708d3372127dd18871c5",
+        "oar-run.9dceb90b73.js": "9dceb90b73f0936aa4a2409ceb53164b611800bd2028cfafc5d7a7cefd640fcd",
+        "open-intelligent-render.32a8918033.js": "32a891803389e3562a693aef51f520f2c6c7bd549d96675f6e7c37f238f42132",
+        "throwing-chunk.7b8e3c0324.js": "7b8e3c0324f96c21967028020d36e4afaa45de7fcf1817195d1b29781fcf32ad",
+        "ui.23ae3903a6.js": "23ae3903a6383bad474390e080cb3832ffab4a27c04afa9be376524695e5532b"
+      }
+    },
+    "after": {
+      "chunkCount": 16,
+      "appEntry": {
+        "file": "app.750d228e01.js",
+        "sha256": "750d228e01368126a85ad04a42c1a4d62b5b05bb902c623389e2a32ac6f314b3"
+      },
+      "kitChunk": {
+        "file": "kit.3bcb851d12.js",
+        "sha256": "3bcb851d123c738198eb48eed5fd4b2b03e1ce30d06564fdeac8faef105a93e2"
+      },
+      "manifest": {
+        "app.750d228e01.js": "750d228e01368126a85ad04a42c1a4d62b5b05bb902c623389e2a32ac6f314b3",
+        "chunk.fb45f96781.js": "fb45f96781c8c5e004339adf57cdf271201bcd71343ab0df9ccded5107452138",
+        "hello-chunk.b6f13266b5.js": "b6f13266b593409f15ac7771d378cd6fe76301037ef62c96bc5ce0b7c8b01782",
+        "host.902071e615.js": "902071e6157d987a62c6f4d3c333c2c743d94e2949800baf9f33dc4dde314de5",
+        "inventory.bb5a39d21a.js": "bb5a39d21a1eee07bea188bb3970ddf6ad9382e96bfc1ec432a05830fa790fc1",
+        "keel-build-info.js": "9e7a9a2d9d2c95a37fb5e77282a91e47c8047e41482d4b8080f9462a1f489d67",
+        "kit.3bcb851d12.js": "3bcb851d123c738198eb48eed5fd4b2b03e1ce30d06564fdeac8faef105a93e2",
+        "nsh-bindgen.7c227191d8.js": "7c227191d81f8269833ea7d9baa6be51019d5b103d0c0d2c4eef2d9ba0fbc006",
+        "nsh-prefetch.ff4f135702.js": "ff4f1357023b8933d3d7d40f00882181770a5b748494f10121f12efa047640bc",
+        "nsh-start.c2514b10c2.js": "c2514b10c24c192b7221b71a074b1b6b7941242e6279c47e38cb0d0330959a9b",
+        "nsh.9092e24391.js": "9092e2439118a0ca51040d46215fcd73e4afa4d49622db329b098f228dd77d6c",
+        "oar-projection.20c7682aba.js": "20c7682abab720057669c229b10e8dbadee6b49bb187708d3372127dd18871c5",
+        "oar-run.9dceb90b73.js": "9dceb90b73f0936aa4a2409ceb53164b611800bd2028cfafc5d7a7cefd640fcd",
+        "open-intelligent-render.32a8918033.js": "32a891803389e3562a693aef51f520f2c6c7bd549d96675f6e7c37f238f42132",
+        "throwing-chunk.7b8e3c0324.js": "7b8e3c0324f96c21967028020d36e4afaa45de7fcf1817195d1b29781fcf32ad",
+        "ui.23ae3903a6.js": "23ae3903a6383bad474390e080cb3832ffab4a27c04afa9be376524695e5532b"
+      }
+    },
+    "changed": [
+      "kit.29a952ca2f.js",
+      "kit.3bcb851d12.js"
+    ]
+  },
+  "kitGallery": {
+    "before": {
+      "chunkCount": 5,
+      "appEntry": {
+        "file": "app.e8dddebdc6.js",
+        "sha256": "637f079a22316eb1170ec2af1b554427195dae214a6e648baf5bb9646d940e99"
+      },
+      "kitChunk": null,
+      "manifest": {
+        "app.e8dddebdc6.js": "637f079a22316eb1170ec2af1b554427195dae214a6e648baf5bb9646d940e99",
+        "nsh-bindgen.f1b5ff6c04.js": "f1b5ff6c04e6b1539fa76b70ddaf6fe769a9028c99871229c302370697a9fbf1",
+        "nsh-prefetch.ff4f135702.js": "ff4f1357023b8933d3d7d40f00882181770a5b748494f10121f12efa047640bc",
+        "nsh-start.c2514b10c2.js": "c2514b10c24c192b7221b71a074b1b6b7941242e6279c47e38cb0d0330959a9b",
+        "nsh.9092e24391.js": "9092e2439118a0ca51040d46215fcd73e4afa4d49622db329b098f228dd77d6c"
+      }
+    },
+    "after": {
+      "chunkCount": 5,
+      "appEntry": {
+        "file": "app.a593a30f0e.js",
+        "sha256": "be8d9aaf870d6b0599287f5dd0440073d0bd7fc6a80ee9cd301f48072459b865"
+      },
+      "kitChunk": null,
+      "manifest": {
+        "app.a593a30f0e.js": "be8d9aaf870d6b0599287f5dd0440073d0bd7fc6a80ee9cd301f48072459b865",
+        "nsh-bindgen.f1b5ff6c04.js": "f1b5ff6c04e6b1539fa76b70ddaf6fe769a9028c99871229c302370697a9fbf1",
+        "nsh-prefetch.ff4f135702.js": "ff4f1357023b8933d3d7d40f00882181770a5b748494f10121f12efa047640bc",
+        "nsh-start.c2514b10c2.js": "c2514b10c24c192b7221b71a074b1b6b7941242e6279c47e38cb0d0330959a9b",
+        "nsh.9092e24391.js": "9092e2439118a0ca51040d46215fcd73e4afa4d49622db329b098f228dd77d6c"
+      }
+    }
+  },
+  "iconMatrix": {
+    "before": {
+      "chunkCount": 5,
+      "appEntry": {
+        "file": "app.646e1fe203.js",
+        "sha256": "ffd0975640519b9aa4e62ea93a4de5be94f2f8baf42e322013797a3808da7c32"
+      },
+      "kitChunk": null,
+      "manifest": {
+        "app.646e1fe203.js": "ffd0975640519b9aa4e62ea93a4de5be94f2f8baf42e322013797a3808da7c32",
+        "nsh-bindgen.5eecd263cf.js": "5eecd263cf855a804a021460cc0866166610db9241ae4c6c4735530cdda012e9",
+        "nsh-prefetch.ff4f135702.js": "ff4f1357023b8933d3d7d40f00882181770a5b748494f10121f12efa047640bc",
+        "nsh-start.c2514b10c2.js": "c2514b10c24c192b7221b71a074b1b6b7941242e6279c47e38cb0d0330959a9b",
+        "nsh.9092e24391.js": "9092e2439118a0ca51040d46215fcd73e4afa4d49622db329b098f228dd77d6c"
+      }
+    },
+    "after": {
+      "chunkCount": 5,
+      "appEntry": {
+        "file": "app.412d2b4fe6.js",
+        "sha256": "43b38cce1ed199f3fea860ecf5eba98dfec96b54519d846d2cf84adaa0d77489"
+      },
+      "kitChunk": null,
+      "manifest": {
+        "app.412d2b4fe6.js": "43b38cce1ed199f3fea860ecf5eba98dfec96b54519d846d2cf84adaa0d77489",
+        "nsh-bindgen.5eecd263cf.js": "5eecd263cf855a804a021460cc0866166610db9241ae4c6c4735530cdda012e9",
+        "nsh-prefetch.ff4f135702.js": "ff4f1357023b8933d3d7d40f00882181770a5b748494f10121f12efa047640bc",
+        "nsh-start.c2514b10c2.js": "c2514b10c24c192b7221b71a074b1b6b7941242e6279c47e38cb0d0330959a9b",
+        "nsh.9092e24391.js": "9092e2439118a0ca51040d46215fcd73e4afa4d49622db329b098f228dd77d6c"
+      }
+    }
+  }
+}
