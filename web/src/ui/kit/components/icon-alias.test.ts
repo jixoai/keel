@@ -1,5 +1,5 @@
 // The icon mapping is exhaustive; this test keeps the runtime table in step
-// with the type-level Record and pins the two aliases plus the fallback count.
+// with the type-level Record and pins the remaining fallback count.
 import { expect, test } from "nsh/test";
 import type { IconName } from "../../icons";
 import { glassIconName } from "./icon-alias";
@@ -19,8 +19,8 @@ test("icon-alias: every Keel name is mapped or explicitly falls back", () => {
   expect(NAMES.length).toBe(56);
   expect(new Set(NAMES).size).toBe(NAMES.length);
   for (const name of NAMES) expect(glassIconName(name)).not.toBe(undefined);
-  expect(glassIconName("dots")).toBe("ellipsis");
-  expect(glassIconName("external")).toBe("external-link");
+  expect(glassIconName("dots")).toBe("dots");
+  expect(glassIconName("external")).toBe("external");
   const fallbacks = NAMES.filter((name) => glassIconName(name) === null);
-  expect(fallbacks.length).toBe(27);
+  expect(fallbacks).toEqual(["filter", "eye", "eye-off"]);
 });

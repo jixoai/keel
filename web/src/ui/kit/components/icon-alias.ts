@@ -1,16 +1,14 @@
-// Keel icon names → Solid Glass icon names, for the Button/Badge/IconButton
-// facades (issue #519, change keel-ui-sg-migration-slice2, batch 2B-1).
+// Keel icon names → Solid Glass icon names (issue #528 S1).
 //
-// Solid Glass's `IconName` is generated from its own Lucide table. Keel's
-// hand-drawn set is a subset plus 29 names that table does not carry yet
-// (upstream jixoai/nsh-solid-glass#43 is not merged). Two of those names have
-// the same Solid Glass glyph under another spelling; the other 27 have no
-// equivalent and the facade falls back to Keel's own `Icon` so every existing
-// name still renders with the shape it shipped with.
+// `sg-v1.4.0` carries the 26 navigation/status names from
+// jixoai/nsh-solid-glass#43, so almost every Keel name now resolves to an sg
+// glyph directly. The map stays exhaustive (`Record<IconName, …>`): a new Keel
+// icon is a type error until it names an sg glyph or `null`.
 //
-// The table is exhaustive on purpose: `Record<IconName, …>` makes a new Keel
-// icon a type error until it names either its sg glyph or `null` (Keel's own
-// drawing). `icon-alias.test.ts` keeps the runtime count honest.
+// Three names still have no sg table entry: `filter` (sg has `list-filter`,
+// a different drawing), `eye` and `eye-off`. They keep Keel's own `Icon` so the
+// existing controls render, and the gap is recorded as
+// `upstream:nsh-solid-glass` follow-up (not a visual override of an sg face).
 import type { IconName } from "../../icons";
 import type { IconName as GlassIconName } from "../../solid-glass";
 
@@ -20,49 +18,49 @@ const GLASS_ICON: Record<IconName, GlassIconName | null> = {
   filter: null,
   trash: "trash",
   "chevron-left": "chevron-left",
-  "chevron-down": null,
-  "chevron-up": null,
+  "chevron-down": "chevron-down",
+  "chevron-up": "chevron-up",
   "chevron-right": "chevron-right",
   "arrow-up": "arrow-up",
   "arrow-down": "arrow-down",
-  stop: null,
-  paperclip: null,
+  stop: "stop",
+  paperclip: "paperclip",
   x: "x",
-  refresh: null,
+  refresh: "refresh",
   check: "check",
-  alert: null,
+  alert: "alert",
   clock: "clock",
-  tool: null,
-  brain: null,
-  file: null,
+  tool: "tool",
+  brain: "brain",
+  file: "file",
   image: "image",
-  dots: "ellipsis",
-  wifi: null,
-  "wifi-off": null,
+  dots: "dots",
+  wifi: "wifi",
+  "wifi-off": "wifi-off",
   sun: "sun",
   moon: "moon",
-  volume: null,
-  "volume-off": null,
+  volume: "volume",
+  "volume-off": "volume-off",
   bell: "bell",
-  command: null,
+  command: "command",
   minus: "minus",
-  square: null,
-  message: null,
-  panel: null,
-  spark: null,
-  terminal: null,
-  external: "external-link",
+  square: "square",
+  message: "message",
+  panel: "panel",
+  spark: "spark",
+  terminal: "terminal",
+  external: "external",
   layers: "layers",
-  users: null,
+  users: "users",
   settings: "settings",
-  key: null,
-  keyboard: null,
+  key: "key",
+  keyboard: "keyboard",
   info: "info",
   play: "play",
   pause: "pause",
   copy: "copy",
-  shield: null,
-  bot: null,
+  shield: "shield",
+  bot: "bot",
   activity: "activity",
   download: "download",
   lock: "lock",
@@ -73,6 +71,7 @@ const GLASS_ICON: Record<IconName, GlassIconName | null> = {
   database: "database",
 };
 
-/** The Solid Glass name to draw, or `null` when Keel must draw the glyph.
- * Every `IconName` resolves one way or the other. */
+/** The Solid Glass name to draw, or `null` when Keel's own glyph is still the
+ * only drawing (three names today). Every `IconName` resolves one way or the
+ * other. */
 export const glassIconName = (name: IconName): GlassIconName | null => GLASS_ICON[name];
