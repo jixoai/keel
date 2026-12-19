@@ -26,7 +26,9 @@ git -C "$WORK/after" submodule update --init
 (cd "$WORK/after/web" && nsh package evidence/button-icon-matrix.harness.tsx \
   --target web --id com.fde2e.keel.iconmatrix --name IconMatrix -o "$WORK/after-icons")
 
-# raw capture (env is required; capture.mjs has no build-path defaults)
+# raw capture (env is required; capture.mjs has no build-path defaults).
+# Its report.json/html contain absolute paths and the capture-row UNCOVERED and
+# are normalize.mjs input only, not a deliverable report.
 BEFORE_APP="$WORK/before-app/Keel" BEFORE_KIT="$WORK/before-kit/KitGallery" \
 BEFORE_ICONS="$WORK/before-icons/IconMatrix" AFTER_APP="$WORK/after-app/Keel" \
 AFTER_KIT="$WORK/after-kit/KitGallery" AFTER_ICONS="$WORK/after-icons/IconMatrix" \
@@ -38,7 +40,7 @@ BEFORE_KIT="$WORK/before-kit/KitGallery" AFTER_KIT="$WORK/after-kit/KitGallery" 
 BEFORE_ICONS="$WORK/before-icons/IconMatrix" AFTER_ICONS="$WORK/after-icons/IconMatrix" \
 node chunks.mjs > "$WORK/chunks.json"
 
-cp -R "$WORK/raw/before" "$WORK/raw/after" .
+mkdir -p shots && cp -R "$WORK/raw/before" "$WORK/raw/after" shots/
 node normalize.mjs --raw "$WORK/raw/report.json" \
   --changed-files changed-files.json --chunks "$WORK/chunks.json" --out . \
   --base-commit e8ce5957 --head-commit 9f98166c \
@@ -69,6 +71,7 @@ git add report.json report.html report.sha256
 git commit -m "docs(evidence): backfill sg-v1.5.3 evidence labels"
 ```
 
-The label-backfill commit is the current PR head; the report records the evidence
-commit that contains the shots and the raw inputs. The after worktree is pinned
+`--evidence-commit` and `--pr-head` are both the evidence commit that contains
+the shots and raw inputs; the label-backfill commit on top is the current PR head
+and cannot name itself inside the file it commits. The after worktree is pinned
 to `9f98166c`, so the build does not depend on the caller's checkout.

@@ -7,8 +7,15 @@
 //   AFTER_KIT=$WORK/after-kit/KitGallery AFTER_ICONS=$WORK/after-icons/IconMatrix \
 //   OUT=$WORK/evidence node capture.mjs
 //
-// It writes OUT/{before,after}/*.png and OUT/report.json. The checked-in report
-// is the normalized form of this output (relative paths + coverage table).
+// It writes OUT/{before,after}/*.png and OUT/report.json. This raw output is
+// input to normalize.mjs only (absolute paths + capture-row UNCOVERED); the
+// checked-in deliverable report is the normalized form.
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const STORAGE = "nsh:com.fde2e.keel:keel:appearance";
