@@ -242,7 +242,6 @@ function SystemBreadcrumb() {
         return store.routeBoardView() === "sync"
           ? t("shell.breadcrumb.boardSync")
           : store.routeBoardView() === "automation" ? t("shell.breadcrumb.boardAutomation") : t("shell.breadcrumb.board");
-      case "bots": return t("shell.breadcrumb.bots");
       case "teams": return t("shell.breadcrumb.teams");
       case "identity":
         return store.routeSection() === "groups"

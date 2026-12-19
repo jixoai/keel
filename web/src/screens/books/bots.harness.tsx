@@ -35,6 +35,8 @@ import { BooksChrome } from "./shell";
 import { SystemBar } from "../system-bar";
 import { seedEvidenceChrome } from "../evidence-chrome";
 import { BooksChapterRoute } from "./chapters";
+import { EmployeeDetailPanel, BotDialogs } from "./bots";
+import { WorkNavigation } from "../work-navigation";
 
 const scenario = (): string => String(host.params.scenario ?? "bot-empty");
 const chapter = (): string => String(host.params.chapter ?? "bots");
@@ -246,7 +248,7 @@ if (chapter() === "teams") {
   if (object !== null) store.openTeam(object);
 } else if (chapter() === "run") store.openTeamRun(TEAM_ID, RUN_ID);
 else {
-  store.openChapter("bots");
+  store.openChapter("workspace");
   if (object !== null) store.openBot(object);
 }
 
@@ -264,9 +266,23 @@ function Harness() {
       <Text testID="harness-bot-avatar" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`avatar=${JSON.stringify(botAccess.botDetail()?.avatar ?? null)}`}</Text>
       <View style={{ flex: 1, minHeight: 0 }}>
         <BooksChrome>
-          <BooksChapterRoute />
+          <If when={chapter() !== "teams" && chapter() !== "run"} else={<BooksChapterRoute />}>
+            <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "row" }}>
+              <View style={{ width: 340, flexShrink: 0, minHeight: 0 }}>
+                <WorkNavigation onSelect={(id) => void store.openSession(id)} activeId={store.activeId()} wide />
+              </View>
+              <If when={store.routeObjectId() !== null}>
+                <EmployeeDetailPanel
+                  botId={store.routeObjectId() ?? ""}
+                  onClose={() => store.closeBot()}
+                  onOpenSession={(id) => void store.openSession(id)}
+                />
+              </If>
+            </View>
+          </If>
         </BooksChrome>
       </View>
+      <BotDialogs />
     </View>
   );
 }

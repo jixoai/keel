@@ -17,7 +17,6 @@ import { Paper } from "./shell";
 import { IdentityChapter } from "./identity";
 import { CreateAccountDialog } from "./accounts";
 import { RecordsChapter } from "./records";
-import { BotsChapter } from "./bots";
 import { TeamsChapter } from "./teams";
 import { TeamRunPage } from "./run";
 import { BoardPage, GonePage } from "../board/page";
@@ -37,8 +36,8 @@ export function BooksChapterRoute() {
       <If when={route() === "identity"} else={<NotIdentity />}>
         <IdentityChapter />
       </If>
-      {/* The account dialog belongs to the books shell, not one chapter: the
-          Bot index opens the same form in fixed 精灵 mode. */}
+      {/* The account dialog belongs to the books shell, not one chapter:
+          identity creation stays one form. */}
       <CreateAccountDialog />
     </View>
   );
@@ -54,15 +53,6 @@ function NotIdentity() {
 }
 
 function NotRecords() {
-  const route = () => store.route();
-  return (
-    <If when={route() === "bots"} else={<NotBots />}>
-      <BotsChapter />
-    </If>
-  );
-}
-
-function NotBots() {
   const route = () => store.route();
   const runId = () => store.routeRunId();
   return (

@@ -23,7 +23,13 @@ test("路由：章节与深链一一对应", () => {
   expect(at("/kit").route).toBe("workspace");
   expect(at("/kit", true).route).toBe("kit");
 
-  expect(at("/bots").route).toBe("bots");
+  // The employee chapter retired: `/bots` names Work's roster and
+  // `/bots/<id>` names the employee detail inside Work's main pane.
+  const bots = at("/bots");
+  expect(bots.route).toBe("workspace");
+  expect(bots.objectId).toBe(null);
+  expect(at("/bots/bot-1").route).toBe("workspace");
+  expect(at("/bots/bot-1").objectId).toBe("bot-1");
   expect(at("/teams").route).toBe("teams");
   const board = at("/board");
   expect(board.route).toBe("board");
@@ -36,7 +42,6 @@ test("路由：章节与深链一一对应", () => {
   expect(at("/superagent").route).toBe("gone");
   expect(at("/superagent/ticket-1").route).toBe("gone");
   expect(at("/superagent/ticket-1").objectId).toBe(null);
-  expect(at("/bots/bot-1").objectId).toBe("bot-1");
   const team = at("/teams/team-1");
   expect(team.route).toBe("teams");
   expect(team.objectId).toBe("team-1");
@@ -71,7 +76,8 @@ test("路由：路径生成与反解一致（含编码）", () => {
   expect(routePath(routeState("identity", "groups", "a/b"))).toBe("/identity/groups/a%2Fb");
   expect(resolveRoute("/identity/groups/a%2Fb").objectId).toBe("a/b");
   expect(routePath(routeState("records", "accounts", "ev-1"))).toBe("/records/ev-1");
-  expect(routePath(routeState("bots", "accounts", "bot-1"))).toBe("/bots/bot-1");
+  expect(routePath(routeState("workspace", "accounts", "bot-1"))).toBe("/bots/bot-1");
+  expect(routePath(routeState("workspace"))).toBe("/");
   expect(routePath(routeState("teams", "accounts", "team-1"))).toBe("/teams/team-1");
   expect(routePath(routeState("teams", "accounts", "team-1", "run-1"))).toBe("/teams/team-1/runs/run-1");
   expect(resolveRoute("/teams/team-1/runs/run-1").runId).toBe("run-1");

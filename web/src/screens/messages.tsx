@@ -2541,7 +2541,14 @@ export function QueuePanel(props: { queue: QueueItemView[]; onRemove?: (requestI
   );
 }
 
-export function EmptyConversation(props: { onSuggestion: (text: string) => void; suggestions?: boolean }) {
+export function EmptyConversation(props: {
+  onSuggestion: (text: string) => void;
+  suggestions?: boolean;
+  /** The draft page names the employee it is addressed to; the conversation
+   * welcome keeps the product's own words. */
+  title?: string;
+  description?: string;
+}) {
   // Kept reactive: a language switch re-reads the four keys without a reload
   // (the component body runs once; every read sits in the JSX getter).
   const suggestionTexts = (): string[] => [
@@ -2599,7 +2606,7 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
             textAlign: "left",
           }}
         >
-          {t("welcome.title")}
+          {props.title ?? t("welcome.title")}
         </Text>
         <Text
           style={{
@@ -2609,7 +2616,7 @@ export function EmptyConversation(props: { onSuggestion: (text: string) => void;
             textAlign: "left",
           }}
         >
-          {t("welcome.description")}
+          {props.description ?? t("welcome.description")}
         </Text>
       </View>
       {/* Suggestions only prefill the real composer; they never submit a turn.

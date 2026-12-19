@@ -11,7 +11,7 @@ import { MANAGEMENT_KEYS, TASK_KEYS } from "./management";
 
 /** Every chapter route, including the management faces that are entered from
  * settings rather than the daily rail. */
-export type ChapterId = "workspace" | "board" | "bots" | "teams" | "identity" | "records";
+export type ChapterId = "workspace" | "board" | "teams" | "identity" | "records";
 
 /** The first-level ids: the chapters and the settings door. */
 export type PrimaryNavId = ChapterId | "settings";
@@ -34,7 +34,6 @@ export interface PrimaryNavEntry {
 export const PRIMARY_NAV: readonly PrimaryNavEntry[] = [
   { id: "workspace", labelKey: "shell.chapter.workspace", icon: "message" },
   { id: "board", labelKey: "shell.chapter.board", icon: "inbox", keys: TASK_KEYS, feature: "board" },
-  { id: "bots", labelKey: "shell.chapter.bots", icon: "bot", keys: MANAGEMENT_KEYS.bots },
   { id: "teams", labelKey: "shell.chapter.teams", icon: "users", keys: MANAGEMENT_KEYS.teams },
   { id: "settings", labelKey: "shell.settings", icon: "settings", footer: true },
 ];
@@ -49,7 +48,7 @@ export const PRIMARY_NAV_NARROW_BELOW_PX = 1024;
 
 /** The routes on which the primary list exists (and the system bar's toggle
  * makes sense). Settings, plugins and the gallery render their own frames. */
-const PRIMARY_NAV_ROUTES: readonly string[] = ["workspace", "board", "bots", "teams", "identity", "records"];
+const PRIMARY_NAV_ROUTES: readonly string[] = ["workspace", "board", "teams", "identity", "records"];
 
 export function primaryNavRoute(route: string): boolean {
   return PRIMARY_NAV_ROUTES.includes(route);

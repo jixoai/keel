@@ -1851,7 +1851,7 @@ class KeelStore {
 
   /** Enter a chapter. Identity keeps whichever sub-page the reader was on; the
    * object chapters open their index (a deep link keeps its own object). */
-  openChapter(route: "workspace" | "board" | "bots" | "teams" | "identity" | "records") {
+  openChapter(route: "workspace" | "board" | "teams" | "identity" | "records") {
     const section: IdentitySection = route === "identity" ? this.routeSection() : "accounts";
     this.go(routeState(route, section, null));
   }
@@ -1885,14 +1885,14 @@ class KeelStore {
     this.go(routeState("gone", "accounts", objectId));
   }
 
-  /** One Bot page (`/bots/<id>`). */
+  /** One employee's detail inside Work's main pane (`/bots/<id>`). */
   openBot(botId: string) {
-    this.go(routeState("bots", "accounts", botId));
+    this.go(routeState("workspace", "accounts", botId));
   }
 
-  /** Back from a Bot page to the Bot index. */
+  /** Collapse the employee detail back to the conversation face. */
   closeBot() {
-    this.go(routeState("bots"));
+    this.go(routeState("workspace"));
   }
 
   /** One TeamBot page (`/teams/<id>`). */
@@ -5221,6 +5221,71 @@ class KeelStore {
     } catch (error) {
       this.notice.set({ tone: "danger", text: `新建会话失败：${messageOf(error)}` });
       return null;
+    }
+  }
+
+  /** Create a Bot-owned Session without opening it. The draft page uses this:
+   * a Session appears only when the reader's first message is sent, and the
+   * panel stays on the draft until the message write settles. */
+  async createBotSession(botId: string): Promise<{ sessionId?: string; error?: string }> {
+    try {
+      const sessionId = await this.client.createSession(botId);
+      await this.refreshSessions();
+      return { sessionId };
+    } catch (error) {
+      return { error: messageOf(error) };
+    }
+  }
+
+  /** Write the first `user.message` of a draft-created Session. No engine is
+   * attached yet (the draft page is not a conversation), so this uses the
+   * session's command transport directly and refreshes the list on success.
+   * A failure leaves the Session alive: the retry reuses it. */
+  async sendFirstMessage(
+    sessionId: string,
+    text: string,
+    pending: PendingAttachment[] = [],
+  ): Promise<{ ok: boolean; error?: string; queue?: QueueFacts }> {
+    const trimmed = text.trim();
+    if (!trimmed && pending.length === 0) return { ok: false };
+    const requestId = newRequestId();
+    const commands = this.client.commands(sessionId);
+    try {
+      const attachments: AttachmentRef[] = [];
+      if (pending.length) {
+        if (!commands.upload) throw new Error("当前传输不支持附件上传");
+        for (const item of pending) {
+          if (!item.file) continue;
+          const uploaded = await commands.upload(item.file);
+          attachments.push({
+            fileId: uploaded.fileId,
+            name: item.name,
+            mime: item.mime,
+            size: item.size,
+            url: item.preview,
+          });
+        }
+      }
+      const body = trimmed || (attachments.length ? "（附件）" : "");
+      let queue: QueueFacts | undefined;
+      const sendOpts: SendOptions = {
+        requestId,
+        delivery: "queue",
+        attachments,
+        onQueued: (facts) => {
+          queue = facts;
+          this.patchSession(sessionId, { runStatus: "queued", queue: facts });
+        },
+      };
+      if (commands.sendWithAttachments) await commands.sendWithAttachments(body, sendOpts);
+      else await commands.send(body, sendOpts);
+      this.turnError.set(null);
+      await this.refreshSessions();
+      return { ok: true, queue };
+    } catch (error) {
+      const message = messageOf(error);
+      this.turnError.set({ sessionId, text: `发送失败：${message}`, retryable: false });
+      return { ok: false, error: message };
     }
   }
 

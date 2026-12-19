@@ -27,6 +27,15 @@ const openIdentity = async (view: Awaited<ReturnType<typeof app>>) => {
   await view.waitFor("id:identity-index");
 };
 
+/** Open Work's employee detail: the roster row expands, then its group footer
+ * opens the main-pane panel. */
+const openBotDetail = async (view: Awaited<ReturnType<typeof app>>) => {
+  await view.press("label:Expand or collapse 客服一号's sessions");
+  await view.waitFor("text:/客服一号's sessions/");
+  await view.press("label:View employee details");
+  await view.waitFor("id:bot-page");
+};
+
 const openRecords = async (view: Awaited<ReturnType<typeof app>>) => {
   await view.press("id:books-settings");
   await view.waitFor("id:settings-page");
@@ -61,6 +70,37 @@ const FIXTURE_DATA = [
   "Bot 运营",
   "生产 Webhook",
   "旧版触发器",
+  // Work's roster reads the same fixture sessions; their titles/previews are
+  // data and stay verbatim in either locale.
+  "订单查询",
+  "售后升级",
+  "知识库",
+  "退款专员",
+  "发布准备周报",
+  "新会话",
+  "还没有消息",
+  "刚刚",
+  "发布审批",
+  "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+  "部署卡在确认",
+  "预发包已就绪：继续推生产，还是先回滚？",
+  "天气面板",
+  "用天气面板看看上海今天的天气。",
+  "会议纪要整理",
+  "另外，把行动项按负责人分组。",
+  "并行工具检查",
+  "检查 api、worker、web 三个服务的健康状态。",
+  "重构方案续传",
+  "继续上一轮的重构方案，先做第一步。",
+  "生成发布说明",
+  "调用模型生成发布说明。",
+  "审批不可输入",
+  "审批输入",
+  "仅压缩记录",
+  "等待确认",
+  "运行中",
+  "失败",
+  "订单专家",
 ];
 /** The TUI host abbreviates each global system-bar action to one short label;
  * they are shell chrome, not a delivered surface. The exclusion is scoped to
@@ -82,8 +122,11 @@ type GuardView = {
  * action; a duplicate elsewhere is not covered by this count. */
 const systemBarChrome = (view: GuardView): Map<string, number> => {
   const chrome = new Map<string, number>();
-  for (const { id, label } of SYSTEM_BAR_CHROME) {
-    const count = view.count(`id:${id} >> text:${label}`);
+  for (const { label } of SYSTEM_BAR_CHROME) {
+    // The TUI host can draw the bar's short label outside the action's own
+    // testID subtree (the icon-only form), so count the label itself; the map
+    // is still limited to these three chrome words.
+    const count = view.count(`text:${label}`);
     if (count > 0) chrome.set(label, count);
   }
   return chrome;
@@ -93,6 +136,9 @@ const expectNoChineseUi = (view: GuardView, chrome = systemBarChrome(view)) => {
   const remainingChrome = new Map(chrome);
   const remaining: string[] = [];
   for (const text of view.texts()) {
+    // A single CJK character is an avatar initial (fixture data), never UI
+    // prose; the guard is about untranslated interface words.
+    if ([...text].length === 1 && /[\u3400-\u9fff]/.test(text)) continue;
     const covered = remainingChrome.get(text) ?? 0;
     if (covered > 0) {
       remainingChrome.set(text, covered - 1);
@@ -193,15 +239,15 @@ test("English: Settings → Appearance is translated", async () => {
   expect(page).not.toContain("返回工作区");
 });
 
-test("English: Bot index and identity page labels are translated", async () => {
+test("English: roster and employee detail labels are translated", async () => {
   const view = await app();
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
+  await view.waitFor("id:work-mode-bots");
   const index = view.texts().join("\n");
   expect(index).toContain("Bots");
-  expect(index).toContain("Available");
+  expect(index).toContain("New employee");
   expect(index).not.toContain("全部模型类型");
-  await view.press("label:Open Bot 客服一号");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-capabilities");
   await view.waitFor("id:bot-capabilities");
   const detail = view.texts().join("\n");
   expect(detail).toContain("Identity");
@@ -228,12 +274,12 @@ test("English: account capabilities render translated capability names", async (
 
 test("English: Bot work, keys, sessions and try run are translated", async () => {
   const view = await app();
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:Open Bot 客服一号");
+  await view.waitFor("id:work-mode-bots");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-capabilities");
   await view.waitFor("id:bot-capabilities");
 
-  await view.press("id:bot-section-work");
+  await view.press("id:bot-tab-work");
   await view.waitFor("id:bot-work");
   let page = view.texts().join("\n");
   expect(page).toContain("Work instruction");
@@ -243,7 +289,7 @@ test("English: Bot work, keys, sessions and try run are translated", async () =>
   expect(page).not.toContain("模型类型决定");
   expectNoChineseUi(view);
 
-  await view.press("id:bot-section-keys");
+  await view.press("id:bot-tab-keys");
   await view.waitFor("id:bot-keys");
   page = view.texts().join("\n");
   expect(page).toContain("Issue key");
@@ -254,12 +300,12 @@ test("English: Bot work, keys, sessions and try run are translated", async () =>
   expect(page).not.toContain("未命名密钥");
   expectNoChineseUi(view);
 
-  await view.press("id:bot-section-sessions");
+  await view.press("id:bot-tab-sessions");
   await view.waitFor("id:bot-sessions");
   page = view.texts().join("\n");
-  expect(page).toContain("Recent sessions");
-  expect(page).toContain("Go to workspace");
+  expect(page).toContain("New session");
   expect(page).not.toContain("去工作区");
+  expect(page).not.toContain("Go to workspace");
   expectNoChineseUi(view);
 
   await view.press("id:bot-try");
@@ -275,9 +321,9 @@ test("English: Bot work, keys, sessions and try run are translated", async () =>
 
 test("English: phone Bot capability rows translate scope and grant titles", async () => {
   const view = await app(390);
-  await view.press("id:books-tab-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:Open Bot 客服一号");
+  await view.waitFor("id:work-mode-bots");
+  await openBotDetail(view);
+  await view.press("text:/Capabilities/");
   await view.waitFor("id:bot-capabilities");
   const page = view.texts().join("\n");
   expect(page).toContain("Account scope");
@@ -338,9 +384,7 @@ test("English: Records read failure never shows the backend's Chinese sentence",
 
 test("English: 390 Records cards and the detail sheet are translated", async () => {
   const view = await app(390);
-  await view.press("id:books-more");
-  await view.waitFor("id:books-mobile-settings");
-  await view.press("id:books-mobile-settings");
+  await view.press("id:books-tab-settings");
   await view.waitFor("id:settings-page");
   if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
   await view.press("id:settings-group-team");

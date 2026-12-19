@@ -33,12 +33,9 @@ import {
   Segmented,
   Select,
   Sheet,
-  Table,
-  TableBodyRow,
-  TableHeaderRow,
-  Td,
+  Tab,
+  Tabs,
   Textarea,
-  Th,
   alpha,
   color,
   font,
@@ -57,36 +54,30 @@ import {
 import { Icon } from "../../ui/icons";
 import { ProviderLogo } from "../../ui/provider-logo";
 import { store } from "../../data/store";
-import { can, canAny } from "../../data/permissions";
-// Inline Bot creation writes Account + Role + Profile, so the UI gate must
-// match the server's `bot.create` + document keys. The 新建精灵 entry is the
-// same inline create: it opens the account dialog in fixed sprite mode, which
-// still creates a real Bot and therefore needs `bot.create` too.
-import { canCreateBotIdentity, canCreateSpriteAccount, identityAccess } from "../../data/identity-access";
+import { can } from "../../data/permissions";
+import { canCreateBotIdentity, identityAccess } from "../../data/identity-access";
 import type { AccessFailure } from "../../data/identity-access";
 import { botAccess, type BotChange, type BotOption } from "../../data/bots";
 import { canShareResource, openBotShare, sharedBadgeOf } from "../../data/shares";
 import { capabilityLabel, scopeLabel, type CapabilityRisk } from "../../data/permission-catalog";
-import type { BotKeyView, BotView, ModelRef, PermissionScope } from "../../data/identity";
-import { displayNameOf, selectionDisplay } from "../../data/wire";
+import type { BotKeyView, BotView, ModelRef } from "../../data/identity";
+import type { SessionSummary } from "../../data/contract";
+import { displayNameOf } from "../../data/wire";
 import { saveBotAvatarText } from "../../data/icon-save";
 import { iconImageSaveAvailable } from "../../data/icon-image";
+import { workDraft } from "../../data/work-draft";
+import { workNavigation } from "../../data/work-navigation";
+import { sessionTitle } from "../../ui/session-title";
 import {
   BOOK_FIELD_HEIGHT_PX,
   BandHead,
   FactLine,
-  Hairline,
-  Kicker,
-  ObjectSpine,
   PageEmpty,
   PageError,
   PageLoading,
   PagePermission,
   PageUnavailable,
-  PaperBody,
-  PressRow,
   RiskBadge,
-  SheetHead,
   StateNote,
   accountKindLabel,
   copyText,
@@ -99,16 +90,11 @@ import {
   navigateAfterDialogClose,
   touchStyle, BOOK_PAPER_MAX_WIDTH_PX,
 } from "./common";
-import { BackToIndex } from "./shell";
 import { PersonaEditor } from "./persona-editor";
-import { openCreateAccount } from "./accounts";
 import { BotMark } from "./bot-mark";
 import { IconPreview } from "../../ui/icon-preview";
 
 // ---- labels ---------------------------------------------------------------
-
-/** The one track list the Bots table and its loading skeleton share. */
-export const BOTS_COLUMNS = "minmax(0, 1fr) 150px minmax(0, 240px) 136px";
 
 const modelKindLabel = (kind: string | undefined): string =>
   kind ? t(`identity.modelKind.${kind}` as Parameters<typeof t>[0]) : t("identity.modelKind.unset");
@@ -215,7 +201,7 @@ const sectionNum = (section: BotSection): string => BOT_SECTIONS.find((item) => 
 /** Drop the reader's transient UI (sections, sheets, drafts' confirmations) when
  * the session changes. Data lives in `botAccess`, which clears itself. */
 export function resetBotsUi(): void {
-  botSection.set("capabilities");
+  botSection.set("identity");
   botShowAll.set(false);
   botCapQuery.set("");
   botTryOpen.set(false);
@@ -244,342 +230,25 @@ export function resetBotsUi(): void {
   lastBotId.set(null);
 }
 
-// ---- the chapter ----------------------------------------------------------
-
-export function BotsChapter() {
-  const objectId = () => store.routeObjectId();
-  const allowed = () => canAny(["bot.read", "bot.manage"]);
-  effect(() => {
-    if (allowed()) botAccess.ensureBots();
-  });
-  return (
-    <View testID="bots-chapter" style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
-      <If
-        when={allowed()}
-        else={
-          <View style={{ flex: 1, minHeight: 0, justifyContent: "center" }}>
-            <PagePermission capability={capabilityLabel("bot.read")} capabilityKey="bot.read" />
-          </View>
-        }
-      >
-        <If when={objectId() !== null} else={<BotsIndex />}>
-          <BotPage botId={objectId() ?? ""} />
-        </If>
-      </If>
-      <BotDialogs />
-    </View>
-  );
-}
-
-// ---- the index ------------------------------------------------------------
-
-export function BotsIndex() {
-  const visible = () => botAccess.visibleBots();
-  const loading = () => botAccess.botsLoading() && botAccess.bots().length === 0;
-  const failed = () => botAccess.botsError() !== null;
-  const error = () => botAccess.botsError();
-  const active = () => botAccess.bots().filter((bot) => !bot.archived).length;
-  const archived = () => botAccess.bots().filter((bot) => bot.archived).length;
-  const filtered = () => !!botAccess.botsQuery().trim() || botAccess.botsModelKind() !== "all" || botAccess.botsStatus() !== "all";
-  const emptyList = () => !loading() && !failed() && botAccess.bots().length === 0;
-  // A count is a fact about a successful read. While the list is loading or
-  // failed and nothing has been read yet, “0” would be an invented number.
-  const countsKnown = () => !(botAccess.bots().length === 0 && (loading() || failed()));
-  return (
-    <ScrollArea testID="bots-index" accessibilityLabel={t("identity.bots.indexLabel")} style={{ flex: 1, minHeight: 0 }}>
-      <PaperBody testID="bots-paper">
-        <SheetHead
-          testID="bots-head"
-          kicker={{ icon: "bot", text: t("identity.bots.kicker") }}
-          title={t("identity.bots.title")}
-          badges={
-            <>
-              <If when={countsKnown()}>
-                <Badge variant="secondary" label={t("identity.bots.count", { count: botAccess.bots().length })} />
-                <Badge variant="secondary" label={t("identity.bots.activeCount", { count: active() })} />
-              </If>
-              <If when={countsKnown() && archived() > 0}>
-                <Badge variant="outline" label={t("identity.bots.archivedCount", { count: archived() })} />
-              </If>
-            </>
-          }
-          description={t("identity.bots.page.description")}
-          actions={
-            // An empty index has one create action, in the empty state itself.
-            // Two “New Bot” buttons in one screen split the same intent.
-            <If when={!emptyList()}>
-              <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-                <If when={canCreateSpriteAccount()}>
-                <Button
-                  testID="bots-create-sprite"
-                  variant="outline"
-                  size="field"
-                  icon="user-plus"
-                  label={t("identity.bot.create.accountAction")}
-                  accessibilityLabel={t("identity.bot.create.accountAction")}
-                  onPress={() => openCreateAccount("bot")}
-                  style={touchStyle()}
-                />
-              </If>
-              <If when={canCreateBotIdentity()}>
-                <Button
-                  testID="bots-create"
-                  size="field"
-                  icon="plus"
-                  label={t("identity.bots.create.action")}
-                  accessibilityLabel={t("identity.bots.create.action")}
-                  onPress={() => botCreateOpen.set(true)}
-                  style={touchStyle()}
-                />
-              </If>
-            </View>
-            </If>
-          }
-        />
-        <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap", alignItems: "center" }}>
-          <Input
-            testID="bots-search"
-            value={botAccess.botsQuery()}
-            onChange={(value) => botAccess.botsQuery.set(value)}
-            placeholder={t("identity.bots.searchPlaceholder")}
-            accessibilityLabel={t("identity.bots.searchLabel")}
-            size="field"
-            height={fieldHeightProp()}
-            style={{ width: isMobile() ? "100%" : column.valueWide }}
-          />
-          <View style={{ width: isMobile() ? "48%" : column.filterWide }}>
-            <Select
-              testID="bots-kind-filter"
-              size="field"
-              items={[{ value: "all", title: t("identity.bots.filter.allKinds") }, ...modelKindItems()]}
-              value={botAccess.botsModelKind()}
-              onChange={(value) => botAccess.botsModelKind.set(value ?? "all")}
-              accessibilityLabel={t("identity.bots.filter.kind")}
-              height={fieldHeightProp()}
-            />
-          </View>
-          <View style={{ width: isMobile() ? "48%" : column.gauge }}>
-            <Select
-              testID="bots-status-filter"
-              size="field"
-              items={[
-                { value: "all", title: t("identity.accounts.status.all") },
-                { value: "active", title: t("identity.bots.status.available") },
-                { value: "archived", title: t("identity.bots.status.archived") },
-              ]}
-              value={botAccess.botsStatus()}
-              onChange={(value) => botAccess.botsStatus.set((value ?? "all") as "all" | "active" | "archived")}
-              accessibilityLabel={t("identity.bots.filter.status")}
-              height={fieldHeightProp()}
-            />
-          </View>
-        </View>
-
-        <If when={loading()}>
-          <PageLoading rows={6} columns={BOTS_COLUMNS} cells={4} cardLines={1} testID="bots-index-loading" />
-        </If>
-
-        <If when={failed() && !loading()}>
-          <If when={error()?.status === 403} else={<PageError
-            title={t("identity.bots.error.list")}
-            message={error()?.unavailable ? t("identity.bots.error.unavailable") : (error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
-            requestId={error()?.requestId}
-            onRetry={() => void botAccess.loadBots()}
-            retrying={botAccess.botsLoading()}
-            testID="bots-index-error"
-          />}>
-            <PagePermission
-              capability={capabilityLabel(error()?.requiredKey ?? "bot.read")}
-              capabilityKey={error()?.requiredKey ?? "bot.read"}
-            />
-          </If>
-        </If>
-
-        <If when={!loading() && !failed() && botAccess.bots().length === 0}>
-          <PageEmpty
-            testID="bots-index-empty"
-            icon="bot"
-            title={t("identity.bots.empty.title")}
-            description={t("identity.bots.empty.body")}
-            primaryLabel={canCreateBotIdentity() ? t("identity.bots.empty.create") : undefined}
-            primaryTestID="bots-empty-create"
-            onPrimary={canCreateBotIdentity() ? () => botCreateOpen.set(true) : undefined}
-            secondaryLabel={t("identity.bots.empty.identity")}
-            onSecondary={() => store.openChapter("identity")}
-          />
-        </If>
-
-        <If when={!loading() && !failed() && botAccess.bots().length > 0 && visible().length === 0}>
-          <PageEmpty
-            icon="search"
-            title={t("identity.bots.noMatch.title")}
-            description={t("identity.bots.noMatch.body")}
-            primaryLabel={t("identity.bots.clearFilters")}
-            onPrimary={() => {
-              botAccess.botsQuery.set("");
-              botAccess.botsModelKind.set("all");
-              botAccess.botsStatus.set("all");
-            }}
-          />
-        </If>
-
-        <If when={!loading() && !failed() && visible().length > 0}>
-          <If when={isNarrow()} else={<BotsTable rows={visible()} />}>
-            <BotsCards rows={visible()} />
-          </If>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.xs }}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-              {t("identity.bots.shown", { visible: visible().length, total: botAccess.bots().length })}
-              {filtered() ? t("identity.bots.filteredSuffix") : ""}
-            </Text>
-            <If when={botAccess.botsHasMore()}>
-              <Button
-                testID="bots-load-more"
-                variant="ghost"
-                size="sm"
-                label={t("identity.bots.loadMore")}
-                accessibilityLabel={t("identity.bots.loadMoreLabel")}
-                loading={botAccess.botsLoading()}
-                onPress={() => void botAccess.loadMoreBots()}
-                style={touchStyle()}
-              />
-            </If>
-          </View>
-        </If>
-      </PaperBody>
-    </ScrollArea>
-  );
-}
-
-function BotsTable(props: { rows: BotView[] }) {
-  return (
-    // 136px status track: 24px cell padding + 38px「可用」+ 4px gap +
-    // 60px「已共享 1」+ 10px slack (the widest two-badge state).
-    // The model column owns both facts: the model name is the row's readable
-    // value, the provider (and a non-text kind) is its one meta line. A
-    // separate "Model kind" column repeated 「文本」 on every row and its
-    // English header wrapped into two lines at 1280.
-    <Table
-      testID="bots-table"
-      bare
-      columns={BOTS_COLUMNS}
-      accessibilityLabel={t("identity.bots.listLabel")}
-    >
-      <TableHeaderRow testID="bots-table-head">
-        <Th><View testID="bots-head-cell-0" style={{ width: "100%", }}><Text testID="bots-head-col-0" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>Bot</Text></View></Th>
-        <Th><View testID="bots-head-cell-1" style={{ width: "100%", }}><Text testID="bots-head-col-1" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.account")}</Text></View></Th>
-        <Th><View testID="bots-head-cell-2" style={{ width: "100%", }}><Text testID="bots-head-col-2" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.model")}</Text></View></Th>
-        <Th><View testID="bots-head-cell-3" style={{ width: "100%", }}><Text testID="bots-head-col-3" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.bots.column.status")}</Text></View></Th>
-      </TableHeaderRow>
-      <Each of={props.rows} key={(bot) => bot.botId}>
-        {(bot) => (
-          <TableBodyRow testID={`bot-row-${bot().botId}`}>
-            <Td>
-              <PressRow
-                accessibilityLabel={t("identity.bots.open", { name: bot().name })}
-                onPress={() => store.openBot(bot().botId)}
-                style={{ borderBottomWidth: 0, marginHorizontal: -space.lg, paddingHorizontal: space.lg, ...touchStyle() }}
-              >
-                <BotMark avatar={bot().avatar} name={bot().name} />
-                <View style={{ flexDirection: "column", minWidth: 0 }}>
-                  <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                    {bot().name}
-                  </Text>
-                </View>
-              </PressRow>
-            </Td>
-            <Td>
-              <Text style={{ fontSize: typeScale.sm, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                {accountLabel(bot().accountId)}
-              </Text>
-            </Td>
-            <Td>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 0 }}>
-                <ProviderLogo providerId={bot().defaultModel.providerId} size="sm" />
-                <View style={{ flexDirection: "column", minWidth: 0 }}>
-                  <Text style={{ fontSize: typeScale.sm, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                    {displayNameOf(bot().defaultModel.modelId) || bot().defaultModel.modelId || t("identity.modelKind.unset")}
-                  </Text>
-                  <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                    {bot().modelKind && bot().modelKind !== "text"
-                      ? `${modelKindLabel(bot().modelKind)} · ${bot().defaultModel.providerId || "—"}`
-                      : bot().defaultModel.providerId || "—"}
-                  </Text>
-                </View>
-              </View>
-            </Td>
-            <Td>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-                {statusBadge(bot())}
-                <If when={sharedBadgeOf(bot().sharedCount) !== undefined}>
-                  <Badge variant="outline" label={sharedBadgeOf(bot().sharedCount)} />
-                </If>
-              </View>
-            </Td>
-          </TableBodyRow>
-        )}
-      </Each>
-    </Table>
-  );
-}
-
-function BotsCards(props: { rows: BotView[] }) {
-  return (
-    <View style={{ flexDirection: "column", gap: space.sm }}>
-      <Each of={props.rows} key={(bot) => bot.botId}>
-        {(bot) => (
-          <PressRow
-            testID={`bot-card-${bot().botId}`}
-            accessibilityLabel={t("identity.bots.open", { name: bot().name })}
-            onPress={() => store.openBot(bot().botId)}
-            style={{
-              flexDirection: "column",
-              alignItems: "stretch",
-              gap: space.xs,
-              padding: space.md,
-              borderRadius: radius.md, ...corners(),
-              borderWidth: 1,
-              borderColor: color.border,
-              borderBottomWidth: 1,
-              minHeight: rowHeight.tall,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-              <BotMark avatar={bot().avatar} name={bot().name} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                  {bot().name}
-                </Text>
-                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-                  {accountLabel(bot().accountId)} · {modelKindLabel(bot().modelKind)}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-                {statusBadge(bot())}
-                <If when={sharedBadgeOf(bot().sharedCount) !== undefined}>
-                  <Badge variant="outline" label={sharedBadgeOf(bot().sharedCount)} />
-                </If>
-              </View>
-            </View>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-              {t("identity.bots.cardModel", { model: modelLabel(bot().defaultModel) })}
-            </Text>
-          </PressRow>
-        )}
-      </Each>
-    </View>
-  );
-}
+/** Open the one create dialog the employee surface keeps (the sprite account
+ * entry left with the chapter; 身份 · 账号 still creates 精灵 accounts once). */
+export const openBotCreateDialog = (): void => {
+  botCreateOpen.set(true);
+};
 
 // ---- the page -------------------------------------------------------------
 
-export function BotPage(props: { botId: string }) {
+export function EmployeeDetailPanel(props: {
+  botId: string;
+  onClose: () => void;
+  onOpenSession: (sessionId: string) => void;
+}) {
   const id = () => props.botId;
   effect(() => {
     const botId = id();
     if (lastBotId() !== botId) {
       lastBotId.set(botId);
-      botSection.set("capabilities");
+      botSection.set("identity");
       botShowAll.set(false);
       botCapQuery.set("");
       botConfirmHigh.set({});
@@ -591,6 +260,7 @@ export function BotPage(props: { botId: string }) {
   const failed = () => botAccess.botDetailError() !== null;
   const error = () => botAccess.botDetailError();
   const name = () => bot()?.name ?? botAccess.bots().find((entry) => entry.botId === id())?.name ?? "Bot";
+  const role = () => botAccess.roleOf(botAccess.profileOf(bot()))?.name;
   const dirty = () => botAccess.botChanges().length > 0;
   const canManage = () => can("bot.manage", { archived: bot()?.archived === true });
   const canBind = () => can("bot.bind", { archived: bot()?.archived === true });
@@ -600,322 +270,284 @@ export function BotPage(props: { botId: string }) {
       : !can("bot.invoke", { archived: false })
         ? t("identity.bots.tryReason.missingInvoke")
         : "";
+  const sessions = (): SessionSummary[] =>
+    store.sessions()
+      .filter((row) => row.bot?.id === id() && row.sharedWithMe !== true)
+      .sort((a, b) => (b.updatedAt ?? b.lastMessageAt ?? "").localeCompare(a.updatedAt ?? a.lastMessageAt ?? ""));
+  const lastActivity = () => {
+    const latest = sessions()[0];
+    return latest ? formatWhen(latest.updatedAt ?? latest.lastMessageAt) : t("identity.bots.value.unrecorded");
+  };
+  const facts = () => [
+    { id: "owner", label: t("identity.bots.fact.owner"), value: accountLabel(bot()?.accountId) },
+    { id: "persona", label: t("identity.bots.fact.persona"), value: role() ?? t("identity.bots.value.unread") },
+    { id: "activity", label: t("identity.bots.column.lastActivity"), value: lastActivity() },
+    { id: "shared", label: t("identity.bots.fact.shared"), value: sharedBadgeOf(bot()?.sharedCount) ?? t("identity.bots.value.unshared") },
+    { id: "status", label: t("identity.bots.column.status"), value: bot()?.archived ? t("identity.bots.status.archived") : t("identity.bots.status.available") },
+  ];
+  const tabItems = () => BOT_SECTIONS.map((item) => ({
+    ...item,
+    label: t(item.labelKey as Parameters<typeof t>[0]),
+    count:
+      item.id === "capabilities"
+        ? botAccess.botCapabilityRows(false, "").length
+        : item.id === "keys"
+          ? botAccess.botKeys().filter((key) => !key.revokedAt).length
+          : item.id === "sessions"
+            ? sessions().length
+            : undefined,
+  }));
+  const selectSection = (next: string) => {
+    botSection.set(next as BotSection);
+    if (next === "keys" && canManage() && !botAccess.botKeysLoaded()) void botAccess.loadBotKeys(id());
+  };
   return (
-    <View testID="bot-page" style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
-      <If when={!isNarrow()}>
-        <ObjectSpine
-          testID="bot-spine"
-          testIDPrefix="bot-section"
-          kicker={{ icon: "bot", text: t("identity.bots.breadcrumb") }}
-          title={name()}
-          subtitle={bot() ? `${modelKindLabel(bot()!.modelKind)} · ${modelLabel(bot()!.defaultModel)}` : ""}
-          description={bot()?.harness.context.instruction || undefined}
-          facts={
-            bot()
-              ? [
-                  { label: t("identity.bots.fact.owner"), value: accountLabel(bot()!.accountId) },
-                  { label: t("identity.bots.fact.persona"), value: botAccess.roleOf(botAccess.profileOf(bot()))?.name ?? t("identity.bots.value.unread") },
-                  { label: t("identity.bots.column.lastActivity"), value: t("identity.bots.value.unrecorded") },
-                  { label: t("identity.bots.fact.shared"), value: sharedBadgeOf(bot()!.sharedCount) ?? t("identity.bots.value.unshared") },
-                  { label: t("identity.bots.column.status"), value: bot()!.archived ? t("identity.bots.status.archived") : t("identity.bots.status.available") },
-                ]
-              : []
-          }
-          items={BOT_SECTIONS.map((item) => ({
-            ...item,
-            label: t(item.labelKey as Parameters<typeof t>[0]),
-            count:
-              item.id === "capabilities"
-                ? `${botAccess.botCapabilityRows(false, "").length}`
-                : item.id === "keys"
-                  ? botAccess.botKeys().filter((key) => !key.revokedAt).length
-                    ? String(botAccess.botKeys().filter((key) => !key.revokedAt).length)
-                    : undefined
-                  : undefined,
-          }))}
-          section={botSection()}
-          onSection={(next) => {
-            botSection.set(next as BotSection);
-            if (next === "keys" && canManage() && !botAccess.botKeysLoaded()) void botAccess.loadBotKeys(id());
-          }}
-          actions={
-            <>
-              <Button
-                testID="bot-try"
-                variant={dirty() ? "outline" : "default"}
-                size="sm"
-                icon="play"
-                label={t("identity.bots.action.try")}
-                accessibilityLabel={t("identity.bots.action.tryLabel")}
-                disabled={tryReason() !== ""}
-                onPress={openBotTry}
-                style={{ width: "100%" }}
-              />
-              <DropdownMenu
-                testID="bot-more"
-                accessibilityLabel={t("identity.bots.action.more")}
-                align="start"
-                trigger={<Button variant="ghost" size="sm" icon="dots" label={t("identity.bots.action.moreShort")} accessibilityLabel={t("identity.bots.action.more")} style={{ width: "100%" }} />}
-              >
-                <DropdownMenuItem
-                  label={t("identity.bots.action.share")}
-                  icon="users"
-                  disabled={!canShareResource("bot", bot()?.accountId)}
-                  onSelect={() => openBotShare(id(), name())}
-                />
-                <DropdownMenuItem
-                  label={t("identity.bots.action.rebind")}
-                  icon="users"
-                  disabled={!canBind() || !canManage()}
-                  onSelect={() => {
-                    botRebindAccount.set(bot()?.accountId ?? "");
-                    botRebindProfile.set("");
-                    botRebindOpen.set(true);
-                  }}
-                />
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  label={t("identity.bots.action.archive")}
-                  icon="trash"
-                  danger
-                  disabled={!canManage() || bot()?.archived === true}
-                  onSelect={() => botArchiveOpen.set(true)}
-                />
-              </DropdownMenu>
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, lineHeight: Math.round(typeScale.sm * lineHeight.normal) }}>
-                {tryReason() ||
-                  (dirty()
-                    ? t("identity.bots.dirtyNote")
-                    : t("identity.bots.lastSaved", { when: formatWhen(bot()?.updatedAt) }))}
-              </Text>
-            </>
-          }
-        />
-      </If>
-      <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
-        <ScrollArea testID="bot-page-scroll" accessibilityLabel={t("identity.bots.pageLabel", { name: name() })} style={{ flex: 1, minHeight: 0 }}>
-          <View
-            style={{
-              width: "100%",
-              maxWidth: BOOK_PAPER_MAX_WIDTH_PX,
-              alignSelf: "center",
-              paddingHorizontal: isMobile() ? space.lg : space["2xl"],
-              paddingTop: space.lg,
-              paddingBottom: space.lg,
-              flexDirection: "column",
-              gap: space.lg,
-            }}
-          >
-            <If when={isNarrow()}>
-              <BackToIndex label={t("identity.bots.title")} onPress={() => store.closeBot()} />
-              <BotSummary botId={id()} />
-            </If>
-            <If when={loading()}>
-              <PageLoading rows={6} shape="cards" cardLines={1} testID="bot-loading" />
-            </If>
-            <If when={failed() && !loading()}>
-              <If when={error()?.status === 403} else={<PageError
-                title={t("identity.bots.detailError")}
-                message={(error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
-                requestId={error()?.requestId}
-                onRetry={() => void botAccess.loadBot(id())}
-                retrying={botAccess.botDetailLoading()}
-                testID="bot-error"
-              />}>
-                <PagePermission
-                  capability={capabilityLabel(error()?.requiredKey ?? "bot.read")}
-                  capabilityKey={error()?.requiredKey ?? "bot.read"}
-                />
-              </If>
-            </If>
-            <If when={bot() !== null && !failed()}>
-              <If when={botAccess.botNotice() !== null}>
-                <StateNote tone="success" icon="check" text={botAccess.botNotice() ?? ""} testID="bot-notice" />
-              </If>
-              <If when={botAccess.botStale()}>
-                <View testID="bot-stale" style={{ flexDirection: "column", gap: space.sm }}>
-                  <StateNote tone="warning" icon="alert" text="数据已更新 · 你的未保存修改仍在" />
-                  <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
-                    <Button
-                      variant="outline"
-                      label="应用服务端"
-                      accessibilityLabel="应用服务端最新数据"
-                      onPress={() => void botAccess.applyStaleBot()}
-                      style={touchStyle()}
-                    />
-                    <Button
-                      variant="ghost"
-                      label="保留我的修改"
-                      accessibilityLabel="保留我的修改"
-                      onPress={() => botAccess.keepStaleBotDraft()}
-                      style={touchStyle()}
-                    />
-                  </View>
-                </View>
-              </If>
-              <If when={botAccess.botActionError() !== null && !botActionErrorSurfaceOpen()}>
-                <StateNote tone="danger" icon="alert" text={botAccess.botActionError() ?? ""} testID="bot-action-error" />
-              </If>
-              <If when={botAccess.botSaveError() !== null && !botSaveErrorSurfaceOpen()}>
-                <StateNote tone="danger" icon="alert" text={botAccess.botSaveError() ?? ""} testID="bot-save-error" />
-              </If>
-              <If when={bot()?.archived === true}>
-                <StateNote tone="warning" icon="lock" text={t("identity.bots.archivedNote")} />
-              </If>
-              <BandHead
-                testID="bot-band-head"
-                num={`02 / ${sectionNum(botSection())}`}
-                title={sectionLabel(botSection())}
-                right={
-                  isNarrow() ? undefined : (
-                    <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-                      {botSection() === "capabilities" ? t("identity.bots.capabilities.heading") : accountLabel(bot()?.accountId)}
-                    </Text>
-                  )
-                }
-              />
-              <If when={botSection() === "identity"}><BotIdentitySection /></If>
-              <If when={botSection() === "work"}><BotWorkSection /></If>
-              <If when={botSection() === "capabilities"}><BotCapabilitiesSection /></If>
-              <If when={botSection() === "keys"}><BotKeysSection botId={id()} /></If>
-              <If when={botSection() === "sessions"}><BotSessionsSection /></If>
-            </If>
-          </View>
-        </ScrollArea>
-        <If when={!isMobile() && bot() !== null && !failed() && botAccess.botChanges().length > 0}>
-          <View style={{ width: "100%", maxWidth: BOOK_PAPER_MAX_WIDTH_PX, alignSelf: "center", paddingHorizontal: space["2xl"] }}>
-            <BotSignoff />
-          </View>
-        </If>
-        <If when={isMobile() && bot() !== null && !failed()}>
-          <BotMobileBar canManage={canManage()} tryReason={tryReason()} />
-        </If>
-      </View>
-    </View>
-  );
-}
-
-/** The phone/tablet summary: the object, three facts, the section segment. */
-function BotSummary(props: { botId: string }) {
-  const bot = () => botAccess.botDetail();
-  const role = () => botAccess.roleOf(botAccess.profileOf(bot()))?.name;
-  const dirty = () => botAccess.botChanges().length;
-  const available = () => botAccess.botCapabilityRows(false, "").filter((row) => row.effective === "usable").length;
-  const high = () => botAccess.botChanges().filter((change) => change.highRisk).length;
-  return (
-    <View style={{ flexDirection: "column", gap: space.sm }}>
+    <View testID="bot-page" style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
       <View
+        testID="bot-page-header"
         style={{
-          flexDirection: "column",
-          gap: space.xs,
-          padding: space.md,
-          borderRadius: radius.md, ...corners(),
-          borderWidth: 1,
+          height: isMobile() ? 56 : rowHeight.task,
+          flexShrink: 0,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: space.sm,
+          paddingHorizontal: isMobile() ? space.md : space.xl,
+          borderBottomWidth: 1,
           borderColor: color.border,
-          backgroundColor: color.hoverFaint,
         }}
       >
-        <Kicker icon="bot" text={t("identity.bots.summaryKicker")} />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <Text
-            style={{
-              flex: 1,
-              minWidth: 0,
-              fontSize: typeScale.section,
-              fontWeight: weight.semibold,
-              color: color.foreground,
-              numberOfLines: 1,
-              textOverflow: "ellipsis",
-            }}
-          >
-            {bot()?.name ?? "Bot"}
+        <Button
+          testID="bot-collapse"
+          variant="ghost"
+          size="sm"
+          icon="chevron-left"
+          label={isMobile() ? t("work.column.title") : t("identity.bots.action.collapse")}
+          accessibilityLabel={t("identity.bots.action.collapse")}
+          onPress={props.onClose}
+          style={touchStyle()}
+        />
+        <BotMark avatar={bot()?.avatar} name={name()} size={26} />
+        <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
+          <Text style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+            {name()}
           </Text>
-          <If when={bot()?.archived === true} else={<Badge variant="success" label={t("identity.bots.status.available")} />}>
-            <Badge variant="secondary" label={t("identity.bots.status.archived")} icon="lock" />
+          <If when={!isMobile()}>
+            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+              {bot() ? `${bot()!.modelKind} · ${modelLabel(bot()!.defaultModel)}` : ""}
+            </Text>
           </If>
         </View>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-          {t("identity.bots.summaryLine", { kind: modelKindLabel(bot()?.modelKind), model: modelLabel(bot()?.defaultModel), owner: accountLabel(bot()?.accountId) })}
-          {role() ? t("identity.bots.summaryPersona", { name: role() ?? "" }) : ""}
-        </Text>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {t("identity.bots.summaryCapabilities", { count: available() })}
-          {dirty() > 0 ? t("identity.bots.summaryDirty", { count: dirty() }) : ""}
-          {high() > 0 ? t("identity.bots.summaryHighRisk", { count: high() }) : ""}
-        </Text>
-      </View>
-      <Segmented
-        testID="bot-segment"
-        accessibilityLabel={t("identity.bots.sectionLabel")}
-        size="field"
-        height={fieldHeight()}
-        fullWidth
-        items={BOT_SECTIONS.map((item) => ({
-          id: item.id,
-          label: t(item.labelKey as Parameters<typeof t>[0]),
-          count: item.id === "capabilities" ? String(botAccess.botCapabilityRows(false, "").length) : undefined,
-        }))}
-        value={botSection()}
-        onSelect={(next) => {
-          botSection.set(next as BotSection);
-          if (next === "keys" && can("bot.manage") && !botAccess.botKeysLoaded()) void botAccess.loadBotKeys(props.botId);
-        }}
-      />
-    </View>
-  );
-}
-
-function BotMobileBar(props: { canManage: boolean; tryReason: string }) {
-  const dirty = () => botAccess.botChanges().length > 0;
-  const high = () => botAccess.botChanges().filter((change) => change.highRisk).length;
-  return (
-    <View
-      testID="bot-mobile-bar"
-      style={{
-        flexDirection: "row",
-        gap: space.sm,
-        padding: space.md,
-        borderTopWidth: 1,
-        borderTopColor: color.border,
-        backgroundColor: color.background,
-      }}
-    >
-      <If
-        when={dirty()}
-        else={
+        <If when={!isMobile() && bot() !== null}>
+          <Badge
+            variant={bot()!.archived ? "secondary" : "success"}
+            icon={bot()!.archived ? "lock" : undefined}
+            label={bot()!.archived ? t("identity.bots.status.archived") : t("identity.bots.status.available")}
+          />
+        </If>
+        <If when={!isMobile()}>
           <Button
-            size="lg"
+            testID="bot-try"
+            variant={dirty() ? "outline" : "default"}
+            size="sm"
             icon="play"
             label={t("identity.bots.action.try")}
             accessibilityLabel={t("identity.bots.action.tryLabel")}
-            disabled={props.tryReason !== ""}
+            disabled={tryReason() !== ""}
             onPress={openBotTry}
-            style={[touchStyle(), { flex: 1 }]}
+            style={touchStyle()}
           />
-        }
-      >
-        <Button
-          variant="outline"
-          size="lg"
-          icon="play"
-          label={t("identity.bots.action.try")}
-          accessibilityLabel={t("identity.bots.action.tryLabel")}
-          disabled={props.tryReason !== ""}
-          onPress={openBotTry}
-          style={[touchStyle(), { flex: 1 }]}
+          <Button
+            testID="bot-share"
+            variant="ghost"
+            size="sm"
+            icon="users"
+            label={t("identity.bots.action.shareShort")}
+            accessibilityLabel={t("identity.bots.action.share")}
+            disabled={!canShareResource("bot", bot()?.accountId)}
+            onPress={() => openBotShare(id(), name())}
+            style={touchStyle()}
+          />
+        </If>
+        <DropdownMenu
+          testID="bot-more"
+          accessibilityLabel={t("identity.bots.action.more")}
+          align="end"
+          trigger={<Button variant="ghost" size="sm" icon="dots" label={isMobile() ? undefined : t("identity.bots.action.moreShort")} accessibilityLabel={t("identity.bots.action.more")} style={touchStyle()} />}
+        >
+          <DropdownMenuItem
+            label={t("identity.bots.action.try")}
+            icon="play"
+            disabled={tryReason() !== ""}
+            onSelect={openBotTry}
+          />
+          <DropdownMenuItem
+            label={t("identity.bots.action.share")}
+            icon="users"
+            disabled={!canShareResource("bot", bot()?.accountId)}
+            onSelect={() => openBotShare(id(), name())}
+          />
+          <DropdownMenuItem
+            label={t("identity.bots.action.rebind")}
+            icon="users"
+            disabled={!canBind() || !canManage()}
+            onSelect={() => {
+              botRebindAccount.set(bot()?.accountId ?? "");
+              botRebindProfile.set("");
+              botRebindOpen.set(true);
+            }}
+          />
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            label={t("identity.bots.action.archive")}
+            icon="trash"
+            danger
+            disabled={!canManage() || bot()?.archived === true}
+            onSelect={() => botArchiveOpen.set(true)}
+          />
+        </DropdownMenu>
+      </View>
+
+      {isNarrow() ? (
+        <Segmented
+          testID="bot-segment"
+          accessibilityLabel={t("identity.bots.sectionLabel")}
+          size="field"
+          height={fieldHeight()}
+          fullWidth
+          items={tabItems().map((item) => ({ id: item.id, label: item.label, count: item.count ? String(item.count) : undefined }))}
+          value={botSection()}
+          onSelect={selectSection}
         />
-        <Button
-          size="lg"
-          icon="check"
-          label={t("identity.bots.action.register")}
-          accessibilityLabel={t("identity.bots.action.register")}
-          disabled={!props.canManage}
-          onPress={() => {
-            botConfirmHigh.set({});
-            botLedgerOpen.set(true);
+      ) : (
+        <View testID="bot-detail-tabs" style={{ flexShrink: 0, paddingHorizontal: space.xl, borderBottomWidth: 1, borderBottomColor: color.border }}>
+          <Tabs accessibilityLabel={t("identity.bots.sectionLabel")}>
+            <Each of={tabItems()} key={(item) => item.id}>
+              {(item) => (
+                <Tab
+                  testID={`bot-tab-${item().id}`}
+                  label={item().count === undefined ? item().label : `${item().label} ${item().count}`}
+                  selected={botSection() === item().id}
+                  onPress={() => selectSection(item().id)}
+                  style={touchStyle()}
+                />
+              )}
+            </Each>
+          </Tabs>
+        </View>
+      )}
+
+      <If when={bot() !== null && !failed()}>
+        <View
+          testID="bot-facts"
+          style={{
+            flexShrink: 0,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: space.md,
+            paddingHorizontal: isMobile() ? space.md : space.xl,
+            paddingVertical: space.sm,
+            borderBottomWidth: 1,
+            borderBottomColor: color.border,
           }}
-          style={[touchStyle(), { flex: 1 }]}
-        />
+        >
+          <Each of={facts()} key={(fact) => fact.id}>
+            {(fact) => (
+              <View
+                testID={`bot-fact-${fact().id}`}
+                style={{
+                  width: isMobile() ? (fact().id === "status" ? "100%" : "47%") : "18%",
+                  flexGrow: 1,
+                  minWidth: 0,
+                  flexDirection: "column",
+                  gap: space.xxs,
+                }}
+              >
+                <Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>
+                  {fact().label}
+                </Text>
+                <Text style={{ fontSize: typeScale.sm, color: color.foreground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+                  {fact().value}
+                </Text>
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
+
+      <ScrollArea testID="bot-page-scroll" accessibilityLabel={t("identity.bots.pageLabel", { name: name() })} style={{ flex: 1, minHeight: 0 }}>
+        <View
+          style={{
+            width: "100%",
+            maxWidth: 720,
+            alignSelf: "center",
+            paddingHorizontal: isMobile() ? space.lg : space["2xl"],
+            paddingTop: space.lg,
+            paddingBottom: space.lg,
+            flexDirection: "column",
+            gap: space.lg,
+          }}
+        >
+          <If when={loading()}>
+            <PageLoading rows={6} shape="cards" cardLines={1} testID="bot-loading" />
+          </If>
+          <If when={failed() && !loading()}>
+            <If when={error()?.status === 403} else={
+              error()?.status === 404
+                ? <PageUnavailable
+                    icon="bot"
+                    title={t("identity.bots.notFound.title")}
+                    description={t("identity.bots.notFound.body")}
+                    testID="bot-not-found"
+                  />
+                : <PageError
+                    title={t("identity.bots.detailError")}
+                    message={(error()?.status ?? 0) >= 500 ? t("common.serviceUnavailable") : error()?.message ?? ""}
+                    requestId={error()?.requestId}
+                    onRetry={() => void botAccess.loadBot(id())}
+                    retrying={botAccess.botDetailLoading()}
+                    testID="bot-error"
+                  />
+            }>
+              <PagePermission
+                capability={capabilityLabel(error()?.requiredKey ?? "bot.read")}
+                capabilityKey={error()?.requiredKey ?? "bot.read"}
+              />
+            </If>
+          </If>
+          <If when={bot() !== null && !failed()}>
+            <If when={botAccess.botNotice() !== null}>
+              <StateNote tone="success" icon="check" text={botAccess.botNotice() ?? ""} testID="bot-notice" />
+            </If>
+            <If when={botAccess.botStale()}>
+              <View testID="bot-stale" style={{ flexDirection: "column", gap: space.sm }}>
+                <StateNote tone="warning" icon="alert" text="数据已更新 · 你的未保存修改仍在" />
+                <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+                  <Button variant="outline" label="应用服务端" accessibilityLabel="应用服务端最新数据" onPress={() => void botAccess.applyStaleBot()} style={touchStyle()} />
+                  <Button variant="ghost" label="保留我的修改" accessibilityLabel="保留我的修改" onPress={() => botAccess.keepStaleBotDraft()} style={touchStyle()} />
+                </View>
+              </View>
+            </If>
+            <If when={botAccess.botActionError() !== null && !botActionErrorSurfaceOpen()}>
+              <StateNote tone="danger" icon="alert" text={botAccess.botActionError() ?? ""} testID="bot-action-error" />
+            </If>
+            <If when={botAccess.botSaveError() !== null && !botSaveErrorSurfaceOpen()}>
+              <StateNote tone="danger" icon="alert" text={botAccess.botSaveError() ?? ""} testID="bot-save-error" />
+            </If>
+            <If when={bot()?.archived === true}>
+              <StateNote testID="bot-archived-band" tone="warning" icon="lock" text={t("identity.bots.archivedNote")} />
+            </If>
+            <If when={botSection() === "identity"}><BotIdentitySection /></If>
+            <If when={botSection() === "work"}><BotWorkSection /></If>
+            <If when={botSection() === "capabilities"}><BotCapabilitiesSection /></If>
+            <If when={botSection() === "keys"}><BotKeysSection botId={id()} /></If>
+            <If when={botSection() === "sessions"}><BotSessionsSection botId={id()} onOpenSession={props.onOpenSession} /></If>
+          </If>
+        </View>
+      </ScrollArea>
+      <If when={bot() !== null && !failed() && dirty()}>
+        <View style={{ width: "100%", maxWidth: 720, alignSelf: "center", paddingHorizontal: isMobile() ? space.lg : space["2xl"], paddingBottom: isMobile() ? space.md : 0 }}>
+          <BotSignoff />
+        </View>
       </If>
     </View>
   );
@@ -963,9 +595,9 @@ function BotIdentitySection() {
   return (
     <View testID="bot-identity" style={{ flexDirection: "column", gap: space.lg }}>
       <View style={{ flexDirection: "column", gap: space.sm, maxWidth: column.prosePanel }}>
-        <FactLine label={t("identity.bots.identity.owner")} value={account()?.displayName || account()?.username || bot()?.accountId || t("identity.bots.value.unread")} />
+        {/* The five facts (owner/persona/activity/shared/status) stay in the
+            strip above every tab; this tab lists only what the strip lacks. */}
         <FactLine label={t("identity.bots.identity.accountKind")} value={accountKindLabel(account()?.kind)} />
-        <FactLine label={t("identity.bots.identity.persona")} value={role()?.name ?? (botAccess.profilesError() ? t("identity.bots.identity.personaUnread") : t("identity.bots.value.unread"))} />
         <FactLine label={t("identity.bots.identity.profile")} value={bot()?.profileId ?? "—"} mono />
         <FactLine label={t("identity.bots.identity.created")} value={formatWhen(bot()?.createdAt)} />
         <FactLine label={t("identity.bots.identity.updated")} value={formatWhen(bot()?.updatedAt)} />
@@ -1165,6 +797,31 @@ function BotWorkSection() {
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {t("identity.bots.work.modelHint")}{" "}
           <If when={modelItems().length === 0}>{t("identity.bots.work.catalogMissing")}</If>
+        </Text>
+      </View>
+      <View style={{ flexDirection: "column", gap: space.xs }}>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("identity.bots.work.reasoning")}</Text>
+        <Select
+          testID="bot-default-reasoning"
+          size="field"
+          items={[
+            { value: "", title: t("identity.bots.work.reasoningUnset") },
+            { value: "off", title: t("identity.bots.work.reasoningOff") },
+            { value: "minimal", title: t("identity.bots.work.reasoningMinimal") },
+            { value: "low", title: t("identity.bots.work.reasoningLow") },
+            { value: "medium", title: t("identity.bots.work.reasoningMedium") },
+            { value: "high", title: t("identity.bots.work.reasoningHigh") },
+            { value: "xhigh", title: t("identity.bots.work.reasoningXHigh") },
+            { value: "max", title: t("identity.bots.work.reasoningMax") },
+          ]}
+          value={draft()?.defaultReasoning ?? ""}
+          disabled={!canManage()}
+          onChange={(value) => botAccess.setBotReasoning(value ?? "")}
+          accessibilityLabel={t("identity.bots.work.reasoning")}
+          height={fieldHeightProp()}
+        />
+        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+          {t("identity.bots.work.reasoningHint")}
         </Text>
       </View>
       <View style={{ flexDirection: "column", gap: space.xs }}>
@@ -1673,26 +1330,78 @@ function BotKeyRow(props: { keyView: BotKeyView; botId: string }) {
 
 // ---- sessions -------------------------------------------------------------
 
-function BotSessionsSection() {
+function BotSessionsSection(props: { botId: string; onOpenSession: (sessionId: string) => void }) {
+  const rows = () =>
+    store.sessions()
+      .filter((row) => row.bot?.id === props.botId && row.sharedWithMe !== true)
+      .sort((a, b) => (b.updatedAt ?? b.lastMessageAt ?? "").localeCompare(a.updatedAt ?? a.lastMessageAt ?? ""));
+  const togglePin = async (sessionId: string) => {
+    try {
+      if (workNavigation.isPinned(sessionId)) await workNavigation.unpin(sessionId);
+      else await workNavigation.pinTo(sessionId, "top");
+    } catch (error) {
+      store.flash({ tone: "danger", text: `置顶失败：${error instanceof Error ? error.message : String(error)}` });
+    }
+  };
   return (
     <View testID="bot-sessions" style={{ flexDirection: "column", gap: space.md, maxWidth: column.prosePanel }}>
-      <PageUnavailable
-        icon="message"
-        title={t("identity.bots.sessions.title")}
-        description={t("identity.bots.sessions.description")}
-        testID="bot-sessions-unavailable"
-      >
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, textAlign: "center" }}>
-          {t("identity.bots.sessions.tech")}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
+          {t("identity.bots.sessions.count", { count: rows().length })}
         </Text>
-      </PageUnavailable>
-      <Button
-        variant="outline"
-        label={t("identity.bots.sessions.openWorkspace")}
-        accessibilityLabel={t("identity.bots.sessions.openWorkspace")}
-        onPress={() => store.openChapter("workspace")}
-        style={touchStyle()}
-      />
+        <Button
+          testID="bot-sessions-new"
+          variant="outline"
+          size="sm"
+          icon="plus"
+          label={t("identity.bots.sessions.new")}
+          accessibilityLabel={t("identity.bots.sessions.new")}
+          onPress={() => workDraft.open(props.botId)}
+          style={touchStyle()}
+        />
+      </View>
+      {rows().length === 0 ? (
+        <PageEmpty
+          testID="bot-sessions-empty"
+          icon="message"
+          title={t("identity.bots.sessions.emptyTitle")}
+          description={t("identity.bots.sessions.emptyBody")}
+        />
+      ) : (
+        <View style={{ flexDirection: "column" }}>
+          <Each of={rows()} key={(row) => row.sessionId}>
+            {(row) => (
+              <View
+                testID={`bot-session-${row().sessionId}`}
+                style={{ flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: rowHeight.index, borderTopWidth: 1, borderTopColor: color.border }}
+              >
+                <Button
+                  testID={`bot-session-open-${row().sessionId}`}
+                  variant="ghost"
+                  label={sessionTitle(row())}
+                  accessibilityLabel={t("work.row.openA11y", { title: sessionTitle(row()) })}
+                  onPress={() => props.onOpenSession(row().sessionId)}
+                  style={{ flex: 1, minWidth: 0, justifyContent: "flex-start" }}
+                />
+                <Text style={{ flexShrink: 0, fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}>
+                  {formatWhen(row().updatedAt ?? row().lastMessageAt)}
+                </Text>
+                <Button
+                  testID={`bot-session-pin-${row().sessionId}`}
+                  variant="ghost"
+                  size="sm"
+                  icon="arrow-up"
+                  label={workNavigation.isPinned(row().sessionId) ? t("work.row.unpin") : t("work.row.pinTop")}
+                  accessibilityLabel={workNavigation.isPinned(row().sessionId) ? t("work.row.unpin") : t("work.row.pinTop")}
+                  disabled={!can("session.pin")}
+                  onPress={() => void togglePin(row().sessionId)}
+                  style={touchStyle()}
+                />
+              </View>
+            )}
+          </Each>
+        </View>
+      )}
     </View>
   );
 }

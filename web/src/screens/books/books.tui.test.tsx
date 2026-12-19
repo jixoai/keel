@@ -53,9 +53,8 @@ const openManagement = async (
   mobile = false,
 ) => {
   if (mobile) {
-    await view.press("id:books-more");
-    await view.waitFor("id:books-mobile-settings");
-    await view.press("id:books-mobile-settings");
+    // Four entries: settings is the fourth tab, not an overflow item.
+    await view.press("id:books-tab-settings");
   } else {
     await view.press("id:books-settings");
   }
@@ -74,7 +73,7 @@ test("TUI: 系统栏是全局壳，章节只留四个日常章；身份/记录�
   // The daily rail: exactly the four daily chapters.
   expect(wide.shows("id:books-chapter-workspace")).toBe(true);
   expect(wide.shows("id:books-chapter-board")).toBe(true);
-  expect(wide.shows("id:books-chapter-bots")).toBe(true);
+  expect(wide.shows("id:books-chapter-bots")).toBe(false);
   expect(wide.shows("id:books-chapter-teams")).toBe(true);
   expect(wide.shows("id:books-chapter-identity")).toBe(false);
   expect(wide.shows("id:books-chapter-records")).toBe(false);
@@ -92,16 +91,14 @@ test("TUI: 系统栏是全局壳，章节只留四个日常章；身份/记录�
   expect(phone.shows("id:books-rail")).toBe(false);
   expect(phone.shows("id:books-tab-workspace")).toBe(true);
   expect(phone.shows("id:books-tab-board")).toBe(true);
-  expect(phone.shows("id:books-tab-bots")).toBe(true);
+  expect(phone.shows("id:books-tab-bots")).toBe(false);
   expect(phone.shows("id:books-tab-teams")).toBe(true);
+  expect(phone.shows("id:books-tab-settings")).toBe(true);
   expect(phone.shows("id:books-tab-identity")).toBe(false);
   expect(phone.shows("id:books-tab-records")).toBe(false);
-  // Four entries + 更多 (issue #381): Settings is the overflow entry.
-  expect(phone.shows("id:books-more")).toBe(true);
-  expect(phone.shows("id:books-mobile-settings")).toBe(false);
-  await phone.press("id:books-more");
-  await phone.waitFor("id:books-mobile-settings");
-  await phone.press("id:books-mobile-settings");
+  // Four entries, no overflow: Settings is the fourth tab.
+  expect(phone.shows("id:books-more")).toBe(false);
+  await phone.press("id:books-tab-settings");
   await phone.waitFor("id:settings-page");
   await phone.press("id:settings-back-section");
   await phone.press("id:settings-group-account");
@@ -330,9 +327,7 @@ test("TUI: 记录——默认打开首条，详情写缺什么/归属/可授予�
 
 test("TUI: 390 页头主操作独占一行，不挤压标题", async () => {
   const phone = await app(390);
-  await phone.press("id:books-more");
-  await phone.waitFor("id:books-mobile-settings");
-  await phone.press("id:books-mobile-settings");
+  await phone.press("id:books-tab-settings");
   await phone.waitFor("id:settings-page");
   if (phone.shows("id:settings-back-section")) await phone.press("id:settings-back-section");
   await phone.press("id:settings-group-team");
@@ -418,17 +413,16 @@ test("TUI: 新建账号——用户/精灵/服务同一表单，按类型校验�
   expect(view.enabled("id:account-create-submit")).toBe(true);
 });
 
-test("TUI: 从 Bot 页新建精灵——同一个账号对话框固定类型，不显示切换", async () => {
+test("TUI: 员工面没有第二扇精灵门；账号对话框仍是唯一入口", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("id:bots-create-sprite");
-  await view.waitFor("id:account-create-dialog");
-  const form = view.texts().join("\n");
-  expect(form).toContain("类型固定为精灵");
-  expect(view.shows("id:account-create-kind")).toBe(false);
-  expect(view.shows("id:account-create-persona")).toBe(true);
-  expect(view.shows("id:account-create-password")).toBe(false);
+  await view.waitFor("id:work-roster-count");
+  // The employee surface keeps one create action: 新建员工. The old fixed
+  // sprite door is gone; identity · accounts owns the one 精灵 entry.
+  expect(view.shows("id:work-new-bot")).toBe(true);
+  expect(view.shows("id:bots-create-sprite")).toBe(false);
+  await openManagement(view, "identity");
+  await view.waitFor("id:identity-index");
+  expect(view.shows("id:accounts-create")).toBe(true);
 });
 
 test("TUI: 五态·加载——账号读未返回时是骨架，不是空态", async () => {
@@ -995,10 +989,12 @@ test("TUI: 新建服务账号——成功面显示一次性 keel_svc 密钥，�
 
 test("TUI: 精灵从账号对话框创建真实 Bot，并显示一次性 Bot 密钥", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("id:bots-create-sprite");
+  await openManagement(view, "identity");
+  await view.waitFor("id:identity-index");
+  await view.press("id:accounts-create");
   await view.waitFor("id:account-create-dialog");
+  await view.press("id:account-create-kind-bot");
+  await view.waitFor("id:account-create-persona");
   await view.type("id:account-create-username", "sprite-key-acceptance");
   await view.type("id:account-create-name", "验收精灵密钥");
   await view.type("id:account-create-persona", "你是验收精灵。先核对事实，再回答。");
@@ -1025,11 +1021,6 @@ test("TUI: 页头标题采用紧凑 title 层级——桌面 28/34，手机 20/2
   // The page H1 is the design language's `title` role (28/34), never the
   // 40/48 display scale. A phone keeps the 20/24 responsive exception.
   const view = await app(1280);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  expect(view.spanStyle("id:bots-head-title >> text:员工").fontSize).toBe(28);
-  expect(view.spanStyle("id:bots-head-title >> text:员工").lineHeight).toBe(34);
-
   await view.press("id:books-chapter-teams");
   await view.waitFor("id:teams-head");
   expect(view.spanStyle("id:teams-head-title >> text:团队").fontSize).toBe(28);
@@ -1051,18 +1042,20 @@ test("TUI: 页头标题采用紧凑 title 层级——桌面 28/34，手机 20/2
 
   const phone = await app(390);
   await phone.waitFor("id:books-tabbar");
-  await phone.press("id:books-tab-bots");
-  await phone.waitFor("id:bots-head");
-  expect(phone.spanStyle("id:bots-head-title >> text:员工").fontSize).toBe(20);
-  expect(phone.spanStyle("id:bots-head-title >> text:员工").lineHeight).toBe(24);
+  await phone.press("id:books-tab-teams");
+  await phone.waitFor("id:teams-head");
+  expect(phone.spanStyle("id:teams-head-title >> text:团队").fontSize).toBe(20);
+  expect(phone.spanStyle("id:teams-head-title >> text:团队").lineHeight).toBe(24);
 }, 120_000);
 
 test("TUI: 精灵创建真实 Bot 后主动刷新，Bot 索引无需事件流即可见", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("id:bots-create-sprite");
+  await openManagement(view, "identity");
+  await view.waitFor("id:identity-index");
+  await view.press("id:accounts-create");
   await view.waitFor("id:account-create-dialog");
+  await view.press("id:account-create-kind-bot");
+  await view.waitFor("id:account-create-persona");
   await view.type("id:account-create-username", "sprite-index-refresh");
   await view.type("id:account-create-name", "索引刷新精灵");
   await view.type("id:account-create-persona", "你是索引刷新精灵。");
@@ -1071,6 +1064,7 @@ test("TUI: 精灵创建真实 Bot 后主动刷新，Bot 索引无需事件流即
   await view.press("id:account-create-submit");
   await view.waitFor("text:账号已创建");
   await view.press("id:account-create-dialog >> label:关闭 >> nth=0");
-  await view.waitFor("id:bots-head");
+  await view.press("id:books-chapter-workspace");
+  await view.waitFor("id:work-roster-count");
   expect(view.texts()).toContain("索引刷新精灵");
 });

@@ -39,7 +39,7 @@ import { BooksChapterRoute } from "./src/screens/books/chapters";
 import { BooksChrome } from "./src/screens/books/shell";
 import { identityAccess } from "./src/data/identity-access";
 import { botAccess } from "./src/data/bots";
-import { resetBotsUi } from "./src/screens/books/bots";
+import { BotDialogs, EmployeeDetailPanel, resetBotsUi } from "./src/screens/books/bots";
 import { resetTeamsUi } from "./src/screens/books/teams";
 import { resetRunUi } from "./src/screens/books/run";
 import { taskPanelAccess } from "./src/data/tasks";
@@ -52,6 +52,8 @@ import { AuthGate } from "./src/screens/auth-gate";
 import { SessionModelChip, SessionModelFacts, SessionModelPicker } from "./src/screens/model-picker";
 import { PluginsScreen } from "./src/screens/plugins";
 import { WorkNavigation } from "./src/screens/work-navigation";
+import { WorkDraftPanel } from "./src/screens/work-draft-panel";
+import { workDraft } from "./src/data/work-draft";
 import { SessionStatusPane } from "./src/screens/session-status-pane";
 import { SettingsScreen } from "./src/screens/settings";
 import { restorePrimaryNavCollapsed } from "./src/screens/books/nav-state";
@@ -195,6 +197,10 @@ const singleColumn = () => windowSize().width <= WORKSPACE_SHELL_SINGLE_COLUMN_M
 const screen = signal<"list" | "chat">("list");
 
 const selectSession = (sessionId: string) => {
+  // A session lives on the conversation face: opening one from the employee
+  // detail collapses that detail (its address goes back to Work's roster).
+  if (store.route() === "workspace" && store.routeObjectId() !== null) store.closeBot();
+  workDraft.close();
   void store.openSession(sessionId);
   // Set unconditionally: in the wide layout nothing reads it, but shrinking the
   // window to the single-column breakpoint must land on the session the reader
@@ -441,7 +447,7 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
       break;
     case "bot":
       if (intent.botId) store.openBot(intent.botId);
-      else store.openChapter("bots");
+      else store.openChapter("workspace");
       break;
     case "team":
       if (intent.teamId) store.openTeam(intent.teamId);
@@ -463,17 +469,21 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
  * purpose — a drawer only the shell can close would fight the app's own two
  * screens — and the main column shows the list or the conversation by
  * `screen`. */
+/** Work's panel modes: the employee detail (`/bots/<id>`) and a Bot's draft.
+ * The conversation is the default. */
+const employeeOpen = (): boolean => appRoute() === "workspace" && store.routeObjectId() !== null;
+const draftOpen = (): boolean => appRoute() === "workspace" && workDraft.botId() !== null;
+
 function Workspace() {
+  const listVisible = () => singleColumn() && screen() === "list";
+  const conversationFace = () => !draftOpen() && !employeeOpen();
   return (
     <WorkspaceShell
       testID="workspace-shell"
       header={
-        // A wide window without session.read has no conversation to head, so
-        // the header (title, model chip, share/side-pane actions) is the list's
-        // own — the same rule the single column applies. With no open session
-        // there is nothing to head either: the welcome owns the column instead
-        // of a redundant "Keel" title and an empty-pane toggle.
-        (singleColumn() && screen() === "list") || !can("session.read") || !store.activeId() ? undefined : <WorkspaceHeader />
+        // A list screen heads nothing; the draft and the employee detail bring
+        // their own headers. The conversation keeps the shell's h-12 row.
+        (listVisible() && conversationFace()) || !can("session.read") || !store.activeId() || !conversationFace() ? undefined : <WorkspaceHeader />
       }
       sidebar={
         singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
@@ -487,7 +497,15 @@ function Workspace() {
         // permission face explains the state instead.
         !can("session.read") ? (
           <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
-        ) : singleColumn() && screen() === "list" ? (
+        ) : draftOpen() ? (
+          <WorkDraftPanel botId={workDraft.botId() ?? ""} onOpenSession={selectSession} />
+        ) : employeeOpen() ? (
+          <EmployeeDetailPanel
+            botId={store.routeObjectId() ?? ""}
+            onClose={() => store.closeBot()}
+            onOpenSession={selectSession}
+          />
+        ) : listVisible() ? (
           <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
         ) : (
           // The same component a downstream host compiles: the app's shell
@@ -807,6 +825,10 @@ export function App() {
       <NoticeToasts />
       <DeleteConfirm />
       <ShareDialog />
+      {/* The Bot overlays (create / try / ledger / keys / archive / rebind) are
+          root-level: the create dialog is opened from Work's roster, whose
+          detail panel is not mounted. */}
+      <BotDialogs />
       <FreezeDialog />
       <SessionModelPicker />
       {/* The system bar's two overlays: the notification panel (待审批 + recent
