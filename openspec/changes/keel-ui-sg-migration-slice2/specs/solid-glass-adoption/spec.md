@@ -146,3 +146,83 @@ coverage with `UNCOVERED=0`, and the `base`/`code` commits plus
 - **AND** the before/after component-region pair differs
 - **AND** the retained `NumberInput` control's component-region pair is
   pixel-identical
+
+### Requirement: 2B-1 migrates Button, IconButton and Badge behind compatibility facades
+
+`web/src/ui/kit/components/button.tsx` and `badge.tsx` MUST keep their public
+export names, prop shapes and product call sites unchanged while implementing
+them with `sg.Button`, `sg.IconButton` and `sg.Badge`. The old Keel face
+functions (`buttonFace`, `badgeTint`, `badgeFinish`) and the `nsh/base` Button
+wiring MUST be deleted in the same batch. `ButtonGroup` MUST stay in the kit
+because sg has no group primitive.
+
+#### Scenario: the Button API mapping
+
+- **WHEN** `Button` is rendered through the facade
+- **THEN** `default → sg primary`, `secondary/ghost/outline/destructive → the
+  same-named sg variant`, and `link → sg ghost` with the kit's `primary` ink and
+  an underline (sg has no link variant)
+- **AND** `size` maps `sm → sm`, `default → md`, `field → md`, `lg → lg`, and
+  `icon` is a square `md`
+- **AND** `icon`/`iconTrailing` map to the leading/trailing composed slots,
+  `invalid` adds the kit's destructive ring, `loading` uses sg's Spinner,
+  `selected`/`disabled`/`onPress`/`accessibilityLabel`/`testID` pass through
+- **AND** `tooltip`, `hoverStyle` and `activeStyle` (which sg does not expose)
+  are carried by wrapper Views, and `focusStyle` is merged into the sg style
+- **AND** `IconButton` maps `label → accessibilityLabel`, its size ladder onto
+  sg's, and uses `sg.IconButton` when the icon has an sg glyph
+- **AND** because sg snapshots `variant`/`size`/`icon` at mount, a change to one
+  of them remounts the sg control (selected/disabled/loading stay in-place
+  bindings); NSH updates bindings rather than re-running child components
+
+#### Scenario: every Keel icon name still renders
+
+- **WHEN** any Keel `IconName` is passed as `icon`/`iconTrailing` to Button,
+  Badge or IconButton
+- **THEN** `dots` draws sg `ellipsis` and `external` draws sg `external-link`
+  (stroke 1.8), the two names with an identical sg glyph
+- **AND** the other 27 names with no equivalent (`alert`, `bot`, `brain`,
+  `chevron-down`, `chevron-up`, `command`, `eye`, `eye-off`, `file`, `filter`,
+  `key`, `keyboard`, `message`, `panel`, `paperclip`, `refresh`, `shield`,
+  `spark`, `square`, `stop`, `terminal`, `tool`, `users`, `volume`,
+  `volume-off`, `wifi`, `wifi-off`) draw Keel's `Icon`
+- **AND** no direct `third_party` import is introduced
+
+#### Scenario: the Badge mapping and its fallbacks
+
+- **WHEN** `Badge` is rendered through the facade
+- **THEN** `default/secondary/destructive/outline/success/warning` map to the
+  same-named sg tone, and `label`/`icon`/`children`/`testID`/`truncate`/`style`
+  keep their meaning
+- **AND** `info` and `ghost` (no sg tone) ride `secondary` and repaint the
+  surface/ink: `info` uses the link tint + foreground, `ghost` is transparent
+  with muted ink; both fallbacks are recorded, not silently dropped
+- **AND** `onPress` keeps a pressable outer View (role/button, disabled,
+  accessibility state, hover/focus), because sg's Badge is not pressable
+- **AND** the pill's padding/height and a clickable badge's hover wash are sg's,
+  and that visual difference is recorded
+- **AND** a `variant`/`icon` change remounts the sg pill (sg snapshots its tone
+  at mount), so a provider status that resolves after first paint shows its
+  final tone
+
+#### Scenario: deletions and the untouched batch
+
+- **WHEN** the 2B-1 diff is inspected
+- **THEN** no file under `web/src/screens`, `web/src/embed` or `web/App.tsx`
+  changes its kit call
+- **AND** Card, Empty, Alert, Avatar, Separator, Skeleton, Spinner, Progress,
+  Kbd, business composites, table wrappers, tokens and the shell are unchanged
+- **AND** the kit barrel still exports `Button`, `IconButton`, `Badge`,
+  `ButtonGroup`, `ButtonVariant`, `ButtonSize` and `BadgeVariant`
+
+#### Scenario: 2B-1 evidence
+
+- **WHEN** the evidence capture script runs
+- **THEN** it writes a script-generated report with the Button/IconButton/Badge
+  variant × size × state matrix and the affected main screens (Board, Records,
+  Teams, Settings/Models, Plugins, Login) at 1280/390 × light/dark, before and
+  after
+- **AND** it asserts light/dark luminance, a real before/after difference, every
+  icon rendering, and changed-file coverage with `UNCOVERED=0`
+- **AND** `report.json` records `baseCommit`, `codeCommit`, `diffBase` and
+  `sourceDirtyAtCapture`

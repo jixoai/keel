@@ -159,3 +159,98 @@ export counts, which changed when the old compound exports were deleted.
   changing `danger→success` made the suite fail
   (`9 passed, 1 failed`, `expected "success" to be "error"`); restoring the
   mapping returned `10 passed, 0 failed`.
+
+## 5. 2B-1 — Button / IconButton / Badge facades (2026-12-19)
+
+Issue #519, batch 2B-1. The kit keeps its public component exports and the
+53 Button / 47 Badge / 10 IconButton call sites; the old faces are deleted.
+
+- [x] 5.1 Worktree `keel-slice2b`, branch `feat/sg-slice2b` from `origin/main`
+  `6dd355b6`; `git submodule update --init third_party/nsh-solid-glass` at
+  `30b40c0` (`sg-v1.2.0`).
+- [x] 5.2 Read sg `src/sg/kit/base.tsx` (`Button`, `IconButton`, `Badge`) and
+  Keel `button.tsx` / `badge.tsx`; inventory the real props used by every call
+  site (Button: variant/size/label/icon/iconTrailing/children/disabled/invalid/
+  selected/loading/onPress/accessibilityLabel/testID/tooltip/style/hoverStyle/
+  activeStyle/focusStyle; Badge adds onPress/truncate; IconButton adds size).
+- [x] 5.3 `button.tsx`: `Button` and `IconButton` are thin facades over
+  `sg.Button` / `sg.IconButton`; the old face table, `NativeButton` wiring,
+  Spinner swap and 28px square math are deleted. `ButtonGroup` stays the kit's
+  row (sg has no group). `buttonFace` is deleted and dropped from the preview
+  exclusion map; `mergeStyle` is the new style-boundary helper (excluded as a
+  helper).
+- [x] 5.4 `badge.tsx`: `Badge` is a thin facade over `sg.Badge`; the old
+  `badgeTint` / `badgeFinish` tables are deleted. `variant→tone` maps
+  default/secondary/destructive/outline/success/warning directly; `info` and
+  `ghost` ride sg `secondary` with the kit's repaint/ink fallbacks. `onPress`
+  keeps a pressable wrapper (sg Badge is not pressable); `truncate`, `disabled`,
+  `accessibilityLabel`, `testID` and `style` are preserved.
+- [x] 5.5 Prop reactivity: NSH updates bindings instead of re-running a child
+  component, so every prop-derived value in the facades is an accessor read in
+  JSX and the values sg snapshots at mount (`variant`/`size`/`icon`) key an
+  `Each` that remounts the sg control when they change. A TUI reproducer
+  (dynamic provider status) caught the first draft's cached `variant`; after the
+  fix the same scenario reports `success`, not `destructive`.
+- [x] 5.6 Icons: `icon-alias.ts` maps the two Keel names with an identical sg glyph
+  (`dots`→`ellipsis`, `external`→`external-link`) and keeps the other 27 names
+  with no sg equivalent on Keel's `Icon`; every existing `IconName` still
+  renders with its shipped shape. No direct vendor import was added.
+- [x] 5.7 `web/kit/preview/preview-manifest.tsx` exclusion map updated
+  (`buttonFace` removed, `mergeStyle` added); `web/kit/kit-registry.generated.tsx`
+  regenerated.
+- [x] 5.8 `cd web && nsh check` — exit 0.
+- [x] 5.9 `cd web/kit && nsh check` — exit 0 (the three pre-existing unknown
+  class warnings); `nsh test` — 61 passed, 0 failed.
+- [x] 5.10 `cd web && nsh test` for basic / p0 / container / overlay /
+  p1-coverage / p1-batch2 / p1-batch3 / toolbar-followup / alignment — all
+  pass (3/3/3/10/3/3/8/3/4).
+- [x] 5.11 Gates: `gen-registry --check`, `pages-coverage --check`,
+  `kit-imports`, `solid-glass-imports` (self-test + scan), `table-columns`,
+  `ui-alignment`, `kit-icon-lint`, `kit-size-vocabulary` + `kit-size-lint`,
+  `preview-boundary`, `web-tests-shards --check` — all clean.
+- [x] 5.12 `openspec validate keel-ui-sg-migration-slice2 --strict` — valid;
+  `git diff --check` — clean.
+- [x] 5.13 Evidence: script-generated before/after matrix for Button,
+  IconButton and Badge (variant × size × state) plus the affected main screens
+  (Board, Records, Teams, Settings/Models, Plugins, Login) at 1280/390 ×
+  light/dark; assertions cover light/dark luminance, real before/after
+  differences, every icon rendering, and `UNCOVERED=0`; `baseCommit`,
+  `codeCommit`, `diffBase` and `sourceDirtyAtCapture` are recorded.
+
+## 2B-1 verification record (2026-12-19, worktree `keel-slice2b`)
+
+Baseline: `origin/main` `6dd355b6`; sg submodule `30b40c0` (`sg-v1.2.0`).
+
+- `cd web && nsh check` — exit 0.
+- `cd web/kit && nsh check` — exit 0 (the three pre-existing unknown-class
+  warnings); `cd web/kit && nsh test` — 61 passed, 0 failed.
+- `cd web && nsh test` — basic 3, p0 3, container 3, overlay 10, p1-coverage 3,
+  p1-batch2 3, p1-batch3 8, toolbar-followup 3, alignment 4: 40 passed.
+- `node web/kit/gen-registry.mjs --check` — PASS; `node
+  scripts/pages-coverage.mjs --check` — PASS.
+- `node scripts/kit-imports.mjs --web web` — clean;
+  `node scripts/solid-glass-imports.mjs --self-test && --web web` — PASS/clean;
+  `node scripts/table-columns.mjs --web web` — clean;
+  `node scripts/ui-alignment.mjs --web web` — clean;
+  `node scripts/kit-icon-lint.mjs --web web` — clean;
+  `node scripts/kit-size-vocabulary.mjs --check --require-typings` — current;
+  `node scripts/kit-size-lint.mjs --self-test && --web web` — PASS/clean;
+  `node scripts/preview-boundary.mjs --web web` — SOURCE-PASS;
+  `node scripts/web-tests-shards.mjs --check` — 187 files, union matches.
+- `pnpm exec openspec validate keel-ui-sg-migration-slice2 --strict` — valid;
+  `git diff --check` — clean.
+- Evidence: `evidence/2026-12-19-2b1-buttons/` — 216 kit pairs (Button 9
+  variants/sizes × 3 states, Badge 8 variants × 3 states, IconButton × 3
+  states), 24 main-screen pairs (Board, Records, Teams, Settings/Models,
+  Plugins, Login × 1280/390 × light/dark) and 2 icon-matrix captures (56 names
+  × Button/Badge/IconButton, 1280/390 dark); 482 PNGs, 9 changed files,
+  `UNCOVERED=0`, capture errors 0. `report.json` records `baseCommit`
+  `6dd355b6`, `diffBase` `6dd355b6`, `sourceDirtyAtCapture` (the nine source
+  files) and the `codeCommit` stamped after the delivery commit.
+- Reactivity reproducer: a temporary TUI test rendered a Badge whose
+  `variant` signal changed after mount. The first facade draft kept the old
+  tone (`destructive` after the provider resolved to `success`); after moving
+  every prop-derived value into JSX bindings and keying the sg mount on
+  `variant`/`size`/`icon`, the same reproducer reports `success`. The temp
+  fixtures were deleted before delivery; the Settings/Models evidence shows the
+  provider pills green in the final build.

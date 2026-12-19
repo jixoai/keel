@@ -1,100 +1,91 @@
-// C1 · Button — shadcn/ui `Button` (radix-mira), built on NSH's native press
-// target (`nsh/base` Button: presses, keyboard activation, disabled/selected
-// state, the button role) with the kit's tokens carrying the look.
+// C1 · Button / IconButton — slice 2B-1: thin compatibility facades over Solid
+// Glass (issue #519, change keel-ui-sg-migration-slice2). Keel keeps its public
+// exports, props and 53 call sites; the old face, press feedback and icon
+// bookkeeping are deleted and the surface, state and layout come from
+// `sg.Button` / `sg.IconButton`.
 //
-// Props
+// Props (unchanged public contract)
 // | prop | type | default | notes |
 // |---|---|---|---|
-// | variant | "default" \| "secondary" \| "ghost" \| "outline" \| "destructive" \| "link" | "default" | shadcn's set; `link` is text-only |
-// | size | "sm" \| "default" \| "lg" \| "field" \| "icon" | "default" | 24 / 28 / 32 / 34 px; `icon` is square at 28. `field` matches the 34px field shell; a phone passes `height: 44` through `style`. |
+// | variant | "default" \| "secondary" \| "ghost" \| "outline" \| "destructive" \| "link" | "default" | mapped to sg `primary`/`secondary`/`ghost`/`outline`/`destructive`; `link` has no sg variant and is drawn as `ghost` with the kit ink and an underline |
+// | size | "sm" \| "default" \| "lg" \| "field" \| "icon" | "default" | sg `sm`/`md`/`lg` (field→md, default→md); `icon` is a square `md` |
 // | label | string? | – | text content; omit when `children` carries it |
-// | icon | IconName? | – | leading lucide glyph, tinted with the variant's ink |
+// | icon | IconName? | – | leading Keel glyph; aliased to the sg set where it exists, drawn by Keel `Icon` otherwise |
 // | iconTrailing | IconName? | – | trailing glyph (menus, disclosure) |
 // | children | JSX.Element? | – | richer content (badges, two-line labels) |
-// | disabled | boolean? | false | no presses; `disabledStyle` + dimmed for AT |
-// | invalid | boolean? | false | error state: destructive border + ring |
+// | disabled | boolean? | false | sg's disabled/busy semantics |
+// | invalid | boolean? | false | the kit's destructive ring, added to sg's style |
 // | selected | boolean? | false | toggled trigger / current tab |
-// | loading | boolean? | false | swaps the leading icon for a Spinner |
+// | loading | boolean? | false | sg swaps the leading slot for its Spinner |
 // | onPress | () => void? | – | press/click/Space/Return |
 // | accessibilityLabel | string? | label | what screen readers say |
 // | testID | string? | – | `id:` selector for tests |
-// | style / hoverStyle / activeStyle / focusStyle | StyleProp<ViewStyle>? | – | overrides |
+// | tooltip | JSX.Element? | – | sg has no tooltip prop; the facade gives it to a wrapper View |
+// | style / hoverStyle / activeStyle / focusStyle | StyleProp<ViewStyle>? | – | overrides; hover/active go to a wrapper View (sg owns its own press feedback), focus is merged into the sg style |
 //
-// States: default · hover (variant tint) · active · focus ring · disabled
-// (dimmed, unfocusable) · invalid (destructive ring). On a phone a tool inside
-// a `ToolbarItem` grows to the 44px touch floor (its own press target, not
-// just the box around it); other call sites pass `height: 44` through `style`.
-// TUI: the label renders as one row and disabled buttons reject `press` with
-// ERR_NSH_TEST_DISABLED.
+// Facade notes:
+// - The label, icons and children are composed as sg Button `children`, so all
+//   29 Keel-only icon names still render and the ink follows the mapped variant.
+// - NSH does not re-run a child component when a prop changes; it updates the
+//   bindings that read the prop. Every prop-derived value here is therefore an
+//   accessor read inside JSX, and the values sg itself snapshots at mount
+//   (variant, size, selected, icon) key the `Each` so the sg control remounts
+//   when they change.
+// - `ButtonGroup` has no sg equivalent and stays the kit's View row.
+// - Behavior differences (link surface, disabled fade 0.42 instead of 0.5,
+//   sg's size ladder 28/34/40 vs 24/28/32, hover/active wrapping) are recorded
+//   in the change spec.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
 import { Text, View } from "nsh";
-import { Button as NativeButton } from "nsh/base";
-import { Icon, type IconName } from "../../icons";
-import { alpha, color, motion, radius, space, typeScale, useMotion, weight } from "../tokens";
 import {
-  controlHeight,
-  controlIconSize,
-  controlPadding,
-  controlRadius,
-  disabledOpacity,
-  focusRing,
-  glassControl,
-  glassPrimary,
-  invalidRing,
-  touchTargetStyle,
-  withoutUndefined,
-  type ControlSize,
-} from "./styles";
+  Button as GlassButton,
+  Icon as GlassIcon,
+  IconButton as GlassIconButton,
+  type ControlSize as GlassControlSize,
+} from "../../solid-glass";
+import { Icon, type IconName } from "../../icons";
+import { color, space, weight } from "../tokens";
+import { invalidRing, mergeStyle, touchTargetStyle, type ControlSize } from "./styles";
+import { glassIconName } from "./icon-alias";
 import { TouchTargetContext } from "./touch-target";
-import { Spinner } from "./spinner";
 
 export type ButtonVariant = "default" | "secondary" | "ghost" | "outline" | "destructive" | "link";
 export type ButtonSize = ControlSize | "icon";
 
-/** One place that knows a variant's face, so hover/disabled/ink stay in step. */
-export const buttonFace = (
-  variant: ButtonVariant,
-): { base: StyleProp<ViewStyle>; hover: StyleProp<ViewStyle>; ink: string; border: StyleProp<ViewStyle> } => {
-  switch (variant) {
-    case "secondary":
-      return {
-        base: { ...glassControl(), backgroundColor: color.secondary, borderColor: color.glassEdge },
-        hover: { backgroundColor: alpha(color.foreground, 0.12) },
-        ink: color.secondaryForeground,
-        border: {},
-      };
-    case "ghost":
-      return { base: {}, hover: { backgroundColor: color.hover }, ink: color.foreground, border: {} };
-    case "outline":
-      return {
-        base: { ...glassControl(), borderColor: color.border },
-        hover: { backgroundColor: alpha(color.foreground, 0.12) },
-        ink: color.foreground,
-        border: { borderWidth: 1, borderColor: color.border },
-      };
-    case "destructive":
-      return {
-        base: {
-          ...glassPrimary(),
-          backgroundColor: color.destructive,
-          borderColor: alpha(color.destructive, 0.55),
-        },
-        hover: { backgroundColor: alpha(color.destructive, 0.9) },
-        ink: color.destructiveForeground,
-        border: {},
-      };
-    case "link":
-      return { base: { backgroundColor: "transparent" }, hover: { opacity: 0.8 }, ink: color.primary, border: {} };
-    case "default":
-    default:
-      return {
-        base: glassPrimary(),
-        hover: { backgroundColor: alpha(color.primary, 0.92) },
-        ink: color.primaryForeground,
-        border: {},
-      };
-  }
+/** Keel's size ladder → Solid Glass's three control sizes. `field` (34px) and
+ * `default` (28px) both land on sg `md` (34px); `icon` is a square `md`. */
+const glassSizeOf = (size: ButtonSize | ControlSize | undefined): GlassControlSize =>
+  size === "sm" ? "sm" : size === "lg" ? "lg" : "md";
+
+/** Solid Glass's button metrics, repeated only so the composed label/icon use
+ * the same type sizes as the slot sg would have drawn. */
+const LABEL_PX: Record<GlassControlSize, number> = { sm: 12.5, md: 14, lg: 15 };
+const ICON_PX: Record<GlassControlSize, number> = { sm: 14, md: 16, lg: 18 };
+const ICON_BOX: Record<GlassControlSize, number> = { sm: 26, md: 32, lg: 38 };
+
+const variantOf = (variant: ButtonVariant): "primary" | "secondary" | "ghost" | "outline" | "destructive" =>
+  variant === "default" ? "primary" : variant === "link" ? "ghost" : variant;
+
+/** sg's `buttonInk`: primary ink on an unselected primary pane, the failure
+ * hue on an unselected destructive pane, foreground everywhere else. `link`
+ * keeps the kit's `primary` ink. */
+const inkOf = (variant: ButtonVariant, selected: boolean): string => {
+  if (variant === "link") return color.primary;
+  if (variant === "default" && !selected) return color.primaryForeground;
+  if (variant === "destructive" && !selected) return color.destructive;
+  return color.foreground;
 };
+
+/** One icon: the sg glyph when its table has a name for it, otherwise Keel's
+ * own drawing. `stroke` keeps Keel's 1.8 weight on both paths. */
+function Glyph(props: { name: IconName; size: number; tint: string }) {
+  const glass = glassIconName(props.name);
+  return glass === undefined ? (
+    <Icon name={props.name} size={props.size} tint={props.tint} />
+  ) : (
+    <GlassIcon name={glass} size={props.size} tint={props.tint} stroke={1.8} />
+  );
+}
 
 export function Button(props: {
   variant?: ButtonVariant;
@@ -118,77 +109,84 @@ export function Button(props: {
 }) {
   const variant = () => props.variant ?? "default";
   const size = () => props.size ?? "default";
-  const face = () => buttonFace(variant());
+  const glassSize = () => glassSizeOf(size());
   const square = () => size() === "icon";
-  const dimension = () => (square() ? controlHeight("default") : controlHeight(size() as ControlSize));
-  const iconPx = () => (square() ? controlIconSize("default") : controlIconSize(size() as ControlSize));
-  const feedback = useMotion();
-  // A tool inside a `ToolbarItem` grows to the 44px touch floor on a phone;
-  // the press target is the control itself, not the box around it.
+  const selected = () => Boolean(props.selected);
+  const ink = () => inkOf(variant(), selected());
   const toolTouch = TouchTargetContext();
+  // sg snapshots its variant/size and icon at mount (selected stays reactive
+  // through its own style binding); the key remounts the control when a
+  // snapshotted value changes. Everything else stays a binding.
+  const remountKey = () =>
+    `${variant()}|${size()}|${props.icon ?? ""}|${props.iconTrailing ?? ""}`;
 
-  return (
-    <NativeButton
-      testID={props.testID}
-      disabled={props.disabled}
-      selected={props.selected}
-      onPress={props.onPress}
-      accessibilityLabel={props.accessibilityLabel ?? props.label}
-      tooltip={props.tooltip}
-      hoverStyle={[face().hover, props.hoverStyle ?? null]}
-      // The press is feedback only: a scale and opacity that never move the
-      // button's box. A link is text, so it keeps the plain opacity.
-      activeStyle={[
-        feedback.active(variant() === "link" ? 1 : 0.985, 0.85),
-        props.activeStyle ?? null,
-      ]}
-      focusStyle={[focusRing(), props.focusStyle ?? null]}
-      style={[
-        {
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: space.xs,
-          height: dimension(),
-          minWidth: square() ? dimension() : undefined,
-          paddingHorizontal: square() ? space.none : controlPadding(size() as ControlSize),
-          borderRadius: controlRadius(square() ? "default" : (size() as ControlSize)),
-          borderCurve: "continuous",
-        },
-        feedback.transition(),
-        variant() === "link" ? { backgroundColor: "transparent" } : null,
-        face().base,
-        props.invalid ? invalidRing() : null,
-        withoutUndefined(props.style),
-        touchTargetStyle(toolTouch()),
-      ]}
-      disabledStyle={{ opacity: disabledOpacity }}
-    >
-      {props.loading ? (
-        <Spinner size={iconPx()} tint={face().ink} />
-      ) : props.icon ? (
-        <Icon name={props.icon} size={iconPx()} tint={face().ink} />
-      ) : null}
-      {props.label ? (
-        <Text
-          style={{
-            fontSize: typeScale.base,
-            fontWeight: weight.medium,
-            color: face().ink,
-            textDecorationLine: variant() === "link" ? "underline" : undefined,
-          }}
+  const button = (
+    <Each of={[remountKey()]} key={(key) => key}>
+      {() => (
+        <GlassButton
+          testID={props.testID}
+          variant={variantOf(variant())}
+          size={glassSize()}
+          disabled={props.disabled}
+          selected={props.selected}
+          loading={props.loading}
+          accessibilityLabel={props.accessibilityLabel ?? props.label}
+          onPress={props.onPress}
+          style={mergeStyle(
+            square()
+              ? { width: ICON_BOX[glassSize()], height: ICON_BOX[glassSize()], paddingHorizontal: space.none, gap: space.none }
+              : null,
+            props.invalid ? invalidRing() : null,
+            props.style,
+            props.focusStyle,
+            touchTargetStyle(toolTouch()),
+          )}
         >
-          {props.label}
-        </Text>
-      ) : null}
-      {props.children}
-      {props.iconTrailing ? <Icon name={props.iconTrailing} size={iconPx()} tint={face().ink} /> : null}
-    </NativeButton>
+          {props.loading ? null : props.icon ? <Glyph name={props.icon} size={ICON_PX[glassSize()]} tint={ink()} /> : null}
+          {props.label ? (
+            <Text
+              style={{
+                fontSize: LABEL_PX[glassSize()],
+                fontWeight: weight.medium,
+                color: ink(),
+                textDecorationLine: variant() === "link" ? "underline" : undefined,
+              }}
+            >
+              {props.label}
+            </Text>
+          ) : null}
+          {props.children}
+          {props.iconTrailing ? <Glyph name={props.iconTrailing} size={ICON_PX[glassSize()]} tint={ink()} /> : null}
+        </GlassButton>
+      )}
+    </Each>
+  );
+
+  return wrapButton(button, props);
+}
+
+/** Solid Glass has no tooltip/free hover/active props on Button, so those
+ * three call-site contracts are carried by wrapper Views around the sg control.
+ * The wrappers only exist when a call site uses one of them. */
+function wrapButton(
+  button: JSX.Element,
+  props: { tooltip?: JSX.Element; hoverStyle?: StyleProp<ViewStyle>; activeStyle?: StyleProp<ViewStyle> },
+): JSX.Element {
+  const withTooltip = (
+    <If when={props.tooltip !== undefined} else={button}>
+      <View tooltip={props.tooltip}>{button}</View>
+    </If>
+  );
+  return (
+    <If when={props.hoverStyle !== undefined || props.activeStyle !== undefined} else={withTooltip}>
+      <View hoverStyle={props.hoverStyle} activeStyle={props.activeStyle}>{withTooltip}</View>
+    </If>
   );
 }
 
 /** A vertical group of buttons that share edges (shadcn's `ButtonGroup` idea),
- * rendered as a row of kit Buttons with the middle radii cut. */
+ * rendered as a row of kit Buttons with the middle radii cut. Solid Glass has
+ * no group primitive, so this composition stays in the kit. */
 export function ButtonGroup(props: { children?: JSX.Element; style?: StyleProp<ViewStyle>; accessibilityLabel?: string }) {
   return (
     <View
@@ -200,7 +198,9 @@ export function ButtonGroup(props: { children?: JSX.Element; style?: StyleProp<V
   );
 }
 
-/** The primary icon affordance: a square, quiet Button at 28px. */
+/** The primary icon affordance. Mapped names use `sg.IconButton`; the 27
+ * Keel-only names fall back to `sg.Button` with Keel's glyph, so the square,
+ * ink, state and disabled semantics still come from Solid Glass. */
 export function IconButton(props: {
   icon: IconName;
   label: string;
@@ -214,19 +214,56 @@ export function IconButton(props: {
   style?: StyleProp<ViewStyle>;
   focusStyle?: StyleProp<ViewStyle>;
 }) {
+  const variant = () => props.variant ?? "ghost";
+  const glassSize = () => glassSizeOf(props.size ?? "default");
+  const selected = () => Boolean(props.selected);
+  const ink = () => inkOf(variant(), selected());
+  const toolTouch = TouchTargetContext();
+  const style = () => mergeStyle(props.style, props.focusStyle, touchTargetStyle(toolTouch()));
+  const glass = () => glassIconName(props.icon);
+
+  const button = (
+    <Each of={[`${variant()}|${glassSize()}|${props.icon}`]} key={(key) => key}>
+      {() => (
+        <If
+          when={glass() === undefined}
+          else={
+            <GlassIconButton
+              testID={props.testID}
+              icon={glass() ?? "x"}
+              accessibilityLabel={props.label}
+              variant={variantOf(variant())}
+              size={glassSize()}
+              disabled={props.disabled}
+              selected={props.selected}
+              onPress={props.onPress}
+              style={style()}
+            />
+          }
+        >
+          <GlassButton
+            testID={props.testID}
+            variant={variantOf(variant())}
+            size={glassSize()}
+            disabled={props.disabled}
+            selected={props.selected}
+            accessibilityLabel={props.label}
+            onPress={props.onPress}
+            style={mergeStyle(
+              { width: ICON_BOX[glassSize()], height: ICON_BOX[glassSize()], paddingHorizontal: space.none, gap: space.none },
+              style(),
+            )}
+          >
+            <Icon name={props.icon} size={ICON_PX[glassSize()]} tint={ink()} />
+          </GlassButton>
+        </If>
+      )}
+    </Each>
+  );
+
   return (
-    <Button
-      variant={props.variant ?? "ghost"}
-      size={props.size === undefined ? "icon" : props.size}
-      icon={props.icon}
-      accessibilityLabel={props.label}
-      disabled={props.disabled}
-      selected={props.selected}
-      onPress={props.onPress}
-      testID={props.testID}
-      tooltip={props.tooltip}
-      style={props.style}
-      focusStyle={props.focusStyle}
-    />
+    <If when={props.tooltip !== undefined} else={button}>
+      <View tooltip={props.tooltip}>{button}</View>
+    </If>
   );
 }
