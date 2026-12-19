@@ -78,6 +78,15 @@ func waitSQLiteLeaseExpiry(t *testing.T, st *Store, tenant, session uuid.UUID) {
 	}
 }
 
+func expireSQLiteRunLease(t *testing.T, st *Store, tenant, session uuid.UUID) {
+	t.Helper()
+	sqliteRunExec(t, st, tenant,
+		`UPDATE run_attempts SET lease_until = 1
+		  WHERE tenant_id = ?1 AND status IN ('running', 'canceling')
+		    AND run_id = (SELECT run_id FROM runs WHERE tenant_id = ?1 AND session_id = ?2)`,
+		tenant.String(), session.String())
+}
+
 func mustSQLiteRun(t *testing.T, st *Store, tenant, session uuid.UUID) Run {
 	t.Helper()
 	run, err := st.GetRun(context.Background(), tenant, session)
@@ -286,7 +295,7 @@ func TestSQLiteEnqueueRunPreservesLiveState(t *testing.T) {
 		}
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
+		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String())
 	sqliteRunExec(t, st, tenant,
 		`UPDATE runs SET status = 'failed' WHERE tenant_id = ?1 AND session_id = ?2`,
@@ -683,9 +692,7 @@ func TestSQLiteRequeueRun(t *testing.T) {
 
 	expired := newSession()
 	enqueueAndClaim(expired, time.Minute)
-	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET lease_until = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
-		tenant.String(), expired.String())
+	expireSQLiteRunLease(t, st, tenant, expired)
 	if outcome, err := st.RequeueRun(ctx, tenant, expired); err != nil || outcome.Status != "requeued" || outcome.Attempts != 0 {
 		t.Fatalf("expired requeue = %+v, %v", outcome, err)
 	}
@@ -715,7 +722,7 @@ func TestSQLiteRequeueRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
+		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String())
 	if outcome, err := st.RequeueRun(ctx, tenant, queued); err != nil || outcome.Status != "pending" {
 		t.Fatalf("queued requeue = %+v, %v", outcome, err)
@@ -745,10 +752,10 @@ func TestSQLiteRequeueRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'bogus' WHERE tenant_id = ?1 AND session_id = ?2`,
+		`UPDATE runs SET status = 'canceling' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), unknown.String())
 	if _, err := st.RequeueRun(ctx, tenant, unknown); err == nil ||
-		!strings.Contains(err.Error(), `unknown run status "bogus"`) {
+		!strings.Contains(err.Error(), `unknown run status "canceling"`) {
 		t.Fatalf("unknown status requeue = %v", err)
 	}
 }
@@ -794,7 +801,7 @@ func TestSQLiteCancelQueuedRun(t *testing.T) {
 
 	queued := newPending()
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
+		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String())
 	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, queued, ""); err != nil || !cancelled || status != RunFailed {
 		t.Fatalf("queued cancel = %v, %q, %v", cancelled, status, err)
@@ -853,7 +860,7 @@ func TestSQLiteParkRun(t *testing.T) {
 
 	queued := newPending()
 	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
+		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String())
 	if changed, err := st.ParkRun(ctx, tenant, queued, "x"); err != nil || changed {
 		t.Fatalf("queued park = %v, %v; placement owns queued rows", changed, err)
@@ -874,9 +881,7 @@ func TestSQLiteParkRun(t *testing.T) {
 	if _, err := st.ClaimRun(ctx, time.Minute); err != nil {
 		t.Fatal(err)
 	}
-	sqliteRunExec(t, st, tenant,
-		`UPDATE runs SET lease_until = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
-		tenant.String(), expired.String())
+	expireSQLiteRunLease(t, st, tenant, expired)
 	if changed, err := st.ParkRun(ctx, tenant, expired, "crashed"); err != nil || !changed {
 		t.Fatalf("expired park = %v, %v", changed, err)
 	}
@@ -998,7 +1003,7 @@ func TestSQLiteListSupervisorRuns(t *testing.T) {
 		`UPDATE runs SET updated_at = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantB.String(), failedOldB.String())
 	sqliteRunExec(t, st, tenantA,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = ?1 AND session_id = ?2`,
+		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenantA.String(), queuedA.String())
 
 	want := map[uuid.UUID]bool{
@@ -1216,9 +1221,7 @@ func TestSQLiteRunRestartDurability(t *testing.T) {
 
 	// An expired lease is also durable across a restart: the next process takes
 	// the row over and reports the reclaim.
-	sqliteRunExec(t, reopened, tenant,
-		`UPDATE runs SET lease_until = 1 WHERE tenant_id = ?1 AND session_id = ?2`,
-		tenant.String(), claimed.String())
+	expireSQLiteRunLease(t, reopened, tenant, claimed)
 	reopened.Close()
 	third := openSQLiteTestStore(t, path)
 	takeover, err := third.ClaimRun(ctx, time.Minute)

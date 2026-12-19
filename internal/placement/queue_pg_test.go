@@ -132,7 +132,7 @@ func TestPGQueuedReAdmissionCannotJumpTheQueue(t *testing.T) {
 	// The holder settles without a promotion pass; then the later queued run
 	// receives new input while a slot is free.
 	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'done', lease_until = NULL WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, holder); err != nil {
 		t.Fatal(err)
 	}
@@ -528,7 +528,7 @@ func TestPGQueuedHeadGetsAFreeSlotBeforeANewAdmission(t *testing.T) {
 	// The crash/reconfigure window: the holder's row is terminal, but no
 	// settlement/release promoted the queue yet.
 	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, holder); err != nil {
 		t.Fatalf("settle holder directly: %v", err)
 	}
@@ -619,7 +619,7 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 	// Make the waking row terminal inside its group: this is the state a wake
 	// must not turn back into an active run on its own.
 	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'done', queue_seq = NULL
+		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL
 		  WHERE tenant_id = $1 AND session_id = $2`, tenant, waking); err != nil {
 		t.Fatalf("settle waking directly: %v", err)
 	}
@@ -656,7 +656,7 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 	}
 	// When the quota frees too, the queued wake is promoted normally.
 	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, first); err != nil {
 		t.Fatalf("settle first holder directly: %v", err)
 	}
@@ -705,14 +705,14 @@ func TestPGPromotionRacingAUserMessageWakeDoesNotOversell(t *testing.T) {
 			t.Fatalf("iteration %d queue waking = %+v err=%v", iteration, admission, err)
 		}
 		if _, err := st.ControlDB().Exec(ctx,
-			`UPDATE runs SET status = 'done', queue_seq = NULL
+			`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL
 			  WHERE tenant_id = $1 AND session_id = $2`, tenant, waking); err != nil {
 			t.Fatalf("iteration %d settle waking: %v", iteration, err)
 		}
 		// The crash window: the holder is terminal, the queue is not promoted,
 		// and the quota is lowered to the single slot the earlier entry gets.
 		if _, err := st.ControlDB().Exec(ctx,
-			`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL WHERE tenant_id = $1 AND session_id = $2`,
 			tenant, holder); err != nil {
 			t.Fatalf("iteration %d settle holder: %v", iteration, err)
 		}

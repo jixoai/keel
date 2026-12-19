@@ -377,7 +377,7 @@ func (t *sqliteTxn) Append(ctx context.Context, kind EventKind, payload json.Raw
 		return 0, fmt.Errorf("kernel: insert event: %w", sqliteFail(err))
 	}
 	if kind == KindUserMessage {
-		if err := t.wakeRun(ctx, now); err != nil {
+		if err := t.wakeRun(ctx, now, kernelInputTitle(payload)); err != nil {
 			return 0, err
 		}
 	}
@@ -404,69 +404,11 @@ func (t *sqliteTxn) Append(ctx context.Context, kind EventKind, payload json.Raw
 // The external predicate stays in both statements as the second line of
 // defence; this transaction's writer lock already excludes a concurrent
 // state_owner change, so `t.stateOwner` is the authoritative pre-check.
-func (t *sqliteTxn) wakeRun(ctx context.Context, now int64) error {
+func (t *sqliteTxn) wakeRun(ctx context.Context, now int64, inputTitle string) error {
 	if t.stateOwner == StateOwnerExternal {
 		return nil
 	}
-	var (
-		status   string
-		rawGroup string
-	)
-	err := t.txn.QueryRow(ctx,
-		`SELECT status, COALESCE(group_id, '') FROM runs
-		  WHERE tenant_id = ?1 AND session_id = ?2`,
-		t.tenantID.String(), t.sessionID.String()).Scan(&status, &rawGroup)
-	switch {
-	case errors.Is(err, storage.ErrNotFound):
-		// No row yet: fall through to the bare-commit upsert.
-	case err != nil:
-		return fmt.Errorf("kernel: read run for wake: %w", sqliteFail(err))
-	case rawGroup != "" && (status == RunStatusDone || status == RunStatusFailed):
-		queueSeq, err := sqliteAllocatePlacementQueueSeq(ctx, t.txn, t.tenantID)
-		if err != nil {
-			return err
-		}
-		tag, err := t.txn.Exec(ctx,
-			`UPDATE runs
-			    SET status = 'queued', queue_seq = ?3, pending_input = 1, updated_at = ?4
-			  WHERE tenant_id = ?1 AND session_id = ?2
-			    AND status IN ('done', 'failed') AND group_id IS NOT NULL
-			    AND NOT EXISTS (
-			        SELECT 1 FROM sessions
-			        WHERE tenant_id = ?1 AND session_id = ?2 AND state_owner = 'external')`,
-			t.tenantID.String(), t.sessionID.String(), queueSeq, now)
-		if err != nil {
-			return fmt.Errorf("kernel: wake run: %w", sqliteFail(err))
-		}
-		if tag.RowsAffected() == 1 {
-			return nil
-		}
-		// A row changed status between the pre-read and the guarded update (only
-		// another process on the same file could do that; this profile does not
-		// support it). Fall through to the upsert, which re-reads the live status
-		// and keeps a running/queued row intact.
-	}
-	// The wake is one upsert under the writer lock this transaction already
-	// holds: there is no window where the client's message is committed but no
-	// run is queued for it. The external predicate is repeated on the INSERT and
-	// on the conflict update so a session that became external cannot be woken.
-	if _, err := t.txn.Exec(ctx,
-		`INSERT INTO runs (tenant_id, session_id, status, pending_input, created_at, updated_at)
-		 SELECT ?1, ?2, 'pending', 1, ?3, ?3
-		 WHERE NOT EXISTS (
-		     SELECT 1 FROM sessions
-		     WHERE tenant_id = ?1 AND session_id = ?2 AND state_owner = 'external')
-		 ON CONFLICT (tenant_id, session_id) DO UPDATE
-		 SET status = CASE
-		         WHEN runs.status = 'running' THEN 'running'
-		         WHEN runs.status = 'queued' THEN 'queued'
-		         ELSE 'pending' END,
-		     pending_input = 1,
-		     updated_at = excluded.updated_at
-		 WHERE NOT EXISTS (
-		     SELECT 1 FROM sessions
-		     WHERE tenant_id = ?1 AND session_id = ?2 AND state_owner = 'external')`,
-		t.tenantID.String(), t.sessionID.String(), now); err != nil {
+	if err := kernelWakeRun(ctx, t.txn, true, t.tenantID, t.sessionID, t.stateOwner, time.UnixMicro(now).UTC(), inputTitle); err != nil {
 		return fmt.Errorf("kernel: wake run: %w", sqliteFail(err))
 	}
 	return nil

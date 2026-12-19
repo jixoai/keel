@@ -195,8 +195,10 @@ func (f *sqliteLeaseFixture) expire(t *testing.T, scope Scope, token OwnerToken)
 		 WHERE tenant_id = ?1 AND session_id = ?2 AND owner = ?4 AND owner_epoch = ?5`,
 		scope.TenantID.String(), scope.SessionID.String(), past, token.Owner, token.Epoch)
 	f.execTenant(t, scope.TenantID,
-		`UPDATE runs SET lease_until = ?3
-		 WHERE tenant_id = ?1 AND session_id = ?2`,
+		`UPDATE run_attempts SET lease_until = ?3
+		 WHERE tenant_id = ?1 AND status IN ('running', 'canceling')
+		   AND run_id = (SELECT s.head_run_id FROM sessions s
+		                  WHERE s.tenant_id = ?1 AND s.session_id = ?2)`,
 		scope.TenantID.String(), scope.SessionID.String(), past)
 }
 
@@ -992,8 +994,7 @@ func TestSQLiteLeaseGlobalRescanAfterLostCandidate(t *testing.T) {
 	for _, statement := range []string{
 		`UPDATE sessions SET owner = 'runtime-other', owner_epoch = 1, lease_until = ?3, updated_at = ?4
 		 WHERE tenant_id = ?1 AND session_id = ?2`,
-		`UPDATE runs SET status = 'running', attempts = attempts + 1,
-		                 owner = 'runtime-other', owner_epoch = 1, lease_until = ?3, updated_at = ?4
+		`UPDATE runs SET status = 'running', attempt_count = attempt_count + 1, updated_at = ?4
 		 WHERE tenant_id = ?1 AND session_id = ?2`,
 	} {
 		if _, err := txn.Exec(ctx, statement,

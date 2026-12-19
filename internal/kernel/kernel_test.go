@@ -1406,7 +1406,7 @@ func TestClaimDoesNotResurrectSettledRun(t *testing.T) {
 		// Settle the run the way an unfenced writer (a drained runtime's legacy
 		// finish) would, then let the claim's write proceed.
 		if _, err := tx.Exec(ctx,
-			`UPDATE runs SET status = 'done', lease_until = NULL WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
 			h.scope.TenantID, h.scope.SessionID); err != nil {
 			t.Fatal(err)
 		}
@@ -1474,9 +1474,18 @@ func TestClaimRefusesARunWithALiveMirror(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := h.st.PoolForTest().Exec(ctx,
-				`UPDATE runs SET status = 'running', attempts = 3, owner = 'runtime-ghost', owner_epoch = 7,
-				                  lease_until = now() + interval '1 hour'
+				`UPDATE runs SET status = 'running', attempt_count = 3
 				 WHERE tenant_id = $1 AND session_id = $2`,
+				h.scope.TenantID, h.scope.SessionID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.st.PoolForTest().Exec(ctx,
+				`INSERT INTO run_attempts (tenant_id, attempt_id, run_id, owner, lease_epoch,
+				        status, lease_until, started_at)
+				 SELECT $1, gen_random_uuid(), s.head_run_id, 'runtime-ghost', 7,
+				        'running', now() + interval '1 hour', now()
+				   FROM sessions s
+				  WHERE s.tenant_id = $1 AND s.session_id = $2`,
 				h.scope.TenantID, h.scope.SessionID); err != nil {
 				t.Fatal(err)
 			}
@@ -1515,6 +1524,9 @@ func TestEventKindsMatchStore(t *testing.T) {
 		KindRunStarted:           store.EventRunStarted,
 		KindRunFailed:            store.EventRunFailed,
 		KindRunFinished:          store.EventRunFinished,
+		KindRunCancelRequested:   store.EventRunCancelRequested,
+		KindRunCanceled:          store.EventRunCanceled,
+		KindRunAdmissionFailed:   store.EventRunAdmissionFailed,
 		KindExternalEvent:        store.EventExternalEvent,
 		KindTeamStarted:          store.EventTeamStarted,
 		KindAgentDispatch:        store.EventAgentDispatch,
@@ -1619,7 +1631,8 @@ func TestCommitClassesAndEdgeWhitelist(t *testing.T) {
 			KindResumeAttempt, KindNotificationAck, KindNotificationPushSent,
 			KindInputEdit, KindInputWithdraw,
 			KindSessionFrozen, KindSessionUnfrozen,
-			KindTeamStarted, KindAgentDispatch, KindAgentMessage:
+			KindTeamStarted, KindAgentDispatch, KindAgentMessage,
+			KindRunCancelRequested, KindRunCanceled, KindRunAdmissionFailed:
 			want = ClassSystem
 		}
 		if class != want {

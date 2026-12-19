@@ -246,8 +246,8 @@ const sqliteInsertTaskEventSQL = `INSERT INTO task_events (tenant_id, session_id
 	 ON CONFLICT (tenant_id, session_id, seq) DO NOTHING`
 
 const sqliteUpsertTaskCardSQL = `INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
-	                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
-	 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?12)
+	                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at, idempotency_key)
+	 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?12,?13)
 	 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
 	   parent_task_id = CASE WHEN excluded.updated_seq >= task_cards.updated_seq
 	                         THEN COALESCE(excluded.parent_task_id, task_cards.parent_task_id)
@@ -258,6 +258,7 @@ const sqliteUpsertTaskCardSQL = `INSERT INTO task_cards (tenant_id, session_id, 
 	   created_seq    = CASE WHEN excluded.created_seq > 0 AND task_cards.created_seq = 0 THEN excluded.created_seq ELSE task_cards.created_seq END,
 	   updated_seq    = MAX(task_cards.updated_seq, excluded.updated_seq),
 	   closed_seq     = MAX(task_cards.closed_seq, excluded.closed_seq),
+	   idempotency_key = CASE WHEN excluded.idempotency_key <> '' THEN excluded.idempotency_key ELSE task_cards.idempotency_key END,
 	   updated_at     = CASE WHEN excluded.updated_seq >= task_cards.updated_seq THEN ?12 ELSE task_cards.updated_at END`
 
 // applyTaskProjection is the SQLite form of Store.ApplyTaskProjection: the
@@ -267,7 +268,7 @@ func (b *sqliteBackend) applyTaskProjection(ctx context.Context, tenantID, sessi
 	now := microsNow()
 	var parent any
 	cardID := uuid.Nil
-	var title, status, origin string
+	var title, status, origin, idempotencyKey string
 	var originSeq, createdSeq, updatedSeq, closedSeq int64
 	if card != nil {
 		if card.ParentTaskID != nil {
@@ -275,6 +276,7 @@ func (b *sqliteBackend) applyTaskProjection(ctx context.Context, tenantID, sessi
 		}
 		cardID, title, status, origin = card.TaskID, card.Title, card.Status, card.Origin
 		originSeq, createdSeq, updatedSeq, closedSeq = card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq
+		idempotencyKey = card.IdempotencyKey
 	}
 	return b.withTenantWrite(ctx, tenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx, sqliteInsertTaskEventSQL,
@@ -287,7 +289,7 @@ func (b *sqliteBackend) applyTaskProjection(ctx context.Context, tenantID, sessi
 		}
 		if _, err := db.Exec(ctx, sqliteUpsertTaskCardSQL,
 			tenantID.String(), sessionID.String(), cardID.String(), parent, title, status,
-			origin, originSeq, createdSeq, updatedSeq, closedSeq, now); err != nil {
+			origin, originSeq, createdSeq, updatedSeq, closedSeq, now, idempotencyKey); err != nil {
 			return fmt.Errorf("store: upsert task card: %w", err)
 		}
 		return nil
@@ -466,11 +468,11 @@ func (b *sqliteBackend) replaceTaskSessionProjection(ctx context.Context, tenant
 		for _, card := range cards {
 			if _, err := tx.Exec(ctx,
 				`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
-				                         origin, origin_seq, created_seq, updated_seq, closed_seq)
-				 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)`,
+				                         origin, origin_seq, created_seq, updated_seq, closed_seq, idempotency_key)
+				 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)`,
 				card.TenantID.String(), card.SessionID.String(), card.TaskID.String(),
 				nullableTaskUUID(card.ParentTaskID), card.Title, card.Status,
-				card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq); err != nil {
+				card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq, card.IdempotencyKey); err != nil {
 				return fmt.Errorf("store: rewrite task projection: %w", err)
 			}
 		}

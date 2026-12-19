@@ -323,19 +323,20 @@ func (s *Store) ListSubmissions(ctx context.Context, tenantID, sessionID uuid.UU
 
 // TaskCardRow is one current-state task card.
 type TaskCardRow struct {
-	TenantID     uuid.UUID
-	SessionID    uuid.UUID
-	TaskID       uuid.UUID
-	ParentTaskID *uuid.UUID
-	Title        string
-	Status       string
-	Origin       string
-	OriginSeq    int64
-	CreatedSeq   int64
-	UpdatedSeq   int64
-	ClosedSeq    int64
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	TenantID       uuid.UUID
+	SessionID      uuid.UUID
+	TaskID         uuid.UUID
+	ParentTaskID   *uuid.UUID
+	Title          string
+	Status         string
+	Origin         string
+	OriginSeq      int64
+	CreatedSeq     int64
+	UpdatedSeq     int64
+	ClosedSeq      int64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	IdempotencyKey string
 }
 
 // TaskEventRow is one materialized task.* event. Seq is the ledger sequence.
@@ -353,13 +354,13 @@ type TaskEventRow struct {
 var ErrTaskCardNotFound = errors.New("store: task card not found")
 
 const taskCardColumns = `tenant_id, session_id, task_id, parent_task_id, title, status,
-	origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at`
+	origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at, idempotency_key`
 
 func scanTaskCardRow(row storage.Row) (TaskCardRow, error) {
 	var out TaskCardRow
 	err := row.Scan(&out.TenantID, &out.SessionID, &out.TaskID, &out.ParentTaskID, &out.Title,
 		&out.Status, &out.Origin, &out.OriginSeq, &out.CreatedSeq, &out.UpdatedSeq,
-		&out.ClosedSeq, &out.CreatedAt, &out.UpdatedAt)
+		&out.ClosedSeq, &out.CreatedAt, &out.UpdatedAt, &out.IdempotencyKey)
 	if err != nil {
 		return TaskCardRow{}, err
 	}
@@ -472,7 +473,7 @@ func (s *Store) ListTaskCardRowsInCreationOrder(ctx context.Context, tenantID, s
 }
 
 const childTaskCardColumns = `c.tenant_id, c.session_id, c.task_id, c.parent_task_id, c.title, c.status,
-	c.origin, c.origin_seq, c.created_seq, c.updated_seq, c.closed_seq, c.created_at, c.updated_at`
+	c.origin, c.origin_seq, c.created_seq, c.updated_seq, c.closed_seq, c.created_at, c.updated_at, c.idempotency_key`
 
 // taskCardQuerier is the query seam both the operator pool and a tenant
 // transaction satisfy.
@@ -632,8 +633,8 @@ const insertTaskEventSQL = `INSERT INTO task_events (tenant_id, session_id, seq,
 // the row already carries) never rewrites newer state: the row is the
 // projection of the highest sequence applied so far.
 const upsertTaskCardSQL = `INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
-	                         origin, origin_seq, created_seq, updated_seq, closed_seq)
-	 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+	                         origin, origin_seq, created_seq, updated_seq, closed_seq, idempotency_key)
+	 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 	 ON CONFLICT (tenant_id, session_id, task_id) DO UPDATE SET
 	   parent_task_id = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq
 	                         THEN COALESCE(EXCLUDED.parent_task_id, task_cards.parent_task_id)
@@ -644,6 +645,7 @@ const upsertTaskCardSQL = `INSERT INTO task_cards (tenant_id, session_id, task_i
 	   created_seq    = CASE WHEN EXCLUDED.created_seq > 0 AND task_cards.created_seq = 0 THEN EXCLUDED.created_seq ELSE task_cards.created_seq END,
 	   updated_seq    = GREATEST(task_cards.updated_seq, EXCLUDED.updated_seq),
 	   closed_seq     = GREATEST(task_cards.closed_seq, EXCLUDED.closed_seq),
+	   idempotency_key = CASE WHEN EXCLUDED.idempotency_key <> '' THEN EXCLUDED.idempotency_key ELSE task_cards.idempotency_key END,
 	   updated_at     = CASE WHEN EXCLUDED.updated_seq >= task_cards.updated_seq THEN now() ELSE task_cards.updated_at END`
 
 // ApplyTaskProjection materializes one committed task event together with the
@@ -676,6 +678,9 @@ func (s *Store) ApplyTaskProjection(ctx context.Context, tenantID, sessionID uui
 		return fmt.Errorf("store: begin task projection tx: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	if err := lockTaskProjectionSession(ctx, tx, tenantID, sessionID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, insertTaskEventSQL,
 		event.TenantID, event.SessionID, event.Seq, event.TaskID, event.Kind, jsonOrNil(event.Payload)); err != nil {
 		return fmt.Errorf("store: insert task event: %w", err)
@@ -683,7 +688,7 @@ func (s *Store) ApplyTaskProjection(ctx context.Context, tenantID, sessionID uui
 	if card != nil {
 		if _, err := tx.Exec(ctx, upsertTaskCardSQL,
 			card.TenantID, card.SessionID, card.TaskID, card.ParentTaskID, card.Title, card.Status,
-			card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq); err != nil {
+			card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq, card.IdempotencyKey); err != nil {
 			return fmt.Errorf("store: upsert task card: %w", err)
 		}
 	}
@@ -702,7 +707,7 @@ func (s *Store) UpsertTaskCardRow(ctx context.Context, row TaskCardRow) error {
 	}
 	_, err := s.pool.Exec(ctx, upsertTaskCardSQL,
 		row.TenantID, row.SessionID, row.TaskID, row.ParentTaskID, row.Title, row.Status,
-		row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq)
+		row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq, row.IdempotencyKey)
 	if err != nil {
 		return fmt.Errorf("store: upsert task card: %w", err)
 	}
@@ -726,6 +731,21 @@ func (s *Store) InsertTaskEventRow(ctx context.Context, row TaskEventRow) error 
 	return nil
 }
 
+// lockTaskProjectionSession serializes projection materialization and rebuilds
+// for one session: a rebuild deletes and reinserts the session's rows, so an
+// apply racing it would otherwise collide on the task_events primary key. The
+// session row is the same linearization point the kernel and lifecycle writes
+// use.
+func lockTaskProjectionSession(ctx context.Context, tx storage.Tx, tenantID, sessionID uuid.UUID) error {
+	var one int
+	if err := tx.QueryRow(ctx,
+		`SELECT 1 FROM sessions WHERE tenant_id=$1 AND session_id=$2 FOR UPDATE`,
+		tenantID, sessionID).Scan(&one); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("store: lock task projection session: %w", err)
+	}
+	return nil
+}
+
 // ReplaceTaskSessionProjection swaps one session's projection for a fresh one in
 // a single transaction: delete, then insert the rebuilt rows. Rebuilds are
 // therefore idempotent (running twice yields the same rows), and a crash can
@@ -739,6 +759,9 @@ func (s *Store) ReplaceTaskSessionProjection(ctx context.Context, tenantID, sess
 		return fmt.Errorf("store: begin task projection tx: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	if err := lockTaskProjectionSession(ctx, tx, tenantID, sessionID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx,
 		`DELETE FROM task_events WHERE tenant_id=$1 AND session_id=$2`, tenantID, sessionID); err != nil {
 		return fmt.Errorf("store: clear task events: %w", err)
@@ -751,10 +774,10 @@ func (s *Store) ReplaceTaskSessionProjection(ctx context.Context, tenantID, sess
 	for _, card := range cards {
 		batch.Queue(
 			`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id, title, status,
-			                         origin, origin_seq, created_seq, updated_seq, closed_seq)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+			                         origin, origin_seq, created_seq, updated_seq, closed_seq, idempotency_key)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
 			card.TenantID, card.SessionID, card.TaskID, card.ParentTaskID, card.Title, card.Status,
-			card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq)
+			card.Origin, card.OriginSeq, card.CreatedSeq, card.UpdatedSeq, card.ClosedSeq, card.IdempotencyKey)
 	}
 	for _, event := range events {
 		batch.Queue(

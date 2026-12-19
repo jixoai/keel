@@ -164,7 +164,7 @@ func TestPGConcurrentClaimsSingleWinner(t *testing.T) {
 	tenant := pgTenant(t, st)
 	groupA := mustGroup(t, svc, tenant, "pg-race-a", 0)
 	groupB := mustGroup(t, svc, tenant, "pg-race-b", 0)
-	session := uuid.New()
+	session := pgSession(t, st, tenant)
 
 	const claims = 24
 	var wins, conflicts atomic.Int32
@@ -237,7 +237,7 @@ func TestPGRunSlotGroupLimit(t *testing.T) {
 	ctx := context.Background()
 	tenant := pgTenant(t, st)
 	group := mustGroup(t, svc, tenant, "pg-slots", 1)
-	s1, s2 := uuid.New(), uuid.New()
+	s1, s2 := pgSession(t, st, tenant), pgSession(t, st, tenant)
 	for _, session := range []uuid.UUID{s1, s2} {
 		mustJoin(t, svc, tenant, session, group.GroupID, "w1", time.Minute)
 	}
@@ -245,7 +245,7 @@ func TestPGRunSlotGroupLimit(t *testing.T) {
 		t.Fatalf("first admit: %v", err)
 	}
 	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'running', lease_until = now() + interval '5 seconds'
+		`UPDATE runs SET status = 'running'
 		  WHERE tenant_id = $1 AND session_id = $2`, tenant, s1); err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestPGRunSlotGroupLimit(t *testing.T) {
 	}
 
 	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'done', lease_until = NULL
+		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL
 		  WHERE tenant_id = $1 AND session_id = $2`, tenant, s1); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestPGTenantQuotaAcrossGroupsNoOversell(t *testing.T) {
 	tenant := pgTenant(t, st)
 	groupA := mustGroup(t, svc, tenant, "pg-quota-a", 0)
 	groupB := mustGroup(t, svc, tenant, "pg-quota-b", 0)
-	sessions := []uuid.UUID{uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()}
+	sessions := []uuid.UUID{pgSession(t, st, tenant), pgSession(t, st, tenant), pgSession(t, st, tenant), pgSession(t, st, tenant), pgSession(t, st, tenant)}
 	for i, session := range sessions {
 		group := groupA.GroupID
 		if i%2 == 1 {
@@ -336,7 +336,7 @@ func TestPGConcurrentAdmissionsNoOversell(t *testing.T) {
 	groupB := mustGroup(t, svc, tenant, "pg-race-slot-b", 0)
 	sessions := make([]uuid.UUID, 30)
 	for i := range sessions {
-		sessions[i] = uuid.New()
+		sessions[i] = pgSession(t, st, tenant)
 		group := groupA.GroupID
 		if i%2 == 1 {
 			group = groupB.GroupID
@@ -389,7 +389,7 @@ func TestPGConcurrentAdmissionsNoOversell(t *testing.T) {
 	limited := mustGroup(t, groupSvc, groupTenant, "pg-race-g", 3)
 	groupSessions := make([]uuid.UUID, 20)
 	for i := range groupSessions {
-		groupSessions[i] = uuid.New()
+		groupSessions[i] = pgSession(t, st, groupTenant)
 		mustJoin(t, groupSvc, groupTenant, groupSessions[i], limited.GroupID, "w1", time.Minute)
 	}
 	admitted.Store(0)
@@ -434,7 +434,7 @@ func TestPGDrainingGroup(t *testing.T) {
 	ctx := context.Background()
 	tenant := pgTenant(t, st)
 	group := mustGroup(t, svc, tenant, "pg-drain", 0)
-	existing := uuid.New()
+	existing := pgSession(t, st, tenant)
 	placed := mustJoin(t, svc, tenant, existing, group.GroupID, "w1", time.Minute)
 
 	if _, err := svc.SetGroupStatus(ctx, tenant, group.GroupID, StatusDraining); err != nil {

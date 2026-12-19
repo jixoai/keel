@@ -358,45 +358,7 @@ func (t *pgTxn) Append(ctx context.Context, kind EventKind, payload json.RawMess
 		return 0, fmt.Errorf("kernel: insert event: %w", pgFail(err))
 	}
 	if kind == KindUserMessage {
-		// Edge input wakes the run in the SAME transaction as the append: there
-		// is no window where the client's message is committed but no run is
-		// queued for it, so a crash between the commit and the HTTP layer's
-		// bookkeeping cannot strand the input. A running run keeps running —
-		// its finish probe (read-through watermark) decides whether this input
-		// needs another turn — a placement-queued run keeps waiting (promotion,
-		// not this wake, makes it claimable), and an external session is never
-		// enqueued (it has no native run/lease flow).
-		//
-		// A run that already reached a terminal state inside a placement group
-		// is queued, never made pending: the wake would otherwise create an
-		// active row outside the placement gate and could oversell the tenant's
-		// run quota by one while a promotion counted slots. The queue entry is
-		// the same durable FIFO row the gate writes; the quota-guarded promotion
-		// (under the placement lock) is what makes it claimable. A session that
-		// never had a run row keeps the M1 bare-commit wake (pending), because
-		// the kernel cannot invent a placement for it.
-		if _, err := t.tx.Exec(ctx,
-			`INSERT INTO runs (tenant_id, session_id, status, pending_input)
-			 SELECT $1, $2, 'pending', true
-			 WHERE NOT EXISTS (
-			     SELECT 1 FROM sessions
-			     WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')
-			 ON CONFLICT (tenant_id, session_id) DO UPDATE
-			 SET status = CASE
-			         WHEN runs.status = 'running' THEN 'running'
-			         WHEN runs.status = 'queued' THEN 'queued'
-			         WHEN runs.status IN ('done', 'failed') AND runs.group_id IS NOT NULL THEN 'queued'
-			         ELSE 'pending' END,
-			     queue_seq = CASE
-			         WHEN runs.status IN ('done', 'failed') AND runs.group_id IS NOT NULL
-			             THEN nextval('runs_queue_seq')
-			         ELSE runs.queue_seq END,
-			     pending_input = true,
-			     updated_at = now()
-			 WHERE NOT EXISTS (
-			     SELECT 1 FROM sessions
-			     WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')`,
-			t.tenantID, t.sessionID); err != nil {
+		if err := kernelWakeRun(ctx, t.tx, false, t.tenantID, t.sessionID, t.stateOwner, time.Now().UTC(), kernelInputTitle(payload)); err != nil {
 			return 0, fmt.Errorf("kernel: wake run: %w", pgFail(err))
 		}
 	}
@@ -971,8 +933,11 @@ func (s *PGStore) SessionExists(ctx context.Context, tenantID, sessionID uuid.UU
 // be resurrected. The lease columns here are the runs mirror; the authority is
 // the session row, which the claim holds.
 func claimablePredicate(alias string) string {
-	return alias + `status = 'pending' OR (` + alias + `status = 'running' AND (` +
-		alias + `lease_until IS NULL OR ` + alias + `lease_until < now()))`
+	return alias + `status = 'pending' OR (` + alias + `status = 'running' AND NOT EXISTS (
+		SELECT 1 FROM run_attempts la
+		 WHERE la.tenant_id = ` + alias + `tenant_id AND la.run_id = ` + alias + `run_id
+		   AND la.status IN ('running', 'canceling')
+		   AND la.lease_until IS NOT NULL AND la.lease_until > now()))`
 }
 
 // claimCandidate picks one runnable run and locks its session row, skipping
@@ -982,6 +947,7 @@ func claimablePredicate(alias string) string {
 var claimCandidate = `SELECT r.tenant_id, r.session_id
 	FROM runs r
 	JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+	                AND s.head_run_id = r.run_id
 	WHERE (` + claimablePredicate("r.") + `)
 	  AND (s.lease_until IS NULL OR s.lease_until < now())
 	  AND s.state_owner <> 'external'
@@ -1117,8 +1083,16 @@ func (s *PGStore) claimScope(ctx context.Context, scope Scope, owner string, ttl
 		// fails closed instead of overwriting a run some writer still holds.
 		var mirrorLive bool
 		err = tx.QueryRow(ctx,
-			`SELECT COALESCE(status = 'running' AND lease_until > now(), false)
-			 FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+			`SELECT COALESCE(r.status = 'running' AND EXISTS (
+			         SELECT 1 FROM run_attempts la
+			          WHERE la.tenant_id = r.tenant_id AND la.run_id = r.run_id
+			            AND la.status IN ('running', 'canceling')
+			            AND la.lease_until IS NOT NULL AND la.lease_until > now()
+			     ), false)
+			 FROM runs r
+			 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+			                AND s.head_run_id = r.run_id
+			 WHERE r.tenant_id = $1 AND r.session_id = $2`,
 			scope.TenantID, scope.SessionID).Scan(&mirrorLive)
 		if errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("kernel: claim scope: %w", ErrNoRunnable)
@@ -1157,22 +1131,31 @@ func (s *PGStore) claimScope(ctx context.Context, scope Scope, owner string, ttl
 // resurrecting a settled run.
 func claimLocked(ctx context.Context, tx storage.Tx, scope Scope, owner string, ttl time.Duration) (Lease, error) {
 	var (
-		epoch         int64
-		until         time.Time
+		runID         uuid.UUID
+		previous      string
 		pendingInput  bool
 		readWatermark int64
 	)
-	// Read the unread-input fact under the session lock, before the guarded run
-	// write. The claim only DELIVERS it: clearing it here would lose the input
-	// if this attempt is abandoned (drain, crash) before it reads the log — the
-	// next claim must still see "there is input you have not proven read".
-	// Only a Finish whose read-through watermark covers every input clears it.
-	if err := tx.QueryRow(ctx,
-		`SELECT pending_input, read_watermark FROM runs
-		 WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
-		scope.TenantID, scope.SessionID).Scan(&pendingInput, &readWatermark); err != nil {
+	// Read the unread-input fact and run identity under the session lock. A
+	// missing head run means the candidate vanished.
+	err := tx.QueryRow(ctx,
+		`SELECT r.run_id, r.status, r.pending_input, r.read_watermark
+		 FROM runs r
+		 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+		                AND s.head_run_id = r.run_id
+		 WHERE r.tenant_id = $1 AND r.session_id = $2
+		 FOR UPDATE OF r`,
+		scope.TenantID, scope.SessionID).Scan(&runID, &previous, &pendingInput, &readWatermark)
+	if errors.Is(err, storage.ErrNotFound) {
+		return Lease{}, errClaimCandidateLost
+	}
+	if err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim pending input: %w", pgFail(err))
 	}
+	var (
+		epoch int64
+		until time.Time
+	)
 	if err := tx.QueryRow(ctx,
 		`UPDATE sessions SET owner = $3, owner_epoch = owner_epoch + 1,
 		                     lease_until = now() + $4::interval, updated_at = now()
@@ -1181,35 +1164,31 @@ func claimLocked(ctx context.Context, tx storage.Tx, scope Scope, owner string, 
 		scope.TenantID, scope.SessionID, owner, ttl.String()).Scan(&epoch, &until); err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim epoch: %w", pgFail(err))
 	}
-	// Reclaimed reports whether this claim took over a run that was still
-	// running (its lease had expired). The mirror is only written under this
-	// session lock, so reading it here is consistent with the guarded write.
-	var previous string
-	err := tx.QueryRow(ctx,
-		`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
-		scope.TenantID, scope.SessionID).Scan(&previous)
-	if errors.Is(err, storage.ErrNotFound) {
-		return Lease{}, errClaimCandidateLost
-	}
-	if err != nil {
-		return Lease{}, fmt.Errorf("kernel: claim previous status: %w", pgFail(err))
-	}
 	tag, err := tx.Exec(ctx,
-		`UPDATE runs SET status = 'running',
-		                 attempts = attempts + 1,
-		                 owner = $3, owner_epoch = $4, lease_until = $5,
-		                 -- A new claim invalidates the previous owner's loadout
-		                 -- pin; the new owner writes its own (PinRunLoadout).
-		                 loadout_id = NULL, loadout_revision = 0,
-		                 loadout_generation = 0, loadout_owner_epoch = 0,
-		                 updated_at = now()
-		 WHERE tenant_id = $1 AND session_id = $2 AND (`+claimablePredicate("")+`)`,
-		scope.TenantID, scope.SessionID, owner, epoch, until)
+		`UPDATE runs AS r SET status = 'running', attempt_count = attempt_count + 1, updated_at = now()
+		 WHERE r.tenant_id = $1 AND r.run_id = $2 AND (`+claimablePredicate("r.")+`)`,
+		scope.TenantID, runID)
 	if err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim run: %w", pgFail(err))
 	}
 	if tag.RowsAffected() == 0 {
 		return Lease{}, errClaimCandidateLost
+	}
+	// Takeover abandons the expired active attempt before inserting the new one
+	// (one-active-attempt partial unique + historical audit).
+	if _, err := tx.Exec(ctx,
+		`UPDATE run_attempts SET status = 'abandoned', outcome = 'abandoned',
+		        lease_until = NULL, ended_at = now()
+		  WHERE tenant_id = $1 AND run_id = $2 AND status IN ('running', 'canceling')`,
+		scope.TenantID, runID); err != nil {
+		return Lease{}, fmt.Errorf("kernel: claim abandon attempt: %w", pgFail(err))
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO run_attempts (tenant_id, attempt_id, run_id, owner, lease_epoch,
+		        status, lease_until, started_at)
+		 VALUES ($1, $2, $3, $4, $5, 'running', $6, now())`,
+		scope.TenantID, uuid.New(), runID, owner, epoch, until); err != nil {
+		return Lease{}, fmt.Errorf("kernel: claim attempt (session=%s run=%s epoch=%d): %w", scope.SessionID, runID, epoch, pgFail(err))
 	}
 	return Lease{Scope: scope, Token: OwnerToken{Owner: owner, Epoch: epoch}, Until: until,
 		Reclaimed: previous == RunStatusRunning, PendingInput: pendingInput,
@@ -1253,10 +1232,12 @@ func (s *PGStore) renew(ctx context.Context, lease Lease, ttl time.Duration) (Le
 			return fmt.Errorf("kernel: renew: %w", pgFail(err))
 		}
 		if _, err := tx.Exec(ctx,
-			`UPDATE runs SET lease_until = $3, updated_at = now()
-			 WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE run_attempts SET lease_until = $3
+			 WHERE tenant_id = $1 AND status IN ('running', 'canceling')
+			   AND run_id = (SELECT s.head_run_id FROM sessions s
+			                  WHERE s.tenant_id = $1 AND s.session_id = $2)`,
 			lease.Scope.TenantID, lease.Scope.SessionID, until); err != nil {
-			return fmt.Errorf("kernel: renew run mirror: %w", pgFail(err))
+			return fmt.Errorf("kernel: renew attempt: %w", pgFail(err))
 		}
 		if err := tx.Commit(ctx); err != nil {
 			return fmt.Errorf("kernel: renew commit: %w", pgFail(err))
@@ -1299,8 +1280,11 @@ func (s *PGStore) finish(ctx context.Context, req FinishRequest) error {
 		oldWatermark int64
 	)
 	err = tx.QueryRow(ctx,
-		`SELECT attempts, pending_input, read_watermark FROM runs
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT r.attempt_count, r.pending_input, r.read_watermark
+		 FROM runs r
+		 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+		                AND s.head_run_id = r.run_id
+		 WHERE r.tenant_id = $1 AND r.session_id = $2`,
 		req.Lease.Scope.TenantID, req.Lease.Scope.SessionID).Scan(&attempts, &flagNow, &oldWatermark)
 	if errors.Is(err, storage.ErrNotFound) {
 		return fmt.Errorf("kernel: finish: %w", ErrNotFound)
@@ -1355,12 +1339,18 @@ func (s *PGStore) finish(ctx context.Context, req FinishRequest) error {
 // epoch is always refreshed.
 func recordRunLoadoutLocked(ctx context.Context, tx storage.Tx, scope Scope, ref RunLoadout) error {
 	if _, err := tx.Exec(ctx,
-		`UPDATE runs SET loadout_id = COALESCE(NULLIF($3, ''), loadout_id),
-		                 loadout_revision = COALESCE(NULLIF($4, 0), loadout_revision),
-		                 loadout_generation = COALESCE(NULLIF($5, 0), loadout_generation),
-		                 loadout_owner_epoch = $6
-		 WHERE tenant_id = $1 AND session_id = $2`,
-		scope.TenantID, scope.SessionID, ref.ID, ref.Revision, ref.Generation, ref.OwnerEpoch); err != nil {
+		`UPDATE run_attempts
+		    SET loadout_id = COALESCE(NULLIF($3, ''), loadout_id),
+		        loadout_revision = CASE WHEN $4 <> 0 THEN $4 ELSE loadout_revision END,
+		        loadout_generation = CASE WHEN $5 <> 0 THEN $5 ELSE loadout_generation END
+		  WHERE tenant_id = $1
+		    AND attempt_id = (
+		        SELECT a.attempt_id FROM run_attempts a
+		         WHERE a.tenant_id = $1
+		           AND a.run_id = (SELECT s.head_run_id FROM sessions s
+		                            WHERE s.tenant_id = $1 AND s.session_id = $2)
+		         ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1)`,
+		scope.TenantID, scope.SessionID, ref.ID, ref.Revision, ref.Generation); err != nil {
 		return fmt.Errorf("kernel: record run loadout: %w", pgFail(err))
 	}
 	return nil
@@ -1432,16 +1422,27 @@ func (s *PGStore) release(ctx context.Context, scope Scope, token OwnerToken) er
 	if err := checkToken(state, token); err != nil {
 		return fmt.Errorf("kernel: release: %w", err)
 	}
-	// A released run keeps whatever unread input it had: the session is being
-	// handed back, not consumed.
 	var (
 		pendingInput  bool
 		readWatermark int64
 	)
 	if err := tx.QueryRow(ctx,
-		`SELECT pending_input, read_watermark FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT r.pending_input, r.read_watermark
+		 FROM runs r
+		 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+		                AND s.head_run_id = r.run_id
+		 WHERE r.tenant_id = $1 AND r.session_id = $2`,
 		scope.TenantID, scope.SessionID).Scan(&pendingInput, &readWatermark); err != nil {
 		return fmt.Errorf("kernel: release pending input: %w", pgFail(err))
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE run_attempts SET status = 'abandoned', outcome = 'abandoned',
+		        lease_until = NULL, ended_at = now()
+		  WHERE tenant_id = $1 AND status IN ('running', 'canceling')
+		    AND run_id = (SELECT s.head_run_id FROM sessions s
+		                   WHERE s.tenant_id = $1 AND s.session_id = $2)`,
+		scope.TenantID, scope.SessionID); err != nil {
+		return fmt.Errorf("kernel: release abandon attempt: %w", pgFail(err))
 	}
 	if err := settleLocked(ctx, tx, scope, RunStatusPending, 0, "", pendingInput, readWatermark); err != nil {
 		return err
@@ -1473,10 +1474,11 @@ func lockSessionLease(ctx context.Context, tx storage.Tx, scope Scope) (LeaseSta
 func settleLocked(ctx context.Context, tx storage.Tx, scope Scope, status string, cursor int64, lastError string, pendingInput bool, readWatermark int64) error {
 	if _, err := tx.Exec(ctx,
 		`UPDATE runs SET status = $3, cursor_seq = GREATEST(cursor_seq, $4),
-		                 last_error = NULLIF($5, ''), lease_until = NULL,
-		                 owner = NULL, owner_epoch = 0, pending_input = $6,
+		                 last_error = NULLIF($5, ''), pending_input = $6,
 		                 read_watermark = $7, updated_at = now()
-		 WHERE tenant_id = $1 AND session_id = $2`,
+		 WHERE tenant_id = $1
+		   AND run_id = (SELECT s.head_run_id FROM sessions s
+		                  WHERE s.tenant_id = $1 AND s.session_id = $2)`,
 		scope.TenantID, scope.SessionID, status, cursor, lastError, pendingInput, readWatermark); err != nil {
 		return fmt.Errorf("kernel: settle run: %w", pgFail(err))
 	}
@@ -1485,6 +1487,27 @@ func settleLocked(ctx context.Context, tx storage.Tx, scope Scope, status string
 		 WHERE tenant_id = $1 AND session_id = $2`,
 		scope.TenantID, scope.SessionID); err != nil {
 		return fmt.Errorf("kernel: clear lease: %w", pgFail(err))
+	}
+	attemptStatus := "settled"
+	outcome := "done"
+	switch status {
+	case RunStatusFailed:
+		attemptStatus, outcome = "failed", "failed"
+	case RunStatusPending:
+		if lastError != "" {
+			attemptStatus, outcome = "failed", "failed"
+		} else {
+			attemptStatus, outcome = "settled", "pending"
+		}
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE run_attempts SET status = $3, outcome = $4,
+		        lease_until = NULL, ended_at = now()
+		  WHERE tenant_id = $1 AND status IN ('running', 'canceling')
+		    AND run_id = (SELECT s.head_run_id FROM sessions s
+		                   WHERE s.tenant_id = $1 AND s.session_id = $2)`,
+		scope.TenantID, scope.SessionID, attemptStatus, outcome); err != nil {
+		return fmt.Errorf("kernel: settle attempt: %w", pgFail(err))
 	}
 	return nil
 }

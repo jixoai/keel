@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // SubagentLinkRow is one projected spawn link.
@@ -424,26 +426,68 @@ func (s *Store) CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UU
 	if reason == "" {
 		reason = "cancelled"
 	}
-	if s.sqlite != nil {
-		return s.sqlite.cancelQueuedRun(ctx, tenantID, sessionID, reason)
-	}
-	tag, err := s.pool.Exec(ctx, `
-		UPDATE runs
-		   SET status = 'failed', last_error = $3, lease_until = NULL, updated_at = now()
-		 WHERE tenant_id = $1 AND session_id = $2 AND status IN ('queued', 'pending')`,
-		tenantID, sessionID, reason)
-	if err != nil {
-		return false, "", fmt.Errorf("store: cancel queued run: %w", err)
-	}
-	if tag.RowsAffected() > 0 {
-		return true, "failed", nil
-	}
-	run, err := s.GetRun(ctx, tenantID, sessionID)
-	if errors.Is(err, ErrNoRun) {
-		return false, "", nil
-	}
+	var (
+		updated     bool
+		finalStatus string
+	)
+	err := s.runLifecycleTx(ctx, tenantID, func(e *lcEngine) error {
+		state, err := e.lockSession(ctx, sessionID)
+		if errors.Is(err, storage.ErrNotFound) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrNoSession) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("store: cancel queued run: %w", err)
+		}
+		runID := state.HeadRunID
+		if runID == nil {
+			runID = state.LastRunID
+		}
+		if runID == nil {
+			return nil
+		}
+		run, err := e.getRun(ctx, *runID, true)
+		if errors.Is(err, ErrRunNotFound) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("store: cancel queued run: %w", err)
+		}
+		if run.Status != RunStatusQueued && run.Status != RunStatusPending {
+			finalStatus = run.Status
+			return nil
+		}
+		now := e.now()
+		qc := fmt.Sprintf(`UPDATE session_run_queue SET status = 'canceled'
+			WHERE tenant_id = %s AND run_id = %s AND status = 'queued'`,
+			e.d.p(1), e.d.p(2))
+		if _, err := e.tx.Exec(ctx, qc, e.d.uuidArg(tenantID), e.d.uuidArg(run.RunID)); err != nil {
+			return fmt.Errorf("store: cancel queued queue row: %w", err)
+		}
+		uq := fmt.Sprintf(`UPDATE runs SET status = 'failed', queue_reason = NULL,
+			queue_block_reason = NULL, last_error = %s, updated_at = %s
+			WHERE tenant_id = %s AND run_id = %s AND status IN ('queued', 'pending')`,
+			e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4))
+		if _, err := e.tx.Exec(ctx, uq, reason, e.d.timeArg(now),
+			e.d.uuidArg(tenantID), e.d.uuidArg(run.RunID)); err != nil {
+			return fmt.Errorf("store: cancel queued run update: %w", err)
+		}
+		updated = true
+		finalStatus = "failed"
+		if state.HeadRunID != nil && *state.HeadRunID == run.RunID {
+			if err := e.promoteHeadLocked(ctx, &state, "cancel_queued"); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return false, "", err
 	}
-	return false, run.Status, nil
+	if updated {
+		return true, "failed", nil
+	}
+	if finalStatus == "" {
+		return false, "", nil
+	}
+	return false, finalStatus, nil
 }

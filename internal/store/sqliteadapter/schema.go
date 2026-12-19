@@ -46,12 +46,18 @@ const (
 	ControlSchema
 )
 
+type requiredColumn struct {
+	table  string
+	column string
+}
+
 type schemaSpec struct {
-	name           string
-	applicationID  int64
-	version        int64
-	migrations     []migration
-	requiredTables []string
+	name            string
+	applicationID   int64
+	version         int64
+	migrations      []migration
+	requiredTables  []string
+	requiredColumns []requiredColumn
 	// tenantGuard makes Migrate verify/pin tenant_meta and install the
 	// tenant-guard and identity-immutability triggers. Only tenant files are
 	// guarded; the control catalog/registry is operator routing data and stays
@@ -83,7 +89,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       30,
+	version:       31,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -116,6 +122,7 @@ var tenantSpec = schemaSpec{
 		{version: 28, statements: tenantSchemaV28},
 		{version: 29, statements: tenantSchemaV29},
 		{version: 30, statements: tenantSchemaV30},
+		{version: 31, statements: tenantSchemaV31},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -128,6 +135,12 @@ var tenantSpec = schemaSpec{
 		"submissions",
 		"task_cards",
 		"runs",
+		"run_attempts",
+		"session_run_queue",
+		"tenant_stop_epochs",
+		"stop_batches",
+		"run_cancels",
+		"cu_action_ledger",
 		"blobs",
 		"blob_chunks",
 		"blob_refs",
@@ -182,6 +195,34 @@ var tenantSpec = schemaSpec{
 		"session_pins",
 		// Devices (keel-work-ia slice C, issue #195 Q1).
 		"devices",
+	},
+	// Migrated-column contract (keel-durable-run-lifecycle). A backend missing
+	// one of these columns must fail readiness instead of silently reading zero
+	// rows or an old shape.
+	requiredColumns: []requiredColumn{
+		{"sessions", "active_task_id"},
+		{"sessions", "head_run_id"},
+		{"sessions", "last_run_id"},
+		{"sessions", "next_run_queue_seq"},
+		{"sessions", "lineage_root_run_id"},
+		{"sessions", "spawn_parent_session_id"},
+		{"sessions", "spawn_parent_run_id"},
+		{"sessions", "spawn_root_run_id"},
+		{"sessions", "spawn_state"},
+		{"task_cards", "idempotency_key"},
+		{"runs", "run_id"},
+		{"runs", "task_id"},
+		{"runs", "kind"},
+		{"runs", "queue_reason"},
+		{"runs", "queue_block_reason"},
+		{"runs", "root_run_id"},
+		{"runs", "created_epoch"},
+		{"runs", "start_seq"},
+		{"runs", "read_watermark"},
+		{"runs", "attempt_count"},
+		{"approval_provenance", "run_id"},
+		{"approval_provenance", "attempt_id"},
+		{"approval_provenance", "closed_reason"},
 	},
 }
 

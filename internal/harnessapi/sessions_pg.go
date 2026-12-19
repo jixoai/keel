@@ -99,7 +99,8 @@ COALESCE(s.created_by_account_id::text, '') AS created_by_account_id,
        COALESCE(b.avatar::text, '') AS bot_avatar,
        s.updated_at AS work_sort
   FROM sessions s
-  LEFT JOIN runs r ON r.tenant_id = s.tenant_id AND r.session_id = s.session_id
+  LEFT JOIN runs r ON r.tenant_id = s.tenant_id
+       AND r.run_id = COALESCE(s.head_run_id, s.last_run_id)
   LEFT JOIN LATERAL (
        SELECT e.payload ->> 'text' AS text
          FROM events e

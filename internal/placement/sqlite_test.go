@@ -254,7 +254,7 @@ func TestSQLiteQueuedReAdmissionCannotJumpTheQueue(t *testing.T) {
 	// The holder settles without a promotion pass; then the later queued run
 	// receives new input while a slot is free.
 	sqliteTenantExec(t, st, tenant,
-		`UPDATE runs SET status = 'done', lease_until = NULL WHERE tenant_id = ?1 AND session_id = ?2`,
+		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), holder.String())
 	admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: second})
 	if err != nil {
@@ -765,6 +765,9 @@ func TestSQLiteConcurrentClaimsSingleWinner(t *testing.T) {
 	groupA := mustGroup(t, svc, tenant, "lite-race-claim-a", 0)
 	groupB := mustGroup(t, svc, tenant, "lite-race-claim-b", 0)
 	session := uuid.New()
+	if err := st.CreateSession(ctx, tenant, session); err != nil {
+		t.Fatal(err)
+	}
 
 	const claims = 24
 	var wins, conflicts atomic.Int32

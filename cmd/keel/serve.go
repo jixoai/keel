@@ -964,10 +964,12 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// The task log is a harness service, not a plugin: its attribution gate must
 	// keep working when keel.tasks is disabled. The plugin only supplies the
 	// `tasks` tool's action backend.
+	taskProjection := tasklog.NewPGProjection(st)
 	taskLog := tasklog.New(tasklog.Options{
 		Committer:  kern,
 		Reader:     kern,
-		Projection: tasklog.NewPGProjection(st),
+		Projection: taskProjection,
+		Pointers:   taskProjection,
 	})
 
 	// The SSE hub is started once the runtime is up (below): on a boot failure
@@ -2200,12 +2202,7 @@ func (f forkCards) ForkCard(ctx context.Context, origin kernel.Scope, originTask
 }
 
 func (f forkCards) CloseForkCard(ctx context.Context, scope kernel.Scope, childSessionID uuid.UUID, reason, callID string) error {
-	taskID := tasklog.InitialTaskID(scope.TenantID, childSessionID)
-	_, err := f.service.Close(ctx, scope, taskID, reason, callID)
-	if errors.Is(err, tasklog.ErrTaskNotFound) {
-		return nil
-	}
-	return err
+	return f.service.CloseForkCardOfSession(ctx, scope, childSessionID, reason, callID)
 }
 
 // filePreviewReader adapts the file service to the panel's preview seam. The

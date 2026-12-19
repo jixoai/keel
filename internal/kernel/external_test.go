@@ -659,9 +659,22 @@ func TestExternalSessionNeverClaimedEvenWithDirtyRun(t *testing.T) {
 				h.mem.sessions[scope].run = &memRun{status: RunStatusPending}
 				h.mem.mu.Unlock()
 			} else {
+				runID, taskID := uuid.New(), uuid.New()
 				if _, err := h.st.PoolForTest().Exec(ctx,
-					`INSERT INTO runs (tenant_id, session_id, status) VALUES ($1, $2, 'pending')`,
-					scope.TenantID, scope.SessionID); err != nil {
+					`INSERT INTO runs (tenant_id, run_id, session_id, task_id, kind, status,
+					        queue_reason, queue_block_reason, parent_run_id, root_run_id, created_epoch,
+					        start_seq, cursor_seq, read_watermark, pending_input, attempt_count, group_id,
+					        queue_seq, memory_bytes, last_error, created_at, updated_at)
+					 VALUES ($1, $2, $3, $4, 'user_turn', 'pending',
+					        NULL, NULL, NULL, $2, 0, 0, 0, 0, false, 0, NULL,
+					        NULL, 0, NULL, now(), now())`,
+					scope.TenantID, runID, scope.SessionID, taskID); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := h.st.PoolForTest().Exec(ctx,
+					`UPDATE sessions SET head_run_id = $3, last_run_id = $3
+					 WHERE tenant_id = $1 AND session_id = $2`,
+					scope.TenantID, scope.SessionID, runID); err != nil {
 					t.Fatal(err)
 				}
 			}

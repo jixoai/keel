@@ -527,7 +527,13 @@ func (s *Store) CreateTenantReport(ctx context.Context, tenantID uuid.UUID, name
 		return s.sqlite.createTenantReport(ctx, tenantID, name)
 	}
 	tag, err := s.pool.Exec(ctx,
-		`INSERT INTO tenants (tenant_id, name) VALUES ($1, $2)
+		`WITH created AS (
+		    INSERT INTO tenants (tenant_id, name) VALUES ($1, $2)
+		    ON CONFLICT (tenant_id) DO NOTHING
+		    RETURNING tenant_id
+		 )
+		 INSERT INTO tenant_stop_epochs (tenant_id, epoch)
+		 SELECT tenant_id, 0 FROM created
 		 ON CONFLICT (tenant_id) DO NOTHING`, tenantID, name)
 	if err != nil {
 		return false, fmt.Errorf("store: create tenant: %w", err)

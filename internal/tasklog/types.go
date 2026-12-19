@@ -62,19 +62,20 @@ func ValidStatus(status string) bool {
 
 // Card is one task card as the projection currently sees it.
 type Card struct {
-	TenantID     uuid.UUID  `json:"-"`
-	SessionID    uuid.UUID  `json:"-"`
-	TaskID       uuid.UUID  `json:"taskId"`
-	ParentTaskID *uuid.UUID `json:"parentTaskId,omitempty"`
-	Title        string     `json:"title"`
-	Status       string     `json:"status"`
-	Origin       string     `json:"origin"`
-	OriginSeq    int64      `json:"originSeq,omitempty"`
-	CreatedSeq   int64      `json:"createdSeq"`
-	UpdatedSeq   int64      `json:"updatedSeq"`
-	ClosedSeq    int64      `json:"closedSeq,omitempty"`
-	CreatedAt    time.Time  `json:"createdAt"`
-	UpdatedAt    time.Time  `json:"updatedAt"`
+	TenantID       uuid.UUID  `json:"-"`
+	SessionID      uuid.UUID  `json:"-"`
+	TaskID         uuid.UUID  `json:"taskId"`
+	ParentTaskID   *uuid.UUID `json:"parentTaskId,omitempty"`
+	Title          string     `json:"title"`
+	Status         string     `json:"status"`
+	Origin         string     `json:"origin"`
+	OriginSeq      int64      `json:"originSeq,omitempty"`
+	CreatedSeq     int64      `json:"createdSeq"`
+	UpdatedSeq     int64      `json:"updatedSeq"`
+	ClosedSeq      int64      `json:"closedSeq,omitempty"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
+	IdempotencyKey string     `json:"idempotencyKey,omitempty"`
 }
 
 // Event is one materialized task.* event. Seq is its ledger sequence, so the
@@ -118,10 +119,10 @@ type CreateInput struct {
 	// OriginTool, which keeps the tasks tool's behavior; the HTTP write sets
 	// OriginHuman.
 	Origin string
-	// TaskID, when set, is the card id the caller already derived. An HTTP
-	// write with an idempotency key derives it deterministically so a retried
-	// request converges on one card and one event key. Nil mints a fresh id.
-	TaskID *uuid.UUID
+	// IdempotencyKey makes a caller-driven create idempotent: the card row
+	// carries it and a retry with the same key reads the same card instead of
+	// minting a second one. Empty means no caller idempotency.
+	IdempotencyKey string
 }
 
 // UpdateInput is the field set of tasks.update. Nil pointers are "unchanged".
@@ -171,22 +172,29 @@ var (
 	// ErrCardClosed: a terminal card is read-only; a new card (or an explicit
 	// reopen event) is required to continue the work.
 	ErrCardClosed = errors.New("tasklog: task card is closed")
+	// ErrIdempotencyConflict: an idempotency key names an existing card with a
+	// different payload or is malformed/over 200 characters.
+	ErrIdempotencyConflict = errors.New("tasklog: task idempotency key conflict")
+	// ErrTaskKeyInvalid: a task idempotency key is longer than 200 characters
+	// (or whitespace-only); keys are never truncated or hashed.
+	ErrTaskKeyInvalid = errors.New("tasklog: invalid task idempotency key")
 )
 
 // taskEventPayload is the durable payload shape of every task.* kind. One
 // structure for six kinds keeps the projection decoder and the writers from
 // drifting; each kind validates the fields it needs.
 type taskEventPayload struct {
-	TaskID       string `json:"taskId"`
-	Title        string `json:"title,omitempty"`
-	Status       string `json:"status,omitempty"`
-	ParentTaskID string `json:"parentTaskId,omitempty"`
-	Origin       string `json:"origin,omitempty"`
-	OriginSeq    int64  `json:"originSeq,omitempty"`
-	Path         string `json:"path,omitempty"`
-	Hash         string `json:"hash,omitempty"`
-	Text         string `json:"text,omitempty"`
-	Reason       string `json:"reason,omitempty"`
+	TaskID         string `json:"taskId"`
+	Title          string `json:"title,omitempty"`
+	Status         string `json:"status,omitempty"`
+	ParentTaskID   string `json:"parentTaskId,omitempty"`
+	Origin         string `json:"origin,omitempty"`
+	OriginSeq      int64  `json:"originSeq,omitempty"`
+	Path           string `json:"path,omitempty"`
+	Hash           string `json:"hash,omitempty"`
+	Text           string `json:"text,omitempty"`
+	Reason         string `json:"reason,omitempty"`
+	IdempotencyKey string `json:"idempotencyKey,omitempty"`
 }
 
 // decodeTaskPayload parses a stored payload and checks the fields every task
@@ -207,6 +215,11 @@ func decodeTaskPayload(kind string, raw json.RawMessage) (taskEventPayload, erro
 	case string(kernel.KindTaskCreated):
 		if strings.TrimSpace(payload.Title) == "" {
 			return taskEventPayload{}, fmt.Errorf("%w: task.created needs a title", ErrInvalidEvent)
+		}
+		if payload.IdempotencyKey != "" {
+			if err := ValidateIdempotencyKey(payload.IdempotencyKey); err != nil {
+				return taskEventPayload{}, fmt.Errorf("%w: task.created idempotencyKey: %v", ErrInvalidEvent, err)
+			}
 		}
 		if payload.Status == "" {
 			payload.Status = StatusOpen
@@ -262,26 +275,27 @@ func IsTaskKind(kind kernel.EventKind) bool {
 	}
 }
 
-// InitialTaskID derives the deterministic card id of a session's initial card.
-// Determinism is what makes "会话起步即有卡" idempotent without a global lock: two
-// processes creating the card converge on the same id and the same ledger key.
-func InitialTaskID(tenantID, sessionID uuid.UUID) uuid.UUID {
-	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("keel/task/initial/"+tenantID.String()+"/"+sessionID.String()))
-}
-
-// IdempotentTaskID derives the card id of a create whose caller supplied an
-// idempotency key. The key is part of the derivation, so a retried request
-// names the same card and therefore the same task.created event key; a
-// different payload under the same key reaches the kernel's key-conflict
-// refusal instead of minting a second card. An empty key answers uuid.Nil, so
-// a caller cannot accidentally derive the "empty key" card; Create rejects a
-// nil id.
-func IdempotentTaskID(tenantID, sessionID uuid.UUID, idempotencyKey string) uuid.UUID {
-	if idempotencyKey == "" {
-		return uuid.Nil
+// ValidateIdempotencyKey enforces the durable task key contract: a supplied
+// key is non-empty, at most 200 characters, and never silently truncated or
+// hashed. An empty key means "no caller idempotency" and is accepted.
+func ValidateIdempotencyKey(key string) error {
+	if key == "" {
+		return nil
 	}
-	return uuid.NewSHA1(uuid.NameSpaceOID,
-		[]byte("keel/task/idempotent/"+tenantID.String()+"/"+sessionID.String()+"/"+idempotencyKey))
+	if len([]rune(key)) > 200 {
+		return fmt.Errorf("%w: key is longer than 200 characters", ErrTaskKeyInvalid)
+	}
+	nonSpace := false
+	for _, r := range key {
+		if r != ' ' && r != '\t' && r != '\n' && r != '\r' {
+			nonSpace = true
+			break
+		}
+	}
+	if !nonSpace {
+		return fmt.Errorf("%w: key is whitespace-only", ErrTaskKeyInvalid)
+	}
+	return nil
 }
 
 // callIDKey carries the tool-call id into the plugin backend so a retried tool

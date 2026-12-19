@@ -23,35 +23,37 @@ func NewPGProjection(st *store.Store) *PgProjection {
 
 func cardFromRow(row store.TaskCardRow) Card {
 	return Card{
-		TenantID:     row.TenantID,
-		SessionID:    row.SessionID,
-		TaskID:       row.TaskID,
-		ParentTaskID: row.ParentTaskID,
-		Title:        row.Title,
-		Status:       row.Status,
-		Origin:       row.Origin,
-		OriginSeq:    row.OriginSeq,
-		CreatedSeq:   row.CreatedSeq,
-		UpdatedSeq:   row.UpdatedSeq,
-		ClosedSeq:    row.ClosedSeq,
-		CreatedAt:    row.CreatedAt,
-		UpdatedAt:    row.UpdatedAt,
+		TenantID:       row.TenantID,
+		SessionID:      row.SessionID,
+		TaskID:         row.TaskID,
+		ParentTaskID:   row.ParentTaskID,
+		Title:          row.Title,
+		Status:         row.Status,
+		Origin:         row.Origin,
+		OriginSeq:      row.OriginSeq,
+		CreatedSeq:     row.CreatedSeq,
+		UpdatedSeq:     row.UpdatedSeq,
+		ClosedSeq:      row.ClosedSeq,
+		CreatedAt:      row.CreatedAt,
+		UpdatedAt:      row.UpdatedAt,
+		IdempotencyKey: row.IdempotencyKey,
 	}
 }
 
 func cardToRow(card Card) store.TaskCardRow {
 	return store.TaskCardRow{
-		TenantID:     card.TenantID,
-		SessionID:    card.SessionID,
-		TaskID:       card.TaskID,
-		ParentTaskID: card.ParentTaskID,
-		Title:        card.Title,
-		Status:       card.Status,
-		Origin:       card.Origin,
-		OriginSeq:    card.OriginSeq,
-		CreatedSeq:   card.CreatedSeq,
-		UpdatedSeq:   card.UpdatedSeq,
-		ClosedSeq:    card.ClosedSeq,
+		TenantID:       card.TenantID,
+		SessionID:      card.SessionID,
+		TaskID:         card.TaskID,
+		ParentTaskID:   card.ParentTaskID,
+		Title:          card.Title,
+		Status:         card.Status,
+		Origin:         card.Origin,
+		OriginSeq:      card.OriginSeq,
+		CreatedSeq:     card.CreatedSeq,
+		UpdatedSeq:     card.UpdatedSeq,
+		ClosedSeq:      card.ClosedSeq,
+		IdempotencyKey: card.IdempotencyKey,
 	}
 }
 
@@ -230,3 +232,18 @@ func (p *PgProjection) ReplaceSession(ctx context.Context, tenantID, sessionID u
 }
 
 var _ Projection = (*PgProjection)(nil)
+
+// TaskPointers implementation: the active-task pointer is session row state in
+// internal/store, so the production projection doubles as the pointer seam.
+var _ TaskPointers = (*PgProjection)(nil)
+
+// GetSessionActiveTaskID reads sessions.active_task_id.
+func (p *PgProjection) GetSessionActiveTaskID(ctx context.Context, tenantID, sessionID uuid.UUID) (uuid.UUID, bool, error) {
+	return p.store.GetSessionActiveTaskID(ctx, tenantID, sessionID)
+}
+
+// SetSessionActiveTask rotates sessions.active_task_id after verifying the card
+// belongs to the session.
+func (p *PgProjection) SetSessionActiveTask(ctx context.Context, tenantID, sessionID, taskID uuid.UUID) error {
+	return p.store.SetSessionActiveTask(ctx, tenantID, sessionID, taskID)
+}

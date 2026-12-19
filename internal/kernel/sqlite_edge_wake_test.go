@@ -153,10 +153,22 @@ func TestSQLiteEdgeWakeKeepsAPlacementQueuedRunQueued(t *testing.T) {
 	ctx := f.ctx
 	scope := f.scope()
 	if err := f.st.TenantScoped(ctx, scope.TenantID, func(tx store.TenantTx) error {
+		runID := uuid.New()
+		now := time.Now().UnixMicro()
 		_, err := tx.Exec(ctx,
-			`INSERT INTO runs (tenant_id, session_id, status, queue_seq)
-			 VALUES (?1, ?2, 'queued', 1)`,
-			scope.TenantID.String(), scope.SessionID.String())
+			`INSERT INTO runs (tenant_id, run_id, session_id, task_id, kind, status,
+			        queue_reason, queue_block_reason, parent_run_id, root_run_id, created_epoch,
+			        start_seq, cursor_seq, read_watermark, pending_input, attempt_count, group_id,
+			        queue_seq, memory_bytes, last_error, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, 'user_turn', 'queued',
+			        'placement', NULL, NULL, ?2, 0, 0, 0, 0, 0, 0, NULL, 1, 0, NULL, ?5, ?5)`,
+			scope.TenantID.String(), runID.String(), scope.SessionID.String(), uuid.New().String(), now)
+		if err == nil {
+			_, err = tx.Exec(ctx,
+				`UPDATE sessions SET head_run_id = ?3, last_run_id = ?3
+				 WHERE tenant_id = ?1 AND session_id = ?2`,
+				scope.TenantID.String(), scope.SessionID.String(), runID.String())
+		}
 		return err
 	}); err != nil {
 		t.Fatalf("seed queued run: %v", err)
@@ -310,10 +322,34 @@ func sqliteSeedPlacementRun(t *testing.T, f *sqliteLogFixture, scope Scope, stat
 		if queueSeq != nil {
 			queue = *queueSeq
 		}
+		if groupID != nil {
+			if _, err := tx.Exec(f.ctx,
+				`INSERT INTO groups (tenant_id, group_id, name) VALUES (?1, ?2, ?3)`,
+				scope.TenantID.String(), groupID.String(), "seed-"+groupID.String()); err != nil {
+				return err
+			}
+		}
+		runID := uuid.New()
+		now := time.Now().UnixMicro()
+		reason := any(nil)
+		if status == RunStatusQueued {
+			reason = "placement"
+		}
 		_, err := tx.Exec(f.ctx,
-			`INSERT INTO runs (tenant_id, session_id, status, group_id, queue_seq, pending_input)
-			 VALUES (?1, ?2, ?3, ?4, ?5, 1)`,
-			scope.TenantID.String(), scope.SessionID.String(), status, group, queue)
+			`INSERT INTO runs (tenant_id, run_id, session_id, task_id, kind, status,
+			        queue_reason, queue_block_reason, parent_run_id, root_run_id, created_epoch,
+			        start_seq, cursor_seq, read_watermark, pending_input, attempt_count, group_id,
+			        queue_seq, memory_bytes, last_error, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, 'user_turn', ?5, ?6, NULL, NULL, ?2, 0,
+			        0, 0, 0, 1, 0, ?7, ?8, 0, NULL, ?9, ?9)`,
+			scope.TenantID.String(), runID.String(), scope.SessionID.String(), uuid.New().String(),
+			status, reason, group, queue, now)
+		if err == nil {
+			_, err = tx.Exec(f.ctx,
+				`UPDATE sessions SET head_run_id = ?3, last_run_id = ?3
+				 WHERE tenant_id = ?1 AND session_id = ?2`,
+				scope.TenantID.String(), scope.SessionID.String(), runID.String())
+		}
 		return err
 	}); err != nil {
 		t.Fatalf("seed %s run: %v", status, err)

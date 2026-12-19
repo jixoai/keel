@@ -15,6 +15,13 @@ const (
 	// before the attempt settles, is ignored by the transcript decoder, and
 	// never enters the model context.
 	EventRunFinished = "run.finished"
+	// EventRunCancelRequested is written once per live-attempt stop target; key
+	// stop-run:<stop_id>:<run_id>. EventRunCanceled is written once per Run at
+	// terminal canceled; key run-canceled:<run_id>. EventRunAdmissionFailed is
+	// the attemptless claim-admission terminal; key run-admission-failed:<run_id>.
+	EventRunCancelRequested = "run.cancel_requested"
+	EventRunCanceled        = "run.canceled"
+	EventRunAdmissionFailed = "run.admission_failed"
 	// EventExternalEvent is Keel's compatibility log of an external session:
 	// a message handed to an AgentBackend or an event the backend pushed back.
 	// It is written only through the kernel's external commit lane and only

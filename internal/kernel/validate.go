@@ -44,15 +44,18 @@ type kindSpec struct {
 // in the "run:" namespace, so a retried attempt is a new fact while a commit
 // retry of the same attempt dedupes.
 var kindRegistry = map[EventKind]kindSpec{
-	KindUserMessage:      {class: ClassEdge, key: KeyRequest},
-	KindAssistantMessage: {class: ClassOwner, key: KeyGeneration},
-	KindToolStarted:      {class: ClassOwner, key: KeyToolStarted},
-	KindToolResult:       {class: ClassOwner, key: KeyToolCall},
-	KindCompaction:       {class: ClassOwner},
-	KindRunStarted:       {class: ClassOwner},
-	KindRunFailed:        {class: ClassOwner},
-	KindRunFinished:      {class: ClassOwner, key: KeyRun},
-	KindExternalEvent:    {class: ClassExternal, key: KeyRequest},
+	KindUserMessage:        {class: ClassEdge, key: KeyRequest},
+	KindAssistantMessage:   {class: ClassOwner, key: KeyGeneration},
+	KindToolStarted:        {class: ClassOwner, key: KeyToolStarted},
+	KindToolResult:         {class: ClassOwner, key: KeyToolCall},
+	KindCompaction:         {class: ClassOwner},
+	KindRunStarted:         {class: ClassOwner},
+	KindRunFailed:          {class: ClassOwner},
+	KindRunFinished:        {class: ClassOwner, key: KeyRun},
+	KindRunCancelRequested: {class: ClassSystem},
+	KindRunCanceled:        {class: ClassSystem},
+	KindRunAdmissionFailed: {class: ClassSystem},
+	KindExternalEvent:      {class: ClassExternal, key: KeyRequest},
 
 	// Team/A2A edges (jixoai/keel#525): the team start seam and the sub-agent
 	// runner commit them on the system lane. They are parent-side bookkeeping
@@ -150,6 +153,9 @@ func Kinds() []EventKind {
 		KindRunStarted,
 		KindRunFailed,
 		KindRunFinished,
+		KindRunCancelRequested,
+		KindRunCanceled,
+		KindRunAdmissionFailed,
 		KindExternalEvent,
 		KindTeamStarted,
 		KindAgentDispatch,

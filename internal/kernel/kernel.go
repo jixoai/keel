@@ -91,6 +91,11 @@ const (
 	// tool timings, stop reason). The worker writes it under the run's lease
 	// just before the settle; it is bookkeeping and never enters the transcript.
 	KindRunFinished EventKind = "run.finished"
+	// Durable stop/admission bookkeeping (change keel-durable-run-lifecycle).
+	// They are ClassSystem facts: SSE replays them, the transcript ignores them.
+	KindRunCancelRequested EventKind = "run.cancel_requested"
+	KindRunCanceled        EventKind = "run.canceled"
+	KindRunAdmissionFailed EventKind = "run.admission_failed"
 	// KindExternalEvent is Keel's own record of one external-backend fact: a
 	// message the gateway handed to an AgentBackend, or an event the backend
 	// pushed back. It is the compatibility log of an external session and it

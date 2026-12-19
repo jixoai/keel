@@ -217,10 +217,7 @@ func TestPGAdmitAdoptsAnUnstampedPendingRow(t *testing.T) {
 	}
 	// The kernel wake inserts the run row before placement admits it: pending,
 	// group_id NULL.
-	if _, err := st.ControlDB().Exec(ctx,
-		`INSERT INTO runs (tenant_id, session_id, status) VALUES ($1, $2, 'pending')
-		 ON CONFLICT (tenant_id, session_id) DO UPDATE SET status = 'pending'`,
-		tenant, legacy); err != nil {
+	if err := st.EnqueueRun(ctx, tenant, legacy); err != nil {
 		t.Fatal(err)
 	}
 
@@ -235,7 +232,7 @@ func TestPGAdmitAdoptsAnUnstampedPendingRow(t *testing.T) {
 	// Free the group: the queued row is promoted (FIFO) and stamped with the
 	// group; the tenant slot accounting is unchanged.
 	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, filler); err != nil {
 		t.Fatal(err)
 	}
