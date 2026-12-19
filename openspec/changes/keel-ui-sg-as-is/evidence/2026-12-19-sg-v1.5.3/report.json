@@ -7,7 +7,7 @@
   "evidenceCommit": "9b55c4ffa97c21b1364c6b6bd05f691d572d6924",
   "prHead": "9b55c4ffa97c21b1364c6b6bd05f691d572d6924",
   "prHeadNote": "The label-backfill commit on top of this report is the current PR head; see PR #537.",
-  "outputDir": ".",
+  "outputDir": "openspec/changes/keel-ui-sg-as-is/evidence/2026-12-19-sg-v1.5.3",
   "generatedAt": "2026-12-19T16:03:07.096Z",
   "builds": {
     "baseCommit": "e8ce5957",

@@ -16,6 +16,7 @@
 // UNCOVERED follows visual-audit.md: every changed file has before/after
 // evidence or one of the three allowed exemptions; it is not capture-row count.
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
@@ -45,6 +46,14 @@ const prHeadNote = arg(
   'pr-head-note',
   'The label-backfill commit on top of this report is the current PR head; see PR #537.',
 )
+const outputDirLabel = arg('output-dir-label', (() => {
+  try {
+    const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+    return path.relative(root, outDir).split(path.sep).join('/') || '.'
+  } catch {
+    return '.'
+  }
+})())
 
 const withRel = (entry) => {
   if (!entry || !entry.file) return entry
@@ -98,7 +107,7 @@ const report = {
   evidenceCommit,
   prHead,
   prHeadNote,
-  outputDir: path.relative(process.cwd(), outDir) || '.',
+  outputDir: outputDirLabel,
   generatedAt: raw.generatedAt,
   builds: {
     baseCommit,
