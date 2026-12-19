@@ -12,6 +12,26 @@
 > the rest is recorded in the new `work-roster` capability. No product code is
 > claimed anywhere in this change.
 
+## Implementation status (2026-12-19)
+
+Slices 1a–1e are implemented in this change; `tasks.md` is the checklist.
+Owner amendments applied on top of the original IA:
+
+- **No 已归档 surface.** Archived employees do not enter the roster at all: no
+  toggle, no count, no row. Their old addresses still render read-only detail.
+- **The expanded group's footer is 详情 · 新会话 · 加载更多.** 详情 opens the
+  main-pane employee detail, 新会话 opens that Bot's draft, 加载更多 adds five
+  more history rows (first five by default; hidden when there are no more).
+- **A row click only expands/collapses** that Bot's session group (one open at
+  a time); only 新会话 opens the draft. The header's eager 新建 is deleted.
+- **`/bots` is Work's roster, `/bots/<id>` is Work's employee detail**; the
+  employee chapter, its index/table/cards, `ObjectSpine` and the second
+  sprite-account door are deleted.
+
+Evidence: `evidence/report.html` (script-generated), before/after screenshots
+at 1280 and 390 in light and dark, five states, TUI coverage and
+`UNCOVERED=0`.
+
 ## Why
 
 `keel-work-ia` made Work a three-way projection of one Session set (`Bots |

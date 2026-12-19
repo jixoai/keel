@@ -52,6 +52,12 @@ const ensureSessionList = async (app: Awaited<ReturnType<typeof open>>) => {
 /** The phone's primary navigation keeps four entries plus 更多 (issue #381);
  * Settings is the overflow entry, so this opens 更多 first. */
 const openPhoneSettings = async (app: Awaited<ReturnType<typeof open>>) => {
+  // 工作 / 任务 / 团队 / 设置 are four entries: settings is the fourth tab, not
+  // an overflow item, so 更多 no longer exists on a phone.
+  if (app.shows("id:books-tab-settings")) {
+    await app.press("id:books-tab-settings");
+    return;
+  }
   if (!app.shows("id:books-mobile-settings")) {
     await app.press("id:books-more");
     await app.waitFor("id:books-mobile-settings");
@@ -143,11 +149,16 @@ test("TUI: 空闲会话不前置投递模式；建议只预填，外观切换不
   expect(app.value("id:composer-input")).toBe(suggestion);
 });
 
-test("TUI: 多员工租户的新建入口先让读者明确选择员工", async () => {
+test("TUI: 多员工租户的新建入口是名单行，不再有头部「新建」", async () => {
   const app = await openWideApp();
-  await app.press("id:session-new");
-  await app.waitFor("id:bots-index");
-  expect(app.texts().join("\\n")).toContain("多位员工");
+  // The header's eager "新建" is gone: Work lists every employee first.
+  expect(app.shows("id:session-new")).toBe(false);
+  await app.press("id:work-mode-bots");
+  await app.press("label:展开或收起员工 客服一号 的会话");
+  await app.waitFor("text:/客服一号 的会话/");
+  await app.press("label:为 客服一号 新建会话（草稿）");
+  await app.waitFor("id:work-draft-page");
+  expect(app.texts().join("\n")).toContain("会话会在你发出第一条消息时创建");
 });
 
 test("TUI: 会话列表 → 打开会话 → 输入 → 显示回复", async () => {
@@ -538,10 +549,7 @@ test("TUI: Projects capability denial explains missing project.read", async () =
   expect(app.texts()).toContain("当前账号没有浏览项目的权限。请联系管理员授予「查看项目」后重试。");
 });
 
-test("TUI: a wide window without session.read shows the list's permission face, not a conversation", async () => {
-  // The narrow layout already gated the main area; a wide window must apply the
-  // same rule instead of relying only on the identity stream closing the
-  // session. Launch denied so no session can be opened on this transport.
+test("TUI: a wide window without session.read keeps the roster and gates only sessions", async () => {
   const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
     width: 1280,
     host: {
@@ -552,12 +560,14 @@ test("TUI: a wide window without session.read shows the list's permission face, 
     },
   });
   await app.waitFor("id:workspace-shell");
-  await app.waitFor("id:work-permission", { timeout: 30_000 });
-  expect(app.texts()).toContain("当前账号没有查看工作区的权限。请联系管理员在团队权限中授予「查看会话」，然后重试。");
-  expect(app.texts().join("\n")).not.toContain("session.read");
-  // The conversation area (and its header actions) is not the main column.
+  await app.waitFor("id:work-roster-count", { timeout: 30_000 });
+  expect(app.texts()).toContain("客服一号");
   expect(app.shows("id:conversation-viewport")).toBe(false);
   expect(app.shows("id:workspace-header")).toBe(false);
+  await app.press("id:work-mode-sessions >> nth=0");
+  await app.waitFor("id:work-permission", { timeout: 30_000 });
+  expect(app.texts()).toContain("当前账号没有查看工作区的权限。请联系管理员在团队权限中授予「查看会话」，然后重试。");
+  expect(app.texts().join("\n")).toContain("session.read");
 }, 120_000);
 
 test("TUI: 命令面板——Esc 关闭", async () => {
@@ -711,24 +721,16 @@ test("TUI: 一级导航按图 2/3 展开与收起，并把选择持久化", asyn
   expect(app.storage()["keel:shell:primary-nav-collapsed"]).toBe("0");
 });
 
-test("TUI: 手机一级导航是 4 项 + 更多，更多是完整长列表", async () => {
+test("TUI: 手机一级导航是 工作/任务/团队/设置，不再有员工章节", async () => {
   const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 390, host: { params: { fixture: true } } });
   await app.waitFor("id:books-tabbar");
-  for (const id of ["workspace", "board", "bots", "teams"]) {
+  for (const id of ["workspace", "board", "teams", "settings"]) {
     expect(app.shows(`id:books-tab-${id}`)).toBe(true);
   }
-  expect(app.shows("id:books-more")).toBe(true);
-  expect(app.shows("id:books-mobile-settings")).toBe(false);
-  await app.press("id:books-more");
-  await app.waitFor("id:books-more-list");
-  // The sheet is the complete navigation, not just the overflow.
-  for (const id of ["workspace", "board", "bots", "teams"]) {
-    expect(app.shows(`id:books-more-entry-${id}`)).toBe(true);
-  }
-  expect(app.shows("id:books-mobile-settings")).toBe(true);
-  await app.press("id:books-more-entry-board");
-  await app.waitUntil(() => !app.shows("id:books-more-list"));
-  // The phone keeps its bar; the board route is what the sheet selected.
+  // The employee chapter is retired; with four entries nothing overflows.
+  expect(app.shows("id:books-tab-bots")).toBe(false);
+  expect(app.shows("id:books-more")).toBe(false);
+  await app.press("id:books-tab-board");
   expect(app.shows("id:books-tab-board")).toBe(true);
   await app.waitFor("text:任务队列", { timeout: 15_000 });
 });

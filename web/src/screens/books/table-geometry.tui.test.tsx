@@ -76,35 +76,8 @@ const toRecords = async (app: Awaited<ReturnType<typeof openApp>>) => {
 };
 
 for (const width of [1280, 1024, 1440]) {
-  test(`TUI ${width}: 员工/团队/账号/权限组/记录的表头压住数据列`, async () => {
+  test(`TUI ${width}: 团队/账号/权限组/记录的表头压住数据列`, async () => {
     const app = await openApp(width);
-
-    // 员工 — the row the audit measured (客服一号).
-    await app.press("id:books-chapter-bots");
-    await app.waitFor("id:bots-table");
-    const botRow = "id:bot-row-ee6e29c9-1111-4111-8111-ee6e29c9ee6e";
-    assertAligned(app, `${width} bots Bot`, "id:bots-table-head >> role:columnheader[Bot]", `${botRow} >> role:cell[客服一号]`);
-    assertAligned(app, `${width} bots account`, "id:bots-table-head >> role:columnheader[所属账号]", `${botRow} >> role:cell[李娜]`);
-    assertAligned(app, `${width} bots model`, "id:bots-table-head >> role:columnheader[默认模型]", `${botRow} >> role:cell[DeepSeek V4.1 Flash s2api]`);
-    assertAligned(app, `${width} bots status`, "id:bots-table-head >> role:columnheader[状态]", `${botRow} >> role:cell[可用 已共享 1]`);
-    // P0-2: the two-badge state needs ≥126px (24 padding + 38 + 4 gap + 60).
-    // TUI cells resolve the same track; every row is measured, not just the
-    // first, because the badge set differs per row.
-    const botRows: Array<[string, string]> = [
-      ["da2c36be-1111-4111-8111-da2c36beda2c", "可用"],
-      ["ee6e29c9-1111-4111-8111-ee6e29c9ee6e", "可用 已共享 1"],
-      ["184367c8-1111-4111-8111-184367c81843", "可用"],
-      ["f4920e3e-1111-4111-8111-f4920e3ef492", "可用"],
-      ["691a7bf8-1111-4111-8111-691a7bf8691a", "可用"],
-      ["e769e876-1111-4111-8111-e769e876e769", "可用"],
-      ["2a1ff9d4-1111-4111-8111-2a1ff9d42a1f", "已归档"],
-    ];
-    for (const [botId, statusText] of botRows) {
-      const status = layout(app, `id:bot-row-${botId} >> role:cell[${statusText}]`);
-      expect(`${width} bot ${botId.slice(0, 8)} status width ${status.width}`).toBe(
-        `${width} bot ${botId.slice(0, 8)} status width ${status.width >= 126 ? status.width : "<126"}`,
-      );
-    }
 
     // 团队 — the row the audit measured (客服团队).
     await app.press("id:books-chapter-teams");

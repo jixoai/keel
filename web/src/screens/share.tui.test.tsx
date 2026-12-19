@@ -68,12 +68,12 @@ test("TUI: 会话共享——共享给我筛选、所有者门、添加与撤销
 
 test("TUI: Bot 共享——已有共享、添加权限组、撤销与已共享徽标", async () => {
   const view = await app();
-  await view.press("id:books-chapter-bots");
-  await view.waitFor("id:bots-head");
-  await view.press("label:打开 Bot 客服一号");
-  await view.waitFor("id:bot-capabilities");
-  await view.press("label:更多 Bot 操作");
-  await view.press("text:共享 Bot");
+  await view.waitFor("id:work-mode-bots");
+  await view.press("label:展开或收起员工 客服一号 的会话");
+  await view.waitFor("text:/客服一号 的会话/");
+  await view.press("label:查看员工详情");
+  await view.waitFor("id:bot-page");
+  await view.press("id:bot-share");
   await view.waitFor("id:share-dialog");
 
   const opened = view.texts().join("\n");
@@ -97,7 +97,7 @@ test("TUI: Bot 共享——已有共享、添加权限组、撤销与已共享�
   expect(view.texts()).toContain("陈墨");
 
   await view.press("id:share-dialog-close");
-  await view.waitFor("id:bot-capabilities");
+  await view.waitFor("id:bot-page");
   expect(view.texts().join("\n")).toContain("已共享 1");
 });
 

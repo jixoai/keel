@@ -11,7 +11,6 @@ export type Route =
   | "kit"
   | "board"
   | "gone"
-  | "bots"
   | "teams"
   | "identity"
   | "records";
@@ -101,8 +100,11 @@ export const resolveRoute = (path: string, dev = false): RouteState => {
     return routeState("records", "accounts", decodePart(parts[1]));
   }
   if (bare === "/bots" || bare.startsWith("/bots/")) {
+    // The retired employee chapter's addresses now name Work's states: the
+    // roster (`/bots`) and the employee detail inside the main pane
+    // (`/bots/<id>`). No separate chapter shell, no redirect shim.
     const parts = bare.split("/").filter((part) => part !== "");
-    return routeState("bots", "accounts", decodePart(parts[1]));
+    return routeState("workspace", "accounts", decodePart(parts[1]));
   }
   if (bare === "/teams" || bare.startsWith("/teams/")) {
     const parts = bare.split("/").filter((part) => part !== "");
@@ -133,8 +135,6 @@ export const routePath = (state: RouteState): string => {
       if (state.boardView === "automation") return "/board/automation";
       return state.objectId ? `/board/${encodeURIComponent(state.objectId)}` : "/board";
     }
-    case "bots":
-      return state.objectId ? `/bots/${encodeURIComponent(state.objectId)}` : "/bots";
     case "teams": {
       if (!state.objectId) return "/teams";
       const base = `/teams/${encodeURIComponent(state.objectId)}`;
@@ -147,6 +147,8 @@ export const routePath = (state: RouteState): string => {
     case "records":
       return `/records${state.objectId ? `/${encodeURIComponent(state.objectId)}` : ""}`;
     case "workspace":
+      // Work's employee detail lives at `/bots/<id>`; the roster is `/`.
+      return state.objectId ? `/bots/${encodeURIComponent(state.objectId)}` : "/";
     default:
       return "/";
   }

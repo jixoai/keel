@@ -247,7 +247,14 @@ const sendHint = () => (
 export { extractMentions } from "../embed/mentions";
 import { extractMentions } from "../embed/mentions";
 
-export function Composer(props: { view: ConversationView | null; compact?: boolean }) {
+export function Composer(props: {
+  view: ConversationView | null;
+  compact?: boolean;
+  /** Draft mode: a Bot's first message, before a Session exists. The composer
+   * owns the text editor and attachment chip; the draft page owns the create +
+   * send lifecycle and returns false so a failure restores both. */
+  onSubmit?: (text: string, pending: PendingAttachment[]) => Promise<boolean>;
+}) {
   let input: InputRef | undefined;
   const rich = richEditor();
   // The session listener and the view's onChange both land here. The web host
@@ -557,6 +564,34 @@ export function Composer(props: { view: ConversationView | null; compact?: boole
   const send = async () => {
     if (!sendEnabled() || !canSend() || stopping() || sending() || commandSubmitting()) return;
     const raw = draft();
+    // Draft mode (a Bot's first message): no Session, no commands, no frozen
+    // card. The page's own lifecycle creates the Session and writes the
+    // message; a false answer restores the writer's words and attachments.
+    if (props.onSubmit) {
+      const pending = attachments();
+      draft.set("");
+      if (rich) {
+        applyingRichDraft = true;
+        rich.setContent(EMPTY_DOC, "json");
+        applyingRichDraft = false;
+        rich.focus();
+      }
+      attachments.set([]);
+      inputHeight.set(0);
+      sending.set(true);
+      const ok = await props.onSubmit(raw, pending);
+      sending.set(false);
+      if (!ok) {
+        draft.set(raw);
+        if (rich) {
+          applyingRichDraft = true;
+          rich.setContent(raw, "markdown");
+          applyingRichDraft = false;
+        }
+        attachments.set(pending);
+      }
+      return;
+    }
     // `/learn` is a client prompt template, deliberately NOT a catalog command:
     // it keeps the ordinary-message path below.
     const learn = parseLearnCommand(raw);
