@@ -256,6 +256,7 @@ func pendingDeskRunScopes(ctx context.Context, st *store.Store, tenantID uuid.UU
 			AttemptID:     row.AttemptID,
 			RunGeneration: row.RunGeneration,
 			Automatic:     row.AttemptAutomatic,
+			UpdatedAt:     row.UpdatedAt,
 		})
 	}
 	return scopes, nil

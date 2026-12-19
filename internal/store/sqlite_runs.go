@@ -141,25 +141,25 @@ func (b *sqliteBackend) enqueueRun(ctx context.Context, tenantID, sessionID uuid
 			     run_generation = CASE
 			         WHEN runs.status IN ('done', 'failed') THEN runs.run_generation + 1
 			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input = 1
-			              AND runs.run_wake_generation < runs.run_generation
+			              AND (runs.run_wake_generation < runs.run_generation OR runs.run_generation_assigned = 0)
 			             THEN runs.run_generation + 1
 			         ELSE runs.run_generation END,
 			     run_generation_assigned = CASE
 			         WHEN runs.status IN ('done', 'failed') THEN 1
 			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input = 1
-			              AND runs.run_wake_generation < runs.run_generation
+			              AND (runs.run_wake_generation < runs.run_generation OR runs.run_generation_assigned = 0)
 			             THEN 1
 			         ELSE runs.run_generation_assigned END,
 			     run_wake_generation = CASE
 			         WHEN runs.status IN ('done', 'failed') THEN runs.run_generation + 1
 			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input = 1
-			              AND runs.run_wake_generation < runs.run_generation
+			              AND (runs.run_wake_generation < runs.run_generation OR runs.run_generation_assigned = 0)
 			             THEN runs.run_generation + 1
 			         ELSE runs.run_wake_generation END,
 			     attempt_automatic = CASE
 			         WHEN runs.status IN ('done', 'failed') THEN 0
 			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input = 1
-			              AND runs.run_wake_generation < runs.run_generation
+			              AND (runs.run_wake_generation < runs.run_generation OR runs.run_generation_assigned = 0)
 			             THEN 0
 			         ELSE runs.attempt_automatic END,
 			     updated_at = ?3`,
@@ -495,7 +495,7 @@ func (b *sqliteBackend) requeueRun(ctx context.Context, tenantID, sessionID uuid
 			`UPDATE runs
 			    SET status = 'pending', attempts = 0, pending_input = 1,
 			        run_generation = run_generation + 1, attempt_automatic = 1,
-			        run_generation_assigned = 1,
+			        run_generation_assigned = 1, run_wake_generation = run_generation + 1,
 			        lease_until = NULL, last_error = NULL, updated_at = ?3
 			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String(), microsNow()); err != nil {
@@ -642,7 +642,7 @@ func (b *sqliteBackend) listNonTerminalRunScopes(ctx context.Context, tenantID u
 	}
 	defer release()
 	rows, err := db.Query(ctx, `
-		SELECT session_id, run_generation, attempt_automatic
+		SELECT session_id, run_generation, attempt_automatic, updated_at
 		  FROM runs
 		 WHERE tenant_id = ?1
 		   AND status IN ('queued', 'pending', 'running')
@@ -657,8 +657,9 @@ func (b *sqliteBackend) listNonTerminalRunScopes(ctx context.Context, tenantID u
 			raw        string
 			generation int64
 			automatic  int64
+			updatedAt  int64
 		)
-		if err := rows.Scan(&raw, &generation, &automatic); err != nil {
+		if err := rows.Scan(&raw, &generation, &automatic, &updatedAt); err != nil {
 			return nil, fmt.Errorf("store: scan non-terminal run scope: %w", err)
 		}
 		sessionID, err := uuid.Parse(raw)
@@ -671,6 +672,7 @@ func (b *sqliteBackend) listNonTerminalRunScopes(ctx context.Context, tenantID u
 			AttemptID:        fmt.Sprintf("%d", generation),
 			RunGeneration:    generation,
 			AttemptAutomatic: automatic != 0,
+			UpdatedAt:        time.UnixMicro(updatedAt).UTC(),
 		})
 	}
 	return out, rows.Err()

@@ -672,7 +672,10 @@ func TestDeskEventSupervisorStopWithoutKnownCUDoesNotCancelUnrelated(t *testing.
 	}
 }
 
-func TestDeskEventSupervisorCancelsQueuedRootOfCUMember(t *testing.T) {
+func TestDeskEventSupervisorQueuedRootSubagentsFallback(t *testing.T) {
+	// This is the fallback path: no Control/durable reader is wired, so a
+	// subtree canceller handles the snapshot scope. The production Control path
+	// is covered by TestDeskEventSupervisorPreLatchQueuedRootDurablyCancelled.
 	tenant := uuid.New()
 	rootSession := uuid.New()
 	memberSession := uuid.New()
@@ -715,6 +718,48 @@ func TestDeskEventSupervisorCancelsQueuedRootOfCUMember(t *testing.T) {
 	if !seen[rootSession] || !seen[memberSession] {
 		t.Fatalf("sessions = %+v, want the queued root and its CU member", sessions)
 	}
+}
+
+func TestDeskEventSupervisorPreLatchQueuedRootDurablyCancelled(t *testing.T) {
+	tenant := uuid.New()
+	root := uuid.New()
+	member := uuid.New()
+	probe := &durableAttemptProbe{outcome: "failed"}
+	control := NewRunControlWithCanceller(nil, probe, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	controller := NewCUStopController()
+	if stop, release := controller.BeginCall(cuTestContext(tenant, member, "member-run"), "task", false); stop != nil {
+		t.Fatalf("unexpected member stop: %+v", stop)
+	} else {
+		release()
+	}
+	preLatch := time.Now().Add(-time.Minute)
+	source := newFakeDeskEventSource()
+	supervisor := NewDeskEventSupervisor(DeskEventSupervisorOptions{
+		Source: source, Controller: controller, Control: control,
+		TenantID: tenant,
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Lineage:  fakeLineage{member: root},
+		PendingRuns: func(context.Context) ([]RunScope, error) {
+			return []RunScope{
+				{TenantID: tenant, SessionID: root, AttemptID: "2", RunGeneration: 2, UpdatedAt: preLatch},
+				{TenantID: tenant, SessionID: member, AttemptID: "1", RunGeneration: 1, UpdatedAt: preLatch},
+			}, nil
+		},
+	})
+	supervisor.Start(context.Background())
+	defer supervisor.Close()
+	waitChan(t, source.started, "stream start")
+	source.send(deskcu.Event{Type: deskcu.EventStop, Reason: "user", Epoch: 1})
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		for _, generation := range probe.snapshot() {
+			if generation == 2 {
+				return
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("pre-latch queued root was not durably cancelled: calls=%v", probe.snapshot())
 }
 
 func TestDeskEventSupervisorLatchesBeforePendingSnapshot(t *testing.T) {
@@ -1174,11 +1219,8 @@ func TestDeskEventSupervisorPostLatchCaptainNotDurableTarget(t *testing.T) {
 	if calls := probe.snapshot(); len(calls) != 0 {
 		t.Fatalf("post-latch captain row became a durable target: %v", calls)
 	}
-	if scopes := controller.SweepScopes(controller.LastSweepID()); len(scopes) != 0 {
-		t.Fatalf("skipped post-latch captain kept the pause: %+v", scopes)
-	}
-	if stop, _ := controller.BeginCall(captainCtx, "task", false); stop != nil {
-		t.Fatalf("post-latch captain is still gated: %+v", stop)
+	if scopes := controller.SweepScopes(controller.LastSweepID()); len(scopes) == 0 {
+		t.Fatal("a durable running old member row must keep the sweep gated")
 	}
 }
 
@@ -1346,7 +1388,7 @@ func TestDeskEventSupervisorPreLatchReplacementAfterKnownCallCancelled(t *testin
 	}
 }
 
-func TestDeskEventSupervisorSkipCancelReleasesPauseWithPersistentRow(t *testing.T) {
+func TestDeskEventSupervisorSkipLocalDoesNotReleaseOldRunningRow(t *testing.T) {
 	tenant := uuid.New()
 	captain := uuid.New()
 	member := uuid.New()
@@ -1410,11 +1452,77 @@ func TestDeskEventSupervisorSkipCancelReleasesPauseWithPersistentRow(t *testing.
 	if captainCtx.Err() != nil {
 		t.Fatal("post-latch captain was cancelled")
 	}
+	if scopes := controller.SweepScopes(controller.LastSweepID()); len(scopes) == 0 {
+		t.Fatal("skipping the new local attempt released the old running member row")
+	}
+}
+
+func TestDeskEventSupervisorDetachesGenuinelyNewCaptain(t *testing.T) {
+	tenant := uuid.New()
+	captain := uuid.New()
+	member := uuid.New()
+	control := NewRunControl(nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	controller := NewCUStopController()
+	control.OnRunStart = controller.RunStarted
+	control.OnRunFinish = controller.RunFinished
+	canceller := newFakeSubtreeCanceller()
+
+	memberCtx, memberFinish := control.BeginRun(context.Background(),
+		kernel.Scope{TenantID: tenant, SessionID: member}, "member-old")
+	defer memberFinish("cancelled")
+	if stop, release := controller.BeginCall(memberCtx, "task", false); stop != nil {
+		t.Fatalf("unexpected member stop: %+v", stop)
+	} else {
+		release()
+	}
+
+	var captainCtx context.Context
+	ready := make(chan context.Context, 1)
+	reads := 0
+	source := newFakeDeskEventSource()
+	supervisor := NewDeskEventSupervisor(DeskEventSupervisorOptions{
+		Source: source, Controller: controller, Control: control, Subagents: canceller,
+		TenantID: tenant,
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Lineage:  fakeLineage{member: captain},
+		PendingRuns: func(context.Context) ([]RunScope, error) {
+			reads++
+			if reads == 1 {
+				var finish func(string)
+				captainCtx, finish = control.BeginRun(context.Background(),
+					kernel.Scope{TenantID: tenant, SessionID: captain}, "captain-new")
+				ready <- captainCtx
+				_ = finish
+			}
+			// Only the new Captain remains durable; the old member row is gone.
+			return []RunScope{{TenantID: tenant, SessionID: captain,
+				AttemptID: "new", RunGeneration: 1}}, nil
+		},
+	})
+	supervisor.Start(context.Background())
+	defer supervisor.Close()
+	waitChan(t, source.started, "stream start")
+	source.send(deskcu.Event{Type: deskcu.EventStop, Reason: "user", Epoch: 1})
+	select {
+	case captainCtx = <-ready:
+	case <-time.After(2 * time.Second):
+		t.Fatal("captain did not start")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if len(controller.SweepScopes(controller.LastSweepID())) == 0 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if captainCtx.Err() != nil {
+		t.Fatal("genuinely new captain was cancelled")
+	}
 	if scopes := controller.SweepScopes(controller.LastSweepID()); len(scopes) != 0 {
-		t.Fatalf("SkipCancel target kept the pause forever: %+v", scopes)
+		t.Fatalf("detached new captain still held the sweep: %+v", scopes)
 	}
 	if stop, _ := controller.BeginCall(captainCtx, "task", false); stop != nil {
-		t.Fatalf("post-latch captain is still gated: %+v", stop)
+		t.Fatalf("detached new captain is still gated: %+v", stop)
 	}
 }
 
@@ -1444,7 +1552,7 @@ func TestDeskEventSupervisorPostLatchQueuedRootNotDurablyCancelled(t *testing.T)
 		Lineage:  fakeLineage{member: captain},
 		PendingRuns: func(context.Context) ([]RunScope, error) {
 			return []RunScope{{TenantID: tenant, SessionID: captain,
-				AttemptID: "2", RunGeneration: 2}}, nil
+				AttemptID: "2", RunGeneration: 2, UpdatedAt: time.Now().Add(time.Hour)}}, nil
 		},
 	})
 	supervisor.Start(context.Background())

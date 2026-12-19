@@ -79,7 +79,7 @@ func (s *Store) RequeueRun(ctx context.Context, tenantID, sessionID uuid.UUID) (
 		UPDATE runs
 		   SET status = 'pending', attempts = 0, pending_input = true,
 		       run_generation = run_generation + 1, attempt_automatic = true,
-		       run_generation_assigned = true,
+		       run_generation_assigned = true, run_wake_generation = run_generation + 1,
 		       lease_until = NULL, last_error = NULL, updated_at = now()
 		 WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID); err != nil {

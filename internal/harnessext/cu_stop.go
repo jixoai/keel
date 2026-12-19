@@ -284,6 +284,22 @@ func (c *CUStopController) AttachSweep(sweepID uint64, preStop []RunScope) {
 	}
 }
 
+// DetachSweep removes a scope that turned out to be a genuinely new post-latch
+// task. It is not a success outcome: the scope simply stops blocking this
+// sweep. Old durable targets stay attached and wait for confirmation.
+func (c *CUStopController) DetachSweep(sweepID uint64, tenantID, sessionID uuid.UUID) {
+	if c == nil || tenantID == uuid.Nil || sessionID == uuid.Nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	sweep := c.sweeps[sweepID]
+	if sweep == nil {
+		return
+	}
+	delete(sweep.scopes, cuSessionKey{TenantID: tenantID, SessionID: sessionID})
+}
+
 // MarkStopped is the synchronous latch used by tests and callers without a
 // durable snapshot. The pause gate is released immediately because there is no
 // cancellation to confirm; the global/session latch remains until a new run.
@@ -381,6 +397,7 @@ func (c *CUStopController) RunStarted(scope RunScope) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.finished, key)
+	c.removeFinishedOrderLocked(key)
 	generation, exists := c.runs[key]
 	if !exists {
 		generation = c.generation
@@ -464,6 +481,15 @@ func (c *CUStopController) evictFinishedLocked() {
 		delete(c.finished, key)
 	}
 	c.finishedOrder = c.finishedOrder[remove:]
+}
+
+func (c *CUStopController) removeFinishedOrderLocked(key cuRunKey) {
+	for index, existing := range c.finishedOrder {
+		if existing == key {
+			c.finishedOrder = append(c.finishedOrder[:index], c.finishedOrder[index+1:]...)
+			return
+		}
+	}
 }
 
 // BeginCall records one computer_use call. A non-nil stop means the call must

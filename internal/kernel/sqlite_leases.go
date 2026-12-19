@@ -403,6 +403,7 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 		`UPDATE runs SET status = 'running', attempts = attempts + 1,
 		                 run_generation = run_generation + CASE WHEN ?7 = 'running' THEN 1 ELSE 0 END,
 		                 run_generation_assigned = CASE WHEN ?7 = 'running' THEN 1 ELSE run_generation_assigned END,
+		                 run_wake_generation = CASE WHEN ?7 = 'running' THEN run_generation + 1 ELSE run_wake_generation END,
 		                 attempt_automatic = CASE WHEN ?7 = 'running' THEN 1 ELSE attempt_automatic END,
 		                 owner = ?3, owner_epoch = ?4, lease_until = ?5,
 		                 -- A new claim invalidates the previous owner's loadout
@@ -556,6 +557,7 @@ func (s *SQLiteStore) FinishLease(ctx context.Context, req FinishRequest) error 
 		`UPDATE runs SET status = ?3, cursor_seq = MAX(cursor_seq, ?4),
 		                 run_generation = run_generation + CASE WHEN ?3 = 'pending' THEN 1 ELSE 0 END,
 		                 run_generation_assigned = CASE WHEN ?3 = 'pending' THEN 1 ELSE 0 END,
+		                 run_wake_generation = CASE WHEN ?3 = 'pending' THEN run_generation + 1 ELSE run_generation END,
 		                 attempt_automatic = CASE WHEN ?3 = 'pending' THEN 1 ELSE 0 END,
 		                 last_error = NULLIF(?5, ''), lease_until = NULL,
 		                 owner = NULL, owner_epoch = 0, pending_input = ?6,
@@ -665,7 +667,8 @@ func (s *SQLiteStore) ReleaseLease(ctx context.Context, scope Scope, token Owner
 	}
 	if _, err := txn.Exec(ctx,
 		`UPDATE runs SET status = 'pending',
-			                 run_generation = run_generation + 1, run_generation_assigned = 1, attempt_automatic = 1,
+		                 run_generation = run_generation + 1, run_generation_assigned = 1,
+		                 run_wake_generation = run_generation + 1, attempt_automatic = 1,
 		                 last_error = NULL, lease_until = NULL,
 		                 owner = NULL, owner_epoch = 0, pending_input = ?3,
 		                 read_watermark = ?4, updated_at = ?5

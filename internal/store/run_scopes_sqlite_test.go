@@ -136,7 +136,10 @@ func TestSQLiteEnqueueRepairDoesNotAdvanceWithoutInput(t *testing.T) {
 	}
 }
 
-func TestSQLiteKernelWakeNewRunAdvancesGeneration(t *testing.T) {
+// TestSQLiteEnqueueRepairAfterWakeShape covers the store-side repair after a
+// wake-shaped row: the real kernel wake path (including the grouped fast path)
+// is exercised in internal/kernel.
+func TestSQLiteEnqueueRepairAfterWakeShape(t *testing.T) {
 	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "wake-generation.db"))
 	ctx := context.Background()
 	tenant, session := mustCreateSQLiteScope(t, st)

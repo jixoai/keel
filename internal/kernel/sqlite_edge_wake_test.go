@@ -102,17 +102,37 @@ func TestSQLiteEdgeCommitWakesTheRun(t *testing.T) {
 	}
 	// A pending finish caused by unread input is a continuation of the same
 	// task, so the retry origin stays automatic. A new user.task wake clears it.
-	var automatic bool
-	if err := f.st.TenantRead(ctx, scope.TenantID, func(q store.TenantQuerier) error {
-		return q.QueryRow(ctx,
-			`SELECT attempt_automatic FROM runs
-			  WHERE tenant_id = ?1 AND session_id = ?2`,
-			scope.TenantID.String(), scope.SessionID.String()).Scan(&automatic)
-	}); err != nil {
+	var (
+		generation int64
+		automatic  bool
+		assigned   bool
+		wakeGen    int64
+	)
+	read := func() {
+		t.Helper()
+		if err := f.st.TenantRead(ctx, scope.TenantID, func(q store.TenantQuerier) error {
+			return q.QueryRow(ctx,
+				`SELECT run_generation, attempt_automatic, run_generation_assigned,
+				        run_wake_generation
+				   FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
+				scope.TenantID.String(), scope.SessionID.String()).
+				Scan(&generation, &automatic, &assigned, &wakeGen)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read()
+	if generation != 2 || wakeGen != 2 || !automatic || !assigned {
+		t.Fatalf("after partial finish generation=%d wake=%d auto=%v assigned=%v, want 2/2/true/true",
+			generation, wakeGen, automatic, assigned)
+	}
+	if err := f.st.EnqueueRun(ctx, scope.TenantID, scope.SessionID); err != nil {
 		t.Fatal(err)
 	}
-	if !automatic {
-		t.Fatal("more-input pending finish cleared the automatic continuation origin")
+	read()
+	if generation != 2 || wakeGen != 2 || !automatic {
+		t.Fatalf("EnqueueRun after partial finish changed identity: generation=%d wake=%d auto=%v",
+			generation, wakeGen, automatic)
 	}
 
 	// A deduplicated replay wakes nothing new and appends nothing.

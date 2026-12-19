@@ -37,6 +37,10 @@ type RunScope struct {
 	RunGeneration int64
 	// AttemptAutomatic marks a retry/requeue/settle-to-pending/takeover origin.
 	AttemptAutomatic bool
+	// UpdatedAt is the durable row update time. The Desk stop supervisor compares
+	// it with the latch time to distinguish a pre-stop queued row from a row
+	// created after the latch.
+	UpdatedAt time.Time
 }
 
 // ListNonTerminalRunScopes lists every queued/pending/running run for one
@@ -51,7 +55,7 @@ func (s *Store) ListNonTerminalRunScopes(ctx context.Context, tenantID uuid.UUID
 		return s.sqlite.listNonTerminalRunScopes(ctx, tenantID)
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT session_id, run_generation, attempt_automatic
+		SELECT session_id, run_generation, attempt_automatic, updated_at
 		  FROM runs
 		 WHERE tenant_id = $1
 		   AND status IN ('queued', 'pending', 'running')
@@ -66,8 +70,9 @@ func (s *Store) ListNonTerminalRunScopes(ctx context.Context, tenantID uuid.UUID
 			sessionID  uuid.UUID
 			generation int64
 			automatic  bool
+			updatedAt  time.Time
 		)
-		if err := rows.Scan(&sessionID, &generation, &automatic); err != nil {
+		if err := rows.Scan(&sessionID, &generation, &automatic, &updatedAt); err != nil {
 			return nil, fmt.Errorf("store: scan non-terminal run scope: %w", err)
 		}
 		out = append(out, RunScope{
@@ -76,6 +81,7 @@ func (s *Store) ListNonTerminalRunScopes(ctx context.Context, tenantID uuid.UUID
 			AttemptID:        fmt.Sprintf("%d", generation),
 			RunGeneration:    generation,
 			AttemptAutomatic: automatic,
+			UpdatedAt:        updatedAt,
 		})
 	}
 	return out, rows.Err()
@@ -189,25 +195,25 @@ func (s *Store) EnqueueRun(ctx context.Context, tenantID, sessionID uuid.UUID) e
 			     run_generation = CASE
 			         WHEN runs.status IN ('done', 'failed') THEN runs.run_generation + 1
 			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input
-			              AND runs.run_wake_generation < runs.run_generation
+			              AND (runs.run_wake_generation < runs.run_generation OR NOT runs.run_generation_assigned)
 			             THEN runs.run_generation + 1
 			         ELSE runs.run_generation END,
 			     run_generation_assigned = CASE
 			         WHEN runs.status IN ('done', 'failed') THEN true
 			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input
-			              AND runs.run_wake_generation < runs.run_generation
+			              AND (runs.run_wake_generation < runs.run_generation OR NOT runs.run_generation_assigned)
 			             THEN true
 			         ELSE runs.run_generation_assigned END,
 			     run_wake_generation = CASE
 			         WHEN runs.status IN ('done', 'failed') THEN runs.run_generation + 1
 			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input
-			              AND runs.run_wake_generation < runs.run_generation
+			              AND (runs.run_wake_generation < runs.run_generation OR NOT runs.run_generation_assigned)
 			             THEN runs.run_generation + 1
 			         ELSE runs.run_wake_generation END,
 			     attempt_automatic = CASE
 			         WHEN runs.status IN ('done', 'failed') THEN false
 			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input
-			              AND runs.run_wake_generation < runs.run_generation
+			              AND (runs.run_wake_generation < runs.run_generation OR NOT runs.run_generation_assigned)
 			             THEN false
 			         ELSE runs.attempt_automatic END,
 			     updated_at = now()`,

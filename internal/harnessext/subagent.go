@@ -1988,6 +1988,9 @@ type RunScope struct {
 	// RunGeneration is the durable logical-run generation from the store. A
 	// queued->running claim keeps it; a new enqueue/requeue changes it.
 	RunGeneration int64
+	// UpdatedAt is the durable run-row update time from the stop snapshot. It
+	// distinguishes a pre-latch queued root from a post-latch new row.
+	UpdatedAt time.Time
 	// Automatic marks an attempt started by retry/requeue/lease takeover rather
 	// than a genuinely new user task. It must not rotate a stop latch.
 	Automatic bool
