@@ -24,7 +24,13 @@ const openAbout = async (width: number, injectNsh = true) => {
   });
   // A phone's settings door is the 更多 sheet's overflow entry (issue #381).
   if (width <= 767) {
-    await app.press("id:books-tab-settings");
+    if (app.shows("id:books-tab-settings")) {
+      await app.press("id:books-tab-settings");
+    } else {
+      await app.press("id:books-more");
+      await app.waitFor("id:books-mobile-settings");
+      await app.press("id:books-mobile-settings");
+    }
   } else {
     await app.press("id:books-settings");
   }

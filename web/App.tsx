@@ -447,7 +447,7 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
       break;
     case "bot":
       if (intent.botId) store.openBot(intent.botId);
-      else store.openChapter("workspace");
+      else store.openRoster();
       break;
     case "team":
       if (intent.teamId) store.openTeam(intent.teamId);
@@ -475,6 +475,11 @@ const employeeOpen = (): boolean => appRoute() === "workspace" && store.routeObj
 const draftOpen = (): boolean => appRoute() === "workspace" && workDraft.botId() !== null;
 
 function Workspace() {
+  // Every employee-detail entry (records, settings, a link, the roster) must
+  // win over a draft left open; the two main-pane faces are mutually exclusive.
+  effect(() => {
+    if (employeeOpen() && workDraft.botId() !== null) workDraft.close();
+  });
   const listVisible = () => singleColumn() && screen() === "list";
   const conversationFace = () => !draftOpen() && !employeeOpen();
   return (
@@ -483,21 +488,17 @@ function Workspace() {
       header={
         // A list screen heads nothing; the draft and the employee detail bring
         // their own headers. The conversation keeps the shell's h-12 row.
-        (listVisible() && conversationFace()) || !can("session.read") || !store.activeId() || !conversationFace() ? undefined : <WorkspaceHeader />
+        (listVisible() && conversationFace()) || !store.activeId() || !conversationFace() ? undefined : <WorkspaceHeader />
       }
       sidebar={
         singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
       }
       main={
-        // The permission is the render authority for the conversation in BOTH
-        // layouts: the identity stream closes the open session when a
-        // permissions fact revokes session.read, but a wide window must not
-        // keep drawing a conversation area (or a session the store has not
-        // closed yet) for a caller the server would refuse. The list's own
-        // permission face explains the state instead.
-        !can("session.read") ? (
-          <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
-        ) : draftOpen() ? (
+        // The roster, the draft and the employee detail read `bot.read`, not
+        // `session.read`: only the conversation (and the detail's Sessions
+        // tab) needs session.read. A revoked session.read therefore still
+        // leaves the roster and detail reachable, with its own permission face.
+        draftOpen() ? (
           <WorkDraftPanel botId={workDraft.botId() ?? ""} onOpenSession={selectSession} />
         ) : employeeOpen() ? (
           <EmployeeDetailPanel
@@ -505,6 +506,8 @@ function Workspace() {
             onClose={() => store.closeBot()}
             onOpenSession={selectSession}
           />
+        ) : !can("session.read") ? (
+          <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
         ) : listVisible() ? (
           <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide={false} />
         ) : (
@@ -544,7 +547,7 @@ function Workspace() {
 function Routed() {
   return (
     <If when={appRoute() === "workspace"} else={<NotWorkspace />}>
-      <BooksChrome>
+      <BooksChrome hideBottomBar={workDraft.botId() !== null}>
         <Workspace />
       </BooksChrome>
     </If>

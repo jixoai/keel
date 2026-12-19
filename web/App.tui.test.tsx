@@ -102,6 +102,8 @@ test("TUI: Project chip locates its older session and one press collapses the gr
 test("TUI: project creation explains that this host cannot render the icon", async () => {
   const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, host: { params: { fixture: true } } });
   const botId = fixtureBotId("support");
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-projects");
   await app.waitFor("id:work-new-project");
   await app.press("id:work-new-project");
   await app.waitFor("text:项目说明");
@@ -147,6 +149,23 @@ test("TUI: 空闲会话不前置投递模式；建议只预填，外观切换不
   expect(app.shows("id:conversation-welcome")).toBe(true);
   await app.press("id:system-bar-theme");
   expect(app.value("id:composer-input")).toBe(suggestion);
+});
+
+test("TUI: 从设置·员工进入时强制回到 Bots 名单，即使上次停在 Projects", async () => {
+  const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1440, host: { params: { fixture: true } } });
+  await app.waitFor("id:work-mode-tabs");
+  await app.press("id:work-mode-projects");
+  await app.waitFor("id:work-projects-list");
+  await app.press("id:books-settings");
+  await app.waitFor("id:settings-page");
+  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
+  await app.press("id:settings-group-team");
+  if (app.shows("id:settings-section-team")) await app.press("id:settings-section-team");
+  await app.waitFor("id:settings-chapters");
+  await app.press("id:settings-open-bots");
+  await app.waitFor("id:work-bots-list");
+  expect(app.shows("id:work-projects-list")).toBe(false);
+  expect(app.texts()).toContain("客服一号");
 });
 
 test("TUI: 多员工租户的新建入口是名单行，不再有头部「新建」", async () => {
@@ -561,6 +580,9 @@ test("TUI: a wide window without session.read keeps the roster and gates only se
   });
   await app.waitFor("id:workspace-shell");
   await app.waitFor("id:work-roster-count", { timeout: 30_000 });
+  // The mode is persisted; this test is about the roster, so name it.
+  await app.press("id:work-mode-bots >> nth=0");
+  await app.waitFor("id:work-bots-list");
   expect(app.texts()).toContain("客服一号");
   expect(app.shows("id:conversation-viewport")).toBe(false);
   expect(app.shows("id:workspace-header")).toBe(false);
@@ -721,16 +743,22 @@ test("TUI: 一级导航按图 2/3 展开与收起，并把选择持久化", asyn
   expect(app.storage()["keel:shell:primary-nav-collapsed"]).toBe("0");
 });
 
-test("TUI: 手机一级导航是 工作/任务/团队/设置，不再有员工章节", async () => {
+test("TUI: 手机一级导航是三 tab + 更多，设置与员工章节不再占一级", async () => {
   const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 390, host: { params: { fixture: true } } });
   await app.waitFor("id:books-tabbar");
-  for (const id of ["workspace", "board", "teams", "settings"]) {
+  for (const id of ["workspace", "board", "teams"]) {
     expect(app.shows(`id:books-tab-${id}`)).toBe(true);
   }
-  // The employee chapter is retired; with four entries nothing overflows.
+  // 工作 / 任务 / 团队 + 更多 (4 cells); the employee chapter is retired.
   expect(app.shows("id:books-tab-bots")).toBe(false);
-  expect(app.shows("id:books-more")).toBe(false);
-  await app.press("id:books-tab-board");
+  expect(app.shows("id:books-tab-settings")).toBe(false);
+  expect(app.shows("id:books-more")).toBe(true);
+  await app.press("id:books-more");
+  await app.waitFor("id:books-more-list");
+  expect(app.shows("id:books-mobile-settings")).toBe(true);
+  expect(app.shows("id:books-more-entry-bots")).toBe(false);
+  await app.press("id:books-more-entry-board");
+  await app.waitUntil(() => !app.shows("id:books-more-list"));
   expect(app.shows("id:books-tab-board")).toBe(true);
   await app.waitFor("text:任务队列", { timeout: 15_000 });
 });

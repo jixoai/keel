@@ -36,6 +36,8 @@ import { SystemBar } from "../system-bar";
 import { seedEvidenceChrome } from "../evidence-chrome";
 import { BooksChapterRoute } from "./chapters";
 import { EmployeeDetailPanel, BotDialogs } from "./bots";
+import { WorkDraftPanel } from "../work-draft-panel";
+import { workDraft } from "../../data/work-draft";
 import { WorkNavigation } from "../work-navigation";
 
 const scenario = (): string => String(host.params.scenario ?? "bot-empty");
@@ -117,6 +119,9 @@ const apiFor = (name: string): IdentityApi => ({
   async getBot() {
     if (name === "bot-detail-loading") return new Promise(() => {});
     if (name === "bot-detail-error") throw failure();
+    if (name === "bot-not-found") {
+      throw new KeelApiError(404, "bot not found", [], undefined, "not_found", {}, "k-test-1");
+    }
     return BOT;
   },
   async updateBot(_botId, input) {
@@ -265,6 +270,7 @@ function Harness() {
       <SystemBar />
       <Text testID="harness-bot-avatar" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`avatar=${JSON.stringify(botAccess.botDetail()?.avatar ?? null)}`}</Text>
       <View style={{ flex: 1, minHeight: 0 }}>
+        <If when={scenario() === "draft-error"} else={
         <BooksChrome>
           <If when={chapter() !== "teams" && chapter() !== "run"} else={<BooksChapterRoute />}>
             <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "row" }}>
@@ -281,10 +287,21 @@ function Harness() {
             </View>
           </If>
         </BooksChrome>
+        }>
+          <WorkDraftPanel botId={BOT_ID} onOpenSession={() => {}} />
+        </If>
       </View>
       <BotDialogs />
     </View>
   );
+}
+
+// The draft failure face needs a draft: open it and give the create failure a
+// real banner (the panel reads the per-Bot entry, not a standalone error prop).
+if (scenario() === "draft-error") {
+  workDraft.open(BOT_ID);
+  workDraft.setText(BOT_ID, "这条消息没有发出去");
+  workDraft.setError(BOT_ID, "创建会话失败：服务暂时没有响应");
 }
 
 void restoreAppearance();

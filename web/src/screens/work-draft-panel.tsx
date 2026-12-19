@@ -7,8 +7,8 @@ import { cleanup, effect, Text, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
 import { botAccess } from "../data/bots";
 import { can } from "../data/permissions";
-import { store } from "../data/store";
-import { workDraft } from "../data/work-draft";
+import { store, type PendingAttachment } from "../data/store";
+import { registerDraftComposerPurge, workDraft } from "../data/work-draft";
 import {
   Button,
   color,
@@ -24,10 +24,14 @@ import {
   WORKSPACE_SHELL_HEADER_HEIGHT_PX,
 } from "../ui/kit";
 import { Icon } from "../ui/icons";
-import { Composer, composerDraft, prefillComposer } from "./composer";
+import { Composer, composerAttachments, composerDraft, prefillComposer } from "./composer";
 import { EmptyConversation } from "./messages";
 import { BotMark } from "./books/bot-mark";
 import { StateNote, isMobile, touchStyle } from "./books/common";
+
+// Logout/account switch clears the draft store; the one shared composer must
+// leave with it, or the next account could reopen the old words.
+registerDraftComposerPurge(() => prefillComposer("", []));
 
 export function WorkDraftPanel(props: {
   botId: string;
@@ -37,7 +41,12 @@ export function WorkDraftPanel(props: {
   const name = () => bot()?.name ?? t("work.row.untitled");
   const entry = () => workDraft.entry(props.botId);
   const busy = () => workDraft.submitting() === props.botId;
-  const writable = () => can("session.write") && can("bot.invoke", { archived: false });
+  // The detail row's real state decides: an archived row or a decision model
+  // never gets an input, no matter what the capability gate would say.
+  const writable = () =>
+    can("session.write") &&
+    can("bot.invoke", { archived: bot()?.archived === true }) &&
+    bot()?.modelKind !== "decision";
   effect(() => {
     if (can("bot.read")) void botAccess.ensureBots();
   });
@@ -46,27 +55,45 @@ export function WorkDraftPanel(props: {
   // unmounts) and restores that Bot's text when it opens.
   let active: string | null = null;
   const save = () => {
-    if (active) workDraft.setText(active, composerDraft());
+    // The submit already recorded this Bot's text and attachments; the shared
+    // composer is intentionally empty while the request is in flight, so a
+    // switch must not overwrite the draft with that empty editor.
+    if (active && workDraft.submitting() !== active) {
+      workDraft.setDraft(active, composerDraft(), composerAttachments());
+    }
   };
   effect(() => {
     const botId = workDraft.botId();
     if (botId === active) return;
     untracked(() => {
+      if (botId !== null && active === null) {
+        workDraft.suspendComposer(composerDraft(), composerAttachments());
+      }
       save();
       active = botId;
-      if (botId) prefillComposer(workDraft.entry(botId).text);
+      if (botId) {
+        prefillComposer(workDraft.entry(botId).text, workDraft.entry(botId).pending);
+      } else {
+        const prior = workDraft.takeSuspendedComposer();
+        if (prior) prefillComposer(prior.text, prior.pending);
+      }
     });
   });
   cleanup(save);
 
-  const submit = async (text: string): Promise<boolean> => {
-    workDraft.setText(props.botId, text);
-    const result = await workDraft.submit(props.botId);
+  const submit = async (text: string, pending: PendingAttachment[]): Promise<boolean> => {
+    workDraft.setDraft(props.botId, text, pending);
+    const result = await workDraft.submit(props.botId, text, pending);
     if (result.sessionId) {
+      // The new Session starts empty; do not put the previous conversation's
+      // unsent words into it.
+      workDraft.discardSuspendedComposer();
       props.onOpenSession(result.sessionId);
       return true;
     }
-    return false;
+    // A stale result has no composer to restore: the account switched or the
+    // page left this Bot. Answer true so the old editor keeps nothing.
+    return result.stale === true;
   };
   return (
     <View testID="work-draft-page" style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
@@ -108,9 +135,12 @@ export function WorkDraftPanel(props: {
           variant="ghost"
           size="sm"
           icon="bot"
-          label={isMobile() ? undefined : t("work.draft.detail")}
+          label={isMobile() ? t("work.draft.detailShort") : t("work.draft.detail")}
           accessibilityLabel={t("work.draft.detail")}
-          onPress={() => store.openBot(props.botId)}
+          onPress={() => {
+            workDraft.close();
+            store.openBot(props.botId);
+          }}
           style={touchStyle()}
         />
       </View>
@@ -128,7 +158,9 @@ export function WorkDraftPanel(props: {
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.lg }}>
           <BotMark avatar={bot()?.avatar} name={name()} size={40} />
           <View style={{ flexDirection: "column", gap: space.xxs }}>
-            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("work.draft.badge")}</Text>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
+              {entry().createdSessionId ? t("work.draft.badgeCreated") : t("work.draft.badge")}
+            </Text>
           </View>
         </View>
         <EmptyConversation
@@ -144,20 +176,41 @@ export function WorkDraftPanel(props: {
         {entry().error ? (
           <StateNote testID="work-draft-error" tone="danger" icon="alert" text={entry().error ?? ""}>
             {busy() ? null : (
-              <Button
-                testID="work-draft-retry"
-                variant="outline"
-                size="sm"
-                icon="refresh"
-                label={t("work.draft.retry")}
-                accessibilityLabel={t("work.draft.retry")}
-                onPress={() => void submit(composerDraft())}
-              />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                <Button
+                  testID="work-draft-retry"
+                  variant="outline"
+                  size="sm"
+                  icon="refresh"
+                  label={t("work.draft.retry")}
+                  accessibilityLabel={t("work.draft.retry")}
+                  onPress={() => void submit(workDraft.entry(props.botId).text, workDraft.entry(props.botId).pending)}
+                />
+                <If when={entry().createdSessionId !== null}>
+                  <Button
+                    testID="work-draft-abandon"
+                    variant="ghost"
+                    size="sm"
+                    icon="trash"
+                    label={t("work.draft.abandon")}
+                    accessibilityLabel={t("work.draft.abandonA11y")}
+                    onPress={() => {
+                      const botId = props.botId;
+                      void workDraft.abandon(botId).then(() => prefillComposer("", []));
+                    }}
+                  />
+                </If>
+              </View>
             )}
           </StateNote>
         ) : null}
         {writable() ? (
-          <Composer view={null} compact={isMobile()} onSubmit={submit} />
+          <Composer
+            view={null}
+            compact={isMobile()}
+            onSubmit={submit}
+            onSubmitTarget={() => workDraft.botId()}
+          />
         ) : (
           <View
             testID="work-draft-permission"

@@ -38,8 +38,9 @@ export const PRIMARY_NAV: readonly PrimaryNavEntry[] = [
   { id: "settings", labelKey: "shell.settings", icon: "settings", footer: true },
 ];
 
-/** The phone's slots before 「更多」: four entries, then the sheet. */
-export const MOBILE_PRIMARY_MAX = 4;
+/** The phone's slots before 「更多」: three entries, then 更多 (4 cells):
+ * 工作 / 任务 / 团队 + 更多 (设置 lives in the complete sheet). */
+export const MOBILE_PRIMARY_MAX = 3;
 
 /** Desktop viewports narrower than this give the list its 168px floor
  * (`paneWidth.leftNav.min`) so the session column and the 320px main floor

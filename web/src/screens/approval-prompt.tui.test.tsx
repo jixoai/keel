@@ -244,8 +244,21 @@ test("TUI: unmount 时 pause 仍在进行——结算后恢复该会话的倒计
   await app.press("label:返回会话列表");
   await typing;
   await app.waitFor("id:session-row-demo-approval-prompt", { timeout: 10_000 });
-  // Press the title area: the trailing menu owns the right edge.
-  await app.press("id:session-row-demo-approval-prompt", { position: { x: 20, y: 16 } });
+  // The pause write's settlement re-renders the list; a row can be present in
+  // the projection yet not pressable for one frame. Retry the row's two
+  // accessible handles instead of a coordinate press.
+  for (let attempt = 0; attempt < 8 && !app.shows("id:approval-prompt-input"); attempt += 1) {
+    try {
+      await app.press("label:打开会话 审批输入");
+    } catch {
+      try {
+        await app.press("id:session-row-demo-approval-prompt >> nth=0");
+      } catch {
+        /* the list is between projections; retry */
+      }
+    }
+    await app.waitFor("id:approval-prompt-input", { timeout: 2_000 }).catch(() => {});
+  }
   await app.waitFor("id:approval-prompt-input", { timeout: 10_000 });
   await app.waitFor("id:approval-deadline-pause", { timeout: 10_000 });
   expect(app.texts().some((text) => /^已暂停/.test(text))).toBe(false);

@@ -29,6 +29,7 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
+  IconButton,
   ScrollArea,
   Segmented,
   Select,
@@ -58,7 +59,7 @@ import { can } from "../../data/permissions";
 import { canCreateBotIdentity, identityAccess } from "../../data/identity-access";
 import type { AccessFailure } from "../../data/identity-access";
 import { botAccess, type BotChange, type BotOption } from "../../data/bots";
-import { canShareResource, openBotShare, sharedBadgeOf } from "../../data/shares";
+import { canShareResource, openBotShare } from "../../data/shares";
 import { capabilityLabel, scopeLabel, type CapabilityRisk } from "../../data/permission-catalog";
 import type { BotKeyView, BotView, ModelRef } from "../../data/identity";
 import type { SessionSummary } from "../../data/contract";
@@ -282,7 +283,7 @@ export function EmployeeDetailPanel(props: {
     { id: "owner", label: t("identity.bots.fact.owner"), value: accountLabel(bot()?.accountId) },
     { id: "persona", label: t("identity.bots.fact.persona"), value: role() ?? t("identity.bots.value.unread") },
     { id: "activity", label: t("identity.bots.column.lastActivity"), value: lastActivity() },
-    { id: "shared", label: t("identity.bots.fact.shared"), value: sharedBadgeOf(bot()?.sharedCount) ?? t("identity.bots.value.unshared") },
+    { id: "shared", label: t("identity.bots.fact.shared"), value: bot()?.sharedCount ? t("identity.bots.fact.sharedViewers", { count: bot()!.sharedCount ?? 0 }) : t("identity.bots.value.unshared") },
     { id: "status", label: t("identity.bots.column.status"), value: bot()?.archived ? t("identity.bots.status.archived") : t("identity.bots.status.available") },
   ];
   const tabItems = () => BOT_SECTIONS.map((item) => ({
@@ -408,16 +409,28 @@ export function EmployeeDetailPanel(props: {
       </View>
 
       {isNarrow() ? (
-        <Segmented
+        <ScrollArea
           testID="bot-segment"
+          horizontal
           accessibilityLabel={t("identity.bots.sectionLabel")}
-          size="field"
-          height={fieldHeight()}
-          fullWidth
-          items={tabItems().map((item) => ({ id: item.id, label: item.label, count: item.count ? String(item.count) : undefined }))}
-          value={botSection()}
-          onSelect={selectSection}
-        />
+          style={{ flexShrink: 0, maxHeight: rowHeight.base, borderBottomWidth: 1, borderBottomColor: color.border }}
+          contentStyle={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md }}
+        >
+          <Each of={tabItems()} key={(item) => item.id}>
+            {(item) => (
+              <Button
+                testID={`bot-segment-${item().id}`}
+                variant="ghost"
+                size="sm"
+                label={item().count === undefined ? item().label : `${item().label} ${item().count}`}
+                selected={botSection() === item().id}
+                accessibilityLabel={item().count === undefined ? item().label : `${item().label} ${item().count}`}
+                onPress={() => selectSection(item().id)}
+                style={[touchStyle(), { flexShrink: 0 }]}
+              />
+            )}
+          </Each>
+        </ScrollArea>
       ) : (
         <View testID="bot-detail-tabs" style={{ flexShrink: 0, paddingHorizontal: space.xl, borderBottomWidth: 1, borderBottomColor: color.border }}>
           <Tabs accessibilityLabel={t("identity.bots.sectionLabel")}>
@@ -565,14 +578,14 @@ function BotIdentitySection() {
   const canRenderIcon = iconImageSaveAvailable();
   const saveAvatar = async () => {
     if (!canRenderIcon) {
-      botAvatarError.set("当前宿主不支持生成图片图标；请在网页或桌面端保存。");
+      botAvatarError.set(t("identity.bots.avatar.unsupported"));
       return;
     }
     const row = bot();
     if (!row) return;
     const text = botAvatarText().trim() || firstLetter(row.name);
     if (!text) {
-      botAvatarError.set("请输入文字或 emoji。");
+      botAvatarError.set(t("identity.bots.avatar.empty"));
       return;
     }
     botAvatarBusy.set(true);
@@ -603,13 +616,13 @@ function BotIdentitySection() {
         <FactLine label={t("identity.bots.identity.updated")} value={formatWhen(bot()?.updatedAt)} />
       </View>
       <View testID="bot-avatar-editor" style={{ flexDirection: "column", gap: space.sm, maxWidth: column.prosePanel }}>
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>身份标记（头像）</Text>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("identity.bots.avatar.title")}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           {botAvatarText().trim() ? (
             <IconPreview
               testID="bot-avatar-draft-preview"
               imageTestID="bot-avatar-draft-image"
-              accessibilityLabel="头像预览"
+              accessibilityLabel={t("identity.bots.avatar.previewA11y")}
               recipe={() => ({
                 text: botAvatarText().trim(),
                 fontSize: BOT_AVATAR_FONT_SIZE,
@@ -628,32 +641,32 @@ function BotIdentitySection() {
               testID="bot-avatar-text"
               value={botAvatarText()}
               onChange={botAvatarText.set}
-              placeholder="输入文字或 emoji，例如 客服 / 🛎️"
-              accessibilityLabel="头像文字"
+              placeholder={t("identity.bots.avatar.placeholder")}
+              accessibilityLabel={t("identity.bots.avatar.textA11y")}
               maxLength={8}
               disabled={!canManage() || botAvatarBusy()}
             />
             <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-              文字只是输入；保存时渲染成图片，存储的是图片本身。
+              {t("identity.bots.avatar.hint")}
             </Text>
           </View>
         </View>
         <If when={bot()?.avatar?.kind === "text"}>
-          <StateNote tone="info" icon="info" text="当前是历史文字头像；再次保存会替换为图片。" />
+          <StateNote tone="info" icon="info" text={t("identity.bots.avatar.legacyNote")} />
         </If>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <Button
             testID="bot-avatar-save"
             variant="outline"
-            label="保存头像"
-            accessibilityLabel="保存头像"
+            label={t("identity.bots.avatar.save")}
+            accessibilityLabel={t("identity.bots.avatar.save")}
             loading={botAvatarBusy()}
             disabled={!canManage() || botAvatarBusy() || !canRenderIcon}
             onPress={() => void saveAvatar()}
             style={touchStyle()}
           />
           <Text style={{ fontSize: typeScale.xs, color: canRenderIcon ? color.mutedForeground : color.danger }}>
-            {canRenderIcon ? "PNG" : "当前宿主不支持生成图片图标；请在网页或桌面端保存。"}
+            {canRenderIcon ? t("identity.bots.avatar.format") : t("identity.bots.avatar.unsupported")}
           </Text>
         </View>
         <If when={botAvatarError() !== null}>
@@ -852,9 +865,6 @@ function BotWorkSection() {
             </Each>
           </View>
         </If>
-        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {t("identity.bots.work.toolsNote")}
-        </Text>
       </View>
       <If when={!canManage()}>
         <StateNote tone="warning" icon="lock" text={t("identity.bots.work.readonly")} />
@@ -1186,7 +1196,7 @@ function BotSignoff() {
           icon="check"
           label={t("identity.bots.action.register")}
           accessibilityLabel={t("identity.bots.action.register")}
-          disabled={!dirty() || !can("bot.manage", { archived: false })}
+          disabled={!dirty() || !can("bot.manage", { archived: botAccess.botDetail()?.archived === true })}
           onPress={() => {
             botConfirmHigh.set({});
             botLedgerOpen.set(true);
@@ -1331,6 +1341,14 @@ function BotKeyRow(props: { keyView: BotKeyView; botId: string }) {
 // ---- sessions -------------------------------------------------------------
 
 function BotSessionsSection(props: { botId: string; onOpenSession: (sessionId: string) => void }) {
+  const bot = () => botAccess.botDetail();
+  const canRead = () => can("session.read");
+  const draftable = () =>
+    !!bot() &&
+    bot()!.archived !== true &&
+    bot()!.modelKind !== "decision" &&
+    can("session.write") &&
+    can("bot.invoke", { archived: false });
   const rows = () =>
     store.sessions()
       .filter((row) => row.bot?.id === props.botId && row.sharedWithMe !== true)
@@ -1356,11 +1374,19 @@ function BotSessionsSection(props: { botId: string; onOpenSession: (sessionId: s
           icon="plus"
           label={t("identity.bots.sessions.new")}
           accessibilityLabel={t("identity.bots.sessions.new")}
+          disabled={!draftable()}
           onPress={() => workDraft.open(props.botId)}
           style={touchStyle()}
         />
       </View>
-      {rows().length === 0 ? (
+      {!canRead() ? (
+        <PageEmpty
+          testID="bot-sessions-permission"
+          icon="lock"
+          title={t("identity.bots.sessions.permissionTitle")}
+          description={t("identity.bots.sessions.permissionBody")}
+        />
+      ) : rows().length === 0 ? (
         <PageEmpty
           testID="bot-sessions-empty"
           icon="message"
@@ -1386,13 +1412,10 @@ function BotSessionsSection(props: { botId: string; onOpenSession: (sessionId: s
                 <Text style={{ flexShrink: 0, fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}>
                   {formatWhen(row().updatedAt ?? row().lastMessageAt)}
                 </Text>
-                <Button
+                <IconButton
                   testID={`bot-session-pin-${row().sessionId}`}
-                  variant="ghost"
-                  size="sm"
                   icon="arrow-up"
                   label={workNavigation.isPinned(row().sessionId) ? t("work.row.unpin") : t("work.row.pinTop")}
-                  accessibilityLabel={workNavigation.isPinned(row().sessionId) ? t("work.row.unpin") : t("work.row.pinTop")}
                   disabled={!can("session.pin")}
                   onPress={() => void togglePin(row().sessionId)}
                   style={touchStyle()}

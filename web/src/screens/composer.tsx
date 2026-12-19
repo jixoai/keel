@@ -125,10 +125,13 @@ function richEditor(): RichEditorSession | null {
 }
 
 export const composerDraft = draft;
+export const composerAttachments = attachments;
 
-/** Fill the composer with text — never send it. */
-export function prefillComposer(text: string) {
+/** Fill the composer with text — never send it. `pending` replaces the
+ * attachment chips when provided (a draft owns its own attachment list). */
+export function prefillComposer(text: string, pending?: PendingAttachment[]) {
   draft.set(text);
+  if (pending !== undefined) attachments.set(pending);
   prefillTick.update((value) => value + 1);
 }
 
@@ -254,8 +257,14 @@ export function Composer(props: {
    * owns the text editor and attachment chip; the draft page owns the create +
    * send lifecycle and returns false so a failure restores both. */
   onSubmit?: (text: string, pending: PendingAttachment[]) => Promise<boolean>;
+  /** Draft mode's current target. A failed submit only restores its words if
+   * this still names the Bot that sent them; switching drafts (or closing the
+   * page) never lets one Bot's text land in another's composer. */
+  onSubmitTarget?: () => string | null;
 }) {
   let input: InputRef | undefined;
+  let alive = true;
+  cleanup(() => { alive = false; });
   const rich = richEditor();
   // The session listener and the view's onChange both land here. The web host
   // turns Enter into `keel.send` (host.js owns that keydown: the native rich
@@ -568,6 +577,7 @@ export function Composer(props: {
     // card. The page's own lifecycle creates the Session and writes the
     // message; a false answer restores the writer's words and attachments.
     if (props.onSubmit) {
+      const target = props.onSubmitTarget?.() ?? null;
       const pending = attachments();
       draft.set("");
       if (rich) {
@@ -581,7 +591,8 @@ export function Composer(props: {
       sending.set(true);
       const ok = await props.onSubmit(raw, pending);
       sending.set(false);
-      if (!ok) {
+      const sameTarget = alive && target !== null && props.onSubmitTarget?.() === target;
+      if (!ok && sameTarget) {
         draft.set(raw);
         if (rich) {
           applyingRichDraft = true;

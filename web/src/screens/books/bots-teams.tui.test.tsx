@@ -9,6 +9,7 @@ import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 import { Storage } from "nsh";
 import { LOCALE_STORAGE_KEY } from "../../ui/locale";
+import { fixtureBotId } from "../../data/fixture-identity";
 
 afterEach(async () => {
   setLocale(null);
@@ -212,9 +213,13 @@ test("TUI: 员工名单——全部在任员工，零会话也在；点行展开
   expect(view.shows("id:bot-page")).toBe(false);
   expect(view.texts()).toContain("详情");
   expect(view.texts()).toContain("新会话");
-  // 客服一号 has six fixture sessions: the group shows five, then +5.
+  // 客服一号 has six fixture sessions: the group shows five, then +5. The
+  // footer always renders three actions; 加载更多 only disables when exhausted.
+  const moreId = `id:work-bot-load-more-${fixtureBotId("support")}`;
+  expect(view.enabled(moreId)).toBe(true);
   await view.press("text:加载更多");
-  await view.waitFor("text:加载更多", { state: "gone" });
+  await view.waitUntil(() => view.enabled(moreId) === false);
+  expect(view.texts()).toContain("加载更多");
 
   // One expansion at a time: opening another employee collapses the first.
   await view.press("label:展开或收起员工 订单查询 的会话");
@@ -553,6 +558,18 @@ test("TUI: 员工详情四档——宽屏顶部五 tab、768/390 五段 segment 
   for (const id of ["owner", "persona", "activity", "shared", "status"]) {
     expect(phone.shows(`id:bot-fact-${id}`)).toBe(true);
   }
+});
+
+test("TUI: 详情「会话」的新会话打开同一草稿，并离开详情路由", async () => {
+  const view = await app(1440);
+  await view.waitFor("id:work-roster-count");
+  await openBotDetail(view);
+  await view.press("id:bot-tab-sessions");
+  await view.waitFor("id:bot-sessions");
+  await view.press("id:bot-sessions-new");
+  await view.waitFor("id:work-draft-page");
+  expect(view.shows("id:bot-page")).toBe(false);
+  expect(view.texts().join("\n")).toContain("会话会在你发出第一条消息时创建");
 });
 
 test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 Sheet", async () => {

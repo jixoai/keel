@@ -13,18 +13,32 @@
 //   · create ok, send failed -> the Session stays (it exists); the draft keeps
 //     its id and 重试 writes the same message into that Session, never a new one.
 //   · double press -> one create and one message: one in-flight guard per Bot.
+//
+// Every submit also carries the account epoch and its target Bot. A result
+// that lands after logout, an account switch, or a move to another draft is
+// discarded: it must never write one Bot's words into another's composer.
 import { signal } from "nsh";
-import { store } from "./store";
+import { store, type PendingAttachment } from "./store";
 
 interface DraftEntry {
   text: string;
+  /** The first message's attachments; a retry reuses exactly these. */
+  pending: PendingAttachment[];
   /** A Session already created by a first attempt whose message write failed.
    * The retry MUST reuse it. */
   createdSessionId: string | null;
   error: string | null;
 }
 
-const emptyEntry = (): DraftEntry => ({ text: "", createdSessionId: null, error: null });
+const emptyEntry = (): DraftEntry => ({ text: "", pending: [], createdSessionId: null, error: null });
+
+/** Registered by the draft panel: logout must also purge the one shared
+ * composer, or the next open would restore the previous account's words. */
+let purgeComposer: (() => void) | null = null;
+
+export function registerDraftComposerPurge(purge: () => void): void {
+  purgeComposer = purge;
+}
 
 class WorkDraftStore {
   /** The Bot whose draft page is open (null = no draft page). */
@@ -33,12 +47,25 @@ class WorkDraftStore {
   readonly entries = signal<Record<string, DraftEntry>>({});
   /** The Bot currently creating/sending (the in-flight guard). */
   readonly submitting = signal<string | null>(null);
+  /** Bumped by clearAccount; a submit resolves only into its own epoch. */
+  private epoch = 0;
+  /** The conversation composer as it was before a draft page opened. It is
+   * restored only on close; a successful first message belongs to the new
+   * Session, so the panel discards it instead. */
+  private suspended: { text: string; pending: PendingAttachment[] } | null = null;
 
   entry(botId: string): DraftEntry {
     return this.entries()[botId] ?? emptyEntry();
   }
 
+  has(botId: string): boolean {
+    return this.entries()[botId] !== undefined;
+  }
+
   open(botId: string): void {
+    // A draft is a main-pane face, not a layer over a Bot address: leaving a
+    // detail route here is what lets the detail's 「新会话」 open the draft.
+    if (store.routeObjectId() !== null) store.closeBot();
     this.botId.set(botId);
     if (!this.entries()[botId]) {
       this.entries.update((map) => ({ ...map, [botId]: emptyEntry() }));
@@ -49,10 +76,33 @@ class WorkDraftStore {
     this.botId.set(null);
   }
 
+  suspendComposer(text: string, pending: PendingAttachment[]): void {
+    if (this.botId() === null) this.suspended = { text, pending };
+  }
+
+  takeSuspendedComposer(): { text: string; pending: PendingAttachment[] } | null {
+    const suspended = this.suspended;
+    this.suspended = null;
+    return suspended;
+  }
+
+  discardSuspendedComposer(): void {
+    this.suspended = null;
+  }
+
   setText(botId: string, text: string): void {
-    const entry = this.entry(botId);
-    if (entry.text === text) return;
+    const entry = this.entries()[botId];
+    if (!entry || entry.text === text) return;
     this.entries.update((map) => ({ ...map, [botId]: { ...entry, text } }));
+  }
+
+  /** Persist the shared composer into the draft. A missing entry means the
+   * draft was sent, abandoned, or logged out: never resurrect it here. */
+  setDraft(botId: string, text: string, pending: PendingAttachment[]): void {
+    const entry = this.entries()[botId];
+    if (!entry) return;
+    if (entry.text === text && entry.pending === pending) return;
+    this.entries.update((map) => ({ ...map, [botId]: { ...entry, text, pending } }));
   }
 
   setError(botId: string, error: string | null): void {
@@ -69,27 +119,40 @@ class WorkDraftStore {
     if (this.botId() === botId) this.botId.set(null);
   }
 
-  /** Throw the account's drafts away (logout / account switch). */
+  /** Throw the account's drafts (and the shared composer) away. */
   clearAccount(): void {
+    this.epoch += 1;
     this.entries.set({});
     this.botId.set(null);
     this.submitting.set(null);
+    this.suspended = null;
+    purgeComposer?.();
   }
 
   /** Send the draft's first message. Returns the created Session id on the
    * complete success; otherwise an error the draft page keeps beside the
-   * composer. A rejected create leaves `createdSessionId` untouched. */
-  async submit(botId: string): Promise<{ sessionId?: string; error?: string }> {
+   * composer. A rejected create leaves `createdSessionId` untouched. A result
+   * whose account epoch or draft entry has gone is `stale`: the caller must
+   * not restore its text anywhere. */
+  async submit(
+    botId: string,
+    text: string,
+    pending: PendingAttachment[],
+  ): Promise<{ sessionId?: string; error?: string; stale?: boolean }> {
     if (this.submitting() === botId) return {};
-    const entry = this.entry(botId);
-    const text = entry.text.trim();
-    if (!text) return {};
-    this.submitting.set(botId);
+    const entry = this.entries()[botId];
+    if (!entry) return { stale: true };
+    const trimmed = text.trim();
+    if (!trimmed && pending.length === 0) return {};
+    const epoch = this.epoch;
+    this.setDraft(botId, text, pending);
     this.setError(botId, null);
+    this.submitting.set(botId);
     try {
       let sessionId = entry.createdSessionId;
       if (!sessionId) {
         const created = await store.createBotSession(botId);
+        if (epoch !== this.epoch || !this.has(botId)) return { stale: true };
         if (!created.sessionId) {
           const message = created.error ?? "创建会话失败";
           this.setError(botId, `创建会话失败：${message}`);
@@ -103,7 +166,8 @@ class WorkDraftStore {
           [botId]: { ...(map[botId] ?? emptyEntry()), createdSessionId: sessionId },
         }));
       }
-      const sent = await store.sendFirstMessage(sessionId, text);
+      const sent = await store.sendFirstMessage(sessionId, trimmed, pending);
+      if (epoch !== this.epoch || !this.has(botId)) return { stale: true };
       if (!sent.ok) {
         const message = sent.error ?? "消息发送失败";
         this.setError(
@@ -118,6 +182,14 @@ class WorkDraftStore {
     } finally {
       if (this.submitting() === botId) this.submitting.set(null);
     }
+  }
+
+  /** Give up a draft whose Session was created but whose first message never
+   * landed: delete that empty Session and forget the draft. */
+  async abandon(botId: string): Promise<void> {
+    const sessionId = this.entry(botId).createdSessionId;
+    this.clear(botId);
+    if (sessionId) await store.deleteSession(sessionId);
   }
 }
 

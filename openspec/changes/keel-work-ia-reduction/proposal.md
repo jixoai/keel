@@ -4,13 +4,11 @@
 > `keel-work-ia` (#195, #228 Phase 3a/#293, Phase 3c/#366). Baseline
 > `origin/main` @ `dc15c0b4`. Branch `task/keel-371-ia-design`.
 >
-> **Design only.** This change adds no product behavior, no route, no component
-> and no test change. It freezes the target IA, its five states, its permission
-> gates and the list of surfaces it deletes, so the implementation slices can
-> be reviewed against a written target instead of a screenshot. The three
-> requirements below that already exist (`client-shell`) carry a real delta;
-> the rest is recorded in the new `work-roster` capability. No product code is
-> claimed anywhere in this change.
+> **Implemented.** This change freezes the target IA, its five states, its
+> permission gates and the list of surfaces it deletes, then implements slices
+> 1a–1e under `web/` with tests and browser evidence. `specs/work-roster` is the
+> behavioral source; `design/IA.md` records the target; `tasks.md` is the
+> checklist.
 
 ## Implementation status (2026-12-19)
 
@@ -80,13 +78,13 @@ replaces.
 - Ordering: the selected employee first (its group is open), then employees by
   the later of (a) that employee's most recent Session `updated_at`, (b) the
   employee's `createdAt`. An employee with zero sessions sorts by its own
-  creation and never vanishes. Archived employees are behind a 「已归档」 switch,
-  not interleaved.
-- Roster controls: search (name / title), a two-state switch 在任 | 已归档 N,
-  one create action gated by `bot.create` + the three document keys
-  (`canCreateBotIdentity`). The model-kind and status **filters** are deleted:
-  two selects for a 296px panel were the residue of a management table, and the
-  roster is not a table anymore.
+  creation and never vanishes. Archived employees do not enter the roster at
+  all (Owner 2026-12-19): no switch and no count.
+- Roster controls: search (name / title), the 「按最近活动」 sort label and one
+  create action gated by `bot.create` + the three document keys
+  (`canCreateBotIdentity`). There is no 在任 | 已归档 switch. The model-kind
+  and status **filters** are deleted: two selects for a 296px panel were the
+  residue of a management table, and the roster is not a table anymore.
 - `last_user_message_at` stops being an ordering key. It only exists to keep the
   old projection stable; a roster does not sort itself by "who I last talked to"
   or the friend list would reshuffle under the cursor.

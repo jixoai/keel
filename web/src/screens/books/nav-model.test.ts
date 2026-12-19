@@ -31,23 +31,20 @@ test("the gate filters without reordering", () => {
   expect(visiblePrimaryNav(() => false)).toEqual([]);
 });
 
-test("a phone shows four entries and overflows the rest into 更多", () => {
+test("a phone shows three entries and overflows Settings into 更多", () => {
+  const four = mobilePrimaryPartition(PRIMARY_NAV);
+  expect(four.tabs.length).toBe(MOBILE_PRIMARY_MAX);
+  expect(four.tabs.map((entry) => entry.id)).toEqual(["workspace", "board", "teams"]);
+  expect(four.overflow.length).toBe(1);
+  expect(four.overflow[0].id).toBe("settings");
+
+  const three = mobilePrimaryPartition(PRIMARY_NAV.slice(0, 3));
+  expect(three.tabs.length).toBe(3);
+  expect(three.overflow.length).toBe(0);
+
   const five = mobilePrimaryPartition([...PRIMARY_NAV, { id: "identity", labelKey: "shell.chapter.bots", icon: "users" }]);
-  expect(five.tabs.length).toBe(MOBILE_PRIMARY_MAX);
-  expect(five.overflow.length).toBe(1);
-  expect(five.overflow[0].id).toBe("identity");
-
-  const four = mobilePrimaryPartition(PRIMARY_NAV.slice(0, 4));
-  expect(four.tabs.length).toBe(4);
-  expect(four.overflow.length).toBe(0);
-
-  const six = mobilePrimaryPartition([
-    ...PRIMARY_NAV,
-    { id: "identity", labelKey: "shell.chapter.bots", icon: "users" },
-    { id: "records", labelKey: "shell.chapter.bots", icon: "inbox" },
-  ]);
-  expect(six.tabs.map((entry) => entry.id)).toEqual(["workspace", "board", "teams", "settings"]);
-  expect(six.overflow.length).toBe(2);
+  expect(five.tabs.map((entry) => entry.id)).toEqual(["workspace", "board", "teams"]);
+  expect(five.overflow.length).toBe(2);
 });
 
 test("the phone never needs the desktop toggle", () => {

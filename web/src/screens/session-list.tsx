@@ -433,7 +433,7 @@ function SessionListError(props: { message: string; retrying: boolean; onRetry: 
 
 /** No rows at all, or none left after the search: the kit's empty state, with
  * the one action that makes sense in each case. */
-function SessionListEmpty(props: { searching: boolean }) {
+function SessionListEmpty(props: { searching: boolean; onNew: () => void }) {
   return (
     <Empty
       accessibilityLabel={props.searching ? "没有匹配的会话" : "还没有会话"}
@@ -447,7 +447,7 @@ function SessionListEmpty(props: { searching: boolean }) {
       <EmptyContent>
         <If
           when={props.searching}
-          else={<Button icon="plus" label="新建会话" onPress={() => void store.createSession()} />}
+          else={<Button icon="plus" label="新建会话" onPress={props.onNew} />}
         >
           <Button variant="outline" icon="x" label="清除搜索" onPress={() => query.set("")} />
         </If>
@@ -525,6 +525,9 @@ function MessageHits(props: { onSelect: (id: string) => void }) {
 }
 
 export function SessionList(props: { onSelect: (id: string) => void; activeId: string | null; wide: boolean }) {
+  // A Session belongs to a Bot's draft: the retired global 「新建」 must never
+  // create a bot-less Session. This screen now only points at Work's roster.
+  const newSession = () => store.flash({ tone: "info", text: "在工作名单里选择一位员工，用「新会话」开始。" });
   // The store's order, filtered only by the search box (never re-sorted, never
   // re-created): a refresh that changes state must not move a row (C5). The
   // search reads what the rows show — title and preview, never the id — so a
@@ -568,7 +571,7 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
         </Text>
         <Button testID="session-new" variant="default" icon="plus" label="新建"
           accessibilityLabel="新建会话" style={touchTargetStyle(isMobile())}
-          onPress={() => void store.createSession().then((id) => { if (id) props.onSelect(id); })} />
+          onPress={newSession} />
       </View>
       {/* L1 · the search: the kit's Input, nothing drawn around it. */}
       <View style={{ paddingHorizontal: space.md, paddingVertical: space.md }}>
@@ -630,7 +633,7 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
           />
         </If>
         <If when={!store.sessionsLoading() && store.sessionsError() === null && rows().length === 0}>
-          <SessionListEmpty searching={query().trim().length > 0} />
+          <SessionListEmpty searching={query().trim().length > 0} onNew={newSession} />
         </If>
         <If when={!store.sessionsLoading() && store.sessionsError() === null && rows().length > 0}>
           <View style={{ flexDirection: "column", gap: space.none, padding: space.md }}>

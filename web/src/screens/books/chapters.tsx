@@ -95,7 +95,7 @@ function Fallback() {
         <PageUnavailable
           icon="layers"
           title="这个页面不在当前章节里"
-          description="工作区、任务、员工与团队在章节导航里；身份与记录是设置页的「管理入口」。"
+          description="工作、任务与团队是日常章节；员工名单在工作的一级列表；身份与记录是设置页的「管理入口」。"
         >
           <EmptyContent>
             <Button label="返回工作区" accessibilityLabel="返回工作区" onPress={() => store.openChapter("workspace")} style={touchStyle()} />

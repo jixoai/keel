@@ -53,8 +53,14 @@ const openManagement = async (
   mobile = false,
 ) => {
   if (mobile) {
-    // Four entries: settings is the fourth tab, not an overflow item.
-    await view.press("id:books-tab-settings");
+    // Three entries + 更多: settings lives in the complete sheet.
+    if (view.shows("id:books-tab-settings")) {
+      await view.press("id:books-tab-settings");
+    } else {
+      await view.press("id:books-more");
+      await view.waitFor("id:books-mobile-settings");
+      await view.press("id:books-mobile-settings");
+    }
   } else {
     await view.press("id:books-settings");
   }
@@ -93,12 +99,14 @@ test("TUI: 系统栏是全局壳，章节只留四个日常章；身份/记录�
   expect(phone.shows("id:books-tab-board")).toBe(true);
   expect(phone.shows("id:books-tab-bots")).toBe(false);
   expect(phone.shows("id:books-tab-teams")).toBe(true);
-  expect(phone.shows("id:books-tab-settings")).toBe(true);
+  expect(phone.shows("id:books-tab-settings")).toBe(false);
   expect(phone.shows("id:books-tab-identity")).toBe(false);
   expect(phone.shows("id:books-tab-records")).toBe(false);
-  // Four entries, no overflow: Settings is the fourth tab.
-  expect(phone.shows("id:books-more")).toBe(false);
-  await phone.press("id:books-tab-settings");
+  // Three entries + 更多 (4 cells): Settings is the first overflow entry.
+  expect(phone.shows("id:books-more")).toBe(true);
+  await phone.press("id:books-more");
+  await phone.waitFor("id:books-mobile-settings");
+  await phone.press("id:books-mobile-settings");
   await phone.waitFor("id:settings-page");
   await phone.press("id:settings-back-section");
   await phone.press("id:settings-group-account");
@@ -327,7 +335,9 @@ test("TUI: 记录——默认打开首条，详情写缺什么/归属/可授予�
 
 test("TUI: 390 页头主操作独占一行，不挤压标题", async () => {
   const phone = await app(390);
-  await phone.press("id:books-tab-settings");
+  await phone.press("id:books-more");
+  await phone.waitFor("id:books-mobile-settings");
+  await phone.press("id:books-mobile-settings");
   await phone.waitFor("id:settings-page");
   if (phone.shows("id:settings-back-section")) await phone.press("id:settings-back-section");
   await phone.press("id:settings-group-team");

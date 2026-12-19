@@ -73,6 +73,7 @@ import type {
   WireEvent,
 } from "./contract";
 import { KeelApiError } from "./http";
+import { can } from "./permissions";
 import type { UpdateStatus } from "./update";
 import { providerCredentialSecretName } from "./model-catalog";
 import { FixtureBoard } from "./fixture-board";
@@ -819,6 +820,14 @@ export class FixtureClient implements SettingsApi, BoardApi {
   }
 
   async listSessions(): Promise<SessionSummary[]> {
+    // The fixture mirrors the server's relation check: the roster is readable
+    // with bot.read, but the session projection is not without session.read.
+    if (!can("session.read")) {
+      throw new KeelApiError(403, "permission denied", [], undefined, "missing_relation", {
+        reason: "missing_relation",
+        requiredKey: "session.read",
+      });
+    }
     return [...this.sessions.values()]
       .map((peer) => this.identity.enrichWorkSession({ ...peer.meta }))
       .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""));

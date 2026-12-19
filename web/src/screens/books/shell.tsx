@@ -347,7 +347,7 @@ function BottomBar() {
 }
 
 /** 保留真实身份变更流与原路由，不复制一次数据面。 */
-export function BooksChrome(props: { children?: JSX.Element }) {
+export function BooksChrome(props: { children?: JSX.Element; hideBottomBar?: boolean }) {
   effect(() => {
     identityStream.sync(store.auth());
     if (canAny(["bot.read", "bot.manage"])) botAccess.ensureBots();
@@ -384,7 +384,7 @@ export function BooksChrome(props: { children?: JSX.Element }) {
           {props.children}
         </View>
       </View>
-      <If when={isMobile()}>
+      <If when={isMobile() && !props.hideBottomBar}>
         <BottomBar />
       </If>
     </View>

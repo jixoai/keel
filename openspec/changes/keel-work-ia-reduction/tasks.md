@@ -17,8 +17,9 @@
       level = that employee's Sessions, five top tabs for detail, panel modes,
       deleted surfaces. `design/IA.md`.
 - [x] 0.3 Design board: desktop 1280 and mobile 390, dark and light, six scenes
-      (roster + sessions, draft, detail × 5 tabs, archived, five states, deleted
-      surfaces, before/after). `design/index.html`.
+      (roster + sessions, draft, detail × 5 tabs, five states, deleted surfaces,
+      before/after). Archived employees have no roster scene: they never enter
+      the list. `design/index.html`.
 - [x] 0.4 Screenshots bound to the design commit; machine-readable report.
       `design/evidence/report.json` + `report.html`.
 - [ ] 0.5 Independent A/B/C design review (P0/P1 to zero) before slice 1 lands.
@@ -31,12 +32,12 @@
       ordering path (keep the helper only if another surface reads it — it does
       not today). Zero-session employees MUST be included.
 - [x] 1.2 Ordering: selected employee first, then by `max(latest session
-      updated_at, bot.createdAt)` desc; archived employees excluded from the
-      active list and counted in 已归档 N.
+      updated_at, bot.createdAt)` desc; archived employees are excluded from
+      the roster entirely (no count, no switch — Owner 2026-12-19).
 - [x] 1.3 `work-navigation.tsx` Bots tab: render roster rows (BotMark, name,
       title, `N 条会话` or 「还没有会话」), an expandable second level reading the
       same filtered `SessionSummary[]`; delete `bots-kind-filter` and
-      `bots-status-filter`; keep one `在任 | 已归档` switch.
+      `bots-status-filter`; no `在任 | 已归档` switch.
 - [x] 1.4 Load `botAccess.ensureBots()` from the tab itself (not only from the
       shell effect) so a deep link to `/` with a cold bot index does not render
       an empty roster while the read is in flight.
@@ -102,8 +103,9 @@
 - [x] 4.3 Delete `BotsChapter`, `BotsIndex`, `BotsTable`, `BotsCards`,
       `BotSummary`'s index path and the `bots` case in `chapters.tsx`.
 - [x] 4.4 「新建精灵账号」 (`bots.tsx:299-311`, `bots-create-sprite`) deleted
-      (it duplicates 身份 · 账号 → 新建账号 → 类型 精灵); retire
-      `identity.account.create.fixedSprite`; keep 新建 Bot.
+      (it duplicates 身份 · 账号 → 新建账号 → 类型 精灵). The surviving
+      account form's fixed-sprite note no longer says "from the Bot page".
+      Keep 新建 Bot.
 - [x] 4.5 Retarget every `store.openChapter("bots")`: `settings.tsx:994`
       (`settings-open-bots`), `books/accounts.tsx:895,914,1178`,
       `books/teams.tsx:280`, `data/session-create.ts:48`.
@@ -121,9 +123,15 @@
 - [x] 5.2 Retire the `/bots` chapter evidence shots and name the replacements
       (see `migration.md` §3).
 - [ ] 5.3 Archive `keel-work-ia` first, then this change (`migration.md` §5).
-- [x] 5.4 Create-entry contract test: the three entries (row body, group foot,
-      employee Sessions tab / 390 sessions screen) all open the same per-Bot
-      draft, and none of them calls `POST /v1/sessions` before the first send.
+- [ ] 5.5 Retire the historical browser-evidence scripts that still name the
+      removed `/bots` index and filters (`scripts/ui-polish-e2e.mjs`,
+      `scripts/provider-logos-evidence.mjs`, `scripts/keel-identity-e2e/e2e.mjs`,
+      `web/scripts/identity-evidence.mjs`). They are not in CI; the current
+      evidence entry is `web/scripts/work-ia-evidence.mjs`.
+- [x] 5.4 Create-entry contract test: the group foot and the employee
+      Sessions tab open the same per-Bot draft, and opening either calls no
+      `POST /v1/sessions` before the first send. A row click only expands
+      (Owner 2026-12-19), so the row body is not a create entry.
 
 ## 6. Out of scope (recorded so nobody re-adds it)
 

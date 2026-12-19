@@ -601,6 +601,10 @@ class KeelStore {
    * Kept apart from `route` so the chapter comparisons above stay one word. */
   readonly routeSection = signal<IdentitySection>("accounts");
   readonly routeObjectId = signal<string | null>(null);
+  /** Bumped whenever navigation means 「员工名单」: `/bots`, Work's chapter
+   * entry, or a Bot address. The roster selects Bots mode so a persisted
+   * Projects/Sessions choice cannot swallow the entry. */
+  readonly workspaceRosterTick = signal(0);
   /** The open team run (the captain session id) below a team page. */
   readonly routeRunId = signal<string | null>(null);
   /** The board's view (`/board`, `/board/sync`, `/board/automation`). */
@@ -1752,6 +1756,9 @@ class KeelStore {
    * link and the back button cannot leave a chapter showing another object. */
   private applyRoute(path: string, search = "") {
     const state = resolveRoute(path, this.dev);
+    if (state.route === "workspace" && (path === "/bots" || path.startsWith("/bots/"))) {
+      this.workspaceRosterTick.update((value) => value + 1);
+    }
     this.routeTouched = true;
     this.route.set(state.route);
     this.routeSection.set(state.section);
@@ -1856,6 +1863,14 @@ class KeelStore {
     this.go(routeState(route, section, null));
   }
 
+  /** The employee roster's own entries (settings, an account's employee list,
+   * a notification without a Bot): Work + Bots mode, even when Projects was
+   * the persisted mode. A generic 「返回工作」 keeps the reader's mode. */
+  openRoster() {
+    this.openChapter("workspace");
+    this.workspaceRosterTick.update((value) => value + 1);
+  }
+
   /** The board's own navigation: `view` picks the queue/sync/automation face,
    * `taskId` opens one task's thread, `search` carries the queue's filters. */
   openBoard(view: BoardView = "queue", taskId: string | null = null, search = "") {
@@ -1888,6 +1903,7 @@ class KeelStore {
   /** One employee's detail inside Work's main pane (`/bots/<id>`). */
   openBot(botId: string) {
     this.go(routeState("workspace", "accounts", botId));
+    this.workspaceRosterTick.update((value) => value + 1);
   }
 
   /** Collapse the employee detail back to the conversation face. */
@@ -3883,7 +3899,11 @@ class KeelStore {
     // never gate the session that sign-in opened.
     const live = (): boolean => token === this.sessionsToken && epoch === this.sessionEpoch;
     try {
-      const rows = await this.client.listSessions(60);
+      // One server page is capped at 200 (`maxSessionsLimit`). The roster's
+      // per-group paging slices that projection; a deployment with more than
+      // one page needs the server's `after` cursor, which this client does not
+      // yet surface (tracked in the change's follow-ups).
+      const rows = await this.client.listSessions(200);
       if (!live()) return;
       this.mergeSessions(rows);
       this.sessionsLoaded.set(true);

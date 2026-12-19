@@ -384,7 +384,13 @@ test("English: Records read failure never shows the backend's Chinese sentence",
 
 test("English: 390 Records cards and the detail sheet are translated", async () => {
   const view = await app(390);
-  await view.press("id:books-tab-settings");
+  if (view.shows("id:books-tab-settings")) {
+    await view.press("id:books-tab-settings");
+  } else {
+    await view.press("id:books-more");
+    await view.waitFor("id:books-mobile-settings");
+    await view.press("id:books-mobile-settings");
+  }
   await view.waitFor("id:settings-page");
   if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
   await view.press("id:settings-group-team");

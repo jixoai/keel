@@ -98,7 +98,7 @@ test("TUI: Bot 共享——已有共享、添加权限组、撤销与已共享�
 
   await view.press("id:share-dialog-close");
   await view.waitFor("id:bot-page");
-  expect(view.texts().join("\n")).toContain("已共享 1");
+  expect(view.texts().join("\n")).toContain("1 位查看者");
 });
 
 test("TUI: 团队共享——只影响可见性的文案与已有权限组共享", async () => {

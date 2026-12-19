@@ -98,7 +98,9 @@ export function rosterGroups(
     }
     const byActivity = b.activityAt.localeCompare(a.activityAt);
     if (byActivity !== 0) return byActivity;
-    return (b.bot.createdAt ?? "").localeCompare(a.bot.createdAt ?? "");
+    const byCreated = (b.bot.createdAt ?? "").localeCompare(a.bot.createdAt ?? "");
+    if (byCreated !== 0) return byCreated;
+    return a.bot.botId.localeCompare(b.bot.botId);
   });
 }
 
