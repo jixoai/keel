@@ -43,7 +43,7 @@ sidebar: false
 | **Claim / lease / epoch** | The kernel's ownership mechanism: an owner receives a lease with a fencing token `owner@epoch`; stale owners are refused. | `internal/kernel/lease.go:16` |
 | **Turn** | One model request/response cycle inside a run; a turn may include one tool batch. | `internal/loop/loop.go` |
 | **`inputSeqs`** | `assistant.message.payload.inputSeqs` — the user-message sequence numbers a request presented to the model. The consumption fact: an input is answered iff a completed assistant message references it. | `internal/agent/runner.go:787` |
-| **Read watermark** | The highest committed seq an attempt loaded; input above it re-queues the session at settle. | `internal/agent/worker.go:399` |
+| **Read watermark** | The highest committed seq an attempt loaded; input above it re-queues the session at settle. | `internal/agent/worker.go:492` |
 | **`delivery: queue` / `guide`** | How a committed input is consumed: `queue` waits for the next claim; `guide` is injected into the running turn at a drain point (and degrades to `queue` when no attempt is live, visibly in the event). | `docs/KERNEL.md` §2 |
 | **Partial** | A token-level delta streamed beside the log; never stored, never replayed, carries no cursor. | `internal/httpapi/partials.go:5` |
 | **Compaction** | Replacing the oldest transcript span with a committed summary event; history is never edited. | `internal/compaction/compact.go` |

@@ -44,7 +44,7 @@ edge-scoped 条目。
 
 ## 2. 提交分类：谁携带 fence
 
-`internal/kernel/kernel.go:298` 定义四个类别；提交的类别由 kind 决定，不由调用方决定。
+`internal/kernel/kernel.go:304` 定义四个类别；提交的类别由 kind 决定，不由调用方决定。
 
 | 类别 | kind | fence（lease token） | 校验对象 |
 |---|---|---|---|
@@ -55,7 +55,7 @@ edge-scoped 条目。
 
 最后这一类的作用，是让「harness 事实」不会变成「伪造租约」：system-scoped 提交只接受显式的 system
 车道，因此 harness 驱动的事实（失败的捕获、placement 变更、通知 ack）从不需要伪造 owner token
-（`internal/kernel/kernel.go:312`）。客户端根本触达不到该车道：edge 端点恰好只收 `ClassEdge` 条目。
+（`internal/kernel/kernel.go:316`）。客户端根本触达不到该车道：edge 端点恰好只收 `ClassEdge` 条目。
 
 edge 白名单恰好是 `ClassEdge` 条目（`internal/kernel/validate.go:121` 的 `EdgeKinds()`），因此
 `POST /v1/sessions/{id}/events` 只收 `user.message`，其他一律 400；跨租户或不存在的会话 404。
@@ -77,7 +77,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
   仍去重（`internal/kernel/validate.go:53`）
 - `task` — 六个 `task.*`；`fs` — `fs.write`；`capture` / `capture-failed` — `fs.capture` /
   `fs.capture_failed`；`config` / `placement` / `supervision` / `guardrail` / `resume` / `notif-ack` /
-  `notif-push` — 对应的 system-scoped kind（`internal/kernel/kernel.go:240`）
+  `notif-push` — 对应的 system-scoped kind（`internal/kernel/kernel.go:243`）
 - `compaction`、`run.started`、`run.failed` 不声明键，**必须不带**；传了就是错误，而不是被静默忽略。
 
 唯一性作用域是 `(tenant_id, session_id, dedupe_key)`——一个部分唯一索引

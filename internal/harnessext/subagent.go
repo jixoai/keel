@@ -1981,6 +1981,22 @@ type RunScope struct {
 	TenantID  uuid.UUID
 	SessionID uuid.UUID
 	RunID     string
+	// AttemptID is the durable run-row version token from
+	// store.ListNonTerminalRunScopes. It is only set on stop-sweep targets; it
+	// distinguishes the pre-stop attempt from a later run in the same session.
+	AttemptID string
+	// RunGeneration is the durable logical-run generation from the store. A
+	// queued->running claim keeps it; a new enqueue/requeue changes it.
+	RunGeneration int64
+	// Automatic marks an attempt started by retry/requeue/lease takeover rather
+	// than a genuinely new user task. It must not rotate a stop latch.
+	Automatic bool
+	// DurableOnly tells the stop sweep not to use a session-wide cancel for this
+	// target (there is no pre-latch local attempt to target safely).
+	DurableOnly bool
+	// SkipCancel marks a target whose current local/durable owner started after
+	// the latch; the sweep must not cancel it at all.
+	SkipCancel bool
 }
 
 // WithRunScope attaches the run identity to a tool execution context.

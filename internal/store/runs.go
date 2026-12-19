@@ -20,6 +20,115 @@ const (
 	RunFailed  = "failed"
 )
 
+// RunScope is one tenant/session run identity. The stop supervisor uses it to
+// enumerate queued/pending/running roots without loading the run row.
+//
+// AttemptID is a durable version token derived from the row's status, attempt,
+// cursor and update instant. It is not the worker's random attempt UUID: the
+// stop sweep compares it on confirmation so a newer run in the same session is
+// never mistaken for the pre-stop attempt.
+type RunScope struct {
+	TenantID  uuid.UUID
+	SessionID uuid.UUID
+	AttemptID string
+	// RunGeneration is the durable logical-run generation. A queued->running
+	// claim keeps it; a new enqueue/requeue changes it. The stop sweep uses it
+	// for confirmation, while AttemptID is the per-attempt version.
+	RunGeneration int64
+	// AttemptAutomatic marks a retry/requeue/settle-to-pending/takeover origin.
+	AttemptAutomatic bool
+}
+
+// ListNonTerminalRunScopes lists every queued/pending/running run for one
+// tenant. It is the stop supervisor's durable snapshot: a queued Captain/Team
+// root must be canceled before it starts after a Desk takeover/stop. The
+// placement queue's "queued" state is included deliberately.
+func (s *Store) ListNonTerminalRunScopes(ctx context.Context, tenantID uuid.UUID) ([]RunScope, error) {
+	if tenantID == uuid.Nil {
+		return nil, errors.New("store: tenant id is required")
+	}
+	if s.sqlite != nil {
+		return s.sqlite.listNonTerminalRunScopes(ctx, tenantID)
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT session_id, run_generation, attempt_automatic
+		  FROM runs
+		 WHERE tenant_id = $1
+		   AND status IN ('queued', 'pending', 'running')
+		 ORDER BY updated_at ASC`, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("store: list non-terminal run scopes: %w", err)
+	}
+	defer rows.Close()
+	out := make([]RunScope, 0, 16)
+	for rows.Next() {
+		var (
+			sessionID  uuid.UUID
+			generation int64
+			automatic  bool
+		)
+		if err := rows.Scan(&sessionID, &generation, &automatic); err != nil {
+			return nil, fmt.Errorf("store: scan non-terminal run scope: %w", err)
+		}
+		out = append(out, RunScope{
+			TenantID:         tenantID,
+			SessionID:        sessionID,
+			AttemptID:        fmt.Sprintf("%d", generation),
+			RunGeneration:    generation,
+			AttemptAutomatic: automatic,
+		})
+	}
+	return out, rows.Err()
+}
+
+// CancelRunAttempt durably cancels a queued/pending run only when its
+// run_generation still matches the frozen stop target. It returns
+// (cancelled, finalStatus, err); a generation mismatch means the target was
+// replaced and is terminal for the caller's purpose.
+func (s *Store) CancelRunAttempt(ctx context.Context, tenantID, sessionID uuid.UUID, generation int64, reason string) (bool, string, error) {
+	if tenantID == uuid.Nil || sessionID == uuid.Nil {
+		return false, "", ErrNoSession
+	}
+	if reason == "" {
+		reason = "cancelled"
+	}
+	if s.sqlite != nil {
+		return s.sqlite.cancelRunAttempt(ctx, tenantID, sessionID, generation, reason)
+	}
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE runs
+		   SET status = 'failed', last_error = $4, lease_until = NULL, updated_at = now()
+		 WHERE tenant_id = $1 AND session_id = $2 AND run_generation = $3
+		   AND status IN ('queued', 'pending')`,
+		tenantID, sessionID, generation, reason)
+	if err != nil {
+		return false, "", fmt.Errorf("store: cancel run attempt: %w", err)
+	}
+	if tag.RowsAffected() > 0 {
+		return true, "failed", nil
+	}
+	run, err := s.GetRun(ctx, tenantID, sessionID)
+	if errors.Is(err, ErrNoRun) {
+		return false, "", nil
+	}
+	if err != nil {
+		return false, "", fmt.Errorf("store: read run attempt: %w", err)
+	}
+	var currentGeneration int64
+	if err := s.pool.QueryRow(ctx,
+		`SELECT run_generation FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		tenantID, sessionID).Scan(&currentGeneration); err != nil {
+		if errors.Is(err, ErrNoRun) {
+			return false, "", nil
+		}
+		return false, "", fmt.Errorf("store: read run generation: %w", err)
+	}
+	if currentGeneration != generation {
+		return false, run.Status, nil
+	}
+	return false, run.Status, nil
+}
+
 // Run is a session's execution state. One row per session; the event log remains
 // the truth, the run only tracks who is executing and how far it has read.
 type Run struct {
@@ -71,11 +180,36 @@ func (s *Store) EnqueueRun(ctx context.Context, tenantID, sessionID uuid.UUID) e
 			return ErrExternalSession
 		}
 		if _, err := tx.Exec(ctx,
-			`INSERT INTO runs (tenant_id, session_id, status) VALUES ($1, $2, 'pending')
+			`INSERT INTO runs (tenant_id, session_id, status, run_generation, attempt_automatic, run_generation_assigned, run_wake_generation)
+			 VALUES ($1, $2, 'pending', 1, false, false, 0)
 			 ON CONFLICT (tenant_id, session_id) DO UPDATE
 			 SET status = CASE WHEN runs.status = 'running' THEN 'running'
 			                   WHEN runs.status = 'queued' THEN 'queued'
 			                   ELSE 'pending' END,
+			     run_generation = CASE
+			         WHEN runs.status IN ('done', 'failed') THEN runs.run_generation + 1
+			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input
+			              AND runs.run_wake_generation < runs.run_generation
+			             THEN runs.run_generation + 1
+			         ELSE runs.run_generation END,
+			     run_generation_assigned = CASE
+			         WHEN runs.status IN ('done', 'failed') THEN true
+			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input
+			              AND runs.run_wake_generation < runs.run_generation
+			             THEN true
+			         ELSE runs.run_generation_assigned END,
+			     run_wake_generation = CASE
+			         WHEN runs.status IN ('done', 'failed') THEN runs.run_generation + 1
+			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input
+			              AND runs.run_wake_generation < runs.run_generation
+			             THEN runs.run_generation + 1
+			         ELSE runs.run_wake_generation END,
+			     attempt_automatic = CASE
+			         WHEN runs.status IN ('done', 'failed') THEN false
+			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input
+			              AND runs.run_wake_generation < runs.run_generation
+			             THEN false
+			         ELSE runs.attempt_automatic END,
 			     updated_at = now()`,
 			tenantID, sessionID); err != nil {
 			return err

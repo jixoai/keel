@@ -83,7 +83,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       30,
+	version:       34,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -116,6 +116,10 @@ var tenantSpec = schemaSpec{
 		{version: 28, statements: tenantSchemaV28},
 		{version: 29, statements: tenantSchemaV29},
 		{version: 30, statements: tenantSchemaV30},
+		{version: 31, statements: tenantSchemaV31},
+		{version: 32, statements: tenantSchemaV32},
+		{version: 33, statements: tenantSchemaV33},
+		{version: 34, statements: tenantSchemaV34},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -2202,4 +2206,35 @@ var tenantSchemaV30 = []string{
 	  WHERE bot.avatar IS NOT NULL
 	    AND CASE WHEN json_valid(bot.avatar)
 	             THEN json_extract(bot.avatar, '$.kind') END = 'image'`,
+}
+
+// tenantSchemaV31 adds the durable run-generation counter. It increases only
+// when a session row is (re)enqueued, never on a lease heartbeat, so the Desk
+// stop supervisor can distinguish the pre-stop queued/running attempt from a
+// newer run in the same session across queue -> pending -> running transitions.
+var tenantSchemaV31 = []string{
+	`ALTER TABLE runs ADD COLUMN run_generation INTEGER NOT NULL DEFAULT 0`,
+}
+
+// tenantSchemaV32 adds the explicit attempt-origin flag. true marks a retry,
+// requeue, settle-to-pending or lease takeover; false marks a genuinely new
+// user/trigger task. The worker carries it into RunControl so an automatic
+// attempt never rotates a CU stop latch.
+var tenantSchemaV32 = []string{
+	`ALTER TABLE runs ADD COLUMN attempt_automatic INTEGER NOT NULL DEFAULT 0`,
+}
+
+// tenantSchemaV33 marks whether the current run_generation already accounts for
+// the pending input. The kernel wake and the store retry/requeue paths advance
+// the generation themselves; the HTTP EnqueueRun repair must not advance it a
+// second time for the same input.
+var tenantSchemaV33 = []string{
+	`ALTER TABLE runs ADD COLUMN run_generation_assigned INTEGER NOT NULL DEFAULT 0`,
+}
+
+// tenantSchemaV34 records the generation assigned by a kernel wake. EnqueueRun
+// compares it with run_generation so a wake that already advanced the identity
+// is not advanced again by the HTTP repair path.
+var tenantSchemaV34 = []string{
+	`ALTER TABLE runs ADD COLUMN run_wake_generation INTEGER NOT NULL DEFAULT 0`,
 }

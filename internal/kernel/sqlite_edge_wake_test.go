@@ -100,6 +100,20 @@ func TestSQLiteEdgeCommitWakesTheRun(t *testing.T) {
 	if pin.ReadWatermark != first.Seq {
 		t.Fatalf("watermark = %d, want %d", pin.ReadWatermark, first.Seq)
 	}
+	// A pending finish caused by unread input is a continuation of the same
+	// task, so the retry origin stays automatic. A new user.task wake clears it.
+	var automatic bool
+	if err := f.st.TenantRead(ctx, scope.TenantID, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT attempt_automatic FROM runs
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
+			scope.TenantID.String(), scope.SessionID.String()).Scan(&automatic)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !automatic {
+		t.Fatal("more-input pending finish cleared the automatic continuation origin")
+	}
 
 	// A deduplicated replay wakes nothing new and appends nothing.
 	replay, err := k.Commit(ctx, CommitRequest{
@@ -386,6 +400,72 @@ func TestSQLiteEdgeWakeQueuesATerminalGroupedRun(t *testing.T) {
 			}
 			if got, _ := sqlitePlacementSequence(t, f, scope.TenantID); got != 1 {
 				t.Fatalf("repeated wake allocated another queue key: next_seq=%d", got)
+			}
+		})
+	}
+}
+
+// TestSQLiteGroupedWakeAdvancesGenerationAndClearsOrigin pins the grouped
+// terminal fast path against the same generation/origin contract as PG: the
+// wake advances run_generation once, records the wake generation, clears the
+// automatic retry origin, and a following EnqueueRun repair does not advance it
+// again.
+func TestSQLiteGroupedWakeAdvancesGenerationAndClearsOrigin(t *testing.T) {
+	for _, terminal := range []string{RunStatusDone, RunStatusFailed} {
+		t.Run(terminal, func(t *testing.T) {
+			f := newSQLiteLogFixture(t)
+			scope := f.scope()
+			groupID := uuid.New()
+			sqliteSeedPlacementRun(t, f, scope, terminal, &groupID, nil)
+			if err := f.st.TenantScoped(f.ctx, scope.TenantID, func(tx store.TenantTx) error {
+				_, err := tx.Exec(f.ctx,
+					`UPDATE runs SET run_generation = 5, attempt_automatic = 1,
+					        run_generation_assigned = 1, run_wake_generation = 5
+					  WHERE tenant_id = ?1 AND session_id = ?2`,
+					scope.TenantID.String(), scope.SessionID.String())
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			k := New(f.log, Options{})
+			if _, err := k.Commit(f.ctx, CommitRequest{
+				Scope: scope, Kind: KindUserMessage, RequestID: "grouped-generation-" + terminal,
+				Payload: sqliteUserPayload(t, "new task"),
+			}); err != nil {
+				t.Fatalf("commit: %v", err)
+			}
+			read := func() (generation int64, automatic, assigned bool, wakeGeneration int64) {
+				t.Helper()
+				if err := f.st.TenantRead(f.ctx, scope.TenantID, func(q store.TenantQuerier) error {
+					return q.QueryRow(f.ctx,
+						`SELECT run_generation, attempt_automatic, run_generation_assigned,
+						        run_wake_generation
+						   FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
+						scope.TenantID.String(), scope.SessionID.String()).
+						Scan(&generation, &automatic, &assigned, &wakeGeneration)
+				}); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			generation, automatic, assigned, wakeGeneration := read()
+			if generation != 6 || wakeGeneration != 6 {
+				t.Fatalf("wake generation=%d wake_generation=%d, want both 6", generation, wakeGeneration)
+			}
+			if automatic {
+				t.Fatal("grouped wake kept the automatic retry origin")
+			}
+			if !assigned {
+				t.Fatal("grouped wake did not mark its generation assigned")
+			}
+			// The HTTP repair after the committed input is idempotent.
+			if err := f.st.EnqueueRun(f.ctx, scope.TenantID, scope.SessionID); err != nil {
+				t.Fatal(err)
+			}
+			generation, automatic, assigned, wakeGeneration = read()
+			if generation != 6 || wakeGeneration != 6 || automatic || !assigned {
+				t.Fatalf("enqueue repair changed wake identity: generation=%d wake=%d auto=%v assigned=%v",
+					generation, wakeGeneration, automatic, assigned)
 			}
 		})
 	}

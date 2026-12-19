@@ -239,10 +239,20 @@ type RunCanceller interface {
 	CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (bool, string, error)
 }
 
+// RunAttemptCanceller durably cancels a queued/pending run only when the row's
+// logical run generation still matches the frozen stop target.
+type RunAttemptCanceller interface {
+	CancelRunAttempt(ctx context.Context, tenantID, sessionID uuid.UUID, generation int64, reason string) (bool, string, error)
+}
+
 type localRun struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	once   sync.Once
+	runID  string
+	// automatic keeps the retry/requeue/takeover origin visible to the stop
+	// supervisor even after BeginRun has registered the attempt.
+	automatic bool
 	// outcome is the final outcome the worker reported; written before done is
 	// closed, read only after <-done (the close is the happens-before edge).
 	outcome string
@@ -281,6 +291,12 @@ type RunControl struct {
 	// "idle" answer for a run with no active attempt (a deployment that cannot
 	// cancel queued work must say so instead of pretending).
 	Canceller RunCanceller
+	// OnRunStart/OnRunFinish observe locally executing attempts. The CU stop
+	// supervisor uses them to know which runs predate a takeover/stop and to
+	// rotate a session latch when a genuinely new run/task starts. They run
+	// outside the RunControl lock and must be fast and non-blocking.
+	OnRunStart  func(RunScope)
+	OnRunFinish func(RunScope)
 
 	mu      sync.Mutex
 	local   map[kernel.Scope]*localRun
@@ -314,18 +330,37 @@ func NewRunControlWithCanceller(runs RunStatusReader, canceller RunCanceller, lo
 // by Cancel; finish must be called exactly once when the attempt settles (it is
 // idempotent and reports the final outcome).
 func (c *RunControl) BeginRun(parent context.Context, scope kernel.Scope, runID string) (context.Context, func(outcome string)) {
+	return c.beginRun(parent, scope, runID, false)
+}
+
+// BeginRunWithOrigin is BeginRun with the attempt origin. automatic marks a
+// retry/requeue/lease-takeover; such an attempt must not rotate a stop latch
+// installed for the previous attempt.
+func (c *RunControl) BeginRunWithOrigin(parent context.Context, scope kernel.Scope, runID string, automatic bool) (context.Context, func(outcome string)) {
+	return c.beginRun(parent, scope, runID, automatic)
+}
+
+func (c *RunControl) beginRun(parent context.Context, scope kernel.Scope, runID string, automatic bool) (context.Context, func(outcome string)) {
 	// The run scope travels with the run context, so a model tool executing
 	// inside this attempt can attribute its work (agent.spawn) without any
 	// extra worker plumbing.
 	ctx, cancel := context.WithCancel(WithRunScope(parent, RunScope{
-		TenantID: scope.TenantID, SessionID: scope.SessionID, RunID: runID,
+		TenantID: scope.TenantID, SessionID: scope.SessionID, RunID: runID, Automatic: automatic,
 	}))
-	entry := &localRun{cancel: cancel, done: make(chan struct{})}
+	entry := &localRun{cancel: cancel, done: make(chan struct{}), runID: runID, automatic: automatic}
+	runScope := RunScope{TenantID: scope.TenantID, SessionID: scope.SessionID, RunID: runID, Automatic: automatic}
+	if c.OnRunStart != nil {
+		// Record the start generation before the local entry becomes visible.
+		// Otherwise a sweep racing BeginRun can observe a local run whose start
+		// generation is still unknown and misclassify it as post-latch.
+		c.OnRunStart(runScope)
+	}
 	c.mu.Lock()
 	if previous := c.local[scope]; previous != nil {
-		// A newer attempt replaced an old registration (should not happen with
-		// the lease fence, but never leak the old one).
-		previous.once.Do(func() { close(previous.done) })
+		// A newer attempt replaced an old registration. Cancel the old context:
+		// closing only its done channel left a live in-flight attempt that a stop
+		// could no longer find (the map points at the new entry).
+		previous.cancel()
 	}
 	c.local[scope] = entry
 	delete(c.overlay, scope)
@@ -335,19 +370,60 @@ func (c *RunControl) BeginRun(parent context.Context, scope kernel.Scope, runID 
 		entry.once.Do(func() {
 			entry.outcome = outcome
 			c.mu.Lock()
-			if c.local[scope] == entry {
+			current := c.local[scope] == entry
+			if current {
 				delete(c.local, scope)
 			}
 			// Only the product-specific state is overlaid: a durable done/failed
-			// must not be masked by a stale overlay while the run is re-queued.
-			if outcome == "cancelled" {
+			// must not be masked by a stale overlay while the run is re-queued. A
+			// replaced attempt must not overlay the newer attempt either.
+			if outcome == "cancelled" && current {
 				c.setOverlayLocked(scope, outcome)
 			}
 			c.mu.Unlock()
 			close(entry.done)
+			if c.OnRunFinish != nil {
+				c.OnRunFinish(runScope)
+			}
 		})
 	}
 	return ctx, finish
+}
+
+// ActiveRunScopes snapshots the locally executing run scopes. The Desk event
+// supervisor uses it to stop a Captain/Team root that has not itself called
+// computer_use yet (for example when only a member did).
+func (c *RunControl) ActiveRunScopes() []RunScope {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	scopes := make([]RunScope, 0, len(c.local))
+	for scope := range c.local {
+		scopes = append(scopes, RunScope{TenantID: scope.TenantID, SessionID: scope.SessionID})
+	}
+	return scopes
+}
+
+// LocalRunScope reports the current in-process attempt identity and its origin.
+// The stop sweep uses Automatic to keep a retry/requeue/takeover of the same
+// task cancellable even when it started after the latch.
+func (c *RunControl) LocalRunScope(tenantID, sessionID uuid.UUID) (RunScope, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry := c.local[kernel.Scope{TenantID: tenantID, SessionID: sessionID}]
+	if entry == nil || entry.runID == "" {
+		return RunScope{}, false
+	}
+	return RunScope{
+		TenantID: tenantID, SessionID: sessionID, RunID: entry.runID,
+		Automatic: entry.automatic,
+	}, true
+}
+
+// LocalRunID reports the current in-process attempt identity for a session.
+// The stop sweep uses it to target an exact attempt and never a newer one.
+func (c *RunControl) LocalRunID(tenantID, sessionID uuid.UUID) (string, bool) {
+	scope, ok := c.LocalRunScope(tenantID, sessionID)
+	return scope.RunID, ok
 }
 
 // Cancel stops the local attempt if this process owns it, otherwise reports the
@@ -360,6 +436,50 @@ func (c *RunControl) Cancel(ctx context.Context, scope kernel.Scope) (CancelResu
 // attempt is still stopped by its context; the reason is the audit/run-row
 // explanation for a queued row.
 func (c *RunControl) CancelWithReason(ctx context.Context, scope kernel.Scope, reason string) (CancelResult, error) {
+	return c.cancelWithReason(ctx, scope, "", reason)
+}
+
+// CancelAttempt stops only the named local attempt. If the session's current
+// local entry is a newer attempt (BeginRun replaced the target), it reports the
+// target non-terminal instead of touching the replacement; confirmation must
+// check the durable row before releasing a stop gate.
+func (c *RunControl) CancelAttempt(ctx context.Context, scope kernel.Scope, runID, reason string) (CancelResult, error) {
+	return c.cancelWithReason(ctx, scope, strings.TrimSpace(runID), reason)
+}
+
+// CancelRunAttempt durably cancels a queued/pending row only when its logical
+// run generation still matches the frozen target. A running or already-replaced
+// row is non-terminal/fail-closed for the sweep.
+func (c *RunControl) CancelRunAttempt(ctx context.Context, scope kernel.Scope, generation int64, reason string) (CancelResult, error) {
+	canceller, ok := c.Canceller.(RunAttemptCanceller)
+	if !ok {
+		return CancelResult{Status: "not_wired", Detail: "no durable run-attempt canceller"}, nil
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		reason = "cancelled"
+	}
+	cancelled, finalStatus, err := canceller.CancelRunAttempt(ctx, scope.TenantID, scope.SessionID, generation, reason)
+	if err != nil {
+		return CancelResult{}, err
+	}
+	if cancelled {
+		c.mu.Lock()
+		c.setOverlayLocked(scope, "cancelled")
+		c.mu.Unlock()
+		return CancelResult{Status: "cancelled", RunStatus: "failed", Cancelled: true,
+			Detail: "the queued run attempt was durably cancelled"}, nil
+	}
+	switch finalStatus {
+	case "done", "failed", "cancelled":
+		return CancelResult{Status: "settled", RunStatus: finalStatus, Cancelled: false,
+			Detail: "the run attempt already reached a terminal state"}, nil
+	}
+	return CancelResult{Status: "not_wired", RunStatus: finalStatus, Cancelled: false,
+		Detail: "the run attempt is still non-terminal or owned elsewhere"}, nil
+}
+
+func (c *RunControl) cancelWithReason(ctx context.Context, scope kernel.Scope, expectedRunID, reason string) (CancelResult, error) {
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
 		reason = "cancelled"
@@ -367,6 +487,15 @@ func (c *RunControl) CancelWithReason(ctx context.Context, scope kernel.Scope, r
 	c.mu.Lock()
 	entry := c.local[scope]
 	c.mu.Unlock()
+	if expectedRunID != "" {
+		if entry == nil || entry.runID != expectedRunID {
+			// The target attempt is gone or was replaced by BeginRun (which
+			// cancels the previous context). Never cancel the newer attempt; let
+			// durable confirmation decide whether the target is terminal.
+			return CancelResult{Status: "not_wired", RunStatus: "unknown", Cancelled: false,
+				Detail: "the target attempt is no longer the current local attempt"}, nil
+		}
+	}
 	if entry != nil {
 		entry.cancel()
 		timer := time.NewTimer(cancelWait)

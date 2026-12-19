@@ -207,6 +207,11 @@ type serveOptions struct {
 	// StaticPlugins is the started process-plugin assembly (runtime wiring set
 	// by runServe; nil when no process plugin is configured).
 	StaticPlugins *pluginassembly.Assembly
+	// CUController is the Desk CU stop gate/in-flight registry. newProductLayer
+	// creates it before the plugin surface so the sidecar loader can refuse a
+	// computer_use call once Desk reports user_takeover/stop, and the event
+	// supervisor uses the same instance to latch and cancel. Nil in tests.
+	CUController *harnessext.CUStopController
 	// PluginActions is the tenant-bound durable action service (runtime wiring
 	// set by runServe). Nil answers 503 on the action routes.
 	PluginActions harnessapi.PluginActionService
@@ -988,6 +993,13 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// registers every attempt: the cancel endpoint can then stop an in-process
 	// run instead of answering 501.
 	runControl := harnessext.NewRunControlWithCanceller(storeSessions{Store: st}, storeSessions{Store: st}, log)
+	// The Desk CU stop gate must observe run start/finish so a first
+	// computer_use call that races a takeover/stop cannot slip through, and a
+	// genuinely new run in a stopped session can rotate the latch.
+	cuStop := harnessext.NewCUStopController()
+	runControl.OnRunStart = cuStop.RunStarted
+	runControl.OnRunFinish = cuStop.RunFinished
+	opts.CUController = cuStop
 	// Partials are created before the service graph: the provider-stream tee
 	// publishes the run's text deltas into this hub, and the SSE endpoint reads
 	// them for clients that ask (?partials=1).
@@ -2678,6 +2690,24 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		opts.BrowserPortJournal = journal
 	}
 	opts.BrowserPortJournal.SetAuditor(opts.BrowserPortAudit)
+	// One stop gate instance is shared by the sidecar dispatch path and the
+	// Desk event supervisor: the supervisor latches a session, and the very next
+	// computer_use call in that session fails closed without reaching the
+	// sidecar. runServe normally creates and wires it before runControl; tests
+	// that call newProductLayer directly get an isolated fallback.
+	cuStop := opts.CUController
+	if cuStop == nil {
+		cuStop = harnessext.NewCUStopController()
+		opts.CUController = cuStop
+	}
+	if runControl != nil {
+		if runControl.OnRunStart == nil {
+			runControl.OnRunStart = cuStop.RunStarted
+		}
+		if runControl.OnRunFinish == nil {
+			runControl.OnRunFinish = cuStop.RunFinished
+		}
+	}
 	surface, err := newPluginSurface(ctx, rt, pluginPersistence, opts, accessBridge, hooks, triggers, decisions, approvals, notifications, subagents, partials, taskLog, tenantSecretLookup(st, secretBox, opts.TenantID, log), log)
 	if err != nil {
 		return nil, err
@@ -3150,6 +3180,14 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		func(ctx context.Context) { hooks.CloseContext(ctx) },
 		func(context.Context) { surface.stopBrowserPortSweep() },
 	}
+	// The Desk event supervisor is optional and non-blocking: it starts only
+	// when an endpoint/token is configured, and a Desk outage is retried by the
+	// stream client instead of failing the host. Appended last so it stops
+	// first on teardown, before the sidecars and run control it drives.
+	if closer := startDeskCUEventSupervisor(ctx, opts.TenantID, cuStop, runControl, subagents, manager, st,
+		deskSessionLineage{reader: kern}, log); closer != nil {
+		layer.closeFns = append(layer.closeFns, closer)
+	}
 	// productLayer.close owns the reverse unload and the namespace handle from
 	// here on.
 	callbackOwned = nil
@@ -3616,6 +3654,10 @@ func newPluginSurface(ctx context.Context, rt *servicehost.Runtime, persistence 
 				// The legacy fde2e-cu reference core has a closed command union
 				// and must not receive the fields.
 				InjectCUIdentity: deskcu.DeskAdapterConfigured(os.Getenv),
+				// The Desk stop gate: a session latched by user_takeover/stop
+				// refuses later computer_use calls before the sidecar is
+				// contacted, and in-flight calls are visible to the supervisor.
+				CUController: opts.CUController,
 				// The platform-owned HTTP surface: a sidecar that declares
 				// provides.network_bridge gets a loopback port and the public
 				// base of this deployment, injected in its environment. Empty

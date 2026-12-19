@@ -71,6 +71,10 @@ type memRun struct {
 	attempts  int
 	cursor    int64
 	lastError string
+	// MemStore is the unit-test double. It does not model run_generation,
+	// run_generation_assigned or attempt_automatic; the Desk stop sweep reads
+	// those from the SQL stores, and tests that need attempt origin use the
+	// SQLite/PG fixtures.
 	// loadoutID/loadoutRevision are the claim pin (kernel.PinRunLoadout);
 	// loadoutGeneration/loadoutOwnerEpoch are the settle metadata written with
 	// FinishLease, so an audit can name the generation and fencing epoch the

@@ -388,17 +388,22 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 	}
 
 	var previous string
+	var previousAutomatic bool
 	err = txn.QueryRow(ctx,
-		`SELECT status FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
-		scope.TenantID.String(), scope.SessionID.String()).Scan(&previous)
+		`SELECT status, attempt_automatic FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
+		scope.TenantID.String(), scope.SessionID.String()).Scan(&previous, &previousAutomatic)
 	if errors.Is(err, storage.ErrNotFound) {
 		return Lease{}, errClaimCandidateLost
 	}
 	if err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim previous status: %w", sqliteFail(err))
 	}
+	reclaimed := previous == RunStatusRunning
 	tag, err = txn.Exec(ctx,
 		`UPDATE runs SET status = 'running', attempts = attempts + 1,
+		                 run_generation = run_generation + CASE WHEN ?7 = 'running' THEN 1 ELSE 0 END,
+		                 run_generation_assigned = CASE WHEN ?7 = 'running' THEN 1 ELSE run_generation_assigned END,
+		                 attempt_automatic = CASE WHEN ?7 = 'running' THEN 1 ELSE attempt_automatic END,
 		                 owner = ?3, owner_epoch = ?4, lease_until = ?5,
 		                 -- A new claim invalidates the previous owner's loadout
 		                 -- pin; the new owner writes its own (PinRunLoadout).
@@ -406,7 +411,7 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 		                 loadout_generation = 0, loadout_owner_epoch = 0,
 		                 updated_at = ?6
 		 WHERE tenant_id = ?1 AND session_id = ?2 AND (`+sqliteClaimablePredicate("", "?6")+`)`,
-		scope.TenantID.String(), scope.SessionID.String(), owner, epoch, leaseUntil, nowMicros)
+		scope.TenantID.String(), scope.SessionID.String(), owner, epoch, leaseUntil, nowMicros, previous)
 	if err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim run: %w", sqliteFail(err))
 	}
@@ -419,7 +424,8 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 		Until:         time.UnixMicro(until).UTC(),
 		PendingInput:  pendingInput != 0,
 		ReadWatermark: readWatermark,
-		Reclaimed:     previous == RunStatusRunning,
+		Reclaimed:     reclaimed,
+		Automatic:     reclaimed || previousAutomatic,
 	}, nil
 }
 
@@ -548,6 +554,9 @@ func (s *SQLiteStore) FinishLease(ctx context.Context, req FinishRequest) error 
 	// watermark takes the read-through this attempt proved (never the cursor).
 	if _, err := txn.Exec(ctx,
 		`UPDATE runs SET status = ?3, cursor_seq = MAX(cursor_seq, ?4),
+		                 run_generation = run_generation + CASE WHEN ?3 = 'pending' THEN 1 ELSE 0 END,
+		                 run_generation_assigned = CASE WHEN ?3 = 'pending' THEN 1 ELSE 0 END,
+		                 attempt_automatic = CASE WHEN ?3 = 'pending' THEN 1 ELSE 0 END,
 		                 last_error = NULLIF(?5, ''), lease_until = NULL,
 		                 owner = NULL, owner_epoch = 0, pending_input = ?6,
 		                 read_watermark = ?7, updated_at = ?8
@@ -656,6 +665,7 @@ func (s *SQLiteStore) ReleaseLease(ctx context.Context, scope Scope, token Owner
 	}
 	if _, err := txn.Exec(ctx,
 		`UPDATE runs SET status = 'pending',
+			                 run_generation = run_generation + 1, run_generation_assigned = 1, attempt_automatic = 1,
 		                 last_error = NULL, lease_until = NULL,
 		                 owner = NULL, owner_epoch = 0, pending_input = ?3,
 		                 read_watermark = ?4, updated_at = ?5

@@ -479,11 +479,50 @@ CREATE TABLE IF NOT EXISTS runs (
     lease_until timestamptz,
     attempts    int NOT NULL DEFAULT 0,
     cursor_seq  bigint NOT NULL DEFAULT 0,
+    run_generation bigint NOT NULL DEFAULT 0,
+    attempt_automatic boolean NOT NULL DEFAULT false,
+    run_generation_assigned boolean NOT NULL DEFAULT false,
+    run_wake_generation bigint NOT NULL DEFAULT 0,
+    pending_input boolean NOT NULL DEFAULT false,
     last_error  text,
     created_at  timestamptz NOT NULL DEFAULT now(),
     updated_at  timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, session_id)
 );
+
+-- run_generation increases only when a session row is (re)enqueued for a new
+-- run, never on a lease heartbeat. The Desk stop sweep uses it as the durable
+-- attempt identity so a newer same-session run is never mistaken for the
+-- pre-stop attempt.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = current_schema()
+                     AND table_name = 'runs' AND column_name = 'run_generation') THEN
+        ALTER TABLE runs ADD COLUMN run_generation bigint NOT NULL DEFAULT 0;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = current_schema()
+                     AND table_name = 'runs' AND column_name = 'attempt_automatic') THEN
+        ALTER TABLE runs ADD COLUMN attempt_automatic boolean NOT NULL DEFAULT false;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = current_schema()
+                     AND table_name = 'runs' AND column_name = 'run_generation_assigned') THEN
+        ALTER TABLE runs ADD COLUMN run_generation_assigned boolean NOT NULL DEFAULT false;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = current_schema()
+                     AND table_name = 'runs' AND column_name = 'run_wake_generation') THEN
+        ALTER TABLE runs ADD COLUMN run_wake_generation bigint NOT NULL DEFAULT 0;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = current_schema()
+                     AND table_name = 'runs' AND column_name = 'pending_input') THEN
+        ALTER TABLE runs ADD COLUMN pending_input boolean NOT NULL DEFAULT false;
+    END IF;
+END
+$$;
 
 CREATE INDEX IF NOT EXISTS runs_claim ON runs (status, updated_at);
 

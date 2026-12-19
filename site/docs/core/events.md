@@ -50,7 +50,7 @@ Three clarifications that the source insists on (`internal/kernel/validate.go:34
 
 ## 2. Commit classes: who carries the fence
 
-`internal/kernel/kernel.go:298` defines four classes; a commit's class is a property of its kind,
+`internal/kernel/kernel.go:304` defines four classes; a commit's class is a property of its kind,
 not of the caller.
 
 | Class | Kinds | Fence (lease token) | Checked against |
@@ -63,7 +63,7 @@ not of the caller.
 The last class is the one that keeps "harness fact" from becoming "forged lease": a system-scoped
 commit is accepted only through the explicit system lane, so a harness-driven fact (a failed
 capture, a placement change, a notification ack) never has to fabricate an owner token
-(`internal/kernel/kernel.go:312`). A client cannot reach that lane at all: the edge endpoint is
+(`internal/kernel/kernel.go:316`). A client cannot reach that lane at all: the edge endpoint is
 exactly the `ClassEdge` entries.
 
 The edge whitelist is exactly the `ClassEdge` entries (`EdgeKinds()` in
@@ -91,7 +91,7 @@ A commit carries exactly one idempotency key, and the kind decides which space i
 - `task` — the six `task.*` kinds; `fs` — `fs.write`; `capture` / `capture-failed` — `fs.capture` /
   `fs.capture_failed`; `config` / `placement` / `supervision` / `guardrail` / `resume` /
   `notif-ack` / `notif-push` — the matching system-scoped kind
-  (`internal/kernel/kernel.go:240`)
+  (`internal/kernel/kernel.go:243`)
 - `compaction`, `run.started` and `run.failed` declare no key and must carry **none**; passing one
   is an error, not a silent ignore
 

@@ -272,6 +272,59 @@ func injectIdentity(ctx context.Context, command map[string]any, callID string) 
 	return true, nil
 }
 
+// ToolTaskID reads the stable task identity from a `computer_use` tool
+// argument object ({command:{...,task_id}}). It is used only to annotate an
+// in-flight call and a stop result; when absent the adapter still fails closed.
+func ToolTaskID(args json.RawMessage) string {
+	object, ok := decodeJSONObject(args)
+	if !ok {
+		return ""
+	}
+	command, ok := object["command"].(map[string]any)
+	if !ok || command == nil {
+		return ""
+	}
+	return commandTaskID(command)
+}
+
+// ResolveTaskID resolves the task identity used for a CU stop result with the
+// contract's precedence: model command.task_id, then the stamped execution
+// context (deskcu.WithTaskID), then DESK_CU_TASK_ID. It never fabricates one.
+func ResolveTaskID(ctx context.Context, args json.RawMessage) string {
+	if id := ToolTaskID(args); id != "" {
+		return id
+	}
+	if id := TaskIDFromContext(ctx); id != "" {
+		return id
+	}
+	return strings.TrimSpace(getenv(EnvTaskID))
+}
+
+// ToolCommandName reads the CU command name from a `computer_use` argument
+// object ({command:{name}}). It is empty when the argument is not shaped that
+// way; the sidecar remains the validation authority.
+func ToolCommandName(args json.RawMessage) string {
+	object, ok := decodeJSONObject(args)
+	if !ok {
+		return ""
+	}
+	command, ok := object["command"].(map[string]any)
+	if !ok || command == nil {
+		return ""
+	}
+	name, _ := command["name"].(string)
+	return strings.TrimSpace(name)
+}
+
+// ReadOnlyCommand reports the closed read-only command families that remain
+// usable while a session is latched. The Desk contract keeps observation
+// available after a stop/takeover ("观察类仍可用"); mutating act.* commands do
+// not pass the gate.
+func ReadOnlyCommand(name string) bool {
+	name = strings.ToLower(strings.TrimSpace(name))
+	return strings.HasPrefix(name, "observe.") || strings.HasPrefix(name, "meta.")
+}
+
 func commandTaskID(command map[string]any) string {
 	value, _ := command["task_id"].(string)
 	return strings.TrimSpace(value)

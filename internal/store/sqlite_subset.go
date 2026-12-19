@@ -305,6 +305,8 @@ type sqliteSubset interface {
 	parkRun(context.Context, uuid.UUID, uuid.UUID, string) (bool, error)
 	countPendingRuns(context.Context) (int64, error)
 	listSupervisorRuns(context.Context, int, *SupervisorCursor) ([]SupervisorRun, error)
+	listNonTerminalRunScopes(context.Context, uuid.UUID) ([]RunScope, error)
+	cancelRunAttempt(context.Context, uuid.UUID, uuid.UUID, int64, string) (bool, string, error)
 
 	// Supervisor event-JSON counters (sqlite_supervision.go). The event ledger
 	// stays the recovery truth; json_extract evaluates the same predicates the

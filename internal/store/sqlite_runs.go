@@ -132,12 +132,36 @@ func (b *sqliteBackend) enqueueRun(ctx context.Context, tenantID, sessionID uuid
 			return ErrExternalSession
 		}
 		if _, err := tx.Exec(ctx,
-			`INSERT INTO runs (tenant_id, session_id, status, created_at, updated_at)
-			 VALUES (?1, ?2, 'pending', ?3, ?3)
+			`INSERT INTO runs (tenant_id, session_id, status, run_generation, attempt_automatic, run_generation_assigned, run_wake_generation, created_at, updated_at)
+			 VALUES (?1, ?2, 'pending', 1, 0, 0, 0, ?3, ?3)
 			 ON CONFLICT (tenant_id, session_id) DO UPDATE
 			 SET status = CASE WHEN runs.status = 'running' THEN 'running'
 			                   WHEN runs.status = 'queued' THEN 'queued'
 			                   ELSE 'pending' END,
+			     run_generation = CASE
+			         WHEN runs.status IN ('done', 'failed') THEN runs.run_generation + 1
+			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input = 1
+			              AND runs.run_wake_generation < runs.run_generation
+			             THEN runs.run_generation + 1
+			         ELSE runs.run_generation END,
+			     run_generation_assigned = CASE
+			         WHEN runs.status IN ('done', 'failed') THEN 1
+			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input = 1
+			              AND runs.run_wake_generation < runs.run_generation
+			             THEN 1
+			         ELSE runs.run_generation_assigned END,
+			     run_wake_generation = CASE
+			         WHEN runs.status IN ('done', 'failed') THEN runs.run_generation + 1
+			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input = 1
+			              AND runs.run_wake_generation < runs.run_generation
+			             THEN runs.run_generation + 1
+			         ELSE runs.run_wake_generation END,
+			     attempt_automatic = CASE
+			         WHEN runs.status IN ('done', 'failed') THEN 0
+			         WHEN runs.status IN ('queued', 'pending') AND runs.pending_input = 1
+			              AND runs.run_wake_generation < runs.run_generation
+			             THEN 0
+			         ELSE runs.attempt_automatic END,
 			     updated_at = ?3`,
 			tenantID.String(), sessionID.String(), microsNow()); err != nil {
 			return err
@@ -470,6 +494,8 @@ func (b *sqliteBackend) requeueRun(ctx context.Context, tenantID, sessionID uuid
 		if _, err := tx.Exec(ctx,
 			`UPDATE runs
 			    SET status = 'pending', attempts = 0, pending_input = 1,
+			        run_generation = run_generation + 1, attempt_automatic = 1,
+			        run_generation_assigned = 1,
 			        lease_until = NULL, last_error = NULL, updated_at = ?3
 			  WHERE tenant_id = ?1 AND session_id = ?2`,
 			tenantID.String(), sessionID.String(), microsNow()); err != nil {
@@ -573,6 +599,82 @@ func (b *sqliteBackend) countPendingRuns(ctx context.Context) (int64, error) {
 }
 
 // --- supervisor -----------------------------------------------------------
+
+func (b *sqliteBackend) cancelRunAttempt(ctx context.Context, tenantID, sessionID uuid.UUID, generation int64, reason string) (bool, string, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return false, "", fmt.Errorf("store: cancel run attempt: %w", err)
+	}
+	defer release()
+	result, err := db.Exec(ctx, `
+		UPDATE runs
+		   SET status = 'failed', last_error = ?4, lease_until = NULL, updated_at = ?5
+		 WHERE tenant_id = ?1 AND session_id = ?2 AND run_generation = ?3
+		   AND status IN ('queued', 'pending')`,
+		tenantID.String(), sessionID.String(), generation, reason, microsNow())
+	if err != nil {
+		return false, "", fmt.Errorf("store: cancel run attempt: %w", err)
+	}
+	if result.RowsAffected() > 0 {
+		return true, "failed", nil
+	}
+	var (
+		status     string
+		currentGen int64
+	)
+	err = db.QueryRow(ctx,
+		`SELECT status, run_generation FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
+		tenantID.String(), sessionID.String()).Scan(&status, &currentGen)
+	if errors.Is(err, ErrNotFound) {
+		return false, "", nil
+	}
+	if err != nil {
+		return false, "", fmt.Errorf("store: read run attempt: %w", err)
+	}
+	return false, status, nil
+}
+
+// listNonTerminalRunScopes lists queued/pending/running scopes for one tenant.
+func (b *sqliteBackend) listNonTerminalRunScopes(ctx context.Context, tenantID uuid.UUID) ([]RunScope, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("store: list non-terminal run scopes: %w", err)
+	}
+	defer release()
+	rows, err := db.Query(ctx, `
+		SELECT session_id, run_generation, attempt_automatic
+		  FROM runs
+		 WHERE tenant_id = ?1
+		   AND status IN ('queued', 'pending', 'running')
+		 ORDER BY updated_at ASC`, tenantID.String())
+	if err != nil {
+		return nil, fmt.Errorf("store: list non-terminal run scopes: %w", err)
+	}
+	defer rows.Close()
+	out := make([]RunScope, 0, 16)
+	for rows.Next() {
+		var (
+			raw        string
+			generation int64
+			automatic  int64
+		)
+		if err := rows.Scan(&raw, &generation, &automatic); err != nil {
+			return nil, fmt.Errorf("store: scan non-terminal run scope: %w", err)
+		}
+		sessionID, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, fmt.Errorf("store: parse non-terminal run session: %w", err)
+		}
+		out = append(out, RunScope{
+			TenantID:         tenantID,
+			SessionID:        sessionID,
+			AttemptID:        fmt.Sprintf("%d", generation),
+			RunGeneration:    generation,
+			AttemptAutomatic: automatic != 0,
+		})
+	}
+	return out, rows.Err()
+}
 
 // listSupervisorRuns merges per-tile pages into the global
 // (updated_at, tenant_id, session_id) order. Each file is read with the same

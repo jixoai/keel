@@ -32,8 +32,8 @@ description: 会话的 run 在哪里执行——组、带 epoch 的租约、可�
 
 两个限额都在数据库里计数，因此两个组卖不出同一个租户槽位，两个 worker 也超卖不了同一个组
 （`internal/placement/types.go:10`）。`runs` 表仍是唯一的活跃 run 账目——放置只新增 `groups` 与
-`session_placement`，绝不另立账本（`internal/placement/types.go:21`、`internal/store/schema.sql:1202`、
-`internal/store/schema.sql:1243`）。
+`session_placement`，绝不另立账本（`internal/placement/types.go:21`、`internal/store/schema.sql:1241`、
+`internal/store/schema.sql:1282`）。
 
 ## 4. 组满就排队，不失败
 
@@ -67,8 +67,8 @@ description: 会话的 run 在哪里执行——组、带 epoch 的租约、可�
 ## 6. 接线与开关
 
 `keel serve` 与 `cmd/runtime` 把 gate 挂成准入闸门；gate 配置错误会让启动失败，而不是静默退回进程内
-worker 信号量（`cmd/keel/serve.go:951`）。因此 run 并发由数据库持久准入，内核只保留 event-rate 维度
-（`quota.Limits.EventsOnly`），一个 run 不会被计两次（`cmd/keel/serve.go:930`、
+worker 信号量（`cmd/keel/serve.go:956`）。因此 run 并发由数据库持久准入，内核只保留 event-rate 维度
+（`quota.Limits.EventsOnly`），一个 run 不会被计两次（`cmd/keel/serve.go:935`、
 `internal/quota/limits.go:227`）。
 
 | 环境变量 | 默认 | 含义 |

@@ -363,7 +363,18 @@ func (w *Worker) execute(ctx context.Context, sem chan struct{}, lease kernel.Le
 	// session — settle, abandon or supersede.
 	outcome := "abandoned"
 	if w.Control != nil {
-		controlled, finishControl := w.Control.BeginRun(runCtx, lease.Scope, runID)
+		// A reclaimed lease or a retry/requeue/settle-to-pending attempt is
+		// automatic, not a new user task; it must not rotate a CU stop latch.
+		automatic := lease.Automatic
+		var controlled context.Context
+		var finishControl func(string)
+		if origin, ok := w.Control.(interface {
+			BeginRunWithOrigin(context.Context, kernel.Scope, string, bool) (context.Context, func(string))
+		}); ok {
+			controlled, finishControl = origin.BeginRunWithOrigin(runCtx, lease.Scope, runID, automatic)
+		} else {
+			controlled, finishControl = w.Control.BeginRun(runCtx, lease.Scope, runID)
+		}
 		if controlled != nil {
 			runCtx = controlled
 		}

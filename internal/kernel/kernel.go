@@ -188,6 +188,9 @@ type Lease struct {
 	// store.Run.Reclaimed so the worker's lease-expiry metric keeps its exact
 	// meaning; it carries no fencing authority.
 	Reclaimed bool
+	// Automatic marks a claim that continues an existing task (retry, requeue,
+	// settle-to-pending, or lease takeover) rather than a new user/trigger task.
+	Automatic bool
 }
 
 // Live reports whether the lease is unexpired as of now.

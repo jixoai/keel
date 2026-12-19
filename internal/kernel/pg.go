@@ -376,8 +376,8 @@ func (t *pgTxn) Append(ctx context.Context, kind EventKind, payload json.RawMess
 		// never had a run row keeps the M1 bare-commit wake (pending), because
 		// the kernel cannot invent a placement for it.
 		if _, err := t.tx.Exec(ctx,
-			`INSERT INTO runs (tenant_id, session_id, status, pending_input)
-			 SELECT $1, $2, 'pending', true
+			`INSERT INTO runs (tenant_id, session_id, status, pending_input, run_generation, attempt_automatic, run_generation_assigned, run_wake_generation)
+			 SELECT $1, $2, 'pending', true, 1, false, true, 1
 			 WHERE NOT EXISTS (
 			     SELECT 1 FROM sessions
 			     WHERE tenant_id = $1 AND session_id = $2 AND state_owner = 'external')
@@ -387,6 +387,16 @@ func (t *pgTxn) Append(ctx context.Context, kind EventKind, payload json.RawMess
 			         WHEN runs.status = 'queued' THEN 'queued'
 			         WHEN runs.status IN ('done', 'failed') AND runs.group_id IS NOT NULL THEN 'queued'
 			         ELSE 'pending' END,
+			     run_generation = CASE
+			         WHEN runs.status = 'running' THEN runs.run_generation
+			         ELSE runs.run_generation + 1 END,
+			     run_generation_assigned = true,
+			     run_wake_generation = CASE
+			         WHEN runs.status = 'running' THEN runs.run_generation
+			         ELSE runs.run_generation + 1 END,
+			     attempt_automatic = CASE
+			         WHEN runs.status = 'running' THEN runs.attempt_automatic
+			         ELSE false END,
 			     queue_seq = CASE
 			         WHEN runs.status IN ('done', 'failed') AND runs.group_id IS NOT NULL
 			             THEN nextval('runs_queue_seq')
@@ -1185,18 +1195,23 @@ func claimLocked(ctx context.Context, tx storage.Tx, scope Scope, owner string, 
 	// running (its lease had expired). The mirror is only written under this
 	// session lock, so reading it here is consistent with the guarded write.
 	var previous string
+	var previousAutomatic bool
 	err := tx.QueryRow(ctx,
-		`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
-		scope.TenantID, scope.SessionID).Scan(&previous)
+		`SELECT status, attempt_automatic FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		scope.TenantID, scope.SessionID).Scan(&previous, &previousAutomatic)
 	if errors.Is(err, storage.ErrNotFound) {
 		return Lease{}, errClaimCandidateLost
 	}
 	if err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim previous status: %w", pgFail(err))
 	}
+	reclaimed := previous == RunStatusRunning
 	tag, err := tx.Exec(ctx,
 		`UPDATE runs SET status = 'running',
 		                 attempts = attempts + 1,
+		                 run_generation = run_generation + CASE WHEN $6 = 'running' THEN 1 ELSE 0 END,
+		                 run_generation_assigned = CASE WHEN $6 = 'running' THEN true ELSE run_generation_assigned END,
+		                 attempt_automatic = CASE WHEN $6 = 'running' THEN true ELSE attempt_automatic END,
 		                 owner = $3, owner_epoch = $4, lease_until = $5,
 		                 -- A new claim invalidates the previous owner's loadout
 		                 -- pin; the new owner writes its own (PinRunLoadout).
@@ -1204,7 +1219,7 @@ func claimLocked(ctx context.Context, tx storage.Tx, scope Scope, owner string, 
 		                 loadout_generation = 0, loadout_owner_epoch = 0,
 		                 updated_at = now()
 		 WHERE tenant_id = $1 AND session_id = $2 AND (`+claimablePredicate("")+`)`,
-		scope.TenantID, scope.SessionID, owner, epoch, until)
+		scope.TenantID, scope.SessionID, owner, epoch, until, previous)
 	if err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim run: %w", pgFail(err))
 	}
@@ -1212,7 +1227,7 @@ func claimLocked(ctx context.Context, tx storage.Tx, scope Scope, owner string, 
 		return Lease{}, errClaimCandidateLost
 	}
 	return Lease{Scope: scope, Token: OwnerToken{Owner: owner, Epoch: epoch}, Until: until,
-		Reclaimed: previous == RunStatusRunning, PendingInput: pendingInput,
+		Reclaimed: reclaimed, PendingInput: pendingInput, Automatic: reclaimed || previousAutomatic,
 		ReadWatermark: readWatermark}, nil
 }
 
@@ -1473,6 +1488,9 @@ func lockSessionLease(ctx context.Context, tx storage.Tx, scope Scope) (LeaseSta
 func settleLocked(ctx context.Context, tx storage.Tx, scope Scope, status string, cursor int64, lastError string, pendingInput bool, readWatermark int64) error {
 	if _, err := tx.Exec(ctx,
 		`UPDATE runs SET status = $3, cursor_seq = GREATEST(cursor_seq, $4),
+		                 run_generation = run_generation + CASE WHEN $3 = 'pending' THEN 1 ELSE 0 END,
+		                 run_generation_assigned = CASE WHEN $3 = 'pending' THEN true ELSE false END,
+		                 attempt_automatic = CASE WHEN $3 = 'pending' THEN true ELSE false END,
 		                 last_error = NULLIF($5, ''), lease_until = NULL,
 		                 owner = NULL, owner_epoch = 0, pending_input = $6,
 		                 read_watermark = $7, updated_at = now()

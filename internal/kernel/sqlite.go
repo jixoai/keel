@@ -428,7 +428,11 @@ func (t *sqliteTxn) wakeRun(ctx context.Context, now int64) error {
 		}
 		tag, err := t.txn.Exec(ctx,
 			`UPDATE runs
-			    SET status = 'queued', queue_seq = ?3, pending_input = 1, updated_at = ?4
+			    SET status = 'queued', queue_seq = ?3, pending_input = 1,
+			        run_generation = run_generation + 1,
+			        run_generation_assigned = 1,
+			        run_wake_generation = run_generation + 1,
+			        attempt_automatic = 0, updated_at = ?4
 			  WHERE tenant_id = ?1 AND session_id = ?2
 			    AND status IN ('done', 'failed') AND group_id IS NOT NULL
 			    AND NOT EXISTS (
@@ -451,8 +455,8 @@ func (t *sqliteTxn) wakeRun(ctx context.Context, now int64) error {
 	// run is queued for it. The external predicate is repeated on the INSERT and
 	// on the conflict update so a session that became external cannot be woken.
 	if _, err := t.txn.Exec(ctx,
-		`INSERT INTO runs (tenant_id, session_id, status, pending_input, created_at, updated_at)
-		 SELECT ?1, ?2, 'pending', 1, ?3, ?3
+		`INSERT INTO runs (tenant_id, session_id, status, pending_input, run_generation, attempt_automatic, run_generation_assigned, run_wake_generation, created_at, updated_at)
+		 SELECT ?1, ?2, 'pending', 1, 1, 0, 1, 1, ?3, ?3
 		 WHERE NOT EXISTS (
 		     SELECT 1 FROM sessions
 		     WHERE tenant_id = ?1 AND session_id = ?2 AND state_owner = 'external')
@@ -461,6 +465,16 @@ func (t *sqliteTxn) wakeRun(ctx context.Context, now int64) error {
 		         WHEN runs.status = 'running' THEN 'running'
 		         WHEN runs.status = 'queued' THEN 'queued'
 		         ELSE 'pending' END,
+		     run_generation = CASE
+		         WHEN runs.status = 'running' THEN runs.run_generation
+		         ELSE runs.run_generation + 1 END,
+		     run_generation_assigned = 1,
+		     run_wake_generation = CASE
+		         WHEN runs.status = 'running' THEN runs.run_generation
+		         ELSE runs.run_generation + 1 END,
+		     attempt_automatic = CASE
+		         WHEN runs.status = 'running' THEN runs.attempt_automatic
+		         ELSE 0 END,
 		     pending_input = 1,
 		     updated_at = excluded.updated_at
 		 WHERE NOT EXISTS (

@@ -136,6 +136,12 @@ type SidecarOptions struct {
 	// off for the legacy fde2e-cu reference core, whose closed command union
 	// must not receive Desk's extension fields.
 	InjectCUIdentity bool
+	// CUController is the stop gate/in-flight registry for `computer_use`.
+	// BeginCall is atomic with a Desk user_takeover/stop latch: a call either
+	// starts before the stop (and is canceled with the run) or fails closed
+	// here with a readable E_STOPPED result. Nil leaves CU ungated (tests and
+	// deployments without Desk events).
+	CUController CUCallController
 	// DataRoots resolves the one data-root path/marker a sidecar may receive.
 	// Nil means the project exposes no product file root. A backend without a
 	// local path fails this plugin closed (typed), because a process cannot be
@@ -629,6 +635,24 @@ func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gatewa
 				l.refuseInvocation(call, plugincontext.CodeOf(err))
 				return agentcore.AgentToolResult{}, err
 			}
+			// Desk stop gate (change keel-cu-ownerbot-team, task 4.4): a session
+			// latched by user_takeover/stop refuses later act.* calls before the
+			// sidecar is contacted. observe.*/meta.* remain usable (the contract
+			// keeps observation available). BeginCall is atomic with the
+			// supervisor's latch and records this call as in-flight so a stop
+			// arriving mid-call cancels the run (and therefore this child).
+			if isComputerUseTool(manifest.ID, local) && l.opts.CUController != nil {
+				result, blocked, release := applyCUStopGate(ctx, l.opts.CUController, cleanArgs, call.toolCallID)
+				if release != nil {
+					defer release()
+				}
+				if blocked {
+					call.audit.Result = InvocationRefused
+					call.audit.Reason = "E_STOPPED"
+					l.recordInvocation(call.audit)
+					return result, nil
+				}
+			}
 			// Desk adapter identity (change keel-cu-ownerbot-team, tasks 4.2b
 			// and 4.3): fill the stable task id and the deterministic per-action
 			// idempotency key before the command reaches the transport. The
@@ -699,13 +723,35 @@ func (l *SidecarLoader) toolSpec(manifest *pluginpkg.Manifest, definition gatewa
 // future Captain/task layer must use. Absent identity is left absent so the
 // adapter fails closed rather than Keel fabricating one.
 func applyCUCommandIdentity(ctx context.Context, deskAdapter bool, pluginID, local string, args json.RawMessage, callID string) (json.RawMessage, bool, error) {
-	if pluginID != "keel.computer-use" || local != "computer_use" {
+	if !isComputerUseTool(pluginID, local) {
 		return args, false, nil
 	}
 	if deskAdapter {
 		return deskcu.InjectToolArguments(ctx, args, callID)
 	}
 	return deskcu.StripDeskExtensionFields(args)
+}
+
+// applyCUStopGate is the single pre-sidecar gate for `computer_use`. It
+// resolves the read-only command family and the stable task identity, then asks
+// the controller atomically whether this call may start. A blocked call returns
+// the readable E_STOPPED result; otherwise the caller must call release when
+// the sidecar call settles.
+func applyCUStopGate(ctx context.Context, controller CUCallController, args json.RawMessage, callID string) (agentcore.AgentToolResult, bool, func()) {
+	commandName := deskcu.ToolCommandName(args)
+	stop, release := controller.BeginCall(ctx,
+		deskcu.ResolveTaskID(ctx, args), deskcu.ReadOnlyCommand(commandName))
+	if stop != nil {
+		return stoppedToolResult(callID, *stop), true, release
+	}
+	return agentcore.AgentToolResult{}, false, release
+}
+
+// isComputerUseTool names the one sidecar tool the CU identity injection and
+// the Desk stop gate apply to. Read-only probes (computer_status,
+// computer_capabilities, computer_grant) are never cancelled or latched.
+func isComputerUseTool(pluginID, local string) bool {
+	return pluginID == "keel.computer-use" && local == "computer_use"
 }
 
 // refuseInvocation records a refused dispatch. The reason is the typed code,

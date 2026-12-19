@@ -36,7 +36,7 @@ from the ledger"; no process state is copied.
 Both limits are counted in the database, so two groups cannot sell the same tenant slot and two
 workers cannot oversell a group (`internal/placement/types.go:10`). The `runs` table stays the only
 active-run account — placement adds `groups` and `session_placement`, never a second ledger
-(`internal/placement/types.go:21`, `internal/store/schema.sql:1202`, `internal/store/schema.sql:1243`).
+(`internal/placement/types.go:21`, `internal/store/schema.sql:1241`, `internal/store/schema.sql:1282`).
 
 ## 4. A full group queues; it does not fail
 
@@ -75,9 +75,9 @@ number nothing can honour, and promotion re-checks it (`internal/placement/types
 
 `keel serve` and `cmd/runtime` mount the gate as the admission gate; a misconfigured gate fails the
 boot instead of silently falling back to the process-local worker semaphore
-(`cmd/keel/serve.go:951`). Run concurrency is therefore admitted durably, and the kernel keeps only
+(`cmd/keel/serve.go:956`). Run concurrency is therefore admitted durably, and the kernel keeps only
 the event-rate dimension via `quota.Limits.EventsOnly`, so one run is never counted twice
-(`cmd/keel/serve.go:930`, `internal/quota/limits.go:227`).
+(`cmd/keel/serve.go:935`, `internal/quota/limits.go:227`).
 
 | Environment | Default | Meaning |
 |---|---|---|

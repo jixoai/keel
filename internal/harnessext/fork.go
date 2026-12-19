@@ -560,12 +560,24 @@ func (r *SubagentRunner) VerifyChild(ctx context.Context, tenantID, parentID, ch
 // queued run is durably cancelled through the RunControl's canceller; an
 // already-terminal run is "settled" and never reported as cancelled.
 func (r *SubagentRunner) cancelOne(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (CancelResult, error) {
+	return r.cancelOneAttempt(ctx, tenantID, sessionID, "", reason)
+}
+
+func (r *SubagentRunner) cancelOneAttempt(ctx context.Context, tenantID, sessionID uuid.UUID, runID, reason string) (CancelResult, error) {
 	if r.control == nil {
 		result := CancelResult{Status: "not_wired", Detail: "the cancel seam is not wired"}
 		r.auditCancel(ctx, tenantID, sessionID, result, reason)
 		return result, ErrCancelUnavailable
 	}
-	result, err := r.control.CancelWithReason(ctx, kernel.Scope{TenantID: tenantID, SessionID: sessionID}, reason)
+	var (
+		result CancelResult
+		err    error
+	)
+	if runID != "" {
+		result, err = r.control.CancelAttempt(ctx, kernel.Scope{TenantID: tenantID, SessionID: sessionID}, runID, reason)
+	} else {
+		result, err = r.control.CancelWithReason(ctx, kernel.Scope{TenantID: tenantID, SessionID: sessionID}, reason)
+	}
 	if err != nil {
 		r.auditCancel(ctx, tenantID, sessionID, result, reason)
 		return result, err
@@ -593,6 +605,17 @@ func (r *SubagentRunner) cancelOne(ctx context.Context, tenantID, sessionID uuid
 // checked: only Cancelled:true counts as cancelled, terminal children are
 // settled, and anything else is a failure.
 func (r *SubagentRunner) CancelSubtree(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (CancelResult, error) {
+	return r.cancelSubtree(ctx, tenantID, sessionID, "", reason)
+}
+
+// CancelSubtreeAttempt is CancelSubtree with the exact root attempt identity.
+// It cancels only that attempt; a newer same-session local attempt is never
+// touched (RunControl.CancelAttempt reports the target settled instead).
+func (r *SubagentRunner) CancelSubtreeAttempt(ctx context.Context, tenantID, sessionID uuid.UUID, runID, reason string) (CancelResult, error) {
+	return r.cancelSubtree(ctx, tenantID, sessionID, runID, reason)
+}
+
+func (r *SubagentRunner) cancelSubtree(ctx context.Context, tenantID, sessionID uuid.UUID, rootRunID, reason string) (CancelResult, error) {
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return CancelResult{}, errors.New("harnessext: tenant and session are required")
 	}
@@ -604,7 +627,7 @@ func (r *SubagentRunner) CancelSubtree(ctx context.Context, tenantID, sessionID 
 		}
 		result.Failures[id.String()] = strings.TrimSpace(detail)
 	}
-	root, err := r.cancelOne(ctx, tenantID, sessionID, reason)
+	root, err := r.cancelOneAttempt(ctx, tenantID, sessionID, rootRunID, reason)
 	if err != nil {
 		addFailure(sessionID, err.Error())
 	} else {

@@ -56,7 +56,7 @@ explicitly declared variables, with references resolved from `${NAME}` /
 `internal/host/config.go:219`). The same discipline protects model credentials
 today: `secret:` references fail closed when the tenant secret store is
 unavailable — nothing is ever stored or served in plaintext
-(`cmd/keel/serve.go:1042`).
+(`cmd/keel/serve.go:1054`).
 
 ### The boundary, stated once
 
@@ -112,7 +112,7 @@ result**, and is queryable through `GET /v1/plugins/audit`
 (`internal/harnessapi/plugins.go:256`). A refusal is a
 `*PermissionDeniedError` (`errors.Is ErrPermissionDenied`) and writes one row
 with action `deny`, result `refused` and detail `{kind,target,reason}` — the
-same table the lifecycle actions use (`internal/store/schema.sql:754`).
+same table the lifecycle actions use (`internal/store/schema.sql:793`).
 
 The plugin audit reuses the style the codebase already applies elsewhere:
 bounded records, identifiers only, no payloads or secrets. The trigger audit
