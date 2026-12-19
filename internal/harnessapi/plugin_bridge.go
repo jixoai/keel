@@ -152,10 +152,9 @@ type pluginBridgeStateResponse struct {
 	Extensibility *harnessext.ExtensionDoc           `json:"extensibility,omitempty"`
 	Revision      int64                              `json:"revision"`
 	Generation    int64                              `json:"generation"`
-	// Theme is the host theme token document (theme.json, copied by
-	// scripts/package-web.sh from web/theme.solid-glass.json; web/theme.json is
-	// rollback-only) the UI renders itself with, so a plugin inherits the host's
-	// light/dark and spacing instead of shipping its own design system.
+	// Theme is the host theme token document (theme.json, copied from
+	// web/theme.solid-glass.json; web/theme.json is rollback-only) the UI renders
+	// with, so a plugin inherits the host's light/dark and spacing, not its own kit.
 	Theme  json.RawMessage          `json:"theme,omitempty"`
 	Bridge pluginBridgeCapabilities `json:"bridge"`
 }

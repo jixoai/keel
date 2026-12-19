@@ -86,8 +86,8 @@ jobs:
           # `nsh check` below compiles its `src/sg/**` through the barrel.
           submodules: true
           # third_party/nsh-solid-glass is public, so github.token can read it.
-          # NSH_SOLID_GLASS_TOKEN is an optional fallback only; the checkout
-          # token expression stays as-is.
+          # If NSH_SOLID_GLASS_TOKEN is set it is used first; otherwise the
+          # checkout falls back to github.token. The token expression is unchanged.
           token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
       - uses: actions/setup-go@v7.1.0
         with:
@@ -425,8 +425,8 @@ jobs:
           # submodule behind `web/src/ui/solid-glass.ts` (issue #488).
           submodules: true
           # third_party/nsh-solid-glass is public, so github.token can read it.
-          # NSH_SOLID_GLASS_TOKEN is an optional fallback only; the checkout
-          # token expression stays as-is.
+          # If NSH_SOLID_GLASS_TOKEN is set it is used first; otherwise the
+          # checkout falls back to github.token. The token expression is unchanged.
           token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
       # Same pin as every other NSH install site (issue #181/#183). A wrong
       # runtime is a failed PR, not a silently different toolchain.
@@ -606,8 +606,8 @@ jobs:
           # pinned Solid Glass submodule through its barrel (issue #488).
           submodules: true
           # third_party/nsh-solid-glass is public, so github.token can read it.
-          # NSH_SOLID_GLASS_TOKEN is an optional fallback only; the checkout
-          # token expression stays as-is.
+          # If NSH_SOLID_GLASS_TOKEN is set it is used first; otherwise the
+          # checkout falls back to github.token. The token expression is unchanged.
           token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
       - uses: native-shell/setup-nsh@v1
         id: nsh
@@ -743,8 +743,8 @@ jobs:
           # need the pinned Solid Glass submodule (issue #488).
           submodules: true
           # third_party/nsh-solid-glass is public, so github.token can read it.
-          # NSH_SOLID_GLASS_TOKEN is an optional fallback only; the checkout
-          # token expression stays as-is.
+          # If NSH_SOLID_GLASS_TOKEN is set it is used first; otherwise the
+          # checkout falls back to github.token. The token expression is unchanged.
           token: ${{ secrets.NSH_SOLID_GLASS_TOKEN || github.token }}
       # Same pin as every other NSH install site (issue #181/#183).
       - uses: native-shell/setup-nsh@v1

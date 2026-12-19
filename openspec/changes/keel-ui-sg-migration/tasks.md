@@ -112,8 +112,8 @@ the import surface.
 
 - [x] 5.1 Commit with `🤖jixoai/keel@dune105⌨️`, open PR #490 referencing #488
   and #485, and do not merge before independent review returns P0/P1 = 0.
-  CI is blocked at submodule checkout because the upstream repo is private; the
-  PR body records the two access remediations.
+  At PR #490 time CI was blocked at submodule checkout because the upstream
+  repo was private; the PR body records the two access remediations.
 
 ## Verification record (2026-12-18, worktree `keel-488-sg-slice1`)
 
