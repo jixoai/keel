@@ -31,14 +31,15 @@ and does not edit issues or upstream.
 - [x] 0.5 Ran `openspec validate keel-sg-component-migration --strict` and
   `git diff --check`.
 - [x] 0.6 Recorded upstream release update for planning: latest **`sg-v1.7.2`**
-  published (PR #82, tag `90f4233`, merged; NativeShell/AppShell left-nav
-  scroll + brand/search overlay header + sidebarBlur ramp; UnifiedShell
-  unselected by S2 and non-blocking), including the v1.7.1 fixes (PR #80, tag
+  published (PR #82, merged; tag `sg-v1.7.2`, annotated object `77eeaa8`, commit `90f4233`; NativeShell/AppShell left-nav
+  scroll + brand/search overlay header + sidebarBlur ramp; PR #82 also
+  changed UnifiedShell layout, which S2 does not select and is outside the
+  S2 baseline), including the v1.7.1 fixes (PR #80, tag
   `d1f1645`; #79 reactive appearance props, #78 Badge info tone/NativeShell
   collapseSidebar label/Tabs/CardTitle/CardDescription testIDs, #76 icons).
   The separate bump after S2-A targets **v1.7.2**, then a post-bump
   NativeShell/AppShell visual baseline review. `sg-v1.8.0` Batch 1 is upstream
-  **PR #81** (OPEN, still re-review, built on sg-v1.7.1, no tag) adding
+  **PR #81** (OPEN, still re-review, head `adf750cf`, now based on v1.7.2, no tag) adding
   `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` (+ `MenuBar`/`MenuButton`/
   `Submenu`), `DataTable`/`Tree`/`Scrollbar` and `Drawer` (Sheet composition).
   `toolbar` moved from retained to wait/consume; no duplicate family draft; no
@@ -52,8 +53,9 @@ and does not edit issues or upstream.
 - [x] 0.8 Applied independent NO-MERGE review fixes on the same branch:
   `toolbar` moved to wait/consume on upstream PR #81 (no duplicate Toolbar
   family draft; DataTable/Scrollbar/Drawer intersections and earliest-tag
-  policy recorded); B4 keeps legacy DropdownMenu compatibility for frozen
-  toolbar + B0 intra-kit/shared-screen ownership; Empty→TA/no-paint a11y
+  policy recorded); B4 migrates toolbar's bounded overflow-menu dependency and
+  deletes the legacy DropdownMenu exports (no compatibility/dual export) +
+  B0 intra-kit/block-level shared-screen ownership; Empty→TA/no-paint a11y
   wrapper and Skeleton/Checkbox/Switch/Dialog/menus a11y pressure points
   recorded with selector/testID migration or residual; B0 lint is advisory
   (2 expected kit hits) and B2 is the first mandatory clean exit gate; the
@@ -62,11 +64,24 @@ and does not edit issues or upstream.
   `openspec validate --strict` and `git diff --check`; pushed the new head,
   did not merge.
 - [x] 0.9 Updated the latest-pin plan after `sg-v1.7.2` release: the separate
-  bump after S2-A now targets **v1.7.2** (`90f4233`, PR #82) instead of v1.7.1,
-  records NativeShell/AppShell left-nav scroll/brand-search header/sidebarBlur
-  ramp as post-bump visual baseline acceptance, and notes SafeArea/S2-A
-  sequencing. `sg-v1.8.0` PR #81 is still re-review/built on v1.7.1/no tag; no
-  unreleased pin. Revalidated strict/diff and pushed same branch; not merged.
+  bump after S2-A now targets **v1.7.2** (commit `90f4233`, PR #82) instead of
+  v1.7.1, records NativeShell/AppShell left-nav scroll/brand-search
+  header/sidebarBlur
+  ramp as post-bump visual baseline acceptance, and notes S2-A bump/post-bump
+  sequencing. `sg-v1.8.0` PR #81 is still re-review/head `adf750cf`, now based
+  on v1.7.2/no tag; no unreleased pin. Revalidated strict/diff and pushed same
+  branch; not merged.
+- [x] 0.10 Final NO-MERGE delta fixes: B4 now **migrates toolbar's bounded
+  overflow-menu DropdownMenu dependency in the same PR** and deletes the
+  legacy `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` exports
+  (no dual-export/compatibility exception); `preview-boundary` command fixed
+  to `--web web --kit web/kit`; Card `size="sm"` count corrected to ≥12 tags/
+  9 files (+1 open-intelligent); InputGroup disabled contradiction removed;
+  proposal lint-hit counts unified; toolbar edge list corrected (IconButton,
+  no Toggle) with missing edges added; shared-screen ownership clarified as
+  block-level owners + B0 merge coordinator; v1.7.2 tag object/commit and PR
+  #81 head `adf750cf` rebased onto `90f4233` recorded. Revalidated strict/diff;
+  pushed new head, not merged.
 
 ## B0. Shared prerequisites (subagent `s3-b0-prereq`)
 
@@ -116,21 +131,26 @@ and does not edit issues or upstream.
   gaps; Select/Combobox flags; Field orientation; NumberInput API;
   Checkbox/Switch row semantics + custom a11y); add/extend shared form harness
   fixtures without painting.
-- [ ] B0.5 Per-batch file ownership, intra-kit dependencies and merge protocol:
-  produce the call-site file lock list for B1–B4 from the inventory; assign a
-  single owner for shared screens/harnesses (`command-palette.tsx` → B4;
-  `settings.tsx` → B2; `work-navigation.tsx` → B3; `session-status-pane.tsx` →
-  B1; root/system-bar overlay hosts → B4); record intra-kit edges
-  (`toolbar → dropdown-menu` with `DropdownMenu`/`DropdownMenuLabel`/
-  `DropdownMenuSeparator`/event-shaped `onOpenChange`/`margin`/
-  `accessibilityLabel`, `field → label`, `password-input → input-group`,
-  `listbox → item`, `table → table-layout`) and require compatibility or a
-  blocked order. Record shared aggregator protocol (`kit-manifest.tsx`,
-  `preview-manifest.tsx`, generated registry/pages coverage: only one
-  registry-touching PR merges at a time; serialized merge, rebase + regenerate
-  after every merge; **B4 may merge before B3**, B3 waits for S2-C and B4's
-  settings edits wait for S2-B); coordinate with S2-A/B/C/D and forbid
-  cross-batch edits.
+- [ ] B0.5 Per-batch block ownership, intra-kit dependencies and merge protocol:
+  produce the call-site file lock list for B1–B4 from the inventory. Shared
+  screens use **block-level owners plus a B0 merge coordinator**, not a single
+  writer: `command-palette.tsx` → B4; `settings.tsx` → B2 for form blocks, B1
+  for display blocks and B4 for dialog/sheet blocks; `work-navigation.tsx` →
+  B3; `session-status-pane.tsx` → B1; root/system-bar overlay hosts → B4. The
+  coordinator serializes registry-touching merges and no batch rewrites another
+  batch's block. Record intra-kit edges (`toolbar → dropdown-menu` with
+  `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator`/event-shaped
+  `onOpenChange`/`margin`/`accessibilityLabel`, `toolbar → button` (IconButton
+  only; no Toggle), `field → label`, `password-input → input-group`,
+  `listbox → item`, `table → table-layout`, `empty parts → empty`,
+  `menus → menu item parts`). B4 owns the **bounded `toolbar.tsx`
+  overflow-menu migration** and deletes the legacy DropdownMenu exports; no
+  compatibility adapter/dual export. Record shared aggregator protocol
+  (`kit-manifest.tsx`, `preview-manifest.tsx`, generated registry/pages
+  coverage: only one registry-touching PR merges at a time; serialized merge,
+  rebase + regenerate after every merge; **B4 may merge before B3**, B3 waits
+  for S2-C and B4's settings blocks wait for S2-B); coordinate with
+  S2-A/B/C/D and forbid cross-batch edits.
 - [ ] B0.6 Evidence/review runbook: add the script-generated HTML/JSON
   evidence template, changed-file coverage definition (`UNCOVERED=0`),
   390/768/1024/1440 × light/dark (plus TUI) matrix, `sourceDirtyAtCapture`,
@@ -149,9 +169,10 @@ and does not edit issues or upstream.
   pin unreleased commit” wording; no upstream repo/issue/PR/session changes
   until Owner confirmation.
 - [ ] B0.8 Upstream release gate and waiting register: record current tags
-  (`sg-v1.7.0` pinned; latest published `sg-v1.7.2` tag `90f4233` → separate
-  bump after S2-A; `sg-v1.8.0` Batch 1 = upstream PR #81, OPEN, still
-  re-review, built on v1.7.1, no tag yet). PR #81 adds
+  (`sg-v1.7.0` pinned; latest published `sg-v1.7.2`, annotated object
+  `77eeaa8`, commit `90f4233` → separate bump after S2-A; `sg-v1.8.0` Batch 1
+  = upstream PR #81, OPEN, still re-review, head `adf750cf`, now based on
+  commit `90f4233`, no tag yet). PR #81 adds
   `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
   `Submenu`, `DataTable`/`Tree`/`Scrollbar`, `Drawer` (Sheet composition);
   record intersections with `toolbar`, `table`, `scroll-area`, `sheet`. Before
@@ -225,7 +246,7 @@ and does not edit issues or upstream.
 - [ ] B1.12 Upstream wait gate (`sg-v1.8.0`): before starting/merging, check
   upstream tags/releases and `#NSH-Solid-Glass` scope for B1's 10 components
   (and use `sg-v1.7.2` Tabs/CardTitle/CardDescription testIDs only after the
-  separate v1.7.2 bump is pinned; PR #81 is still re-review/built on v1.7.1).
+  separate v1.7.2 bump is pinned; PR #81 is still re-review/head `adf750cf`, now based on v1.7.2).
   Any component family under active upstream development moves to waiting — do
   not migrate it against sg-v1.7.0, do not duplicate upstream work, do not pin
   unreleased; record “等上游版本/标签后再接，不 pin 未发布 commit”.
@@ -379,7 +400,8 @@ and does not edit issues or upstream.
 
 - [ ] B4.0 由子代理 `s3-b4-overlays` 执行：先读本 change 计划；只改 B4 批内文件
   （下列 7 个组件、它们的测试/harness、对应 call-site 屏幕、B4 manifest/
-  preview/registry/pages 条目）；B4 **可先于 B3 merge**，但其 settings 调用点
+  preview/registry/pages 条目，以及 **`toolbar.tsx` 仅 overflow-menu block**
+  的 DropdownMenu 依赖迁移）；B4 **可先于 B3 merge**，但其 settings 调用点
   受 S2-B 门控；开始前执行 §9.5/§9.6 上游等待 gate；完成后 tick 本批 tasks 并
   commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
 - [ ] B4.1 `dialog.tsx`: thin adapter over sg `Dialog`; map size default→md,
@@ -404,12 +426,14 @@ and does not edit issues or upstream.
 - [ ] B4.4 `dropdown-menu.tsx`: thin adapter over sg `DropdownMenu` + exported
   `MenuItem`/`MenuSeparator`; pass `MenuAction[]`/children; map
   `DropdownMenuItem` (`danger`→`destructive`, checked/shortcut/disabled)/label
-  and preserve item `testID`/a11y; **compatibility requirement:** keep legacy
-  `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` and event-shaped
-  `onOpenChange`/`margin`/`accessibilityLabel` used by frozen `toolbar` (or an
-  explicit toolbar exception) until toolbar consumes upstream PR #81; event→
-  boolean for migrated callers; delete old popup/menu-row paint; update 5-file
-  call sites, `toolbar-followup` and tests.
+  and preserve item `testID`/a11y. **Migrate toolbar's overflow dependency in
+  the same PR:** edit only `toolbar.tsx`'s overflow-menu block from the legacy
+  `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` + event-shaped
+  `onOpenChange`/`margin`/`accessibilityLabel` to the new sg-based API,
+  preserving open/close, placement, folding and labels; delete the old
+  `DropdownMenuLabel` visual implementation and legacy exports (no dual export/
+  compatibility exception). Update 5-file call sites, `toolbar-followup` and
+  tests.
 - [ ] B4.5 `context-menu.tsx`: thin adapter over sg `ContextMenu`; map
   `menu`→children/`items`, event→boolean; sg has **no `disabled`/
   `accessibilityLabel`**, so handle `disabled` in the adapter or migrate and
@@ -429,8 +453,8 @@ and does not edit issues or upstream.
   tests.
 - [ ] B4.8 Update B4 manifest/preview/registry/pages entries; update overlay
   harness/tests (`overlay`, `p1-*`, `command-palette`, `toolbar-followup`,
-  TUI/web/affected screens); no stale compound refs; toolbar's legacy
-  DropdownMenu API remains green.
+  TUI/web/affected screens); no stale compound refs; toolbar's overflow menu
+  uses the new API and no legacy DropdownMenu export remains.
 - [ ] B4.9 Upstream wait gate (`sg-v1.8.0` / PR #81): before starting/merging,
   check upstream tags/releases and `#NSH-Solid-Glass` scope for B4's 7
   components; PR #81 adds `Drawer` (Sheet composition), not a new Sheet/overlay
@@ -448,11 +472,13 @@ and does not edit issues or upstream.
 - [ ] X.1 Merge protocol verified: B0 → B1 → B4 → B2 → B3 recommended (B4 may
   precede B3; B3 waits for S2-C) and serialized for registry-touching PRs;
   each PR rebased and regenerated; no two registry-touching PRs merged
-  concurrently; no cross-batch component edits.
+  concurrently; shared screens follow B0 block-level ownership + merge
+  coordinator (no batch rewrites another's block; B4's bounded toolbar
+  overflow-menu migration is the documented exception).
 - [ ] X.2 S2 coordination: S2-A PR #547 merged before B1/B4 screen work starts;
-  B2 settings edits after S2-B (B4's settings call sites are also gated by
-  S2-B); B3 workspace/work-navigation edits after S2-C; preview/gallery
-  regenerations after/reconciled with S2-D; no S2/S4 shell/resizable files
+  all settings blocks (B1/B2/B4) wait for S2-B, B3 workspace/work-navigation
+  edits wait for S2-C; preview/gallery regenerations after/reconciled with
+  S2-D; no S2/S4 shell/resizable files
   touched in S3 batches.
 - [ ] X.3 Retained/waiting and S2 upstream items: after Owner confirmation,
   subagent may open the §9 issues/PRs or send the `#NSH-Solid-Glass` briefing;
@@ -470,11 +496,12 @@ and does not edit issues or upstream.
   `component-sizing`, `ui-alignment`, `ui-craft`, `localization`,
   `web-test-baseline`) in each batch PR that changes their contracts.
 - [ ] X.6 `sg-v1.7.2` dependency bump (separate PR after S2-A; not this
-  planning change): pin the released tag **`90f4233`** (latest published;
+  planning change): pin the released commit **`90f4233`** (tag `sg-v1.7.2`, annotated object `77eeaa8`) (latest published;
   never untagged main), update NOTICE/smoke `SG_VERSION`, re-run web/kit gates
   and `scripts/theme-stock-equivalence.test.mjs`, and verify both the v1.7.2
   NativeShell/AppShell changes (left-nav scroll, brand/search overlay header,
-  sidebarBlur top ramp; UnifiedShell unselected/non-blocking) and the included
+  sidebarBlur top ramp; PR #82 also changes UnifiedShell layout, but S2 does
+  not select UnifiedShell so it is outside the S2 baseline) and the included
   v1.7.1 fixes (#79 reactive Badge/Dot/Button appearance, #78 Badge info tone +
   NativeShell collapseSidebar label + Tabs/CardTitle/CardDescription testIDs,
   #76 icons) in `design.md` §9.4. **Post-bump:** run the NativeShell/AppShell

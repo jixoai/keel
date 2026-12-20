@@ -16,8 +16,9 @@ S1 and S2 have moved the boundary:
 - S1 (`keel-ui-sg-as-is`, PR #533; v0.28.0) deleted the 2B-1 visual overrides
   for Button/IconButton/Badge; 56/56 icons map directly to sg.
 - `sg-v1.7.0` (`66ab972`) is pinned on `origin/main` `e8ee0d1d` (v0.28.0).
-  Upstream has since published the latest **`sg-v1.7.2`** (PR #82, tag
-  `90f4233`; merged) with NativeShell/AppShell left-navigation scroll,
+  Upstream has since published the latest **`sg-v1.7.2`** (PR #82; tag
+  `sg-v1.7.2`, annotated object `77eeaa8`, peeled commit `90f4233`) with
+  NativeShell/AppShell left-navigation scroll,
   brand/search header overlay and sidebarBlur ramp changes; `sg-v1.7.1`
   (PR #80, tag `d1f1645`) is included in that line with #79 reactive
   Badge/Dot/Button appearance props, #78 Badge `info` tone + `NativeShell`
@@ -25,9 +26,9 @@ S1 and S2 have moved the boundary:
   monitor/arrow-up-right/log-out icons. This planning change does **not** bump
   the pin; the separate dependency-bump PR after S2-A targets **`sg-v1.7.2`**
   (not v1.7.1) with its own benefits/acceptance in `design.md` §9.4.
-  UnifiedShell remains unselected by S2; its PR #82 note does not affect S2.
+  PR #82 also changes UnifiedShell layout; Keel checked it and S2 does not select UnifiedShell, so it has no S2 baseline impact (not a "UnifiedShell unchanged" claim).
 - Upstream **`sg-v1.8.0` Batch 1** is **PR #81** (OPEN, still in re-review,
-  created 2026-12-20T05:08Z, built on `sg-v1.7.1`). Its
+  created 2026-12-20T05:08Z, head `adf750cf`, now based on commit `90f4233`). Its
   body/files add `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` +
   `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`),
   `DataTable`/`Tree`/`Scrollbar`, `Drawer` (a Sheet composition), and other
@@ -200,10 +201,10 @@ reviewable batches without waiting for S4's token/style cleanup.
   merged serially with rebase + regeneration; only one registry-touching PR
   merges at a time.
 - **Overlap with S2-B/C/D.** Screens and kit manifest/preview files also move
-  in S2. Batch 0 records the ownership; B1/B2 settings edits wait for S2-B, B3
-  navigation/Tabs edits and B1 workspace edits wait for S2-C, and preview
-  regenerations coordinate with S2-D. Component-level work for B4 can start
-  after S2-A.
+  in S2. Batch 0 records block-level ownership + one merge coordinator; all
+  settings blocks (B1/B2/B4) wait for S2-B, B3 navigation/Tabs edits and B1
+  workspace edits wait for S2-C, and preview regenerations coordinate with
+  S2-D. Component-level work for B4 can start after S2-A.
 - **Evidence cost.** Each batch needs before/after packaged builds,
   script-generated HTML/JSON with per-changed-file coverage and independent
   review. This is required per batch, not deferred to S4.
@@ -254,9 +255,11 @@ where their requirements name migrated kit behavior (`ui-kit`,
   related api/spec clauses. No Go/API/schema/route/permission scope.
 - **Gates per batch:** `nsh check` in `web` and `web/kit`; affected kit/TUI/web
   suites; `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs
-  --self-test` and `--root web/src/ui/kit` (full `--root web` still has the 4
-  known open-intelligent hits until the follow-up; recorded, not silently
-  passed); `scripts/solid-glass-imports.mjs --self-test --web web`;
+  --self-test`; `--root web/src/ui/kit` is B0-advisory with the 2 expected kit
+  hits and becomes B2's clean exit gate; full `--root web` starts with 2 kit +
+  2 open-intelligent hits and after B2 keeps only the 2 recorded
+  open-intelligent hits until the follow-up (recorded, not silently passed);
+  `scripts/solid-glass-imports.mjs --self-test --web web`;
   `scripts/kit-imports.mjs`; `gen-registry --check`; `pages-coverage --check`;
   `kit-size-vocabulary`, `kit-size-lint`, `kit-icon-lint`, `ui-alignment`,
   `theme-stock-equivalence`, `table-columns`, `preview-boundary`,

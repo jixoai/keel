@@ -9,10 +9,10 @@
   are complete. S2-A is in progress in PR #547 (`feat/s2a-native-shell`);
   S2-B/C/D are not yet merged. This change does not duplicate shell work.
 - **Upstream release update (recorded, not consumed here):** **`sg-v1.7.2`**
-  is the latest published tag (PR #82, tag `90f4233`, merged): NativeShell/
+  is the latest published tag (PR #82, merged; tag `sg-v1.7.2`, annotated object `77eeaa8`, peeled commit `90f4233`): NativeShell/
   AppShell left-navigation scroll reaches the panel top under an overlaid
   brand/search header, and the sidebarBlur ramp anchors at the panel top;
-  UnifiedShell remains unselected by S2 (its PR-body note does not affect S2).
+  PR #82 also changes UnifiedShell layout; Keel checked it and S2 does not select UnifiedShell, so it has no S2 baseline impact (not a "UnifiedShell unchanged" claim).
   It includes `sg-v1.7.1` (PR #80, tag `d1f1645`): #79 reactive
   Badge/Dot/Button appearance props, #78 Badge `info` tone + `NativeShell`
   collapseSidebar label + Tabs/CardTitle/CardDescription `testID`s, #76
@@ -21,8 +21,8 @@
   NativeShell/AppShell visual baseline review before B0 captures shell-based
   evidence. Benefits/acceptance in §9.4.
   `sg-v1.8.0` Batch 1 **component families** are in upstream **PR #81**
-  (OPEN, still in re-review, created 2026-12-20T05:08Z, built on
-  `sg-v1.7.1`; no tag). Verified from its body/files: `Toolbar`,
+  (OPEN, still in re-review, created 2026-12-20T05:08Z, head `adf750cf`, now
+  based on commit `90f4233`; no tag). Verified from its body/files: `Toolbar`,
   `ToolbarGroup`, `ToolbarSeparator`, `MenuBar`, `MenuButton`, `Submenu`
   (`src/sg/kit/toolbar.tsx`); `DataTable`/`Tree`/`Scrollbar`; `Drawer` (a
   Sheet composition); plus date/time/color/emoji/carousel/layout helpers.
@@ -85,10 +85,10 @@
     Clarifications from source inspection:
     - `input-group`: sg has an **AI InputGroup** in `kit/ai.tsx`; its frame is
       the composer multi-row layout (`padding: 8, gap: 7`), its
-      `InputGroupInput` has no `defaultValue`/`invalid`/`disabled`/`size`, and
-      its `InputGroupButton` requires `icon`+`label` with no `size` variants.
-      It is not a drop-in for Keel's single-line form InputGroup; treat it as
-      an evaluation item, not a replacement.
+      `InputGroupInput` has no `defaultValue`/`invalid`/`size` (it does have
+      `disabled`), and its `InputGroupButton` requires `icon`+`label` with no
+      `size` variants. It is not a drop-in for Keel's single-line form
+      InputGroup; treat it as an evaluation item, not a replacement.
     - `item`, `listbox`, `nav-stack`, `password-input`, `status`: no matching
       exports exist in `src/sg/index.ts` (`src/sg/ui.tsx`'s `Dot` is a demo
       atom, not the label+dot `Status`; `PasswordInput` can be built from
@@ -118,8 +118,8 @@
   Segmented 9, Tabs 8 files / 133 symbols, Checkbox 7, Switch 7, Table/table
   parts 7, Avatar 6, Collapsible/DropdownMenu 5, Alert 4, Tooltip 5,
   RadioGroup 3, Breadcrumb 2, ContextMenu 2, Kbd 2, Progress 2, Command 1,
-  Combobox 1, Label 1. `Card size="sm"` has 7 product kit call sites (the 8th
-  match is open-intelligent's own Card, outside this change);
+  Combobox 1, Label 1. `Card size="sm"` has **≥12 product opening tags
+  across 9 files** (plus 1 open-intelligent Card, outside this change);
   `Collapsible` has 26 product trigger refs (37 total including kit/gallery).
   `NumberInput` and some retained components have 0 product kit call sites or
   only gallery/harness coverage. These are planning inputs; each batch owns its
@@ -229,7 +229,7 @@ API or duplicate upstream work).
 |---|---|---|---|
 | `alert` | `variant: default\|destructive`; `title/description/children/action/icon`; `AlertTitle`, `AlertDescription` | `Alert({tone?: default\|info\|success\|warning\|destructive, title: string, description?, icon?, action?, children?, accessibilityLabel?, style?, testID?})` | **TA**. Map `variant`→`tone`; `title ?? ""`; forward events/content/a11y/testID. Delete `AlertTitle`/`AlertDescription` and migrate callers to props/children (or document if any kept as plain content). sg adds info/success/warning tones; destructive uses toneInk. No paint. |
 | `avatar` | `size: sm\|default\|lg\|number`; `src/name/fallback/children/a11y/testID`; `initialsOf` | `Avatar({name?, src?, size?: sm\|md\|lg\|xl, ring?, accessibilityLabel?, fallback?, children?, style?, testID?})` | **TA**. `default`→`md`; numeric sizes map to nearest token (24→`sm`, 32→`md`, 40→`lg`, other→`md`) or call sites migrate to named sizes; forward `ring`; delete `initialsOf` if its only caller is gone. Numeric-size visual delta recorded. |
-| `card` | `size: default\|sm`; `onPress`, hover/active/focus/focusable, selected; `CardHeader` `leading/title/description/action/headingTestID/titleTestID`; `CardContent/CardFooter` | `Card({children?, selected?, onPress?, accessibilityLabel?, style?, testID?})`; `CardHeader({children?, action?, style?})`; `CardTitle`/`CardDescription`/`CardContent`/`CardFooter` | **TA**. Map `CardHeader` title/description/leading into sg `CardHeader` + `CardTitle`/`CardDescription` (`leading` is content); drop `size="sm"` (no sg size; 8 product call sites remove it; padding delta accepted), unsupported hover/active/focus/focusable props migrate or record. No glassCard paint. |
+| `card` | `size: default\|sm`; `onPress`, hover/active/focus/focusable, selected; `CardHeader` `leading/title/description/action/headingTestID/titleTestID`; `CardContent/CardFooter` | `Card({children?, selected?, onPress?, accessibilityLabel?, style?, testID?})`; `CardHeader({children?, action?, style?})`; `CardTitle`/`CardDescription`/`CardContent`/`CardFooter` | **TA**. Map `CardHeader` title/description/leading into sg `CardHeader` + `CardTitle`/`CardDescription` (`leading` is content); drop `size="sm"` (no sg size; **≥12 product opening tags across 9 files** remove it; padding delta accepted), unsupported hover/active/focus/focusable props migrate or record. No glassCard paint. |
 | `empty` | Compound `Empty` + `EmptyMedia({icon,tone})` + `EmptyTitle` + `EmptyDescription` + `EmptyContent` | `Empty({icon?, title: string, description?, action?, children?, style?, testID?})` | **TA**, not DR: sg v1.7.0 `EmptyProps` has no `accessibilityLabel`, while 46 product `<Empty accessibilityLabel>` call sites exist. Keep Keel `Empty` as a thin adapter with a **no-paint a11y/testID wrapper** around sg `Empty`, map compound children to `icon`/`title`/`description`/`action`/`children`, and migrate the 157 compound refs (including `EmptyMedia/Title/Description/Content` testIDs) to data props or record per-part residuals. `tone="brand"\|"danger"` has no sg Empty prop → accepted sg muted disc or caller content, recorded; no Keel disc paint. If a11y review finds double announcement, fall back to an explicit Owner residual rather than a styled local copy. High-density (20 files) — part of B1. |
 | `separator` | `orientation`, `label`, `decorative`, `accessibilityLabel`, `testID`, `children`, `style` | `Separator({orientation?, label?, style?})` | **DR**. Migrate `orientation`/`label`; drop `decorative`/`accessibilityLabel`/`children` (no current product uses; record a11y delta); sg has no testID on Separator → selector migration/layout-only wrapper if needed; no hairline paint. |
 | `skeleton` | `width`, `height`, `radius`, `lines`, `accessibilityLabel`, `testID`, `style` | `Skeleton({width?, height?, radius?, style?, testID?})` | **TA** for `lines` (compose N sg `Skeleton` in a gap-only layout wrapper when `lines > 1`) and for a11y: 57 product call sites pass `accessibilityLabel`; sg has no such prop and hides skeletons from AT. Use a no-paint wrapper carrying the label/testID, or migrate to label/role selectors; if wrapper semantics are wrong, record an explicit Owner residual. Delete old pulse paint. |
@@ -271,7 +271,7 @@ API or duplicate upstream work).
 | `dialog` | `open?`, `onOpenChange(event {open,reason})`, `onClose?`, `title?`, `description?`, `children`, `footer`, `nav/navWidth`, `size: sm\|default\|lg`, `showClose`, `closeOnEscape`, `closeOnBackdropPress`, `fill`, `maxHeight`, `a11y`, `testID`, `style` | `Dialog({open, onOpenChange(bool)?, title: string, description?, icon?, children?, footer?, size?: sm\|md\|lg, width?, maxWidth?, maxHeight?, closeLabel?, animation?, role?, popupStyle?, backdropStyle?, testID?})` | **TA**. Map `size default`→`md`, event→boolean; forward title/description/footer/maxHeight/testID. sg has no `accessibilityLabel` prop (it uses `title`): **2 custom a11y call sites** must migrate to title/description, use a no-paint wrapper if safe, or record an Owner residual; no silent label loss. `nav/navWidth`, `fill`, `showClose`, close flags lack sg props → no product `nav`/`fill` usage found; migrate/record. **Spike:** `command-palette` uses a titleless, no-close, zero-padding Dialog; sg Dialog always renders a title header/close. Evaluate using sg Dialog's native look vs recording residual; do not add a Keel modal paint layer. |
 | `alert-dialog` | `open?`, `title?`, `description?`, `children`, `confirmLabel/cancelLabel`, `destructive?`, `size?` (ButtonSize), `onConfirm/onCancel`, `closeOnEscape/closeOnBackdropPress`, `a11y`, `testID`, `style` | `AlertDialog = ConfirmDialog({open, onOpenChange(bool)?, title: string, description?, icon?, tone?: default\|destructive, confirmLabel?, cancelLabel?, closeLabel?, onConfirm, onCancel?, children?, size?: DialogSize, width?, maxWidth?, maxHeight?, testID?})` | **TA**. `destructive`→`tone="destructive"`; map size to sg DialogSize; preserve confirm/cancel semantics (`onCancel` on dismissal) and `testID-*` parts; close flags unsupported record; delete old dialog/card paint. |
 | `sheet` | `open?`, `side?`, `onOpenChange(event)`, `onClose?`, `title?`, `description?`, `children`, `footer`, `showClose`, `closeOnEscape/closeOnBackdropPress/closeOnSwipe`, `a11y`, `testID`, `style`, `width?`, `fullscreen?` | `Sheet({open?, onOpenChange(bool)?, defaultOpen?, side?, title?, description?, icon?, children?, footer?, grabber?, fullscreen?, width?, closeLabel?, accessibilityLabel?, popupStyle?, backdropStyle?, testID?})`; upstream PR #81 adds `Drawer` as a Sheet composition | **TA**. Map side/title/description/footer/width/fullscreen/testID; event→bool; unsupported close flags (sg uses its defaults) migrated/recorded; accepted sg grabber/insets; no old sheet/backdrop paint. **PR #81 intersection:** `Drawer` composes Sheet with right-edge defaults; do not migrate Sheet to Drawer now or duplicate it — B4 checks the released tag and only reuses Drawer if it replaces this use case. |
-| `dropdown-menu` | `trigger?`, `children?`, `open?`, `onOpenChange(event)`, `placement/align/offset/margin`, `a11y`, `testID`, `style`; `DropdownMenuItem`, `DropdownMenuLabel` | `DropdownMenu({trigger, items?: MenuAction[], children?, open?, onOpenChange(bool)?, defaultOpen?, placement?, align?, offset?, popupStyle?, testID?})` + exported `MenuItem`/`MenuSeparator` | **TA and preserve legacy compatibility for frozen `toolbar`.** `toolbar.tsx` imports `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` and uses event-shaped `onOpenChange`, `margin` and `accessibilityLabel`; B4 MUST keep those legacy parts/props (thin adapter over sg) or give toolbar an explicit exception until it consumes upstream PR #81. Map `items: MenuAction[]`/children, `DropdownMenuItem`→`MenuItem` (`danger`→`destructive`, checked/shortcut/disabled), forward item `testID`/a11y (5 menu a11y call sites audit), event→bool where callers migrate; delete old popup/row paint; `toolbar-followup` tests stay green. |
+| `dropdown-menu` | `trigger?`, `children?`, `open?`, `onOpenChange(event)`, `placement/align/offset/margin`, `a11y`, `testID`, `style`; `DropdownMenuItem`, `DropdownMenuLabel` | `DropdownMenu({trigger, items?: MenuAction[], children?, open?, onOpenChange(bool)?, defaultOpen?, placement?, align?, offset?, popupStyle?, testID?})` + exported `MenuItem`/`MenuSeparator` | **TA plus B4 migrates toolbar's overflow dependency in the same PR; no legacy export remains.** `toolbar.tsx` currently imports `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` and uses event-shaped `onOpenChange`, `margin` and `accessibilityLabel`; B4 edits only that overflow-menu block to the new sg-based API, preserving open/close, placement, folding and labels. Delete the old `DropdownMenuLabel` visual implementation and the legacy parts/exports (sg has no label export); map `items: MenuAction[]`/children, `DropdownMenuItem`→`MenuItem` (`danger`→`destructive`, checked/shortcut/disabled), forward item `testID`/a11y (5 menu a11y call sites audit), event→bool; update/keep `toolbar-followup` green. No dual export or compatibility exception. |
 | `context-menu` | `trigger?`, `menu?: JSX.Element`, `disabled?`, `open?`, `onOpenChange(event)`, `a11y`, `testID`, `style` | `ContextMenu({trigger, items?: MenuAction[], children?, open?, onOpenChange(bool)?, offset?, popupStyle?, testID?})` | **TA**. sg v1.7.0 `ContextMenu` has **no `disabled` and no `accessibilityLabel`**: handle `disabled` in the Keel adapter (suppress opening) or migrate callers; preserve the **2 custom a11y/testID call sites** via wrapper/selector or record an Owner residual; `menu`→children/`items`, event→bool, `ContextMenuItem` testID/a11y forwarded; delete old popup paint; update 2 call-site files. |
 | `command` | `items?: CommandItem[]`, `query/defaultQuery`, `onQueryChange`, `onSelect(id)`, `onHighlightChange`, `onCancel`, `placeholder`, `searchable/filterable`, `loading`, `autoFocus`, `maxHeight`, `header/footer/empty`, `a11y/searchA11y`, `searchSuffix`, `testID`, `style` | `Command({items: CommandAction[], placeholder?, emptyText?, query?, onQueryChange?, onSelect(item)?, accessibilityLabel?, searchAccessibilityLabel?, footer?, width?, style?, testID?})` | **TA** for supported props: map Keel items→`CommandAction` (`id/label/group/icon/hint/keywords/shortcut/disabled/checked/onSelect`), `onSelect(id)` derive from action, query/onQueryChange/placeholder/a11y/footer/testID. **Gap:** `autoFocus` (sg hardcodes false), `loading`, `searchSuffix`, `maxHeight`, JSX `empty`, `header`, `searchable/filterable`, `onCancel`, `onHighlightChange` are not sg props. `command-palette` uses autofocus/loading/suffix/cancel/empty/maxHeight; spike migrating to sg Command or record an Owner residual. Do not inject styles or fork a local palette visual layer. |
 | `tooltip` | `label?`, `children?`, `placement/align/delay/offset`, `open/defaultOpen`, `disabled`, `a11y`, `testID`, `style`; `TooltipText` | `Tooltip({content: string\|JSX.Element, children?, open?, onOpenChange(bool)?, placement?, align?, offset?, delay?, disabled?, accessibilityLabel?, style?, testID?})` | **TA**. Map `label`→`content`; event→bool; `defaultOpen` unsupported → migrate/record; `TooltipText`→sg `Tooltip` content usage; delete old bubble paint; keep `accessibilityLabel`/testID. |
@@ -291,13 +291,14 @@ adds/keeps contract tests without migrating them.
 | `listbox` | Keyboard listbox/selection (`value/multiple/readOnly/activation/typeahead/Shift/Cmd+A`, groups/items/indicator) | No matching export (Select/Combobox are forms, not standalone list) | **Generic; upstream candidate (P1)**; keep frozen. | `feat(kit): add Listbox family`. Contract: single/multiple values, controlled/uncontrolled, arrow/Home/End/Page/typeahead/Shift/Cmd+A, orientation, disabled/readOnly, option roles/selected state, item indicator. Acceptance: keyboard + TUI tests, single/multiple/focus scenarios. |
 | `nav-stack` | `NavStack`/`NavPage`/`PageHeader` over `nsh/base` NavStack; route stack, back handling | No matching wrapper | **Generic; upstream candidate (P2, lower usage)**; keep frozen. | `feat(kit): add NavStack/NavPage/PageHeader wrapper`. Contract: state/initialRoutes/onChange/render pages, title/headerRight/backLabel/onBackPress/popOnBack, desktop/web header, TUI back. Acceptance: push/pop/back/header tests on native/TUI. |
 | `status` | Quiet dot + label with tones neutral/primary/success/warning/destructive/info; `StatusFact`/status rows use it | No matching export (`ui.Dot` is a demo atom; Badge is louder) | **Generic; upstream candidate (P1, high reuse)**; keep frozen. | `feat(kit): add Status (dot + label tone mark)`. Contract: label required, tone set, dot/label style slots only if no paint override, role/status + accessible label, empty-label a11y behavior, TUI text row. Acceptance: tone/contrast + TUI tests. |
-| `toolbar` | `Toolbar/ToolbarGroup/ToolbarSeparator/ToolbarItem/ToolbarOverflow` over `nsh/base`, priority folding/overflow; depends on legacy `DropdownMenu` parts | **Upstream PR #81 (OPEN) adds `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`)**; not in `sg-v1.7.0`, no tag yet | **Wait/consume upstream PR #81**; keep current implementation frozen until an `sg-v1.8.0` tag. **Do not propose a duplicate Toolbar family**; only if the released implementation lacks Keel's priority/folding/overflow semantics may a priority/folding/overflow extension be proposed. | Wait for the tagged family; then a separate pin bump + migrate. Contract to verify against released tag: axis/disabled/a11y, groups priority/fold unit/none, items foldable/menu, separator, overflow trigger/menu, touch floor on phone, TUI roles. Earliest tag unknown until PR #81 merges; no branch/commit pin. |
+| `toolbar` | `Toolbar/ToolbarGroup/ToolbarSeparator/ToolbarItem/ToolbarOverflow` over `nsh/base`, priority folding/overflow; its overflow menu uses the DropdownMenu API (B4 migrates that bounded usage) | **Upstream PR #81 (OPEN) adds `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`)**; not in `sg-v1.7.0`, no tag yet | **Wait/consume upstream PR #81**; keep current implementation frozen until an `sg-v1.8.0` tag, except B4's bounded overflow-menu dependency migration. **Do not propose a duplicate Toolbar family**; only if the released implementation lacks Keel's priority/folding/overflow semantics may a priority/folding/overflow extension be proposed. | Wait for the tagged family; then a separate pin bump + migrate. Contract to verify against released tag: axis/disabled/a11y, groups priority/fold unit/none, items foldable/menu, separator, overflow trigger/menu, touch floor on phone, TUI roles. Earliest tag unknown until PR #81 merges; no branch/commit pin. |
 
 Keel keeps the 6 retained items frozen (no new variants/styles, no migration
 claim, no parallel local component) and `toolbar` frozen until upstream PR #81
-ships a tag. If the Owner decides an item is Keel business rather than generic,
-record that decision in this change's follow-up (and keep the existing Business
-composite contract) before changing code.
+ships a tag, except B4's bounded overflow-menu dependency migration (not a
+Toolbar-family migration). If the Owner decides an item is Keel business rather
+than generic, record that decision in this change's follow-up (and keep the
+existing Business composite contract) before changing code.
 
 ## 5. Batch plan and independence
 
@@ -313,7 +314,7 @@ trailer after completion).
 | **B1 display** (10) | `alert`, `avatar`, `card`, `empty`, `separator`, `skeleton`, `spinner`, `progress`, `kbd`, `label` | Those 10 files + their tests/harnesses + their call-site screens + B1 manifest/preview/registry/pages entries (`web/kit/kit-manifest.tsx`, `preview/preview-manifest.tsx`, generated registries) | 10 components consume sg/no old paint; Empty is TA with a no-paint a11y/testID wrapper (compound parts migrated, 46 labels preserved); Card size/header mapping recorded; Skeleton a11y handled; tests including TUI `basic`/`container`/`p1-*` updated; manifest/registry/pages clean; evidence `UNCOVERED=0`; A/B/C + vision PASS, P0/P1 zero. |
 | **B2 forms** (9 + eval) | `checkbox`, `combobox`, `field`, `input`, `number-input`, `radio-group`, `select`, `switch`, `textarea`; `input-group` evaluation | Those 9 files + tests/harnesses + form call-site screens + B2 manifest/preview/registry/pages entries; evaluation note for input-group/password-input (no implementation change) | 9 components consume sg/no old paint; NumberInput direct re-export via gallery/harness migration; form contract/prop gaps recorded (Input height/touch, Select/Combobox flags, Field orientation, Checkbox/Switch row+a11y); input-group evaluation + upstream draft/session brief; **exit gate:** kit-scoped consumer lint clean (raw Select/Combobox gone); tests `form`/TUI/web updated; evidence/review PASS. |
 | **B3 navigation/layout** (6) | `breadcrumb`, `collapsible`, `scroll-area`, `segmented`, `tabs`, `table` | Those 6 files + tests/harnesses + call-site screens (work-navigation/settings/board/books) + B3 manifest/preview/registry/pages entries; retained/waiting interface verification | 6 components consume sg or documented layout wrapper; compound parts deleted; Table/DataTable and ScrollArea/Scrollbar spikes/residuals recorded; Tabs/ScrollArea/Collapsible/Breadcrumb/Segmented call sites migrated; 6 retained interfaces + toolbar wait verified; tests incl. `p1-batch3`/`table-layout`/`table-geometry`/TUI updated; evidence/review PASS. |
-| **B4 overlays** (7) | `alert-dialog`, `command`, `context-menu`, `dialog`, `dropdown-menu`, `sheet`, `tooltip` | Those 7 files + tests/harnesses + overlay call-site screens (command-palette/settings/board/books/dialogs) + B4 manifest/preview/registry/pages entries | 7 components consume sg/no old paint; event/controlled semantics preserved; **legacy `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` compatibility kept for frozen toolbar** (`toolbar-followup` green); Dialog/menu a11y handled; Command/Dialog gaps spike + residual recorded; tooltip/menu data migration; tests `overlay`/TUI/web updated; evidence/review PASS. |
+| **B4 overlays** (7) | `alert-dialog`, `command`, `context-menu`, `dialog`, `dropdown-menu`, `sheet`, `tooltip` | Those 7 files + tests/harnesses + overlay call-site screens (command-palette/settings/board/books/dialogs) + B4 manifest/preview/registry/pages entries; **bounded `toolbar.tsx` overflow-menu block** for the DropdownMenu dependency migration | 7 components consume sg/no old paint; event/controlled semantics preserved; **B4 migrates toolbar's overflow dependency and deletes the legacy DropdownMenu/Label/Separator exports** (no dual export; `toolbar-followup` green); Dialog/menu a11y handled; Command/Dialog gaps spike + residual recorded; tooltip/menu data migration; tests `overlay`/TUI/web updated; evidence/review PASS. |
 
 **Coverage check:** 10 + 9 + 6 + 7 = **32**; the 6 retained components and
 `toolbar` wait/consume are not forced into migration; `input-group` is an
@@ -324,17 +325,19 @@ B0's guards/contracts are available, but merge is serialized for
 registry-touching PRs (see §6). B0 lands before B1–B4 merge. **B4 may merge
 before B3** (B4's component files and command-palette work do not depend on
 B3; B3 waits for S2-C because Tabs/Collapsible/ScrollArea/Breadcrumb live in
-work-navigation/settings), and B4's settings call sites are still gated by
-S2-B. Recommended merge order: **B0 → B1 → B4 → B2 → B3**, adjusted by S2-B/C
-readiness; each PR rebases on latest main, regenerates its aggregator outputs,
-and re-runs its gates before review.
+work-navigation/settings). Recommended merge order: **B0 → B1 → B4 → B2 → B3**
+(after S2-B/C readiness); B1/B4 settings **blocks** land before B2, then B2
+rebases and preserves them—B2 is the block-level owner for form blocks, not a
+gate that forces B1/B4 to land after it. Each PR rebases on latest main,
+regenerates its aggregator outputs, and re-runs its gates before review.
 
 **Per-batch upstream wait gate (`sg-v1.8.0` / PR #81):** before implementing
 each batch, the assigned subagent checks the current upstream release/tags and
 the `#NSH-Solid-Glass` status for `sg-v1.8.0` Batch 1 component families (B0
 records the check command/contact and a waiting register). The latest published
-pin is **`sg-v1.7.2`** (`90f4233`); PR #81 is OPEN, still in re-review, and
-built on `sg-v1.7.1` (do not assume it is rebased onto v1.7.2 or tagged).
+pin is **`sg-v1.7.2`** (commit `90f4233`); PR #81 is OPEN, still in re-review, and
+head `adf750cf`, now based on commit `90f4233`; still no tag, so wait for the
+tag/commit rather than adopting the branch head.
 Its `Toolbar` family makes `toolbar` wait/consume, and
 its `DataTable`/`Scrollbar`/`Drawer` intersect B3 `table`/`scroll-area` and B4
 `sheet`. If a batch's component family is under active upstream development,
@@ -366,22 +369,23 @@ Shared/hot files and protocol:
 - **Shared kit tests/harnesses**: `web/src/ui/kit/components/harness-*.tsx` and
   `*.test.tsx` are mostly per-domain (`basic`, `container`, `form`, `overlay`,
   `p0`, `p1-batch2`, `p1-batch3`, `p1-coverage`, `toolbar-followup`,
-  `alignment`, `input-group`). B0 assigns a single owner for shared screens and
-  harnesses before B1–B4 start: at minimum `command-palette.tsx` → B4;
-  `settings.tsx` → B2 (form-heavy; B1/B4 edits are rebased through B2's owner
-  or land after B2); `work-navigation.tsx` → B3; `session-status-pane.tsx` →
-  B1; `system-bar.tsx`/root overlay hosts → B4. A batch edits only its assigned
-  blocks and never another batch's component.
+  `alignment`, `input-group`). **Ownership is block-level plus one B0 merge
+  coordinator**, not a single writer per shared screen: `command-palette.tsx`
+  → B4; `settings.tsx` → B2 for form blocks, B1 for display blocks and B4 for
+  dialog/sheet blocks; `work-navigation.tsx` → B3; `session-status-pane.tsx` →
+  B1; `system-bar.tsx`/root overlay hosts → B4. The B0 coordinator serializes
+  registry-touching merges; a batch edits only its assigned blocks and never
+  another batch's component.
 - **Intra-kit dependency audit (B0 must record and protect):**
   `toolbar → dropdown-menu` (`DropdownMenu`, `DropdownMenuLabel`,
   `DropdownMenuSeparator`, event-shaped `onOpenChange`, `margin`,
-  `accessibilityLabel`), `toolbar → button/toggle`, `field → label`,
-  `password-input → input-group`, `listbox → item`, `table → table-layout`,
-  `empty parts → empty`, `menus → menu item parts`. A batch may not break a
-  frozen/retained consumer; if a migration changes a shared kit API, it keeps a
-  thin compatibility adapter or the dependent batch is explicitly blocked and
-  ordered first. In particular B4 MUST keep the legacy `DropdownMenu` parts and
-  `toolbar-followup` tests green while toolbar is frozen.
+  `accessibilityLabel`), `toolbar → button` (IconButton only; no Toggle),
+  `field → label`, `password-input → input-group`, `listbox → item`,
+  `table → table-layout`, `empty parts → empty`, `menus → menu item parts`.
+  A batch may not break a frozen/retained consumer. **B4 owns the bounded
+  `toolbar.tsx` overflow-menu migration** (only that block) and deletes the
+  legacy DropdownMenu exports; the Toolbar family itself stays wait/consume.
+  There is no compatibility branch or dual export.
 - **Product screens**: high-density call sites overlap S2-B/C/D
   (`settings.tsx`, `settings-frame.tsx`, `work-navigation.tsx`,
   `session-status-pane.tsx`, `App.tsx`, `books/*`, board overlays). B0 records
@@ -390,7 +394,7 @@ Shared/hot files and protocol:
   for that slice or rebase after it.
 - **S2 coordination:** S2-A (PR #547) touches shell files, not these component
   implementations; B0/B4 may start after S2-A merges. **After S2-A merges,
-  first pin `sg-v1.7.2` (`90f4233`) in a separate dependency-bump PR and run a
+  first pin `sg-v1.7.2` (commit `90f4233`) in a separate dependency-bump PR and run a
   post-bump NativeShell/AppShell visual baseline review (left-nav scroll,
   brand-search header, sidebarBlur ramp) before B0 captures shell-based
   evidence; do not capture the pre-v1.7.2 shell as the S3 baseline.**
@@ -446,8 +450,8 @@ Shared/hot files and protocol:
    scripts/kit-size-lint.mjs --web web`; `node scripts/kit-icon-lint.mjs --web
    web`; `node scripts/ui-alignment.mjs --web web`; `node
    scripts/theme-stock-equivalence.test.mjs`; `node scripts/table-columns.mjs
-   --web web`; `node scripts/preview-boundary.mjs --check`; `node
-   scripts/web-tests-shards.mjs --check`; `git diff --check`.
+   --web web`; `node scripts/preview-boundary.mjs --web web --kit web/kit`;
+   `node scripts/web-tests-shards.mjs --check`; `git diff --check`.
 5. **No style override check:** B0 adds/activates a guard or test that
    migrated files do not pass Keel surface/ink/geometry/style helpers to sg
    components (beyond caller-owned layout); review diff confirms no
@@ -585,11 +589,11 @@ fork.
 > 3) 每个项的 Keel 真实用法、最小契约、测试与验收已在 Keel 的
 >    `openspec/changes/keel-sg-component-migration/design.md` §9 列出；
 >    需要的话我们可以按项开 issue 或 PR，也可以按你们节奏排期。
-> 4) 已看到 **`sg-v1.7.2`**（PR #82, tag `90f4233`, merged）的 NativeShell/
+> 4) 已看到 **`sg-v1.7.2`**（PR #82, merged; tag `sg-v1.7.2`, annotated object `77eeaa8`, commit `90f4233`）的 NativeShell/
 >    AppShell 左导航滚动、brand/search overlay header、sidebarBlur ramp 变化，
 >    也包含 v1.7.1 的 #79/#78/#76 修复。我们会在 S2-A 之后 bump **v1.7.2**
 >    并做 post-bump NativeShell/AppShell 视觉复核。也看到 **PR #81**
->    （`sg-v1.8.0` Batch 1, OPEN, still re-review, built on v1.7.1）：
+>    （`sg-v1.8.0` Batch 1, OPEN, still re-review, head `adf750cf`, now based on v1.7.2）：
 >    Toolbar family、DataTable/Tree/Scrollbar、Drawer（Sheet composition）等。
 >    想确认：预计哪个 tag 发布？是否会 rebase 到 v1.7.2？
 >    DataTable/Scrollbar 与现有 Table/ScrollArea 的关系（替代/补充），以及
@@ -602,7 +606,7 @@ fork.
 
 ### 9.4 `sg-v1.7.2` latest bump (includes `sg-v1.7.1`) — separate dependency bump after S2-A
 
-`sg-v1.7.2` (PR #82, tag `90f4233`, merged) is the latest published pin and
+`sg-v1.7.2` (PR #82, merged; tag `sg-v1.7.2`, annotated object `77eeaa8`, peeled commit `90f4233`) is the latest published pin and
 **not** pinned by this change. After S2-A (#547) merges, a separate
 dependency-bump PR should pin **`sg-v1.7.2`** (not v1.7.1) and verify its
 changes plus the included v1.7.1 fixes as acceptance items (this also feeds
@@ -610,7 +614,7 @@ S3):
 
 | Upstream change | Benefit for Keel / S3 | Bump acceptance |
 |---|---|---|
-| v1.7.2 NativeShell/AppShell left-nav scroll + brand/search overlay header + sidebarBlur top ramp | Shell nav scroll reaches panel top, brand/search overlays content, progressive blur anchors correctly; **changes the NativeShell/AppShell visual baseline** | Post-bump packaged capture at 390/768/1024/1440 × light/dark: nav scroll top = panel top, first row clears header at offset 0, scrolled rows pass under header, top ramp = panel top, bottom ramp above footer, drawer/collapsed/mobile/safe-area preserved; UnifiedShell is unselected by S2 (PR-body note non-blocking) |
+| v1.7.2 NativeShell/AppShell left-nav scroll + brand/search overlay header + sidebarBlur top ramp | Shell nav scroll reaches panel top, brand/search overlays content, progressive blur anchors correctly; **changes the NativeShell/AppShell visual baseline** | Post-bump packaged capture at 390/768/1024/1440 × light/dark: nav scroll top = panel top, first row clears header at offset 0, scrolled rows pass under header, top ramp = panel top, bottom ramp above footer, drawer/collapsed/mobile/safe-area preserved; PR #82 also changed UnifiedShell layout; S2 does not select UnifiedShell, so it is outside the S2 baseline |
 | #79 reactive Badge/Dot/Button appearance props | Theme/appearance switches re-render those props without remount; S1/S2 visual baseline stays stable | Light/dark + runtime appearance toggle capture for Badge/Button/Dot; no stale prop snapshot; existing S1 contrast checks stay >=4.5 |
 | #78 Badge `info` tone | Keel can map/consume `info` directly in S1 adapters/gallery | Badge `info` tone renders/contrast in light/dark; no Keel tone override |
 | #78 NativeShell `collapseSidebar` label | TUI/a11y control label available; narrows S2's built-in-control gap | NativeShell sidebar collapse control has localized label in TUI/a11y tests; record what remains of the two P0 gaps |
@@ -618,7 +622,7 @@ S3):
 | #76 monitor / arrow-up-right / log-out icons | More sg `IconName`s for product/gallery without Keel glyph fallback | `kit-icon-lint`/icon alias tests pass; product uses direct sg names; no fallback |
 
 Bump PR also updates `NOTICE`/smoke `SG_VERSION`, re-runs web/kit gates and
-theme-stock-equivalence; it pins the released tag **`90f4233`** (never an
+theme-stock-equivalence; it pins the released commit **`90f4233`** (tag `sg-v1.7.2`, annotated object `77eeaa8`) (never an
 untagged main/branch). **Sequencing:** after S2-A, bump v1.7.2 → run the
 post-bump NativeShell/AppShell visual baseline review → only then B0 captures
 shell-based evidence. This planning PR does not touch the pin.
@@ -626,9 +630,9 @@ shell-based evidence. This planning PR does not touch the pin.
 ### 9.5 `sg-v1.8.0` Batch 1 / PR #81 — waiting policy (verified facts only)
 
 - Upstream **PR #81** is OPEN and still in re-review (`createdAt
-  2026-12-20T05:08Z`, head `feat/sg-kit-batch1`, built on `sg-v1.7.1`; the
-  latest published pin is `sg-v1.7.2`, and PR #81 is not assumed rebased onto
-  it). Its body/files add:
+  2026-12-20T05:08Z`, head `feat/sg-kit-batch1` at `adf750cf`, now based on
+  commit `90f4233`; the latest published pin is `sg-v1.7.2`, and PR #81 is not
+  assumed tagged). Its body/files add:
   `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
   `Submenu` (`src/sg/kit/toolbar.tsx`); `DataTable`/`Tree`/`Scrollbar`
   (`src/sg/kit/data.tsx`/`layout-parts.tsx`); `Drawer` as a Sheet composition;
@@ -704,7 +708,7 @@ branch.
   migrate call sites to sg native contract, preserve a no-paint a11y/testID
   wrapper, or record accepted delta; do not add Keel restyle.
 - Upstream issue/PR creation and session messaging are not done here; only the
-  plan in §9 is recorded. The **`sg-v1.7.2`** bump (`90f4233`) is a separate
+  plan in §9 is recorded. The **`sg-v1.7.2`** bump (commit `90f4233`) is a separate
   dependency PR after S2-A (not this change), followed by the post-bump
   NativeShell/AppShell visual baseline review. `sg-v1.8.0` is upstream PR #81
   (OPEN, still re-review, no tag): its Toolbar/DataTable/Scrollbar/Drawer

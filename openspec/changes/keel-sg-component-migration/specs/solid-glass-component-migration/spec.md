@@ -139,7 +139,9 @@ a thin adapter, not a direct re-export, because sg `Empty` has no
 Each batch MUST delete the old Keel implementation(s) it replaces in the same
 PR, keep a single public export path through the kit barrel, and remove
 compound exports that the sg API does not keep. There MUST NOT be an old
-implementation kept beside the sg component for fallback.
+implementation kept beside the sg component for fallback, and there is **no
+frozen-toolbar exception**: B4 MUST migrate `toolbar.tsx`'s overflow-menu
+dependency in the same PR so no legacy `DropdownMenu` export remains.
 
 #### Scenario: old implementation and deleted exports are gone
 
@@ -196,6 +198,12 @@ rewrite, and no batch edits another batch's components or shell files.
 - **THEN** the PR lists only its batch's component files, tests/harnesses,
   call-site migrations and manifest/registry updates, follows the B0 ownership
   table, and states it read `keel-sg-component-migration` first
+- **AND** shared screens use B0 block-level owners plus one merge coordinator
+  (`settings.tsx`: B2 form blocks / B1 display blocks / B4 dialog-sheet blocks;
+  `command-palette.tsx`: B4; `work-navigation.tsx`: B3;
+  `session-status-pane.tsx`: B1; system-bar/root overlay: B4); a batch edits
+  only its blocks, and B4's bounded `toolbar.tsx` overflow-menu migration is
+  the documented cross-component exception
 - **AND** every changed file has before/after evidence or an allowed
   exemption with `UNCOVERED=0` by the project's changed-file definition,
   script-generated HTML/JSON, real packaged builds, `sourceDirtyAtCapture`
@@ -211,16 +219,20 @@ rewrite, and no batch edits another batch's components or shell files.
   shows only the 2 recorded open-intelligent hits until the follow-up. Because
   `--root` takes one root, the commands run as separate invocations.
 
-#### Scenario: B4 does not break frozen toolbar
+#### Scenario: B4 migrates toolbar's overflow dependency, not a legacy export
 
-- **WHEN** B4 migrates `dropdown-menu` before B3 or before toolbar consumes
-  upstream PR #81
-- **THEN** B4 keeps the legacy `DropdownMenu`/`DropdownMenuLabel`/
-  `DropdownMenuSeparator` parts and event-shaped `onOpenChange`, `margin` and
-  `accessibilityLabel` used by `toolbar`, or grants an explicit toolbar
-  exception
-- **AND** `toolbar-followup` tests stay green; B0 records the intra-kit
-  dependency owner so no later batch can break it silently
+- **WHEN** B4 migrates `dropdown-menu` before toolbar consumes upstream
+  PR #81
+- **THEN** B4 edits only `toolbar.tsx`'s overflow-menu block and migrates its
+  usage from the legacy `DropdownMenu`/`DropdownMenuLabel`/
+  `DropdownMenuSeparator` + event-shaped `onOpenChange`/`margin`/
+  `accessibilityLabel` to the new sg-based `DropdownMenu` API
+- **AND** the old `DropdownMenuLabel` visual implementation and the legacy
+  exports are deleted; no dual export/compatibility branch remains
+- **AND** the Toolbar family itself stays frozen/migrated later; only its
+  overflow dependency is changed, and `toolbar-followup` tests are updated and
+  green; B0 records the intra-kit dependency owner so no later batch can break
+  it silently
 
 #### Scenario: high-density component gaps are recorded per batch
 
@@ -246,7 +258,9 @@ The 6 retained components MUST stay implemented as-is (frozen: no new styles
 or variants, no migration claim) and MUST each have a documented interface
 contract, consumer usage and upstream-vs-Keel decision. `toolbar` MUST be
 wait/consume on upstream PR #81, not a retained/upstream-draft item. B3
-verifies the interfaces and tests without migrating them.
+verifies the interfaces and tests without migrating them; B4's bounded
+overflow-menu dependency edit is the only toolbar change and is not a
+Toolbar-family migration.
 
 #### Scenario: retained interfaces are documented and guarded
 
@@ -304,24 +318,22 @@ released tag; no unreleased pin or parallel local replacement.
 
 ### Requirement: Upstream releases are consumed by tagged bumps and waiting items
 
-The plan MUST record `sg-v1.7.2` as the latest tagged dependency bump after
-S2-A (including the v1.7.1 fixes) with named benefits/acceptance, and treat
-`sg-v1.8.0` Batch 1 as upstream PR #81 (OPEN, still re-review, built on
-v1.7.1, no tag) whose named exports are verified but whose broader coverage is
-not assumed. Each batch MUST check upstream status; an active upstream family
-becomes a waiting item. No duplicate upstream work, no assumed coverage beyond
-verified exports, no unreleased pin.
+The plan MUST record `sg-v1.7.2` as the latest tagged bump after S2-A
+(including v1.7.1 fixes) and treat `sg-v1.8.0` Batch 1 as upstream PR #81
+(OPEN, still re-review, no tag). Each batch MUST check upstream status; an
+active family becomes a waiting item. No duplicate upstream work, no assumed
+coverage beyond verified exports, no unreleased pin.
 
 #### Scenario: sg-v1.7.2 is the latest separate bump with acceptance
 
 - **WHEN** the plan and a future dependency PR are reviewed
-- **THEN** the plan records `sg-v1.7.2` (PR #82, tag `90f4233`) NativeShell/
+- **THEN** the plan records `sg-v1.7.2` (PR #82, merged; tag `sg-v1.7.2`, annotated object `77eeaa8`, peeled commit `90f4233`) NativeShell/
   AppShell left-nav scroll + brand/search overlay header + sidebarBlur top
   ramp as the latest baseline change, plus the included v1.7.1 fixes (#79
   reactive Badge/Dot/Button appearance props, #78 Badge `info` tone +
   NativeShell `collapseSidebar` label + Tabs/CardTitle/CardDescription
   `testID`s, #76 icons)
-- **AND** the future bump pins the released tag `90f4233` (never untagged
+- **AND** the future bump pins the released tag `sg-v1.7.2` (annotated object `77eeaa8`, commit `90f4233`) (never untagged
   main/branch), updates NOTICE/smoke `SG_VERSION`, re-runs web/kit/theme gates,
   and verifies both the v1.7.2 shell changes and the v1.7.1 fixes as
   acceptance
@@ -338,10 +350,10 @@ verified exports, no unreleased pin.
   `#NSH-Solid-Glass` session whether its component family (or any of the 6
   remaining retained items) is in PR #81/v1.8.0; `toolbar` is already
   wait/consume
-- **AND** PR #81 is recorded as OPEN, still re-review, built on `sg-v1.7.1`
-  (latest published pin is `sg-v1.7.2`), with no `sg-v1.8.0` tag; Keel does
-  not pin `feat/sg-kit-batch1` or any commit and does not assume it is rebased
-  onto v1.7.2
+- **AND** PR #81 is recorded as OPEN, still re-review, head `adf750cf`, now
+  based on commit `90f4233` (latest published pin `sg-v1.7.2`), with no
+  `sg-v1.8.0` tag; Keel does not pin `feat/sg-kit-batch1` or any commit and
+  waits for the tagged release even though the head is based on v1.7.2
 - **AND** a confirmed/active upstream family (including `DataTable` vs table,
   `Scrollbar` vs scroll-area, `Drawer` vs sheet) is moved to the waiting
   register with “等上游版本/标签后再接，不 pin 未发布 commit”; Keel does not
