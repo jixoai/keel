@@ -635,18 +635,23 @@ func TestExtensionSurfaceE2E(t *testing.T) {
 	}
 	waitForEvents(t, kern, tenantID, cancelSession, func(events []kernel.Event) bool {
 		for _, event := range events {
-			if event.Kind != kernel.KindRunFinished {
-				continue
-			}
-			var summary struct {
-				Status string `json:"status"`
-			}
-			if json.Unmarshal(event.Payload, &summary) == nil && summary.Status == "canceled" {
+			switch event.Kind {
+			case kernel.KindRunCanceled:
+				// FinalizeCanceledRunTx is the authoritative stop settlement; a
+				// worker that lost its commit fence may not reach run.finished.
 				return true
+			case kernel.KindRunFinished:
+				var summary struct {
+					Status string `json:"status"`
+				}
+				if json.Unmarshal(event.Payload, &summary) == nil &&
+					(summary.Status == "canceled" || summary.Status == "cancelled") {
+					return true
+				}
 			}
 		}
 		return false
-	}, "run.finished with a canceled status")
+	}, "run.canceled/run.finished for the stopped attempt")
 	os.Unsetenv("KEEL_TOOL_DELAY_MS")
 
 	// The session stays usable: the next input starts a fresh attempt.
