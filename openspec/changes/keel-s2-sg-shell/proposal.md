@@ -58,14 +58,31 @@ submodule pin, other evidence, or issue #528.
     `onAppearanceChange` and native-material handling map onto Keel's global
     chrome, primary navigation, workspace columns and mobile bar. Keel keeps
     `floatingCanvas` off (classic layout) and makes no visual overrides.
-  - Gallery and preview hosts (`/kit` `KitGallery`, `ComponentsPreview`) use
-    `AppShell` (v1.7.0 `contentMode="fullBleed"`/`topBar` where useful), because
-    they are dev-tool/gallery surfaces with a persistent rail and status dock;
-    they are not the product IA.
-  - `UnifiedShell` (`sg-v1.6.0`) is **not** selected: it has no top bar slot,
-    no `secondaryNav`, no `statusBar`/fill mode, and its 240pt binary sidebar
-    would remove Keel's plugin top-band/system actions and workspace header
-    host.
+  - Gallery and preview hosts use `AppShell` (v1.7.0 `contentMode="fullBleed"`/
+    `topBar` where useful), because they are dev-tool/gallery surfaces with a
+    persistent rail and status dock; they are not the product IA. `/kit`
+    (`route === "kit"`) MUST bypass `NativeShell`: `App.tsx` renders
+    `<KitGallery />` directly (which owns `AppShell` in S2-D), so there is never
+    a NativeShell + AppShell double shell. `ComponentsPreview` review modes use
+    `AppShell`; `?mode=shell` is a separate preview-only `ShellCanvasApp`
+    entry rendering the old `ShellPreview` five-layer simulator and is not
+    claimed as AppShell in S2.
+  - `UnifiedShell` (`sg-v1.6.0`) is **not** selected: it has no full-width
+    top-bar band (`AppShell.topBar`/NativeShell toolbar), no `toolbarActions`/
+    `toolbarSearch`, no `secondaryNav`, `statusBar` or `contentMode` fill/
+    fullBleed, no mobile bottom nav (`mobileNav`/`mobileNavMax`), and hides
+    `headerMeta` on narrow widths. It does provide
+    `brand`/`title`/`subtitle`/`toolbarLeading`/`headerActions`/`headerMeta`,
+    `sidebarHeader`/`sidebarSearch`/`railFooter`/`languageControl`/
+    `appearanceToggle`/`onAppearanceChange`/`defaultCollapsed`/
+    `onCollapsedChange`/`renderPage`/`labels`/`nativeGlass` and an internal
+    `mainBar`, but its floating 240pt binary sidebar and missing fill/
+    secondary/mobile contracts do not fit Keel's product shell.
+  - Unauthenticated `AuthGate` (web login / native local-admin gate) stays
+    **outside** `NativeShell` as a full-surface root face (no items/sidebar/
+    bottom bar); `NativeShell` mounts only after `store.auth() === "ok"` and
+    only for routes other than `kit`. Root overlays remain siblings at the app
+    root.
   - `web/nsh.json` adopts sg's window contract: `titleBar: { style: "hidden",
     height: 44 }` and `transparent: true`, with `controlsOffset` removed;
     Keel's custom window material call and app-drawn window controls are
@@ -74,12 +91,29 @@ submodule pin, other evidence, or issue #528.
   `brand`/`headerMeta`/`headerActions`/toolbar slots; PrimaryNav →
   `items`/`activeId`/`onNavigate`/groups/labels; phone BottomBar →
   `mobileNav` with `mobileNavMax={3}` (preserving three daily tabs + More) and
-  `forceMobile` tied to Keel's ≤767 single-column breakpoint; WorkNavigation
-  and SessionStatusPane remain **content columns** inside `contentMode="fill"`
+  `forceMobile={singleColumn() ? true : undefined}` (do not pass explicit
+  `false`, which would suppress sg's own mobile detection); WorkNavigation and
+  SessionStatusPane remain **content columns** inside `contentMode="fill"`
   (not `secondaryNav`); settings groups → NativeShell `secondaryNav`, sections
   → content-internal tab strip; workspace header actions → NativeShell toolbar
   slots; `CommandPalette` and notification/sound/delete/share/model overlays
-  stay at the app root.
+  stay at the app root. All product NativeShell routes use
+  `contentMode="fill"` during S2 because the existing workspace/settings/board/
+  chapter pages depend on a bounded flex height and own their scroll; sg's
+  default `scroll` mode wraps children in an auto-height container and would
+  collapse them.
+  - Mobile reachable non-critical header actions go in `headerMeta` (desktop
+    toolbar; compact overflow popover; phone More sheet), NOT `toolbarActions`/
+    `toolbarSearch` (hidden on mobile and absent from the More sheet).
+    `headerActions` stays a minimal critical set; the built-in 31pt appearance
+    circle counts against the 390 budget. Desktop-only breadcrumb/context in
+    `headerMeta` is conditionally `!isMobile()` so the phone More sheet does not
+    show desktop context. `hideBottomBar` on the workspace draft route becomes
+    an explicit delta: NativeShell has no hide-bottom-bar-only prop
+    (`mobileNav={false}` switches off mobile mode entirely), so the draft page
+    keeps the sg bottom bar and must remain non-overlapping/reachable.
+    `railFooter` is a content slot, not a selectable/active-state nav-footer
+    item; settings remains the last item/group.
 - **Deletions/retentions (bounded by slice):** S2-A deletes the Keel system
   bar/TitleBar chrome, primary rail/phone bar chrome, custom window controls
   and the custom window material boot call; S2-B deletes the settings frame's
@@ -96,11 +130,11 @@ submodule pin, other evidence, or issue #528.
   own review and evidence; this change merges none of them.
 - **Dependency note:** `sg-v1.7.0` is tagged, so no slice waits for a tag. The
   pin bump from `sg-v1.5.3` to `sg-v1.7.0` is a separate dependency change/PR
-  (do not pin an untagged `main`); S2-A/B/C can start on the current
-  `sg-v1.5.3` pin because `NativeShell`'s `contentMode`, `secondaryNav`,
-  `statusBar`, `mobileNav`/`mobileNavMax` and `onAppearanceChange` already
-  exist there, while S2-D's `AppShell` `fullBleed`/`topBar` requires the
-  `sg-v1.7.0` bump.
+  (do not pin an untagged `main`) and is a **precondition for S2-A/B/C/D**:
+  `scripts/lint-solid-glass.mjs` ships only in `sg-v1.7.0` (running it on
+  `sg-v1.5.3` fails with MODULE_NOT_FOUND), and S2-D's `AppShell` `fullBleed`/
+  `topBar` requires v1.7.0. NativeShell props do exist in `v1.5.3`, but the S2
+  baseline is `sg-v1.7.0`; no slice claims the lint gate on `v1.5.3`.
 
 ## Capabilities
 
@@ -136,13 +170,19 @@ in its own change/PR (see `tasks.md`).
   `web/kit/nsh.json`, plus their tests/harnesses and script-generated evidence.
   No Go, API, schema, route, permission or product-behavior scope changes.
 - **Gates/evidence for each slice:** `nsh check` (web + kit), affected TUI/web
-  suites, `gen-registry --check`, `pages-coverage --check`, `kit-imports`,
-  `solid-glass-imports`, `theme-stock-equivalence`, `ui-alignment`,
-  `web-tests-shards --check`, `git diff --check`, sg's consumer style lint
-  (`third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web`),
-  script-generated HTML/JSON evidence with before/after per changed file,
-  390/768/1024/1440 × light/dark, `UNCOVERED=0`, independent A/B/C axes and
-  vision review, and no Keel style overrides on sg components.
+  suites updated from Keel testIDs to sg container IDs + localized
+  label/text/role selectors and shell `labels` translations, `gen-registry
+  --check`, `pages-coverage --check`, `kit-imports`, `solid-glass-imports`,
+  `theme-stock-equivalence`, `ui-alignment`, `web-tests-shards --check`,
+  `git diff --check`, sg's consumer style lint
+  (`third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web`, only
+  after the `sg-v1.7.0` bump), script-generated HTML/JSON evidence with
+  before/after per changed file, 390/768/1024/1440 × light/dark, `UNCOVERED=0`,
+  independent A/B/C axes and vision review, and no Keel style overrides on sg
+  components. TUI acceptance does not claim label parity for sg's icon-only
+  built-in shell controls (see design residual); it covers text-bearing shell
+  content/nav labels and Keel content, with the sg terminal-control gap
+  recorded honestly and requested upstream.
 
 ## Acceptance
 
