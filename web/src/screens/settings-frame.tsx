@@ -140,26 +140,28 @@ export function SettingsFrame(props: SettingsFrameProps) {
           <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs }}>
             <Each of={props.breadcrumb()} key={(crumb) => crumb}>
               {(crumb, index) => (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0, flexShrink: 1 }}>
-                  <If when={index() > 0}>
-                    <Icon name="chevron-right" size={12} tint={color.mutedForeground} />
-                  </If>
-                  <Text
-                    style={{
-                      fontSize: typeScale.sm,
-                      fontWeight: index() === props.breadcrumb().length - 1 ? 600 : 400,
-                      color:
-                        index() === props.breadcrumb().length - 1
-                          ? color.foreground
-                          : color.mutedForeground,
-                      numberOfLines: 1,
-                      flexShrink: 1,
-                      minWidth: 0,
-                    }}
-                  >
-                    {crumb()}
-                  </Text>
-                </View>
+                <If when={!compact() || index() !== 1}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0, flexShrink: 1 }}>
+                    <If when={index() > 0}>
+                      <Icon name="chevron-right" size={12} tint={color.mutedForeground} />
+                    </If>
+                    <Text
+                      style={{
+                        fontSize: typeScale.sm,
+                        fontWeight: index() === props.breadcrumb().length - 1 ? 600 : 400,
+                        color:
+                          index() === props.breadcrumb().length - 1
+                            ? color.foreground
+                            : color.mutedForeground,
+                        numberOfLines: 1,
+                        flexShrink: 1,
+                        minWidth: 0,
+                      }}
+                    >
+                      {crumb()}
+                    </Text>
+                  </View>
+                </If>
               )}
             </Each>
           </View>
