@@ -227,6 +227,24 @@ rewrite, and no batch edits another batch's components or shell files.
   usage from the legacy `DropdownMenu`/`DropdownMenuLabel`/
   `DropdownMenuSeparator` + event-shaped `onOpenChange`/`margin`/
   `accessibilityLabel` to the new sg-based `DropdownMenu` API
+- **AND** **headings/group labels** are non-interactive `Text` children of sg
+  `DropdownMenu` using sg token/typeScale only (never a `MenuItem`), including
+  every folded section heading; this is the allowed no-paint exception:
+  owner = B4 toolbar overflow, lifecycle = until sg exports a
+  `MenuSectionHeading` (or equivalent), deletion condition = replace the
+  `Text` composition when that primitive is released/pinned
+- **AND** **`margin`** maps per call site to sg `DropdownMenu.offset` /
+  `popupStyle` or trigger-wrapper spacing; `ToolbarOverflow` keeps
+  `offset={sideOffset ?? 6}` and drops the old `margin` prop/export
+- **AND** **menu-level `accessibilityLabel`** has no sg prop: keep the name on
+  the trigger/IconButton and item labels; a product-level need becomes an
+  Owner residual/upstream request (non-blocking B4), not a "preserve all"
+  claim
+- **AND** **`onOpenChange.reason`** is mapped by B4's adapter back to the old
+  event signature (`false`→`"dismiss"`, `true`→`"trigger"`) or the call site
+  drops `reason`; the compatibility layer lives only in B4's adapter/toolbar
+  block and is deleted when callers use the boolean API or toolbar consumes
+  PR #81's Toolbar
 - **AND** the old `DropdownMenuLabel` visual implementation and the legacy
   exports are deleted; no dual export/compatibility branch remains
 - **AND** the Toolbar family itself stays frozen/migrated later; only its

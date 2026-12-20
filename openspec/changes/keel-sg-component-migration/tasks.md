@@ -82,6 +82,15 @@ and does not edit issues or upstream.
   block-level owners + B0 merge coordinator; v1.7.2 tag object/commit and PR
   #81 head `adf750cf` rebased onto `90f4233` recorded. Revalidated strict/diff;
   pushed new head, not merged.
+- [x] 0.11 Closed the final B4 toolbar-overflow target contract: design §3.1
+  fixes heading/group-label as non-interactive `Text` inside sg `DropdownMenu`
+  (owner B4, lifecycle until sg `MenuSectionHeading`, deletion when that
+  primitive ships), `margin`→`offset`/`popupStyle`/trigger-wrapper with no old
+  prop, menu-level a11y as trigger/item labels + Owner residual/upstream
+  request, and `onOpenChange.reason` boolean mapping (`dismiss`/`trigger`) with
+  a single B4 adapter and deletion condition. Spec scenario and B4.4 list the
+  replacements; B3.8 now says toolbar overflow is migrated by B4 and B3 does
+  not change it. Revalidated strict/diff; pushed new head, not merged.
 
 ## B0. Shared prerequisites (subagent `s3-b0-prereq`)
 
@@ -381,8 +390,8 @@ and does not edit issues or upstream.
   those implementations except a note/test if B0 assigned one).
 - [ ] B3.8 Update B3 manifest/preview/registry/pages entries; update
   `p1-batch3*`, `table-layout`, affected TUI/web suites; ensure no stale
-  compound refs; `toolbar-followup` remains green (B3 does not change toolbar
-  or its DropdownMenu dependency).
+  compound refs; `toolbar-followup` remains green — toolbar's overflow
+  dependency is migrated by B4, and B3 does not change that implementation.
 - [ ] B3.9 Upstream wait gate (`sg-v1.8.0` / PR #81): before starting/merging,
   check upstream tags/releases and `#NSH-Solid-Glass` scope for B3's 6
   components: DataTable/Scrollbar intersection with `table`/`scroll-area`,
@@ -427,13 +436,24 @@ and does not edit issues or upstream.
   `MenuItem`/`MenuSeparator`; pass `MenuAction[]`/children; map
   `DropdownMenuItem` (`danger`→`destructive`, checked/shortcut/disabled)/label
   and preserve item `testID`/a11y. **Migrate toolbar's overflow dependency in
-  the same PR:** edit only `toolbar.tsx`'s overflow-menu block from the legacy
-  `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` + event-shaped
-  `onOpenChange`/`margin`/`accessibilityLabel` to the new sg-based API,
-  preserving open/close, placement, folding and labels; delete the old
-  `DropdownMenuLabel` visual implementation and legacy exports (no dual export/
-  compatibility exception). Update 5-file call sites, `toolbar-followup` and
-  tests.
+  the same PR (contract: design §3.1):** edit only `toolbar.tsx`'s
+  overflow-menu block and apply these replacements:
+  - heading/group label: non-interactive `Text` inside sg `DropdownMenu`
+    children, sg token/typeScale only; never a `MenuItem`; same for every
+    folded section heading; no old `DropdownMenuLabel` visual API;
+  - `margin`: map per call site to sg `DropdownMenu.offset`/`popupStyle` or
+    trigger-wrapper spacing; `ToolbarOverflow` keeps `offset={sideOffset ?? 6}`
+    and drops the old `margin` prop (no `margin` export);
+  - menu-level `accessibilityLabel`: no sg prop → keep on trigger/IconButton
+    and item labels; product-level need = Owner residual/upstream request,
+    non-blocking B4; do not claim "preserve all";
+  - `onOpenChange.reason`: adapter maps boolean→old event signature
+    (`false`→`"dismiss"`, `true`→`"trigger"`) or the call site drops `reason`;
+    compatibility layer lives only in B4's adapter/toolbar block, deleted when
+    callers use the boolean API or toolbar consumes PR #81's Toolbar.
+  Delete the legacy `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator`
+  exports (no dual export/compatibility exception). Update 5-file call sites,
+  `toolbar-followup` and tests.
 - [ ] B4.5 `context-menu.tsx`: thin adapter over sg `ContextMenu`; map
   `menu`→children/`items`, event→boolean; sg has **no `disabled`/
   `accessibilityLabel`**, so handle `disabled` in the adapter or migrate and
