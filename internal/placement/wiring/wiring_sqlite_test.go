@@ -309,6 +309,20 @@ func sqliteWiringRunFact(t *testing.T, st *store.Store, tenant, session uuid.UUI
 	return status, memory
 }
 
+func sqliteWiringExpirePlacement(t *testing.T, st *store.Store, tenant, session uuid.UUID) {
+	t.Helper()
+	err := st.TenantTransaction(context.Background(), tenant, func(tx storage.Tx) error {
+		_, err := tx.Exec(context.Background(),
+			`UPDATE session_placement SET lease_until = ?3
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
+			tenant.String(), session.String(), time.Now().Add(-time.Second).UnixMicro())
+		return err
+	})
+	if err != nil {
+		t.Fatalf("expire placement: %v", err)
+	}
+}
+
 // TestSQLiteWiringBoundedGroupClaimPersistsEstimator is P1-3 end to end: an
 // input Run is created with memory_bytes=0; claim admission resolves the wired
 // MemoryEstimator (propagated to the kernel store by wiring.New), admits the
@@ -444,7 +458,7 @@ func TestSQLiteWiringPlacementLeaseRefreshAdoptionAndNonOwnerFilter(t *testing.T
 		t.Fatalf("new sqlite kernel log: %v", err)
 	}
 	kern := kernel.New(log, kernel.Options{})
-	const placementTTL = 250 * time.Millisecond
+	const placementTTL = time.Minute
 	rt, err := New(Config{
 		Store:    st,
 		Kernel:   kern,
@@ -517,7 +531,7 @@ func TestSQLiteWiringPlacementLeaseRefreshAdoptionAndNonOwnerFilter(t *testing.T
 	if err != nil {
 		t.Fatalf("read single placement: %v", err)
 	}
-	time.Sleep(placementTTL + 80*time.Millisecond)
+	sqliteWiringExpirePlacement(t, st, tenant, single)
 	singleLease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: single}, "w-owner", time.Minute)
 	if err != nil {
 		t.Fatalf("single worker post-TTL claim: %v", err)
@@ -537,7 +551,7 @@ func TestSQLiteWiringPlacementLeaseRefreshAdoptionAndNonOwnerFilter(t *testing.T
 	if err != nil {
 		t.Fatalf("read takeover placement: %v", err)
 	}
-	time.Sleep(placementTTL + 80*time.Millisecond)
+	sqliteWiringExpirePlacement(t, st, tenant, takeover)
 	takeLease, err := kern.Claim(ctx, "w-takeover", time.Minute)
 	if err != nil || takeLease.Scope.SessionID != takeover {
 		t.Fatalf("takeover global claim = %+v err=%v, want expired session", takeLease, err)

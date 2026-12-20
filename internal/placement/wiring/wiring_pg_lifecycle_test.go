@@ -43,6 +43,15 @@ func pgWiringNewTenantSession(t *testing.T, st *store.Store, prefix string) (uui
 	return tenant, session
 }
 
+func pgWiringExpirePlacement(t *testing.T, st *store.Store, tenant, session uuid.UUID) {
+	t.Helper()
+	if _, err := st.ControlDB().Exec(context.Background(),
+		`UPDATE session_placement SET lease_until = now() - interval '1 second'
+		  WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
+		t.Fatalf("expire placement: %v", err)
+	}
+}
+
 func pgWiringMakeOldestHeadRun(t *testing.T, st *store.Store, tenant, session uuid.UUID) {
 	t.Helper()
 	if _, err := st.ControlDB().Exec(context.Background(),
@@ -136,7 +145,7 @@ func TestPGWiringPlacementLeaseRefreshAdoptionAndNonOwnerFilter(t *testing.T) {
 		t.Fatalf("new PG kernel log: %v", err)
 	}
 	kern := kernel.New(log, kernel.Options{})
-	const placementTTL = 300 * time.Millisecond
+	const placementTTL = time.Minute
 	rt, err := New(Config{
 		Store:    st,
 		Kernel:   kern,
@@ -219,7 +228,7 @@ func TestPGWiringPlacementLeaseRefreshAdoptionAndNonOwnerFilter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read single placement: %v", err)
 	}
-	time.Sleep(placementTTL + 80*time.Millisecond)
+	pgWiringExpirePlacement(t, st, tenant, single)
 	if _, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: single}, "w-owner", time.Minute); err != nil {
 		t.Fatalf("single worker post-TTL claim: %v", err)
 	}
@@ -237,7 +246,7 @@ func TestPGWiringPlacementLeaseRefreshAdoptionAndNonOwnerFilter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read takeover placement: %v", err)
 	}
-	time.Sleep(placementTTL + 80*time.Millisecond)
+	pgWiringExpirePlacement(t, st, tenant, takeover)
 	takeLease, err := kern.Claim(ctx, "w-takeover", time.Minute)
 	if err != nil || takeLease.Scope.SessionID != takeover {
 		t.Fatalf("takeover global claim = %+v err=%v, want expired session", takeLease, err)
