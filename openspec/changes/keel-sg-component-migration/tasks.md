@@ -84,11 +84,14 @@ and does not edit issues or upstream.
   pushed new head, not merged.
 - [x] 0.11 Closed the final B4 toolbar-overflow target contract: design §3.1
   fixes heading/group-label as non-interactive `Text` inside sg `DropdownMenu`
-  (owner B4, lifecycle until sg `MenuSectionHeading`, deletion when that
-  primitive ships), `margin`→`offset`/`popupStyle`/trigger-wrapper with no old
-  prop, menu-level a11y as trigger/item labels + Owner residual/upstream
-  request, and `onOpenChange.reason` boolean mapping (`dismiss`/`trigger`) with
-  a single B4 adapter and deletion condition. Spec scenario and B4.4 list the
+  using sg `text.muted()`/`text.faint()` + explicit literal
+  `fontSize`/`fontWeight` (no Keel `typeScale`/`weight`; upstream request for a
+  future `MenuSectionHeading`, replace when tagged), `margin` **removed** and
+  mapped to `offset`/`popupStyle`/trigger-wrapper, menu-level a11y as
+  trigger/item labels + accepted residual/upstream request, and
+  `onOpenChange.reason` as an **accepted residual** (boolean approximates
+  `dismiss`/`trigger`, cannot recover escape/outside/selection) with one B4
+  adapter and deletion condition. Spec scenario and B4.4 list the
   replacements; B3.8 now says toolbar overflow is migrated by B4 and B3 does
   not change it. Revalidated strict/diff; pushed new head, not merged.
 
@@ -439,16 +442,22 @@ and does not edit issues or upstream.
   the same PR (contract: design §3.1):** edit only `toolbar.tsx`'s
   overflow-menu block and apply these replacements:
   - heading/group label: non-interactive `Text` inside sg `DropdownMenu`
-    children, sg token/typeScale only; never a `MenuItem`; same for every
-    folded section heading; no old `DropdownMenuLabel` visual API;
-  - `margin`: map per call site to sg `DropdownMenu.offset`/`popupStyle` or
-    trigger-wrapper spacing; `ToolbarOverflow` keeps `offset={sideOffset ?? 6}`
-    and drops the old `margin` prop (no `margin` export);
+    children using sg `text.muted()`/`text.faint()` text roles plus explicit
+    literal `fontSize`/`fontWeight` (e.g. 11/600) in that Text; never a
+    `MenuItem`; do not use Keel `typeScale`/`weight`; same for every folded
+    section heading; no old `DropdownMenuLabel` visual API. Allowed no-paint
+    exception: owner B4, upstream request for `MenuSectionHeading`, replace
+    when that primitive ships;
+  - `margin`: **removed** (no prop/export); map per call site to sg
+    `DropdownMenu.offset`/`popupStyle` or trigger-wrapper spacing;
+    `ToolbarOverflow` keeps `offset={sideOffset ?? 6}` and does not pass the
+    old `margin`;
   - menu-level `accessibilityLabel`: no sg prop → keep on trigger/IconButton
-    and item labels; product-level need = Owner residual/upstream request,
+    and item labels; product-level need = accepted residual/upstream request,
     non-blocking B4; do not claim "preserve all";
-  - `onOpenChange.reason`: adapter maps boolean→old event signature
-    (`false`→`"dismiss"`, `true`→`"trigger"`) or the call site drops `reason`;
+  - `onOpenChange.reason`: **accepted residual** (sg boolean approximates
+    `"trigger"`/`"dismiss"`; escape/outside/selection cannot be recovered);
+    adapter maps boolean→old signature or the call site drops `reason`;
     compatibility layer lives only in B4's adapter/toolbar block, deleted when
     callers use the boolean API or toolbar consumes PR #81's Toolbar.
   Delete the legacy `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator`

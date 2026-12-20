@@ -283,29 +283,33 @@ second menu or legacy export. The old toolbar usage maps as follows:
 
 - **Heading / group label:** do **not** render heading as `MenuItem` (it would
   become a fake action). Render a **non-interactive `Text` heading as a child
-  of sg `DropdownMenu`**, using only sg token/typeScale text (no new Keel
-  component, no copy of the old `DropdownMenuLabel` visual API). Every folded
-  section heading uses the same rule. This is an explicit **no-paint
-  exception**: owner = B4 toolbar overflow; lifecycle = until sg exports a
-  `MenuSectionHeading` (or equivalent heading primitive); deletion condition =
-  when that primitive is exported/pinned, replace the `Text` composition with
-  it. It is not a dual export and not a new component.
-- **`margin`:** map the old toolbar `margin` per call site to sg
+  of sg `DropdownMenu`**, using sg `text.muted()` / `text.faint()` text roles
+  from `src/sg/materials.ts` plus **explicit literal `fontSize`/`fontWeight`**
+  (e.g. 11/600) written in that Text; do **not** reference Keel
+  `typeScale`/`weight`, and do not copy the old `DropdownMenuLabel` visual API.
+  Every folded section heading uses the same rule. This is an explicit
+  **"sg text role + literal type values" no-paint composition exception**:
+  owner = B4 toolbar overflow; lifecycle = until/unless upstream exports a
+  `MenuSectionHeading` primitive (recorded as an upstream request; sg has no
+  such primitive today); deletion condition = replace the `Text` composition
+  when upstream exports that primitive and Keel pins the tag. It is not a dual
+  export and not a new component.
+- **`margin`:** **removed** from the Keel API — no `margin` prop/export
+  survives. The old toolbar `margin` is mapped per call site to sg
   `DropdownMenu.offset` / `popupStyle` (safe-area spacing) or trigger-wrapper
-  spacing; do **not** retain a `margin` prop/export. Concrete replacement:
-  `ToolbarOverflow`'s existing `offset` stays `sideOffset ?? 6`; the old
-  `margin ?? space.sm` is dropped as a popup prop and, if spacing is truly
-  needed, expressed on the trigger wrapper or `popupStyle` at that call site.
+  spacing: `ToolbarOverflow` keeps `offset={sideOffset ?? 6}` and the old
+  `margin ?? space.sm` is not passed as a popup prop; if spacing is truly
+  needed, express it on the trigger wrapper or `popupStyle` at that call site.
 - **Menu-level `accessibilityLabel`:** sg `DropdownMenu` has no such prop.
   Keep the name on the trigger/IconButton and item labels; if a product call
-  site truly needs a menu-level label, record it as an **Owner residual/upstream
-  request** (non-blocking B4). Do not claim "preserve all".
-- **`onOpenChange.reason`:** B4's adapter maps sg boolean `onOpenChange` back to
-  the old event-shaped signature for existing callers: `open=false` →
-  `reason: "dismiss"`, `open=true` without a pointer/keyboard reason →
-  `reason: "trigger"`. If a call site does not use `reason`, delete that usage
-  instead of inventing precision. The compatibility layer lives only in B4's
-  adapter/toolbar block; deletion condition: when the caller migrates to the
+  site truly needs a menu-level label, record it as an **accepted residual /
+  upstream request** (non-blocking B4). Do not claim "preserve all".
+- **`onOpenChange.reason`:** recorded as an **accepted residual**, not
+  preserved: sg exposes a boolean, which can only approximate
+  `"trigger"`/`"dismiss"` and cannot recover escape/outside/selection reasons.
+  B4's adapter maps `false`→`"dismiss"`, `true`→`"trigger"` for existing
+  callers, or the call site drops `reason`; the single compatibility adapter
+  lives only in B4's adapter/toolbar block and is deleted when callers use the
   boolean API or toolbar consumes upstream PR #81's `Toolbar` family.
 - **Item IDs/a11y:** forward `testID`/`accessibilityLabel` where sg
   `MenuItem` supports them; otherwise migrate selectors or record a residual.
