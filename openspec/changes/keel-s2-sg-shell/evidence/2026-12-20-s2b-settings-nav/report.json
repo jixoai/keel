@@ -2,8 +2,8 @@
   "change": "keel-s2-sg-shell",
   "slice": "S2-B — settings secondary navigation + legacy settings shell removal (#528)",
   "ownerRule": "pinned Solid Glass NativeShell consumed as-is (Owner 2026-12-19); no Keel style overrides inside shell chrome; SETTINGS_GROUPS stays the one table.",
-  "generatedAt": "2026-12-20T20:00:08.446Z",
-  "codeCommit": "f02b482ccb80922be9eb6e58a9fed08a99bf55ef",
+  "generatedAt": "2026-12-20T20:05:54.208Z",
+  "codeCommit": "a1221096625091d71f958b31401228a44a64ae91",
   "baseCommit": "82616bbc9bc4e607da41de1a20d0f841a834509b",
   "diffBaseCommit": "82616bbc",
   "sourceDirtyAtCapture": [],
@@ -17,7 +17,7 @@
       }
     },
     "after": {
-      "commit": "f02b482c",
+      "commit": "a1221096",
       "label": "S2-B packaged web",
       "package": {
         "sha256": "6d3ec13a45e7bb3a9294c1a858d04183715e984732717719ef2a14a25f1b19b6",
