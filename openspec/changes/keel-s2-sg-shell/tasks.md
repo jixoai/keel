@@ -41,16 +41,28 @@ does not change `third_party/nsh-solid-glass` or issue #528.
 
 ## S2-0. Dependency pin (separate change/PR; precondition for S2-A/B/C/D)
 
-- [ ] S2-0.1 Confirm upstream tag state again before implementation: `sg-v1.7.0`
-  at `66ab97244fd94f1df0b4664a00fb00663d4b9771`; no untagged main pin.
+- [x] S2-0.1 Confirmed upstream tag state before implementation: `sg-v1.7.0`
+  is annotated tag `54a343db0682047ff08bb7987aeac59dec2a3d21` peeling to
+  `66ab97244fd94f1df0b4664a00fb00663d4b9771`; checked out by tag, no untagged
+  main pin.
 - [ ] S2-0.2 Open a separate dependency change/PR bumping
   `third_party/nsh-solid-glass` from `sg-v1.5.3` (`7f7ddfb`) to `sg-v1.7.0`
   (`66ab972`), updating `NOTICE`, the sg smoke `SG_VERSION` assertion and
   theme/submodule gates; CI green before any S2 slice.
-- [ ] S2-0.3 Record that `scripts/lint-solid-glass.mjs` exists only in
+  - Bump branch `chore/sg-v1.7.0` updates gitlink to `66ab972`, NOTICE to
+    `sg-v1.7.0` (license/NOTICE text unchanged, MIT), smoke `SG_VERSION=1.7.0`
+    and `UnifiedShell` export availability; `theme/` (`solid-glass.json`
+    sha256 `3b0eb72b…`, plus `solid-glass.lock.json`) is unchanged from
+    `sg-v1.5.3`. Leave this box unchecked until the PR's CI is green.
+- [x] S2-0.3 Recorded that `scripts/lint-solid-glass.mjs` exists only in
   `sg-v1.7.0` (running it on `sg-v1.5.3` fails MODULE_NOT_FOUND), so every
   S2 slice runs on the bumped pin and no slice claims the lint gate on
-  `sg-v1.5.3`; never pin an unpublished commit.
+  `sg-v1.5.3`; never pin an unpublished commit. Verified on the bumped pin:
+  `--self-test` passes 7/7; `--root web` reports 4 pre-existing
+  `standard-select` hits (Keel's intentional `nsh/base` Select/Combobox
+  wrappers in `web/src/ui/kit/components/select.tsx`, `combobox.tsx` and
+  `web/src/open-intelligent/ui/menus.tsx`), so the lint is recorded here and
+  not wired into S2-0 CI; S2 slices run it after this bump.
 
 ## S2-A. Global NativeShell chrome, primary navigation, window config
 
