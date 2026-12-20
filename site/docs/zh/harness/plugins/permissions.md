@@ -43,7 +43,7 @@ sidecar 那行由 loader 实现（`internal/harnessext/plugin_sidecar.go:26`）�
 `env:NAME` / `secret:NAME` 解析，且**字面密钥在校验期即被拒绝**
 （`internal/gateway/process.go:106`、`internal/servicehost/models.go:575`、
 `internal/host/config.go:219`）。同一条纪律今天也在保护模型凭据：租户密钥存储不可用时
-`secret:` 引用 fail-closed——绝无明文存取（`cmd/keel/serve.go:1042`）。
+`secret:` 引用 fail-closed——绝无明文存取（`cmd/keel/serve.go:1059`）。
 
 ### 边界，只讲一次
 
@@ -87,7 +87,7 @@ POST /v1/plugins/install {"path": ..., "decisionId": ...}      → 201（或被�
 记录**时间、操作者、插件 id、版本、动作、结果**，可通过 `GET /v1/plugins/audit` 查询
 （`internal/harnessapi/plugins.go:256`）。拒绝是 `*PermissionDeniedError`
 （`errors.Is ErrPermissionDenied`），写一条动作 `deny`、结果 `refused`、detail
-`{kind,target,reason}` 的行——与生命周期动作同一张表（`internal/store/schema.sql:754`）。
+`{kind,target,reason}` 的行——与生命周期动作同一张表（`internal/store/schema.sql:990`）。
 
 插件审计沿用代码库既有的风格：有界记录、只含标识、无载荷无密钥。触发器审计保留逐次触发历史
 与最近 N 条窗口（`internal/harnessext/triggers.go:86`、`:135`），内核审计 sink 把每次拒绝

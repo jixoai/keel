@@ -45,12 +45,14 @@ func pgSession(t *testing.T, st *keelstore.Store, tenant uuid.UUID) uuid.UUID {
 func pgRunStatus(t *testing.T, st *keelstore.Store, tenant, session uuid.UUID) string {
 	t.Helper()
 	var status string
+	// A released terminal Run is no longer the session head (the successor, if
+	// any, takes the head pointer), so read the newest row for the session.
 	if err := st.ControlDB().QueryRow(context.Background(),
-		`SELECT r.status FROM sessions s
-		   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
-		  WHERE s.tenant_id = $1 AND s.session_id = $2`,
+		`SELECT status FROM runs
+		  WHERE tenant_id = $1 AND session_id = $2
+		  ORDER BY updated_at DESC, run_id DESC LIMIT 1`,
 		tenant, session).Scan(&status); err != nil {
-		t.Fatalf("read head run status: %v", err)
+		t.Fatalf("read run status: %v", err)
 	}
 	return status
 }

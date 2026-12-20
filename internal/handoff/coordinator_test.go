@@ -331,9 +331,9 @@ func TestAdoptReleasesClaimOnFailure(t *testing.T) {
 			h := im.build(t)
 			ctx := context.Background()
 			a := h.readyRuntime(t, "runtime-a", 1)
-			leaseA := h.claim(a)
 			h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 				RequestID: "r1", Payload: userPayload("hello")})
+			leaseA := h.claim(a)
 			if err := a.Release(ctx, leaseA); err != nil {
 				t.Fatal(err)
 			}
@@ -377,9 +377,9 @@ func TestAbandonedSuccessorKeepsUnreadInput(t *testing.T) {
 			h := im.build(t)
 			ctx := context.Background()
 			a := h.readyRuntime(t, "runtime-a", 1)
-			leaseA := h.claim(a)
 			first := h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 				RequestID: "r1", Payload: userPayload("one")})
+			leaseA := h.claim(a)
 			// Input two arrives while attempt A runs; A answers only one.
 			h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 				RequestID: "r2", Payload: userPayload("two")})

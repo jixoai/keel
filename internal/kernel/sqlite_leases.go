@@ -91,6 +91,24 @@ var sqliteClaimCandidateSQL = `SELECT r.session_id, r.updated_at
 	ORDER BY r.updated_at, r.session_id
 	LIMIT 1`
 
+// sqliteClaimCandidateWithPlacementSQL restricts the global scan to Runs this
+// worker may advance: a missing placement (claim records placement_unavailable
+// for the reconciler), an expired placement, or a live placement held by this
+// worker; another worker's live placement is skipped so the global loop cannot
+// bounce the Run between queued and pending.
+var sqliteClaimCandidateWithPlacementSQL = `SELECT r.session_id, r.updated_at
+	FROM runs r
+	JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+	                AND s.head_run_id = r.run_id
+	LEFT JOIN session_placement p ON p.tenant_id = r.tenant_id AND p.session_id = r.session_id
+	WHERE r.tenant_id = ?1
+	  AND (` + sqliteClaimablePredicate("r.", "?2") + `)
+	  AND (s.lease_until IS NULL OR s.lease_until < ?2)
+	  AND s.state_owner <> 'external'
+	  AND (p.session_id IS NULL OR p.lease_until <= ?2 OR p.worker_id = ?3)
+	ORDER BY r.updated_at, r.session_id
+	LIMIT 1`
+
 // sqliteLeaseState reads the fencing authority of one session. ok=false means
 // the session row does not exist. The zero state is not "no lease": a settled
 // session still carries the last holder in Lease while Found is false, matching
@@ -156,7 +174,7 @@ func (s *SQLiteStore) ClaimLease(ctx context.Context, owner string, ttl time.Dur
 	var lastErr error
 	for attempt := 0; attempt < claimScanAttempts; attempt++ {
 		nowMicros := time.Now().UnixMicro()
-		candidates, err := s.claimCandidates(ctx, nowMicros)
+		candidates, err := s.claimCandidates(ctx, nowMicros, owner)
 		if err != nil {
 			return Lease{}, fmt.Errorf("kernel: claim: %w", err)
 		}
@@ -179,7 +197,7 @@ func (s *SQLiteStore) ClaimLease(ctx context.Context, owner string, ttl time.Dur
 // merges them into one global (updated_at, tenant_id, session_id) order. One
 // `now` is used for every file, so lease expiry is evaluated at one instant,
 // matching a single PostgreSQL statement's now().
-func (s *SQLiteStore) claimCandidates(ctx context.Context, nowMicros int64) ([]sqliteLeaseCandidate, error) {
+func (s *SQLiteStore) claimCandidates(ctx context.Context, nowMicros int64, owner string) ([]sqliteLeaseCandidate, error) {
 	tenants, err := s.st.ListInitializedTenantIDs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("kernel: claim candidate: %w", sqliteFail(err))
@@ -192,8 +210,14 @@ func (s *SQLiteStore) claimCandidates(ctx context.Context, nowMicros int64) ([]s
 			found      bool
 		)
 		err := s.st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
-			scanErr := q.QueryRow(ctx, sqliteClaimCandidateSQL, tenantID.String(), nowMicros).
-				Scan(&rawSession, &updatedAt)
+			var scanErr error
+			if s.placementEnabled {
+				scanErr = q.QueryRow(ctx, sqliteClaimCandidateWithPlacementSQL,
+					tenantID.String(), nowMicros, owner).Scan(&rawSession, &updatedAt)
+			} else {
+				scanErr = q.QueryRow(ctx, sqliteClaimCandidateSQL,
+					tenantID.String(), nowMicros).Scan(&rawSession, &updatedAt)
+			}
 			if errors.Is(scanErr, storage.ErrNotFound) {
 				return nil
 			}
@@ -419,7 +443,8 @@ func (s *SQLiteStore) sqliteClaimLocked(ctx context.Context, txn *store.TenantTr
 	if previous == RunStatusPending && s.placementEnabled {
 		decision, err := store.AdmitPendingRunAtClaimTx(ctx, txn, true,
 			scope.TenantID, scope.SessionID, runID, owner, 0, tenantLimit,
-			time.UnixMicro(nowMicros).UTC())
+			time.UnixMicro(nowMicros).UTC(),
+			store.ClaimAdmissionOptions{PlacementTTL: ttl, MemoryEstimator: s.placementMemoryEstimator})
 		if err != nil {
 			return Lease{}, fmt.Errorf("kernel: placement admission: %w", sqliteFail(err))
 		}

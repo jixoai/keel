@@ -385,6 +385,89 @@ func TestLifecycleRetentionPaginationAndQueueStates(t *testing.T) {
 	}
 }
 
+// TestLifecycleRetentionKeepsOldBatchForLineageGuardedTarget is the P1-1
+// regression: stop batches and their run_cancels must be evaluated against
+// every target/scope Run's guards (including lineage) before deletion. An old
+// terminal target protected by a surviving child keeps its old batch and cancel
+// tombstone; once the guard clears, batch and target converge.
+func TestLifecycleRetentionKeepsOldBatchForLineageGuardedTarget(t *testing.T) {
+	for name, st := range lifecycleBackends(t) {
+		t.Run(name, func(t *testing.T) {
+			tenant := lcTenant(t, st)
+			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+			parentSession, parentCard := lcSessionWithCard(t, st, tenant)
+			parent, err := st.CreateRun(context.Background(), CreateRunRequest{
+				TenantID: tenant, SessionID: parentSession, TaskID: parentCard.TaskID,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			childSession, childCard := lcSessionWithCard(t, st, tenant)
+			child, err := st.CreateRun(context.Background(), CreateRunRequest{
+				TenantID: tenant, SessionID: childSession, TaskID: childCard.TaskID,
+				ParentRunID: &parent.Run.RunID, RootRunID: &parent.Run.RunID,
+			})
+			if err != nil {
+				t.Fatalf("create child run: %v", err)
+			}
+			stopRes, err := st.BeginStop(context.Background(), BeginStopRequest{
+				TenantID: tenant, RequestID: "retention-lineage-batch",
+				Scope: StopScope{Kind: StopScopeRun, RunID: &parent.Run.RunID},
+			})
+			if err != nil || stopRes.StopID == uuid.Nil {
+				t.Fatalf("stop parent = %+v err=%v", stopRes, err)
+			}
+			lcSetRun(t, st, tenant, parent.Run.RunID, RunStatusDone, 0, &old)
+			lcTouchBatch(t, st, tenant, stopRes.StopID, old)
+			recent := time.Now().UTC()
+			lcSetRun(t, st, tenant, child.Run.RunID, RunStatusDone, 0, &recent)
+
+			res, err := st.PruneRunHistory(context.Background(), tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("prune guarded target with old batch: %v", err)
+			}
+			if res.Runs != 0 || res.StopBatches != 0 || res.Cancels != 0 {
+				t.Fatalf("guarded-target prune = %+v, want batch/cancel/target kept", res)
+			}
+			if _, err := st.GetRunRecord(context.Background(), tenant, parent.Run.RunID); err != nil {
+				t.Fatalf("guarded parent run deleted: %v", err)
+			}
+			if n := lcCount(t, st, tenant, `SELECT count(*) FROM run_cancels WHERE tenant_id = $1`); n != 1 {
+				t.Fatalf("guarded parent run_cancels = %d, want 1", n)
+			}
+			if _, found, err := st.GetStopBatch(context.Background(), tenant, "retention-lineage-batch"); err != nil || !found {
+				t.Fatalf("guarded target old batch found=%v err=%v, want retained", found, err)
+			}
+
+			// Once the child is old too, leaf-first pruning removes the child; the
+			// parent stays protected by its batch for that pass (the batch guard
+			// was evaluated while the child still existed). The next sweep sees
+			// the parent unguarded, retires the batch/cancels, then the parent.
+			lcTouchRun(t, st, tenant, child.Run.RunID, old)
+			res, err = st.PruneRunHistory(context.Background(), tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("prune after child old: %v", err)
+			}
+			if res.Runs != 1 || res.StopBatches != 0 {
+				t.Fatalf("first follow-up prune = %+v, want child pruned and guarded parent/batch kept", res)
+			}
+			if _, err := st.GetRunRecord(context.Background(), tenant, parent.Run.RunID); err != nil {
+				t.Fatalf("guarded parent pruned before batch could retire: %v", err)
+			}
+			res, err = st.PruneRunHistory(context.Background(), tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("prune parent after guard clears: %v", err)
+			}
+			if res.Runs != 1 || res.StopBatches != 1 {
+				t.Fatalf("final prune = %+v, want parent and stop batch removed", res)
+			}
+			if _, found, _ := st.GetStopBatch(context.Background(), tenant, "retention-lineage-batch"); found {
+				t.Fatal("old batch survived after its guarded target pruned")
+			}
+		})
+	}
+}
+
 // TestLifecycleRetentionSchedulerSweepsAtBootAndOnTicks pins the production
 // loop: the first sweep runs immediately, later sweeps repeat on the interval,
 // and canceling the context stops the loop promptly.

@@ -108,6 +108,26 @@ func TestTenantSchemaUpgradesFromV30ToV31(t *testing.T) {
 	if cards != 1 || taskEvents != 1 || ledgerEvents != 1 {
 		t.Fatalf("session1 cards/task_events/events = %d/%d/%d, want 1/1/1", cards, taskEvents, ledgerEvents)
 	}
+	// P3-1: the migration-minted card carries the same nonzero seq as its
+	// task.created ledger event and task_events projection (rebuild parity).
+	var cardCreatedSeq, cardUpdatedSeq, cardClosedSeq, ledgerSeq, projectionSeq int64
+	if err := db.QueryRow(ctx,
+		`SELECT c.created_seq, c.updated_seq, c.closed_seq, e.seq, te.seq
+		   FROM task_cards c
+		   JOIN events e ON e.tenant_id = c.tenant_id AND e.session_id = c.session_id
+		                AND e.kind = 'task.created'
+		   JOIN task_events te ON te.tenant_id = c.tenant_id AND te.session_id = c.session_id
+		                      AND te.kind = 'task.created' AND te.task_id = c.task_id
+		  WHERE c.tenant_id = ?1 AND c.session_id = ?2 AND c.task_id = ?3`,
+		tenantID, sessionID, activeTask.String).
+		Scan(&cardCreatedSeq, &cardUpdatedSeq, &cardClosedSeq, &ledgerSeq, &projectionSeq); err != nil {
+		t.Fatalf("read migration card/event seqs: %v", err)
+	}
+	if cardCreatedSeq == 0 || cardCreatedSeq != ledgerSeq || cardUpdatedSeq != ledgerSeq ||
+		cardClosedSeq != 0 || projectionSeq != ledgerSeq {
+		t.Fatalf("migration card seqs created=%d updated=%d closed=%d ledger=%d projection=%d, want equal nonzero created/updated/ledger/projection",
+			cardCreatedSeq, cardUpdatedSeq, cardClosedSeq, ledgerSeq, projectionSeq)
+	}
 
 	// Session 2 reused its legacy child card; no second card/event was minted,
 	// and its legacy running Run became terminal canceled.

@@ -357,6 +357,7 @@ func lastRunFinished(t *testing.T, st *store.Store, tenant, session uuid.UUID) m
 func TestProviderFailureIsPostedAsAnErrorMetric(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
 		t.Fatal(err)

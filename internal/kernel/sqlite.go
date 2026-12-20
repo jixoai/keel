@@ -80,6 +80,9 @@ type SQLiteStore struct {
 	// (production wires it when the placement module is enabled).
 	placementEnabled bool
 	tenantRunLimit   func(ctx context.Context, tenantID uuid.UUID) (int, error)
+	// placementMemoryEstimator resolves a Run's memory estimate at claim
+	// admission when the Run row carries none (memory-bounded groups).
+	placementMemoryEstimator func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)
 }
 
 // SQLiteOption configures optional SQLiteStore seams.
@@ -89,6 +92,18 @@ type SQLiteOption func(*SQLiteStore)
 // SQLite log store using limit to resolve the tenant run quota (0 = unlimited).
 func WithSQLitePlacementAdmission(limit func(ctx context.Context, tenantID uuid.UUID) (int, error)) SQLiteOption {
 	return func(s *SQLiteStore) { s.placementEnabled = true; s.tenantRunLimit = limit }
+}
+
+// WithSQLitePlacementMemoryEstimator wires the claim-time memory estimate
+// resolver for memory-bounded placement groups.
+func WithSQLitePlacementMemoryEstimator(estimator func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)) SQLiteOption {
+	return func(s *SQLiteStore) { s.placementMemoryEstimator = estimator }
+}
+
+// SetPlacementMemoryEstimator installs the estimator after construction
+// (wiring.New propagates the placement service's estimator here).
+func (s *SQLiteStore) SetPlacementMemoryEstimator(estimator func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)) {
+	s.placementMemoryEstimator = estimator
 }
 
 // sqliteTaskStamp supplies the compaction ledger's write ordering.

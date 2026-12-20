@@ -16,6 +16,7 @@ import (
 func TestGuardrailMemoryPressureIsAuditedInTheLedger(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	runner, kern := newTestRunner(t, st)
 	runner.Guardrails = func() supervisor.GuardrailPolicy {
@@ -64,6 +65,7 @@ func TestGuardrailMemoryPressureIsAuditedInTheLedger(t *testing.T) {
 func TestReclaimedLeaseRecordsTheRecoveryFact(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	runner, kern := newTestRunner(t, st)
 	runner.ConfigHash = "sha256:recovery"

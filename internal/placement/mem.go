@@ -363,7 +363,7 @@ func (m *MemStore) AdmitRun(_ context.Context, req admitWrite) (Admission, error
 	group := m.groups[memGroupKey{req.tenantID, placement.GroupID}]
 
 	selfRun, hasRun := m.runs[key]
-	selfActive := hasRun && runActive(selfRun.status)
+	selfActive := hasRun && runActiveAt(selfRun, now)
 	selfQueued := hasRun && selfRun.status == RunStatusQueued
 	selfAdmitted := selfActive && selfRun.groupID == placement.GroupID
 	// What existed before this call: promotion below may promote this session's
@@ -408,7 +408,7 @@ func (m *MemStore) AdmitRun(_ context.Context, req admitWrite) (Admission, error
 	if group.MaxConcurrentRuns == 0 || activeGroup < group.MaxConcurrentRuns {
 		m.promoteLocked(req.tenantID, req.tenantLimit)
 		if final, ok := m.runs[key]; ok {
-			selfRun, selfActive = final, runActive(final.status)
+			selfRun, selfActive = final, runActiveAt(final, now)
 			selfQueued = final.status == RunStatusQueued
 			selfAdmitted = selfActive && final.groupID == placement.GroupID
 		}
@@ -594,8 +594,9 @@ func (m *MemStore) GroupUsage(_ context.Context, tenantID uuid.UUID) (map[uuid.U
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	usage := map[uuid.UUID]GroupUsage{}
+	now := m.now()
 	for key, run := range m.runs {
-		if key.tenantID != tenantID || !runActive(run.status) || run.groupID == uuid.Nil {
+		if key.tenantID != tenantID || !runActiveAt(run, now) || run.groupID == uuid.Nil {
 			continue
 		}
 		entry := usage[run.groupID]
@@ -639,8 +640,10 @@ func (m *MemStore) SetRunStatus(tenantID, sessionID uuid.UUID, status string, le
 	if status != RunStatusQueued {
 		run.queueSeq = 0
 	}
-	if status == RunStatusRunning && lease > 0 {
-		run.leaseUntil = m.now().Add(lease)
+	if status == RunStatusRunning || status == RunStatusCanceling {
+		if lease > 0 {
+			run.leaseUntil = m.now().Add(lease)
+		}
 	}
 	m.runs[key] = run
 	return nil
@@ -665,12 +668,13 @@ func (m *MemStore) promoteLocked(tenantID uuid.UUID, tenantLimit int) []Promotio
 	sort.Slice(keys, func(i, j int) bool {
 		return m.groups[keys[i]].Name < m.groups[keys[j]].Name
 	})
-	activeTenant := m.activeTenantLocked(tenantID)
+	now := m.now()
+	activeTenant := m.activeTenantAtLocked(tenantID, now)
 	promoted := make([]Promotion, 0)
 	for _, key := range keys {
 		group := m.groups[key]
-		activeGroup := m.activeGroupLocked(tenantID, key.groupID)
-		usedMemory := m.groupMemoryLocked(tenantID, key.groupID)
+		activeGroup := m.activeGroupAtLocked(tenantID, key.groupID, now)
+		usedMemory := m.groupMemoryAtLocked(tenantID, key.groupID, now)
 		for {
 			if group.MaxConcurrentRuns > 0 && activeGroup >= group.MaxConcurrentRuns {
 				break
@@ -737,10 +741,23 @@ func (m *MemStore) queuePositionLocked(tenantID, groupID uuid.UUID, seq int64) i
 	return position
 }
 
+func runActiveAt(run memRun, now time.Time) bool {
+	if runActive(run.status) {
+		return true
+	}
+	// Mirrors store.ActiveSlotSQL: a canceling Run still occupies its slot
+	// while it holds a live attempt lease; after expiry/removal it holds none.
+	return run.status == RunStatusCanceling && run.leaseUntil.After(now)
+}
+
 func (m *MemStore) activeTenantLocked(tenantID uuid.UUID) int {
+	return m.activeTenantAtLocked(tenantID, m.now())
+}
+
+func (m *MemStore) activeTenantAtLocked(tenantID uuid.UUID, now time.Time) int {
 	active := 0
 	for key, run := range m.runs {
-		if key.tenantID == tenantID && runActive(run.status) {
+		if key.tenantID == tenantID && runActiveAt(run, now) {
 			active++
 		}
 	}
@@ -748,9 +765,13 @@ func (m *MemStore) activeTenantLocked(tenantID uuid.UUID) int {
 }
 
 func (m *MemStore) activeGroupLocked(tenantID, groupID uuid.UUID) int {
+	return m.activeGroupAtLocked(tenantID, groupID, m.now())
+}
+
+func (m *MemStore) activeGroupAtLocked(tenantID, groupID uuid.UUID, now time.Time) int {
 	active := 0
 	for key, run := range m.runs {
-		if key.tenantID == tenantID && run.groupID == groupID && runActive(run.status) {
+		if key.tenantID == tenantID && run.groupID == groupID && runActiveAt(run, now) {
 			active++
 		}
 	}
@@ -759,9 +780,13 @@ func (m *MemStore) activeGroupLocked(tenantID, groupID uuid.UUID) int {
 
 // activeCountsLocked reports (group, tenant) active counts.
 func (m *MemStore) activeCountsLocked(tenantID, groupID uuid.UUID) (int, int) {
+	return m.activeCountsAtLocked(tenantID, groupID, m.now())
+}
+
+func (m *MemStore) activeCountsAtLocked(tenantID, groupID uuid.UUID, now time.Time) (int, int) {
 	group, tenant := 0, 0
 	for key, run := range m.runs {
-		if key.tenantID != tenantID || !runActive(run.status) {
+		if key.tenantID != tenantID || !runActiveAt(run, now) {
 			continue
 		}
 		tenant++
@@ -773,9 +798,13 @@ func (m *MemStore) activeCountsLocked(tenantID, groupID uuid.UUID) (int, int) {
 }
 
 func (m *MemStore) groupMemoryLocked(tenantID, groupID uuid.UUID) int64 {
+	return m.groupMemoryAtLocked(tenantID, groupID, m.now())
+}
+
+func (m *MemStore) groupMemoryAtLocked(tenantID, groupID uuid.UUID, now time.Time) int64 {
 	var used int64
 	for key, run := range m.runs {
-		if key.tenantID == tenantID && run.groupID == groupID && runActive(run.status) {
+		if key.tenantID == tenantID && run.groupID == groupID && runActiveAt(run, now) {
 			used += run.memoryBytes
 		}
 	}
@@ -892,7 +921,7 @@ func (m *MemStore) memoryCapacityError(req admitWrite, placement Placement, grou
 		TenantID:   req.tenantID,
 		SessionID:  req.sessionID,
 		GroupID:    group.GroupID,
-		Active:     m.activeGroupLocked(req.tenantID, group.GroupID),
+		Active:     m.activeGroupAtLocked(req.tenantID, group.GroupID, now),
 		LimitBytes: group.MemoryLimitBytes,
 		UsedBytes:  used,
 		RetryAfter: retry,

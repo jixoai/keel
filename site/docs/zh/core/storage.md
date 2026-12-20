@@ -26,9 +26,9 @@ PostgreSQL mount 的 schema 每行带 `tenant_id` 与复合键。行级安全（
 每张租户表都 `ENABLE` + `FORCE ROW LEVEL SECURITY`，
 `tenant_isolation` 策略把 `tenant_id` 与 `current_setting('app.tenant_id', true)` 比较，应用以专用
 非属主角色（`keel_app`，`NOLOGIN NOSUPERUSER NOBYPASSRLS`）而不是表属主身份连接
-（`internal/store/rls.go:317`、`internal/store/rls.go:66`）。未设置该变量时取值为 NULL，因此一条忘了
+（`internal/store/rls.go:323`、`internal/store/rls.go:66`）。未设置该变量时取值为 NULL，因此一条忘了
 租户谓词的查询返回零行，而不是别的租户的数据；运维路径（provisioning、租户确定前的鉴权查询）显式用
-`app.bypass_rls = 'on'` 放行（`internal/store/rls.go:350`）。
+`app.bypass_rls = 'on'` 放行（`internal/store/rls.go:356`）。
 
 PostgreSQL mount 上的 `disable_rls = true`（项目/全局部署配置）是托管集群禁止
 `CREATE ROLE` 时的显式逃生门，永远不会被自动关闭。围绕这份 schema 的隔离与配额层见
@@ -62,11 +62,11 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
 | `usage_ledger` | 每次 provider 请求一行，以 runner 生成的 `request_id` 为键 | 刻意**没有价格列**；usage 恢复后把 `unaccounted` 行原地升级 |
 | `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth 状态机与加密凭据 | AES-256-GCM，AAD = tenant+server |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | 租户模型文档 + 密钥存储 | 密钥加密存储；配置里只出现引用 |
-| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/schema.sql:1202`、`internal/store/schema.sql:1243`） |
-| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/schema.sql:1163`、`internal/store/schema.sql:1179`） |
-| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/schema.sql:1012`、`internal/store/schema.sql:1036`） |
-| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实，租户角色在它上面没有任何授权（`internal/store/schema.sql:729`、`internal/store/schema.sql:754`） |
-| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/schema.sql:1087`） |
+| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/schema.sql:1463`、`internal/store/schema.sql:1504`） |
+| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/schema.sql:1424`、`internal/store/schema.sql:1440`） |
+| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/schema.sql:1248`、`internal/store/schema.sql:1285`） |
+| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实，租户角色在它上面没有任何授权（`internal/store/schema.sql:965`、`internal/store/schema.sql:990`） |
+| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/schema.sql:1348`） |
 
 两处存储侧行为对运行时很重要：
 
@@ -76,7 +76,7 @@ SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁�
 - **就绪检查深入到 schema，并与存活分离**。`GET /v1/ready` 不只 Ping core mount（SQLite
   控制库或 PostgreSQL），还检查运行 schema（内核迁移 0001/0003/0004/0005 的列、外部会话标记、
   handoff 表）；ping 与一次合并的目录查询并行，总成本是最慢探针而不是两者之和
-  （`internal/store/ready.go:222`）。缺任一列的旧库返回 503，而不是假装就绪（`docs/RUNBOOK.md`）。
+  （`internal/store/ready.go:301`）。缺任一列的旧库返回 503，而不是假装就绪（`docs/RUNBOOK.md`）。
   `GET /v1/live` 是存活探针：不访问 store 即返回 200，因此库慢或不可达不会让容器重启。成功的
   就绪结果复用 1.5s、失败最多缓存 0.2s，并发请求共享一次在飞探针（`internal/httpapi/ready.go:44`）。
 

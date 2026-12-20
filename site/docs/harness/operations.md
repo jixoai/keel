@@ -143,8 +143,8 @@ directory; the ledger does not contain plugin binaries.
 | Where plugins come from | bundled manifests embedded in the binary (`internal/pluginpkg/builtin/`, twelve of them) **plus** packages discovered under the plugins root at boot |
 | Install / update | `POST /v1/plugins/install` `{path}`; `POST /v1/plugins/{id}/update` `{path?}` — two-phase: `202` opens a durable approval (`POST /v1/plugin-approvals/{decisionId}` answers it), then the retry with `decisionId` answers `201`; a refusal is `409` |
 | Enable / disable / uninstall | `POST /v1/plugins/{id}/enable` (likewise `disable`, `uninstall`); uninstall requires `disabled` and no enabled dependents; bundled plugins are disabled, never uninstalled |
-| State | persisted in the `plugins` table (`internal/store/schema.sql:729`): `installed`/`enabled`/`disabled`/`failed`/`invalid`; the row keeps its state when the package goes missing so the reason stays visible |
-| Audit | `GET /v1/plugins/audit` (`internal/store/schema.sql:754`): every lifecycle action and every refused approval or permission denial, keyset-paginated by `after` |
+| State | persisted in the `plugins` table (`internal/store/schema.sql:965`): `installed`/`enabled`/`disabled`/`failed`/`invalid`; the row keeps its state when the package goes missing so the reason stays visible |
+| Audit | `GET /v1/plugins/audit` (`internal/store/schema.sql:990`): every lifecycle action and every refused approval or permission denial, keyset-paginated by `after` |
 | Visible at | `GET /v1/plugins` (`internal/harnessapi/plugins.go:56`) + the web plugin page; the plugin's UI at `/plugins/<id>/` for enabled plugins |
 | Persistence rule | a persisted disable survives restarts; only a first boot applies a bundled plugin's default enablement |
 

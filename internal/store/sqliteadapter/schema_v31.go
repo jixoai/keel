@@ -276,28 +276,45 @@ var tenantSchemaV31 = []string{
 		 WHERE NOT EXISTS (
 		       SELECT 1 FROM task_cards c
 		        WHERE c.tenant_id = l.tenant_id AND c.session_id = l.session_id)`,
-	`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin, idempotency_key)
-		SELECT tenant_id, session_id, task_id, 'Session', 'open', 'session', ''
-		  FROM runs_v1_new_cards`,
+	`CREATE TEMP TABLE runs_v1_new_card_seqs (
+		tenant_id  TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		seq        INTEGER NOT NULL,
+		PRIMARY KEY (tenant_id, session_id)
+	)`,
+	`INSERT INTO runs_v1_new_card_seqs (tenant_id, session_id, seq)
+		SELECT c.tenant_id, c.session_id, s.next_seq
+		  FROM runs_v1_new_cards c
+		  JOIN sessions s ON s.tenant_id = c.tenant_id AND s.session_id = c.session_id`,
+	`UPDATE sessions
+	    SET next_seq = next_seq + 1
+	  WHERE EXISTS (SELECT 1 FROM runs_v1_new_card_seqs q
+	                 WHERE q.tenant_id = sessions.tenant_id AND q.session_id = sessions.session_id)`,
+	`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin,
+	                        origin_seq, created_seq, updated_seq, closed_seq, idempotency_key)
+		SELECT c.tenant_id, c.session_id, c.task_id, 'Session', 'open', 'session',
+		       0, q.seq, q.seq, 0, ''
+		  FROM runs_v1_new_cards c
+		  JOIN runs_v1_new_card_seqs q
+		    ON q.tenant_id = c.tenant_id AND q.session_id = c.session_id`,
 	`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
-		SELECT c.tenant_id, c.session_id, s.next_seq, 'task.created',
+		SELECT c.tenant_id, c.session_id, q.seq, 'task.created',
 		       json_object('taskId', c.task_id, 'title', 'Session', 'status', 'open',
 		                   'origin', 'session', 'originSeq', 0),
 		       c.session_id || ':init',
 		       CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)
 		  FROM runs_v1_new_cards c
-		  JOIN sessions s ON s.tenant_id = c.tenant_id AND s.session_id = c.session_id`,
+		  JOIN runs_v1_new_card_seqs q
+		    ON q.tenant_id = c.tenant_id AND q.session_id = c.session_id`,
 	`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload, created_at)
-		SELECT c.tenant_id, c.session_id, s.next_seq, c.task_id, 'task.created',
+		SELECT c.tenant_id, c.session_id, q.seq, c.task_id, 'task.created',
 		       json_object('taskId', c.task_id, 'title', 'Session', 'status', 'open',
 		                   'origin', 'session', 'originSeq', 0),
 		       CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)
 		  FROM runs_v1_new_cards c
-		  JOIN sessions s ON s.tenant_id = c.tenant_id AND s.session_id = c.session_id`,
-	`UPDATE sessions
-	    SET next_seq = next_seq + 1
-	  WHERE EXISTS (SELECT 1 FROM runs_v1_new_cards c
-	                 WHERE c.tenant_id = sessions.tenant_id AND c.session_id = sessions.session_id)`,
+		  JOIN runs_v1_new_card_seqs q
+		    ON q.tenant_id = c.tenant_id AND q.session_id = c.session_id`,
+	`DROP TABLE runs_v1_new_card_seqs`,
 	`DROP TABLE runs_v1_new_cards`,
 
 	`UPDATE sessions

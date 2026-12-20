@@ -2416,12 +2416,14 @@ BEGIN
         END IF;
         IF v_card IS NULL THEN
             v_card := gen_random_uuid();
-            INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin)
-            VALUES (rec.tenant_id, rec.session_id, v_card, 'Session', 'open', 'session');
             UPDATE sessions
                SET next_seq = next_seq + 1
              WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
              RETURNING next_seq - 1 INTO v_seq;
+            INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin,
+                                    origin_seq, created_seq, updated_seq, closed_seq)
+            VALUES (rec.tenant_id, rec.session_id, v_card, 'Session', 'open', 'session',
+                    0, v_seq, v_seq, 0);
             INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key)
             VALUES (rec.tenant_id, rec.session_id, v_seq, 'task.created',
                     jsonb_build_object('taskId', v_card::text, 'title', 'Session',
@@ -2453,12 +2455,14 @@ BEGIN
          LIMIT 1;
         IF v_card IS NULL THEN
             v_card := gen_random_uuid();
-            INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin)
-            VALUES (rec.tenant_id, rec.session_id, v_card, 'Session', 'open', 'session');
             UPDATE sessions
                SET next_seq = next_seq + 1
              WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
              RETURNING next_seq - 1 INTO v_seq;
+            INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin,
+                                    origin_seq, created_seq, updated_seq, closed_seq)
+            VALUES (rec.tenant_id, rec.session_id, v_card, 'Session', 'open', 'session',
+                    0, v_seq, v_seq, 0);
             INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key)
             VALUES (rec.tenant_id, rec.session_id, v_seq, 'task.created',
                     jsonb_build_object('taskId', v_card::text, 'title', 'Session',

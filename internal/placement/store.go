@@ -116,11 +116,12 @@ type admitWrite struct {
 // run: it is durable, it holds no slot, and the kernel's claim predicate never
 // matches it, so only promotion (queued -> pending) can make it runnable.
 const (
-	RunStatusQueued  = "queued"
-	RunStatusPending = "pending"
-	RunStatusRunning = "running"
-	RunStatusDone    = "done"
-	RunStatusFailed  = "failed"
+	RunStatusQueued    = "queued"
+	RunStatusPending   = "pending"
+	RunStatusRunning   = "running"
+	RunStatusCanceling = "canceling"
+	RunStatusDone      = "done"
+	RunStatusFailed    = "failed"
 )
 
 // runActive reports whether a run status occupies a slot (group or tenant).

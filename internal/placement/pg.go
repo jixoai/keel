@@ -29,6 +29,7 @@ import (
 
 	"github.com/google/uuid"
 
+	keelstore "github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
@@ -558,18 +559,22 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 		// not the admission fact: the row's group_id is. A pending row written by
 		// the kernel's edge wake (or a pre-placement queue path) has a NULL
 		// group_id; treating it as admitted would let it bypass every group slot.
-		// A queued row is waiting, not active: it holds no slot.
+		// A queued row is waiting, not active: it holds no slot. Admission targets
+		// the session's head Run only: successor Runs wait behind it and must not
+		// be re-homed or marked active by this administrative call.
 		var (
+			selfRunID  uuid.UUID
 			selfStatus string
 			selfGroup  uuid.UUID
 			selfHasRun bool
 		)
 		err = tx.QueryRow(ctx,
-			`SELECT status, COALESCE(group_id, '00000000-0000-0000-0000-000000000000'::uuid)
-			   FROM runs
-			  WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
+			`SELECT r.run_id, r.status, COALESCE(r.group_id, '00000000-0000-0000-0000-000000000000'::uuid)
+			   FROM sessions s
+			   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+			  WHERE s.tenant_id = $1 AND s.session_id = $2 FOR UPDATE OF r`,
 			req.tenantID, req.sessionID).
-			Scan(&selfStatus, &selfGroup)
+			Scan(&selfRunID, &selfStatus, &selfGroup)
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("placement: read self run: %w", err)
 		}
@@ -612,8 +617,8 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 				`UPDATE runs
 				    SET group_id = $3, queue_seq = nextval('runs_queue_seq'),
 				        memory_bytes = $4, updated_at = now()
-				  WHERE tenant_id = $1 AND session_id = $2 AND status = 'queued'`,
-				req.tenantID, req.sessionID, group.GroupID, req.memoryEstimate); err != nil {
+				  WHERE tenant_id = $1 AND run_id = $2 AND status = 'queued'`,
+				req.tenantID, selfRunID, group.GroupID, req.memoryEstimate); err != nil {
 				return fmt.Errorf("placement: re-home queued run: %w", err)
 			}
 			selfGroup = group.GroupID
@@ -640,13 +645,14 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 				return err
 			}
 			// Promotion may have promoted this session's own queued row. Re-read
-			// the row so the admission decision is made against the live status.
+			// the head row so the admission decision is made against the live status.
 			reloadErr := tx.QueryRow(ctx,
-				`SELECT status, COALESCE(group_id, '00000000-0000-0000-0000-000000000000'::uuid)
-				   FROM runs
-				  WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
+				`SELECT r.run_id, r.status, COALESCE(r.group_id, '00000000-0000-0000-0000-000000000000'::uuid)
+				   FROM sessions s
+				   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+				  WHERE s.tenant_id = $1 AND s.session_id = $2 FOR UPDATE OF r`,
 				req.tenantID, req.sessionID).
-				Scan(&selfStatus, &selfGroup)
+				Scan(&selfRunID, &selfStatus, &selfGroup)
 			if reloadErr != nil && !errors.Is(reloadErr, storage.ErrNotFound) {
 				return fmt.Errorf("placement: re-read self run: %w", reloadErr)
 			}
@@ -739,8 +745,9 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 		}
 		var finalStatus string
 		if err := tx.QueryRow(ctx,
-			`SELECT status FROM runs
-			  WHERE tenant_id = $1 AND session_id = $2`, req.tenantID, req.sessionID).
+			`SELECT r.status FROM sessions s
+			   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+			  WHERE s.tenant_id = $1 AND s.session_id = $2`, req.tenantID, req.sessionID).
 			Scan(&finalStatus); err != nil {
 			return fmt.Errorf("placement: read admitted run: %w", err)
 		}
@@ -795,18 +802,20 @@ func (s *PGStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, erro
 }
 
 // activeCountsTx reports (activeGroup, activeTenant, usedMemory) for one group.
-// Active means pending+running: a queued row waits without holding a slot.
+// Active is the shared store.ActiveSlotSQL predicate: pending/running plus
+// canceling Runs holding a live Attempt lease; queued rows hold no slot.
 func activeCountsTx(ctx context.Context, tx storage.Tx, tenantID, groupID uuid.UUID) (int, int, int64, error) {
 	var (
 		activeTenant int
 		activeGroup  int
 		usedMemory   int64
 	)
+	active := keelstore.ActiveSlotSQL("r.", "now()")
 	if err := tx.QueryRow(ctx,
-		`SELECT count(*) FILTER (WHERE status IN ('pending', 'running')),
-		        count(*) FILTER (WHERE status IN ('pending', 'running') AND group_id = $2),
-		        COALESCE(sum(memory_bytes) FILTER (WHERE status IN ('pending', 'running') AND group_id = $2), 0)
-		   FROM runs WHERE tenant_id = $1`,
+		`SELECT count(*) FILTER (WHERE `+active+`),
+		        count(*) FILTER (WHERE `+active+` AND r.group_id = $2),
+		        COALESCE(sum(r.memory_bytes) FILTER (WHERE `+active+` AND r.group_id = $2), 0)
+		   FROM runs r WHERE r.tenant_id = $1`,
 		tenantID, groupID).Scan(&activeTenant, &activeGroup, &usedMemory); err != nil {
 		return 0, 0, 0, fmt.Errorf("placement: count active runs: %w", err)
 	}
@@ -1022,9 +1031,10 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID u
 	// advisory lock, but a kernel user.message wake can still commit an active
 	// row during this pass: the loop re-counts below instead of trusting this
 	// snapshot for the quota decision.
+	activeSlot := keelstore.ActiveSlotSQL("r.", "now()")
 	var activeTenant int
 	if err := tx.QueryRow(ctx,
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND status IN ('pending', 'running')`,
+		`SELECT count(*) FROM runs r WHERE r.tenant_id = $1 AND `+activeSlot,
 		tenantID).Scan(&activeTenant); err != nil {
 		return nil, fmt.Errorf("placement: count tenant runs: %w", err)
 	}
@@ -1035,10 +1045,10 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID u
 	type groupUsage struct{ active, used int64 }
 	usage := make(map[uuid.UUID]groupUsage, len(groups))
 	usageRows, err := tx.Query(ctx,
-		`SELECT group_id, count(*), COALESCE(sum(memory_bytes), 0)
-		   FROM runs
-		  WHERE tenant_id = $1 AND status IN ('pending', 'running') AND group_id IS NOT NULL
-		  GROUP BY group_id`, tenantID)
+		`SELECT r.group_id, count(*), COALESCE(sum(r.memory_bytes), 0)
+		   FROM runs r
+		  WHERE r.tenant_id = $1 AND `+activeSlot+` AND r.group_id IS NOT NULL
+		  GROUP BY r.group_id`, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("placement: count group runs: %w", err)
 	}
@@ -1072,8 +1082,8 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID u
 				// fresh statement sees it (READ COMMITTED) and stops this pass
 				// before the queue oversells the quota by one.
 				if err := tx.QueryRow(ctx,
-					`SELECT count(*) FROM runs
-					  WHERE tenant_id = $1 AND status IN ('pending', 'running')`,
+					`SELECT count(*) FROM runs r
+					  WHERE r.tenant_id = $1 AND `+activeSlot,
 					tenantID).Scan(&activeTenant); err != nil {
 					return nil, fmt.Errorf("placement: re-count tenant runs: %w", err)
 				}
@@ -1091,7 +1101,9 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID u
 				   FROM runs r
 				   JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
 				                  AND s.head_run_id = r.run_id
-				  WHERE r.tenant_id = $1 AND r.group_id = $2
+				   JOIN session_placement p ON p.tenant_id = r.tenant_id AND p.session_id = r.session_id
+				                           AND p.group_id = $2
+				  WHERE r.tenant_id = $1
 				    AND r.status = 'queued' AND r.queue_reason = 'placement'
 				  ORDER BY r.queue_seq
 				  LIMIT 1
@@ -1112,15 +1124,18 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID u
 			// pointer (a stop/settlement racing with promotion wins exactly once).
 			tag, err := tx.Exec(ctx,
 				`UPDATE runs SET status = 'pending', queue_reason = NULL,
-				        queue_block_reason = NULL, updated_at = now()
+				        queue_block_reason = NULL, group_id = $4, updated_at = now()
 				  WHERE tenant_id = $1 AND run_id = $2
 				    AND status = 'queued' AND queue_reason = 'placement'
 				    AND EXISTS (SELECT 1 FROM sessions s
 				                 WHERE s.tenant_id = runs.tenant_id AND s.session_id = runs.session_id
 				                   AND s.head_run_id = runs.run_id)
-				    AND ($3 = 0 OR (SELECT count(*) FROM runs
-				                     WHERE tenant_id = $1 AND status IN ('pending', 'running')) < $3)`,
-				tenantID, runID, tenantLimit)
+				    AND EXISTS (SELECT 1 FROM session_placement p
+				                 WHERE p.tenant_id = runs.tenant_id AND p.session_id = runs.session_id
+				                   AND p.group_id = $4)
+				    AND ($3 = 0 OR (SELECT count(*) FROM runs r
+				                     WHERE r.tenant_id = $1 AND `+activeSlot+`) < $3)`,
+				tenantID, runID, tenantLimit, group.groupID)
 			if err != nil {
 				return nil, fmt.Errorf("placement: promote queued run: %w", err)
 			}
@@ -1156,14 +1171,14 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID u
 		// visible now. If the tenant is over quota despite the guarded writes,
 		// roll this promotion transaction back (the caller retries and sees the
 		// wake's row) rather than committing an oversell.
-		var active int
+		var activeTotal int
 		if err := tx.QueryRow(ctx,
-			`SELECT count(*) FROM runs
-			  WHERE tenant_id = $1 AND status IN ('pending', 'running')`,
-			tenantID).Scan(&active); err != nil {
+			`SELECT count(*) FROM runs r
+			  WHERE r.tenant_id = $1 AND `+activeSlot,
+			tenantID).Scan(&activeTotal); err != nil {
 			return nil, fmt.Errorf("placement: verify tenant runs: %w", err)
 		}
-		if active > tenantLimit && active > startingActive {
+		if activeTotal > tenantLimit && activeTotal > startingActive {
 			return nil, errPromotionContention
 		}
 	}
@@ -1227,8 +1242,8 @@ func (s *PGStore) QueueState(ctx context.Context, tenantID, sessionID uuid.UUID)
 func (s *PGStore) activeGroupCount(ctx context.Context, tenantID, groupID uuid.UUID) (int, error) {
 	var active int
 	if err := s.db.QueryRow(ctx,
-		`SELECT count(*) FROM runs
-		  WHERE tenant_id = $1 AND group_id = $2 AND status IN ('pending', 'running')`,
+		`SELECT count(*) FROM runs r
+		  WHERE r.tenant_id = $1 AND r.group_id = $2 AND `+keelstore.ActiveSlotSQL("r.", "now()"),
 		tenantID, groupID).Scan(&active); err != nil {
 		return 0, fmt.Errorf("placement: count group runs: %w", err)
 	}
@@ -1283,20 +1298,14 @@ func (s *PGStore) ReleaseRun(ctx context.Context, tenantID, sessionID uuid.UUID,
 		if err := lockPlacementTenant(ctx, tx, tenantID); err != nil {
 			return err
 		}
-		// Only an unstarted reservation with no unread input is ours to drop. A
-		// racing successful commit sets pending_input in the same transaction it
-		// appends the message, so it wins over this release; a claimed run is
-		// already running and is settled by the kernel's finish path.
-		if _, err := tx.Exec(ctx,
-			`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL,
-			        updated_at = now()
-			  WHERE tenant_id = $1 AND run_id = (
-			          SELECT s.head_run_id FROM sessions s
-			           WHERE s.tenant_id = $1 AND s.session_id = $2)
-			    AND status IN ('pending', 'queued') AND NOT pending_input`,
-			tenantID, sessionID); err != nil {
+		// Only an unstarted head reservation with no unread input is ours to
+		// drop; the store helper also normalizes the now-terminal head so a
+		// queued successor is promoted (or head cleared) in this transaction.
+		released, err := keelstore.ReleasePlacementHeadRunTx(ctx, tx, false, tenantID, sessionID, time.Now().UTC())
+		if err != nil {
 			return fmt.Errorf("placement: release run: %w", err)
 		}
+		_ = released
 		// The slot may have freed: promote in the same transaction so a release
 		// cannot leave the queue waiting for the next sweep.
 		if _, err := s.promoteQueuedTx(ctx, tx, tenantID, tenantLimit); err != nil {
@@ -1363,11 +1372,7 @@ func (s *PGStore) GroupUsage(ctx context.Context, tenantID uuid.UUID) (map[uuid.
 		`SELECT r.group_id, count(*), COALESCE(sum(r.memory_bytes), 0)
 		   FROM runs r
 		  WHERE r.tenant_id = $1 AND r.group_id IS NOT NULL
-		    AND (r.status IN ('pending', 'running') OR (r.status = 'canceling' AND EXISTS (
-		         SELECT 1 FROM run_attempts a
-		          WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
-		            AND a.status IN ('running', 'canceling')
-		            AND a.lease_until IS NOT NULL AND a.lease_until > now())))
+		    AND `+keelstore.ActiveSlotSQL("r.", "now()")+`
 		  GROUP BY r.group_id`, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("placement: group usage: %w", err)

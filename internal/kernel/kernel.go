@@ -766,6 +766,18 @@ func New(log LogStore, opts Options) *Kernel {
 	return &Kernel{log: log, audit: opts.Audit, limits: opts.Limits, onCommit: opts.OnCommit}
 }
 
+// SetPlacementMemoryEstimator installs the claim-time memory estimate resolver
+// on the underlying log store when it supports placement admission. It is a
+// startup-time wiring hook (placement.wiring.Config.MemoryEstimator), so the
+// kernel store and the placement Service share one estimator.
+func (k *Kernel) SetPlacementMemoryEstimator(estimator func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)) {
+	if setter, ok := k.log.(interface {
+		SetPlacementMemoryEstimator(func(context.Context, uuid.UUID, uuid.UUID) (int64, error))
+	}); ok {
+		setter.SetPlacementMemoryEstimator(estimator)
+	}
+}
+
 // Commit validates and appends one event, replaying the whole transaction on
 // transient failures (deadlock / serialization / lock unavailable). The replay
 // is safe because the request carries its idempotency key: a repeated attempt

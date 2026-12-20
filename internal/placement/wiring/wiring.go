@@ -65,6 +65,24 @@ type Config struct {
 // its promotion, or a queue inherited from a previous process).
 const DefaultQueueInterval = 5 * time.Second
 
+// DefaultRunMemoryEstimateBytes is the production per-run admission memory
+// estimate when the application does not provide a more precise estimator. It
+// is an explicit, operator-visible constant (not a magic zero) so a
+// memory-bounded group can schedule durable input Runs; deployments that need
+// tighter accounting inject Config.MemoryEstimator instead.
+const DefaultRunMemoryEstimateBytes int64 = 1 << 20
+
+// StaticMemoryEstimator returns a placement MemoryEstimator that always
+// resolves bytes. Zero/non-positive bytes returns nil (unknown/fail-closed).
+func StaticMemoryEstimator(bytes int64) placement.MemoryEstimator {
+	if bytes <= 0 {
+		return nil
+	}
+	return func(context.Context, uuid.UUID, uuid.UUID) (int64, error) {
+		return bytes, nil
+	}
+}
+
 // Runtime is the wired placement surface.
 type Runtime struct {
 	// Gate prepares placement facts and is the worker's settlement observer (a
@@ -158,6 +176,19 @@ func New(cfg Config) (*Runtime, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	// Claim-time admission persists the estimate on the Run row for a
+	// memory-bounded group; the kernel store must use the same estimator the
+	// placement Service resolves with (one source, no drift).
+	if cfg.MemoryEstimator != nil {
+		if setter, ok := cfg.Kernel.(interface {
+			SetPlacementMemoryEstimator(func(context.Context, uuid.UUID, uuid.UUID) (int64, error))
+		}); ok {
+			estimate := cfg.MemoryEstimator
+			setter.SetPlacementMemoryEstimator(func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error) {
+				return estimate(ctx, tenantID, sessionID)
+			})
+		}
 	}
 	gate, err := placement.NewGate(placement.GateOptions{
 		Service:      service,

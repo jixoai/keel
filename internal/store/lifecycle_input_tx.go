@@ -129,48 +129,141 @@ func (e *lcEngine) createInitialCardTx(ctx context.Context, sessionID uuid.UUID,
 }
 
 func (e *lcEngine) createSuccessorCardTx(ctx context.Context, sessionID uuid.UUID, closed TaskCardRow, inputTitle string, now time.Time) (TaskCardRow, error) {
-	key := "successor:" + closed.TaskID.String()
-	if existing, ok, err := e.findTaskCardByKey(ctx, sessionID, key); err != nil {
-		return TaskCardRow{}, err
-	} else if ok {
-		if err := e.setActiveTaskPointer(ctx, sessionID, existing.TaskID); err != nil {
+	// A closed active card may already have a closed successor chain (a task
+	// closed more than once before the next input). Walk that chain until an
+	// open successor is found or none exists, bounded so a corrupt cycle fails
+	// closed instead of looping.
+	for depth := 0; depth < 128; depth++ {
+		key := "successor:" + closed.TaskID.String()
+		if existing, ok, err := e.findTaskCardByKey(ctx, sessionID, key); err != nil {
+			return TaskCardRow{}, err
+		} else if ok {
+			if existing.Status != "closed" {
+				if err := e.setActiveTaskPointer(ctx, sessionID, existing.TaskID); err != nil {
+					return TaskCardRow{}, err
+				}
+				return existing, nil
+			}
+			closed = existing
+			continue
+		}
+		title := closed.Title
+		if title == "" {
+			title = inputTitle
+		}
+		if title == "" {
+			title = "Session"
+		}
+		parent := closed.TaskID
+		card, err := e.materializeInputCard(ctx, sessionID, uuid.New(), title, key, &parent,
+			sessionID.String()+":successor:"+closed.TaskID.String(), now)
+		if err != nil {
 			return TaskCardRow{}, err
 		}
-		return existing, nil
+		if card.Status == "closed" {
+			closed = card
+			continue
+		}
+		return card, nil
 	}
-	title := closed.Title
-	if title == "" {
-		title = inputTitle
+	return TaskCardRow{}, errors.New("store: task successor chain exceeds the bounded depth")
+}
+
+// inputCardCreatedPayload is the task.created document shape the input path
+// materializes. It is parsed back from the authoritative ledger event when a
+// dedupe key already exists, so recovery can never mint a second card id.
+type inputCardCreatedPayload struct {
+	TaskID         string `json:"taskId"`
+	Title          string `json:"title"`
+	Status         string `json:"status"`
+	Origin         string `json:"origin"`
+	OriginSeq      int64  `json:"originSeq"`
+	ParentTaskID   string `json:"parentTaskId"`
+	IdempotencyKey string `json:"idempotencyKey"`
+}
+
+func (e *lcEngine) findCardCreatedEvent(ctx context.Context, sessionID uuid.UUID, dedupeKey string) (int64, string, []byte, bool, error) {
+	if dedupeKey == "" {
+		return 0, "", nil, false, nil
 	}
-	if title == "" {
-		title = "Session"
+	q := fmt.Sprintf(`SELECT seq, kind, payload FROM events
+		WHERE tenant_id = %s AND session_id = %s AND dedupe_key = %s`,
+		e.d.p(1), e.d.p(2), e.d.p(3))
+	var (
+		seq     int64
+		kind    string
+		payload []byte
+	)
+	err := e.tx.QueryRow(ctx, q, e.d.uuidArg(e.tenantID), e.d.uuidArg(sessionID), dedupeKey).
+		Scan(&seq, &kind, &payload)
+	if errors.Is(err, storage.ErrNotFound) || errors.Is(err, ErrNotFound) {
+		return 0, "", nil, false, nil
 	}
-	parent := closed.TaskID
-	return e.materializeInputCard(ctx, sessionID, uuid.New(), title, key, &parent, sessionID.String()+":successor:"+closed.TaskID.String(), now)
+	if err != nil {
+		return 0, "", nil, false, fmt.Errorf("store: lookup input card event: %w", err)
+	}
+	return seq, kind, payload, true, nil
 }
 
 func (e *lcEngine) materializeInputCard(ctx context.Context, sessionID, taskID uuid.UUID, title, key string, parent *uuid.UUID, dedupeKey string, now time.Time) (TaskCardRow, error) {
-	payload := map[string]any{
-		"taskId":    taskID.String(),
-		"title":     title,
-		"status":    "open",
-		"origin":    "session",
-		"originSeq": 0,
+	var seq int64
+	if existingSeq, existingKind, existingPayload, found, err := e.findCardCreatedEvent(ctx, sessionID, dedupeKey); err != nil {
+		return TaskCardRow{}, err
+	} else if found {
+		// The ledger event already exists (a prior crash after the append but
+		// before the projection, or a concurrent writer). Its payload is the
+		// authoritative card identity; materialize exactly that card instead of
+		// minting a second task id under the ignored input arguments.
+		if existingKind != EventTaskCreated {
+			return TaskCardRow{}, fmt.Errorf("store: dedupe key %q names %s, not task.created", dedupeKey, existingKind)
+		}
+		var doc inputCardCreatedPayload
+		if err := json.Unmarshal(existingPayload, &doc); err != nil {
+			return TaskCardRow{}, fmt.Errorf("store: decode existing task.created payload: %w", err)
+		}
+		parsedID, err := uuid.Parse(doc.TaskID)
+		if err != nil || parsedID == uuid.Nil {
+			return TaskCardRow{}, fmt.Errorf("store: existing task.created payload has invalid taskId %q", doc.TaskID)
+		}
+		var parsedParent *uuid.UUID
+		if doc.ParentTaskID != "" {
+			pid, err := uuid.Parse(doc.ParentTaskID)
+			if err != nil || pid == uuid.Nil {
+				return TaskCardRow{}, fmt.Errorf("store: existing task.created payload has invalid parentTaskId %q", doc.ParentTaskID)
+			}
+			parsedParent = &pid
+		}
+		if doc.Title == "" {
+			doc.Title = "Session"
+		}
+		if doc.Status == "" {
+			doc.Status = "open"
+		}
+		if doc.Origin == "" {
+			doc.Origin = "session"
+		}
+		return e.projectInputCard(ctx, sessionID, parsedID, doc.Title, doc.Status, doc.Origin,
+			doc.OriginSeq, doc.IdempotencyKey, parsedParent, existingSeq, existingPayload, now)
+	}
+	doc := inputCardCreatedPayload{
+		TaskID: taskID.String(), Title: title, Status: "open", Origin: "session", OriginSeq: 0,
+		IdempotencyKey: key,
 	}
 	if parent != nil {
-		payload["parentTaskId"] = parent.String()
+		doc.ParentTaskID = parent.String()
 	}
-	if key != "" {
-		payload["idempotencyKey"] = key
-	}
-	raw, err := json.Marshal(payload)
+	raw, err := json.Marshal(doc)
 	if err != nil {
 		return TaskCardRow{}, fmt.Errorf("store: encode task.created payload: %w", err)
 	}
-	seq, err := e.insertEventLocked(ctx, sessionID, EventTaskCreated, raw, dedupeKey, now)
+	seq, err = e.insertEventLocked(ctx, sessionID, EventTaskCreated, raw, dedupeKey, now)
 	if err != nil {
 		return TaskCardRow{}, fmt.Errorf("store: append task.created for input card: %w", err)
 	}
+	return e.projectInputCard(ctx, sessionID, taskID, title, "open", "session", 0, key, parent, seq, raw, now)
+}
+
+func (e *lcEngine) projectInputCard(ctx context.Context, sessionID, taskID uuid.UUID, title, status, origin string, originSeq int64, key string, parent *uuid.UUID, seq int64, raw []byte, now time.Time) (TaskCardRow, error) {
 	now = e.now()
 	// Projection rows: the ledger event is authoritative, and its tasklog
 	// projection is the same row shape a rebuild would produce. ON CONFLICT
@@ -186,11 +279,13 @@ func (e *lcEngine) materializeInputCard(ctx context.Context, sessionID, taskID u
 	cq := fmt.Sprintf(`INSERT INTO task_cards (tenant_id, session_id, task_id, parent_task_id,
 		title, status, origin, origin_seq, created_seq, updated_seq, closed_seq,
 		idempotency_key, created_at, updated_at)
-		VALUES (%s,%s,%s,%s,%s,'open','session',0,%s,%s,0,%s,%s,%s)`,
-		e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4), e.d.p(5), e.d.p(6), e.d.p(7), e.d.p(8), e.d.p(9), e.d.p(10))
+		VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s)
+		ON CONFLICT DO NOTHING`,
+		e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4), e.d.p(5), e.d.p(6), e.d.p(7), e.d.p(8),
+		e.d.p(9), e.d.p(10), e.d.p(11), e.d.p(12), e.d.p(13))
 	if _, err := e.tx.Exec(ctx, cq, e.d.uuidArg(e.tenantID), e.d.uuidArg(sessionID),
-		e.d.uuidArg(taskID), e.d.uuidPtrArg(parent), title, seq, seq, key,
-		e.d.timeArg(now), e.d.timeArg(now)); err != nil {
+		e.d.uuidArg(taskID), e.d.uuidPtrArg(parent), title, status, origin, originSeq,
+		seq, seq, key, e.d.timeArg(now), e.d.timeArg(now)); err != nil {
 		return TaskCardRow{}, fmt.Errorf("store: materialize input task card: %w", err)
 	}
 	ug := fmt.Sprintf(`UPDATE sessions SET active_task_id = %s, updated_at = %s
@@ -199,10 +294,15 @@ func (e *lcEngine) materializeInputCard(ctx context.Context, sessionID, taskID u
 		e.d.uuidArg(e.tenantID), e.d.uuidArg(sessionID)); err != nil {
 		return TaskCardRow{}, fmt.Errorf("store: set input active task pointer: %w", err)
 	}
+	if card, ok, err := e.findTaskCardByID(ctx, taskID); err != nil {
+		return TaskCardRow{}, err
+	} else if ok {
+		return card, nil
+	}
 	card := TaskCardRow{
 		TenantID: e.tenantID, SessionID: sessionID, TaskID: taskID,
-		Title: title, Status: "open", Origin: "session",
-		OriginSeq: 0, CreatedSeq: seq, UpdatedSeq: seq,
+		Title: title, Status: status, Origin: origin,
+		OriginSeq: originSeq, CreatedSeq: seq, UpdatedSeq: seq,
 		IdempotencyKey: key, CreatedAt: now, UpdatedAt: now,
 	}
 	if parent != nil {
@@ -246,9 +346,17 @@ func JoinGuideInputTx(ctx context.Context, tx LifecycleTx, sqlite bool, tenantID
 	q := fmt.Sprintf(`UPDATE runs SET pending_input = true, updated_at = %s
 		WHERE tenant_id = %s AND run_id = %s
 		  AND (%s = 0 OR read_watermark < %s)`, e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4), e.d.p(5))
-	if _, err := e.tx.Exec(ctx, q, e.d.timeArg(now), e.d.uuidArg(e.tenantID), e.d.uuidArg(head.RunID),
-		guideSeq, guideSeq); err != nil {
+	tag, err := e.tx.Exec(ctx, q, e.d.timeArg(now), e.d.uuidArg(e.tenantID), e.d.uuidArg(head.RunID),
+		guideSeq, guideSeq)
+	if err != nil {
 		return false, fmt.Errorf("store: join guide input: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		// The head moved out of the joinable state or its watermark already
+		// covers this input: the caller must not treat it as joined (it would
+		// append the guide without any Run owning it); fall back to the normal
+		// append/queue Run creation path.
+		return false, nil
 	}
 	return true, nil
 }

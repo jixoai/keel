@@ -20,9 +20,11 @@ func TestNormalHandoff(t *testing.T) {
 			h := im.build(t)
 			ctx := context.Background()
 			a := h.readyRuntime(t, "runtime-a", 1)
-			leaseA := h.claim(a)
 			h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 				RequestID: "r1", Payload: userPayload("hello")})
+			// The accepted input creates the Run in its own transaction (design
+			// 1.4); the runtime then claims that pending head.
+			leaseA := h.claim(a)
 			// A real attempt records its load point before answering.
 			h.recordRead(leaseA, 1)
 			h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindAssistantMessage,
@@ -150,9 +152,9 @@ func TestStaleWriterFencedAfterHandoff(t *testing.T) {
 			h := im.build(t)
 			ctx := context.Background()
 			a := h.readyRuntime(t, "runtime-a", 1)
-			leaseA := h.claim(a)
 			h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 				RequestID: "r1", Payload: userPayload("hello")})
+			leaseA := h.claim(a)
 			h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindAssistantMessage,
 				Token: leaseA.Token, GenerationID: "g1", Payload: assistantToolCall("tc1", "echo")})
 
@@ -296,9 +298,9 @@ func TestDrainTimeoutForcedTakeover(t *testing.T) {
 			h := im.build(t)
 			ctx := context.Background()
 			a := h.readyRuntime(t, "runtime-a", 1)
-			leaseA := h.claimShort(a)
 			h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 				RequestID: "r1", Payload: userPayload("hello")})
+			leaseA := h.claimShort(a)
 
 			// A run is in flight and never finishes: the drain times out.
 			a.RunStarted()

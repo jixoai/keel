@@ -102,6 +102,13 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 		t.Fatalf("create tenant: %v", err)
 	}
 	sessionID := uuid.New()
+	// The external session row must exist before the initial card is committed:
+	// the ledger transaction locks the session row and refuses a missing one.
+	if _, err := st.CreateExternalSession(ctx, tenant, sessionID, store.ExternalMarks{
+		Backend: "oar",
+	}); err != nil {
+		t.Fatalf("create external session: %v", err)
+	}
 	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
 	if err != nil {
 		t.Fatalf("kernel store: %v", err)
@@ -150,13 +157,12 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open OAR session: %v", err)
 	}
-	// The external session row binds the backend handle the route resolves the
-	// journal from, then the session's initial card is created on it.
+	// Bind the backend handle the route resolves the journal from.
 	if _, err := st.CreateExternalSession(ctx, tenant, sessionID, store.ExternalMarks{
 		Backend: "oar",
 		Ref:     backendSession.Ref,
 	}); err != nil {
-		t.Fatalf("create external session: %v", err)
+		t.Fatalf("bind external session handle: %v", err)
 	}
 	before := readTaskGraphCounts(t, st, tenant, sessionID)
 	if before.Cards != 1 || before.TaskCreated != 1 || before.LedgerTaskCreated != 1 {

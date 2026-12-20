@@ -54,6 +54,9 @@ type PGStore struct {
 	// deployments without placement keep the ungrouped claim path.
 	placementEnabled bool
 	tenantRunLimit   func(ctx context.Context, tenantID uuid.UUID) (int, error)
+	// placementMemoryEstimator resolves a Run's memory estimate at claim
+	// admission when the Run row carries none (memory-bounded groups).
+	placementMemoryEstimator func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)
 }
 
 var _ LogStore = (*PGStore)(nil)
@@ -75,6 +78,20 @@ func WithBlobRefs(sink BlobRefSink) PGOption {
 // invariants.
 func WithPlacementAdmission(limit func(ctx context.Context, tenantID uuid.UUID) (int, error)) PGOption {
 	return func(s *PGStore) { s.placementEnabled = true; s.tenantRunLimit = limit }
+}
+
+// WithPlacementMemoryEstimator wires the claim-time memory estimate resolver
+// for memory-bounded placement groups (the same estimator the placement
+// Service uses). Nil keeps unknown estimates fail-closed.
+func WithPlacementMemoryEstimator(estimator func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)) PGOption {
+	return func(s *PGStore) { s.placementMemoryEstimator = estimator }
+}
+
+// SetPlacementMemoryEstimator lets the composition root wire the estimator
+// after the kernel store is constructed (wiring.New installs the placement
+// service's estimator here). It is a startup-time setter.
+func (s *PGStore) SetPlacementMemoryEstimator(estimator func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)) {
+	s.placementMemoryEstimator = estimator
 }
 
 // NewPG wraps a control-database handle and applies the kernel's additive
@@ -1051,6 +1068,24 @@ var claimCandidate = `SELECT r.tenant_id, r.session_id
 	ORDER BY r.updated_at
 	LIMIT 1`
 
+// claimCandidateWithPlacement filters the global scan to Runs this worker can
+// advance under the placement lease: a missing placement (claim admission
+// records placement_unavailable and the reconciler owns assigning it), an
+// expired placement (claim adopts it), or a live placement held by this worker.
+// Another worker's live placement is skipped so the global loop cannot bounce
+// the Run between queued and pending.
+var claimCandidateWithPlacement = `SELECT r.tenant_id, r.session_id
+	FROM runs r
+	JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+	                AND s.head_run_id = r.run_id
+	LEFT JOIN session_placement p ON p.tenant_id = r.tenant_id AND p.session_id = r.session_id
+	WHERE (` + claimablePredicate("r.") + `)
+	  AND (s.lease_until IS NULL OR s.lease_until < now())
+	  AND s.state_owner <> 'external'
+	  AND (p.session_id IS NULL OR p.lease_until <= now() OR p.worker_id = $1)
+	ORDER BY r.updated_at
+	LIMIT 1`
+
 // errClaimCandidateLost means the candidate stopped being claimable between the
 // scan and the guarded write (another writer settled or re-leased it). The
 // caller rolls back and re-scans.
@@ -1127,7 +1162,13 @@ func (s *PGStore) claimCandidateOnce(ctx context.Context, owner string, ttl time
 	var lease Lease
 	err := func() error {
 		var scope Scope
-		if err := s.db.QueryRow(ctx, claimCandidate).Scan(&scope.TenantID, &scope.SessionID); err != nil {
+		query := claimCandidate
+		var args []any
+		if s.placementEnabled {
+			query = claimCandidateWithPlacement
+			args = []any{owner}
+		}
+		if err := s.db.QueryRow(ctx, query, args...).Scan(&scope.TenantID, &scope.SessionID); err != nil {
 			if errors.Is(err, storage.ErrNotFound) {
 				return fmt.Errorf("kernel: claim: %w", ErrNoRunnable)
 			}
@@ -1325,7 +1366,8 @@ func (s *PGStore) claimLocked(ctx context.Context, tx storage.Tx, scope Scope, o
 	}
 	if previous == RunStatusPending && s.placementEnabled {
 		decision, err := store.AdmitPendingRunAtClaimTx(ctx, tx, false,
-			scope.TenantID, scope.SessionID, runID, owner, 0, tenantLimit, time.Now().UTC())
+			scope.TenantID, scope.SessionID, runID, owner, 0, tenantLimit, time.Now().UTC(),
+			store.ClaimAdmissionOptions{PlacementTTL: ttl, MemoryEstimator: s.placementMemoryEstimator})
 		if err != nil {
 			return Lease{}, fmt.Errorf("kernel: placement admission: %w", err)
 		}

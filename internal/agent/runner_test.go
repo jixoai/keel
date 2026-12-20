@@ -72,12 +72,31 @@ func newSession(t *testing.T, st *store.Store) (uuid.UUID, uuid.UUID) {
 	if err := st.CreateSession(ctx, tenant, session); err != nil {
 		t.Fatal(err)
 	}
-	// The kernel claims runs, not bare sessions: a run row is queued the way
-	// the edge queues it on input.
-	if err := st.EnqueueRun(ctx, tenant, session); err != nil {
+	// Seed the session's active card as a fixture fact. These tests pin the
+	// runner's event/watermark contract starting from an empty input log; the
+	// initial-card task.created ledger materialization has its own coverage in
+	// the store/kernel suites, so EnqueueRun must find the card already open
+	// instead of appending a bootstrap event that shifts every sequence.
+	if err := st.UpsertTaskCardRow(ctx, store.TaskCardRow{
+		TenantID: tenant, SessionID: session, TaskID: uuid.New(),
+		Title: "Session", Status: "open", Origin: "session",
+	}); err != nil {
 		t.Fatal(err)
 	}
+	// Kernel input commits create the Run in the input transaction (design
+	// 1.4), so the session starts with no Run row. Tests that write legacy
+	// events directly (bypassing the kernel) enqueue one explicitly.
 	return tenant, session
+}
+
+// enqueueLegacyRun gives a session a pending Run for tests that write events
+// through the legacy store.AppendEvent path instead of the kernel Commit that
+// creates the Run in the input transaction.
+func enqueueLegacyRun(t *testing.T, st *store.Store, tenant, session uuid.UUID) {
+	t.Helper()
+	if err := st.EnqueueRun(context.Background(), tenant, session); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func eventsOf(t *testing.T, st *store.Store, tenant, session uuid.UUID) []store.Event {
@@ -146,6 +165,7 @@ func requeue(t *testing.T, st *store.Store, tenant, session uuid.UUID) {
 func TestRunnerTextReply(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	r, k := newTestRunner(t, st)
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
@@ -183,6 +203,7 @@ func TestRunnerTextReply(t *testing.T) {
 func TestRunnerToolRoundTrip(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	r, k := newTestRunner(t, st)
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "please echo this"}); err != nil {
@@ -228,6 +249,7 @@ func TestRunnerToolRoundTrip(t *testing.T) {
 func TestRunnerCommitsThroughKernel(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	r, k := newTestRunner(t, st)
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "echo this"}); err != nil {
@@ -286,6 +308,7 @@ func TestRunnerCommitsThroughKernel(t *testing.T) {
 func TestRunnerRejectsStaleClaim(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	r, k := newTestRunner(t, st)
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
@@ -334,6 +357,7 @@ func TestRunnerRejectsStaleClaim(t *testing.T) {
 func TestRunnerResumesUnresolvedToolCall(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	r, k := newTestRunner(t, st)
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "echo after crash"}); err != nil {
@@ -425,6 +449,7 @@ func TestToolResultDedupeKey(t *testing.T) {
 func TestRunnerSkipsDuplicateFinal(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	r, k := newTestRunner(t, st)
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "one"}); err != nil {
@@ -464,6 +489,7 @@ func (s staticAssembly) Tools() *agenttool.ToolRegistry { return s.tools }
 func TestRunnerUsesHostAssembly(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "echo hello"}); err != nil {
 		t.Fatal(err)
@@ -510,6 +536,7 @@ func TestRunnerUsesHostAssembly(t *testing.T) {
 func TestRunnerRecordsTelemetry(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
 		t.Fatal(err)
