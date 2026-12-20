@@ -211,15 +211,17 @@ are.
 `titleBar()` 区域都会消失。不透明隐藏标题栏走 `!frameless && hidden_title_bar()` 分支：
 Windows 由 nsh 宿主 chrome 在应用上方绘制 caption buttons 并在 `titleBar().right` 报告；
 macOS 保留交通灯与 `FullSizeContentView`。因此 macOS `behindWindow` vibrancy 与 Windows 11
-系统模糊在此窗口配置下不启用，sg 的视图材质回退到其 token 填充；Keel 使用 sg 的 token
-填充与模糊回退，终端使用主题平色。原生宿主 MUST NOT 由 Keel 在玻璃组件上声明
+系统模糊在此窗口配置下不启用，sg 的视图材质回退到其 token 填充；Keel MUST 在
+`web/App.tsx` 的 `NativeShell` 上显式传 `nativeGlass={false}`（INTEGRATION §5：不透明
+窗口不画系统材质，未 opt-in 回退时侧栏只有窗口底色；`false` 选择 sg 的 token 填充 +
+模糊回退），终端使用主题平色。原生宿主 MUST NOT 由 Keel 在玻璃组件上声明
 `backdropFilter`。原生 macOS/Windows 材质与系统控件尚未以原生宿主截图验证，作为
 UNCOVERED/DOCUMENTED 残余记录。
 
 #### Scenario: macOS 标题栏
 - **WHEN** macOS 原生宿主渲染 NativeShell
 - **THEN** 窗口不透明、隐藏标题栏保留交通灯；`titleBar()` 报告高度与左侧交通灯区域
-- **AND** sg 仍向标题栏/侧栏声明其 view 材质，但在不透明窗口上不声称 `behindWindow` vibrancy 生效；旧 `installWindowMaterial()` 调用不存在
+- **AND** sg 仍向标题栏/侧栏声明其 view 材质，但在不透明窗口上不声称 `behindWindow` vibrancy 生效；`NativeShell` 显式 `nativeGlass={false}`，旧 `installWindowMaterial()` 调用不存在
 
 #### Scenario: Windows 11/10 标题栏
 - **WHEN** Windows 原生宿主渲染 NativeShell
@@ -227,8 +229,8 @@ UNCOVERED/DOCUMENTED 残余记录。
 - **AND** Windows 11 系统模糊需要 `transparent: true`，本 slice 因失去 caption buttons 而不启用；Windows 10 无等价系统模糊，均记入证据残余而非声称已捕获
 
 #### Scenario: 回退宿主
-- **WHEN** Web、Linux、Android 或终端渲染 NativeShell
-- **THEN** 无系统材质宿主使用 sg 的 token 侧栏填充/模糊回退，终端使用主题平色
+- **WHEN** Web、Linux、Android、macOS/Windows 不透明窗口或终端渲染 NativeShell
+- **THEN** 无系统材质/不透明窗口宿主使用 sg 的 token 侧栏填充/模糊回退（`nativeGlass={false}`），终端使用主题平色
 - **AND** 正文与次要文本对比度 ≥ 4.5:1，且不声称 vibrancy/acrylic
 
 ### Requirement: 一级导航的展开与收起

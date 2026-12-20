@@ -1,6 +1,14 @@
 #!/usr/bin/env node
 // ComponentsPreview canonical packaged evidence (#430/#431/#432/#433 + review P2s).
 //
+// NOTE (S2-A #528, 2026-12-20): this generator covers the preview-only
+// ComponentsPreview/ShellPreview package. `scripts/preview-production-regression.mjs`
+// (the old product-chrome regression lane) is DEPRECATED after NativeShell and
+// is no longer hashed here; the product shell evidence now lives in
+// openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-s2a-native-shell/ and
+// .../2026-12-20-sg-v1.8.1/. The `?mode=shell` ShellPreview remains preview-only
+// (S2-D accepts it as-is), so its 208px/280px geometry assertions are unchanged.
+//
 // Rebuild the canonical five-player package first:
 //   HTTPS_PROXY=... HTTP_PROXY=... ALL_PROXY=... node scripts/preview-canvas-build.mjs /tmp/keel-preview-dual
 // Then run this script (it serves --dist on an ephemeral loopback port and removes no files outside its run dir):
@@ -77,11 +85,10 @@ const sourceFiles = [
       file === "web/src/screens/board/queue.tsx" ||
       file === "scripts/preview-canvas-build.mjs" ||
       file === "scripts/preview-canvas-evidence.mjs" ||
-      file === "scripts/preview-production-regression.mjs" ||
       file === "scripts/kit-gate.sh"
     )),
 ];
-for (const file of ["scripts/preview-canvas-build.mjs", "scripts/preview-canvas-evidence.mjs", "scripts/preview-production-regression.mjs", "web/tsconfig.json", "web/theme.json"]) {
+for (const file of ["scripts/preview-canvas-build.mjs", "scripts/preview-canvas-evidence.mjs", "web/tsconfig.json", "web/theme.json"]) {
   if (!sourceFiles.includes(file)) sourceFiles.push(file);
 }
 sourceFiles.sort();

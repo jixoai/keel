@@ -41,7 +41,10 @@ export function WorkDraftPanel(props: {
   onOpenSession: (sessionId: string) => void;
 }) {
   const bot = () => botAccess.bots().find((row) => row.botId === props.botId);
-  const name = () => bot()?.name ?? t("work.row.untitled");
+  // Neutral "Bot" fallback, the same as App.tsx's shell title: an unloaded or
+  // permission-gated Bot row must not name the draft「未命名会话」while the
+  // toolbar says「新对话 · Bot」(B-axis follow-up).
+  const name = () => bot()?.name ?? "Bot";
   const entry = () => workDraft.entry(props.botId);
   const busy = () => workDraft.submitting() === props.botId;
   // The detail row's real state decides: an archived row or a decision model

@@ -45,15 +45,30 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   is annotated tag `54a343db0682047ff08bb7987aeac59dec2a3d21` peeling to
   `66ab97244fd94f1df0b4664a00fb00663d4b9771`; checked out by tag, no untagged
   main pin.
-- [ ] S2-0.2 Open a separate dependency change/PR bumping
+- [x] S2-0.2 Opened a separate dependency change/PR bumping
   `third_party/nsh-solid-glass` from `sg-v1.5.3` (`7f7ddfb`) to `sg-v1.7.0`
-  (`66ab972`), updating `NOTICE`, the sg smoke `SG_VERSION` assertion and
-  theme/submodule gates; CI green before any S2 slice.
+  (`66ab972`) in PR #546 (merged `b2b9396c`, CI green); NOTICE, the sg smoke
+  `SG_VERSION` assertion and theme/submodule gates were updated.
   - Bump branch `chore/sg-v1.7.0` updates gitlink to `66ab972`, NOTICE to
     `sg-v1.7.0` (license/NOTICE text unchanged, MIT), smoke `SG_VERSION=1.7.0`
     and `UnifiedShell` export availability; `theme/` (`solid-glass.json`
     sha256 `3b0eb72b…`, plus `solid-glass.lock.json`) is unchanged from
-    `sg-v1.5.3`. Leave this box unchecked until the PR's CI is green.
+    `sg-v1.5.3`.
+- [x] S2-0.4 Post-S2-A dependency bump (separate PR, branch
+  `chore/sg-v1.8.1`): `sg-v1.7.0` (`66ab972`) → latest published
+  **`sg-v1.8.1`** (annotated tag `5ff83383…` peeling to
+  `312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`; `git ls-remote` confirmed no
+  newer tag). Includes `sg-v1.7.1` (#79 reactive Badge/Dot/Button appearance,
+  #78 Badge `info` tone/NativeShell `collapseSidebar` label/Tabs+CardTitle+
+  CardDescription testIDs, #76 icons), `sg-v1.7.2` (NativeShell/AppShell
+  left-nav scroll under overlaid brand/search header + sidebarBlur top ramp)
+  and `sg-v1.8.0` Batch 1 families (Calendar/DatePicker/TimeField, color
+  picker, EmojiPicker, Carousel, DataTable/Tree/Scrollbar, Toolbar/MenuBar,
+  AspectRatio/Drawer); `sg-v1.8.1` is a demo-only patch (src/sg/** plus
+  version.ts only). NOTICE/smoke `SG_VERSION=1.8.1` + representative family
+  assertions, README/design pin text, `nativeGlass={false}` on the opaque
+  window (INTEGRATION §5 fallback opt-in), and post-bump NativeShell visual
+  evidence under `evidence/2026-12-20-sg-v1.8.1/` follow in that PR.
 - [x] S2-0.3 Recorded that `scripts/lint-solid-glass.mjs` exists only in
   `sg-v1.7.0` (running it on `sg-v1.5.3` fails MODULE_NOT_FOUND), so every
   S2 slice runs on the bumped pin and no slice claims the lint gate on
@@ -80,7 +95,9 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   `forceMobile={singleColumn() ? true : undefined}` (never explicit `false`;
   preserves sg's own non-desktop mobile detection), `defaultCollapsed`
   (pre-mount restore), `appearanceToggle`,
-  `onAppearanceChange={applyAppearance}`, `children`. Do NOT pass
+  `onAppearanceChange={applyAppearance}`, `nativeGlass={false}` (opaque
+  window: INTEGRATION §5 requires explicit fallback opt-in; added in the
+  post-S2-A `sg-v1.8.1` bump), `children`. Do NOT pass
   `secondaryNav` in S2-A (S2-B adds settings secondaryNav); do NOT use sg
   `scroll` mode for product routes.
 - [x] S2-A.2 Delete Keel system-bar chrome in

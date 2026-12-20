@@ -112,9 +112,12 @@ Source references: `nsh-solid-glass/src/sg/layout.tsx` (`AppShell`,
   Windows nsh draws the system caption buttons over the app and reports
   `titleBar().right`; macOS keeps the traffic lights and
   `FullSizeContentView`. sg's `behindWindow`/Windows blur materials need a
-  transparent window; with an opaque window the sg shell still paints its
-  token/fallback fills (verified visually in web evidence; native host
-  material remains a documented/window-verification gap).
+  transparent window; with an opaque window the sg shell only paints its
+  token/fallback fills when the consumer passes `nativeGlass={false}` (without
+  it macOS/Windows/iOS take the transparent-root nativeGlass branch and the
+  sidebar has only the OS window background; INTEGRATION §5). Keel passes
+  `nativeGlass={false}` on `NativeShell`; verified visually in web evidence;
+  native host material remains a documented/window-verification gap.
 - **Do not set `titleBar.controlsOffset`** when using either layout: both
   shells measure the runtime's `titleBar().left` / `titleBar().right` and
   reserve the room from the pane owning each edge (`NativeShell`'s sidebar band
@@ -124,7 +127,9 @@ Source references: `nsh-solid-glass/src/sg/layout.tsx` (`AppShell`,
   material and Windows 11 system blur; it is **not** used in Keel because on
   pinned nsh 0.10.1 it makes the Windows window frameless and removes caption
   buttons and `titleBar()`. The sg shell's fallback fills carry the sidebar in
-  an opaque window; native material parity is a recorded follow-up.
+  an opaque window only with explicit `nativeGlass={false}` (S2-A follow-up:
+  App.tsx passes it; without it the sidebar would have only the OS window
+  background, not a token fill); native material parity is a recorded follow-up.
 - `NativeShell` uses `windowBarHeight(desktop, titleBar().height, insets().top)`
   with `APP_BAR_HEIGHT = 44`; the existing Keel `48` height + `controlsOffset`
   is replaced by this contract in S2-A.
@@ -305,15 +310,15 @@ They expose `accessibilityLabel`/visible localized text only. Therefore:
   app-drawn fallback are superseded when S2-A lands (update that base spec in
   S2-A).
 - Remove `installWindowMaterial()` and Keel root `shellWindowSurface`
-  background: `NativeShell` paints its token/fallback background on every host;
-  the sg view materials (`macos={{ backdrop: { material: "sidebar", blending:
-  "behindWindow" } }}`, `windows={{ backdrop: { material: "blur" } }}`, `ios`)
-  are still applied inside sg, but with an opaque window they have no
-  behind-window surface (Windows 11 blur needs `transparent: true`, which this
-  slice rejects for the frameless caption loss). Evidence must state which
-  hosts were actually captured (web only here; macOS/Windows native UNCOVERED)
-  and must not claim NativeShell or `controls: "system"` owns the caption
-  buttons.
+  background: `NativeShell` paints its token/fallback background on every host
+  when Keel passes `nativeGlass={false}`; the sg view materials
+  (`macos={{ backdrop: { material: "sidebar", blending: "behindWindow" } }}`,
+  `windows={{ backdrop: { material: "blur" } }}`, `ios`) still exist inside sg
+  but the opaque window + `nativeGlass={false}` takes the token/fallback branch
+  (Windows 11 blur needs `transparent: true`, which this slice rejects for the
+  frameless caption loss). Evidence must state which hosts were actually
+  captured (web only here; macOS/Windows native UNCOVERED) and must not claim
+  NativeShell or `controls: "system"` owns the caption buttons.
 
 ## 6. Slice plan
 

@@ -3599,7 +3599,7 @@ Keel
   &quot;nativeHosts&quot;: {
     &quot;macos&quot;: {
       &quot;status&quot;: &quot;UNCOVERED&quot;,
-      &quot;reason&quot;: &quot;No AppKit capture host was available in this environment; the pinned sg split TitleBar / traffic-light path was not captured. The window is opaque (not transparent) so macOS traffic lights stay, but sg's behindWindow sidebar vibrancy does not apply and falls back to token fills. This is a host gap, not a web-fallback pass.&quot;
+      &quot;reason&quot;: &quot;No AppKit capture host was available in this environment; the pinned sg split TitleBar / traffic-light path was not captured. The window is opaque (not transparent) so macOS traffic lights stay; sg's behindWindow sidebar vibrancy does not apply. Correction (post-S2-A sg-v1.8.1 bump): the S2-A App.tsx did not pass NativeShell nativeGlass={false}, so on macOS/Windows/iOS the sidebar would have only the OS window background, not token fills; the bump passes nativeGlass={false} (INTEGRATION §5 fallback opt-in) and the native host remains UNCOVERED.&quot;
     },
     &quot;windows&quot;: {
       &quot;status&quot;: &quot;DOCUMENTED_NOT_CAPTURED&quot;,
@@ -3621,7 +3621,7 @@ Keel
     &quot;Desktop location P2: the active-session toolbar still shows 工作台 › &lt;会话&gt; next to the session title (adds workspace context, close to a duplicate title); recorded for S2-C.&quot;,
     &quot;Residual path: desktop location and plugin capsule spacing are known visual follow-ups; no P1.&quot;,
     &quot;Plugin top-band spacing P2: the plugin capsule/contribution spacing inside headerMeta is left as-is in S2-A; recorded for S2-C/plugin follow-up.&quot;,
-    &quot;Resolved 390 list P2: on 390 returning to the list keeps the previous session title in the NativeShell toolbar (no list face title yet); recorded for S2-C.&quot;,
+    &quot;Open 390 list P2 (S2-C follow-up): on 390 returning to the list keeps the previous session title in the NativeShell toolbar (no list face title yet); recorded for S2-C, not resolved in S2-A.&quot;,
     &quot;AuthGate root overlays: NoticeToasts/DeleteConfirm/ShareDialog/BotDialogs and SystemBarOverlays stay at the app root outside NativeShell, including on the unauthenticated face; same as before S2-A.&quot;,
     &quot;Upstream sg wording: the sg-v1.7.0 built-in collapse control's default English label reads 'Collapse sidebar' while Keel passes localized labels; no Keel override added.&quot;,
     &quot;Three comment-only solid-glass-lint-ignore standard-select opt-outs exist in S2-A: web/src/ui/kit/components/combobox.tsx, web/src/ui/kit/components/select.tsx and web/src/open-intelligent/ui/menus.tsx; all three wrap nsh/base Select/Combobox and the repo-wide sg lint fails without them.&quot;,

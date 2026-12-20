@@ -263,7 +263,7 @@ stock `nsh/base` `TitleBar` 拖动条（Web 登录页不渲染该条），不依
 否则隐藏标题栏的 native 窗口在登录前无法用鼠标拖动。
 Keel MUST NOT 再创建 `SystemBar`/自定义产品 `TitleBar`，也 MUST NOT
 在启动时调用 `installWindowMaterial()` 或绘制根壳材质背景；NativeShell 在所有宿主绘制 token
-背景（不透明窗口下 sg 的 view 材质回退到 token 填充）。
+背景，不透明窗口下显式传 `nativeGlass={false}` 选择 sg 的 view 材质回退到 token 填充。
 
 #### Scenario: macOS 隐藏标题栏
 - **WHEN** macOS 客户端打开主窗口

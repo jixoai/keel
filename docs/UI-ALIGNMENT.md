@@ -338,7 +338,14 @@ kit 语义**——同一个 `ResizePaneGrip`、同一组 `resizeHandleStepPx` �
   同页 trip 回归；报告记录真实 head SHA 并内嵌长会话 TUI 守门结果
   （`openspec/changes/keel-pane-resize/evidence/index.html`）。
 
-## 8. 外壳材质与一级导航（issue #381）
+## 8. 外壳材质与一级导航（issue #381；S2-A NativeShell 迁移后已被取代）
+
+> **SUPERSEDED（S2-A #528，2026-12-20）**：本节记录的是 S2-A 之前的 Keel
+> 自绘材质计划（`materials.ts`/`resolveShellMaterial`）与 208px 自绘一级导航/系统栏。
+> S2-A 已用 pinned sg `NativeShell` 取代系统栏与一级导航（当前行为与规范以
+> `openspec/specs/app-shell/spec.md`「NativeShell 外壳材质按宿主解析」「移动端一级导航的
+> tab + 更多」及 `openspec/changes/keel-s2-sg-shell/` 为准）；`materials.ts` 仅作为
+> S4 前的废弃代码保留。以下内容只作历史记录，**不再是当前实现约束**。
 
 一级导航、二级导航与系统栏/工作区 header 不再绘制不透明底色。`web/src/ui/kit/layout/materials.ts`
 把宿主解析为一个显式材质计划（纯函数，单测在 `src/ui/kit/layout/materials.test.ts`）：
