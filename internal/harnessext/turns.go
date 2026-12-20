@@ -336,6 +336,8 @@ type localRun struct {
 	scope     kernel.Scope
 	runID     string
 	attemptID string
+	key       attemptRunKey
+	hasKey    bool
 }
 
 type overlayEntry struct {
@@ -438,11 +440,18 @@ func (c *RunControl) beginLocalRun(parent context.Context, scope kernel.Scope, r
 			hasKey = true
 		}
 	}
+	entry.key, entry.hasKey = key, hasKey
+	var previous *localRun
 	c.mu.Lock()
-	if previous := c.local[scope]; previous != nil {
+	previous = c.local[scope]
+	if previous != nil {
 		// A newer attempt replaced an old registration (should not happen with
-		// the lease fence, but never leak the old one).
-		previous.once.Do(func() { close(previous.done) })
+		// the lease fence, but never leak the old one). Delete its exact-attempt
+		// key here; close its waiters after unlocking so a concurrent finish
+		// cannot deadlock on c.mu inside its own Once.
+		if previous.hasKey && c.localAttempts[previous.key] == previous {
+			delete(c.localAttempts, previous.key)
+		}
 	}
 	c.local[scope] = entry
 	if hasKey {
@@ -450,6 +459,9 @@ func (c *RunControl) beginLocalRun(parent context.Context, scope kernel.Scope, r
 	}
 	delete(c.overlay, scope)
 	c.mu.Unlock()
+	if previous != nil {
+		previous.once.Do(func() { close(previous.done) })
+	}
 
 	finish := func(outcome string) {
 		entry.once.Do(func() {

@@ -205,3 +205,72 @@ func TestLifecycleRecoverSpawnTimeoutIsNotRecovered(t *testing.T) {
 		})
 	}
 }
+
+func TestLifecycleRecoverSpawnTimeoutUsesRunClockAndClearsDanglingHead(t *testing.T) {
+	for name, st := range lifecycleBackends(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			tenant := lcTenant(t, st)
+			now := time.Now().UTC()
+
+			parentSession, parentCard := lcSessionWithCard(t, st, tenant)
+			parentRun, err := st.CreateRun(ctx, CreateRunRequest{
+				TenantID: tenant, SessionID: parentSession, TaskID: parentCard.TaskID,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			child := lcSession(t, st, tenant)
+			card, err := st.EnsureTaskCard(ctx, tenant, child, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			placeholder, err := st.CreateSpawnPlaceholder(ctx, SpawnPlaceholderRequest{
+				TenantID: tenant, SessionID: child, TaskID: card.TaskID,
+				Kind: RunKindSubagent, SpawnParentSessionID: parentSession,
+				SpawnParentRunID: parentRun.Run.RunID, SpawnRootRunID: parentRun.Run.RunID,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// A recent session touch must not postpone the placeholder timeout;
+			// the Run's creation is the clock.
+			oldRun := now.Add(-2 * time.Hour)
+			lcExec(t, st, tenant, func(ctx context.Context, e *lcEngine) error {
+				q := fmt.Sprintf(`UPDATE runs SET created_at = %s WHERE tenant_id = %s AND run_id = %s`,
+					e.d.p(1), e.d.p(2), e.d.p(3))
+				_, err := e.tx.Exec(ctx, q, e.d.timeArg(oldRun), e.d.uuidArg(tenant), e.d.uuidArg(placeholder.RunID))
+				return err
+			})
+			lcExec(t, st, tenant, func(ctx context.Context, e *lcEngine) error {
+				q := fmt.Sprintf(`UPDATE sessions SET updated_at = %s WHERE tenant_id = %s AND session_id = %s`,
+					e.d.p(1), e.d.p(2), e.d.p(3))
+				_, err := e.tx.Exec(ctx, q, e.d.timeArg(now), e.d.uuidArg(tenant), e.d.uuidArg(child))
+				return err
+			})
+			targets, err := st.RecoverSpawnTimeouts(ctx, tenant, now.Add(-time.Hour), 10)
+			if err != nil || len(targets) != 1 || targets[0].RunID != placeholder.RunID {
+				t.Fatalf("run-clock timeout = %+v err=%v", targets, err)
+			}
+
+			// A corrupt pending spawn state with a dangling head is canceled and
+			// the pointer cleared, not left for the next sweep forever.
+			dangling := lcSession(t, st, tenant)
+			lcExec(t, st, tenant, func(ctx context.Context, e *lcEngine) error {
+				q := fmt.Sprintf(`UPDATE sessions SET spawn_state = 'pending', head_run_id = %s,
+					updated_at = %s WHERE tenant_id = %s AND session_id = %s`,
+					e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4))
+				_, err := e.tx.Exec(ctx, q, e.d.uuidArg(uuid.New()), e.d.timeArg(now.Add(-2*time.Hour)),
+					e.d.uuidArg(tenant), e.d.uuidArg(dangling))
+				return err
+			})
+			if _, err := st.RecoverSpawnTimeouts(ctx, tenant, now, 10); err != nil {
+				t.Fatalf("dangling head sweep: %v", err)
+			}
+			state, err := st.GetSessionRunState(ctx, tenant, dangling)
+			if err != nil || state.SpawnState != SpawnStateCanceled || state.HeadRunID != nil {
+				t.Fatalf("dangling head state = %+v err=%v", state, err)
+			}
+		})
+	}
+}

@@ -1950,7 +1950,11 @@ class BotAccessStore {
       this.runStopNotice.set(
         result.cancelled
           ? "已发出停止信号：队长与成员会收到停止；已完成的会话保留。"
-          : result.detail || "服务端接受了停止请求，但没有报告已取消的会话。",
+          : result.accepted && result.allTerminal === false
+            ? "已接受停止请求：本地运行正在收敛，稍后刷新可见最终状态。"
+            : result.accepted && result.targetCount === 0
+              ? "没有需要停止的原生运行（可能已终态，或该会话由外部后端运行）。"
+              : result.detail || "服务端接受了停止请求，但没有报告已取消的会话。",
       );
       return result;
     } catch (error) {
@@ -1993,7 +1997,11 @@ class BotAccessStore {
         ? stopped > 0
           ? `已取消 ${stopped} 个子会话（含未终态后代）。`
           : "已取消子代理及其未终态子树。"
-        : result.detail || "服务端接受了取消请求，但没有报告已取消。";
+        : result.accepted && result.allTerminal === false
+          ? "已接受子代理停止请求：运行正在收敛，稍后刷新可见最终状态。"
+          : result.accepted && result.targetCount === 0
+            ? "没有需要停止的子代理运行（可能已终态）。"
+            : result.detail || "服务端接受了取消请求，但没有报告已取消。";
       this.nodeActionNotice.set({ sessionId, message });
       await this.reloadRunKeepNode(node);
     } catch (error) {

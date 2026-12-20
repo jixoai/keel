@@ -55,7 +55,8 @@
       moves the deadline, restart rebuilds paused state from the same store,
       pause/resume/extend idempotency, terminal refusal.
 - [x] 4.3 `internal/harnessapi`: HTTP stream snapshot/opened/answered/timeout/
-      cancel frames (cancel through `POST /v1/sessions/{id}/cancel`);
+      cancel frames (cancel through `POST /v1/sessions/{id}/stop` requestId and
+      target-scoped `CancelTargets`);
       `Last-Event-ID` reconnect; read-denied stream is 403 before SSE headers;
       deadline permission denial; pause/resume/extend responses; invalid
       mode/seconds 400; unknown decision 404; terminal 409.

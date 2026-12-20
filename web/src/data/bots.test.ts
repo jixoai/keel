@@ -14,6 +14,30 @@ afterEach(() => {
   botAccess.resetForTest();
 });
 
+test("run-page stop uses the child session and reports accepted 202", async () => {
+  const seen: string[] = [];
+  store.setIdentityTransport({
+    async listAccounts() {
+      return page;
+    },
+    async cancelSession(sessionId: string) {
+      seen.push(sessionId);
+      return {
+        status: "canceling",
+        runStatus: "canceling",
+        cancelled: false,
+        accepted: true,
+        allTerminal: false,
+        targetCount: 1,
+      };
+    },
+  });
+  const result = await botAccess.stopRun("child-session-1");
+  expect(seen).toEqual(["child-session-1"]);
+  expect(result?.accepted).toBe(true);
+  expect(botAccess.runStopNotice() ?? "").toContain("已接受停止请求");
+});
+
 test("Bot create: a 409's username field and message survive humanWriteError", async () => {
   const transport: IdentityApi = {
     async listAccounts() {

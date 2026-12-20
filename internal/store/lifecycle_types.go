@@ -246,7 +246,12 @@ type SpawnAttachRequest struct {
 // StopScope names the target set of one stop request. ResourceID is the route
 // resource id included in the canonical scope_hash.
 type StopScope struct {
-	Kind       string
+	Kind string
+	// Route names the HTTP/external route that produced the scope. It is part
+	// of scope_hash so the subagent route and an explicit session_subtree stop
+	// on the same child cannot replay each other's request id. Empty derives
+	// the route from Kind for store-level callers.
+	Route      string
 	ResourceID uuid.UUID
 	RunID      *uuid.UUID
 	SessionID  *uuid.UUID
@@ -381,16 +386,31 @@ func ValidQueueBlockReason(reason string) bool {
 	return false
 }
 
-// stopScopeHash is SHA-256 over canonical JSON {scope_kind, resource_id,
-// tenant_id}; the route resource id is part of the hash so the same requestId
-// on another route/scope conflicts instead of replaying.
+// stopScopeHash is SHA-256 over canonical JSON {route, scope_kind,
+// resource_id, tenant_id}; the route kind and resource id make the same
+// requestId on another route/scope conflict instead of replaying.
 func stopScopeHash(tenantID uuid.UUID, scope StopScope) string {
 	type scopeHashInput struct {
+		Route      string `json:"route"`
 		ScopeKind  string `json:"scope_kind"`
 		ResourceID string `json:"resource_id"`
 		TenantID   string `json:"tenant_id"`
 	}
+	route := scope.Route
+	if route == "" {
+		switch scope.Kind {
+		case StopScopeSession, StopScopeSessionSubtree:
+			route = "session"
+		case StopScopeRun, StopScopeRootRun:
+			route = "run"
+		case StopScopeTenant:
+			route = "tenant"
+		default:
+			route = scope.Kind
+		}
+	}
 	raw, _ := json.Marshal(scopeHashInput{
+		Route:      route,
 		ScopeKind:  scope.Kind,
 		ResourceID: scope.ResourceID.String(),
 		TenantID:   tenantID.String(),

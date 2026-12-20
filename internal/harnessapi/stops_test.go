@@ -415,6 +415,13 @@ func TestSubagentCancelStopsChildSubtreeOnly(t *testing.T) {
 	if code != http.StatusOK || replay.StopID != first.StopID || replay.Epoch != first.Epoch {
 		t.Fatalf("child replay = %d %+v", code, replay)
 	}
+	// The same request id through the session route on the same child is a
+	// different route and must conflict, not replay.
+	if code, errBody := env.postRaw(t, "/v1/sessions/"+child.String()+"/stop",
+		map[string]any{"requestId": "child-stop", "scope": "session_subtree"}); code != http.StatusConflict ||
+		errBody["code"] != "stop_request_conflict" {
+		t.Fatalf("subagent/session route collision = %d %v", code, errBody)
+	}
 	// Reusing the id for another child is the route/scope conflict.
 	if code, errBody := env.postRaw(t, "/v1/subagents/"+sibling.String()+"/cancel",
 		map[string]any{"requestId": "child-stop"}); code != http.StatusConflict ||
@@ -485,6 +492,44 @@ func TestStopRootRunMismatchIsRejectedWithoutBatch(t *testing.T) {
 	}
 }
 
+func TestStopExternalSessionRefused(t *testing.T) {
+	env := newStopEnv(t)
+	session := uuid.New()
+	if _, err := env.st.CreateExternalSession(env.ctx, env.tenant, session, store.ExternalMarks{Backend: "dsh"}); err != nil {
+		t.Fatalf("create external session: %v", err)
+	}
+	code, body := env.postRaw(t, "/v1/sessions/"+session.String()+"/stop",
+		map[string]any{"requestId": "external-stop", "scope": "session"})
+	if code != http.StatusConflict || body["code"] != "external_session" {
+		t.Fatalf("external session stop = %d %v", code, body)
+	}
+	if epoch, err := env.st.GetTenantStopEpoch(env.ctx, env.tenant); err != nil || epoch != 0 {
+		t.Fatalf("external stop epoch = %d err=%v, want 0", epoch, err)
+	}
+}
+
+func TestStopLineageTooDeepIsTyped(t *testing.T) {
+	env := newStopEnv(t)
+	parent, _ := env.newSession(t)
+	for i := 0; i < 64; i++ {
+		child := uuid.New()
+		if err := env.st.CreateSession(env.ctx, env.tenant, child); err != nil {
+			t.Fatal(err)
+		}
+		if err := env.st.RecordSubagentLink(env.ctx, store.SubagentLinkRow{
+			TenantID: env.tenant, SessionID: child, ParentSessionID: parent,
+			ModeID: "subagent", Depth: 1, MaxDepth: 4, MaxChildren: 1000,
+		}); err != nil {
+			t.Fatalf("record child %d: %v", i, err)
+		}
+	}
+	code, body := env.postRaw(t, "/v1/sessions/"+parent.String()+"/stop",
+		map[string]any{"requestId": "lineage-overflow", "scope": "session_subtree"})
+	if code != http.StatusBadRequest || body["code"] != "lineage_too_deep" {
+		t.Fatalf("lineage overflow = %d %v", code, body)
+	}
+}
+
 func stopTestJSON(t *testing.T, value any) []byte {
 	t.Helper()
 	raw, err := json.Marshal(value)
@@ -492,4 +537,33 @@ func stopTestJSON(t *testing.T, value any) []byte {
 		t.Fatal(err)
 	}
 	return raw
+}
+
+func TestRunStopCancelsParentSessionDecisionAttributedToChildRun(t *testing.T) {
+	env := newStopEnv(t)
+	parent, _ := env.newSession(t)
+	child, childCard := env.newSession(t)
+	childRun := env.newRun(t, child, childCard)
+	if err := env.st.RecordSubagentLink(env.ctx, store.SubagentLinkRow{
+		TenantID: env.tenant, SessionID: child, ParentSessionID: parent,
+		ModeID: "subagent", Depth: 1, MaxDepth: 4, MaxChildren: 8,
+	}); err != nil {
+		t.Fatalf("record child link: %v", err)
+	}
+	decision, _, err := env.decisions.Open(env.ctx, harnessext.OpenDecisionRequest{
+		TenantID: env.tenant, SessionID: parent, RunID: childRun.RunID.String(),
+		RequestID: "guardian-child-run", Prompt: "Allow child sandbox?",
+		Options: []harnessext.DecisionOption{{ID: "allow"}, {ID: "deny"}},
+	})
+	if err != nil {
+		t.Fatalf("open parent decision: %v", err)
+	}
+	code, body := env.post(t, "/v1/runs/"+childRun.RunID.String()+"/stop",
+		map[string]any{"requestId": "child-run-stop"})
+	if code != http.StatusOK || body.DecisionsCancelled != 1 {
+		t.Fatalf("child run stop = %d %+v", code, body)
+	}
+	if got, ok := env.decisions.Get(env.ctx, env.tenant, parent, uuid.MustParse(decision.DecisionID)); !ok || got.Status != harnessext.DecisionCancelled {
+		t.Fatalf("parent decision = %+v ok=%v, want cancelled", got, ok)
+	}
 }

@@ -410,6 +410,8 @@ func (m *MRTR) elicit(ctx context.Context, server, key string, input mcp.InputRe
 	decision, _, err := decisions.Open(ctx, harnessext.OpenDecisionRequest{
 		TenantID:      tenantID,
 		SessionID:     sessionID,
+		RunID:         scope.RunID,
+		AttemptID:     scope.AttemptID,
 		RequestID:     requestID,
 		Kind:          "mcp.elicitation",
 		Prompt:        plan.prompt,

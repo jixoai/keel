@@ -4470,7 +4470,7 @@ export class KeelHttp implements SettingsApi, BoardApi {
     const response = await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}/stop`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ requestId: newStopRequestId(), scope: "session", reason: "run page: stop" }),
+      body: JSON.stringify({ requestId: newStopRequestId(), scope: "session_subtree", reason: "run page: stop" }),
     });
     return parseSessionCancel(await response.json());
   }
@@ -4808,7 +4808,7 @@ export class HttpCommands implements UiCommands {
     await this.http.request(`/v1/sessions/${encodeURIComponent(this.sessionId)}/stop`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ requestId: newStopRequestId(), scope: "session", reason: "surface: stop" }),
+      body: JSON.stringify({ requestId: newStopRequestId(), scope: "session_subtree", reason: "surface: stop" }),
     });
   }
 

@@ -349,6 +349,33 @@ func TestLifecycleStopSubtreeOverflowAndHTTPChild(t *testing.T) {
 				t.Fatalf("standalone after subtree stop = %+v err=%v", row, err)
 			}
 
+			// A child linked only by the legacy subagent_parent_session_id
+			// projection (no spawn_parent_session_id) is still in the subtree.
+			legacySession, legacyCard := lcSessionWithCard(t, st, tenant)
+			legacyRun, _ := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: legacySession, TaskID: legacyCard.TaskID})
+			if err := st.RecordSubagentLink(ctx, SubagentLinkRow{
+				TenantID: tenant, SessionID: legacySession, ParentSessionID: parentSession,
+				ModeID: "subagent", Depth: 1, MaxDepth: 4, MaxChildren: 10,
+			}); err != nil {
+				t.Fatalf("record legacy child link: %v", err)
+			}
+			lcExec(t, st, tenant, func(ctx context.Context, e *lcEngine) error {
+				q := fmt.Sprintf(`UPDATE sessions SET spawn_parent_session_id = NULL
+					WHERE tenant_id = %s AND session_id = %s`, e.d.p(1), e.d.p(2))
+				_, err := e.tx.Exec(ctx, q, e.d.uuidArg(tenant), e.d.uuidArg(legacySession))
+				return err
+			})
+			legacyStop, err := st.BeginStop(ctx, BeginStopRequest{
+				TenantID: tenant, RequestID: "legacy-child",
+				Scope: StopScope{Kind: StopScopeSessionSubtree, SessionID: &parentSession},
+			})
+			if err != nil {
+				t.Fatalf("legacy child subtree stop: %v", err)
+			}
+			if _, ok := lcTargetsByRun(legacyStop)[legacyRun.Run.RunID]; !ok {
+				t.Fatalf("legacy child target missing: %+v", legacyStop.Targets)
+			}
+
 			// More than 64 sessions fails closed before any stop batch/epoch commits.
 			overflowTenant := lcTenant(t, st)
 			overflowParent, _ := lcSessionWithCard(t, st, overflowTenant)

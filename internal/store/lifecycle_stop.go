@@ -233,7 +233,7 @@ type stopTargetApplyResult struct {
 // instead of silently dropping a target. A `canceling` candidate intentionally
 // writes the same value: the no-op UPDATE ... RETURNING still proves the target
 // entered the affected row set.
-func (e *lcEngine) updateRunStatusOnStop(ctx context.Context, runID uuid.UUID, status, reason string, allowed ...string) (string, error) {
+func (e *lcEngine) updateRunStatusOnStop(ctx context.Context, runID uuid.UUID, status string, allowed ...string) (string, error) {
 	if len(allowed) == 0 {
 		return "", ErrInvalidStopScope
 	}
@@ -241,16 +241,15 @@ func (e *lcEngine) updateRunStatusOnStop(ctx context.Context, runID uuid.UUID, s
 	for _, candidate := range allowed {
 		quoted = append(quoted, "'"+candidate+"'")
 	}
+	// The operator's reason lives in run_cancels and the stop event, never in
+	// runs.last_error: a canceled Run is not an errored Run.
 	q := fmt.Sprintf(`UPDATE runs SET status = %s, queue_reason = NULL,
-		queue_block_reason = NULL,
-		last_error = CASE WHEN %s <> '' THEN %s ELSE last_error END,
-		updated_at = %s
+		queue_block_reason = NULL, updated_at = %s
 		WHERE tenant_id = %s AND run_id = %s AND status IN (%s)
 		RETURNING status`,
-		e.d.p(1), e.d.p(2), e.d.p(2), e.d.p(3), e.d.p(4), e.d.p(5),
-		strings.Join(quoted, ","))
+		e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4), strings.Join(quoted, ","))
 	var updated string
-	if err := e.tx.QueryRow(ctx, q, status, reason, e.d.timeArg(e.now()),
+	if err := e.tx.QueryRow(ctx, q, status, e.d.timeArg(e.now()),
 		e.d.uuidArg(e.tenantID), e.d.uuidArg(runID)).Scan(&updated); err != nil {
 		if errors.Is(err, storage.ErrNotFound) || errors.Is(err, ErrNotFound) {
 			return "", fmt.Errorf("store: stop target %s changed under lock", runID)
@@ -273,7 +272,7 @@ func (e *lcEngine) applyStopTarget(ctx context.Context, stopID uuid.UUID, epoch 
 		// and this statement proves it still carries the status the lock saw.
 		// queued/pending targets never select a historical attempt; the queue
 		// fields leave with the status in one mutation.
-		updated, err := e.updateRunStatusOnStop(ctx, cand.RunID, RunStatusCanceled, req.Reason,
+		updated, err := e.updateRunStatusOnStop(ctx, cand.RunID, RunStatusCanceled,
 			RunStatusQueued, RunStatusPending)
 		if err != nil {
 			return stopTargetApplyResult{}, err
@@ -302,7 +301,7 @@ func (e *lcEngine) applyStopTarget(ctx context.Context, stopID uuid.UUID, epoch 
 				}
 				// The canceling branch intentionally writes the same status so a
 				// stop-before-stop target still enters the returned row set.
-				updated, err := e.updateRunStatusOnStop(ctx, cand.RunID, RunStatusCanceling, "",
+				updated, err := e.updateRunStatusOnStop(ctx, cand.RunID, RunStatusCanceling,
 					RunStatusRunning, RunStatusCanceling)
 				if err != nil {
 					return stopTargetApplyResult{}, err
@@ -322,7 +321,7 @@ func (e *lcEngine) applyStopTarget(ctx context.Context, stopID uuid.UUID, epoch 
 				if tag.RowsAffected() != 1 {
 					return stopTargetApplyResult{}, fmt.Errorf("store: expired attempt %s changed under lock", active.AttemptID)
 				}
-				updated, err := e.updateRunStatusOnStop(ctx, cand.RunID, RunStatusCanceled, req.Reason,
+				updated, err := e.updateRunStatusOnStop(ctx, cand.RunID, RunStatusCanceled,
 					RunStatusRunning, RunStatusCanceling)
 				if err != nil {
 					return stopTargetApplyResult{}, err
@@ -350,7 +349,7 @@ func (e *lcEngine) applyStopTarget(ctx context.Context, stopID uuid.UUID, epoch 
 			} else {
 				outcome = CancelOutcomeAttemptMissing
 			}
-			updated, err := e.updateRunStatusOnStop(ctx, cand.RunID, RunStatusCanceled, req.Reason,
+			updated, err := e.updateRunStatusOnStop(ctx, cand.RunID, RunStatusCanceled,
 				RunStatusRunning, RunStatusCanceling)
 			if err != nil {
 				return stopTargetApplyResult{}, err
@@ -441,7 +440,11 @@ func (e *lcEngine) applyStopTarget(ctx context.Context, stopID uuid.UUID, epoch 
 
 	headTerminated := false
 	if statusAfter == RunStatusCanceled {
-		if state, ok := e.sessionStateForStop(ctx, cand.SessionID); ok && state.HeadRunID != nil && *state.HeadRunID == cand.RunID {
+		state, err := e.sessionStateForStop(ctx, cand.SessionID)
+		if err != nil {
+			return stopTargetApplyResult{}, err
+		}
+		if state.HeadRunID != nil && *state.HeadRunID == cand.RunID {
 			headTerminated = true
 		}
 	}
@@ -457,12 +460,12 @@ func (e *lcEngine) applyStopTarget(ctx context.Context, stopID uuid.UUID, epoch 
 
 // sessionStateForStop reads the current head pointer inside the locked
 // transaction; the caller already locked the session row in beginStop.
-func (e *lcEngine) sessionStateForStop(ctx context.Context, sessionID uuid.UUID) (SessionRunState, bool) {
+func (e *lcEngine) sessionStateForStop(ctx context.Context, sessionID uuid.UUID) (SessionRunState, error) {
 	state, err := e.readSession(ctx, sessionID)
 	if err != nil {
-		return SessionRunState{}, false
+		return SessionRunState{}, fmt.Errorf("store: read stop target session: %w", err)
 	}
-	return state, true
+	return state, nil
 }
 
 type activeAttemptStop struct {
@@ -551,14 +554,19 @@ func (e *lcEngine) validateStopScopeResource(ctx context.Context, scope StopScop
 			return ErrStopRouteMismatch
 		}
 	case StopScopeSession, StopScopeSessionSubtree:
-		var one int64
-		q := fmt.Sprintf(`SELECT 1 FROM sessions WHERE tenant_id = %s AND session_id = %s`,
-			e.d.p(1), e.d.p(2))
-		if err := e.tx.QueryRow(ctx, q, e.d.uuidArg(e.tenantID), e.d.uuidArg(*scope.SessionID)).Scan(&one); err != nil {
+		var owner string
+		q := fmt.Sprintf(`SELECT COALESCE(state_owner, 'keel') FROM sessions
+			WHERE tenant_id = %s AND session_id = %s`, e.d.p(1), e.d.p(2))
+		if err := e.tx.QueryRow(ctx, q, e.d.uuidArg(e.tenantID), e.d.uuidArg(*scope.SessionID)).Scan(&owner); err != nil {
 			if errors.Is(err, storage.ErrNotFound) || errors.Is(err, ErrNotFound) {
 				return ErrStopScopeNotFound
 			}
 			return err
+		}
+		// External sessions have no native Runs. A stop must keep the old
+		// explicit refusal instead of returning a false 200 with no targets.
+		if owner == StateOwnerExternal {
+			return ErrExternalSession
 		}
 	case StopScopeTenant:
 		return nil
@@ -772,10 +780,16 @@ func (e *lcEngine) expandSessionSubtree(ctx context.Context, rootSession uuid.UU
 		sort.Slice(snapshot, func(i, j int) bool { return snapshot[i].String() < snapshot[j].String() })
 		added := false
 		for _, sid := range snapshot {
-			// (a) direct session parent edge.
+			// (a) direct session parent edge. `subagent_parent_session_id` is the
+			// pre-durable projection written before spawn_parent_session_id
+			// existed; including it keeps already-linked children stop-visible
+			// without a migration backfill.
 			q1 := fmt.Sprintf(`SELECT session_id FROM sessions
-				WHERE tenant_id = %s AND spawn_parent_session_id = %s`, e.d.p(1), e.d.p(2))
-			if err := e.collectSessionIDs(ctx, q1, set, &added, e.d.uuidArg(e.tenantID), e.d.uuidArg(sid)); err != nil {
+				WHERE tenant_id = %s AND (spawn_parent_session_id = %s
+				      OR subagent_parent_session_id = %s)`,
+				e.d.p(1), e.d.p(2), e.d.p(3))
+			if err := e.collectSessionIDs(ctx, q1, set, &added, e.d.uuidArg(e.tenantID),
+				e.d.uuidArg(sid), e.d.uuidArg(sid)); err != nil {
 				return err
 			}
 			// (b) spawn parent run edge pointing at any Run of this session.
@@ -889,8 +903,9 @@ func (e *lcEngine) lockStopCandidates(ctx context.Context, scope StopScope, sess
 
 // ListRunCancels returns one stop batch's target rows (tests/diagnostics).
 func (s *Store) ListRunCancels(ctx context.Context, tenantID, stopID uuid.UUID) ([]RunCancelRecord, error) {
-	out := make([]RunCancelRecord, 0)
+	var out []RunCancelRecord
 	err := s.runLifecycleTx(ctx, tenantID, func(e *lcEngine) error {
+		records := make([]RunCancelRecord, 0)
 		q := fmt.Sprintf(`SELECT stop_id, run_id, attempt_id, epoch, status_before,
 			status_after, reason, requested_at FROM run_cancels
 			WHERE tenant_id = %s AND stop_id = %s ORDER BY run_id`, e.d.p(1), e.d.p(2))
@@ -922,9 +937,13 @@ func (s *Store) ListRunCancels(ctx context.Context, tenantID, stopID uuid.UUID) 
 				}
 			}
 			rec.RequestedAt = e.scanTime(requestedRaw)
-			out = append(out, rec)
+			records = append(records, rec)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		out = records
+		return nil
 	})
 	return out, err
 }

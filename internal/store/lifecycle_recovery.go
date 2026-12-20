@@ -36,8 +36,12 @@ func (s *Store) RecoverCancelingRuns(ctx context.Context, tenantID uuid.UUID, li
 	if tenantID == uuid.Nil {
 		return nil, ErrNoTenantScope
 	}
-	out := make([]StopTarget, 0)
+	var recovered []StopTarget
 	err := s.runLifecycleTx(ctx, tenantID, func(e *lcEngine) error {
+		// Build a fresh slice per attempt: the lifecycle transaction may retry
+		// after a commit failure, and appending to the outer slice would duplicate
+		// targets and trip the limit early.
+		out := make([]StopTarget, 0)
 		sessionIDs, err := e.cancelingSessionIDs(ctx, limit)
 		if err != nil {
 			return err
@@ -71,12 +75,13 @@ func (s *Store) RecoverCancelingRuns(ctx context.Context, tenantID uuid.UUID, li
 				}
 			}
 		}
+		recovered = out
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	return recovered, nil
 }
 
 func (e *lcEngine) cancelingSessionIDs(ctx context.Context, limit int) ([]uuid.UUID, error) {
@@ -187,7 +192,7 @@ func (e *lcEngine) recoverCancelingRunLocked(ctx context.Context, state *Session
 		attemptID, attemptStatus, hasAttempt = &aid, hist.Status, true
 	}
 	outcome := recoveryOutcome(run, attemptStatus, hasAttempt)
-	updated, err := e.updateRunStatusOnStop(ctx, run.RunID, RunStatusCanceled, "", RunStatusCanceling)
+	updated, err := e.updateRunStatusOnStop(ctx, run.RunID, RunStatusCanceled, RunStatusCanceling)
 	if err != nil {
 		return StopTarget{}, false, err
 	}
@@ -243,11 +248,18 @@ func (s *Store) RecoverSpawnTimeouts(ctx context.Context, tenantID uuid.UUID, be
 	if tenantID == uuid.Nil {
 		return nil, ErrNoTenantScope
 	}
-	out := make([]StopTarget, 0)
+	var recovered []StopTarget
 	err := s.runLifecycleTx(ctx, tenantID, func(e *lcEngine) error {
-		q := fmt.Sprintf(`SELECT session_id FROM sessions
-			WHERE tenant_id = %s AND spawn_state = 'pending' AND updated_at < %s
-			ORDER BY session_id LIMIT %s`, e.d.p(1), e.d.p(2), e.d.p(3))
+		out := make([]StopTarget, 0)
+		// The placeholder Run's creation is the timeout clock, not
+		// sessions.updated_at (an unrelated session touch must not postpone it).
+		// A missing head falls back to the session row so corruption still ages
+		// out instead of leaking forever.
+		q := fmt.Sprintf(`SELECT s.session_id FROM sessions s
+			LEFT JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+			WHERE s.tenant_id = %s AND s.spawn_state = 'pending'
+			  AND COALESCE(r.created_at, s.updated_at) < %s
+			ORDER BY s.session_id LIMIT %s`, e.d.p(1), e.d.p(2), e.d.p(3))
 		rows, err := e.tx.Query(ctx, q, e.d.uuidArg(e.tenantID), e.d.timeArg(before), limit)
 		if err != nil {
 			return fmt.Errorf("store: list spawn timeouts: %w", err)
@@ -282,13 +294,19 @@ func (s *Store) RecoverSpawnTimeouts(ctx context.Context, tenantID uuid.UUID, be
 			if err != nil {
 				return err
 			}
-			if state.SpawnState != SpawnStatePending || state.HeadRunID == nil {
+			if state.SpawnState != SpawnStatePending {
+				continue
+			}
+			if state.HeadRunID == nil {
+				if err := e.setSpawnState(ctx, sessionID, SpawnStateCanceled); err != nil {
+					return err
+				}
 				continue
 			}
 			run, err := e.getRun(ctx, *state.HeadRunID, true)
 			if err != nil {
 				if errors.Is(err, ErrRunNotFound) {
-					if err := e.setSpawnState(ctx, sessionID, SpawnStateCanceled); err != nil {
+					if err := e.clearSpawnHeadLocked(ctx, sessionID); err != nil {
 						return err
 					}
 					continue
@@ -296,7 +314,7 @@ func (s *Store) RecoverSpawnTimeouts(ctx context.Context, tenantID uuid.UUID, be
 				return err
 			}
 			if !isSpawnPlaceholder(run) {
-				if err := e.setSpawnState(ctx, sessionID, SpawnStateCanceled); err != nil {
+				if err := e.clearSpawnHeadLocked(ctx, sessionID); err != nil {
 					return err
 				}
 				continue
@@ -310,10 +328,21 @@ func (s *Store) RecoverSpawnTimeouts(ctx context.Context, tenantID uuid.UUID, be
 				Status: RunStatusCanceled, Terminal: true,
 			})
 		}
+		recovered = out
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	return recovered, nil
+}
+
+// clearSpawnHeadLocked cancels a corrupt pending spawn state whose head is
+// missing or no longer a spawn placeholder, and drops the dangling pointer.
+func (e *lcEngine) clearSpawnHeadLocked(ctx context.Context, sessionID uuid.UUID) error {
+	q := fmt.Sprintf(`UPDATE sessions SET spawn_state = 'canceled', head_run_id = NULL,
+		updated_at = %s WHERE tenant_id = %s AND session_id = %s`,
+		e.d.p(1), e.d.p(2), e.d.p(3))
+	_, err := e.tx.Exec(ctx, q, e.d.timeArg(e.now()), e.d.uuidArg(e.tenantID), e.d.uuidArg(sessionID))
+	return err
 }

@@ -90,7 +90,7 @@ func (s *Server) stopSession(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	s.executeStop(w, r, tenantID, stopRouteSession, sessionID, body)
+	s.executeStop(w, r, tenantID, stopRouteSession, sessionID, body, nil)
 }
 
 // stopRun handles POST /v1/runs/{id}/stop. The run route has no session in its
@@ -130,7 +130,7 @@ func (s *Server) stopRun(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	s.executeStop(w, r, tenantID, stopRouteRun, runID, body)
+	s.executeStop(w, r, tenantID, stopRouteRun, runID, body, nil)
 }
 
 // stopTenant handles POST /v1/tenants/{id}/stop. The path tenant is the scope;
@@ -172,7 +172,7 @@ func (s *Server) stopTenant(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	s.executeStop(w, r, tenantID, stopRouteTenant, tenantID, body)
+	s.executeStop(w, r, tenantID, stopRouteTenant, tenantID, body, nil)
 }
 
 // cancelSubagent maps the historical /v1/subagents/{id}/cancel route onto the
@@ -200,17 +200,37 @@ func (s *Server) cancelSubagent(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if !s.isKnownSubagent(r.Context(), tenantID, childID) {
+	found, err := s.isKnownSubagent(r.Context(), tenantID, childID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	if !found {
 		writeErr(w, http.StatusNotFound, harnessext.ErrSubagentNotFound)
 		return
 	}
-	s.executeStop(w, r, tenantID, stopRouteSubagent, childID, body)
+	s.executeStop(w, r, tenantID, stopRouteSubagent, childID, body, func(ctx context.Context, result store.StopResult) {
+		if s.cfg.Subagents == nil {
+			return
+		}
+		ids := make([]uuid.UUID, 0, len(result.Targets))
+		for _, target := range result.Targets {
+			if target.SessionID != uuid.Nil {
+				ids = append(ids, target.SessionID)
+			}
+		}
+		s.cfg.Subagents.RecordDuablyStoppedSessions(ctx, tenantID, ids, strings.TrimSpace(body.Reason))
+	})
 }
 
-func (s *Server) isKnownSubagent(ctx context.Context, tenantID, childID uuid.UUID) bool {
+func (s *Server) isKnownSubagent(ctx context.Context, tenantID, childID uuid.UUID) (bool, error) {
 	if s.cfg.SubagentLinks != nil {
-		if _, found, err := s.cfg.SubagentLinks.SubagentLink(ctx, tenantID, childID); err == nil && found {
-			return true
+		_, found, err := s.cfg.SubagentLinks.SubagentLink(ctx, tenantID, childID)
+		if err != nil {
+			return false, err
+		}
+		if found {
+			return true, nil
 		}
 	}
 	// The production stop service is *store.Store, whose spawn-link projection
@@ -219,19 +239,23 @@ func (s *Server) isKnownSubagent(ctx context.Context, tenantID, childID uuid.UUI
 	if links, ok := s.cfg.Stops.(interface {
 		SubagentLink(context.Context, uuid.UUID, uuid.UUID) (store.SubagentLinkRow, bool, error)
 	}); ok {
-		if _, found, err := links.SubagentLink(ctx, tenantID, childID); err == nil && found {
-			return true
+		_, found, err := links.SubagentLink(ctx, tenantID, childID)
+		if err != nil {
+			return false, err
+		}
+		if found {
+			return true, nil
 		}
 	}
 	if s.cfg.Subagents != nil {
 		if record, ok := s.cfg.Subagents.Get(childID); ok && strings.TrimSpace(record.ParentSessionID) != "" {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
-func (s *Server) executeStop(w http.ResponseWriter, r *http.Request, tenantID uuid.UUID, route stopRouteKind, resourceID uuid.UUID, body stopRequest) {
+func (s *Server) executeStop(w http.ResponseWriter, r *http.Request, tenantID uuid.UUID, route stopRouteKind, resourceID uuid.UUID, body stopRequest, after func(context.Context, store.StopResult)) {
 	requestID := strings.TrimSpace(body.RequestID)
 	if requestID == "" {
 		writeErrCode(w, http.StatusBadRequest, "request_id_required", store.ErrStopRequestIDRequired)
@@ -304,6 +328,7 @@ func (s *Server) executeStop(w http.ResponseWriter, r *http.Request, tenantID uu
 	decisionsCancelled := 0
 	if s.cfg.Decisions != nil {
 		bySession := make(map[uuid.UUID][]harnessext.DecisionCancelTarget)
+		allTargets := make([]harnessext.DecisionCancelTarget, 0, len(result.Targets))
 		for _, target := range result.Targets {
 			if target.SessionID == uuid.Nil {
 				continue
@@ -315,13 +340,46 @@ func (s *Server) executeStop(w http.ResponseWriter, r *http.Request, tenantID uu
 				decisionTarget.AttemptID = target.AttemptID.String()
 			}
 			bySession[target.SessionID] = append(bySession[target.SessionID], decisionTarget)
+			allTargets = append(allTargets, decisionTarget)
 		}
 		reason := "run stop"
 		for sessionID, targets := range bySession {
 			decisionsCancelled += s.cfg.Decisions.CancelTargets(r.Context(), tenantID, sessionID, targets, reason)
 		}
+		// A guardian/elicitation decision may be opened on the parent session
+		// while attributed to the child Run. Cancel by the same target Run ids
+		// there too; the matcher never falls back to a session-wide sweep.
+		if links, ok := s.cfg.Stops.(interface {
+			SubagentLink(context.Context, uuid.UUID, uuid.UUID) (store.SubagentLinkRow, bool, error)
+		}); ok {
+			seenParents := make(map[uuid.UUID]struct{})
+			for sessionID := range bySession {
+				link, found, err := links.SubagentLink(r.Context(), tenantID, sessionID)
+				if err != nil {
+					s.cfg.Logger.Warn("stop: resolve sub-agent parent for decisions",
+						"session_id", sessionID, "err", err)
+					continue
+				}
+				if !found || link.ParentSessionID == uuid.Nil || link.ParentSessionID == sessionID {
+					continue
+				}
+				if _, seen := seenParents[link.ParentSessionID]; seen {
+					continue
+				}
+				seenParents[link.ParentSessionID] = struct{}{}
+				decisionsCancelled += s.cfg.Decisions.CancelTargets(
+					r.Context(), tenantID, link.ParentSessionID, allTargets, reason)
+			}
+		}
+	}
+	if after != nil {
+		after(r.Context(), result)
 	}
 
+	// A zero-target batch (already terminal, or a scope with no native Run) is
+	// an explicit no-op: 200/canceled/allTerminal with an empty targets array.
+	// The client must not read it as "a run was stopped"; external sessions are
+	// refused earlier with 409.
 	allTerminal := true
 	for _, target := range result.Targets {
 		if !target.Terminal {
@@ -370,7 +428,7 @@ func stopScopeForRoute(route stopRouteKind, resourceID, tenantID uuid.UUID, rawS
 		if scope != store.StopScopeSession && scope != store.StopScopeSessionSubtree {
 			return store.StopScope{}, false
 		}
-		return store.StopScope{Kind: scope, ResourceID: resourceID, SessionID: &resourceID}, true
+		return store.StopScope{Kind: scope, Route: "session", ResourceID: resourceID, SessionID: &resourceID}, true
 	case stopRouteRun:
 		if scope == "" {
 			scope = store.StopScopeRun
@@ -378,17 +436,17 @@ func stopScopeForRoute(route stopRouteKind, resourceID, tenantID uuid.UUID, rawS
 		if scope != store.StopScopeRun && scope != store.StopScopeRootRun {
 			return store.StopScope{}, false
 		}
-		return store.StopScope{Kind: scope, ResourceID: resourceID, RunID: &resourceID}, true
+		return store.StopScope{Kind: scope, Route: "run", ResourceID: resourceID, RunID: &resourceID}, true
 	case stopRouteTenant:
 		if scope != "" && scope != store.StopScopeTenant {
 			return store.StopScope{}, false
 		}
-		return store.StopScope{Kind: store.StopScopeTenant, ResourceID: tenantID}, true
+		return store.StopScope{Kind: store.StopScopeTenant, Route: "tenant", ResourceID: tenantID}, true
 	case stopRouteSubagent:
 		if scope != "" && scope != store.StopScopeSessionSubtree {
 			return store.StopScope{}, false
 		}
-		return store.StopScope{Kind: store.StopScopeSessionSubtree, ResourceID: resourceID, SessionID: &resourceID}, true
+		return store.StopScope{Kind: store.StopScopeSessionSubtree, Route: "subagent", ResourceID: resourceID, SessionID: &resourceID}, true
 	}
 	return store.StopScope{}, false
 }
@@ -401,6 +459,11 @@ func writeStopError(w http.ResponseWriter, err error) {
 		writeErrCode(w, http.StatusBadRequest, "scope_route_mismatch", err)
 	case errors.Is(err, store.ErrStopScopeNotFound):
 		writeErr(w, http.StatusNotFound, errors.New("stop scope not found"))
+	case errors.Is(err, store.ErrExternalSession):
+		writeErrCode(w, http.StatusConflict, "external_session",
+			errors.New("session is owned by an external backend; there is no native run to stop"))
+	case errors.Is(err, store.ErrLineageTooDeep):
+		writeErrCode(w, http.StatusBadRequest, "lineage_too_deep", err)
 	case errors.Is(err, store.ErrStopRequestConflict):
 		writeErrCode(w, http.StatusConflict, "stop_request_conflict", err)
 	default:

@@ -78,6 +78,42 @@ test("auth: login returns a bearer; every later write carries Authorization", as
       .every((call) => call.headers.Authorization === "Bearer keel_sess_session"),
   ).toBe(true);
 });
+test("stop: session requests use session_subtree and distinguish 200/202/no-target", async () => {
+  let call = 0;
+  const { fetchImpl, calls } = stub({
+    "POST /v1/sessions/child-1/stop": () => {
+      call += 1;
+      if (call === 1) {
+        return json(200, {
+          stopId: "stop-1", epoch: 1, status: "canceled", allTerminal: true,
+          targets: [{ runId: "run-1", statusBefore: "pending", statusAfter: "canceled", status: "canceled", terminal: true }],
+        });
+      }
+      if (call === 2) {
+        return json(202, {
+          stopId: "stop-2", epoch: 2, status: "canceling", allTerminal: false, cancelWaitMs: 5000,
+          targets: [{ runId: "run-2", statusBefore: "running", statusAfter: "canceling", status: "canceling", terminal: false }],
+        });
+      }
+      return json(200, { stopId: "stop-3", epoch: 3, status: "canceled", allTerminal: true, targets: [] });
+    },
+  });
+  const http = new KeelHttp("", fetchImpl);
+  const terminal = await http.cancelSession("child-1");
+  expect(terminal.cancelled).toBe(true);
+  expect(terminal.targetCount).toBe(1);
+  const canceling = await http.cancelSession("child-1");
+  expect(canceling.accepted).toBe(true);
+  expect(canceling.cancelled).toBe(false);
+  expect(canceling.allTerminal).toBe(false);
+  const noTarget = await http.cancelSession("child-1");
+  expect(noTarget.accepted).toBe(true);
+  expect(noTarget.targetCount).toBe(0);
+  expect(noTarget.cancelled).toBe(false);
+  for (const sent of calls) {
+    expect(JSON.parse(sent.body).scope).toBe("session_subtree");
+  }
+});
 test("auth: login needs no prior session read and no CSRF exchange", async () => {
   const { fetchImpl, calls } = stub({
     "POST /v1/auth/login": () =>

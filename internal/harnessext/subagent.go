@@ -1222,6 +1222,37 @@ func (r *SubagentRunner) auditCancel(ctx context.Context, tenantID, sessionID uu
 	}
 }
 
+// RecordDuablyStoppedSessions projects a durable stop's targets onto the collab
+// in-memory record, the persisted session state and the collab audit. It does
+// not call RunControl/BeginStop again: the durable run.canceled/status is the
+// stop authority, and this only restores the legacy collab side effects the
+// remapped /v1/subagents/{id}/cancel route used to perform.
+func (r *SubagentRunner) RecordDuablyStoppedSessions(ctx context.Context, tenantID uuid.UUID, sessionIDs []uuid.UUID, reason string) {
+	if r == nil {
+		return
+	}
+	seen := make(map[uuid.UUID]struct{}, len(sessionIDs))
+	for _, sessionID := range sessionIDs {
+		if sessionID == uuid.Nil {
+			continue
+		}
+		if _, done := seen[sessionID]; done {
+			continue
+		}
+		seen[sessionID] = struct{}{}
+		r.update(sessionID, func(record *SubagentRecord) {
+			record.Status = "cancelled"
+			record.Error = strings.TrimSpace(reason)
+		})
+		if writer := r.stateWriter(); writer != nil {
+			if err := writer.SetSubagentState(context.WithoutCancel(ctx), tenantID, sessionID, "cancelled"); err != nil {
+				r.log.Warn("sub-agent stop state persist failed", "session_id", sessionID, "err", err)
+			}
+		}
+		r.auditCancel(ctx, tenantID, sessionID, CancelResult{Status: "cancelled", Cancelled: true}, reason)
+	}
+}
+
 // teamIDFromContext reads the optional team identity the runner stamped on the
 // tool execution scope. It is empty outside a team run.
 func teamIDFromContext(ctx context.Context) string {

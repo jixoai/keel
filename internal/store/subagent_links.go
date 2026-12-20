@@ -480,6 +480,17 @@ func (s *Store) CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UU
 	}
 	for _, target := range stop.Targets {
 		if target.RunID == runID && target.Terminal {
+			// Legacy CancelQueuedRun callers (RunControl/subtree) read the
+			// reason from last_error; the durable Stop API deliberately does
+			// not write it there.
+			if err := s.runLifecycleTx(ctx, tenantID, func(e *lcEngine) error {
+				q := fmt.Sprintf(`UPDATE runs SET last_error = %s WHERE tenant_id = %s AND run_id = %s`,
+					e.d.p(1), e.d.p(2), e.d.p(3))
+				_, err := e.tx.Exec(ctx, q, reason, e.d.uuidArg(tenantID), e.d.uuidArg(runID))
+				return err
+			}); err != nil {
+				return false, "", err
+			}
 			return true, target.StatusAfter, nil
 		}
 	}

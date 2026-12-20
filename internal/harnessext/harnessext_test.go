@@ -858,6 +858,35 @@ func TestSpawnFromToolRequiresRunScope(t *testing.T) {
 	}
 }
 
+func TestRunControlAttemptKeysDoNotLeakOnReplacement(t *testing.T) {
+	control := NewRunControl(nil, testLogger())
+	scope := kernel.Scope{TenantID: uuid.New(), SessionID: uuid.New()}
+	runID := uuid.New()
+	attempt1, attempt2 := uuid.New(), uuid.New()
+	_, finish1 := control.BeginAttemptRun(context.Background(), scope, runID.String(), attempt1.String())
+	_, finish2 := control.BeginAttemptRun(context.Background(), scope, runID.String(), attempt2.String())
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if control.CancelAttempt(scope.TenantID, scope.SessionID, runID, attempt1) {
+		t.Fatal("replaced attempt key still cancels a local attempt")
+	}
+	if control.WaitAttempt(ctx, scope.TenantID, scope.SessionID, runID, attempt1) {
+		t.Fatal("replaced attempt key still resolves a wait")
+	}
+	if !control.CancelAttempt(scope.TenantID, scope.SessionID, runID, attempt2) {
+		t.Fatal("current attempt key was not cancellable")
+	}
+	finish1("done")
+	// finish1 consumed the old Once; it must not remove the current entry.
+	if !control.CancelAttempt(scope.TenantID, scope.SessionID, runID, attempt2) {
+		t.Fatal("old finish removed the current attempt registration")
+	}
+	finish2("done")
+	if control.CancelAttempt(scope.TenantID, scope.SessionID, runID, attempt2) {
+		t.Fatal("finished attempt key still resolves a cancel")
+	}
+}
+
 func TestRunControlInstallsRunScope(t *testing.T) {
 	control := NewRunControl(nil, testLogger())
 	scope := kernel.Scope{TenantID: uuid.New(), SessionID: uuid.New()}

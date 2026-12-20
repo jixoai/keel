@@ -202,9 +202,12 @@ func (t *Transport) Decide(ctx context.Context, request sandbox.GuardianRequest)
 		return sandbox.GuardianDecision{}, fmt.Errorf("%w: resolve the owning parent session: %v",
 			sandbox.ErrGuardianUnavailable, err)
 	}
+	runScope, _ := harnessext.RunScopeFromContext(ctx)
 	decision, _, err := decisions.Open(ctx, harnessext.OpenDecisionRequest{
 		TenantID:      request.TenantID,
 		SessionID:     sessionID,
+		RunID:         runScope.RunID,
+		AttemptID:     runScope.AttemptID,
 		RequestID:     request.ID,
 		Kind:          GuardianKind,
 		Prompt:        guardianPrompt(request),
