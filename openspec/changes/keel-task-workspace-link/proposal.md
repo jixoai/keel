@@ -55,9 +55,11 @@ Main has no path for that flow today:
 | B. Minimal board task fields/labels | Add `sessionId`/`sandboxId`/`workspace` fields or labels to board task create/update; Void calls sandbox→grant→session→select→channel→task itself. | Rejected. Still needs the writable-sandbox policy; multi-step partial failures leave orphan rows; labels are mutable/non-authoritative and `board.*` is reserved; no single readback truth. |
 | C. Host-level composition | Void composes existing Keel APIs locally and stores the mapping. | Rejected. No persistent cross-surface truth, no atomic recovery or cleanup, no task→workspace readback; cannot bind a host folder because mounts are read-only; duplicates policy per host. |
 
-## What Changes (option A)
+## What Changes
 
-- Add a `workspace` sandbox profile kind: exactly one canonical host directory
+Option A (recommended) adds:
+
+- A `workspace` sandbox profile kind: exactly one canonical host directory
   under `KEEL_SANDBOX_HOST_ROOTS`, exposed as the sandbox's `/workspace`,
   writable only for this kind, with a deny-over-allow write guard, path/symlink
   containment and no mapped host executables or file aliases. Read-only default
