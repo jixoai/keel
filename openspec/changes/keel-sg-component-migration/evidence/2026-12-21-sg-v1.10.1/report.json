@@ -2,7 +2,7 @@
   "change": "keel-sg-component-migration",
   "slice": "dependency bump visual smoke — sg-v1.8.1 -> sg-v1.10.1 app shell (#528 #519)",
   "ownerRule": "sg-v1.10.1 consumed as-is (Owner 2026-12-19); no product component migrated in the bump.",
-  "generatedAt": "2026-12-20T20:46:01.610Z",
+  "generatedAt": "2026-12-20T21:07:12.927Z",
   "codeCommit": "2397f3270bf1fd1d66a1fa5b5c42d4f49ac9cdc0",
   "baseCommit": "59b290fd6f882dfecd624db24d9279e7b4d9aadd",
   "diffBaseCommit": "59b290fd",
@@ -62,7 +62,7 @@
       "(cd <bump-worktree>/web && nsh package --target web -o /private/tmp/keel-sg-v110-builds/after)  # after = bump head on sg-v1.10.1"
     ],
     "bundleMarker": {
-      "note": "The packaged app never reads SG_VERSION (only the smoke harness does), so the literal '1.10.1' is tree-shaken out of the app bundle. The script verifies sg-v1.10.1-only / sg-v1.10.0-only code markers (`native-mobile-ramp`, `windowBackdrop`, the 40% Mica `floatingWindowChrome` wash) are present in after and absent in before; report.bundleCheck records the scan."
+      "note": "The packaged app never reads SG_VERSION (only the smoke harness does), so the literal '1.10.1' is tree-shaken out of the app bundle. The script verifies post-v1.8.1 sg code markers are present in the sg-v1.10.1 after bundle and absent in the sg-v1.8.1 before bundle: `native-mobile-ramp` (new in v1.10.1), `windowBackdrop` + the 40% Mica `floatingWindowChrome` wash (present since v1.10.0/v1.9.0). report.bundleCheck records the scan."
     },
     "knownLimitations": [
       "Theme and nsh runtime pins are unchanged (theme sha256 3b0eb72b...; nsh 0.10.1 b799cb0); the captured workspace shell path is expected to be identical before/after (no product source change; v1.10.1 contrast changes touch sg Link / selected class accents / DataTable / Editor / RichEditor / TextView / Layout demo, none rendered by the captured shell; AppShell defaultCollapsed/onCollapsedChange not used; NativeShell phone ramp mode is unchanged on web because buildRows defaulted to nativeMode() and callback did not pass sidebarBlurMode). The report asserts it with one parity assertion per before capture (8 pairs; both images must be present and byte-identical; a pair that differs fails the run).",
@@ -1359,12 +1359,12 @@
       "detail": "1.10.1"
     },
     {
-      "name": "after packaged bundle carries the sg-v1.10.1-only code marker (native-mobile-ramp + windowBackdrop + 40% Mica wash)",
+      "name": "after packaged bundle carries post-v1.8.1 sg code markers (sg-v1.10.1 bundle: native-mobile-ramp new in v1.10.1; windowBackdrop + 40% Mica wash since v1.10.0/v1.9.0)",
       "pass": true,
       "detail": "{\"native-mobile-ramp\":1,\"windowBackdrop\":1,\"40%, transparent\":1}"
     },
     {
-      "name": "before packaged bundle lacks the sg-v1.10.1-only code markers",
+      "name": "before packaged bundle lacks post-v1.8.1 sg code markers (sg-v1.8.1 bundle)",
       "pass": true,
       "detail": "{}"
     },
@@ -1385,7 +1385,7 @@
     "assertions": 253,
     "failed": 0,
     "uncovered": [],
-    "changedFiles": 38
+    "changedFiles": 19
   },
   "changedFiles": [
     {
@@ -1416,197 +1416,7 @@
       "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/capture.mjs",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/report.html",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/report.json",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/after/matrix/workspace-1024-dark-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/after/matrix/workspace-1024-light-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/after/matrix/workspace-1440-dark-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/after/matrix/workspace-1440-light-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/after/matrix/workspace-390-dark-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/after/matrix/workspace-390-light-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/after/matrix/workspace-768-dark-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/after/matrix/workspace-768-light-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/before/matrix/workspace-1024-dark-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/before/matrix/workspace-1024-light-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/before/matrix/workspace-1440-dark-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/before/matrix/workspace-1440-light-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/before/matrix/workspace-390-dark-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/before/matrix/workspace-390-light-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/before/matrix/workspace-768-dark-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
-    },
-    {
-      "path": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/shots/before/matrix/workspace-768-light-zh.png",
-      "kind": "exempt",
-      "screens": [],
-      "exemptionType": 1,
-      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
-      "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
+      "note": "Configuration/docs/spec change; no product pixels."
     },
     {
       "path": "openspec/changes/keel-sg-component-migration/proposal.md",
@@ -1616,7 +1426,7 @@
       "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
+      "note": "Configuration/docs/spec change; no product pixels."
     },
     {
       "path": "openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md",
@@ -1626,7 +1436,7 @@
       "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
+      "note": "Configuration/docs/spec change; no product pixels."
     },
     {
       "path": "openspec/changes/keel-sg-component-migration/s3-b0-lint-baseline.md",
@@ -1636,7 +1446,7 @@
       "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
+      "note": "Configuration/docs/spec change; no product pixels."
     },
     {
       "path": "openspec/changes/keel-sg-component-migration/s3-b0-ownership.md",
@@ -1646,7 +1456,7 @@
       "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
+      "note": "Configuration/docs/spec change; no product pixels."
     },
     {
       "path": "openspec/changes/keel-sg-component-migration/s3-b0-retained-upstream-register.md",
@@ -1656,7 +1466,7 @@
       "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
+      "note": "Configuration/docs/spec change; no product pixels."
     },
     {
       "path": "openspec/changes/keel-sg-component-migration/s3-b0-selector-a11y-touch.md",
@@ -1666,7 +1476,7 @@
       "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
+      "note": "Configuration/docs/spec change; no product pixels."
     },
     {
       "path": "openspec/changes/keel-sg-component-migration/specs/solid-glass-component-migration/spec.md",
@@ -1676,7 +1486,7 @@
       "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
+      "note": "Configuration/docs/spec change; no product pixels."
     },
     {
       "path": "openspec/changes/keel-sg-component-migration/tasks.md",
@@ -1686,7 +1496,7 @@
       "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Documentation/spec/evidence change; no product pixels."
+      "note": "Configuration/docs/spec change; no product pixels."
     },
     {
       "path": "scripts/kit-disposition.mjs",
