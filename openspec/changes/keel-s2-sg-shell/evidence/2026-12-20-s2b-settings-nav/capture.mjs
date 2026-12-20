@@ -2,7 +2,7 @@
 // Script-generated evidence for keel-s2-sg-shell slice S2-B (#528).
 //
 // Two real packaged web builds are driven through headless Chrome over CDP:
-//   before = origin/main 82616bbc (S2-A NativeShell + legacy settings rails/card)
+//   before = origin/main 20e34400 (v0.29.0 + sg-v1.10.1, legacy settings rails/card)
 //   after  = the S2-B code commit (settings groups in NativeShell secondaryNav,
 //            content tabs/breadcrumb only, legacy SettingsShell/ResizablePane
 //            container + its kit preview entries deleted)
@@ -22,9 +22,9 @@
 //   node openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-s2b-settings-nav/capture.mjs \
 //     --before /path/to/before/Keel \
 //     --after  /path/to/after/Keel \
-//     --base-commit 82616bbc \
+//     --base-commit 20e34400 \
 //     --code-commit <HEAD> \
-//     --diff-base 82616bbc \
+//     --diff-base 20e34400 \
 //     --out openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-s2b-settings-nav
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -54,7 +54,7 @@ const arg = (name, fallback) => {
 const outDir = path.resolve(REPO, arg("out", path.relative(REPO, HERE)));
 const beforeDir = path.resolve(arg("before", "/private/tmp/keel-s2b-builds/before/Keel"));
 const afterDir = path.resolve(arg("after", "/private/tmp/keel-s2b-builds/after/Keel"));
-const baseCommitInput = arg("base-commit", "82616bbc");
+const baseCommitInput = arg("base-commit", "20e34400");
 const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${baseCommitInput}^{commit}`], { encoding: "utf8" }).trim(); } catch { return baseCommitInput; } })();
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
@@ -803,15 +803,11 @@ async function captureSettingsSpecials(chrome, phase, baseUrl) {
   );
   await chrome.wait(`document.querySelector('[data-testid="settings-appearance"]')`, 30000);
   const group1280 = await facts();
+  await record("settings-flow-1280", { name: "1280", width: 1280 }, group1280);
   await chrome.clickSelector('[data-testid="settings-home-button"]');
   await chrome.wait(`document.querySelector('[data-testid="settings-home"]')`, 30000);
   const home1280 = await facts();
-  await record("settings-flow-1280", { name: "1280", width: 1280 }, {
-    ...group1280,
-    homePath: home1280.urlPath,
-    homeVisible: home1280.hasSettingsHome,
-    homeStored: home1280.storedSection,
-  });
+  await record("settings-flow-1280-home", { name: "1280", width: 1280 }, home1280);
 
   // 390 content group card -> section -> back-section -> content home.
   await chrome.viewport(390, 844);
@@ -820,15 +816,11 @@ async function captureSettingsSpecials(chrome, phase, baseUrl) {
   await chrome.clickSelector('[data-testid="settings-group-appearance"]');
   await chrome.wait(`document.querySelector('[data-testid="settings-appearance"]')`, 30000);
   const group390 = await facts();
+  await record("settings-flow-390", { name: "390", width: 390 }, group390);
   await chrome.clickSelector('[data-testid="settings-back-section"]');
   await chrome.wait(`document.querySelector('[data-testid="settings-home"]')`, 30000);
   const home390 = await facts();
-  await record("settings-flow-390", { name: "390", width: 390 }, {
-    ...group390,
-    homePath: home390.urlPath,
-    homeVisible: home390.hasSettingsHome,
-    homeStored: home390.storedSection,
-  });
+  await record("settings-flow-390-home", { name: "390", width: 390 }, home390);
 
   // The primary rail is collapsed before mount; the settings secondary column
   // stays (sg's contract: it is independent of the primary rail).
@@ -1043,6 +1035,10 @@ function staticAudit() {
   const registry = stripComments(read("web/kit/kit-registry.generated.tsx"));
   const pages = stripComments(read("web/kit/preview/pages-coverage.md"));
   const iaTest = stripComments(read("web/src/screens/settings-ia.tui.test.tsx"));
+  const settingsIaDoc = read("docs/SETTINGS-IA.md");
+  const alignmentDoc = read("docs/UI-ALIGNMENT.md");
+  const kitImports = read("scripts/kit-imports.mjs");
+  const previewRegression = read("scripts/preview-production-regression.mjs");
   return {
     ownerAsIs: {
       appConsumesPinnedShell: app.includes('from "./src/ui/solid-glass"') && app.includes("<NativeShell"),
@@ -1053,11 +1049,13 @@ function staticAudit() {
     },
     secondaryNav: {
       builtWhenSettingsRoute: /appRoute\(\) === "settings"[\s\S]*settingsSecondaryNav\(activeSettingsSection\(\), activeSettingsGroup\(\), openSettingsGroup\)/.test(app),
-      itemFields: ["id: group.id", "title: t(group.labelKey", "icon: group.icon", "detail: t(group.descriptionKey"].every((needle) => adapter.includes(needle)),
+      itemFields: ["id: group.id", "title: t(group.labelKey", "icon: group.icon"].every((needle) => adapter.includes(needle)),
+      rowsHaveNoDetail: !adapter.includes("detail:"),
       activeGroupFollowsSection: adapter.includes("activeSection !== null ? settingsGroupOf(activeSection) : visiting"),
       onNavigateRechecksTable: adapter.includes("SETTINGS_GROUPS.find((candidate) => candidate.id === id)"),
       groupPressUsesChoosePath: settings.includes("export const openSettingsGroup") && settings.includes("chooseSection(defaultSectionOfGroup(group))"),
-      localizedShellLabels: adapter.includes('title: t("settings.title")') && adapter.includes('accessibilityLabel: t("settings.title")'),
+      localizedShellLabels: adapter.includes('accessibilityLabel: t("settings.title")'),
+      noVisibleSecondaryTitle: !adapter.includes('title: t("settings.title")'),
       primarySidebarStays: app.includes("items={primaryNavItems()}") && app.includes("mobileNav={true}"),
     },
     contentFrame: {
@@ -1065,7 +1063,8 @@ function staticAudit() {
       rendersSectionTabs: frame.includes("<SectionTabs") && frame.includes('testID="settings-section-tabs"'),
       rendersBreadcrumbAndBack: frame.includes('testID="settings-breadcrumb"') && frame.includes('testID="settings-back-workspace"') && frame.includes('testID="settings-back-section"') && frame.includes('testID="settings-home-button"'),
       contentColumnUsesToken: frame.includes("maxWidth: SETTINGS_CONTENT_MAX_WIDTH_PX") && tokens.includes("export const SETTINGS_CONTENT_MAX_WIDTH_PX = 896"),
-      phoneOnlyHome: frame.includes("settingsPhoneLayout") && frame.includes("props.activeSection() === null") && frame.includes("(!phone() || sections().length > 1)"),
+      singleSectionTabsHidden: frame.includes("sections().length > 1") && !frame.includes("(!phone() || sections().length > 1)"),
+      oneSectionGroupPressPath: frame.includes("props.onSelectSection(defaultSectionOfGroup(group))"),
       noThreeColumnHelper: !frame.includes("settingsThreeColumnLayout"),
       noResizableContainer: !frame.includes("PANE_BREAKPOINT_WIDE_PX") && !frame.includes("paneWidth") && !frame.includes("ResizablePane"),
     },
@@ -1087,6 +1086,7 @@ function staticAudit() {
       registryClean: !/\bSettingsShell\b/.test(registry) && !/\bResizablePane(Column|Props)?\b/.test(registry),
       pagesNoteUpdated: pages.includes("NativeShell secondaryNav") && !pages.includes("ResizablePane chrome"),
       testsMigrated: iaTest.includes("native-secondary-nav") && !/app\.press\("id:settings-groups"\)/.test(iaTest) && !/app\.press\("id:settings-split"\)/.test(iaTest),
+      docsUpdated: settingsIaDoc.includes("S2-B, #528") && alignmentDoc.includes("SUPERSEDED for settings (S2-B #528)") && !kitImports.includes("SettingsShell") && !previewRegression.includes("settings-shell.tsx"),
     },
   };
 }
@@ -1121,7 +1121,9 @@ function coverageFor(file, matrixScreenIds) {
     "settings-empty",
     "settings-about",
     "settings-flow-1280",
+    "settings-flow-1280-home",
     "settings-flow-390",
+    "settings-flow-390-home",
     "settings-collapsed",
   ];
   const evidenceRel = path.relative(REPO, HERE).split(path.sep).join("/");
@@ -1242,9 +1244,9 @@ function renderHtml(report) {
 </style></head>
 <body>
 <h1>Keel S2-B — settings secondary navigation and legacy shell removal</h1>
-<p class="muted">Change <code>keel-s2-sg-shell</code> S2-B (#528), pinned Solid Glass <code>NativeShell</code> consumed as-is (Owner 2026-12-19). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (S2-A NativeShell + legacy settings rails/card), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web; changed-file audit against <code>${escapeHtml(report.diffBaseCommit)}</code>; generated ${escapeHtml(report.generatedAt)}.</p>
+<p class="muted">Change <code>keel-s2-sg-shell</code> S2-B (#528), pinned Solid Glass <code>NativeShell</code> consumed as-is (Owner 2026-12-19). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (v0.29.0 + sg-v1.10.1, S2-A NativeShell + legacy settings rails/card), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web; changed-file audit against <code>${escapeHtml(report.diffBaseCommit)}</code>; generated ${escapeHtml(report.generatedAt)}.</p>
 <div class="cards">
-  <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length}</b></div>
+  <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length} (${report.summary.pairs} pairs)</b></div>
   <div class="card"><span class="muted">special captures</span><b>${report.specials.length}</b></div>
   <div class="card"><span class="muted">assertions failed</span><b>${report.summary.failed}</b></div>
   <div class="card"><span class="muted">UNCOVERED</span><b>${report.summary.uncovered.length}</b></div>
@@ -1324,8 +1326,8 @@ async function main() {
         note(`${label}: the home has no section tab strip`, !facts.hasSettingsTabs, `tabs=${facts.hasSettingsTabs}`);
       } else {
         note(`${label}: the open section body is mounted, not the home`, facts.hasSettingsBody && !facts.hasSettingsHome, `body=${facts.hasSettingsBody} home=${facts.hasSettingsHome}`);
-        const expectTabs = capture.screen === "settings-account" || capture.screen === "settings-skills" || wide;
-        note(`${label}: content section tabs follow the declared layout`, facts.hasSettingsTabs === expectTabs && (!expectTabs || facts.settingsTabCount >= 1), `tabs=${facts.hasSettingsTabs} count=${facts.settingsTabCount} expected=${expectTabs}`);
+        const expectTabs = capture.screen === "settings-account" || capture.screen === "settings-skills";
+        note(`${label}: multi-section groups keep tabs; one-section groups do not`, facts.hasSettingsTabs === expectTabs && (!expectTabs || facts.settingsTabCount >= 1), `tabs=${facts.hasSettingsTabs} count=${facts.settingsTabCount} expected=${expectTabs}`);
       }
       if (capture.screen === "settings-models") note(`${label}: models section rendered`, facts.hasSettingsCurrent, `current=${facts.hasSettingsCurrent}`);
       if (capture.screen === "settings-skills") note(`${label}: skills section rendered`, facts.hasSettingsSkills, `skills=${facts.hasSettingsSkills}`);
@@ -1401,6 +1403,7 @@ async function main() {
     }
     if (entry.id === "settings-about") {
       note(`${label}: /settings/about deep link opens the about section`, facts.hasSettingsAbout && facts.urlPath === "/settings/about", `about=${facts.hasSettingsAbout} path=${facts.urlPath}`);
+      note(`${label}: both builds report the v0.29.0 app version`, facts.bodyText.includes("0.29.0"), `body=${facts.bodyText.slice(0, 180)}`);
       if (entry.phase === "after") {
         note(`${label}: about section names its breadcrumb and group column`, facts.breadcrumbText.includes("关于") && (!entry.viewport.startsWith("1280") || facts.secondaryLabelCount === 6), `crumb=${facts.breadcrumbText} labels=${facts.secondaryLabelCount}`);
       }
@@ -1408,18 +1411,28 @@ async function main() {
     if (entry.id === "settings-flow-1280") {
       note(`${label}: group press opened the group's section`, facts.hasSettingsAppearance && facts.urlPath === "/settings/appearance", `appearance=${facts.hasSettingsAppearance} path=${facts.urlPath}`);
       note(`${label}: group press wrote the remembered section`, facts.storedSection === "appearance", `stored=${facts.storedSection}`);
-      note(`${label}: home button returned to the settings home`, facts.homeVisible === true && facts.homePath === "/settings", `home=${facts.homeVisible} path=${facts.homePath}`);
       if (entry.phase === "after") {
         note(`${label}: secondary column stayed beside the content`, facts.hasNativeSecondary && facts.secondaryLabelCount === 6, `secondary=${facts.hasNativeSecondary} labels=${facts.secondaryLabelCount}`);
       } else {
         note(`${label}: before used the old group rail`, facts.hasOldGroupRail, `groupRail=${facts.hasOldGroupRail}`);
       }
     }
+    if (entry.id === "settings-flow-1280-home") {
+      note(`${label}: home button returned to the settings home`, facts.hasSettingsHome && facts.urlPath === "/settings", `home=${facts.hasSettingsHome} path=${facts.urlPath}`);
+      note(`${label}: settings home kept the remembered section`, facts.storedSection === "appearance", `stored=${facts.storedSection}`);
+      if (entry.phase === "after") {
+        note(`${label}: home still shows the secondary column`, facts.hasNativeSecondary && facts.secondaryLabelCount === 6, `secondary=${facts.hasNativeSecondary} labels=${facts.secondaryLabelCount}`);
+      }
+    }
     if (entry.id === "settings-flow-390") {
       note(`${label}: content group card opened the section`, facts.hasSettingsAppearance && facts.urlPath === "/settings/appearance", `appearance=${facts.hasSettingsAppearance} path=${facts.urlPath}`);
       note(`${label}: phone group press wrote the remembered section`, facts.storedSection === "appearance", `stored=${facts.storedSection}`);
-      note(`${label}: back-section returned to the content home`, facts.homeVisible === true && facts.homePath === "/settings", `home=${facts.homeVisible} path=${facts.homePath}`);
       note(`${label}: phone never mounts the secondary column`, !facts.hasNativeSecondary, `secondary=${facts.hasNativeSecondary}`);
+    }
+    if (entry.id === "settings-flow-390-home") {
+      note(`${label}: back-section returned to the content home`, facts.hasSettingsHome && facts.urlPath === "/settings", `home=${facts.hasSettingsHome} path=${facts.urlPath}`);
+      note(`${label}: phone home kept the remembered section`, facts.storedSection === "appearance", `stored=${facts.storedSection}`);
+      note(`${label}: phone home has no secondary column`, !facts.hasNativeSecondary, `secondary=${facts.hasNativeSecondary}`);
     }
     if (entry.id === "settings-collapsed") {
       if (entry.phase === "after") {
@@ -1438,7 +1451,9 @@ async function main() {
       specials.filter((entry) => entry.id === "settings-empty").length === 4 &&
       specials.filter((entry) => entry.id === "settings-about").length === 4 &&
       specials.filter((entry) => entry.id === "settings-flow-1280").length === 2 &&
+      specials.filter((entry) => entry.id === "settings-flow-1280-home").length === 2 &&
       specials.filter((entry) => entry.id === "settings-flow-390").length === 2 &&
+      specials.filter((entry) => entry.id === "settings-flow-390-home").length === 2 &&
       specials.filter((entry) => entry.id === "settings-collapsed").length === 2,
     `specials=${specials.length}`,
   );
@@ -1472,13 +1487,15 @@ async function main() {
       },
     },
     knownLimitations: [
-      "Declared layout delta at 768-1023: NativeShell is already non-mobile from 768 (forceMobile is only true at <=767), so the settings groups secondary column is shown at 768-1023 with the section tabs; the old 768 layout was a group rail + content card. 390 remains content-only with no secondary column. The screenshots record both bands.",
+      "Declared layout delta: 1280+ (and 1024-1279) shows the global sidebar + settings-groups secondary column + tabbed content; 768-1023 keeps the secondary column and tabs with a compact icon back action and no redundant group crumb; 390 is content-only with no secondaryNav. At 768 the content column measures 376px after vs 366px before (10px wider, not narrower), because the old 68px group rail became a 200px shell column and the card chrome was removed.",
+      "The matrix contains 160 captures = 80 before/after pairs (4 screens x 5 viewports x 2 themes x 2 locales).",
       "The ResizablePane component, its fixtures and mounted container tests are deleted; `web/src/ui/kit/layout/resizable-pane.tsx` keeps only the pure width policy/branch constants because workspace-shell.tsx, sidebar.tsx and App.tsx still import them until S2-C. It is not mounted by settings and renders no pixels.",
-      "Settings sections still use Keel's existing content tab strip (not sg Tabs); S3 owns the sg Tabs migration. The strip is asserted at 390 (multi-section groups), 768, 1024, 1280 and 1440.",
-      "At 768 the content column is narrower than the old 768 card because the settings groups are a shell column now; screenshots and no-overflow assertions record the declared result. No data or permission behavior changed.",
+      "Settings sections use Keel's existing content tab strip (not sg Tabs); S3 owns the sg Tabs migration. One-section groups (models, team) show no single-pill tab row at any width; multi-section groups keep the strip.",
+      "The six secondary-column rows omit sg's optional `detail`: full-sentence descriptions were ellipsized mid-clause at 200pt. The group title (and its accessibility label) is the row contract. The column's visible title is omitted too; toolbar title + breadcrumb already name the page, and `accessibilityLabel` remains.",
       "Web-target phone More-sheet synthetic presses (settings-models.web.test) were already failing at the S2-A baseline: the sheet opens and its settings row is visible, but the browser test's synthetic press closes the sheet without navigating. The geometry suite opens the desktop shell and resizes to the phone viewport instead; TUI phone navigation covers the real door. This is recorded as a test-host/S2-A interaction gap, not a product acceptance pass for the browser More door.",
+      "Phone icon hit areas (breadcrumb back/home) remain below the 44pt touch floor; this predates S2-B and is recorded as a P3 residual rather than widened inside the content band.",
       "Native macOS/Windows visual hosts are not captured; the packaged web build is the fallback render. Native host parity remains a recorded residual from S2-A.",
-      "The change is not merged; independent A/B/C review and a fresh vision run are still required before merge.",
+      "The change is not merged; independent A/B/C review and a fresh vision run are required before merge.",
     ],
   };
 
@@ -1492,7 +1509,7 @@ async function main() {
     diffBaseCommit,
     sourceDirtyAtCapture: dirtyAtCapture,
     builds: {
-      before: { commit: baseCommit, label: "origin/main packaged web (S2-A shell + legacy settings)", package: phases[0].package },
+      before: { commit: baseCommit, label: "origin/main packaged web (v0.29.0 + sg-v1.10.1; S2-A shell + legacy settings)", package: phases[0].package },
       after: { commit: codeCommit, label: "S2-B packaged web", package: phases[1].package },
     },
     matrix: {
@@ -1508,6 +1525,7 @@ async function main() {
     assertions,
     summary: {
       captures: captures.length,
+      pairs: captures.length / 2,
       specials: specials.length,
       assertions: assertions.length,
       failed: assertions.filter((entry) => !entry.pass).length,

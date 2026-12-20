@@ -2,10 +2,14 @@
 //
 // `settings-nav.ts` stays the one table: this module only adapts its six
 // groups into the pinned Solid Glass `NativeShellSecondaryNav` contract
-// (`id`, `title`, `icon`, `detail`) so the shell's second column and the
-// settings content cannot disagree. Selecting a group opens that group's first
-// section (its default section) through the settings screen's own choose path,
-// so the URL, the device's remembered section and the content move together.
+// (`id`, `title`, `icon`) so the shell's second column and the settings content
+// cannot disagree. Selecting a group opens that group's first section (its
+// default section) through the settings screen's own choose path, so the URL,
+// the device's remembered section and the content move together.
+//
+// The rows carry no `detail`: the six group descriptions are full sentences and
+// the 200pt sg column ellipsized every one mid-clause. The accessibility label
+// (the group title) is the row's contract; the one-line titles stay readable.
 //
 // The column is built from reactive getters at the call site: `activeId`
 // follows the open section's group (or the last visited group on the home),
@@ -33,7 +37,6 @@ export function settingsSecondaryNav(
     id: group.id,
     title: t(group.labelKey as Parameters<typeof t>[0]),
     icon: group.icon,
-    detail: t(group.descriptionKey as Parameters<typeof t>[0]),
   }));
   return {
     items,
@@ -42,7 +45,6 @@ export function settingsSecondaryNav(
       const group = SETTINGS_GROUPS.find((candidate) => candidate.id === id);
       if (group !== undefined) onNavigate(group.id);
     },
-    title: t("settings.title"),
     accessibilityLabel: t("settings.title"),
   };
 }

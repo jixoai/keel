@@ -7,11 +7,8 @@
 // secondary column.
 import { t } from "nsh/i18n";
 import {
-  defaultSectionOfGroup,
   SETTINGS_GROUPS,
   settingsGroupOf,
-  settingsSectionEntry,
-  settingsSectionsOfGroup,
   type SettingsGroup,
   type SettingsSection,
 } from "./settings-nav";
@@ -27,9 +24,6 @@ export const settingsGroupLabel = (group: SettingsGroup): string => {
   if (!entry) throw new Error(`settings: group ${group} has no entry`);
   return t(entry.labelKey as Parameters<typeof t>[0]);
 };
-
-export const settingsSectionLabel = (section: SettingsSection): string =>
-  t(settingsSectionEntry(section).labelKey as Parameters<typeof t>[0]);
 
 /** The shell's groups column row (desktop/non-mobile). */
 export const settingsSecondaryGroup = (group: SettingsGroup): string =>
@@ -83,18 +77,3 @@ export async function openSettingsSection(
   }
   await view.waitFor("id:settings-section-body");
 }
-
-/** A group and its default section, for tests that only need the destination. */
-export async function openDefaultSettingsSection(
-  view: SettingsTestView,
-  group: SettingsGroup,
-): Promise<SettingsSection> {
-  const section = defaultSectionOfGroup(group);
-  await openSettingsSection(view, section);
-  return section;
-}
-
-/** The sections of a group, in table order (for assertions that a one-section
- * group has no phone tab strip). */
-export const settingsSectionIds = (group: SettingsGroup): SettingsSection[] =>
-  settingsSectionsOfGroup(group).map((section) => section.id);

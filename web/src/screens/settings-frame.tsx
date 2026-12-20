@@ -13,11 +13,14 @@
 //   one scrolling content  the group home (`SettingsHomeGroups`) or the open
 //                          section body, a max-w-4xl reading column
 //
-// S2-B declares one layout change at 1280: the global primary sidebar + the
-// shell's settings-groups secondary column + tabbed content replace the old
-// group rail + section rail + glass content card. The phone layout (≤767) hides
-// the shell secondary column and keeps the group home, its section rows and the
-// back paths in the content. Data, URL deep links, permission faces and the
+// S2-B replaces the old group rail + section rail + glass content card at
+// every desktop band: 1280+ shows the global primary sidebar + the shell's
+// settings-groups secondary column + tabbed content; 1024-1279 keeps the same
+// structure with the labelled breadcrumb; 768-1023 compacts the breadcrumb to
+// an icon back action and drops the redundant group crumb (the group is already
+// selected in the secondary column). The phone layout (≤767) hides the shell
+// secondary column and keeps the group home, its section rows and the back
+// paths in the content. Data, URL deep links, permission faces and the
 // remembered section are unchanged.
 //
 // NSH components run once: every prop that changes is a getter, and every
@@ -64,7 +67,6 @@ export interface SettingsFrameProps {
   /** The group whose sections the content shows (the open section's group, or
    * the last group the reader visited on the home). */
   activeGroup: () => SettingsGroup;
-  onSelectGroup: (group: SettingsGroup) => void;
   onSelectSection: (section: SettingsSection) => void;
   /** Back to the settings home (`/settings`). */
   onHome: () => void;
@@ -80,11 +82,11 @@ export function SettingsFrame(props: SettingsFrameProps) {
   const phone = () => settingsPhoneLayout(windowSize().width);
   const compact = () => !phone() && windowSize().width < PANE_BREAKPOINT_DESKTOP_PX;
   const sections = () => settingsSectionsOfGroup(props.activeGroup());
-  // A one-section group needs no second tab row on a phone: the breadcrumb
-  // already names the page and the content repeats its title. Desktop keeps
-  // the tab row as the section navigation (it replaced the section rail).
+  // A one-section group needs no tab row at any width: the breadcrumb and the
+  // page title already name the section, and a single pill adds a third copy.
+  // Multi-section groups keep the content tabs (existing Keel tabs until S3).
   const showTabs = () =>
-    props.activeSection() !== null && (!phone() || sections().length > 1);
+    props.activeSection() !== null && sections().length > 1;
 
   return (
     <View

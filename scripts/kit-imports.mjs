@@ -8,7 +8,8 @@
 //      web/src/ui/kit only.
 //   2. `ResizablePanel` / `Sidebar` / `SidePane` used in a screen — the layout
 //      primitives are kit internals: a screen goes through the layout blocks
-//      (WorkspaceShell / SettingsShell / ConversationColumn / ComposerDock).
+//      (WorkspaceShell / ConversationColumn / ComposerDock; settings owns its
+//      content inside NativeShell).
 //   3. Shell widths as width/height values in a screen (264 / 320 / 480 / 360 /
 //      45% / 65%) — the shell's numbers live in the kit's blocks (zcode's
 //      parameters), never in a page.
@@ -55,7 +56,7 @@ const RULES = [
         /<\/?(?:ResizablePanel|Sidebar|SidePane)\b/.test(code) ||
         /\b(?:ResizablePanel|Sidebar|SidePane)\.\w/.test(code) ||
         /new\s+(?:ResizablePanel|Sidebar|SidePane)\b/.test(code)),
-    reason: "uses a layout primitive directly — go through the kit's layout blocks (WorkspaceShell / SettingsShell / ConversationColumn / ComposerDock)",
+    reason: "uses a layout primitive directly — go through the kit's layout blocks (WorkspaceShell / ConversationColumn / ComposerDock; settings content owns its own columns)",
   },
   {
     id: "shell-magic-width",

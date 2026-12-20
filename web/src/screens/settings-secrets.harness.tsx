@@ -58,7 +58,6 @@ function Harness() {
       <SettingsFrame
         activeSection={() => "secrets"}
         activeGroup={() => "account"}
-        onSelectGroup={() => {}}
         onSelectSection={() => {}}
         onHome={() => {}}
         onBack={() => {}}

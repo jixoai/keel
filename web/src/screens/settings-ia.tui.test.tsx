@@ -142,9 +142,11 @@ test("TUI: 权限不足的二级页显示权限面，而不是空白或报错", 
 });
 
 test("TUI: 390 为单列——首页分组打开一节后可返回首页与工作区", async () => {
-  setLocale("zh-CN");
-  const app = await openSettingsAt("/settings", 390);
-  if (!app) return;
+  const app = await openShell(390);
+  await app.waitFor("id:native-shell");
+  await openSettings(app);
+  // The settings door lands on the remembered section; go home first.
+  if (!app.shows("id:settings-home")) await backToSettingsHome(app);
   await app.waitFor("id:settings-home");
   // The phone layout hides the shell's secondary column; the content home is
   // the only group navigation.
@@ -152,15 +154,16 @@ test("TUI: 390 为单列——首页分组打开一节后可返回首页与工�
   expect(app.shows("id:settings-content-card")).toBe(false);
   const content = app.layout("id:settings-content");
   expect(content).not.toBeNull();
-  expect(content!.width).toBeLessThanOrEqual(390.5);
+  // The TUI engine lays out on an 8px cell grid, so 390 reports 392.
+  expect(content!.width).toBeLessThanOrEqual(392.5);
 
-  await app.press("id:settings-group-models");
+  await openSettingsGroup(app, "models");
   await app.waitFor("id:settings-current");
   expect(app.shows("id:settings-back-section")).toBe(true);
   // One column: the shell's nav column is not mounted beside the page.
   expect(app.shows("id:native-secondary-nav")).toBe(false);
-  // A one-section group has no second tab strip on a phone: the breadcrumb
-  // and the page title are the only two “Model access” labels.
+  // A one-section group has no tab strip at any width: the breadcrumb and the
+  // page title are the only two “Model access” labels.
   expect(app.shows("id:settings-section-tabs")).toBe(false);
   expect(app.shows("id:settings-section-models")).toBe(false);
   expect(app.texts().filter((text) => text === "模型接入").length).toBe(2);
@@ -169,25 +172,6 @@ test("TUI: 390 为单列——首页分组打开一节后可返回首页与工�
   await app.waitFor("id:settings-home");
   await app.press("id:settings-back-workspace");
   await app.waitFor("id:work-mode-sessions");
-});
-
-test("TUI: 768 是 shell 分组列 + 内容页签，页签可切换二级页", async () => {
-  setLocale("zh-CN");
-  const app = await openSettingsAt("/settings/models", 768);
-  if (!app) return;
-  await app.waitFor("id:settings-current");
-  // At 768 NativeShell is no longer the phone layout: the groups live in its
-  // secondary column, and the content owns the section tabs. There is no
-  // separate group rail or section rail.
-  expect(app.shows("id:native-secondary-nav")).toBe(true);
-  expect(app.shows(settingsSecondaryGroup("models"))).toBe(true);
-  expect(app.shows("id:settings-groups")).toBe(false);
-  expect(app.shows("id:settings-sections")).toBe(false);
-  expect(app.shows("id:settings-section-tabs")).toBe(true);
-  await openSettingsGroup(app, "skills");
-  await app.waitFor("id:settings-section-plugins");
-  await app.press("id:settings-section-plugins");
-  await app.waitFor("id:settings-plugins");
 });
 
 test("TUI: 768 从真实壳进入设置——shell 分组列 + 内容页签，不是三栏", async () => {
@@ -206,21 +190,26 @@ test("TUI: 768 从真实壳进入设置——shell 分组列 + 内容页签，�
   expect(app.shows(settingsSecondaryGroup("models"))).toBe(true);
   expect(app.shows("id:settings-groups")).toBe(false);
   expect(app.shows("id:settings-sections")).toBe(false);
-  expect(app.shows("id:settings-section-tabs")).toBe(true);
+  // Models is one section: no single-pill tab row.
+  expect(app.shows("id:settings-section-tabs")).toBe(false);
   await openSettingsGroup(app, "skills");
   await app.waitFor("id:settings-section-plugins");
+  expect(app.shows("id:settings-section-tabs")).toBe(true);
   expect(app.shows(settingsSecondaryGroup("skills"))).toBe(true);
 }, 30_000);
 
-test("TUI: 1280 声明布局——全局侧栏 + 分组二级列 + 页签内容，旧 rail/卡片删除", async () => {
-  setLocale("zh-CN");
-  const app = await openSettingsAt("/settings/models", 1280);
-  if (!app) return;
+test("TUI: 1280 声明布局——全局侧栏 + 分组二级列 + 内容，旧 rail/卡片删除", async () => {
+  const app = await openShell(1280);
+  await app.waitFor("id:native-shell");
+  await openSettings(app);
+  await app.waitFor("id:settings-page");
+  await openSettingsSection(app, "models");
   await app.waitFor("id:settings-current");
   expect(app.shows("id:native-sidebar")).toBe(true);
   expect(app.shows("id:native-secondary-nav")).toBe(true);
   expect(app.shows(settingsSecondaryGroup("models"))).toBe(true);
-  expect(app.shows("id:settings-section-tabs")).toBe(true);
+  // Models is one section: no single-pill tab row.
+  expect(app.shows("id:settings-section-tabs")).toBe(false);
   // The old group rail, section rail, three-column split and glass card are
   // gone; the content owns the reading column.
   expect(app.shows("id:settings-groups")).toBe(false);
@@ -238,6 +227,7 @@ test("TUI: 1280 声明布局——全局侧栏 + 分组二级列 + 页签内容�
   }
   await openSettingsGroup(app, "appearance");
   await app.waitFor("id:settings-appearance");
+  expect(app.shows("id:settings-section-tabs")).toBe(true);
   await backToSettingsHome(app);
   expect(app.shows("id:native-secondary-nav")).toBe(true);
-});
+}, 30_000);

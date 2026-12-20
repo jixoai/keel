@@ -7960,7 +7960,6 @@ export function SettingsScreen() {
       testID="settings-page"
       activeSection={active}
       activeGroup={group}
-      onSelectGroup={openSettingsGroup}
       onSelectSection={chooseSection}
       onHome={() => store.openSettingsHome()}
       onBack={() => store.closeSettings()}

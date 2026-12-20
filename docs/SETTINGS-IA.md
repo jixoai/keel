@@ -40,20 +40,20 @@ entry lands on the last section the reader opened (`store.settingsLandingSection
 default 模型接入), preserving the pre-#145 behavior; the URL alone can still say
 "the home".
 
-## 3. Layout and resize
+## 3. Layout and navigation (S2-B, #528)
 
 | Viewport | Layout |
 |---|---|
-| ≥1280 | #147 `ResizablePane`: group rail · section rail · content card |
-| 768–1279 | group rail + content card with a wrapping section tab strip |
-| <768 (390) | one column: home cards, or a section page with a back path |
+| ≥1024 | global primary sidebar · NativeShell `secondaryNav` groups · breadcrumb + content tabs + max-w-4xl content |
+| 768–1023 | same secondary column + content tabs; compact icon back action and no redundant group crumb (the group is selected in the column) |
+| <768 (390) | one content column: home cards, or a section page with a back path; no `secondaryNav` |
 
-The desktop split is the kit's shared container, not a fourth column system:
-drag, keyboard steps (←/→ 16px, Shift 64px, Alt 4px, Home/End min/max), double
-click reset, `aria-valuenow`, and the `keel:pane:*` storage keys. The panel
-widths restore before the first drag and are persisted per device. The
-splitter's idle hairline is visible; hover/press/drag/focus lift it to the
-foreground ink with the `ew-resize` cursor (Owner v0.17 feedback).
+The old #147 `ResizablePane` group rail / section rail / glass content card are
+deleted. `settings-nav.ts` stays the one table; the shell column only reflects
+it. Multi-section groups keep the content tab strip (existing Keel tabs until
+S3); one-section groups show no single-pill row. Deep links, permission faces,
+the module-scoped section selection and the device memory
+(`zcode-settings-last-section`) are unchanged.
 
 ## 4. Provider custom logo
 
