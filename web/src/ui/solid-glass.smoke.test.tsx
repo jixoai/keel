@@ -30,14 +30,15 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v1.5.3` publishes both layout entries and the generic kit: the barrel
-  // must forward them, but this slice does not render or replace the shell
-  // (slice 3) or migrate components (slice 2).
+  // `sg-v1.7.0` publishes the three layout entries and the generic kit: the
+  // barrel must forward them, but this smoke only checks availability; the S2
+  // shell migration consumes them later.
   expect(texts).toContain("appShell=function");
   expect(texts).toContain("nativeShell=function");
+  expect(texts).toContain("unifiedShell=function");
   expect(texts).toContain("button=function");
   expect(texts).toContain("badge=function");
-  expect(texts).toContain("sgVersion=1.5.3");
+  expect(texts).toContain("sgVersion=1.7.0");
   setColorScheme("dark");
 });
 
