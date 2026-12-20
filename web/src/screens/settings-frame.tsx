@@ -31,6 +31,7 @@ import {
   color,
   focusRing,
   glassState,
+  PANE_BREAKPOINT_DESKTOP_PX,
   PANE_BREAKPOINT_TABLET_PX,
   radius,
   rowHeight,
@@ -77,7 +78,7 @@ export interface SettingsFrameProps {
 
 export function SettingsFrame(props: SettingsFrameProps) {
   const phone = () => settingsPhoneLayout(windowSize().width);
-  const compact = () => !phone() && windowSize().width < 1024;
+  const compact = () => !phone() && windowSize().width < PANE_BREAKPOINT_DESKTOP_PX;
   const sections = () => settingsSectionsOfGroup(props.activeGroup());
   // A one-section group needs no second tab row on a phone: the breadcrumb
   // already names the page and the content repeats its title. Desktop keeps
