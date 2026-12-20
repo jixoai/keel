@@ -205,8 +205,17 @@ func TestForkCreatesAPrefixSessionCardAndInheritedBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 1 || events[0].Kind != "user.message" {
-		t.Fatalf("child events = %+v", events)
+	var userEvent *store.Event
+	for i := range events {
+		if events[i].Kind == "user.message" {
+			if userEvent != nil {
+				t.Fatalf("child has more than one user.message: %+v", events)
+			}
+			userEvent = &events[i]
+		}
+	}
+	if userEvent == nil {
+		t.Fatalf("child events = %+v, want one user.message", events)
 	}
 	var payload struct {
 		Text      string          `json:"text"`
@@ -222,7 +231,7 @@ func TestForkCreatesAPrefixSessionCardAndInheritedBinding(t *testing.T) {
 			OriginTaskID    string `json:"originTaskId"`
 		} `json:"fork"`
 	}
-	if err := json.Unmarshal(events[0].Payload, &payload); err != nil {
+	if err := json.Unmarshal(userEvent.Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
 	if payload.Text != "branch task" || payload.Subagent.Origin != "fork" || payload.Subagent.OriginSeq != tip {
@@ -282,8 +291,20 @@ func TestForkCreatesAPrefixSessionCardAndInheritedBinding(t *testing.T) {
 	if answers != 1 {
 		t.Fatalf("forked child answers = %d, want one", answers)
 	}
-	if len(childEvents) != 2 {
-		t.Fatalf("child ledger = %d events, want input + answer (the prefix is not copied)", len(childEvents))
+	if len(childEvents) != 3 {
+		t.Fatalf("child ledger = %d events, want input card + input + answer (the prefix is not copied)", len(childEvents))
+	}
+	userMessages, taskCards := 0, 0
+	for _, event := range childEvents {
+		switch event.Kind {
+		case "user.message":
+			userMessages++
+		case "task.created":
+			taskCards++
+		}
+	}
+	if userMessages != 1 || taskCards != 1 {
+		t.Fatalf("child user/task events = %d/%d, want 1/1", userMessages, taskCards)
 	}
 	// The structured return is self-describing: origin, origin seq and the
 	// parent card travel with the summary.
@@ -396,6 +417,15 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 	kern := kernel.New(klog, kernel.Options{})
 	child := newLinkedChild(t, st, kern, tenant, parent)
 	childScope := kernel.Scope{TenantID: tenant, SessionID: child}
+	var cardsBefore int
+	var cardIDBeforeText string
+	if err := st.PoolForTest().QueryRow(ctx, `
+		SELECT count(*), COALESCE((SELECT task_id::text FROM task_cards
+		      WHERE tenant_id = $1 AND session_id = $2 ORDER BY task_id LIMIT 1), '')
+		  FROM task_cards WHERE tenant_id = $1 AND session_id = $2`, tenant, child).
+		Scan(&cardsBefore, &cardIDBeforeText); err != nil {
+		t.Fatal(err)
+	}
 
 	validator := &acceptingSelection{}
 	runner := harnessext.NewSubagentRunner(harnessext.SubagentOptions{
@@ -412,9 +442,12 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 	}
 	// Simulate an interrupted attempt: failed with a spent budget.
 	if _, err := st.PoolForTest().Exec(ctx, `
-		UPDATE runs SET status = 'failed', attempts = 3, pending_input = false,
-		                last_error = 'interrupted'
-		 WHERE tenant_id = $1 AND session_id = $2`, tenant, child); err != nil {
+		UPDATE runs SET status = 'failed', attempt_count = 3, pending_input = false,
+		                queue_reason = NULL, queue_block_reason = NULL,
+		                last_error = 'interrupted', updated_at = now()
+		 WHERE tenant_id = $1 AND run_id = (
+		       SELECT COALESCE(head_run_id, last_run_id) FROM sessions
+		        WHERE tenant_id = $1 AND session_id = $2)`, tenant, child); err != nil {
 		t.Fatal(err)
 	}
 	override := json.RawMessage(`{"botId":"agent_override"}`)
@@ -430,9 +463,12 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 	}
 	// Same requestId + same interrupted state converges on the same fact.
 	if _, err := st.PoolForTest().Exec(ctx, `
-		UPDATE runs SET status = 'failed', attempts = 3, pending_input = false,
-		                last_error = 'interrupted'
-		 WHERE tenant_id = $1 AND session_id = $2`, tenant, child); err != nil {
+		UPDATE runs SET status = 'failed', attempt_count = 3, pending_input = false,
+		                queue_reason = NULL, queue_block_reason = NULL,
+		                last_error = 'interrupted', updated_at = now()
+		 WHERE tenant_id = $1 AND run_id = (
+		       SELECT COALESCE(head_run_id, last_run_id) FROM sessions
+		        WHERE tenant_id = $1 AND session_id = $2)`, tenant, child); err != nil {
 		t.Fatal(err)
 	}
 	second, err := runner.Resume(ctx, harnessext.ResumeRequest{
@@ -469,11 +505,17 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 		t.Fatalf("resume override = %s (validator calls %d)", resumePayload.Selection, len(validator.seen))
 	}
 	var cards int
-	if err := st.PoolForTest().QueryRow(ctx, `SELECT count(*) FROM task_cards WHERE tenant_id = $1 AND session_id = $2`, tenant, child).Scan(&cards); err != nil {
+	var cardIDAfterText string
+	if err := st.PoolForTest().QueryRow(ctx, `
+		SELECT count(*), COALESCE((SELECT task_id::text FROM task_cards
+		      WHERE tenant_id = $1 AND session_id = $2 ORDER BY task_id LIMIT 1), '')
+		  FROM task_cards WHERE tenant_id = $1 AND session_id = $2`, tenant, child).
+		Scan(&cards, &cardIDAfterText); err != nil {
 		t.Fatal(err)
 	}
-	if cards != 0 {
-		t.Fatalf("resume created %d task cards; it must not reopen the task", cards)
+	if cards != cardsBefore || cardIDAfterText != cardIDBeforeText {
+		t.Fatalf("resume changed task cards from %d (%s) to %d (%s); it must not create or reopen a card",
+			cardsBefore, cardIDBeforeText, cards, cardIDAfterText)
 	}
 
 	// Recovery: the requeued run is claimed and completes the original task.
@@ -762,8 +804,7 @@ func (r realForkCards) ForkCard(ctx context.Context, origin kernel.Scope, origin
 }
 
 func (r realForkCards) CloseForkCard(ctx context.Context, scope kernel.Scope, childSessionID uuid.UUID, reason, callID string) error {
-	taskID := tasklog.InitialTaskID(scope.TenantID, childSessionID)
-	_, err := r.service.Close(ctx, scope, taskID, reason, callID)
+	err := r.service.CloseForkCardOfSession(ctx, scope, childSessionID, reason, callID)
 	if errors.Is(err, tasklog.ErrTaskNotFound) {
 		return nil
 	}

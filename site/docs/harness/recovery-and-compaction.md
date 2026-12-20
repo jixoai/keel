@@ -30,9 +30,9 @@ Recovery is a normal claim path, not a special mode
    30s, `KEEL_LEASE_MS` overrides — `internal/agent/worker.go:151`);
 2. the next claim takes the session over: the kernel issues a **new epoch**, and
    the claim reports `Reclaimed` so the lease-expiry metric stays honest
-   (`internal/kernel/kernel.go:137`, `internal/agent/worker.go:200`);
+   (`internal/kernel/kernel.go:142`, `internal/agent/worker.go:200`);
 3. any write from the old owner is refused by the fence — the successor is the
-   only writer (`stale-epoch` / `lease-lost`, `internal/kernel/kernel.go:386`).
+   only writer (`stale-epoch` / `lease-lost`, `internal/kernel/kernel.go:393`).
 
 ### What the successor knows
 
@@ -68,7 +68,7 @@ If an attempt failed terminally (provider error), the input stays owed and the
 next claim retries it. An operator or client can also re-ask a committed input
 explicitly: `POST /v1/sessions/{id}/retry` commits the same text under a new
 request id and records `retryOf` (the seq it re-asks) in the payload
-(`internal/httpapi/server.go:298`, `internal/httpapi/input_commit.go:45`).
+(`internal/httpapi/server.go:290`, `internal/httpapi/input_commit.go:45`).
 
 ## 3. Handoff: recovering across processes
 

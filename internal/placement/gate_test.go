@@ -347,107 +347,63 @@ func (f *fakeCommitter) count() int {
 	return len(f.calls)
 }
 
-// TestGatedCommitterGatesOnlyNativeUserMessages: the wrapper must not add a
-// placement write to internal event appends.
-func TestGatedCommitterGatesOnlyNativeUserMessages(t *testing.T) {
+// TestPrepareEnsuresPlacementWithoutARun: the preflight may only create the
+// placement fact (separate transaction); it must not pre-write a Run, queue row
+// or slot. The kernel commit/claim path owns Run creation and reservation.
+func TestPrepareEnsuresPlacementWithoutARun(t *testing.T) {
 	ctx := context.Background()
 	svc, store := memService(t, Options{})
 	gate := memGate(t, svc, "runtime-1", newTestSessions(true).state)
-	fake := &fakeCommitter{}
-	edge, err := NewGatedCommitter(fake, gate, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
 	tenant, session := uuid.New(), uuid.New()
-	scope := kernel.Scope{TenantID: tenant, SessionID: session}
 
-	if _, err := edge.Commit(ctx, kernel.CommitRequest{Scope: scope, Kind: kernel.KindAssistantMessage}); err != nil {
-		t.Fatalf("assistant commit: %v", err)
+	if err := gate.Prepare(ctx, tenant, session); err != nil {
+		t.Fatalf("prepare: %v", err)
 	}
-	if len(store.placements) != 0 || len(store.runs) != 0 {
-		t.Fatalf("non-user commit wrote placement/runs: %d/%d", len(store.placements), len(store.runs))
+	if len(store.placements) != 1 {
+		t.Fatalf("prepare placements = %d, want 1", len(store.placements))
 	}
-	if _, err := edge.Commit(ctx, kernel.CommitRequest{Scope: scope, Kind: kernel.KindUserMessage}); err != nil {
-		t.Fatalf("system user commit: %v", err)
+	if len(store.runs) != 0 {
+		t.Fatalf("prepare wrote %d runs, want 0", len(store.runs))
 	}
-	if len(store.placements) != 0 || len(store.runs) != 0 {
-		t.Fatalf("non-native user commit wrote placement/runs: %d/%d", len(store.placements), len(store.runs))
+	// A second Prepare is idempotent and does not steal or advance the lease.
+	before := store.placements[memSessionKey{tenant, session}]
+	if err := gate.Prepare(ctx, tenant, session); err != nil {
+		t.Fatalf("second prepare: %v", err)
 	}
-
-	if _, err := edge.Commit(ctx, kernel.CommitRequest{Scope: scope, Kind: kernel.KindUserMessage, NativeEdge: true}); err != nil {
-		t.Fatalf("native user commit: %v", err)
-	}
-	if len(store.placements) != 1 || len(store.runs) != 1 {
-		t.Fatalf("native user commit placement/runs = %d/%d, want 1/1", len(store.placements), len(store.runs))
-	}
-	if fake.count() != 3 {
-		t.Fatalf("kernel commits = %d, want 3", fake.count())
+	if got := store.placements[memSessionKey{tenant, session}]; got != before {
+		t.Fatalf("prepare changed placement %+v -> %+v", before, got)
 	}
 }
 
-// TestGatedCommitterReleasesAFailedNativeCommit: the admission is a slot
-// reservation for input that never landed, so it is released; a commit failure
-// on an already-active run keeps that run's slot.
-func TestGatedCommitterReleasesAFailedNativeCommit(t *testing.T) {
+// TestReleaseAfterFailedPreflightDoesNotTouchARun: with no Run reservation in
+// the preflight there is nothing to release; the call is a no-op.
+func TestReleaseAfterFailedPreflightDoesNotTouchARun(t *testing.T) {
 	ctx := context.Background()
 	svc, store := memService(t, Options{})
-	tenant := uuid.New()
-	group := mustGroup(t, svc, tenant, "commit-failure", 1)
 	gate := memGate(t, svc, "runtime-1", newTestSessions(true).state)
-	fake := &fakeCommitter{err: errors.New("kernel unavailable")}
-	edge, err := NewGatedCommitter(fake, gate, nil)
-	if err != nil {
-		t.Fatal(err)
+	tenant, session := uuid.New(), uuid.New()
+	if err := gate.Release(ctx, tenant, session); err != nil {
+		t.Fatalf("release without a reservation: %v", err)
 	}
-
-	failed := uuid.New()
-	mustJoin(t, svc, tenant, failed, group.GroupID, "runtime-1", time.Minute)
-	if _, err := edge.Commit(ctx, kernel.CommitRequest{
-		Scope: kernel.Scope{TenantID: tenant, SessionID: failed}, Kind: kernel.KindUserMessage, NativeEdge: true,
-	}); err == nil {
-		t.Fatal("failed kernel commit reported success")
-	}
-	run := store.runs[memSessionKey{tenant, failed}]
-	if run.status != RunStatusDone {
-		t.Fatalf("run after failed commit = %q, want the reservation released (done)", run.status)
-	}
-
-	// An already-active run must not be released by a later failed commit.
-	active := uuid.New()
-	mustJoin(t, svc, tenant, active, group.GroupID, "runtime-1", time.Minute)
-	if _, err := gate.Admit(ctx, tenant, active); err != nil {
-		t.Fatalf("admit active: %v", err)
-	}
-	if _, err := edge.Commit(ctx, kernel.CommitRequest{
-		Scope: kernel.Scope{TenantID: tenant, SessionID: active}, Kind: kernel.KindUserMessage, NativeEdge: true,
-	}); err == nil {
-		t.Fatal("failed kernel commit reported success")
-	}
-	run = store.runs[memSessionKey{tenant, active}]
-	if run.status != RunStatusPending {
-		t.Fatalf("already-active run after failed commit = %q, want pending", run.status)
+	if len(store.runs) != 0 {
+		t.Fatalf("release created/modified %d runs, want 0", len(store.runs))
 	}
 }
 
-// TestGatedCommitterMapsPlacementSentinels: the kernel seam keeps its error
-// vocabulary, so callers that branch on ErrNotFound/ErrExternalSession keep
-// working.
-func TestGatedCommitterMapsPlacementSentinels(t *testing.T) {
+// TestCatSentinelMapping documents that callers map the placement sentinels at
+// their own seam; Prepare returns them without touching a commit.
+func TestGatePrepareMapsPlacementSentinels(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := memService(t, Options{})
 	sessions := newTestSessions(false)
 	gate := memGate(t, svc, "runtime-1", sessions.state)
-	edge, err := NewGatedCommitter(&fakeCommitter{}, gate, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
 	scope := kernel.Scope{TenantID: uuid.New(), SessionID: uuid.New()}
-	if _, err := edge.Commit(ctx, kernel.CommitRequest{Scope: scope, Kind: kernel.KindUserMessage, NativeEdge: true}); !errors.Is(err, kernel.ErrNotFound) {
-		t.Fatalf("missing session = %v, want kernel.ErrNotFound", err)
+	if err := gate.Prepare(ctx, scope.TenantID, scope.SessionID); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("missing session = %v, want ErrSessionNotFound", err)
 	}
 	sessions.external[scope.SessionID] = true
 	sessions.known[scope.SessionID] = true
-	if _, err := edge.Commit(ctx, kernel.CommitRequest{Scope: scope, Kind: kernel.KindUserMessage, NativeEdge: true}); !errors.Is(err, kernel.ErrExternalSession) {
-		t.Fatalf("external session = %v, want kernel.ErrExternalSession", err)
+	if err := gate.Prepare(ctx, scope.TenantID, scope.SessionID); !errors.Is(err, ErrExternalSession) {
+		t.Fatalf("external session = %v, want ErrExternalSession", err)
 	}
 }

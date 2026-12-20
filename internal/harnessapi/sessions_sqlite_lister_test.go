@@ -152,6 +152,39 @@ func TestSQLiteSessionListJoinAndPagination(t *testing.T) {
 		t.Fatal("no-owner session missing from the page")
 	}
 
+	// Dangling head/last run pointers are two independent LEFT JOINs: the
+	// session still appears once with an empty run status instead of vanishing.
+	dangling := uuid.New()
+	if err := st.CreateSession(ctx, tenant, dangling); err != nil {
+		t.Fatalf("create dangling session: %v", err)
+	}
+	if err := st.TenantScoped(ctx, tenant, func(tx store.TenantTx) error {
+		_, err := tx.Exec(ctx,
+			`UPDATE sessions SET head_run_id = ?3, last_run_id = ?4, updated_at = updated_at + 2
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
+			tenant.String(), dangling.String(), uuid.NewString(), uuid.NewString())
+		return err
+	}); err != nil {
+		t.Fatalf("set dangling pointers: %v", err)
+	}
+	withDangling, err := lister.ListSessionSummaries(ctx, tenant, 20, "")
+	if err != nil {
+		t.Fatalf("list with dangling pointers: %v", err)
+	}
+	var danglingSeen int
+	for _, summary := range withDangling.Sessions {
+		if summary.SessionID != dangling.String() {
+			continue
+		}
+		danglingSeen++
+		if summary.RunStatus != "" {
+			t.Fatalf("dangling session runStatus = %q, want empty", summary.RunStatus)
+		}
+	}
+	if danglingSeen != 1 {
+		t.Fatalf("dangling session appearances = %d, want 1", danglingSeen)
+	}
+
 	// Tenant isolation: another tenant's file has no sessions.
 	other, err := lister.ListSessionSummaries(ctx, otherTenant, 10, "")
 	if err != nil || len(other.Sessions) != 0 {

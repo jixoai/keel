@@ -12,25 +12,25 @@ partial 旁路——以及围绕它们的交付保证：续传游标、唤醒、
 
 这条不变量写在传输层本身：partial 帧不是事件——永不入库、永不重放、永不携带 SSE `id`，
 因此无法移动客户端的 `Last-Event-ID` 游标；从游标续传的客户端绝不会看到同一条 partial 两次
-（`internal/httpapi/partials.go:5`、`internal/httpapi/server.go:1455`）。
+（`internal/httpapi/partials.go:5`、`internal/httpapi/server.go:1427`）。
 
 ## 2. 已提交流
 
-`streamEvents`（`internal/httpapi/server.go:1173`）按顺序做这些事：
+`streamEvents`（`internal/httpapi/server.go:1145`）按顺序做这些事：
 
 1. **先划租户边界**——跨租户或不存在的会话在写任何 SSE 头*之前*返回 404；一条会以 200 空
-   体永不完结的流被拒绝（`internal/httpapi/server.go:1193`）。
+   体永不完结的流被拒绝（`internal/httpapi/server.go:1165`）。
 2. **准入**——token bucket 准入器为新流设界（429 + `Retry-After`），控制车道领取调度槽位；
-   耗尽同样如此应答（`internal/httpapi/server.go:1198`、`:1185`）。
+   耗尽同样如此应答（`internal/httpapi/server.go:1170`、`:1185`）。
 3. **响应头**——`text/event-stream`、`no-store`、`X-Accel-Buffering: no`，随后立刻 flush，
    让客户端看到流确实活着。
 4. **唤醒**——handler 订阅进程内 hub，由提交时的 PostgreSQL `LISTEN/NOTIFY` 唤醒；5 秒兜底
-   定时器覆盖通知丢失，15 秒心跳防止中间层回收空闲流（`internal/httpapi/hub.go:188`、`internal/httpapi/server.go:1313`）。
+   定时器覆盖通知丢失，15 秒心跳防止中间层回收空闲流（`internal/httpapi/hub.go:188`、`internal/httpapi/server.go:1285`）。
 5. **帧**——已提交事件写为 `id: <seq>\nevent: <kind>\ndata: <payload>\n\n`；`seq` 即续传
-   游标（`internal/httpapi/server.go:1386`）。
+   游标（`internal/httpapi/server.go:1358`）。
 
 客户端用 `Last-Event-ID`（请求头）或 `?after=`（查询参数）续传；两者汇入同一解析器
-（`internal/httpapi/server.go:1184`）。非流式快照是
+（`internal/httpapi/server.go:1156`）。非流式快照是
 `GET /v1/sessions/{id}/events?after=&limit=`。
 
 ### 遇到缺口时客户端必须做什么
@@ -58,7 +58,7 @@ partial 旁路——以及围绕它们的交付保证：续传游标、唤醒、
 有一类情况刻意**不算**过载拒绝：输入已落账，但它所在的 run 正在等一个已满的组槽位时，返回 **202** 与
 `queued` 块（`position`/`active`/`limit`/`etaKnown`/`etaSeconds`，ETA 已知时另带 `Retry-After`），
 而不是 429——durable 输入不会被拒，它按 FIFO 排队；429 只留给租户配额与内存上限，因此队列永远不会
-变成超卖通道（`internal/httpapi/server.go:573`、`internal/httpapi/server.go:643`、`internal/httpapi/server.go:1001`）。
+变成超卖通道（`internal/httpapi/server.go:565`、`internal/httpapi/server.go:635`、`internal/httpapi/server.go:973`）。
 
 ## 4. Partials：token 级旁路
 
@@ -72,7 +72,7 @@ harnessext.StreamTee            包裹 provider StreamFn；提取 text/thinking 
    │                          internal/harnessext/streamtee.go:28
    ▼
 harnessext.PartialHub           进程本地，按 (tenant, session)；有界缓冲（16）
-   │  Publish / Subscribe     internal/harnessext/turns.go:458、:386、:407
+   │  Publish / Subscribe     internal/harnessext/turns.go:460、:386、:407
    ▼
 harnessapi.PartialSource        把 hub 适配为 HTTP 帧类型
    │                          internal/harnessapi/partials.go:16
@@ -86,7 +86,7 @@ SSE ?partials=1               event: partial, data: {...}，无 id 行
 - **非 durable**——partials 永不进入事件日志，也不出现在 `GET /events`；重连客户端无法重放
   它们（`internal/harnessext/doc.go`）。
 - **可丢弃**——hub 是有界环形缓冲；慢消费者丢帧而不是阻塞生产者
-  （`internal/harnessext/turns.go:471`、`internal/httpapi/partials.go:28`）。
+  （`internal/harnessext/turns.go:480`、`internal/httpapi/partials.go:28`）。
 - **无游标**——帧没有 `id:`，`Last-Event-ID` 不受影响；随后到达的已提交
   `assistant.message` 是权威副本，并清除客户端上的 partial
   （`packages/chat-surface/src/engine.ts`）。
@@ -94,7 +94,7 @@ SSE ?partials=1               event: partial, data: {...}，无 id 行
   是否有 partial 源（`internal/harnessapi/api.go:863`）。
 
 进程若需要知道 partial 是否在流动，hub 通过其 `Stats` 暴露计数器（published、dropped、
-subscribers）（`internal/harnessext/turns.go:528`）。
+subscribers）（`internal/harnessext/turns.go:537`）。
 
 ## 5. 流的排水
 

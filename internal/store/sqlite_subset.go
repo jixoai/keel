@@ -292,17 +292,10 @@ type sqliteSubset interface {
 	disableNotificationDevice(context.Context, uuid.UUID, uuid.UUID, string, time.Time, string) (NotificationDeviceRecord, error)
 	markNotificationDeviceGone(context.Context, uuid.UUID, string, time.Time) error
 	touchNotificationDeviceLastSeen(context.Context, uuid.UUID, uuid.UUID, string, time.Time, time.Time) (bool, error)
-	// Run/queue/lease surface. Tenant-scoped methods resolve exactly one tenant
-	// file; claimRun, countPendingRuns and listSupervisorRuns are the explicit
-	// operator scans over every initialized tenant file (see sqlite_runs.go).
-	enqueueRun(context.Context, uuid.UUID, uuid.UUID) error
+	// Global run operator scans over every initialized tenant file. Tenant
+	// scoped lifecycle mutations (create/stop/attempt/head/queue) are implemented
+	// once in lifecycle_engine.go over tenant transactions.
 	claimRun(context.Context, time.Duration) (Run, error)
-	renewLease(context.Context, uuid.UUID, uuid.UUID, time.Duration) error
-	finishRunAfter(context.Context, uuid.UUID, uuid.UUID, int64, int64, error, int, int) (string, error)
-	getRun(context.Context, uuid.UUID, uuid.UUID) (Run, error)
-	requeueRun(context.Context, uuid.UUID, uuid.UUID) (RequeueOutcome, error)
-	cancelQueuedRun(context.Context, uuid.UUID, uuid.UUID, string) (bool, string, error)
-	parkRun(context.Context, uuid.UUID, uuid.UUID, string) (bool, error)
 	countPendingRuns(context.Context) (int64, error)
 	listSupervisorRuns(context.Context, int, *SupervisorCursor) ([]SupervisorRun, error)
 

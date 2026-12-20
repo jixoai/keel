@@ -26,7 +26,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 
+	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/kernel"
 )
 
@@ -99,6 +101,73 @@ func (s *Service) ensureProjectionFresh(ctx context.Context, scope kernel.Scope,
 	health.Rebuilt = true
 	health.Stats = stats
 	return health, nil
+}
+
+// findSessionCardByKey scans one session's cards for a caller idempotency key.
+// The lookup runs after projection certification (or a rebuild on miss), so it
+// also finds a card whose create event committed before its projection row.
+func (s *Service) findSessionCardByKey(ctx context.Context, scope kernel.Scope, key string) (Card, bool, error) {
+	if key == "" {
+		return Card{}, false, nil
+	}
+	cards, err := s.projection.ListCards(ctx, scope.TenantID, &scope.SessionID, nil, "")
+	if err != nil {
+		return Card{}, false, err
+	}
+	for _, card := range cards {
+		if card.IdempotencyKey == key {
+			return card, true, nil
+		}
+	}
+	return Card{}, false, nil
+}
+
+// findSessionCardByID searches the whole session for a card id (used when a
+// concurrent caller won a minted id we did not choose).
+func (s *Service) findSessionCardByID(ctx context.Context, scope kernel.Scope, taskID uuid.UUID) (Card, bool, error) {
+	cards, err := s.projection.ListCards(ctx, scope.TenantID, &scope.SessionID, nil, "")
+	if err != nil {
+		return Card{}, false, err
+	}
+	for _, card := range cards {
+		if card.TaskID == taskID {
+			return card, true, nil
+		}
+	}
+	return Card{}, false, nil
+}
+
+// findSessionInitialCard returns the session's earliest initial card
+// (origin=session, parent NULL), else the earliest existing card (legacy child
+// card reuse), else not found. A newly minted initial card is never created
+// when any card can serve the session.
+func (s *Service) findSessionInitialCard(ctx context.Context, scope kernel.Scope) (Card, bool, error) {
+	cards, err := s.projection.ListCards(ctx, scope.TenantID, &scope.SessionID, nil, "")
+	if err != nil {
+		return Card{}, false, err
+	}
+	if len(cards) == 0 {
+		return Card{}, false, nil
+	}
+	sortCardsEarliest(cards)
+	for _, card := range cards {
+		if card.Origin == OriginSession && card.ParentTaskID == nil {
+			return card, true, nil
+		}
+	}
+	return cards[0], true, nil
+}
+
+func sortCardsEarliest(cards []Card) {
+	sort.SliceStable(cards, func(i, j int) bool {
+		if cards[i].CreatedSeq != cards[j].CreatedSeq {
+			return cards[i].CreatedSeq < cards[j].CreatedSeq
+		}
+		if !cards[i].CreatedAt.Equal(cards[j].CreatedAt) {
+			return cards[i].CreatedAt.Before(cards[j].CreatedAt)
+		}
+		return cards[i].TaskID.String() < cards[j].TaskID.String()
+	})
 }
 
 // rebuildFromLedger is RebuildSession without the writer requirement. The panel

@@ -35,6 +35,11 @@ type Store interface {
 	ClaimPlacement(ctx context.Context, req claimWrite) (Placement, error)
 	AdoptPlacement(ctx context.Context, req adoptWrite) (Placement, error)
 	ReleasePlacement(ctx context.Context, tenantID, sessionID uuid.UUID, workerID string, expectedEpoch int64) error
+	// ExpireWorkerPlacements expires every live placement lease owned by
+	// workerID (a draining runtime hands its sessions over without waiting for
+	// the TTL). It leaves the placement row in place so the successor adopts it
+	// through claim admission; the epoch advances there, never here.
+	ExpireWorkerPlacements(ctx context.Context, workerID string) (int64, error)
 
 	AdmitRun(ctx context.Context, req admitWrite) (Admission, error)
 	// ReleaseRun drops an unstarted reservation (pending or queued, no unread
@@ -116,11 +121,12 @@ type admitWrite struct {
 // run: it is durable, it holds no slot, and the kernel's claim predicate never
 // matches it, so only promotion (queued -> pending) can make it runnable.
 const (
-	RunStatusQueued  = "queued"
-	RunStatusPending = "pending"
-	RunStatusRunning = "running"
-	RunStatusDone    = "done"
-	RunStatusFailed  = "failed"
+	RunStatusQueued    = "queued"
+	RunStatusPending   = "pending"
+	RunStatusRunning   = "running"
+	RunStatusCanceling = "canceling"
+	RunStatusDone      = "done"
+	RunStatusFailed    = "failed"
 )
 
 // runActive reports whether a run status occupies a slot (group or tenant).

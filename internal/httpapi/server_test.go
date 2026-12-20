@@ -174,11 +174,19 @@ func TestSessionIdempotencyAndEvents(t *testing.T) {
 	if code := doJSON(t, hc, "GET", hs.URL+"/v1/sessions/"+sess.SessionID+"/events", tenant, nil, &events); code != 200 {
 		t.Fatalf("list events: %d", code)
 	}
-	if len(events.Events) != 1 {
-		t.Fatalf("want 1 event, got %d", len(events.Events))
+	userMessages := 0
+	for _, event := range events.Events {
+		switch event.Kind {
+		case "user.message":
+			userMessages++
+		case "task.created":
+			// The first input's Run binds its initial task card through the ledger.
+		default:
+			t.Fatalf("unexpected event kind %s", event.Kind)
+		}
 	}
-	if events.Events[0].Kind != "user.message" {
-		t.Fatalf("kind = %s", events.Events[0].Kind)
+	if userMessages != 1 {
+		t.Fatalf("want 1 user.message event, got %d (%+v)", userMessages, events.Events)
 	}
 }
 
@@ -433,8 +441,19 @@ func TestEdgeEventsEndpointTightening(t *testing.T) {
 	if code := doJSON(t, hc, "GET", eventsURL, tenantA, nil, &events); code != 200 {
 		t.Fatalf("list events: %d", code)
 	}
-	if len(events.Events) != 1 || events.Events[0].Kind != "user.message" {
-		t.Fatalf("events = %+v, want exactly one user.message", events.Events)
+	userMessages, taskCards := 0, 0
+	for _, event := range events.Events {
+		switch event.Kind {
+		case "user.message":
+			userMessages++
+		case "task.created":
+			taskCards++
+		default:
+			t.Fatalf("unexpected event kind %s", event.Kind)
+		}
+	}
+	if userMessages != 1 || taskCards != 1 {
+		t.Fatalf("events = %+v, want exactly one user.message and one task.created", events.Events)
 	}
 }
 
@@ -546,8 +565,8 @@ func TestInputRequestIDIsScopedToSession(t *testing.T) {
 	if code != 201 || !dupB.Created {
 		t.Fatalf("B dup-1 = %d %+v, want a new submission", code, dupB)
 	}
-	if dupB.Seq == nil || *dupB.Seq != 2 {
-		t.Fatalf("B dup-1 seq = %v, want B's own seq 2", dupB.Seq)
+	if dupB.Seq == nil || *dupB.Seq != 3 {
+		t.Fatalf("B dup-1 seq = %v, want B's own seq 3 (after its task.created)", dupB.Seq)
 	}
 	if dupB.SubmissionID == firstA.SubmissionID {
 		t.Fatalf("B received session A's submission %s", dupB.SubmissionID)
@@ -556,8 +575,8 @@ func TestInputRequestIDIsScopedToSession(t *testing.T) {
 	// Same-session replay of the same request remains idempotent.
 	code, replayB := input(sessionB, "dup-1", "b again")
 	if code != 200 || replayB.Created || replayB.SubmissionID != dupB.SubmissionID ||
-		replayB.Seq == nil || *replayB.Seq != 2 {
-		t.Fatalf("B replay = %d %+v, want the stored submission at seq 2", code, replayB)
+		replayB.Seq == nil || *replayB.Seq != 3 {
+		t.Fatalf("B replay = %d %+v, want the stored submission at seq 3", code, replayB)
 	}
 	// The same requestId with different content is a conflict, not a replay:
 	// answering with the stored receipt would silently drop the new text.

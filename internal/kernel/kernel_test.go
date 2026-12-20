@@ -191,11 +191,37 @@ func newPGHarness(t *testing.T) *harness {
 	if err := st.CreateSession(ctx, h.tenant, h.session); err != nil {
 		t.Fatal(err)
 	}
+	seedPGBootstrapCard(t, st, h.tenant, h.session)
 	if err := st.EnqueueRun(ctx, h.tenant, h.session); err != nil {
 		t.Fatal(err)
 	}
 	h.k = New(pg, Options{Audit: h.recordViolation})
 	return h
+}
+
+// seedPGBootstrapCard gives the test session an open initial Task card before
+// EnqueueRun, so the harness starts with an empty event log (seq 1 = first
+// test event). Production Run creation materializes its card through the
+// ledger; the kernel contract suite is testing event sequencing/dedupe, not
+// the fixture bootstrap.
+func seedPGBootstrapCard(t *testing.T, st *store.Store, tenant, session uuid.UUID) {
+	t.Helper()
+	card := uuid.New()
+	err := st.TenantScoped(context.Background(), tenant, func(tx store.TenantTx) error {
+		if _, err := tx.Exec(context.Background(),
+			`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin)
+			 VALUES ($1, $2, $3, 'Session', 'open', 'session')`,
+			tenant, session, card); err != nil {
+			return err
+		}
+		_, err := tx.Exec(context.Background(),
+			`UPDATE sessions SET active_task_id = $3 WHERE tenant_id = $1 AND session_id = $2`,
+			tenant, session, card)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("seed bootstrap card: %v", err)
+	}
 }
 
 // newSession creates another session (with a run row) in the same tenant.
@@ -211,6 +237,7 @@ func (h *harness) newSession() Scope {
 	if err := h.st.CreateSession(ctx, scope.TenantID, scope.SessionID); err != nil {
 		h.t.Fatal(err)
 	}
+	seedPGBootstrapCard(h.t, h.st, scope.TenantID, scope.SessionID)
 	if err := h.st.EnqueueRun(ctx, scope.TenantID, scope.SessionID); err != nil {
 		h.t.Fatal(err)
 	}
@@ -233,6 +260,7 @@ func (h *harness) foreignSession() Scope {
 	if err := h.st.CreateSession(ctx, scope.TenantID, scope.SessionID); err != nil {
 		h.t.Fatal(err)
 	}
+	seedPGBootstrapCard(h.t, h.st, scope.TenantID, scope.SessionID)
 	if err := h.st.EnqueueRun(ctx, scope.TenantID, scope.SessionID); err != nil {
 		h.t.Fatal(err)
 	}
@@ -755,6 +783,7 @@ func TestKernelContract(t *testing.T) {
 					if err := h.st.CreateSession(ctx, twin.TenantID, twin.SessionID); err != nil {
 						t.Fatal(err)
 					}
+					seedPGBootstrapCard(t, h.st, twin.TenantID, twin.SessionID)
 					if err := h.st.EnqueueRun(ctx, twin.TenantID, twin.SessionID); err != nil {
 						t.Fatal(err)
 					}
@@ -825,52 +854,53 @@ func TestKernelContract(t *testing.T) {
 
 			t.Run("FinishAppliesOutcomePolicy", func(t *testing.T) {
 				h := im.build(t)
-				lease := h.claimScope(h.scope, "runtime-a")
-				first := h.mustCommit(CommitRequest{Kind: KindUserMessage, RequestID: "r1", Payload: userPayload("hi")})
+				scope := h.bareSession()
+				first := h.mustCommit(CommitRequest{Scope: scope, Kind: KindUserMessage, RequestID: "r1", Payload: userPayload("hi")})
+				lease := h.claimScope(scope, "runtime-a")
 
 				// Clean finish with no newer input: done.
 				if err := h.k.Finish(context.Background(), FinishRequest{Lease: lease, Cursor: first.Seq}); err != nil {
 					t.Fatal(err)
 				}
-				status, cursor, _ := h.runStatus(h.scope)
+				status, cursor, _ := h.runStatus(scope)
 				if status != RunStatusDone || cursor != first.Seq {
 					t.Fatalf("after clean finish: status=%s cursor=%d", status, cursor)
 				}
 				// Commits after finish are refused: the lease is gone.
-				if err := h.commitErr(CommitRequest{Kind: KindAssistantMessage, Token: lease.Token, GenerationID: "g-late",
+				if err := h.commitErr(CommitRequest{Scope: scope, Kind: KindAssistantMessage, Token: lease.Token, GenerationID: "g-late",
 					Payload: assistantPayload("late")}); !iso(err, ErrLeaseLost) {
 					t.Fatalf("commit after finish = %v", err)
 				}
 
 				// New input arrives while the run executes: the run re-queues.
-				h.enqueue(h.scope)
-				lease2 := h.claimScope(h.scope, "runtime-a")
-				second := h.mustCommit(CommitRequest{Kind: KindUserMessage, RequestID: "r2", Payload: userPayload("more")})
+				h.enqueue(scope)
+				lease2 := h.claimScope(scope, "runtime-a")
+				second := h.mustCommit(CommitRequest{Scope: scope, Kind: KindUserMessage, RequestID: "r2", Payload: userPayload("more")})
 				if err := h.k.Finish(context.Background(), FinishRequest{Lease: lease2, Cursor: first.Seq}); err != nil {
 					t.Fatal(err)
 				}
-				status, _, _ = h.runStatus(h.scope)
+				status, _, _ = h.runStatus(scope)
 				if status != RunStatusPending {
 					t.Fatalf("status with newer input = %s, want pending", status)
 				}
 
 				// Failures: retried until the attempt budget, then failed.
-				lease3 := h.claimScope(h.scope, "runtime-a")
+				lease3 := h.claimScope(scope, "runtime-a")
 				if err := h.k.Finish(context.Background(), FinishRequest{Lease: lease3, Cursor: second.Seq, Err: errors.New("boom"), MaxAttempts: 5}); err != nil {
 					t.Fatal(err)
 				}
-				if status, _, _ = h.runStatus(h.scope); status != RunStatusPending {
+				if status, _, _ = h.runStatus(scope); status != RunStatusPending {
 					t.Fatalf("status under attempt budget = %s, want pending", status)
 				}
-				lease4 := h.claimScope(h.scope, "runtime-a")
+				lease4 := h.claimScope(scope, "runtime-a")
 				if err := h.k.Finish(context.Background(), FinishRequest{Lease: lease4, Cursor: second.Seq, Err: errors.New("boom"), MaxAttempts: 2}); err != nil {
 					t.Fatal(err)
 				}
-				if status, _, _ = h.runStatus(h.scope); status != RunStatusFailed {
+				if status, _, _ = h.runStatus(scope); status != RunStatusFailed {
 					t.Fatalf("status over attempt budget = %s, want failed", status)
 				}
 				// A finished run is not claimable.
-				if _, err := h.k.ClaimScope(context.Background(), h.scope, "runtime-a", h.ttl()); !iso(err, ErrNoRunnable) {
+				if _, err := h.k.ClaimScope(context.Background(), scope, "runtime-a", h.ttl()); !iso(err, ErrNoRunnable) {
 					t.Fatalf("claim of a failed run = %v, want no-runnable", err)
 				}
 			})
@@ -1406,7 +1436,7 @@ func TestClaimDoesNotResurrectSettledRun(t *testing.T) {
 		// Settle the run the way an unfenced writer (a drained runtime's legacy
 		// finish) would, then let the claim's write proceed.
 		if _, err := tx.Exec(ctx,
-			`UPDATE runs SET status = 'done', lease_until = NULL WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
 			h.scope.TenantID, h.scope.SessionID); err != nil {
 			t.Fatal(err)
 		}
@@ -1474,9 +1504,18 @@ func TestClaimRefusesARunWithALiveMirror(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := h.st.PoolForTest().Exec(ctx,
-				`UPDATE runs SET status = 'running', attempts = 3, owner = 'runtime-ghost', owner_epoch = 7,
-				                  lease_until = now() + interval '1 hour'
+				`UPDATE runs SET status = 'running', attempt_count = 3
 				 WHERE tenant_id = $1 AND session_id = $2`,
+				h.scope.TenantID, h.scope.SessionID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := h.st.PoolForTest().Exec(ctx,
+				`INSERT INTO run_attempts (tenant_id, attempt_id, run_id, owner, lease_epoch,
+				        status, lease_until, started_at)
+				 SELECT $1, gen_random_uuid(), s.head_run_id, 'runtime-ghost', 7,
+				        'running', now() + interval '1 hour', now()
+				   FROM sessions s
+				  WHERE s.tenant_id = $1 AND s.session_id = $2`,
 				h.scope.TenantID, h.scope.SessionID); err != nil {
 				t.Fatal(err)
 			}
@@ -1515,6 +1554,9 @@ func TestEventKindsMatchStore(t *testing.T) {
 		KindRunStarted:           store.EventRunStarted,
 		KindRunFailed:            store.EventRunFailed,
 		KindRunFinished:          store.EventRunFinished,
+		KindRunCancelRequested:   store.EventRunCancelRequested,
+		KindRunCanceled:          store.EventRunCanceled,
+		KindRunAdmissionFailed:   store.EventRunAdmissionFailed,
 		KindExternalEvent:        store.EventExternalEvent,
 		KindTeamStarted:          store.EventTeamStarted,
 		KindAgentDispatch:        store.EventAgentDispatch,
@@ -1619,7 +1661,8 @@ func TestCommitClassesAndEdgeWhitelist(t *testing.T) {
 			KindResumeAttempt, KindNotificationAck, KindNotificationPushSent,
 			KindInputEdit, KindInputWithdraw,
 			KindSessionFrozen, KindSessionUnfrozen,
-			KindTeamStarted, KindAgentDispatch, KindAgentMessage:
+			KindTeamStarted, KindAgentDispatch, KindAgentMessage,
+			KindRunCancelRequested, KindRunCanceled, KindRunAdmissionFailed:
 			want = ClassSystem
 		}
 		if class != want {

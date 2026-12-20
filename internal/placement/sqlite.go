@@ -30,6 +30,7 @@ import (
 
 	"github.com/google/uuid"
 
+	keelstore "github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
@@ -562,6 +563,44 @@ func (s *SQLiteStore) ReleasePlacement(ctx context.Context, tenantID, sessionID 
 	})
 }
 
+func (s *SQLiteStore) ExpireWorkerPlacements(ctx context.Context, workerID string) (int64, error) {
+	if workerID == "" {
+		return 0, errors.New("placement: expire worker placements requires a worker id")
+	}
+	if s.tenants == nil {
+		return 0, fmt.Errorf("placement: SQLite store is not wired: %w", storage.ErrUnsupported)
+	}
+	tenants, err := s.tenants.ListInitializedTenantIDs(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("placement: list tenants for placement expiry: %w", err)
+	}
+	var (
+		total int64
+		errs  []error
+	)
+	for _, tenantID := range tenants {
+		tenantID := tenantID
+		err := s.inTx(ctx, tenantID, func(tx storage.Tx) error {
+			now := sqliteNowMicros()
+			expired := now - int64(time.Second/time.Microsecond)
+			tag, err := tx.Exec(ctx,
+				`UPDATE session_placement
+				    SET lease_until = ?2, updated_at = ?3
+				  WHERE tenant_id = ?4 AND worker_id = ?1 AND lease_until > ?2`,
+				workerID, expired, now, tenantID.String())
+			if err != nil {
+				return fmt.Errorf("placement: expire worker placements: %w", err)
+			}
+			total += tag.RowsAffected()
+			return nil
+		})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("tenant %s: %w", tenantID, err))
+		}
+	}
+	return total, errors.Join(errs...)
+}
+
 // sqliteCheckGroupTx refuses a group that cannot take the write. Retired and
 // missing are the same refusal (there is no target); draining is distinct
 // because the group comes back after its sessions finish.
@@ -601,20 +640,22 @@ func sqliteNextQueueSeqTx(ctx context.Context, tx storage.Tx, tenantID uuid.UUID
 }
 
 // sqliteActiveCountsTx reports (activeGroup, activeTenant, usedMemory) for one
-// group. Active means pending+running; a queued row waits without a slot.
-func sqliteActiveCountsTx(ctx context.Context, tx storage.Tx, tenantID, groupID uuid.UUID) (int, int, int64, error) {
+// group. Active is the shared store.ActiveSlotSQL predicate: pending/running
+// plus canceling Runs holding a live Attempt lease; queued rows hold no slot.
+func sqliteActiveCountsTx(ctx context.Context, tx storage.Tx, tenantID, groupID uuid.UUID, nowMicros int64) (int, int, int64, error) {
 	var (
 		activeTenant int
 		activeGroup  int
 		usedMemory   int64
 	)
+	activeSlot := keelstore.ActiveSlotSQL("r.", "?3")
 	if err := tx.QueryRow(ctx,
-		`SELECT COALESCE(SUM(CASE WHEN status IN ('pending', 'running') THEN 1 ELSE 0 END), 0),
-		        COALESCE(SUM(CASE WHEN status IN ('pending', 'running') AND group_id = ?2 THEN 1 ELSE 0 END), 0),
-		        COALESCE(SUM(CASE WHEN status IN ('pending', 'running') AND group_id = ?2
-		                          THEN memory_bytes ELSE 0 END), 0)
-		   FROM runs WHERE tenant_id = ?1`,
-		tenantID.String(), groupID.String()).Scan(&activeTenant, &activeGroup, &usedMemory); err != nil {
+		`SELECT COALESCE(SUM(CASE WHEN `+activeSlot+` THEN 1 ELSE 0 END), 0),
+		        COALESCE(SUM(CASE WHEN `+activeSlot+` AND r.group_id = ?2 THEN 1 ELSE 0 END), 0),
+		        COALESCE(SUM(CASE WHEN `+activeSlot+` AND r.group_id = ?2
+		                          THEN r.memory_bytes ELSE 0 END), 0)
+		   FROM runs r WHERE r.tenant_id = ?1`,
+		tenantID.String(), groupID.String(), nowMicros).Scan(&activeTenant, &activeGroup, &usedMemory); err != nil {
 		return 0, 0, 0, fmt.Errorf("placement: count active runs: %w", err)
 	}
 	return activeGroup, activeTenant, usedMemory, nil
@@ -635,12 +676,20 @@ func sqliteGroupHasQueuedTx(ctx context.Context, tx storage.Tx, tenantID, groupI
 	return queued, nil
 }
 
-// sqliteQueuePositionQuery is the 1-based FIFO position of one session inside
-// its group (0 when the session has no queued row).
-const sqliteQueuePositionQuery = `SELECT count(*) FROM runs
-	 WHERE tenant_id = ?1 AND group_id = ?2 AND status = 'queued'
-	   AND queue_seq <= COALESCE(
-	       (SELECT queue_seq FROM runs WHERE tenant_id = ?1 AND session_id = ?3), 0)`
+// sqliteQueuePositionQuery is the 1-based FIFO position of one session's head
+// placement-queued Run inside its group (0 when the session has no queued
+// placement head).
+const sqliteQueuePositionQuery = `SELECT count(*) FROM runs r
+	 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+	                AND s.head_run_id = r.run_id
+	 WHERE r.tenant_id = ?1 AND r.group_id = ?2
+	   AND r.status = 'queued' AND r.queue_reason = 'placement'
+	   AND r.queue_seq <= COALESCE(
+	       (SELECT cur.queue_seq FROM runs cur
+	         JOIN sessions cs ON cs.tenant_id = cur.tenant_id AND cs.session_id = cur.session_id
+	                         AND cs.head_run_id = cur.run_id
+	        WHERE cur.tenant_id = ?1 AND cur.session_id = ?3
+	          AND cur.status = 'queued' AND cur.queue_reason = 'placement'), 0)`
 
 // sqliteQueueETATx builds the explainable wait from observed attempts. No
 // history is QueueETA{Known:false}, never a fabricated zero.
@@ -695,12 +744,14 @@ func sqliteAverageDurationTx(ctx context.Context, tx storage.Tx, tenantID, group
 // nearest running lease in the refused scope (at least DefaultRetryAfter), so
 // a client retry is explainable rather than a blind backoff.
 func sqliteCapacityErrorTx(ctx context.Context, tx storage.Tx, req admitWrite, groupID uuid.UUID, reason CapacityReason, limit, active int, byGroup bool) error {
-	query := `SELECT COALESCE(MIN(lease_until), 0)
-	            FROM runs
-	           WHERE tenant_id = ?1 AND status = 'running' AND lease_until IS NOT NULL`
+	query := `SELECT COALESCE(MIN(la.lease_until), 0)
+	            FROM runs r
+	            JOIN run_attempts la ON la.tenant_id = r.tenant_id AND la.run_id = r.run_id
+	           WHERE r.tenant_id = ?1 AND r.status = 'running'
+	             AND la.status IN ('running', 'canceling') AND la.lease_until IS NOT NULL`
 	args := []any{req.tenantID.String()}
 	if byGroup {
-		query += ` AND group_id = ?2`
+		query += ` AND r.group_id = ?2`
 		args = append(args, groupID.String())
 	}
 	var nearest int64
@@ -739,9 +790,11 @@ func sqliteMemoryErrorTx(ctx context.Context, tx storage.Tx, req admitWrite, gro
 		return fmt.Errorf("placement: read group memory limit: %w", err)
 	}
 	if err := tx.QueryRow(ctx,
-		`SELECT COALESCE(MIN(lease_until), 0)
-		   FROM runs
-		  WHERE tenant_id = ?1 AND group_id = ?2 AND status = 'running' AND lease_until IS NOT NULL`,
+		`SELECT COALESCE(MIN(la.lease_until), 0)
+		   FROM runs r
+		   JOIN run_attempts la ON la.tenant_id = r.tenant_id AND la.run_id = r.run_id
+		  WHERE r.tenant_id = ?1 AND r.group_id = ?2 AND r.status = 'running'
+		    AND la.status IN ('running', 'canceling') AND la.lease_until IS NOT NULL`,
 		req.tenantID.String(), groupID.String()).Scan(&nearest); err != nil {
 		nearest = 0
 	}
@@ -806,15 +859,18 @@ func (s *SQLiteStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, 
 		// kernel's edge wake has a NULL group_id and must not bypass every group
 		// slot; a queued row is waiting, not active.
 		var (
+			selfRunID  string
 			selfStatus string
 			selfGroup  uuid.UUID
 			selfHasRun bool
 		)
 		err = tx.QueryRow(ctx,
-			`SELECT status, COALESCE(group_id, '')
-			   FROM runs
-			  WHERE tenant_id = ?1 AND session_id = ?2`,
-			req.tenantID.String(), req.sessionID.String()).Scan(&selfStatus, &sqliteRawUUID{target: &selfGroup})
+			`SELECT r.run_id, r.status, COALESCE(r.group_id, '')
+			   FROM sessions s
+			   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+			  WHERE s.tenant_id = ?1 AND s.session_id = ?2`,
+			req.tenantID.String(), req.sessionID.String()).
+			Scan(&selfRunID, &selfStatus, &sqliteRawUUID{target: &selfGroup})
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("placement: read self run: %w", err)
 		}
@@ -849,8 +905,8 @@ func (s *SQLiteStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, 
 			if _, err := tx.Exec(ctx,
 				`UPDATE runs
 				    SET group_id = ?3, queue_seq = ?4, memory_bytes = ?5, updated_at = ?6
-				  WHERE tenant_id = ?1 AND session_id = ?2 AND status = 'queued'`,
-				req.tenantID.String(), req.sessionID.String(), group.GroupID.String(),
+				  WHERE tenant_id = ?1 AND run_id = ?2 AND status = 'queued'`,
+				req.tenantID.String(), selfRunID, group.GroupID.String(),
 				seq, req.memoryEstimate, now); err != nil {
 				return fmt.Errorf("placement: re-home queued run: %w", err)
 			}
@@ -860,7 +916,7 @@ func (s *SQLiteStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, 
 		// Count first: only a group with a free slot can receive a promoted head.
 		// A full target group sends this admission to the queue directly; the
 		// settlement/release/sweeper triggers still promote other groups.
-		activeGroup, activeTenant, usedMemory, err := sqliteActiveCountsTx(ctx, tx, req.tenantID, group.GroupID)
+		activeGroup, activeTenant, usedMemory, err := sqliteActiveCountsTx(ctx, tx, req.tenantID, group.GroupID, now)
 		if err != nil {
 			return err
 		}
@@ -873,12 +929,13 @@ func (s *SQLiteStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, 
 				return err
 			}
 			// Promotion may have promoted this session's own queued row. Re-read
-			// the row so the admission decision is made against live status.
+			// the head row so the admission decision is made against live status.
 			err := tx.QueryRow(ctx,
-				`SELECT status, COALESCE(group_id, '')
-				   FROM runs
-				  WHERE tenant_id = ?1 AND session_id = ?2`,
-				req.tenantID.String(), req.sessionID.String()).Scan(&selfStatus, &sqliteRawUUID{target: &selfGroup})
+				`SELECT r.run_id, r.status, COALESCE(r.group_id, '')
+				   FROM sessions s
+				   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+				  WHERE s.tenant_id = ?1 AND s.session_id = ?2`,
+				req.tenantID.String(), req.sessionID.String()).Scan(&selfRunID, &selfStatus, &sqliteRawUUID{target: &selfGroup})
 			if err != nil && !errors.Is(err, storage.ErrNotFound) {
 				return fmt.Errorf("placement: re-read self run: %w", err)
 			}
@@ -886,7 +943,7 @@ func (s *SQLiteStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, 
 			selfActive = selfHasRun && runActive(selfStatus)
 			selfQueued = selfHasRun && selfStatus == RunStatusQueued
 			selfAdmitted = selfActive && selfGroup == group.GroupID
-			activeGroup, activeTenant, usedMemory, err = sqliteActiveCountsTx(ctx, tx, req.tenantID, group.GroupID)
+			activeGroup, activeTenant, usedMemory, err = sqliteActiveCountsTx(ctx, tx, req.tenantID, group.GroupID, now)
 			if err != nil {
 				return err
 			}
@@ -924,24 +981,10 @@ func (s *SQLiteStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, 
 			}
 			if (group.MaxConcurrentRuns > 0 && activeGroup >= group.MaxConcurrentRuns) || headWaiting {
 				// The queued row is the durable FIFO entry. An existing queued row
-				// keeps its queue_seq (COALESCE), so a repeated input does not jump
-				// the line.
-				seq, err := sqliteNextQueueSeqTx(ctx, tx, req.tenantID)
-				if err != nil {
+				// keeps its queue_seq, so a repeated input does not jump the line.
+				if err := sqliteAdmitRunRowTx(ctx, tx, req.tenantID, req.sessionID, group.GroupID,
+					true, req.memoryEstimate, now); err != nil {
 					return err
-				}
-				if _, err := tx.Exec(ctx,
-					`INSERT INTO runs (tenant_id, session_id, status, group_id, queue_seq, memory_bytes, updated_at)
-					 VALUES (?1, ?2, 'queued', ?3, ?4, ?5, ?6)
-					 ON CONFLICT (tenant_id, session_id) DO UPDATE
-					 SET status = 'queued',
-					     group_id = excluded.group_id,
-					     queue_seq = COALESCE(runs.queue_seq, excluded.queue_seq),
-					     memory_bytes = excluded.memory_bytes,
-					     updated_at = excluded.updated_at`,
-					req.tenantID.String(), req.sessionID.String(), group.GroupID.String(),
-					seq, req.memoryEstimate, now); err != nil {
-					return fmt.Errorf("placement: enqueue run: %w", err)
 				}
 				var position int
 				if err := tx.QueryRow(ctx, sqliteQueuePositionQuery,
@@ -972,28 +1015,20 @@ func (s *SQLiteStore) AdmitRun(ctx context.Context, req admitWrite) (Admission, 
 		}
 
 		if !selfQueued {
-			if _, err := tx.Exec(ctx,
-				`INSERT INTO runs (tenant_id, session_id, status, group_id, queue_seq, memory_bytes, updated_at)
-				 VALUES (?1, ?2, 'pending', ?3, NULL, ?4, ?5)
-				 ON CONFLICT (tenant_id, session_id) DO UPDATE
-				 SET group_id = CASE WHEN runs.status = 'running' THEN runs.group_id ELSE excluded.group_id END,
-				     status = CASE WHEN runs.status = 'running' THEN 'running' ELSE 'pending' END,
-				     queue_seq = NULL,
-				     memory_bytes = CASE WHEN runs.status = 'running' THEN runs.memory_bytes ELSE excluded.memory_bytes END,
-				     updated_at = excluded.updated_at`,
-				req.tenantID.String(), req.sessionID.String(), group.GroupID.String(),
-				req.memoryEstimate, now); err != nil {
-				return fmt.Errorf("placement: reserve run slot: %w", err)
+			if err := sqliteAdmitRunRowTx(ctx, tx, req.tenantID, req.sessionID, group.GroupID,
+				false, req.memoryEstimate, now); err != nil {
+				return err
 			}
 		}
 		var finalStatus string
 		if err := tx.QueryRow(ctx,
-			`SELECT status FROM runs
-			  WHERE tenant_id = ?1 AND session_id = ?2`,
+			`SELECT r.status FROM sessions s
+			   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+			  WHERE s.tenant_id = ?1 AND s.session_id = ?2`,
 			req.tenantID.String(), req.sessionID.String()).Scan(&finalStatus); err != nil {
 			return fmt.Errorf("placement: read admitted run: %w", err)
 		}
-		activeGroup, activeTenant, _, err = sqliteActiveCountsTx(ctx, tx, req.tenantID, group.GroupID)
+		activeGroup, activeTenant, _, err = sqliteActiveCountsTx(ctx, tx, req.tenantID, group.GroupID, now)
 		if err != nil {
 			return err
 		}
@@ -1084,9 +1119,10 @@ func (s *SQLiteStore) sqlitePromoteQueuedTx(ctx context.Context, tx storage.Tx, 
 	if tenantLimit < 0 {
 		return nil, nil
 	}
+	now := sqliteNowMicros()
 	var queued bool
 	if err := tx.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM runs WHERE tenant_id = ?1 AND status = 'queued')`,
+		`SELECT EXISTS (SELECT 1 FROM runs WHERE tenant_id = ?1 AND status = 'queued' AND queue_reason = 'placement')`,
 		tenantID.String()).Scan(&queued); err != nil {
 		return nil, fmt.Errorf("placement: probe queued runs: %w", err)
 	}
@@ -1131,20 +1167,21 @@ func (s *SQLiteStore) sqlitePromoteQueuedTx(ctx context.Context, tx storage.Tx, 
 		return nil, nil
 	}
 
+	activeSlot := keelstore.ActiveSlotSQL("r.", "?2")
 	var activeTenant int
 	if err := tx.QueryRow(ctx,
-		`SELECT count(*) FROM runs WHERE tenant_id = ?1 AND status IN ('pending', 'running')`,
-		tenantID.String()).Scan(&activeTenant); err != nil {
+		`SELECT count(*) FROM runs r WHERE r.tenant_id = ?1 AND `+activeSlot,
+		tenantID.String(), now).Scan(&activeTenant); err != nil {
 		return nil, fmt.Errorf("placement: count tenant runs: %w", err)
 	}
 	startingActive := activeTenant
 	type groupUsage struct{ active, used int64 }
 	usage := make(map[uuid.UUID]groupUsage, len(groups))
 	usageRows, err := tx.Query(ctx,
-		`SELECT group_id, count(*), COALESCE(sum(memory_bytes), 0)
-		   FROM runs
-		  WHERE tenant_id = ?1 AND status IN ('pending', 'running') AND group_id IS NOT NULL
-		  GROUP BY group_id`, tenantID.String())
+		`SELECT r.group_id, count(*), COALESCE(sum(r.memory_bytes), 0)
+		   FROM runs r
+		  WHERE r.tenant_id = ?1 AND `+activeSlot+` AND r.group_id IS NOT NULL
+		  GROUP BY r.group_id`, tenantID.String(), now)
 	if err != nil {
 		return nil, fmt.Errorf("placement: count group runs: %w", err)
 	}
@@ -1182,9 +1219,9 @@ func (s *SQLiteStore) sqlitePromoteQueuedTx(ctx context.Context, tx storage.Tx, 
 				// wake that committed before this transaction started is visible
 				// here and stops the pass at the quota.
 				if err := tx.QueryRow(ctx,
-					`SELECT count(*) FROM runs
-					  WHERE tenant_id = ?1 AND status IN ('pending', 'running')`,
-					tenantID.String()).Scan(&activeTenant); err != nil {
+					`SELECT count(*) FROM runs r
+					  WHERE r.tenant_id = ?1 AND `+activeSlot,
+					tenantID.String(), now).Scan(&activeTenant); err != nil {
 					return nil, fmt.Errorf("placement: re-count tenant runs: %w", err)
 				}
 				if activeTenant >= tenantLimit {
@@ -1192,15 +1229,21 @@ func (s *SQLiteStore) sqlitePromoteQueuedTx(ctx context.Context, tx storage.Tx, 
 				}
 			}
 			var (
-				rawSession string
-				memory     int64
+				rawRun, rawSession string
+				memory             int64
 			)
 			err := tx.QueryRow(ctx,
-				`SELECT session_id, memory_bytes FROM runs
-				  WHERE tenant_id = ?1 AND group_id = ?2 AND status = 'queued'
-				  ORDER BY queue_seq
+				`SELECT r.run_id, r.session_id, r.memory_bytes
+				   FROM runs r
+				   JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+				                  AND s.head_run_id = r.run_id
+				   JOIN session_placement p ON p.tenant_id = r.tenant_id AND p.session_id = r.session_id
+				                           AND p.group_id = ?2
+				  WHERE r.tenant_id = ?1
+				    AND r.status = 'queued' AND r.queue_reason = 'placement'
+				  ORDER BY r.queue_seq
 				  LIMIT 1`, tenantID.String(), group.groupID.String()).
-				Scan(&rawSession, &memory)
+				Scan(&rawRun, &rawSession, &memory)
 			if errors.Is(err, storage.ErrNotFound) {
 				break
 			}
@@ -1211,28 +1254,40 @@ func (s *SQLiteStore) sqlitePromoteQueuedTx(ctx context.Context, tx storage.Tx, 
 			if err != nil {
 				return nil, fmt.Errorf("placement: read queue head: %w", err)
 			}
+			runID, err := uuid.Parse(rawRun)
+			if err != nil {
+				return nil, fmt.Errorf("placement: read queue head: %w", err)
+			}
 			if group.memory > 0 {
 				if memory <= 0 || entry.used+memory > group.memory {
 					break
 				}
 			}
-			// The guarded UPDATE re-checks the quota in the same statement, so a
-			// concurrent writer that landed before this transaction cannot be
-			// overtaken between the read and the write.
+			// The guarded UPDATE re-checks the quota and head/queue state in the
+			// same statement, so promotion/stop cannot both win.
+			activeSlotNow := keelstore.ActiveSlotSQL("r.", "?4")
 			tag, err := tx.Exec(ctx,
-				`UPDATE runs SET status = 'pending', queue_seq = NULL, updated_at = ?4
-				  WHERE tenant_id = ?1 AND session_id = ?2 AND status = 'queued'
-				    AND (?3 = 0 OR (SELECT count(*) FROM runs
-				                     WHERE tenant_id = ?1 AND status IN ('pending', 'running')) < ?3)`,
-				tenantID.String(), sessionID.String(), tenantLimit, sqliteNowMicros())
+				`UPDATE runs SET status = 'pending', queue_reason = NULL,
+				        queue_block_reason = NULL, group_id = ?5, updated_at = ?4
+				  WHERE tenant_id = ?1 AND run_id = ?2
+				    AND status = 'queued' AND queue_reason = 'placement'
+				    AND EXISTS (SELECT 1 FROM sessions s
+				                 WHERE s.tenant_id = runs.tenant_id AND s.session_id = runs.session_id
+				                   AND s.head_run_id = runs.run_id)
+				    AND EXISTS (SELECT 1 FROM session_placement p
+				                 WHERE p.tenant_id = runs.tenant_id AND p.session_id = runs.session_id
+				                   AND p.group_id = ?5)
+				    AND (?3 = 0 OR (SELECT count(*) FROM runs r
+				                     WHERE r.tenant_id = ?1 AND `+activeSlotNow+`) < ?3)`,
+				tenantID.String(), runID.String(), tenantLimit, now, group.groupID.String())
 			if err != nil {
 				return nil, fmt.Errorf("placement: promote queued run: %w", err)
 			}
 			if tag.RowsAffected() == 0 {
 				var status string
 				err := tx.QueryRow(ctx,
-					`SELECT status FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
-					tenantID.String(), sessionID.String()).Scan(&status)
+					`SELECT status FROM runs WHERE tenant_id = ?1 AND run_id = ?2`,
+					tenantID.String(), runID.String()).Scan(&status)
 				if errors.Is(err, storage.ErrNotFound) {
 					continue
 				}
@@ -1255,9 +1310,9 @@ func (s *SQLiteStore) sqlitePromoteQueuedTx(ctx context.Context, tx storage.Tx, 
 	if tenantLimit > 0 {
 		var active int
 		if err := tx.QueryRow(ctx,
-			`SELECT count(*) FROM runs
-			  WHERE tenant_id = ?1 AND status IN ('pending', 'running')`,
-			tenantID.String()).Scan(&active); err != nil {
+			`SELECT count(*) FROM runs r
+			  WHERE r.tenant_id = ?1 AND `+activeSlot,
+			tenantID.String(), now).Scan(&active); err != nil {
 			return nil, fmt.Errorf("placement: verify tenant runs: %w", err)
 		}
 		if active > tenantLimit && active > startingActive {
@@ -1277,8 +1332,10 @@ func (s *SQLiteStore) QueueState(ctx context.Context, tenantID, sessionID uuid.U
 			rawGrp  string
 		)
 		err := r.QueryRow(ctx,
-			`SELECT status, COALESCE(group_id, '') FROM runs
-			  WHERE tenant_id = ?1 AND session_id = ?2`,
+			`SELECT r.status, COALESCE(r.group_id, '')
+			   FROM sessions s
+			   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+			  WHERE s.tenant_id = ?1 AND s.session_id = ?2`,
 			tenantID.String(), sessionID.String()).Scan(&status, &rawGrp)
 		if errors.Is(err, storage.ErrNotFound) {
 			return nil
@@ -1314,9 +1371,9 @@ func (s *SQLiteStore) QueueState(ctx context.Context, tenantID, sessionID uuid.U
 		}
 		var active int
 		if err := r.QueryRow(ctx,
-			`SELECT count(*) FROM runs
-			  WHERE tenant_id = ?1 AND group_id = ?2 AND status IN ('pending', 'running')`,
-			tenantID.String(), groupID.String()).Scan(&active); err != nil {
+			`SELECT count(*) FROM runs r
+			  WHERE r.tenant_id = ?1 AND r.group_id = ?2 AND `+keelstore.ActiveSlotSQL("r.", "?3"),
+			tenantID.String(), groupID.String(), sqliteNowMicros()).Scan(&active); err != nil {
 			return err
 		}
 		avg, samples, basis, err := sqliteAverageDurationQuery(ctx, r, tenantID, groupID)
@@ -1377,16 +1434,11 @@ func sqliteAverageDurationQuery(ctx context.Context, r storage.RowQueryer, tenan
 
 func (s *SQLiteStore) ReleaseRun(ctx context.Context, tenantID, sessionID uuid.UUID, tenantLimit int) error {
 	return s.inTx(ctx, tenantID, func(tx storage.Tx) error {
-		now := sqliteNowMicros()
-		// Only an unstarted reservation with no unread input is ours to drop. A
-		// racing successful commit sets pending_input in the same transaction it
-		// appends the message, so it wins over this release; a claimed run is
-		// settled by the kernel's finish path.
-		if _, err := tx.Exec(ctx,
-			`UPDATE runs SET status = 'done', lease_until = NULL, queue_seq = NULL, updated_at = ?3
-			  WHERE tenant_id = ?1 AND session_id = ?2
-			    AND status IN ('pending', 'queued') AND NOT pending_input`,
-			tenantID.String(), sessionID.String(), now); err != nil {
+		// Only an unstarted head reservation with no unread input is dropped;
+		// the store helper normalizes the now-terminal head so a queued
+		// successor is promoted (or head cleared) in this transaction.
+		if _, err := keelstore.ReleasePlacementHeadRunTx(ctx, tx, true, tenantID, sessionID,
+			time.UnixMicro(sqliteNowMicros()).UTC()); err != nil {
 			return fmt.Errorf("placement: release run: %w", err)
 		}
 		// The slot may have freed: promote in the same transaction so a release
@@ -1448,10 +1500,11 @@ func (s *SQLiteStore) GroupUsage(ctx context.Context, tenantID uuid.UUID) (map[u
 	usage := map[uuid.UUID]GroupUsage{}
 	err := s.read(ctx, tenantID, func(q storage.Queryer, _ storage.RowQueryer) error {
 		rows, err := q.Query(ctx,
-			`SELECT group_id, count(*), COALESCE(sum(memory_bytes), 0)
-			   FROM runs
-			  WHERE tenant_id = ?1 AND status IN ('pending', 'running') AND group_id IS NOT NULL
-			  GROUP BY group_id`, tenantID.String())
+			`SELECT r.group_id, count(*), COALESCE(sum(r.memory_bytes), 0)
+			   FROM runs r
+			  WHERE r.tenant_id = ?1 AND r.group_id IS NOT NULL
+			    AND `+keelstore.ActiveSlotSQL("r.", "?2")+`
+			  GROUP BY r.group_id`, tenantID.String(), sqliteNowMicros())
 		if err != nil {
 			return err
 		}
@@ -1491,7 +1544,8 @@ func (s *SQLiteStore) QueuedTenants(ctx context.Context) ([]uuid.UUID, error) {
 		var queued bool
 		err := s.tenants.TenantQuery(ctx, tenantID, func(_ storage.Queryer, r storage.RowQueryer) error {
 			return r.QueryRow(ctx,
-				`SELECT EXISTS (SELECT 1 FROM runs WHERE tenant_id = ?1 AND status = 'queued')`,
+				`SELECT EXISTS (SELECT 1 FROM runs
+				  WHERE tenant_id = ?1 AND status = 'queued' AND queue_reason = 'placement')`,
 				tenantID.String()).Scan(&queued)
 		})
 		if err != nil {

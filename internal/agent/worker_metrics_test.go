@@ -89,6 +89,7 @@ func claimForWorker(t *testing.T, k *kernel.Kernel, tenant, session uuid.UUID) k
 func TestWorkerRetryThenSuccessCountsOnlyTerminalFinished(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
 		t.Fatal(err)
@@ -154,6 +155,7 @@ func TestWorkerRetryThenSuccessCountsOnlyTerminalFinished(t *testing.T) {
 func TestWorkerFinishErrorDoesNotRecordTerminal(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
 		t.Fatal(err)
@@ -190,6 +192,7 @@ func TestWorkerFinishErrorDoesNotRecordTerminal(t *testing.T) {
 func TestWorkerAbandonedDoesNotRecordTerminal(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
 		t.Fatal(err)
@@ -230,6 +233,7 @@ func TestWorkerAbandonedDoesNotRecordTerminal(t *testing.T) {
 func TestWorkerStaleLeaseAbandoned(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
 		t.Fatal(err)
@@ -289,6 +293,7 @@ func (s scopedLeases) Claim(ctx context.Context, owner string, ttl time.Duration
 func TestWorkerClaimsThroughKernel(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello"}); err != nil {
 		t.Fatal(err)
@@ -344,6 +349,7 @@ func TestWorkerClaimsThroughKernel(t *testing.T) {
 func TestWorkerLeaseExpiredMetric(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	k := testKernel(t, st)
 	scope := kernel.Scope{TenantID: tenant, SessionID: session}

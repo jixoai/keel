@@ -27,9 +27,11 @@ func TestRequeueRunResumesOnlyInterruptedRuns(t *testing.T) {
 	// A failed run is resumable; the attempt budget restarts because an explicit
 	// resume is a new operator decision.
 	if _, err := st.PoolForTest().Exec(ctx, `
-		UPDATE runs SET status = 'failed', attempts = 5, pending_input = false,
-		                last_error = 'provider exhausted', lease_until = NULL
-		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
+		UPDATE runs SET status = 'failed', attempt_count = 5, pending_input = false,
+		                last_error = 'provider exhausted', updated_at = now()
+		 WHERE tenant_id = $1 AND run_id = (
+		       SELECT COALESCE(head_run_id, last_run_id) FROM sessions
+		        WHERE tenant_id = $1 AND session_id = $2)`, tenant, session); err != nil {
 		t.Fatal(err)
 	}
 	outcome, err := st.RequeueRun(ctx, tenant, session)
@@ -43,8 +45,10 @@ func TestRequeueRunResumesOnlyInterruptedRuns(t *testing.T) {
 		lastError    string
 	)
 	if err := st.PoolForTest().QueryRow(ctx, `
-		SELECT status, attempts, pending_input, COALESCE(last_error, '')
-		  FROM runs WHERE tenant_id = $1 AND session_id = $2`, tenant, session).Scan(
+		SELECT status, attempt_count, pending_input, COALESCE(last_error, '')
+		  FROM runs WHERE tenant_id = $1 AND run_id = (
+		        SELECT COALESCE(head_run_id, last_run_id) FROM sessions
+		         WHERE tenant_id = $1 AND session_id = $2)`, tenant, session).Scan(
 		&status, &attempts, &pendingInput, &lastError); err != nil {
 		t.Fatal(err)
 	}
@@ -53,30 +57,37 @@ func TestRequeueRunResumesOnlyInterruptedRuns(t *testing.T) {
 	}
 
 	// A live attempt wins: resume must not create a second attempt.
-	if _, err := st.PoolForTest().Exec(ctx, `
-		UPDATE runs SET status = 'running', attempts = 1,
-		                lease_until = now() + interval '1 minute'
-		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
-		t.Fatal(err)
-	}
+	markRunning(t, st, tenant, session, 1)
 	if outcome, err := st.RequeueRun(ctx, tenant, session); err != nil || outcome.Status != "running" {
 		t.Fatalf("live requeue = %+v err=%v", outcome, err)
 	}
 
 	// A completed run is terminal.
 	if _, err := st.PoolForTest().Exec(ctx, `
-		UPDATE runs SET status = 'done', lease_until = NULL
-		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
+		WITH r AS (
+			UPDATE runs SET status = 'done', updated_at = now()
+			 WHERE tenant_id = $1 AND run_id = (
+			       SELECT COALESCE(head_run_id, last_run_id) FROM sessions
+			        WHERE tenant_id = $1 AND session_id = $2)
+			RETURNING tenant_id, run_id
+		)
+		UPDATE run_attempts a SET status = 'settled', outcome = 'settled',
+		       lease_until = NULL, ended_at = now()
+		  FROM r WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id`,
+		tenant, session); err != nil {
 		t.Fatal(err)
 	}
 	if outcome, err := st.RequeueRun(ctx, tenant, session); err != nil || outcome.Status != "done" {
 		t.Fatalf("done requeue = %+v err=%v", outcome, err)
 	}
 
-	// A lease-expired running row is a crashed attempt: requeue it.
+	// A lease-expired running attempt is a crashed attempt: requeue it.
+	markRunning(t, st, tenant, session, 2)
 	if _, err := st.PoolForTest().Exec(ctx, `
-		UPDATE runs SET status = 'running', lease_until = now() - interval '1 minute'
-		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
+		UPDATE run_attempts SET lease_until = now() - interval '1 minute'
+		 WHERE tenant_id = $1 AND status = 'running' AND run_id = (
+		       SELECT COALESCE(head_run_id, last_run_id) FROM sessions
+		        WHERE tenant_id = $1 AND session_id = $2)`, tenant, session); err != nil {
 		t.Fatal(err)
 	}
 	if outcome, err := st.RequeueRun(ctx, tenant, session); err != nil || outcome.Status != "requeued" {

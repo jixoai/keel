@@ -171,6 +171,14 @@ func TestFinishUsesWatermarkAndFlag(t *testing.T) {
 		RequestID: "r1", Payload: mustJSON(map[string]any{"text": "one", "requestId": "r1"})}); err != nil {
 		t.Fatal(err)
 	}
+	state, err := st.GetSessionRunState(ctx, tenant, session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.HeadRunID == nil {
+		t.Fatal("the first input did not create a head Run")
+	}
+	run1ID := *state.HeadRunID
 	lease := claimScope(t, k, tenant, session)
 	stream, inputErr := midRunInput(t, k, scope, "r2", "two")
 	runner := NewRunner(k, k, stream, "fake", "fake", "", discardLog())
@@ -182,21 +190,28 @@ func TestFinishUsesWatermarkAndFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A caller that supplies no watermark only has the legacy contract: its
-	// cursor is the read boundary, and the kernel takes it at its word. That is
-	// why the production worker always passes the watermark.
+	// The mid-run input was committed as its own queued successor Run (immutable
+	// identity per accepted input), so the cursor-only finish settles Run 1 at
+	// its word while the queued successor becomes the head.
 	if err := k.Finish(ctx, kernel.FinishRequest{Lease: lease, Cursor: cursor, MaxAttempts: 3}); err != nil {
 		t.Fatal(err)
+	}
+	run1, err := st.GetRunRecord(ctx, tenant, run1ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run1.Status != store.RunDone || run1.PendingInput {
+		t.Fatalf("cursor-only finish = %s (flag %t), want done clean (the caller's cursor is its read point)", run1.Status, run1.PendingInput)
 	}
 	pin, err := k.RunPin(ctx, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pin.Status != kernel.RunStatusDone {
-		t.Fatalf("cursor-only finish status = %s, want done (the caller's cursor is its read point)", pin.Status)
+	if pin.Status != kernel.RunStatusPending || !pin.PendingInput {
+		t.Fatalf("promoted successor = %s (flag %t), want pending with its own unread input", pin.Status, pin.PendingInput)
 	}
-	if pin.PendingInput {
-		t.Fatal("cursor-only finish left the unread-input flag set")
+	if pin.ReadWatermark != 1 {
+		t.Fatalf("successor watermark = %d, want 1 (its own start_seq-1)", pin.ReadWatermark)
 	}
 
 	// The truthful watermark plus a claim that delivers the flag: input the

@@ -1,7 +1,8 @@
-// Runtime admission gate: the one place a native run is admitted into a group
-// before it is created. The gate resolves an unplaced session through the
-// configured strategy, then asks AdmitRun to reserve the group/tenant slot and
-// write the pending run row in one database transaction.
+// Runtime placement gate. Production input paths call Prepare (read-only
+// preflight: session check + EnsurePlacement in its own transaction, never a
+// Run/queue/slot); the kernel claim transaction applies the authoritative
+// claim-time admission (design 4.6). Admit/AdmitRun remain explicit
+// administration/test facilities and are not called by runtime input paths.
 //
 // The gate is a façade over Service on purpose: Service stays the pure policy
 // layer (it refuses an unplaced session with a typed conflict), while the
@@ -225,6 +226,44 @@ func (g *Gate) SweepQueues(ctx context.Context) ([]Promotion, error) {
 	return g.service.PromoteAllQueued(ctx)
 }
 
+// Prepare ensures the session has a placement row without creating or
+// reserving a Run. It is the allowed read/write preflight of 4.6: the
+// transaction commits before the input commit, so a crash in between leaves
+// only a placement fact (no Run, queue row, attempt or slot). It is idempotent
+// and never steals a live lease.
+func (g *Gate) Prepare(ctx context.Context, tenantID, sessionID uuid.UUID) error {
+	if err := validatePlacementIDs(tenantID, sessionID); err != nil {
+		return err
+	}
+	exists, external, err := g.sessionState(ctx, tenantID, sessionID)
+	if err != nil {
+		return fmt.Errorf("placement: resolve session: %w", err)
+	}
+	if !exists {
+		return ErrSessionNotFound
+	}
+	if external {
+		return ErrExternalSession
+	}
+	if _, err := g.service.store.GetPlacement(ctx, tenantID, sessionID); err == nil {
+		return nil
+	} else if !errors.Is(err, ErrPlacementNotFound) {
+		return err
+	}
+	_, err = g.service.EnsurePlacement(ctx, EnsureRequest{
+		TenantID: tenantID, SessionID: sessionID, Strategy: g.strategy,
+		WorkerID: g.workerID, TTL: g.ttl,
+	})
+	return err
+}
+
+// ExpireWorkerPlacements hands this runtime's placement leases over on drain:
+// every live lease it owns becomes expired so the successor can adopt it
+// immediately instead of waiting out the TTL. The placement row itself is kept.
+func (g *Gate) ExpireWorkerPlacements(ctx context.Context) (int64, error) {
+	return g.service.ExpireWorkerPlacements(ctx, g.workerID)
+}
+
 // Admit places an unplaced session (strategy pack by default) and admits its
 // run: a slot when the group has room, otherwise a durable FIFO queue entry
 // with position and ETA. The tenant quota is a typed *CapacityError (hard
@@ -232,6 +271,11 @@ func (g *Gate) SweepQueues(ctx context.Context) ([]Promotion, error) {
 // a typed *Conflict; a memory-bounded group without an estimate is a typed
 // *UnsupportedError. Nothing is silently dropped: a refused admission writes no
 // run row, and a queued one is never claimable before promotion.
+//
+// Deprecated for production input paths: the first claim is the sole
+// reservation point (design 4.6). Runtime input paths call Prepare only and
+// let kernel Claim apply claim-time admission; this method remains for explicit
+// placement administration and existing store-level placement tests.
 func (g *Gate) Admit(ctx context.Context, tenantID, sessionID uuid.UUID) (Admission, error) {
 	if err := validatePlacementIDs(tenantID, sessionID); err != nil {
 		return Admission{}, err

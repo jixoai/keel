@@ -426,7 +426,7 @@ func TestSQLiteWriteCoordinatorReleasesSlotOnEveryEnd(t *testing.T) {
 			_, err := q.Exec(ctx,
 				`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status,
 				                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
-				 VALUES (?1,?2,?3,'release','open','session',0,1,1,0,?4,?4)`,
+				 VALUES (?1,?2,?3,'release','open','tool',0,1,1,0,?4,?4)`,
 				tenant.String(), session.String(), id.String(), microsNow())
 			return err
 		}

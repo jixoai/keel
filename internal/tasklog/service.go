@@ -76,12 +76,23 @@ type API interface {
 
 var _ API = (*Service)(nil)
 
+// TaskPointers is the optional durable active-task pointer seam
+// (sessions.active_task_id); *store.Store implements it. When wired,
+// EnsureActiveTask rotates the pointer after a close and repairs a dangling
+// pointer after a projection rebuild.
+type TaskPointers interface {
+	GetSessionActiveTaskID(ctx context.Context, tenantID, sessionID uuid.UUID) (uuid.UUID, bool, error)
+	SetSessionActiveTask(ctx context.Context, tenantID, sessionID, taskID uuid.UUID) error
+}
+
 // Options wires the service. Committer and Reader are the kernel seams; the
 // service never sees a table handle.
 type Options struct {
 	Committer  kernel.Committer
 	Reader     kernel.Reader
 	Projection Projection
+	// Pointers optionally persists sessions.active_task_id.
+	Pointers TaskPointers
 	// Now overrides the clock (tests).
 	Now func() time.Time
 	// NewID mints card ids (tests use it to make ids predictable).
@@ -95,6 +106,7 @@ type Service struct {
 	committer  kernel.Committer
 	reader     kernel.Reader
 	projection Projection
+	pointers   TaskPointers
 	now        func() time.Time
 	newID      func() uuid.UUID
 }
@@ -105,6 +117,7 @@ func New(opts Options) *Service {
 		committer:  opts.Committer,
 		reader:     opts.Reader,
 		projection: opts.Projection,
+		pointers:   opts.Pointers,
 		now:        opts.Now,
 		newID:      opts.NewID,
 	}
@@ -125,8 +138,11 @@ func (s *Service) ready() error {
 }
 
 // EnsureCard returns the session's initial card, creating it (through the
-// ledger, system lane) when it does not exist yet. The id is derived from the
-// session, so concurrent callers converge on one card and one ledger key.
+// ledger, system lane) when the session has no card yet. New ids are minted
+// (never derived from session/run/request ids); concurrent callers converge
+// through the durable initial-card partial unique and the ledger key
+// <session>:init, and a legacy session's existing card (including a child card)
+// is reused instead of minting a second initial card.
 func (s *Service) EnsureCard(ctx context.Context, scope kernel.Scope) (Card, error) {
 	if err := s.ready(); err != nil {
 		return Card{}, err
@@ -134,35 +150,237 @@ func (s *Service) EnsureCard(ctx context.Context, scope kernel.Scope) (Card, err
 	if scope.IsZero() {
 		return Card{}, fmt.Errorf("%w: tenant and session are required", ErrTaskRequired)
 	}
-	taskID := InitialTaskID(scope.TenantID, scope.SessionID)
-	// The initial card is created only when the ledger really has none: a
-	// projection behind the ledger (a crashed create) is rebuilt first, so this
-	// path cannot mint a second task.created for a card the ledger already has.
 	if _, err := s.ensureProjectionFresh(ctx, scope, 0); err != nil {
 		return Card{}, err
 	}
-	card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
-	if err == nil {
+	if card, ok, err := s.findSessionInitialCard(ctx, scope); err != nil {
+		return Card{}, err
+	} else if ok {
+		if err := s.ensureInitialCardPointer(ctx, scope, card); err != nil {
+			return Card{}, err
+		}
 		return card, nil
 	}
-	if !errors.Is(err, ErrTaskNotFound) {
-		return Card{}, err
-	}
+	taskID := s.newID()
 	title := s.firstInputTitle(ctx, scope)
 	payload := taskEventPayload{Title: title, Status: StatusOpen, Origin: OriginSession}
 	event, _, err := s.commit(ctx, scope, kernel.KindTaskCreated, taskID, payload,
 		scope.SessionID.String()+":init")
 	if err != nil {
 		if errors.Is(err, kernel.ErrKeyConflict) {
-			// Another writer created the card with a different title; the card
-			// exists either way, so read it instead of fighting the ledger.
-			if existing, readErr := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID); readErr == nil {
+			// Another writer won the session's initial card. Certify the
+			// projection (rebuilding from the ledger if the commit beat its
+			// projection) and return the winner.
+			existing, ok, readErr := s.findSessionCardAfterConflict(ctx, scope, "", uuid.Nil)
+			if readErr == nil && ok {
+				if err := s.ensureInitialCardPointer(ctx, scope, existing); err != nil {
+					return Card{}, err
+				}
 				return existing, nil
 			}
+			return Card{}, fmt.Errorf("tasklog: create initial card: %w (conflict lookup ok=%v err=%v)", err, ok, readErr)
 		}
 		return Card{}, fmt.Errorf("tasklog: create initial card: %w", err)
 	}
-	return s.project(ctx, scope, event, payload)
+	card, err := s.project(ctx, scope, event, payload)
+	if err != nil {
+		return Card{}, err
+	}
+	if err := s.ensureInitialCardPointer(ctx, scope, card); err != nil {
+		return Card{}, err
+	}
+	return card, nil
+}
+
+// ensureInitialCardPointer records sessions.active_task_id when no active
+// pointer exists yet. An existing pointer is never overwritten here: it may
+// already name a successor created after the initial card closed.
+func (s *Service) ensureInitialCardPointer(ctx context.Context, scope kernel.Scope, card Card) error {
+	if s.pointers == nil || card.TaskID == uuid.Nil {
+		return nil
+	}
+	_, found, err := s.pointers.GetSessionActiveTaskID(ctx, scope.TenantID, scope.SessionID)
+	if err != nil {
+		return err
+	}
+	if found {
+		return nil
+	}
+	if err := s.pointers.SetSessionActiveTask(ctx, scope.TenantID, scope.SessionID, card.TaskID); err != nil {
+		return fmt.Errorf("tasklog: record initial active task: %w", err)
+	}
+	return nil
+}
+
+// findSessionCardAfterConflict repairs/reads the projection after a concurrent
+// creator won the ledger key. It first certifies the projection from the ledger
+// and then optionally looks up a keyed or initial card.
+func (s *Service) findSessionCardAfterConflict(ctx context.Context, scope kernel.Scope, key string, taskID uuid.UUID) (Card, bool, error) {
+	if _, err := s.ensureProjectionFresh(ctx, scope, 0); err != nil {
+		return Card{}, false, err
+	}
+	if key != "" {
+		if card, ok, err := s.findSessionCardByKey(ctx, scope, key); err != nil || ok {
+			return card, ok, err
+		}
+	}
+	if taskID != uuid.Nil {
+		if card, ok, err := s.findSessionCardByID(ctx, scope, taskID); err != nil || ok {
+			return card, ok, err
+		}
+	}
+	if card, ok, err := s.findSessionInitialCard(ctx, scope); err == nil && ok {
+		return card, ok, nil
+	}
+	if _, rebuildErr := s.rebuildFromLedger(ctx, scope); rebuildErr == nil {
+		if key != "" {
+			if card, ok, err := s.findSessionCardByKey(ctx, scope, key); err != nil || ok {
+				return card, ok, err
+			}
+		}
+		if taskID != uuid.Nil {
+			if card, ok, err := s.findSessionCardByID(ctx, scope, taskID); err != nil || ok {
+				return card, ok, err
+			}
+		}
+		return s.findSessionInitialCard(ctx, scope)
+	}
+	return Card{}, false, nil
+}
+
+// EnsureActiveTask resolves the session's active Task card for a new input:
+// an open active pointer is returned as-is; a closed active card yields (or
+// converges on) one successor card with idempotency_key
+// successor:<closed_task_id>, parent_task_id=closed and origin=session, then
+// rotates sessions.active_task_id. A dangling/missing pointer is repaired from
+// the session's initial/successor card, and no Run can bind an empty Task.
+func (s *Service) EnsureActiveTask(ctx context.Context, scope kernel.Scope) (Card, error) {
+	if err := s.ready(); err != nil {
+		return Card{}, err
+	}
+	if scope.IsZero() {
+		return Card{}, fmt.Errorf("%w: tenant and session are required", ErrTaskRequired)
+	}
+	if _, err := s.ensureProjectionFresh(ctx, scope, 0); err != nil {
+		return Card{}, err
+	}
+	var active Card
+	haveActive := false
+	if s.pointers != nil {
+		id, found, err := s.pointers.GetSessionActiveTaskID(ctx, scope.TenantID, scope.SessionID)
+		if err != nil {
+			return Card{}, err
+		}
+		if found {
+			card, ok, err := s.cardInSession(ctx, scope, id)
+			if err != nil {
+				return Card{}, err
+			}
+			if ok {
+				active, haveActive = card, true
+			}
+		}
+	}
+	if !haveActive {
+		card, ok, err := s.findSessionInitialCard(ctx, scope)
+		if err != nil {
+			return Card{}, err
+		}
+		if !ok {
+			card, err = s.EnsureCard(ctx, scope)
+			if err != nil {
+				return Card{}, err
+			}
+		}
+		active, haveActive = card, true
+	}
+	// Rotate through closed cards (bounded): a successor is terminal too only
+	// when a later input closed it, so create the next successor in that chain.
+	for depth := 0; depth < 64; depth++ {
+		if active.Status != StatusClosed {
+			if s.pointers != nil {
+				if err := s.pointers.SetSessionActiveTask(ctx, scope.TenantID, scope.SessionID, active.TaskID); err != nil {
+					return Card{}, err
+				}
+			}
+			return active, nil
+		}
+		successorKey := "successor:" + active.TaskID.String()
+		if existing, ok, err := s.findSessionCardByKey(ctx, scope, successorKey); err != nil {
+			return Card{}, err
+		} else if ok {
+			active = existing
+			continue
+		}
+		closed := active
+		taskID := s.newID()
+		title := strings.TrimSpace(closed.Title)
+		if title == "" {
+			title = s.firstInputTitle(ctx, scope)
+		}
+		parentID := closed.TaskID
+		payload := taskEventPayload{
+			Title:          title,
+			Status:         StatusOpen,
+			Origin:         OriginSession,
+			ParentTaskID:   parentID.String(),
+			IdempotencyKey: successorKey,
+		}
+		event, receipt, err := s.commit(ctx, scope, kernel.KindTaskCreated, taskID, payload,
+			scope.SessionID.String()+":successor:"+closed.TaskID.String())
+		if err != nil {
+			if errors.Is(err, kernel.ErrKeyConflict) {
+				existing, ok, readErr := s.findSessionCardAfterConflict(ctx, scope, successorKey, taskID)
+				if readErr != nil {
+					return Card{}, readErr
+				}
+				if ok {
+					active = existing
+					continue
+				}
+			}
+			return Card{}, fmt.Errorf("tasklog: create successor card: %w", err)
+		}
+		if receipt.Deduped {
+			existing, ok, readErr := s.findSessionCardAfterConflict(ctx, scope, successorKey, taskID)
+			if readErr != nil {
+				return Card{}, readErr
+			}
+			if ok {
+				active = existing
+				continue
+			}
+		}
+		card, err := s.project(ctx, scope, event, payload)
+		if err != nil {
+			return Card{}, err
+		}
+		if s.pointers != nil {
+			if err := s.pointers.SetSessionActiveTask(ctx, scope.TenantID, scope.SessionID, card.TaskID); err != nil {
+				return Card{}, err
+			}
+		}
+		return card, nil
+	}
+	return Card{}, fmt.Errorf("tasklog: successor task chain exceeds 64 cards for session %s", scope.SessionID)
+}
+
+// cardInSession reads one card and certifies it belongs to scope.
+func (s *Service) cardInSession(ctx context.Context, scope kernel.Scope, taskID uuid.UUID) (Card, bool, error) {
+	card, err := s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
+	if errors.Is(err, ErrTaskNotFound) {
+		if _, rebuildErr := s.rebuildFromLedger(ctx, scope); rebuildErr != nil {
+			return Card{}, false, nil
+		}
+		card, err = s.projection.GetCard(ctx, scope.TenantID, scope.SessionID, taskID)
+		if errors.Is(err, ErrTaskNotFound) {
+			return Card{}, false, nil
+		}
+	}
+	if err != nil {
+		return Card{}, false, err
+	}
+	return card, true, nil
 }
 
 // Resolve maps a caller-supplied task id onto a card of this session. An empty
@@ -170,7 +388,7 @@ func (s *Service) EnsureCard(ctx context.Context, scope kernel.Scope) (Card, err
 // not resolve is a typed not-found (after one projection repair attempt).
 func (s *Service) Resolve(ctx context.Context, scope kernel.Scope, taskID string) (Card, error) {
 	if strings.TrimSpace(taskID) == "" {
-		return s.EnsureCard(ctx, scope)
+		return s.EnsureActiveTask(ctx, scope)
 	}
 	id, err := uuid.Parse(strings.TrimSpace(taskID))
 	if err != nil {
@@ -179,10 +397,17 @@ func (s *Service) Resolve(ctx context.Context, scope kernel.Scope, taskID string
 	return s.requireCard(ctx, scope, id)
 }
 
-// Create appends task.created for a new card in the caller's session.
+// Create appends task.created for a new card in the caller's session. The
+// card id is always minted by the task layer; caller idempotency uses
+// task_cards.idempotency_key + the task.created payload field with a stable
+// ledger key, so a retry (even from another process that minted a different
+// id) converges on the same card and never appends a second task.created.
 func (s *Service) Create(ctx context.Context, scope kernel.Scope, in CreateInput, callID string) (Card, error) {
 	if err := s.ready(); err != nil {
 		return Card{}, err
+	}
+	if scope.IsZero() {
+		return Card{}, fmt.Errorf("%w: tenant and session are required", ErrTaskRequired)
 	}
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
@@ -195,32 +420,70 @@ func (s *Service) Create(ctx context.Context, scope kernel.Scope, in CreateInput
 	if !ValidStatus(status) {
 		return Card{}, fmt.Errorf("%w: %q", ErrInvalidStatus, status)
 	}
-	taskID := s.newID()
-	if in.TaskID != nil {
-		if *in.TaskID == uuid.Nil {
-			return Card{}, fmt.Errorf("%w: create taskId is nil", ErrInvalidTaskID)
-		}
-		taskID = *in.TaskID
-	}
-	if in.ParentTaskID != nil {
-		if err := s.validateParent(ctx, scope.TenantID, taskID, *in.ParentTaskID, in.ParentSessionID); err != nil {
-			return Card{}, err
-		}
+	if err := ValidateIdempotencyKey(in.IdempotencyKey); err != nil {
+		return Card{}, err
 	}
 	origin := in.Origin
 	if origin == "" {
 		origin = OriginTool
 	}
-	payload := taskEventPayload{Title: title, Status: status, Origin: origin}
+	if in.IdempotencyKey != "" {
+		if _, err := s.ensureProjectionFresh(ctx, scope, 0); err != nil {
+			return Card{}, err
+		}
+		if existing, ok, err := s.findSessionCardByKey(ctx, scope, in.IdempotencyKey); err != nil {
+			return Card{}, err
+		} else if ok {
+			matched, err := s.keyedCreateMatches(ctx, scope, in, title, status, origin, existing)
+			if err != nil {
+				return Card{}, err
+			}
+			if !matched {
+				return Card{}, fmt.Errorf("%w: idempotency key %q names a card with a different payload",
+					ErrIdempotencyConflict, in.IdempotencyKey)
+			}
+			return existing, nil
+		}
+	}
+	taskID := s.newID()
+	if in.ParentTaskID != nil {
+		if err := s.validateParent(ctx, scope.TenantID, taskID, *in.ParentTaskID, in.ParentSessionID); err != nil {
+			return Card{}, err
+		}
+	}
+	payload := taskEventPayload{
+		Title: title, Status: status, Origin: origin, IdempotencyKey: in.IdempotencyKey,
+	}
 	if in.ParentTaskID != nil {
 		payload.ParentTaskID = in.ParentTaskID.String()
 	}
-	event, receipt, err := s.commit(ctx, scope, kernel.KindTaskCreated, taskID, payload,
-		fmt.Sprintf("%s:created:%s", taskID, callSuffix(callID)))
+	eventKey := fmt.Sprintf("%s:created:%s", taskID, callSuffix(callID))
+	if in.IdempotencyKey != "" {
+		eventKey = scope.SessionID.String() + ":created-key:" + in.IdempotencyKey
+	}
+	event, receipt, err := s.commit(ctx, scope, kernel.KindTaskCreated, taskID, payload, eventKey)
 	if err != nil {
+		if errors.Is(err, kernel.ErrKeyConflict) && in.IdempotencyKey != "" {
+			// A concurrent creator won the keyed ledger fact (possibly with a
+			// different minted id); converge on its card.
+			if existing, ok, readErr := s.findSessionCardAfterConflict(ctx, scope, in.IdempotencyKey, uuid.Nil); readErr == nil && ok {
+				return existing, nil
+			}
+			return Card{}, fmt.Errorf("%w: idempotency key %q", ErrIdempotencyConflict, in.IdempotencyKey)
+		}
 		return Card{}, err
 	}
 	if receipt.Deduped {
+		if in.IdempotencyKey != "" {
+			existing, ok, readErr := s.findSessionCardAfterConflict(ctx, scope, in.IdempotencyKey, uuid.Nil)
+			if readErr != nil {
+				return Card{}, readErr
+			}
+			if ok {
+				return existing, nil
+			}
+			return Card{}, fmt.Errorf("%w: keyed task card missing after dedupe", ErrTaskKeyInvalid)
+		}
 		// A retry whose event is already committed: the first attempt projected
 		// it. Re-applying the old payload would roll the card back (a later
 		// update/close/reparent must win) and move UpdatedAt. Return the
@@ -232,6 +495,53 @@ func (s *Service) Create(ctx context.Context, scope kernel.Scope, in CreateInput
 		}
 	}
 	return s.project(ctx, scope, event, payload)
+}
+
+// keyedCreateMatches compares a retried keyed create with the original
+// task.created ledger payload (not the current mutable card state: later
+// updates may legitimately have changed title/status/parent).
+func (s *Service) keyedCreateMatches(ctx context.Context, scope kernel.Scope, in CreateInput,
+	title, status, origin string, existing Card) (bool, error) {
+	eventKey := scope.SessionID.String() + ":created-key:" + in.IdempotencyKey
+	receipt, found, err := s.committer.Lookup(ctx, scope, kernel.KeyRef{Kind: kernel.KeyTask, Value: eventKey})
+	if err != nil {
+		return false, err
+	}
+	if !found || receipt.Seq <= 0 {
+		return existing.Title == title && existing.Status == status && existing.Origin == origin &&
+			sameTaskParent(existing.ParentTaskID, in.ParentTaskID), nil
+	}
+	events, err := s.reader.LoadEvents(ctx, scope, receipt.Seq-1, 1)
+	if err != nil {
+		return false, err
+	}
+	if len(events) == 0 {
+		return false, fmt.Errorf("%w: keyed task.created event %d is missing", ErrInvalidEvent, receipt.Seq)
+	}
+	var original taskEventPayload
+	if err := json.Unmarshal(events[0].Payload, &original); err != nil {
+		return false, fmt.Errorf("%w: decode keyed task.created: %v", ErrInvalidEvent, err)
+	}
+	var originalParent *uuid.UUID
+	if original.ParentTaskID != "" {
+		id, err := uuid.Parse(original.ParentTaskID)
+		if err != nil {
+			return false, fmt.Errorf("%w: decode keyed task parent: %v", ErrInvalidEvent, err)
+		}
+		originalParent = &id
+	}
+	if original.Status == "" {
+		original.Status = StatusOpen
+	}
+	return original.Title == title && original.Status == status &&
+		original.Origin == origin && sameTaskParent(originalParent, in.ParentTaskID), nil
+}
+
+func sameTaskParent(a, b *uuid.UUID) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }
 
 // Update appends task.updated with the changed fields.
@@ -438,9 +748,9 @@ func (s *Service) Show(ctx context.Context, scope kernel.Scope, taskID uuid.UUID
 }
 
 // ForkCard creates (or converges on) the card of a forked child session. The
-// card id is the child's initial card id, derived from the session, and the
-// event key is derived from the caller's stable callID. A retried fork
-// therefore lands on the same card instead of appending a second task.created.
+// card id is minted and the ledger key is derived from the caller's stable
+// callID (or stable origin facts when it is omitted). A retried fork therefore
+// lands on the same card instead of appending a second task.created.
 //
 // A card left closed by a rolled-back fork attempt is reopened (task.updated)
 // so the retry that finally starts the child uses the one card the task tree
@@ -465,14 +775,14 @@ func (s *Service) ForkCard(ctx context.Context, origin kernel.Scope, originTaskI
 	if strings.TrimSpace(title) == "" {
 		title = originCard.Title
 	}
-	taskID := InitialTaskID(target.TenantID, target.SessionID)
-	card, err := s.projection.GetCard(ctx, target.TenantID, target.SessionID, taskID)
-	switch {
-	case err == nil:
-		return s.reopenForkCard(ctx, target, card, originCard, originSeq, callID)
-	case !errors.Is(err, ErrTaskNotFound):
+	// A fork target session already has its own card when the fork retried;
+	// find it by fork origin/seq instead of deriving an id from the session.
+	if card, ok, err := s.findForkCard(ctx, target, originCard.TaskID, originSeq); err != nil {
 		return Card{}, err
+	} else if ok {
+		return s.reopenForkCard(ctx, target, card, originCard, originSeq, callID)
 	}
+	taskID := s.newID()
 	payload := taskEventPayload{
 		Title:        title,
 		Status:       StatusOpen,
@@ -480,16 +790,25 @@ func (s *Service) ForkCard(ctx context.Context, origin kernel.Scope, originTaskI
 		Origin:       OriginFork,
 		OriginSeq:    originSeq,
 	}
+	keySuffix := strings.TrimSpace(callID)
+	if keySuffix == "" {
+		// Stable from the origin facts, never the minted card id: a retry that
+		// omitted callId must collide with the first attempt's ledger key and
+		// converge through the conflict lookup below.
+		keySuffix = fmt.Sprintf("auto:%s:%d", originCard.TaskID, originSeq)
+	}
 	event, _, err := s.commit(ctx, target, kernel.KindTaskCreated, taskID, payload,
-		fmt.Sprintf("%s:created:fork:%s", taskID, forkCallSuffix(callID, taskID)))
+		fmt.Sprintf("%s:created:fork:%s", target.SessionID, keySuffix))
 	if err != nil {
 		if errors.Is(err, kernel.ErrKeyConflict) {
 			// A concurrent attempt won the create; converge on its card.
-			if existing, readErr := s.projection.GetCard(ctx, target.TenantID, target.SessionID, taskID); readErr == nil {
-				return s.reopenForkCard(ctx, target, existing, originCard, originSeq, callID)
+			if _, readErr := s.ensureProjectionFresh(ctx, target, 0); readErr == nil {
+				if existing, ok, findErr := s.findForkCard(ctx, target, originCard.TaskID, originSeq); findErr == nil && ok {
+					return s.reopenForkCard(ctx, target, existing, originCard, originSeq, callID)
+				}
 			}
 			if _, rebuildErr := s.RebuildSession(ctx, target); rebuildErr == nil {
-				if existing, readErr := s.projection.GetCard(ctx, target.TenantID, target.SessionID, taskID); readErr == nil {
+				if existing, ok, findErr := s.findForkCard(ctx, target, originCard.TaskID, originSeq); findErr == nil && ok {
 					return s.reopenForkCard(ctx, target, existing, originCard, originSeq, callID)
 				}
 			}
@@ -497,6 +816,49 @@ func (s *Service) ForkCard(ctx context.Context, origin kernel.Scope, originTaskI
 		return Card{}, err
 	}
 	return s.project(ctx, target, event, payload)
+}
+
+// CloseForkCardOfSession closes the fork card a rolled-back fork created in
+// childSessionID. A session with no fork card is a no-op.
+func (s *Service) CloseForkCardOfSession(ctx context.Context, scope kernel.Scope, childSessionID uuid.UUID, reason, callID string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	child := kernel.Scope{TenantID: scope.TenantID, SessionID: childSessionID}
+	if _, err := s.ensureProjectionFresh(ctx, child, 0); err != nil {
+		return err
+	}
+	cards, err := s.projection.ListCards(ctx, child.TenantID, &child.SessionID, nil, "")
+	if err != nil {
+		return err
+	}
+	for _, card := range cards {
+		if card.Origin != OriginFork {
+			continue
+		}
+		_, err := s.Close(ctx, child, card.TaskID, reason, callID)
+		if errors.Is(err, ErrTaskNotFound) {
+			return nil
+		}
+		return err
+	}
+	return nil
+}
+
+// findForkCard scans one target session for the fork card of (originTaskID,
+// originSeq).
+func (s *Service) findForkCard(ctx context.Context, scope kernel.Scope, originTaskID uuid.UUID, originSeq int64) (Card, bool, error) {
+	cards, err := s.projection.ListCards(ctx, scope.TenantID, &scope.SessionID, nil, "")
+	if err != nil {
+		return Card{}, false, err
+	}
+	for _, card := range cards {
+		if card.Origin == OriginFork && card.OriginSeq == originSeq &&
+			card.ParentTaskID != nil && *card.ParentTaskID == originTaskID {
+			return card, true, nil
+		}
+	}
+	return Card{}, false, nil
 }
 
 // reopenForkCard validates that an existing initial card is the same fork and
@@ -551,15 +913,6 @@ func (s *Service) closedByForkRollback(ctx context.Context, scope kernel.Scope, 
 		return payload.Reason == ForkRollbackReason
 	}
 	return false
-}
-
-// forkCallSuffix keeps a fork's event key deterministic even when the caller
-// omitted a call id: the child card id is the stable identity of the fork.
-func forkCallSuffix(callID string, taskID uuid.UUID) string {
-	if strings.TrimSpace(callID) == "" {
-		return "auto:" + taskID.String()
-	}
-	return callSuffix(callID)
 }
 
 // OriginCard resolves the card that owns a ledger position: the card of the
@@ -629,15 +982,15 @@ func (s *Service) NoteSubagentFinished(ctx context.Context, parent kernel.Scope,
 	if parent.IsZero() || childSessionID == uuid.Nil {
 		return fmt.Errorf("%w: parent session and child session are required", ErrTaskRequired)
 	}
-	childCardID := InitialTaskID(parent.TenantID, childSessionID)
-	childCard, err := s.projection.GetCardByID(ctx, parent.TenantID, childCardID)
-	if errors.Is(err, ErrTaskNotFound) {
+	childScope := kernel.Scope{TenantID: parent.TenantID, SessionID: childSessionID}
+	childCard, ok, err := s.findSessionInitialCard(ctx, childScope)
+	if err != nil {
+		return err
+	}
+	if !ok {
 		// The child card was never linked (a spawn whose started hook failed):
 		// there is no parent card to note on.
 		return nil
-	}
-	if err != nil {
-		return err
 	}
 	if childCard.ParentTaskID == nil || *childCard.ParentTaskID == uuid.Nil {
 		return nil
@@ -675,21 +1028,22 @@ func (s *Service) LinkSubagent(ctx context.Context, parent kernel.Scope, childSe
 		return Card{}, err
 	}
 	child := kernel.Scope{TenantID: parent.TenantID, SessionID: childSessionID}
-	childTaskID := InitialTaskID(child.TenantID, child.SessionID)
-	card, err := s.projection.GetCard(ctx, child.TenantID, child.SessionID, childTaskID)
-	if err == nil {
+	if _, err := s.ensureProjectionFresh(ctx, child, 0); err != nil {
+		return Card{}, err
+	}
+	if card, ok, err := s.findSessionInitialCard(ctx, child); err != nil {
+		return Card{}, err
+	} else if ok {
 		if card.ParentTaskID != nil && *card.ParentTaskID == parentCard.TaskID {
 			return card, nil
 		}
-		return s.setParent(ctx, child, card, parentCard.TaskID, fmt.Sprintf("%s:updated:subagent:%s", childTaskID, parent.SessionID))
-	}
-	if !errors.Is(err, ErrTaskNotFound) {
-		return Card{}, err
+		return s.setParent(ctx, child, card, parentCard.TaskID, fmt.Sprintf("%s:updated:subagent:%s", card.TaskID, parent.SessionID))
 	}
 	title := s.firstInputTitle(ctx, child)
 	if title == "Session" {
 		title = "Subagent"
 	}
+	childTaskID := s.newID()
 	payload := taskEventPayload{
 		Title:        title,
 		Status:       StatusOpen,
@@ -702,8 +1056,8 @@ func (s *Service) LinkSubagent(ctx context.Context, parent kernel.Scope, childSe
 		if errors.Is(err, kernel.ErrKeyConflict) {
 			// The child's first tool call created its initial card first. Link
 			// it instead of failing the spawn.
-			if existing, readErr := s.projection.GetCard(ctx, child.TenantID, child.SessionID, childTaskID); readErr == nil {
-				return s.setParent(ctx, child, existing, parentCard.TaskID, fmt.Sprintf("%s:updated:subagent:%s", childTaskID, parent.SessionID))
+			if existing, ok, readErr := s.findSessionCardAfterConflict(ctx, child, "", childTaskID); readErr == nil && ok {
+				return s.setParent(ctx, child, existing, parentCard.TaskID, fmt.Sprintf("%s:updated:subagent:%s", existing.TaskID, parent.SessionID))
 			}
 		}
 		return Card{}, fmt.Errorf("tasklog: create sub-agent card: %w", err)
@@ -974,17 +1328,18 @@ func callSuffix(callID string) string {
 
 func cardFromCreated(scope kernel.Scope, event Event, payload taskEventPayload, now time.Time) Card {
 	card := Card{
-		TenantID:   scope.TenantID,
-		SessionID:  scope.SessionID,
-		TaskID:     event.TaskID,
-		Title:      payload.Title,
-		Status:     payload.Status,
-		Origin:     payload.Origin,
-		OriginSeq:  payload.OriginSeq,
-		CreatedSeq: event.Seq,
-		UpdatedSeq: event.Seq,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		TenantID:       scope.TenantID,
+		SessionID:      scope.SessionID,
+		TaskID:         event.TaskID,
+		Title:          payload.Title,
+		Status:         payload.Status,
+		Origin:         payload.Origin,
+		OriginSeq:      payload.OriginSeq,
+		CreatedSeq:     event.Seq,
+		UpdatedSeq:     event.Seq,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+		IdempotencyKey: payload.IdempotencyKey,
 	}
 	if card.Status == "" {
 		card.Status = StatusOpen

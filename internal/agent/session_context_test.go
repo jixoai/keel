@@ -18,6 +18,7 @@ import (
 func TestSessionContextReachesPromptWithoutLedgerGain(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	r, k := newTestRunner(t, st)
 	calls := 0

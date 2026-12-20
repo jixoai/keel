@@ -12,6 +12,7 @@ import (
 	"context"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -47,21 +48,41 @@ func TestCheckReadyRequiresEveryKernelColumn(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+ident+" CASCADE")
 	})
-	statements := []string{
-		`CREATE TABLE ` + ident + `.events (dedupe_key text)`,
-		`CREATE TABLE ` + ident + `.runs (status text, owner text, owner_epoch bigint,
-		                                            loadout_id text, loadout_revision bigint,
-		                                            pending_input boolean, read_watermark bigint,
-		                                            loadout_generation bigint, loadout_owner_epoch bigint)`,
-		`CREATE TABLE ` + ident + `.tasks (status text)`,
-		`CREATE TABLE ` + ident + `.checkpoints (tokens_before bigint, tokens_after bigint,
-		                                              policy_version text, summary_hash text,
-		                                              request_id text)`,
-		`CREATE TABLE ` + ident + `.sessions (owner text, owner_epoch bigint, lease_until timestamptz,
-		                                              state_owner text, external_backend text,
-		                                              external_ref text, external_status text,
-		                                              external_recovery text, external_updated_at timestamptz,
-		                                              metering text)`,
+	byTable := map[string][]string{}
+	for _, column := range requiredColumns {
+		byTable[column.table] = append(byTable[column.table], column.column)
+	}
+	types := map[string]string{
+		"sessions.lease_until": "timestamptz",
+		"sessions.state_owner": "text",
+		"runs.status":          "text",
+		"runs.queue_reason":    "text",
+		"runs.pending_input":   "boolean",
+		"runs.read_watermark":  "bigint",
+		"runs.attempt_count":   "integer",
+		"runs.memory_bytes":    "bigint",
+	}
+	tableNames := make([]string, 0, len(byTable))
+	for table := range byTable {
+		tableNames = append(tableNames, table)
+	}
+	sort.Strings(tableNames)
+	var statements []string
+	for _, table := range tableNames {
+		seen := map[string]bool{}
+		cols := make([]string, 0, len(byTable[table]))
+		for _, col := range byTable[table] {
+			if seen[col] {
+				continue
+			}
+			seen[col] = true
+			typ := types[table+"."+col]
+			if typ == "" {
+				typ = "text"
+			}
+			cols = append(cols, col+" "+typ)
+		}
+		statements = append(statements, "CREATE TABLE "+ident+"."+table+" ("+strings.Join(cols, ", ")+")")
 	}
 	for _, statement := range statements {
 		if _, err := admin.Exec(ctx, statement); err != nil {
@@ -84,33 +105,28 @@ func TestCheckReadyRequiresEveryKernelColumn(t *testing.T) {
 	if err := tempStore.CheckReady(ctx); err != nil {
 		t.Fatalf("complete temp schema not ready: %v", err)
 	}
-	for _, column := range []struct {
-		table  string
-		name   string
-		sqlTyp string
-	}{
-		{"sessions", "lease_until", "timestamptz"},
-		{"sessions", "state_owner", "text"},
-		{"sessions", "external_backend", "text"},
-		{"runs", "owner", "text"},
-		{"runs", "loadout_id", "text"},
-		{"runs", "loadout_revision", "bigint"},
-		{"runs", "pending_input", "boolean"},
-		{"runs", "read_watermark", "bigint"},
-		{"runs", "loadout_generation", "bigint"},
-		{"runs", "loadout_owner_epoch", "bigint"},
-		{"checkpoints", "summary_hash", "text"},
-	} {
+	// Every required column is load-bearing: dropping any one flips readiness.
+	seen := map[string]bool{}
+	for _, column := range requiredColumns {
+		key := column.table + "." + column.column
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		sqlTyp := types[key]
+		if sqlTyp == "" {
+			sqlTyp = "text"
+		}
 		if _, err := admin.Exec(ctx,
-			"ALTER TABLE "+ident+"."+column.table+" DROP COLUMN "+column.name); err != nil {
-			t.Fatal(err)
+			"ALTER TABLE "+ident+"."+column.table+" DROP COLUMN "+column.column); err != nil {
+			t.Fatalf("drop %s: %v", key, err)
 		}
 		if err := tempStore.CheckReady(ctx); err == nil {
-			t.Fatalf("schema without %s.%s reported ready", column.table, column.name)
+			t.Fatalf("schema without %s reported ready", key)
 		}
 		if _, err := admin.Exec(ctx,
-			"ALTER TABLE "+ident+"."+column.table+" ADD COLUMN "+column.name+" "+column.sqlTyp); err != nil {
-			t.Fatal(err)
+			"ALTER TABLE "+ident+"."+column.table+" ADD COLUMN "+column.column+" "+sqlTyp); err != nil {
+			t.Fatalf("restore %s: %v", key, err)
 		}
 	}
 	if err := tempStore.CheckReady(ctx); err != nil {
@@ -170,14 +186,14 @@ func TestProbeReadyReportsSchemaAndMigrationStates(t *testing.T) {
 
 	// Missing migrated column in an otherwise complete schema → migration.
 	if _, err := dbAdmin.Exec(ctx,
-		"ALTER TABLE "+pgx.Identifier{"public"}.Sanitize()+".runs DROP COLUMN loadout_generation"); err != nil {
+		"ALTER TABLE "+pgx.Identifier{"public"}.Sanitize()+".runs DROP COLUMN queue_reason"); err != nil {
 		t.Fatal(err)
 	}
 	report = st.ProbeReady(ctx)
 	if report.State != ReadyMigration {
 		t.Fatalf("missing column state = %q err = %v, want migration", report.State, report.Err)
 	}
-	if report.Err == nil || !strings.Contains(report.Err.Error(), "loadout_generation") {
+	if report.Err == nil || !strings.Contains(report.Err.Error(), "queue_reason") {
 		t.Fatalf("missing-column detail = %v, want the column named", report.Err)
 	}
 

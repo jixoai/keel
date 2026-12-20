@@ -30,11 +30,11 @@ On a PostgreSQL mount, the schema uses `tenant_id` on every row and composite ke
 security is **on by default**: every
 tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and a `tenant_isolation` policy that
 compares `tenant_id` with `current_setting('app.tenant_id', true)`, and the application assumes a
-dedicated non-owner role instead of connecting as the table owner (`internal/store/rls.go:317`,
+dedicated non-owner role instead of connecting as the table owner (`internal/store/rls.go:323`,
 `internal/store/rls.go:66`). An unset setting yields NULL, so a query that forgot its tenant
 predicate returns zero rows rather than another tenant's data; operator paths (provisioning,
 pre-tenant auth lookups) opt out explicitly with `app.bypass_rls = 'on'`
-(`internal/store/rls.go:350`).
+(`internal/store/rls.go:356`).
 
 `disable_rls = true` on a PostgreSQL mount (in the project/global deployment config) is the explicit
 escape hatch for a managed cluster that forbids `CREATE ROLE`; it is never auto-disabled. The
@@ -69,11 +69,11 @@ migrations with its own ledger; a foreign or newer ledger fails closed.
 | `usage_ledger` | one row per provider request, keyed by the runner-generated `request_id` | **no price columns** by design; `unaccounted` rows are upgraded in place when usage is recovered |
 | `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth state machine and encrypted credentials | AES-256-GCM with AAD = tenant+server |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | tenant model document + secret storage | secrets are encrypted; only references appear in configuration |
-| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/schema.sql:1202`, `internal/store/schema.sql:1243`) |
-| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/schema.sql:1163`, `internal/store/schema.sql:1179`) |
-| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/schema.sql:1012`, `internal/store/schema.sql:1036`) |
-| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact, so the tenant role gets no grant (`internal/store/schema.sql:729`, `internal/store/schema.sql:754`) |
-| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/schema.sql:1087`) |
+| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/schema.sql:1463`, `internal/store/schema.sql:1504`) |
+| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/schema.sql:1424`, `internal/store/schema.sql:1440`) |
+| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/schema.sql:1248`, `internal/store/schema.sql:1285`) |
+| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact, so the tenant role gets no grant (`internal/store/schema.sql:965`, `internal/store/schema.sql:990`) |
+| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/schema.sql:1348`) |
 
 Two store behaviours matter for the runtime:
 
@@ -85,7 +85,7 @@ Two store behaviours matter for the runtime:
   (SQLite control file or PostgreSQL) *and* checks the running schema (kernel
   migrations 0001/0003/0004/0005 columns, external session marks, handoff tables); the ping and
   one merged catalog query run concurrently, so the cost is the slowest probe rather than their
-  sum (`internal/store/ready.go:222`). An old database missing any of them answers 503 instead of
+  sum (`internal/store/ready.go:301`). An old database missing any of them answers 503 instead of
   pretending to be ready (`docs/RUNBOOK.md`). `GET /v1/live` is the liveness probe: it answers
   200 without touching the store, so a slow or unavailable database cannot make a container
   restart. A successful readiness result is reused for 1.5s and a failure for at most 0.2s,

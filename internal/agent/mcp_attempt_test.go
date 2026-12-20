@@ -62,6 +62,7 @@ func (p *probeTool) mediaSnapshot() []agentcore.MediaSelection {
 func TestRunnerStampsAttemptScopeAndCallID(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	probe := &probeTool{}
 	registry := agenttool.NewToolRegistry()
@@ -115,6 +116,7 @@ func TestRunnerStampsAttemptScopeAndCallID(t *testing.T) {
 func TestRunnerStampsMediaSelection(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	probe := &probeTool{}
 	registry := agenttool.NewToolRegistry()

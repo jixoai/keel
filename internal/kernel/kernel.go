@@ -91,6 +91,11 @@ const (
 	// tool timings, stop reason). The worker writes it under the run's lease
 	// just before the settle; it is bookkeeping and never enters the transcript.
 	KindRunFinished EventKind = "run.finished"
+	// Durable stop/admission bookkeeping (change keel-durable-run-lifecycle).
+	// They are ClassSystem facts: SSE replays them, the transcript ignores them.
+	KindRunCancelRequested EventKind = "run.cancel_requested"
+	KindRunCanceled        EventKind = "run.canceled"
+	KindRunAdmissionFailed EventKind = "run.admission_failed"
 	// KindExternalEvent is Keel's own record of one external-backend fact: a
 	// message the gateway handed to an AgentBackend, or an event the backend
 	// pushed back. It is the compatibility log of an external session and it
@@ -157,11 +162,13 @@ const (
 // a placement-queue entry: durable, not claimable, and only promotion turns it
 // into pending.
 const (
-	RunStatusQueued  = "queued"
-	RunStatusPending = "pending"
-	RunStatusRunning = "running"
-	RunStatusDone    = "done"
-	RunStatusFailed  = "failed"
+	RunStatusQueued    = "queued"
+	RunStatusPending   = "pending"
+	RunStatusRunning   = "running"
+	RunStatusCanceling = "canceling"
+	RunStatusCanceled  = "canceled"
+	RunStatusDone      = "done"
+	RunStatusFailed    = "failed"
 )
 
 // OwnerToken is the fencing token issued by Claim. Owner identifies the runtime
@@ -531,6 +538,9 @@ const (
 	ReasonInputNotFound Reason = "input-not-found"
 	// ReasonInputWithdrawn: the input was withdrawn and is no longer editable.
 	ReasonInputWithdrawn Reason = "input-withdrawn"
+	// ReasonRunCanceled: the target Run is canceling/canceled or has a durable
+	// stop tombstone; the write/claim/finish must not proceed as a normal run.
+	ReasonRunCanceled Reason = "run-canceled"
 )
 
 // Sentinel errors. Every rejection wraps one of these, so callers branch with
@@ -593,6 +603,9 @@ var (
 	// ErrInputWithdrawn: the input was withdrawn; a later edit is not
 	// addressable state (withdraw itself stays idempotent).
 	ErrInputWithdrawn = errors.New("kernel: input already withdrawn")
+	// ErrRunCanceled: a durable stop tombstone or canceling/canceled Run refuses
+	// an owner commit, claim, finish or release.
+	ErrRunCanceled = errors.New("kernel: run is canceled")
 	// ErrStoreFailure: the persistence layer failed; nothing was appended.
 	ErrStoreFailure = errors.New("kernel: store failure")
 )
@@ -734,6 +747,13 @@ type Options struct {
 // Kernel is the facade over the kernel's persistence seam. It is safe for
 // concurrent use; all serialization happens in the store (per session for
 // appends, per run row for leases).
+// kindSessionStarter is the optional per-commit transaction starter: a
+// user.message takes the tenant stop-epoch shared lock before the session row,
+// while non-run commits stay off the epoch lock.
+type kindSessionStarter interface {
+	BeginSessionForKind(ctx context.Context, tenantID, sessionID uuid.UUID, kind EventKind) (SessionTxn, error)
+}
+
 type Kernel struct {
 	log      LogStore
 	audit    AuditFunc
@@ -744,6 +764,18 @@ type Kernel struct {
 // New builds a kernel over a LogStore.
 func New(log LogStore, opts Options) *Kernel {
 	return &Kernel{log: log, audit: opts.Audit, limits: opts.Limits, onCommit: opts.OnCommit}
+}
+
+// SetPlacementMemoryEstimator installs the claim-time memory estimate resolver
+// on the underlying log store when it supports placement admission. It is a
+// startup-time wiring hook (placement.wiring.Config.MemoryEstimator), so the
+// kernel store and the placement Service share one estimator.
+func (k *Kernel) SetPlacementMemoryEstimator(estimator func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)) {
+	if setter, ok := k.log.(interface {
+		SetPlacementMemoryEstimator(func(context.Context, uuid.UUID, uuid.UUID) (int64, error))
+	}); ok {
+		setter.SetPlacementMemoryEstimator(estimator)
+	}
 }
 
 // Commit validates and appends one event, replaying the whole transaction on
@@ -880,7 +912,12 @@ func (k *Kernel) commitOnce(ctx context.Context, req CommitRequest) (Receipt, er
 		}
 	}
 
-	txn, err := k.log.BeginSession(ctx, req.Scope.TenantID, req.Scope.SessionID)
+	var txn SessionTxn
+	if starter, ok := k.log.(kindSessionStarter); ok {
+		txn, err = starter.BeginSessionForKind(ctx, req.Scope.TenantID, req.Scope.SessionID, req.Kind)
+	} else {
+		txn, err = k.log.BeginSession(ctx, req.Scope.TenantID, req.Scope.SessionID)
+	}
 	if err != nil {
 		return Receipt{}, k.classifyStoreError(OpCommit, req, err)
 	}
@@ -898,6 +935,9 @@ func (k *Kernel) commitOnce(ctx context.Context, req CommitRequest) (Receipt, er
 			return Receipt{}, k.classifyStoreError(OpCommit, req, err)
 		}
 		if err := checkToken(state, req.Token); err != nil {
+			return Receipt{}, k.classifyStoreError(OpCommit, req, err)
+		}
+		if err := txn.CheckOwnerFence(ctx, req.Token); err != nil {
 			return Receipt{}, k.classifyStoreError(OpCommit, req, err)
 		}
 	}
@@ -1096,6 +1136,8 @@ func (k *Kernel) classifyStoreError(op string, req CommitRequest, err error) err
 		return k.reject(ReasonNotFound, op, req.Scope, req.Kind, req.Token, "", ErrNotFound)
 	case errors.Is(err, ErrExternalSession):
 		return k.reject(ReasonExternalSession, op, req.Scope, req.Kind, req.Token, "", ErrExternalSession)
+	case errors.Is(err, ErrRunCanceled):
+		return k.reject(ReasonRunCanceled, op, req.Scope, req.Kind, req.Token, "", ErrRunCanceled)
 	case errors.Is(err, ErrLeaseLost):
 		return k.reject(ReasonLeaseLost, op, req.Scope, req.Kind, req.Token, "", ErrLeaseLost)
 	case errors.Is(err, ErrLeaseExpired):

@@ -901,6 +901,17 @@ func (t *memTxn) Lease(ctx context.Context) (LeaseState, error) {
 	return t.m.leaseStateLocked(t.scope, t.s), nil
 }
 
+func (t *memTxn) CheckOwnerFence(ctx context.Context, token OwnerToken) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	_ = token
+	if t.s.run != nil && (t.s.run.status == RunStatusCanceling || t.s.run.status == RunStatusCanceled) {
+		return ErrRunCanceled
+	}
+	return nil
+}
+
 func (t *memTxn) ExternalState(ctx context.Context) (ExternalState, error) {
 	if err := ctx.Err(); err != nil {
 		return ExternalState{}, err

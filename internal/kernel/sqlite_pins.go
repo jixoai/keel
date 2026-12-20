@@ -18,7 +18,6 @@ package kernel
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -55,9 +54,16 @@ func (s *SQLiteStore) PinRunLoadout(ctx context.Context, lease Lease, loadoutID 
 		return fmt.Errorf("kernel: pin: %w", err)
 	}
 	tag, err := txn.Exec(ctx,
-		`UPDATE runs SET loadout_id = ?3, loadout_revision = ?4, updated_at = ?5
-		 WHERE tenant_id = ?1 AND session_id = ?2`,
-		lease.Scope.TenantID.String(), lease.Scope.SessionID.String(), loadoutID, revision, nowMicros)
+		`UPDATE run_attempts
+		    SET loadout_id = ?3, loadout_revision = ?4
+		  WHERE tenant_id = ?1
+		    AND attempt_id = (
+		        SELECT a.attempt_id FROM run_attempts a
+		         WHERE a.tenant_id = ?1
+		           AND a.run_id = (SELECT s.head_run_id FROM sessions s
+		                            WHERE s.tenant_id = ?1 AND s.session_id = ?2)
+		         ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1)`,
+		lease.Scope.TenantID.String(), lease.Scope.SessionID.String(), loadoutID, revision)
 	if err != nil {
 		return fmt.Errorf("kernel: pin write: %w", sqliteFail(err))
 	}
@@ -96,7 +102,9 @@ func (s *SQLiteStore) RecordRead(ctx context.Context, lease Lease, watermark int
 	}
 	if _, err := txn.Exec(ctx,
 		`UPDATE runs SET read_watermark = MAX(read_watermark, ?3), updated_at = ?4
-		 WHERE tenant_id = ?1 AND session_id = ?2`,
+		 WHERE tenant_id = ?1
+		   AND run_id = (SELECT s.head_run_id FROM sessions s
+		                  WHERE s.tenant_id = ?1 AND s.session_id = ?2)`,
 		lease.Scope.TenantID.String(), lease.Scope.SessionID.String(), watermark, nowMicros); err != nil {
 		return fmt.Errorf("kernel: record read: %w", sqliteFail(err))
 	}
@@ -106,25 +114,47 @@ func (s *SQLiteStore) RecordRead(ctx context.Context, lease Lease, watermark int
 	return nil
 }
 
-// ReadRunPin answers the run row's pin. A missing session (including another
-// tenant's) is ErrNotFound; a session with no run row is found=false.
+// ReadRunPin answers the run row's pin.
 func (s *SQLiteStore) ReadRunPin(ctx context.Context, scope Scope) (RunPin, bool, error) {
 	var (
 		out     RunPin
-		owner   sql.NullString
 		pending int64
 		found   bool
 		rowErr  error
 	)
 	err := s.st.TenantRead(ctx, scope.TenantID, func(q store.TenantQuerier) error {
 		rowErr = q.QueryRow(ctx,
-			`SELECT COALESCE(status, ''), owner, owner_epoch, attempts, cursor_seq,
-			        loadout_id, loadout_revision, loadout_generation, loadout_owner_epoch,
-			        pending_input, read_watermark
-			 FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
+			`SELECT r.status, r.attempt_count, r.cursor_seq,
+			        COALESCE((SELECT a.loadout_id FROM run_attempts a
+			                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+			                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), ''),
+			        COALESCE((SELECT a.loadout_revision FROM run_attempts a
+			                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+			                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), 0),
+			        COALESCE((SELECT a.loadout_generation FROM run_attempts a
+			                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+			                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), 0),
+			        CASE WHEN r.status = 'running' THEN COALESCE((SELECT a.owner FROM run_attempts a
+			                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+			                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), '') ELSE '' END,
+			        CASE WHEN r.status = 'running' THEN COALESCE((SELECT a.lease_epoch FROM run_attempts a
+			                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+			                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), 0) ELSE 0 END,
+			        CASE WHEN r.status IN ('done', 'failed', 'canceled') THEN COALESCE((SELECT a.lease_epoch FROM run_attempts a
+			                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+			                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), 0) ELSE 0 END,
+			        r.pending_input, r.read_watermark
+			 FROM runs r
+			 WHERE r.tenant_id = ?1
+			   AND r.run_id = COALESCE((SELECT s.head_run_id FROM sessions s
+			                            WHERE s.tenant_id = ?1 AND s.session_id = ?2),
+			                           (SELECT s.last_run_id FROM sessions s
+			                            WHERE s.tenant_id = ?1 AND s.session_id = ?2))
+			 LIMIT 1`,
 			scope.TenantID.String(), scope.SessionID.String()).
-			Scan(&out.Status, &owner, &out.Epoch, &out.Attempts, &out.Cursor,
-				&out.LoadoutID, &out.LoadoutRevision, &out.LoadoutGeneration, &out.LoadoutOwnerEpoch,
+			Scan(&out.Status, &out.Attempts, &out.Cursor,
+				&out.LoadoutID, &out.LoadoutRevision, &out.LoadoutGeneration,
+				&out.Owner, &out.Epoch, &out.LoadoutOwnerEpoch,
 				&pending, &out.ReadWatermark)
 		if errors.Is(rowErr, storage.ErrNotFound) {
 			rowErr = nil
@@ -143,7 +173,6 @@ func (s *SQLiteStore) ReadRunPin(ctx context.Context, scope Scope) (RunPin, bool
 		return RunPin{}, false, fmt.Errorf("kernel: run pin: %w", sqliteFail(err))
 	}
 	if !found {
-		// Distinguish "no run row" from "no session at all", like PGStore.
 		exists, probeErr := s.SessionExists(ctx, scope.TenantID, scope.SessionID)
 		if probeErr != nil {
 			return RunPin{}, false, probeErr
@@ -152,9 +181,6 @@ func (s *SQLiteStore) ReadRunPin(ctx context.Context, scope Scope) (RunPin, bool
 			return RunPin{}, false, fmt.Errorf("kernel: run pin: %w", ErrNotFound)
 		}
 		return RunPin{}, false, nil
-	}
-	if owner.Valid {
-		out.Owner = owner.String
 	}
 	out.PendingInput = pending != 0
 	out.Scope = scope

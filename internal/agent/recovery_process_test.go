@@ -107,6 +107,7 @@ func TestCrashThenRestartResumesWithoutADuplicateFinal(t *testing.T) {
 	}
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 	if _, err := st.AppendEvent(ctx, tenant, session, store.EventUserMessage, map[string]string{"text": "hello after crash"}); err != nil {
 		t.Fatal(err)

@@ -167,6 +167,26 @@ func TestFailedAttemptKeepsWatermarkAndInputIsAnswered(t *testing.T) {
 		Lease: lease2, Cursor: cursor2, ReadThrough: watermark2, MaxAttempts: 3}); err != nil {
 		t.Fatal(err)
 	}
+	// The mid-run input was committed as its own queued successor Run; settling
+	// Run 1 promotes it, and the promoted head must settle through its own claim
+	// (reading the committed consumption fact, not calling the model twice).
+	lease3, err := k.ClaimScope(ctx, scope, "runtime-promoted", time.Minute)
+	if err != nil {
+		t.Fatalf("promoted successor claim: %v", err)
+	}
+	var promotedCalls atomic.Int64
+	runner3 := NewRunner(k, k, countingStream(&promotedCalls), "fake", "fake", "", discardLog())
+	cursor3, watermark3, err := runner3.RunWithWatermark(ctx, lease3)
+	if err != nil {
+		t.Fatalf("promoted successor run: %v", err)
+	}
+	if promotedCalls.Load() != 0 {
+		t.Fatalf("promoted successor called the model %d times; the committed answer already covered its input", promotedCalls.Load())
+	}
+	if err := k.Finish(ctx, kernel.FinishRequest{
+		Lease: lease3, Cursor: cursor3, ReadThrough: watermark3, MaxAttempts: 3}); err != nil {
+		t.Fatal(err)
+	}
 
 	events := eventsOf(t, st, tenant, session)
 	if got := countKind(events, store.EventUserMessage); got != 2 {
@@ -308,6 +328,29 @@ func TestKillBetweenLoadAndFinishNeitherDuplicatesNorMisses(t *testing.T) {
 	}
 	if err := k.Finish(ctx, kernel.FinishRequest{
 		Lease: lease2, Cursor: cursor2, ReadThrough: watermark2, MaxAttempts: 3}); err != nil {
+		t.Fatal(err)
+	}
+	// The queued successor Run from the in-flight input is promoted when Run 1
+	// settles. Its claim consumes the committed answer's consumption fact and
+	// settles without another model turn.
+	lease3, err := k.ClaimScope(ctx, scope, "runtime-promoted", time.Minute)
+	if err != nil {
+		t.Fatalf("promoted successor claim: %v", err)
+	}
+	if lease3.ReadWatermark != lease2.ReadWatermark {
+		t.Fatalf("promoted successor watermark = %d, want %d", lease3.ReadWatermark, lease2.ReadWatermark)
+	}
+	var promotedCalls atomic.Int64
+	runner3 := NewRunner(k, k, countingStream(&promotedCalls), "fake", "fake", "", discardLog())
+	cursor3, watermark3, err := runner3.RunWithWatermark(ctx, lease3)
+	if err != nil {
+		t.Fatalf("promoted successor run: %v", err)
+	}
+	if promotedCalls.Load() != 0 {
+		t.Fatalf("promoted successor called the model %d times; the answer already committed", promotedCalls.Load())
+	}
+	if err := k.Finish(ctx, kernel.FinishRequest{
+		Lease: lease3, Cursor: cursor3, ReadThrough: watermark3, MaxAttempts: 3}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -39,7 +39,7 @@ func insertTenantScopedTaskCard(ctx context.Context, tx TenantTx, sessionID, tas
 	_, err := tx.Exec(ctx,
 		`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status,
 		                         origin, origin_seq, created_seq, updated_seq, closed_seq, created_at, updated_at)
-		 VALUES (?1,?2,?3,?4,'open','session',0,1,1,0,?5,?5)`,
+		 VALUES (?1,?2,?3,?4,'open','tool',0,1,1,0,?5,?5)`,
 		tx.TenantID.String(), sessionID.String(), taskID.String(), title, now)
 	return err
 }

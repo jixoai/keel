@@ -48,6 +48,7 @@ func (p *selectionProbe) snapshot() []string {
 func TestRunnerStampsTheAttemptSelectionOnToolContext(t *testing.T) {
 	st := testStore(t)
 	tenant, session := newSession(t, st)
+	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
 
 	probe := &selectionProbe{}

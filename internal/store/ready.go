@@ -145,6 +145,8 @@ func (r ReadyReport) DurationOf(step ReadyStep) (time.Duration, bool) {
 var requiredTables = []string{
 	"tenants", "sessions", "events", "checkpoints", "checkpoint_requests", "compaction_tasks", "session_checkpoint_policies", "submissions",
 	"tasks", "blobs", "blob_chunks", "blob_refs", "resource_blobs", "runs",
+	"run_attempts", "session_run_queue", "tenant_stop_epochs", "stop_batches",
+	"run_cancels", "cu_action_ledger",
 	"usage_ledger", "mcp_oauth_pending", "mcp_oauth_credentials",
 	"runtime_instances", "handoffs",
 	"plugin_state", "plugin_config", "plugin_dependency", "plugin_action_tasks",
@@ -160,6 +162,7 @@ var requiredTables = []string{
 // one round trip.
 var requiredColumns = []struct{ table, column string }{
 	{"events", "dedupe_key"},
+	{"runs", "session_id"},
 	{"runs", "status"},
 	{"tasks", "status"},
 	{"sessions", "owner"},
@@ -172,14 +175,90 @@ var requiredColumns = []struct{ table, column string }{
 	{"sessions", "external_recovery"},
 	{"sessions", "external_updated_at"},
 	{"sessions", "metering"},
-	{"runs", "owner"},
-	{"runs", "owner_epoch"},
-	{"runs", "loadout_id"},
-	{"runs", "loadout_revision"},
+	{"runs", "run_id"},
+	{"runs", "task_id"},
+	{"runs", "kind"},
+	{"runs", "queue_reason"},
+	{"runs", "queue_block_reason"},
+	{"runs", "root_run_id"},
+	{"runs", "created_epoch"},
+	{"runs", "start_seq"},
 	{"runs", "pending_input"},
 	{"runs", "read_watermark"},
-	{"runs", "loadout_generation"},
-	{"runs", "loadout_owner_epoch"},
+	{"runs", "attempt_count"},
+	{"runs", "parent_run_id"},
+	{"runs", "cursor_seq"},
+	{"runs", "group_id"},
+	{"runs", "queue_seq"},
+	{"runs", "memory_bytes"},
+	{"runs", "last_error"},
+	{"runs", "created_at"},
+	{"runs", "updated_at"},
+	{"run_attempts", "attempt_id"},
+	{"run_attempts", "run_id"},
+	{"run_attempts", "owner"},
+	{"run_attempts", "lease_epoch"},
+	{"run_attempts", "status"},
+	{"run_attempts", "lease_until"},
+	{"run_attempts", "loadout_id"},
+	{"run_attempts", "loadout_revision"},
+	{"run_attempts", "loadout_generation"},
+	{"run_attempts", "outcome"},
+	{"run_attempts", "started_at"},
+	{"run_attempts", "ended_at"},
+	{"session_run_queue", "session_id"},
+	{"session_run_queue", "seq"},
+	{"session_run_queue", "run_id"},
+	{"session_run_queue", "status"},
+	{"session_run_queue", "created_epoch"},
+	{"session_run_queue", "enqueued_at"},
+	{"session_run_queue", "promoted_at"},
+	{"tenant_stop_epochs", "epoch"},
+	{"stop_batches", "stop_id"},
+	{"stop_batches", "request_id"},
+	{"stop_batches", "scope_hash"},
+	{"stop_batches", "scope_kind"},
+	{"stop_batches", "scope_run_id"},
+	{"stop_batches", "scope_session_id"},
+	{"stop_batches", "epoch"},
+	{"stop_batches", "reason"},
+	{"stop_batches", "created_at"},
+	{"run_cancels", "stop_id"},
+	{"run_cancels", "run_id"},
+	{"run_cancels", "attempt_id"},
+	{"run_cancels", "epoch"},
+	{"run_cancels", "status_before"},
+	{"run_cancels", "status_after"},
+	{"run_cancels", "reason"},
+	{"run_cancels", "requested_at"},
+	{"cu_action_ledger", "task_id"},
+	{"cu_action_ledger", "logical_action_id"},
+	{"cu_action_ledger", "idempotency_key"},
+	{"cu_action_ledger", "state"},
+	{"cu_action_ledger", "run_id"},
+	{"cu_action_ledger", "attempt_id"},
+	{"cu_action_ledger", "owner"},
+	{"cu_action_ledger", "owner_epoch"},
+	{"cu_action_ledger", "owner_lease_until"},
+	{"cu_action_ledger", "command_fingerprint"},
+	{"cu_action_ledger", "result_payload"},
+	{"cu_action_ledger", "failure_payload"},
+	{"cu_action_ledger", "resend_count"},
+	{"cu_action_ledger", "created_at"},
+	{"cu_action_ledger", "updated_at"},
+	{"sessions", "active_task_id"},
+	{"sessions", "head_run_id"},
+	{"sessions", "last_run_id"},
+	{"sessions", "next_run_queue_seq"},
+	{"sessions", "lineage_root_run_id"},
+	{"sessions", "spawn_parent_session_id"},
+	{"sessions", "spawn_parent_run_id"},
+	{"sessions", "spawn_root_run_id"},
+	{"sessions", "spawn_state"},
+	{"task_cards", "idempotency_key"},
+	{"approval_provenance", "run_id"},
+	{"approval_provenance", "attempt_id"},
+	{"approval_provenance", "closed_reason"},
 	{"checkpoints", "tokens_before"},
 	{"checkpoints", "tokens_after"},
 	{"checkpoints", "policy_version"},
@@ -250,7 +329,7 @@ func (s *Store) ProbeReady(ctx context.Context) ReadyReport {
 			time.Sleep(s.readyProbeDelay("ping"))
 		}
 		pingErr = s.pool.Ping(ctx)
-		pingDur = time.Since(begin)
+		pingDur = probeDuration(begin)
 	}()
 	go func() {
 		defer wg.Done()
@@ -259,10 +338,10 @@ func (s *Store) ProbeReady(ctx context.Context) ReadyReport {
 			time.Sleep(s.readyProbeDelay("schema"))
 		}
 		missingTables, missingColumns, schemaErr = s.probeCatalog(ctx)
-		schemaDur = time.Since(begin)
+		schemaDur = probeDuration(begin)
 	}()
 	wg.Wait()
-	total := time.Since(started)
+	total := probeDuration(started)
 	// The merged catalog query answers the table and migrated-column contract in
 	// one round trip, so there is no separate migration timing to report. The
 	// failure state still distinguishes a missing column (migration) from a
@@ -360,8 +439,20 @@ func (s *Store) CountPendingRuns(ctx context.Context) (int64, error) {
 	}
 	var n int64
 	if err := s.pool.QueryRow(ctx,
-		`SELECT count(*) FROM runs WHERE status = 'pending'`).Scan(&n); err != nil {
+		`SELECT count(*) FROM runs r
+		   JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+		  WHERE s.head_run_id = r.run_id AND r.status = 'pending'`).Scan(&n); err != nil {
 		return 0, fmt.Errorf("store: count pending runs: %w", err)
 	}
 	return n, nil
+}
+
+// probeDuration reports the wall-clock cost of a probe. Some platforms expose
+// a coarse monotonic clock where an instant failure (for example, pinging a
+// closed pool) can measure as zero; a probe that ran still has a positive cost.
+func probeDuration(start time.Time) time.Duration {
+	if d := time.Since(start); d > 0 {
+		return d
+	}
+	return time.Nanosecond
 }

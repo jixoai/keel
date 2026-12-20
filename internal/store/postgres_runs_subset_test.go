@@ -170,27 +170,28 @@ func TestPostgresRunMethodsRegression(t *testing.T) {
 		t.Fatalf("claim with live lease = %v, want ErrNoRun", err)
 	}
 	leaseBefore := pgRunTime(t, st,
-		`SELECT lease_until FROM runs WHERE tenant_id = $1 AND session_id = $2`, tenant, s1)
+		`SELECT a.lease_until FROM run_attempts a WHERE a.tenant_id = $1 AND a.run_id = (SELECT s.head_run_id FROM sessions s WHERE s.tenant_id = $1 AND s.session_id = $2) AND a.status IN ('running', 'canceling') ORDER BY a.lease_epoch DESC LIMIT 1`, tenant, s1)
 	time.Sleep(10 * time.Millisecond)
 	if err := st.RenewLease(ctx, tenant, s1, 2*time.Minute); err != nil {
 		t.Fatalf("renew: %v", err)
 	}
 	leaseAfter := pgRunTime(t, st,
-		`SELECT lease_until FROM runs WHERE tenant_id = $1 AND session_id = $2`, tenant, s1)
+		`SELECT a.lease_until FROM run_attempts a WHERE a.tenant_id = $1 AND a.run_id = (SELECT s.head_run_id FROM sessions s WHERE s.tenant_id = $1 AND s.session_id = $2) AND a.status IN ('running', 'canceling') ORDER BY a.lease_epoch DESC LIMIT 1`, tenant, s1)
 	if !leaseAfter.After(leaseBefore) {
 		t.Fatalf("renew did not extend the lease: %s -> %s", leaseBefore, leaseAfter)
 	}
 	if err := st.RenewLease(ctx, tenant, uuid.New(), time.Minute); err != nil {
 		t.Fatalf("renew missing run = %v, want nil (PG no-op)", err)
 	}
-	if _, err := st.AppendEvent(ctx, tenant, s1, EventUserMessage, map[string]string{"text": "one"}); err != nil {
+	userSeq, err := st.AppendEvent(ctx, tenant, s1, EventUserMessage, map[string]string{"text": "one"})
+	if err != nil {
 		t.Fatalf("append: %v", err)
 	}
-	if status, err := st.FinishRun(ctx, tenant, s1, 1, nil, 3, 1); err != nil || status != RunDone {
+	if status, err := st.FinishRun(ctx, tenant, s1, userSeq, nil, 3, 1); err != nil || status != RunDone {
 		t.Fatalf("finish = %q, %v; want done", status, err)
 	}
 	done, err := st.GetRun(ctx, tenant, s1)
-	if err != nil || done.Status != RunDone || done.CursorSeq != 1 || done.LeaseUntil != nil || done.LastError != "" {
+	if err != nil || done.Status != RunDone || done.CursorSeq != userSeq || done.LeaseUntil != nil || done.LastError != "" {
 		t.Fatalf("finished run = %+v, %v", done, err)
 	}
 	_, staleErr := st.FinishRun(ctx, tenant, s1, 0, errors.New("zombie"), 3, 1)
@@ -248,19 +249,21 @@ func TestPostgresRunMethodsRegression(t *testing.T) {
 
 	// --- readThrough ------------------------------------------------------
 	s5 := newSession()
-	if _, err := st.AppendEvent(ctx, tenant, s5, EventUserMessage, map[string]string{"text": "one"}); err != nil {
+	oneSeq, err := st.AppendEvent(ctx, tenant, s5, EventUserMessage, map[string]string{"text": "one"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	enqueue(s5)
 	claimSession(s5, time.Minute)
-	if _, err := st.AppendEvent(ctx, tenant, s5, EventUserMessage, map[string]string{"text": "two"}); err != nil {
+	twoSeq, err := st.AppendEvent(ctx, tenant, s5, EventUserMessage, map[string]string{"text": "two"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if status, err := st.FinishRunAfter(ctx, tenant, s5, 2, 1, nil, 3, 1); err != nil || status != RunPending {
+	if status, err := st.FinishRunAfter(ctx, tenant, s5, twoSeq, oneSeq, nil, 3, 1); err != nil || status != RunPending {
 		t.Fatalf("finish after readThrough 1 = %q, %v; want pending", status, err)
 	}
 	claimSession(s5, time.Minute)
-	if status, err := st.FinishRunAfter(ctx, tenant, s5, 2, 2, nil, 3, 2); err != nil || status != RunDone {
+	if status, err := st.FinishRunAfter(ctx, tenant, s5, twoSeq, twoSeq, nil, 3, 2); err != nil || status != RunDone {
 		t.Fatalf("finish after readThrough 2 = %q, %v; want done", status, err)
 	}
 
@@ -305,7 +308,7 @@ func TestPostgresRunMethodsRegression(t *testing.T) {
 	s10 := newSession()
 	enqueue(s10)
 	pgRunExec(t, st,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = $1 AND session_id = $2`, tenant, s10)
+		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = $1 AND session_id = $2`, tenant, s10)
 	if outcome, err := st.RequeueRun(ctx, tenant, s10); err != nil || outcome.Status != "pending" {
 		t.Fatalf("requeue queued = %+v, %v", outcome, err)
 	}
@@ -329,9 +332,9 @@ func TestPostgresRunMethodsRegression(t *testing.T) {
 	s12 := newSession()
 	enqueue(s12)
 	pgRunExec(t, st,
-		`UPDATE runs SET status = 'bogus' WHERE tenant_id = $1 AND session_id = $2`, tenant, s12)
-	if _, err := st.RequeueRun(ctx, tenant, s12); err == nil || !strings.Contains(err.Error(), `unknown run status "bogus"`) {
-		t.Fatalf("requeue unknown status = %v", err)
+		`UPDATE runs SET status = 'canceling' WHERE tenant_id = $1 AND session_id = $2`, tenant, s12)
+	if outcome, err := st.RequeueRun(ctx, tenant, s12); err != nil || outcome.Status != "canceled" {
+		t.Fatalf("requeue canceling = %+v, %v; must not reopen a canceling run", outcome, err)
 	}
 
 	// --- cancel -----------------------------------------------------------
@@ -340,7 +343,7 @@ func TestPostgresRunMethodsRegression(t *testing.T) {
 	}
 	s13 := newSession()
 	enqueue(s13)
-	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, s13, "  operator stop  "); err != nil || !cancelled || status != RunFailed {
+	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, s13, "  operator stop  "); err != nil || !cancelled || status != RunCanceled {
 		t.Fatalf("cancel pending = %v, %q, %v", cancelled, status, err)
 	}
 	if lastError := pgRunString(t, st,
@@ -350,8 +353,8 @@ func TestPostgresRunMethodsRegression(t *testing.T) {
 	s14 := newSession()
 	enqueue(s14)
 	pgRunExec(t, st,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = $1 AND session_id = $2`, tenant, s14)
-	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, s14, ""); err != nil || !cancelled || status != RunFailed {
+		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = $1 AND session_id = $2`, tenant, s14)
+	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, s14, ""); err != nil || !cancelled || status != RunCanceled {
 		t.Fatalf("cancel queued = %v, %q, %v", cancelled, status, err)
 	}
 	s15 := newSession()
@@ -415,7 +418,7 @@ func TestPostgresRunMethodsRegression(t *testing.T) {
 	supQueued := newSession()
 	enqueue(supQueued)
 	pgRunExec(t, st,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = $1 AND session_id = $2`, tenant, supQueued)
+		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = $1 AND session_id = $2`, tenant, supQueued)
 
 	runs, err := st.ListSupervisorRuns(ctx, 1000, nil)
 	if err != nil {
@@ -505,7 +508,7 @@ func TestPostgresRunMethodsRegression(t *testing.T) {
 	if _, err := st.FinishRun(ctx, tenantB, s2, 0, nil, 3, 1); !errors.Is(err, ErrStaleRun) {
 		t.Fatalf("foreign finish = %v, want ErrStaleRun", err)
 	}
-	if cancelled, status, err := st.CancelQueuedRun(ctx, tenantB, s1, "foreign"); err != nil || !cancelled || status != RunFailed {
+	if cancelled, status, err := st.CancelQueuedRun(ctx, tenantB, s1, "foreign"); err != nil || !cancelled || status != RunCanceled {
 		t.Fatalf("tenant B cancel of its own row = %v, %q, %v", cancelled, status, err)
 	}
 	if row, err := st.GetRun(ctx, tenant, s1); err != nil || row.Status != RunDone {
@@ -523,7 +526,7 @@ func TestPostgresRunMethodsRegression(t *testing.T) {
 	upsertQueued := newSession()
 	enqueue(upsertQueued)
 	pgRunExec(t, st,
-		`UPDATE runs SET status = 'queued' WHERE tenant_id = $1 AND session_id = $2`, tenant, upsertQueued)
+		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = $1 AND session_id = $2`, tenant, upsertQueued)
 	enqueue(upsertQueued)
 	if row, err := st.GetRun(ctx, tenant, upsertQueued); err != nil || row.Status != RunQueued {
 		t.Fatalf("repair enqueue promoted queued row: %+v, %v", row, err)

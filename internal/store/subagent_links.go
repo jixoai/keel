@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // SubagentLinkRow is one projected spawn link.
@@ -411,11 +413,11 @@ func (s *Store) SubagentTree(ctx context.Context, tenantID, rootSessionID uuid.U
 	return out, rows.Err()
 }
 
-// CancelQueuedRun stops a run that has not started executing yet. Only a queued
-// or pending row is cancelled; a running attempt is the RunControl's job (a
-// process that does not own it must not pretend it stopped). The row becomes
-// failed with the cancellation reason, so no worker will claim it. A newer
-// input can enqueue a new turn, which is a new request, not the cancelled one.
+// CancelQueuedRun stops a queued/pending session head through the durable
+// lifecycle stop protocol (BeginStop), so the Run gets a run_cancels tombstone,
+// a terminal canceled status, a run.canceled event and the session head is
+// promoted or cleared by the same transaction. A running attempt is not
+// stopped here (RunControl owns in-process cancellation).
 func (s *Store) CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (bool, string, error) {
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return false, "", ErrNoSession
@@ -424,26 +426,58 @@ func (s *Store) CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UU
 	if reason == "" {
 		reason = "cancelled"
 	}
-	if s.sqlite != nil {
-		return s.sqlite.cancelQueuedRun(ctx, tenantID, sessionID, reason)
-	}
-	tag, err := s.pool.Exec(ctx, `
-		UPDATE runs
-		   SET status = 'failed', last_error = $3, lease_until = NULL, updated_at = now()
-		 WHERE tenant_id = $1 AND session_id = $2 AND status IN ('queued', 'pending')`,
-		tenantID, sessionID, reason)
-	if err != nil {
-		return false, "", fmt.Errorf("store: cancel queued run: %w", err)
-	}
-	if tag.RowsAffected() > 0 {
-		return true, "failed", nil
-	}
-	run, err := s.GetRun(ctx, tenantID, sessionID)
-	if errors.Is(err, ErrNoRun) {
-		return false, "", nil
-	}
+	var (
+		runID  uuid.UUID
+		status string
+	)
+	err := s.runLifecycleTx(ctx, tenantID, func(e *lcEngine) error {
+		state, err := e.readSession(ctx, sessionID)
+		if errors.Is(err, storage.ErrNotFound) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrNoSession) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("store: cancel queued run read: %w", err)
+		}
+		id := state.HeadRunID
+		if id == nil {
+			id = state.LastRunID
+		}
+		if id == nil {
+			return nil
+		}
+		run, err := e.getRun(ctx, *id, false)
+		if errors.Is(err, ErrRunNotFound) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("store: cancel queued run read: %w", err)
+		}
+		runID, status = run.RunID, run.Status
+		return nil
+	})
 	if err != nil {
 		return false, "", err
 	}
-	return false, run.Status, nil
+	if runID == uuid.Nil {
+		return false, "", nil
+	}
+	if status != RunStatusQueued && status != RunStatusPending {
+		return false, status, nil
+	}
+	stop, err := s.BeginStop(ctx, BeginStopRequest{
+		TenantID: tenantID, RequestID: "legacy-cancel:" + uuid.NewString(),
+		Scope: StopScope{Kind: StopScopeRun, RunID: &runID}, Reason: reason,
+	})
+	if err != nil {
+		return false, "", err
+	}
+	for _, target := range stop.Targets {
+		if target.RunID == runID && target.Terminal {
+			return true, target.StatusAfter, nil
+		}
+	}
+	if row, err := s.GetRunRecord(ctx, tenantID, runID); err == nil {
+		return false, row.Status, nil
+	}
+	return false, "", nil
 }

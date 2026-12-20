@@ -659,12 +659,12 @@ func TestRuntimeHandoffProcess(t *testing.T) {
 		t.Fatalf("read log = %d", code)
 	}
 	log := parseEvents(t, body)
-	if len(log.user) != 2 || len(log.assistant) != 2 || len(log.finished) != 2 {
-		t.Fatalf("log = %d user / %d assistant / %d finished events, want 2/2/2",
-			len(log.user), len(log.assistant), len(log.finished))
+	if len(log.user) != 2 || len(log.assistant) != 2 || len(log.finished) != 2 || len(log.task) != 1 {
+		t.Fatalf("log = %d user / %d task / %d assistant / %d finished events, want 2/1/2/2",
+			len(log.user), len(log.task), len(log.assistant), len(log.finished))
 	}
-	if log.seqs[len(log.seqs)-1] != 6 {
-		t.Fatalf("log seqs = %v, want 1..6", log.seqs)
+	if log.seqs[len(log.seqs)-1] != 7 {
+		t.Fatalf("log seqs = %v, want 1..7", log.seqs)
 	}
 	for i, seq := range log.seqs {
 		if seq != int64(i+1) {
@@ -810,6 +810,7 @@ func TestRuntimeShutdownProcessDrain(t *testing.T) {
 type logDump struct {
 	seqs      []int64
 	user      []int64
+	task      []int64
 	assistant []int64
 	finished  []int64
 }
@@ -832,6 +833,8 @@ func parseEvents(t *testing.T, body map[string]any) logDump {
 		switch kind {
 		case "user.message":
 			dump.user = append(dump.user, seq)
+		case "task.created":
+			dump.task = append(dump.task, seq)
 		case "assistant.message":
 			dump.assistant = append(dump.assistant, seq)
 		case "run.finished":

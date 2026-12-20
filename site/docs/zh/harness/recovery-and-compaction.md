@@ -21,9 +21,9 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 1. 死掉的 attempt 不再续租；租约过期（默认 TTL 30s，`KEEL_LEASE_MS` 可覆盖——
    `internal/agent/worker.go:151`）；
 2. 下一次 claim 接管会话：内核签发**新 epoch**，claim 报告 `Reclaimed` 使租约过期指标保持
-   诚实（`internal/kernel/kernel.go:137`、`internal/agent/worker.go:200`）；
+   诚实（`internal/kernel/kernel.go:142`、`internal/agent/worker.go:200`）；
 3. 旧 owner 的任何写入都被围栏拒绝——继任者是唯一写者（`stale-epoch` / `lease-lost`，
-   `internal/kernel/kernel.go:386`）。
+   `internal/kernel/kernel.go:393`）。
 
 ### 继任者知道什么
 
@@ -54,7 +54,7 @@ at-least-once 契约与推导式 generation id，存在的意义就是让「缺�
 
 若 attempt 以终态失败（provider 错误），输入保持「欠着」，下一次 claim 会重试。运维或客户端
 也可以显式重问一条已提交输入：`POST /v1/sessions/{id}/retry` 以新的 request id 提交同一文本，
-并在载荷里记录 `retryOf`（它重问的 seq）（`internal/httpapi/server.go:298`、
+并在载荷里记录 `retryOf`（它重问的 seq）（`internal/httpapi/server.go:290`、
 `internal/httpapi/input_commit.go:45`）。
 
 ## 3. Handoff：跨进程恢复

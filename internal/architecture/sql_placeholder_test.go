@@ -117,7 +117,6 @@ var mixedDialectBranchFiles = []string{
 	"internal/store/plugin_actions.go",
 	"internal/store/plugin_platform.go",
 	"internal/store/ready.go",
-	"internal/store/resume.go",
 	"internal/store/rls.go",
 	"internal/store/runs.go",
 	"internal/store/secrets.go",

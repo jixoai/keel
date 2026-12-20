@@ -283,8 +283,15 @@ func (s *PGStore) PinRunLoadout(ctx context.Context, lease Lease, loadoutID stri
 			return fmt.Errorf("kernel: pin: %w", err)
 		}
 		tag, err := tx.Exec(ctx,
-			`UPDATE runs SET loadout_id = NULLIF($3, ''), loadout_revision = $4, updated_at = now()
-			 WHERE tenant_id = $1 AND session_id = $2`,
+			`UPDATE run_attempts
+			    SET loadout_id = NULLIF($3, ''), loadout_revision = $4
+			  WHERE tenant_id = $1
+			    AND attempt_id = (
+			        SELECT a.attempt_id FROM run_attempts a
+			         WHERE a.tenant_id = $1
+			           AND a.run_id = (SELECT s.head_run_id FROM sessions s
+			                            WHERE s.tenant_id = $1 AND s.session_id = $2)
+			         ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1)`,
 			lease.Scope.TenantID, lease.Scope.SessionID, loadoutID, revision)
 		if err != nil {
 			return fmt.Errorf("kernel: pin write: %w", pgFail(err))
@@ -321,7 +328,9 @@ func (s *PGStore) RecordRead(ctx context.Context, lease Lease, watermark int64) 
 		}
 		if _, err := tx.Exec(ctx,
 			`UPDATE runs SET read_watermark = GREATEST(read_watermark, $3), updated_at = now()
-			 WHERE tenant_id = $1 AND session_id = $2`,
+			 WHERE tenant_id = $1
+			   AND run_id = (SELECT s.head_run_id FROM sessions s
+			                  WHERE s.tenant_id = $1 AND s.session_id = $2)`,
 			lease.Scope.TenantID, lease.Scope.SessionID, watermark); err != nil {
 			return fmt.Errorf("kernel: record read: %w", pgFail(err))
 		}
@@ -335,22 +344,42 @@ func (s *PGStore) RecordRead(ctx context.Context, lease Lease, watermark int64) 
 // ReadRunPin answers the run row's pin.
 func (s *PGStore) ReadRunPin(ctx context.Context, scope Scope) (RunPin, bool, error) {
 	var (
-		out     RunPin
-		owner   *string
-		loadout *string
+		out RunPin
 	)
 	err := s.db.QueryRow(ctx,
-		`SELECT COALESCE(status, ''), owner, owner_epoch, attempts, cursor_seq,
-		        loadout_id, loadout_revision,
-		        COALESCE(loadout_generation, 0), COALESCE(loadout_owner_epoch, 0),
-		        COALESCE(pending_input, false), COALESCE(read_watermark, 0)
-		 FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT r.status, r.attempt_count, r.cursor_seq,
+		        COALESCE((SELECT a.loadout_id FROM run_attempts a
+		                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+		                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), ''),
+		        COALESCE((SELECT a.loadout_revision FROM run_attempts a
+		                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+		                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), 0),
+		        COALESCE((SELECT a.loadout_generation FROM run_attempts a
+		                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+		                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), 0),
+		        CASE WHEN r.status = 'running' THEN COALESCE((SELECT a.owner FROM run_attempts a
+		                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+		                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), '') ELSE '' END,
+		        CASE WHEN r.status = 'running' THEN COALESCE((SELECT a.lease_epoch FROM run_attempts a
+		                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+		                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), 0) ELSE 0 END,
+		        CASE WHEN r.status IN ('done', 'failed', 'canceled') THEN COALESCE((SELECT a.lease_epoch FROM run_attempts a
+		                   WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+		                   ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1), 0) ELSE 0 END,
+		        r.pending_input, r.read_watermark
+		 FROM runs r
+		 WHERE r.tenant_id = $1
+		   AND r.run_id = COALESCE((SELECT s.head_run_id FROM sessions s
+		                            WHERE s.tenant_id = $1 AND s.session_id = $2),
+		                           (SELECT s.last_run_id FROM sessions s
+		                            WHERE s.tenant_id = $1 AND s.session_id = $2))
+		 LIMIT 1`,
 		scope.TenantID, scope.SessionID).
-		Scan(&out.Status, &owner, &out.Epoch, &out.Attempts, &out.Cursor, &loadout,
-			&out.LoadoutRevision, &out.LoadoutGeneration, &out.LoadoutOwnerEpoch,
+		Scan(&out.Status, &out.Attempts, &out.Cursor,
+			&out.LoadoutID, &out.LoadoutRevision, &out.LoadoutGeneration,
+			&out.Owner, &out.Epoch, &out.LoadoutOwnerEpoch,
 			&out.PendingInput, &out.ReadWatermark)
 	if errors.Is(err, storage.ErrNotFound) {
-		// Distinguish "no run row" from "no session at all".
 		exists, probeErr := s.SessionExists(ctx, scope.TenantID, scope.SessionID)
 		if probeErr != nil {
 			return RunPin{}, false, probeErr
@@ -362,12 +391,6 @@ func (s *PGStore) ReadRunPin(ctx context.Context, scope Scope) (RunPin, bool, er
 	}
 	if err != nil {
 		return RunPin{}, false, fmt.Errorf("kernel: run pin: %w", pgFail(err))
-	}
-	if owner != nil {
-		out.Owner = *owner
-	}
-	if loadout != nil {
-		out.LoadoutID = *loadout
 	}
 	out.Scope = scope
 	return out, true, nil

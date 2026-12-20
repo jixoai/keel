@@ -108,7 +108,6 @@ func newMemHarness(t *testing.T) *harness {
 	h.session = uuid.New()
 	h.scope = kernel.Scope{TenantID: h.tenant, SessionID: h.session}
 	mem.CreateSession(h.tenant, h.session)
-	mem.EnqueueRun(h.tenant, h.session)
 	h.k = kernel.New(mem, kernel.Options{Audit: h.recordViolation})
 	return h
 }
@@ -139,7 +138,14 @@ func newPGHarness(t *testing.T) *harness {
 	if err := st.CreateSession(ctx, h.tenant, h.session); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.EnqueueRun(ctx, h.tenant, h.session); err != nil {
+	// Seed an open initial card so the first input transaction reuses it
+	// instead of materializing a task.created event: the handoff contract tests
+	// assert the input/answer sequence layout from an empty log (the mem harness
+	// has no ledger bootstrap event either).
+	if err := st.UpsertTaskCardRow(ctx, store.TaskCardRow{
+		TenantID: h.tenant, SessionID: h.session, TaskID: uuid.New(),
+		Title: "Session", Status: "open", Origin: "session",
+	}); err != nil {
 		t.Fatal(err)
 	}
 	h.k = kernel.New(kpg, kernel.Options{Audit: h.recordViolation})

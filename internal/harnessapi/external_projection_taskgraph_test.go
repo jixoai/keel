@@ -13,9 +13,9 @@ package harnessapi
 //     attributed to the card that started them, never a second card);
 //   - the projection read itself writes nothing.
 //
-// Attribution is out-of-band metadata, so the open can name the deterministic
-// initial card id (tasklog.InitialTaskID) before the row exists; the row is then
-// created on the same external session and the record round echoes that id.
+// Attribution is out-of-band metadata: the test creates the session's minted
+// initial card first, then names that card id when opening the external run;
+// the record round echoes the same id and must not mint a second card.
 
 import (
 	"context"
@@ -102,7 +102,30 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 		t.Fatalf("create tenant: %v", err)
 	}
 	sessionID := uuid.New()
-	cardID := tasklog.InitialTaskID(tenant, sessionID)
+	// The external session row must exist before the initial card is committed:
+	// the ledger transaction locks the session row and refuses a missing one.
+	if _, err := st.CreateExternalSession(ctx, tenant, sessionID, store.ExternalMarks{
+		Backend: "oar",
+	}); err != nil {
+		t.Fatalf("create external session: %v", err)
+	}
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
+	if err != nil {
+		t.Fatalf("kernel store: %v", err)
+	}
+	kern := kernel.New(kernelLog, kernel.Options{})
+	tasks := tasklog.New(tasklog.Options{
+		Committer:  kern,
+		Reader:     kern,
+		Projection: tasklog.NewPGProjection(st),
+		Now:        func() time.Time { return time.Now().UTC() },
+	})
+	scope := kernel.Scope{TenantID: tenant, SessionID: sessionID}
+	card, err := tasks.EnsureCard(ctx, scope)
+	if err != nil {
+		t.Fatalf("ensure session card: %v", err)
+	}
+	cardID := card.TaskID
 
 	journalDir := t.TempDir()
 	service, err := oar.NewService(oar.Config{
@@ -125,7 +148,7 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 		}
 	})
 
-	// The external call is attributed to the session's initial card out of band.
+	// The external call is attributed to the session's minted initial card.
 	backendSession, err := service.Open(ctx, oar.OpenRequest{
 		Reference:     "oar-taskgraph-1",
 		HostSessionID: sessionID.String(),
@@ -134,34 +157,13 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open OAR session: %v", err)
 	}
-	// The external session row binds the backend handle the route resolves the
-	// journal from, then the session's initial card is created on it.
+	// Bind the backend handle the route resolves the journal from.
 	if _, err := st.CreateExternalSession(ctx, tenant, sessionID, store.ExternalMarks{
 		Backend: "oar",
 		Ref:     backendSession.Ref,
 	}); err != nil {
-		t.Fatalf("create external session: %v", err)
+		t.Fatalf("bind external session handle: %v", err)
 	}
-	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
-	if err != nil {
-		t.Fatalf("kernel store: %v", err)
-	}
-	kern := kernel.New(kernelLog, kernel.Options{})
-	tasks := tasklog.New(tasklog.Options{
-		Committer:  kern,
-		Reader:     kern,
-		Projection: tasklog.NewPGProjection(st),
-		Now:        func() time.Time { return time.Now().UTC() },
-	})
-	scope := kernel.Scope{TenantID: tenant, SessionID: sessionID}
-	card, err := tasks.EnsureCard(ctx, scope)
-	if err != nil {
-		t.Fatalf("ensure session card: %v", err)
-	}
-	if card.TaskID != cardID {
-		t.Fatalf("initial card %s != predicted %s", card.TaskID, cardID)
-	}
-
 	before := readTaskGraphCounts(t, st, tenant, sessionID)
 	if before.Cards != 1 || before.TaskCreated != 1 || before.LedgerTaskCreated != 1 {
 		t.Fatalf("fixture did not start with exactly one card: %s", before)

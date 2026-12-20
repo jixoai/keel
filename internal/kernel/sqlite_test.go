@@ -140,7 +140,7 @@ func TestSQLiteLogBeginAppendCommitLoad(t *testing.T) {
 		t.Fatalf("append 1: seq=%d err=%v", seq, err)
 	}
 	seq, err = txn.Append(ctx, KindAssistantMessage, sqliteAssistantCallPayload(t, "call-1", "echo"), "")
-	if err != nil || seq != 2 {
+	if err != nil || seq != 3 {
 		t.Fatalf("append 2: seq=%d err=%v", seq, err)
 	}
 	if err := txn.Commit(ctx); err != nil {
@@ -148,10 +148,10 @@ func TestSQLiteLogBeginAppendCommitLoad(t *testing.T) {
 	}
 
 	events, err := f.log.LoadEvents(ctx, f.tenant, f.session, 0, 10)
-	if err != nil || len(events) != 2 {
+	if err != nil || len(events) != 3 {
 		t.Fatalf("load events: %d err=%v", len(events), err)
 	}
-	if events[0].Seq != 1 || events[0].Kind != KindUserMessage || events[1].Seq != 2 {
+	if events[0].Seq != 1 || events[0].Kind != KindUserMessage || events[1].Seq != 2 || events[1].Kind != KindTaskCreated || events[2].Seq != 3 {
 		t.Fatalf("events = %+v", events)
 	}
 	var payload map[string]string
@@ -159,7 +159,7 @@ func TestSQLiteLogBeginAppendCommitLoad(t *testing.T) {
 		t.Fatalf("payload = %s err=%v", events[0].Payload, err)
 	}
 	tail, err := f.log.LoadEvents(ctx, f.tenant, f.session, 1, 10)
-	if err != nil || len(tail) != 1 || tail[0].Seq != 2 {
+	if err != nil || len(tail) != 2 || tail[0].Seq != 2 || tail[1].Seq != 3 {
 		t.Fatalf("tail page = %+v err=%v", tail, err)
 	}
 
@@ -170,7 +170,7 @@ func TestSQLiteLogBeginAppendCommitLoad(t *testing.T) {
 		t.Fatalf("begin again: %v", err)
 	}
 	seq, err = txn.Append(ctx, KindUserMessage, sqliteUserPayload(t, "two"), "")
-	if err != nil || seq != 3 {
+	if err != nil || seq != 4 {
 		t.Fatalf("append 3: seq=%d err=%v", seq, err)
 	}
 	if err := txn.Commit(ctx); err != nil {
@@ -213,7 +213,7 @@ func TestSQLiteLogRollbackDiscards(t *testing.T) {
 		t.Fatalf("commit: %v", err)
 	}
 	events, err = f.log.LoadEvents(ctx, f.tenant, f.session, 0, 10)
-	if err != nil || len(events) != 1 || events[0].Seq != 1 {
+	if err != nil || len(events) != 2 || events[0].Seq != 1 || events[0].Kind != KindUserMessage || events[1].Seq != 2 || events[1].Kind != KindTaskCreated {
 		t.Fatalf("events after commit = %+v err=%v", events, err)
 	}
 }
@@ -277,8 +277,8 @@ func TestSQLiteLogDedupeReplay(t *testing.T) {
 		t.Fatalf("empty key = %+v found=%v err=%v", ev, found, err)
 	}
 	events, err := f.log.LoadEvents(ctx, f.tenant, f.session, 0, 10)
-	if err != nil || len(events) != 1 {
-		t.Fatalf("events after replay = %d err=%v, want 1", len(events), err)
+	if err != nil || len(events) != 2 || events[1].Kind != KindTaskCreated {
+		t.Fatalf("events after replay = %d err=%v, want user.message + task.created", len(events), err)
 	}
 }
 
@@ -471,12 +471,12 @@ func TestSQLiteLogTenantIsolation(t *testing.T) {
 		t.Fatalf("commit b: %v", err)
 	}
 	eventsA, err := f.log.LoadEvents(ctx, f.tenant, f.session, 0, 10)
-	if err != nil || len(eventsA) != 1 {
-		t.Fatalf("tenant a events = %d err=%v", len(eventsA), err)
+	if err != nil || len(eventsA) != 2 || eventsA[1].Kind != KindTaskCreated {
+		t.Fatalf("tenant a events = %d err=%v, want 2 (user + task.created)", len(eventsA), err)
 	}
 	eventsB, err := f.log.LoadEvents(ctx, tenantB, f.session, 0, 10)
-	if err != nil || len(eventsB) != 1 {
-		t.Fatalf("tenant b events = %d err=%v", len(eventsB), err)
+	if err != nil || len(eventsB) != 2 || eventsB[1].Kind != KindTaskCreated {
+		t.Fatalf("tenant b events = %d err=%v, want 2 (user + task.created)", len(eventsB), err)
 	}
 
 	// A session that exists only in tenant A is indistinguishable from missing
@@ -573,7 +573,7 @@ func TestSQLiteLogRestartDurability(t *testing.T) {
 		t.Fatalf("commit: %v", err)
 	}
 	if err := log.SaveCheckpoint(ctx, tenant, session, CheckpointRecord{
-		UptoSeq: 2, KeptFromSeq: 1, Summary: "before-restart", RequestID: "req-restart",
+		UptoSeq: 3, KeptFromSeq: 1, Summary: "before-restart", RequestID: "req-restart",
 	}); err != nil {
 		t.Fatalf("save checkpoint: %v", err)
 	}
@@ -582,7 +582,7 @@ func TestSQLiteLogRestartDurability(t *testing.T) {
 	reopened, log2 := openSQLiteKernelStore(t, path)
 	defer reopened.Close()
 	events, err := log2.LoadEvents(ctx, tenant, session, 0, 10)
-	if err != nil || len(events) != 2 {
+	if err != nil || len(events) != 3 {
 		t.Fatalf("events after restart = %d err=%v", len(events), err)
 	}
 	cp, found, err := log2.LoadCheckpoint(ctx, tenant, session)
@@ -590,7 +590,7 @@ func TestSQLiteLogRestartDurability(t *testing.T) {
 		t.Fatalf("checkpoint after restart = %+v found=%v err=%v", cp, found, err)
 	}
 	byReq, found, err := log2.CheckpointByRequest(ctx, tenant, session, "req-restart")
-	if err != nil || !found || byReq.UptoSeq != 2 {
+	if err != nil || !found || byReq.UptoSeq != 3 {
 		t.Fatalf("checkpoint request after restart = %+v found=%v err=%v", byReq, found, err)
 	}
 	// The sequence continues from the committed next_seq, not from 1.
@@ -599,7 +599,7 @@ func TestSQLiteLogRestartDurability(t *testing.T) {
 		t.Fatalf("begin after restart: %v", err)
 	}
 	seq, err := txn.Append(ctx, KindUserMessage, sqliteUserPayload(t, "after"), "")
-	if err != nil || seq != 3 {
+	if err != nil || seq != 4 {
 		t.Fatalf("append after restart: seq=%d err=%v", seq, err)
 	}
 	if err := txn.Commit(ctx); err != nil {
@@ -651,8 +651,8 @@ func TestSQLiteLogConcurrentAppendSerialized(t *testing.T) {
 	}
 	select {
 	case res := <-second:
-		if res.err != nil || res.seq != 2 {
-			t.Fatalf("second transaction = %+v, want seq 2", res)
+		if res.err != nil || res.seq != 3 {
+			t.Fatalf("second transaction = %+v, want seq 3 (seq 2 is the first input task.created)", res)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("second transaction did not proceed after the first committed")
@@ -698,13 +698,13 @@ func TestSQLiteLogConcurrentAppendSerialized(t *testing.T) {
 	}
 	sort.Slice(got, func(i, j int) bool { return got[i] < got[j] })
 	for i, seq := range got {
-		if seq != int64(i+3) {
-			t.Fatalf("concurrent seqs = %v, want contiguous 3..%d", got, writers+2)
+		if seq != int64(i+4) {
+			t.Fatalf("concurrent seqs = %v, want contiguous 4..%d", got, writers+3)
 		}
 	}
 	events, err := f.log.LoadEvents(ctx, f.tenant, f.session, 0, 100)
-	if err != nil || len(events) != writers+2 {
-		t.Fatalf("events = %d err=%v, want %d", len(events), err, writers+2)
+	if err != nil || len(events) != writers+3 {
+		t.Fatalf("events = %d err=%v, want %d", len(events), err, writers+3)
 	}
 }
 

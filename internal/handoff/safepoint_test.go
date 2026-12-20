@@ -23,9 +23,9 @@ func TestSafetyPoints(t *testing.T) {
 			t.Run("AfterUserMessage", func(t *testing.T) {
 				h := im.build(t)
 				a := h.readyRuntime(t, "runtime-a", 1)
-				leaseA := h.claim(a)
 				user := h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 					RequestID: "r1", Payload: userPayload("hello")})
+				leaseA := h.claim(a)
 				b := h.stopOld(a, leaseA)
 
 				adoption := h.adopt(b, 2*time.Second)
@@ -53,9 +53,9 @@ func TestSafetyPoints(t *testing.T) {
 			t.Run("AfterAssistantToolCall", func(t *testing.T) {
 				h := im.build(t)
 				a := h.readyRuntime(t, "runtime-a", 1)
-				leaseA := h.claim(a)
 				h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 					RequestID: "r1", Payload: userPayload("run the echo tool")})
+				leaseA := h.claim(a)
 				// A real attempt records its load point before the first model
 				// call; the input it answered is below the watermark.
 				h.recordRead(leaseA, 1)
@@ -134,9 +134,9 @@ func TestSafetyPoints(t *testing.T) {
 			t.Run("AfterToolResult", func(t *testing.T) {
 				h := im.build(t)
 				a := h.readyRuntime(t, "runtime-a", 1)
-				leaseA := h.claim(a)
 				h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 					RequestID: "r1", Payload: userPayload("run the echo tool")})
+				leaseA := h.claim(a)
 				h.recordRead(leaseA, 1)
 				h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindAssistantMessage,
 					Token: leaseA.Token, GenerationID: "g1", Payload: assistantToolCall("tc1", "echo")})
@@ -179,9 +179,9 @@ func TestSafetyPoints(t *testing.T) {
 			t.Run("DuringModelStream", func(t *testing.T) {
 				h := im.build(t)
 				a := h.readyRuntime(t, "runtime-a", 1)
-				leaseA := h.claim(a)
 				h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 					RequestID: "r1", Payload: userPayload("hello")})
+				leaseA := h.claim(a)
 
 				// The old runtime read the input and is mid-stream: it holds a
 				// partial assistant message that was never committed. Stopping it
@@ -224,16 +224,17 @@ func TestSafetyPoints(t *testing.T) {
 				// unread-input flag, and the finish re-queues on the watermark.
 				h := im.build(t)
 				a := h.readyRuntime(t, "runtime-a", 1)
-				leaseA := h.claim(a)
 				first := h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 					RequestID: "r1", Payload: userPayload("one")})
-				if leaseA.PendingInput {
-					t.Fatal("the first claim reports input it already read")
+				leaseA := h.claim(a)
+				if !leaseA.PendingInput {
+					t.Fatal("the first claim did not deliver the pending input")
 				}
 
-				// Interleaving A: the input lands BEFORE the run's own answer,
-				// so the cursor-only probe would miss it; the watermark and the
-				// flag must re-queue.
+				// Interleaving A: the input lands while the attempt runs. It is a
+				// queued successor Run (immutable identity per accepted input); the
+				// previous Run settles to done and promotes the successor, which
+				// then answers its own input.
 				mid := h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 					RequestID: "r2", Payload: userPayload("two")})
 				answer := h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindAssistantMessage,
@@ -242,16 +243,18 @@ func TestSafetyPoints(t *testing.T) {
 					t.Fatalf("test setup: the answer seq %d must follow the input seq %d", answer.Seq, mid.Seq)
 				}
 				// The attempt read only "one" (its load watermark is the first
-				// input's seq), and its own answer pushed the cursor past the
-				// unread input.
+				// input's seq); the successor owns the mid-run input.
 				h.finishWith(leaseA, answer.Seq, first.Seq, nil)
 				if got := h.runStatus(); got != kernel.RunStatusPending {
-					t.Fatalf("run status = %s, want pending (the input at %d was never read)", got, mid.Seq)
+					t.Fatalf("run status = %s, want pending (the successor owns the input at %d)", got, mid.Seq)
 				}
 				b := h.readyRuntime(t, "runtime-b", 2)
 				adoption := h.adopt(b, 2*time.Second)
 				if !adoption.Lease.PendingInput {
-					t.Fatal("the successor's claim did not deliver the unread-input flag")
+					t.Fatal("the successor's claim did not deliver its unread input")
+				}
+				if !adoption.Rebuild.PendingUserInput {
+					t.Fatalf("successor rebuild = %s, want pending user input", adoption.Rebuild)
 				}
 				h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindAssistantMessage,
 					Token: adoption.Lease.Token, GenerationID: "g2", Payload: assistantText("two")})
@@ -264,11 +267,11 @@ func TestSafetyPoints(t *testing.T) {
 				}
 
 				// Interleaving B: the input lands AFTER the attempt settled (the
-				// done row). The commit's in-transaction wake re-queues it.
+				// done row). The commit's in-transaction wake creates the next Run.
 				late := h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 					RequestID: "r3", Payload: userPayload("three")})
 				if got := h.runStatus(); got != kernel.RunStatusPending {
-					t.Fatalf("run status = %s, want pending (the done row was re-queued)", got)
+					t.Fatalf("run status = %s, want pending (the settled row was re-queued)", got)
 				}
 				c := h.readyRuntime(t, "runtime-c", 3)
 				adoption2 := h.adopt(c, 2*time.Second)
@@ -296,9 +299,9 @@ func TestSafetyPoints(t *testing.T) {
 			t.Run("DuringToolExecution", func(t *testing.T) {
 				h := im.build(t)
 				a := h.readyRuntime(t, "runtime-a", 1)
-				leaseA := h.claimShort(a)
 				h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindUserMessage,
 					RequestID: "r1", Payload: userPayload("run the echo tool")})
+				leaseA := h.claimShort(a)
 				h.commit(kernel.CommitRequest{Scope: h.scope, Kind: kernel.KindAssistantMessage,
 					Token: leaseA.Token, GenerationID: "g1", Payload: assistantToolCall("tc1", "echo")})
 

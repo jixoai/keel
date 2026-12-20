@@ -22,15 +22,47 @@ func runTestSession(t *testing.T, st *Store) (uuid.UUID, uuid.UUID) {
 	return tenant, session
 }
 
-// markRunning gives the test's run row a lease without going through ClaimRun.
-// ClaimRun is a global queue shared by parallel test packages; driving
-// FinishRun directly keeps these tests deterministic.
+// markRunning moves the session's head Run to a fresh running attempt without
+// going through ClaimRun. ClaimRun is a global queue shared by parallel test
+// packages; driving FinishRun directly keeps these tests deterministic.
 func markRunning(t *testing.T, st *Store, tenant, session uuid.UUID, attempts int) {
 	t.Helper()
-	if _, err := st.PoolForTest().Exec(context.Background(),
-		`UPDATE runs SET status = 'running', attempts = $3,
-		                lease_until = now() + interval '30 seconds', updated_at = now()
-		 WHERE tenant_id = $1 AND session_id = $2`, tenant, session, attempts); err != nil {
+	ctx := context.Background()
+	var runID uuid.UUID
+	if err := st.PoolForTest().QueryRow(ctx, `
+		SELECT COALESCE(s.head_run_id, s.last_run_id)
+		  FROM sessions s WHERE s.tenant_id = $1 AND s.session_id = $2`,
+		tenant, session).Scan(&runID); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := st.PoolForTest().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	now := time.Now().UTC()
+	if _, err := tx.Exec(ctx, `
+		UPDATE run_attempts SET status = 'abandoned', outcome = 'superseded',
+		       lease_until = NULL, ended_at = $3
+		 WHERE tenant_id = $1 AND run_id = $2 AND status IN ('running', 'canceling')`,
+		tenant, runID, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE runs SET status = 'running', attempt_count = $3,
+		       queue_reason = NULL, queue_block_reason = NULL, updated_at = $4
+		 WHERE tenant_id = $1 AND run_id = $2`,
+		tenant, runID, attempts, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO run_attempts (tenant_id, attempt_id, run_id, owner, lease_epoch,
+		       status, lease_until, started_at)
+		VALUES ($1, $2, $3, 'test', $4, 'running', $5, $6)`,
+		tenant, uuid.New(), runID, attempts, now.Add(30*time.Second), now); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 }

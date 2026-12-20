@@ -748,7 +748,7 @@ func (b *sqliteBackend) upsertTaskCardRow(ctx context.Context, row TaskCardRow) 
 	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx, sqliteUpsertTaskCardSQL,
 			row.TenantID.String(), row.SessionID.String(), row.TaskID.String(), parent, row.Title, row.Status,
-			row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq, now); err != nil {
+			row.Origin, row.OriginSeq, row.CreatedSeq, row.UpdatedSeq, row.ClosedSeq, now, row.IdempotencyKey); err != nil {
 			return fmt.Errorf("store: upsert task card: %w", err)
 		}
 		return nil
@@ -870,7 +870,7 @@ func scanTaskCardRowSQLite(row storage.Row) (TaskCardRow, error) {
 	)
 	err := row.Scan(&rawTenant, &rawSession, &rawTask, &parent, &out.Title, &out.Status,
 		&out.Origin, &out.OriginSeq, &out.CreatedSeq, &out.UpdatedSeq, &out.ClosedSeq,
-		&createdAt, &updatedAt)
+		&createdAt, &updatedAt, &out.IdempotencyKey)
 	if err != nil {
 		return TaskCardRow{}, err
 	}

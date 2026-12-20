@@ -40,6 +40,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -742,6 +743,9 @@ func (d *DB) migrate(ctx context.Context, db *sql.DB) error {
 	if err := verifyTables(ctx, tx, d.spec.requiredTables); err != nil {
 		return err
 	}
+	if err := verifyColumns(ctx, tx, d.spec.requiredColumns); err != nil {
+		return err
+	}
 	if d.spec.tenantGuard {
 		// Recreate the full guard from this binary's SQL after all migrations:
 		// covers tables added by the migration and replaces any trigger body
@@ -792,6 +796,56 @@ func (d *DB) afterMigrationStatement(ctx context.Context, tx *sql.Tx, statement 
 
 // CheckReady verifies the connection and that the exact schema version this
 // binary expects is present.
+// verifyColumns checks the migrated-column contract: a table missing any named
+// column fails readiness with the missing table.column list. It is shared by
+// Migrate, CheckReady and ProbeReady.
+func verifyColumns(ctx context.Context, db interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, required []requiredColumn) error {
+	if len(required) == 0 {
+		return nil
+	}
+	byTable := map[string][]string{}
+	for _, c := range required {
+		byTable[c.table] = append(byTable[c.table], c.column)
+	}
+	var missing []string
+	for table, cols := range byTable {
+		rows, err := db.QueryContext(ctx, "PRAGMA table_info("+quoteIdent(table)+")")
+		if err != nil {
+			return fmt.Errorf("sqliteadapter: inspect %s columns: %w", table, classifySchema(err))
+		}
+		present := map[string]bool{}
+		for rows.Next() {
+			var (
+				cid, notnull, pk int
+				name, typ        string
+				dflt             any
+			)
+			if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+				rows.Close()
+				return fmt.Errorf("sqliteadapter: scan %s columns: %w", table, classifySchema(err))
+			}
+			present[name] = true
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return fmt.Errorf("sqliteadapter: inspect %s columns: %w", table, classifySchema(err))
+		}
+		rows.Close()
+		for _, col := range cols {
+			if !present[col] {
+				missing = append(missing, table+"."+col)
+			}
+		}
+	}
+	if len(missing) > 0 {
+		sort.Strings(missing)
+		return fmt.Errorf("%w: missing columns: %s", ErrIncompatibleSchema, strings.Join(missing, ", "))
+	}
+	return nil
+}
+
 func (d *DB) CheckReady(ctx context.Context) error {
 	if err := d.Ping(ctx); err != nil {
 		return fmt.Errorf("sqliteadapter: ready: ping: %w", err)
@@ -806,7 +860,7 @@ func (d *DB) CheckReady(ctx context.Context) error {
 	if err := verifyTables(ctx, d.db, d.spec.requiredTables); err != nil {
 		return err
 	}
-	return nil
+	return verifyColumns(ctx, d.db, d.spec.requiredColumns)
 }
 
 // ReadyState names the step a SQLite readiness probe stopped at. It mirrors the
@@ -868,6 +922,11 @@ func (d *DB) ProbeReady(ctx context.Context) ReadyReport {
 	schemaBegin = time.Now()
 	if err := verifyTables(ctx, d.db, d.spec.requiredTables); err != nil {
 		return ReadyReport{State: ReadySchema, Ping: ping, Schema: time.Since(schemaBegin), Migration: migration, Total: time.Since(begin),
+			Measured: []string{"ping", "schema", "migration", "total"},
+			Err:      err}
+	}
+	if err := verifyColumns(ctx, d.db, d.spec.requiredColumns); err != nil {
+		return ReadyReport{State: ReadyMigration, Ping: ping, Schema: time.Since(schemaBegin), Migration: migration, Total: time.Since(begin),
 			Measured: []string{"ping", "schema", "migration", "total"},
 			Err:      err}
 	}

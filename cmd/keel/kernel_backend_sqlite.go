@@ -9,6 +9,6 @@ import (
 )
 
 // newSQLiteKernel builds the SQLite log store over a SQLite-backed store.
-func newSQLiteKernel(st *store.Store) (kernel.LogStore, error) {
-	return kernel.NewSQLite(st)
+func newSQLiteKernel(st *store.Store, opts ...kernel.SQLiteOption) (kernel.LogStore, error) {
+	return kernel.NewSQLite(st, opts...)
 }

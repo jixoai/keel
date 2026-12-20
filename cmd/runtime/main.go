@@ -122,12 +122,30 @@ func main() {
 	// process does not accumulate them.
 	go runMCPOAuthPendingPruner(ctx, st, mcpOAuthPendingPruneInterval, log)
 
+	// The kernel's admission seam is a real per-tenant policy: the hosting
+	// default comes from the same tenant document the admin API writes (a
+	// KEEL_QUOTA_* default here, the stored tenant document merged over it per
+	// tenant), and every rejection is projected onto structured logs.
+	bootQuota := host.QuotaConfig{
+		RunConcurrency:  envInt("KEEL_QUOTA_RUNS", 0),
+		EventsPerMinute: envInt("KEEL_QUOTA_EVENTS_PER_MINUTE", 0),
+	}
+	limits := quota.New(bootQuota).WithSource(tenantDocumentSource{store: st})
+	placementTenantLimit := func(ctx context.Context, tenantID uuid.UUID) (int, error) {
+		resolved, err := limits.Quota(ctx, tenantID)
+		if err != nil {
+			return 0, err
+		}
+		return resolved.RunConcurrency, nil
+	}
 	// Contract kernel (change keel-service-graph, W1): the single writer of the
 	// event log and the only issuer of run leases. It applies its additive
 	// migration on the shared pool (same advisory lock as store.Migrate) and is
 	// injected into the runner, the worker and the HTTP edge; none of them gets
-	// a raw store write handle.
-	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(), kernel.WithBlobRefs(st))
+	// a raw store write handle. Claim-time placement admission is part of the
+	// production wiring: the first claim is the sole reservation point.
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(),
+		kernel.WithBlobRefs(st), kernel.WithPlacementAdmission(placementTenantLimit))
 	if err != nil {
 		log.Error("kernel migrate", "err", err)
 		os.Exit(1)
@@ -164,16 +182,6 @@ func main() {
 	})
 	// Events are committed through the kernel now, so the observer that used to
 	// live on store.AppendEvent moves onto the kernel's commit hook.
-	//
-	// The kernel's admission seam is a real per-tenant policy: the hosting
-	// default comes from the same tenant document the admin API writes (a
-	// KEEL_QUOTA_* default here, the stored tenant document merged over it per
-	// tenant), and every rejection is projected onto structured logs.
-	bootQuota := host.QuotaConfig{
-		RunConcurrency:  envInt("KEEL_QUOTA_RUNS", 0),
-		EventsPerMinute: envInt("KEEL_QUOTA_EVENTS_PER_MINUTE", 0),
-	}
-	limits := quota.New(bootQuota).WithSource(tenantDocumentSource{store: st})
 	// The runtime id is persistent: it names this process in runtime_instances,
 	// is written into every claim as the owner and appears in the handoff
 	// audit, so a drained runtime can never be mistaken for its successor.
@@ -225,6 +233,18 @@ func main() {
 			// Wake the SSE drainer (flush committed events, hint a reconnect,
 			// close at the configured rate) and stop claiming.
 			runtimeDrain.BeginMode(mode, deadline)
+			// Expire this runtime's placement leases so the successor can adopt
+			// them without waiting for the TTL once it takes over the sessions.
+			go func() {
+				expireCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				expired, err := placementRT.Gate.ExpireWorkerPlacements(expireCtx)
+				if err != nil {
+					log.Warn("expire placement leases on drain", "err", err)
+				} else if expired > 0 {
+					log.Info("expired placement leases on drain", "expired", expired)
+				}
+			}()
 			if mode == handoff.ModeShutdown {
 				// Shutdown: in-flight runs may be abandoned; their leases
 				// expire and the next process recovers the sessions.
@@ -630,6 +650,9 @@ func main() {
 	blobGC.Interval = envDuration("KEEL_BLOB_GC_INTERVAL", blob.DefaultGCInterval)
 	blobGC.OrphanInterval = envDuration("KEEL_BLOB_ORPHAN_INTERVAL", blob.DefaultOrphanInterval)
 	go blobGC.Run(ctx)
+	// Run/attempt history retention (keel-durable-run-lifecycle): nonterminal
+	// rows are never touched; terminal history follows the 90d/min-30d window.
+	go st.RunRunHistoryRetention(ctx, envDuration("KEEL_RUN_RETENTION_INTERVAL", time.Hour), log)
 	srv := httpapi.New(httpapi.Config{
 		Store:             st,
 		Hub:               hub,

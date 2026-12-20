@@ -231,7 +231,7 @@ func TestWritePathRepairsAMiddleGap(t *testing.T) {
 func TestEnsureCardRepairsACrashedInitialCreate(t *testing.T) {
 	st, kern, service, scope := taskLogHarness(t)
 	ctx := context.Background()
-	taskID := tasklog.InitialTaskID(scope.TenantID, scope.SessionID)
+	taskID := uuid.New()
 
 	// The exact event EnsureCard would have committed, materialized in the
 	// ledger only.
@@ -349,15 +349,15 @@ func ptr(value string) *string { return &value }
 func TestDedupedCreateRetryRepairsTheCrashWindow(t *testing.T) {
 	st, kern, service, scope := taskLogHarness(t)
 	ctx := context.Background()
-	taskID := uuid.New()
 	const callID = "retry-after-crash"
 
 	created, err := service.Create(ctx, scope, tasklog.CreateInput{
-		Title: "created before the crash", Origin: tasklog.OriginHuman, TaskID: &taskID,
+		Title: "created before the crash", Origin: tasklog.OriginHuman, IdempotencyKey: callID,
 	}, callID)
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
+	taskID := created.TaskID
 	// The crash window: a later update committed, never projected.
 	seq := commitUnprojected(t, kern, scope, kernel.KindTaskUpdated, taskID,
 		map[string]any{"title": "committed before the retry", "status": tasklog.StatusInProgress})
@@ -367,7 +367,7 @@ func TestDedupedCreateRetryRepairsTheCrashWindow(t *testing.T) {
 
 	// The same idempotency key and task id: the kernel dedupes the create.
 	replayed, err := service.Create(ctx, scope, tasklog.CreateInput{
-		Title: "created before the crash", Origin: tasklog.OriginHuman, TaskID: &taskID,
+		Title: "created before the crash", Origin: tasklog.OriginHuman, IdempotencyKey: callID,
 	}, callID)
 	if err != nil {
 		t.Fatalf("deduped create retry: %v", err)

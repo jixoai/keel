@@ -216,6 +216,17 @@ func (s *Service) Leave(ctx context.Context, req LeaveRequest) (Placement, error
 	return current, nil
 }
 
+// ExpireWorkerPlacements expires every live placement lease held by workerID.
+// A draining runtime calls it once it has stopped claiming: the placement rows
+// stay (so the successor can adopt them through claim admission instead of
+// hitting placement_unavailable) and any worker may adopt them immediately.
+func (s *Service) ExpireWorkerPlacements(ctx context.Context, workerID string) (int64, error) {
+	if workerID == "" {
+		return 0, errors.New("placement: expire worker placements requires a worker id")
+	}
+	return s.store.ExpireWorkerPlacements(ctx, workerID)
+}
+
 // Seek returns a migration plan; it moves nothing. The caller drives the plan:
 // drain the old group, then let the new group rebuild the session from the
 // event ledger (no process state is copied).
@@ -279,18 +290,18 @@ func (s *Service) Seek(ctx context.Context, req SeekRequest) (MigrationPlan, err
 // are counted from the runs table inside one DB transaction, so concurrent
 // workers (even in different groups) cannot oversell any limit.
 //
-//   - a full group is a queued admission (durable FIFO entry + position/ETA);
-//   - the tenant quota stays a hard CapacityError (429 + Retry-After): the
-//     queue is never an oversell channel;
+//   - a full group is a queued placement admission (durable FIFO entry +
+//     position/ETA);
+//   - the tenant quota is a CapacityError: the queue is never an oversell
+//     channel;
 //   - a memory-bounded group without an estimate is a typed UnsupportedError,
 //     never an invented number.
 //
-// A process that crashes between admission and the input commit leaves a
-// claimable pending row (or a queued row) behind; the next worker claims it,
-// finds no owed input and settles it as done, and the queue sweeper promotes
-// the next entry, so no separate ledger exists to reconcile. When the commit
-// itself fails in-process, GatedCommitter releases the reservation immediately;
-// ReleaseRun is the guarded form of that (pending/queued, no unread input).
+// Deprecated for production input paths (design 4.6): runtime inputs commit
+// their immutable Run first and the kernel claim transaction applies the
+// authoritative admission. This method remains the explicit administration and
+// test facility for per-session reservation; ReleaseRun releases a pending or
+// queued reservation that has no unread input.
 func (s *Service) AdmitRun(ctx context.Context, req AdmitRequest) (Admission, error) {
 	if err := validatePlacementIDs(req.TenantID, req.SessionID); err != nil {
 		return Admission{}, err

@@ -77,8 +77,14 @@ func (l *memLedger) Commit(_ context.Context, req kernel.CommitRequest) (kernel.
 	return kernel.Receipt{Seq: event.Seq, Kind: req.Kind}, nil
 }
 
-func (l *memLedger) Lookup(context.Context, kernel.Scope, kernel.KeyRef) (kernel.Receipt, bool, error) {
-	return kernel.Receipt{}, false, nil
+func (l *memLedger) Lookup(_ context.Context, _ kernel.Scope, key kernel.KeyRef) (kernel.Receipt, bool, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	existing, found := l.dedupe[key.Value]
+	if !found {
+		return kernel.Receipt{}, false, nil
+	}
+	return kernel.Receipt{Seq: existing.Seq, Kind: kernel.EventKind(existing.Kind), Deduped: true}, true, nil
 }
 
 func (l *memLedger) LoadEvents(_ context.Context, scope kernel.Scope, afterSeq int64, limit int) ([]kernel.Event, error) {

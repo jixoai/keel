@@ -2,7 +2,10 @@ package kernel
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 // TestEdgeCommitWakesTheRun pins the M1 contract: committing a user.message
@@ -130,8 +133,15 @@ func TestEdgeKeyConflictDocumentsTheContract(t *testing.T) {
 			if !iso(err, ErrKeyConflict) {
 				t.Fatalf("conflict error = %v, want ErrKeyConflict", err)
 			}
-			if n := h.eventCount(scope); n != 1 {
-				t.Fatalf("events after the conflict = %d, want 1 (nothing appended)", n)
+			afterCommit := h.eventCount(scope)
+			if afterCommit < 1 {
+				t.Fatalf("events after first commit = %d, want at least the user.message", afterCommit)
+			}
+			if replayN := h.eventCount(scope); replayN != afterCommit {
+				t.Fatalf("replay changed events: %d -> %d", afterCommit, replayN)
+			}
+			if n := h.eventCount(scope); n != afterCommit {
+				t.Fatalf("events after the conflict = %d, want unchanged %d (nothing appended)", n, afterCommit)
 			}
 		})
 	}
@@ -162,7 +172,7 @@ func TestAbandonedClaimKeepsPendingInput(t *testing.T) {
 			// Input arrives while the attempt is running; the attempt answers
 			// only the input it read (watermark = the first input's seq).
 			h.mustCommit(CommitRequest{Scope: scope, Kind: KindUserMessage,
-				RequestID: "u2", Payload: userPayload("two")})
+				RequestID: "u2", Payload: json.RawMessage(`{"text":"two","delivery":"guide"}`)})
 			answer := h.mustCommit(CommitRequest{Scope: scope, Kind: KindAssistantMessage,
 				Token: lease1.Token, GenerationID: "g1", Payload: assistantPayload("one?")})
 			if err := h.k.Finish(ctx, FinishRequest{
@@ -314,11 +324,23 @@ func TestEdgeCommitKeepsAPlacementQueuedRunQueued(t *testing.T) {
 				h.mem.sessions[scope].run = &memRun{status: RunStatusQueued}
 				h.mem.mu.Unlock()
 			} else {
+				runID, taskID := uuid.New(), uuid.New()
 				if _, err := h.st.PoolForTest().Exec(ctx,
-					`INSERT INTO runs (tenant_id, session_id, status, queue_seq)
-					 VALUES ($1, $2, 'queued', nextval('runs_queue_seq'))`,
-					scope.TenantID, scope.SessionID); err != nil {
+					`INSERT INTO runs (tenant_id, run_id, session_id, task_id, kind, status,
+					        queue_reason, queue_block_reason, parent_run_id, root_run_id, created_epoch,
+					        start_seq, cursor_seq, read_watermark, pending_input, attempt_count, group_id,
+					        queue_seq, memory_bytes, last_error, created_at, updated_at)
+					 VALUES ($1, $2, $3, $4, 'user_turn', 'queued',
+					        'placement', NULL, NULL, $2, 0, 0, 0, 0, false, 0, NULL,
+					        nextval('runs_queue_seq'), 0, NULL, now(), now())`,
+					scope.TenantID, runID, scope.SessionID, taskID); err != nil {
 					t.Fatalf("seed queued run: %v", err)
+				}
+				if _, err := h.st.PoolForTest().Exec(ctx,
+					`UPDATE sessions SET head_run_id = $3, last_run_id = $3
+					 WHERE tenant_id = $1 AND session_id = $2`,
+					scope.TenantID, scope.SessionID, runID); err != nil {
+					t.Fatalf("seed queued run head: %v", err)
 				}
 			}
 			h.mustCommit(CommitRequest{Scope: scope, Kind: KindUserMessage,

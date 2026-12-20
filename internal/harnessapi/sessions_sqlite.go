@@ -34,7 +34,7 @@ import (
 
 const sqliteSessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
        CASE WHEN s.next_seq > 0 THEN s.next_seq - 1 ELSE 0 END AS last_seq,
-       COALESCE(r.status, '') AS run_status,
+       COALESCE(rh.status, rl.status, '') AS run_status,
        (SELECT max(e.created_at) FROM events e
          WHERE e.tenant_id = s.tenant_id AND e.session_id = s.session_id) AS last_message_at,
        (SELECT max(e.created_at) FROM events e
@@ -88,7 +88,8 @@ COALESCE(s.created_by_account_id, '') AS created_by_account_id,
        COALESCE(b.avatar, '') AS bot_avatar,
        s.updated_at AS work_sort
   FROM sessions s
-  LEFT JOIN runs r ON r.tenant_id = s.tenant_id AND r.session_id = s.session_id
+  LEFT JOIN runs rh ON rh.tenant_id = s.tenant_id AND rh.run_id = s.head_run_id
+  LEFT JOIN runs rl ON rl.tenant_id = s.tenant_id AND rl.run_id = s.last_run_id
   LEFT JOIN bots b ON b.tenant_id = s.tenant_id AND b.bot_id = s.bot_id
   LEFT JOIN profiles bot_profile
     ON bot_profile.tenant_id = b.tenant_id AND bot_profile.profile_id = b.profile_id

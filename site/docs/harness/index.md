@@ -69,7 +69,7 @@ in that order, and it owns every shutdown order (`cmd/keel/serve.go:80`,
 ```
 keel serve (one process)
 ├─ HTTP edge            /v1/tenants, /v1/sessions/{id}/input, /v1/sessions/{id}/events[/stream],
-│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:282
+│                       /v1/files, /v1/runtime/{drain,status}      internal/httpapi/server.go:274
 ├─ Product API (Harness API)
 │   ├─ discovery        GET /v1/capabilities                        internal/harnessapi/api.go:849
 │   ├─ sessions         GET /v1/sessions, POST …/{id}/cancel        internal/harnessapi/api.go:601
@@ -88,8 +88,8 @@ keel serve (one process)
 │   ├─ decisions        approval/clarify primitive with durable rows      internal/harnessext/decisions.go:692
 │   ├─ triggers         interval/cron/webhook + idempotency + audit       internal/harnessext/triggers.go:364
 │   ├─ sub-agents       child sessions with budgets and structured result internal/harnessext/subagent.go:205
-│   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:321
-│   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:458
+│   ├─ run control      cancel registration for the executing attempt     internal/harnessext/turns.go:330
+│   └─ partials         process-local token deltas (never in the log)     internal/harnessext/turns.go:460
 ├─ Host assembly        system prompt, skills, tool registry, MCP         internal/host/host.go
 ├─ Service graph        store/llm/prompt/mcp/tools/pi-loop/…              internal/loadout/loadout.go:63
 ├─ Worker               claim → execute → settle                          internal/agent/worker.go:170
@@ -170,10 +170,10 @@ This site uses three tiers, and every row below names the tier it is in:
 | Creation mode (`keel.creation`) | Implemented actions/template; end-to-end gate G8 Deferred | [Creation mode](/harness/creation-mode) |
 | Official plugin suite coverage matrix | Implemented (catalog + CI gate); per-plugin status is the matrix's own vocabulary | [Plugins overview](/harness/plugins/) |
 
-`internal/httpapi/server.go:573` is the status-code truth for input: `201` when
+`internal/httpapi/server.go:565` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:954`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:926`).
 
 ## 6. Where to go next
 

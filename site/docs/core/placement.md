@@ -36,7 +36,7 @@ from the ledger"; no process state is copied.
 Both limits are counted in the database, so two groups cannot sell the same tenant slot and two
 workers cannot oversell a group (`internal/placement/types.go:10`). The `runs` table stays the only
 active-run account — placement adds `groups` and `session_placement`, never a second ledger
-(`internal/placement/types.go:21`, `internal/store/schema.sql:1202`, `internal/store/schema.sql:1243`).
+(`internal/placement/types.go:21`, `internal/store/schema.sql:1463`, `internal/store/schema.sql:1504`).
 
 ## 4. A full group queues; it does not fail
 
@@ -47,17 +47,17 @@ the wait instead of pretending the run started:
 
 | Response | When |
 |---|---|
-| `201` | new submission, run admitted immediately (`internal/httpapi/server.go:573`) |
+| `201` | new submission, run admitted immediately (`internal/httpapi/server.go:565`) |
 | `200` | the same `requestId` was already committed (idempotent repeat) |
-| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | the run waits in a full group (`internal/httpapi/server.go:1042`) |
-| `429` + `Retry-After` | the tenant run quota is spent, or the group's memory budget is full (`internal/httpapi/server.go:1001`) |
+| `202` + `queued{position, active, limit, etaKnown, etaSeconds, etaSamples, etaBasis}` | the run waits in a full group (`internal/httpapi/server.go:1014`) |
+| `429` + `Retry-After` | the tenant run quota is spent, or the group's memory budget is full (`internal/httpapi/server.go:973`) |
 | `409` + `reason` | placement conflict: `epoch_mismatch`, `lease_held`, `group_draining`, `group_unavailable`, `pin_requires_group`, `already_placed` (`internal/placement/types.go:105`) |
 | `501` | a memory-bounded group without an estimate — retrying cannot help (`internal/placement/types.go:384`) |
 
 The queue position is 1-based and the ETA is derived only from observed attempts
 (`avgDuration × ceil(position/limit)`, averaged over a 20-sample window, 50 retained per group)
 (`internal/placement/types.go:463`). With no history, `etaSeconds` is `null` and no `Retry-After` is
-sent — an unknown wait is never reported as zero (`internal/httpapi/server.go:1048`).
+sent — an unknown wait is never reported as zero (`internal/httpapi/server.go:1020`).
 
 Promotion is one guarded transition, `queued → pending`, running FIFO on `ReleaseRun`, on a terminal
 attempt settlement, and from a recovery sweep, so a crash converges the queue
@@ -75,9 +75,9 @@ number nothing can honour, and promotion re-checks it (`internal/placement/types
 
 `keel serve` and `cmd/runtime` mount the gate as the admission gate; a misconfigured gate fails the
 boot instead of silently falling back to the process-local worker semaphore
-(`cmd/keel/serve.go:951`). Run concurrency is therefore admitted durably, and the kernel keeps only
+(`cmd/keel/serve.go:966`). Run concurrency is therefore admitted durably, and the kernel keeps only
 the event-rate dimension via `quota.Limits.EventsOnly`, so one run is never counted twice
-(`cmd/keel/serve.go:930`, `internal/quota/limits.go:227`).
+(`cmd/keel/serve.go:913`, `internal/quota/limits.go:227`).
 
 | Environment | Default | Meaning |
 |---|---|---|

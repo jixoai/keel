@@ -152,10 +152,10 @@ type Config struct {
 	// read failure and assert the handler does not subscribe with an
 	// unversioned snapshot.
 	WatermarkRead func(ctx context.Context, tenantID, sessionID uuid.UUID) (int64, error)
-	// Placement is the harness admission gate for a run the server starts
-	// without a user.message (POST /v1/sessions/{id}/run). The input paths are
-	// gated inside the Edge committer (placement.GatedCommitter), so they do not
-	// consult this field directly. Nil keeps the legacy queue-only behavior.
+	// Placement is the placement preflight/queue surface (no pre-input Run
+	// reservation). Input paths ensure a placement row before commit and let
+	// kernel Claim perform the authoritative admission in the claim transaction.
+	// Nil keeps the ungrouped kernel path.
 	Placement *placement.Gate
 	// MaxBody caps JSON request bodies (uploads use MaxUpload).
 	MaxBody   int64
@@ -238,19 +238,11 @@ func New(cfg Config) *Server {
 		cfg.Logger.Warn("httpapi: contract kernel is not wired",
 			"detail", "POST /v1/sessions/{id}/events and /input answer 503; GET /v1/sessions/{id}/events answers 503")
 	}
-	// A configured placement gate must cover the input edge: wrapping here keeps
-	// a server from accepting `Placement` while its Edge still commits without
-	// admission (the exact bypass this wiring exists to close). A caller that
-	// already passed the gated committer is left alone.
-	if cfg.Placement != nil && cfg.Edge != nil {
-		if _, gated := cfg.Edge.(*placement.GatedCommitter); !gated {
-			if gatedEdge, err := placement.NewGatedCommitter(cfg.Edge, cfg.Placement, cfg.Logger); err != nil {
-				cfg.Logger.Error("httpapi: placement gate is wired without a gated edge", "err", err)
-			} else {
-				cfg.Edge = gatedEdge
-			}
-		}
-	}
+	// Placement admission is claim-time only (design 4.6). The edge committer
+	// stays the raw kernel: a user.message commit creates the Run and its
+	// triggering input in one transaction, and the first claim reserves the
+	// placement slot. The server only uses Placement for the placement
+	// preflight (EnsurePlacement), never to pre-write a Run.
 	if cfg.CASDir != "" && cfg.Blobs != nil {
 		cfg.Blobs.CASDir = cfg.CASDir
 	}
@@ -697,51 +689,21 @@ func (s *Server) triggerRun(w http.ResponseWriter, r *http.Request) {
 	if !s.requireWritableSession(w, r, tenantID, sessionID) {
 		return
 	}
-	// This endpoint starts a run without a user.message, so it is outside the
-	// gated committer: admit through the same placement gate the input paths
-	// use, then enqueue. A refusal writes no run row and surfaces the typed
-	// 409/429/501 instead of a silent 500; a full group answers 202 with the
-	// FIFO position and ETA (the run will start on promotion).
-	var admission placement.Admission
-	admitted := false
+	// This endpoint starts a run without a user.message. The Run is created by
+	// EnqueueRun (one Run per trigger fact); placement is a separate preflight
+	// that may only ensure the placement row. The authoritative group/quota
+	// admission happens in the claim transaction (design 4.6), never here.
 	if s.cfg.Placement != nil {
-		var err error
-		admission, err = s.cfg.Placement.Admit(r.Context(), tenantID, sessionID)
-		if err != nil {
+		if err := s.cfg.Placement.Prepare(r.Context(), tenantID, sessionID); err != nil {
 			writeEnqueueError(w, err)
 			return
 		}
-		admitted = admission.Created
 	}
 	if err := s.cfg.Store.EnqueueRun(r.Context(), tenantID, sessionID); err != nil {
-		if admitted {
-			if relErr := s.cfg.Placement.Release(r.Context(), tenantID, sessionID); relErr != nil {
-				s.cfg.Logger.Warn("release placement admission after failed trigger",
-					"tenant_id", tenantID, "session_id", sessionID, "err", relErr)
-			}
-		}
 		writeEnqueueError(w, err)
 		return
 	}
-	response := map[string]any{"enqueued": true}
-	if admission.Queued {
-		// Same wire shape as input/retry: one helper renders the queue block
-		// (position, active/limit, group, etaSeconds + etaSamples/etaBasis when
-		// known), so /run cannot drift from the other admission doors.
-		state := placement.QueueState{
-			TenantID:  tenantID,
-			SessionID: sessionID,
-			GroupID:   admission.GroupID,
-			Queued:    true,
-			Position:  admission.QueuePosition,
-			Limit:     admission.LimitGroup,
-			Active:    admission.ActiveGroup,
-			ETA:       admission.ETA,
-		}
-		response["queued"] = queuedAdmissionBody(state)
-		setQueuedRetryAfter(w, admission.ETA)
-	}
-	writeJSON(w, 202, response)
+	writeJSON(w, 202, map[string]any{"enqueued": true})
 }
 
 // runStatus reports the session's durable run state.
@@ -877,6 +839,16 @@ func (s *Server) appendEvent(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Edge == nil {
 		writeErr(w, http.StatusServiceUnavailable, errKernelUnwired)
 		return
+	}
+	// A user.message accepted through this second edge door creates a pending
+	// Run, so it needs the same placement preflight as /input and triggerRun
+	// before commit; otherwise a fresh session's Run has no placement row and
+	// claim admission can only bounce it to placement_unavailable forever.
+	if body.Kind == string(kernel.KindUserMessage) && s.cfg.Placement != nil {
+		if err := s.cfg.Placement.Prepare(r.Context(), tenantID, sessionID); err != nil {
+			writeEnqueueError(w, err)
+			return
+		}
 	}
 	receipt, err := s.cfg.Edge.Commit(r.Context(), kernel.CommitRequest{
 		Scope:      kernel.Scope{TenantID: tenantID, SessionID: sessionID},

@@ -46,12 +46,18 @@ const (
 	ControlSchema
 )
 
+type requiredColumn struct {
+	table  string
+	column string
+}
+
 type schemaSpec struct {
-	name           string
-	applicationID  int64
-	version        int64
-	migrations     []migration
-	requiredTables []string
+	name            string
+	applicationID   int64
+	version         int64
+	migrations      []migration
+	requiredTables  []string
+	requiredColumns []requiredColumn
 	// tenantGuard makes Migrate verify/pin tenant_meta and install the
 	// tenant-guard and identity-immutability triggers. Only tenant files are
 	// guarded; the control catalog/registry is operator routing data and stays
@@ -83,7 +89,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       30,
+	version:       31,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -116,6 +122,7 @@ var tenantSpec = schemaSpec{
 		{version: 28, statements: tenantSchemaV28},
 		{version: 29, statements: tenantSchemaV29},
 		{version: 30, statements: tenantSchemaV30},
+		{version: 31, statements: tenantSchemaV31},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -128,6 +135,12 @@ var tenantSpec = schemaSpec{
 		"submissions",
 		"task_cards",
 		"runs",
+		"run_attempts",
+		"session_run_queue",
+		"tenant_stop_epochs",
+		"stop_batches",
+		"run_cancels",
+		"cu_action_ledger",
 		"blobs",
 		"blob_chunks",
 		"blob_refs",
@@ -182,6 +195,97 @@ var tenantSpec = schemaSpec{
 		"session_pins",
 		// Devices (keel-work-ia slice C, issue #195 Q1).
 		"devices",
+	},
+	// Migrated-column contract (keel-durable-run-lifecycle). A backend missing
+	// one of these columns must fail readiness instead of silently reading zero
+	// rows or an old shape.
+	requiredColumns: []requiredColumn{
+		{"sessions", "active_task_id"},
+		{"sessions", "head_run_id"},
+		{"sessions", "last_run_id"},
+		{"sessions", "next_run_queue_seq"},
+		{"sessions", "lineage_root_run_id"},
+		{"sessions", "spawn_parent_session_id"},
+		{"sessions", "spawn_parent_run_id"},
+		{"sessions", "spawn_root_run_id"},
+		{"sessions", "spawn_state"},
+		{"task_cards", "idempotency_key"},
+		{"runs", "run_id"},
+		{"runs", "session_id"},
+		{"runs", "task_id"},
+		{"runs", "kind"},
+		{"runs", "status"},
+		{"runs", "queue_reason"},
+		{"runs", "queue_block_reason"},
+		{"runs", "root_run_id"},
+		{"runs", "created_epoch"},
+		{"runs", "start_seq"},
+		{"runs", "read_watermark"},
+		{"runs", "pending_input"},
+		{"runs", "attempt_count"},
+		{"runs", "parent_run_id"},
+		{"runs", "cursor_seq"},
+		{"runs", "group_id"},
+		{"runs", "queue_seq"},
+		{"runs", "memory_bytes"},
+		{"runs", "last_error"},
+		{"runs", "created_at"},
+		{"runs", "updated_at"},
+		{"run_attempts", "attempt_id"},
+		{"run_attempts", "run_id"},
+		{"run_attempts", "owner"},
+		{"run_attempts", "lease_epoch"},
+		{"run_attempts", "status"},
+		{"run_attempts", "lease_until"},
+		{"run_attempts", "loadout_id"},
+		{"run_attempts", "loadout_revision"},
+		{"run_attempts", "loadout_generation"},
+		{"run_attempts", "outcome"},
+		{"run_attempts", "started_at"},
+		{"run_attempts", "ended_at"},
+		{"session_run_queue", "session_id"},
+		{"session_run_queue", "seq"},
+		{"session_run_queue", "run_id"},
+		{"session_run_queue", "status"},
+		{"session_run_queue", "created_epoch"},
+		{"session_run_queue", "enqueued_at"},
+		{"session_run_queue", "promoted_at"},
+		{"tenant_stop_epochs", "epoch"},
+		{"stop_batches", "stop_id"},
+		{"stop_batches", "request_id"},
+		{"stop_batches", "scope_hash"},
+		{"stop_batches", "scope_kind"},
+		{"stop_batches", "scope_run_id"},
+		{"stop_batches", "scope_session_id"},
+		{"stop_batches", "epoch"},
+		{"stop_batches", "reason"},
+		{"stop_batches", "created_at"},
+		{"run_cancels", "stop_id"},
+		{"run_cancels", "run_id"},
+		{"run_cancels", "attempt_id"},
+		{"run_cancels", "epoch"},
+		{"run_cancels", "status_before"},
+		{"run_cancels", "status_after"},
+		{"run_cancels", "reason"},
+		{"run_cancels", "requested_at"},
+		{"cu_action_ledger", "task_id"},
+		{"cu_action_ledger", "logical_action_id"},
+		{"cu_action_ledger", "idempotency_key"},
+		{"cu_action_ledger", "state"},
+		{"cu_action_ledger", "run_id"},
+		{"cu_action_ledger", "attempt_id"},
+		{"cu_action_ledger", "owner"},
+		{"cu_action_ledger", "owner_epoch"},
+		{"cu_action_ledger", "owner_lease_until"},
+		{"cu_action_ledger", "command_fingerprint"},
+		{"cu_action_ledger", "result_payload"},
+		{"cu_action_ledger", "failure_payload"},
+		{"cu_action_ledger", "resend_count"},
+		{"cu_action_ledger", "created_at"},
+		{"cu_action_ledger", "updated_at"},
+		{"approval_provenance", "run_id"},
+		{"approval_provenance", "attempt_id"},
+		{"approval_provenance", "closed_reason"},
 	},
 }
 

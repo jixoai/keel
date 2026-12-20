@@ -116,7 +116,16 @@ func TestSubagentSpawnCarriesTheMemberBinding(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load child events: %v", err)
 	}
-	if len(events) != 1 || events[0].Kind != "user.message" {
+	var userEvent *store.Event
+	for i := range events {
+		if events[i].Kind == "user.message" {
+			if userEvent != nil {
+				t.Fatalf("child has more than one user.message: %+v", events)
+			}
+			userEvent = &events[i]
+		}
+	}
+	if userEvent == nil {
 		t.Fatalf("child events = %+v, want one user.message", events)
 	}
 	var payload struct {
@@ -126,7 +135,7 @@ func TestSubagentSpawnCarriesTheMemberBinding(t *testing.T) {
 			Agent string `json:"agent"`
 		} `json:"subagent"`
 	}
-	if err := json.Unmarshal(events[0].Payload, &payload); err != nil {
+	if err := json.Unmarshal(userEvent.Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
 	if payload.Text != "review the draft" || payload.Subagent.Agent != "draft reviewer" {

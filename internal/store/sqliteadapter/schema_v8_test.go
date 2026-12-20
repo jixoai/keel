@@ -100,7 +100,6 @@ func TestTenantSchemaUpgradesFromV7ToV8(t *testing.T) {
 		cursor        int64
 		runOwner      string
 		runEpoch      int64
-		runLease      int64
 		pendingInput  int64
 		readWatermark int64
 	)
@@ -110,22 +109,26 @@ func TestTenantSchemaUpgradesFromV7ToV8(t *testing.T) {
 		tenant, session).Scan(&next, &sessionOwner, &sessionEpoch, &sessionLease); err != nil {
 		t.Fatalf("upgraded session: %v", err)
 	}
-	if next != 9 || sessionOwner != "runtime-v7" || sessionEpoch != 4 || sessionLease != 123456789 {
-		t.Fatalf("session after upgrade = next %d owner %q epoch %d lease %d",
+	if next != 11 || sessionOwner != "runtime-v7" || sessionEpoch != 4 || sessionLease != 123456789 {
+		t.Fatalf("session after upgrade = next %d owner %q epoch %d lease %d, want next 11",
 			next, sessionOwner, sessionEpoch, sessionLease)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT status, attempts, cursor_seq, COALESCE(owner, ''), owner_epoch,
-		        COALESCE(lease_until, 0), pending_input, read_watermark
+		`SELECT status, attempt_count, cursor_seq, pending_input, read_watermark
 		 FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
-		tenant, session).Scan(&runStatus, &attempts, &cursor, &runOwner, &runEpoch,
-		&runLease, &pendingInput, &readWatermark); err != nil {
+		tenant, session).Scan(&runStatus, &attempts, &cursor, &pendingInput, &readWatermark); err != nil {
 		t.Fatalf("upgraded run: %v", err)
 	}
-	if runStatus != "running" || attempts != 3 || cursor != 12 || runOwner != "runtime-v7" ||
-		runEpoch != 4 || runLease != 123456789 || pendingInput != 1 || readWatermark != 0 {
-		t.Fatalf("run after upgrade = status %q attempts %d cursor %d owner %q epoch %d lease %d pending %d watermark %d",
-			runStatus, attempts, cursor, runOwner, runEpoch, runLease, pendingInput, readWatermark)
+	if err := db.QueryRow(ctx,
+		`SELECT owner, lease_epoch FROM run_attempts
+		  WHERE tenant_id = ?1 AND status = 'canceled' LIMIT 1`,
+		tenant).Scan(&runOwner, &runEpoch); err != nil {
+		t.Fatalf("migrated attempt: %v", err)
+	}
+	if runStatus != "canceled" || attempts != 3 || cursor != 12 || runOwner != "migration" ||
+		runEpoch != 1 || pendingInput != 1 || readWatermark != 0 {
+		t.Fatalf("run after upgrade = status %q attempts %d cursor %d owner %q epoch %d pending %d watermark %d",
+			runStatus, attempts, cursor, runOwner, runEpoch, pendingInput, readWatermark)
 	}
 
 	// The column is writable and survives a reopen (the finish path's write).

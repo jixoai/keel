@@ -71,13 +71,16 @@ func TestTeamTasksProjectionAndBoundaries(t *testing.T) {
 	}
 
 	// The rows really live in the child sessions, not in the captain's ledger.
-	for _, child := range []uuid.UUID{childA1, childA2} {
-		card, err := st.GetTaskCardRow(ctx, tenantA, child, tasklog.InitialTaskID(tenantA, child))
+	for _, tc := range []struct {
+		child uuid.UUID
+		card  tasklog.Card
+	}{{childA1, first}, {childA2, second}} {
+		card, err := st.GetTaskCardRow(ctx, tenantA, tc.child, tc.card.TaskID)
 		if err != nil {
-			t.Fatalf("child card %s: %v", child, err)
+			t.Fatalf("child card %s: %v", tc.child, err)
 		}
-		if card.SessionID != child {
-			t.Fatalf("card session = %s, want child %s", card.SessionID, child)
+		if card.SessionID != tc.child {
+			t.Fatalf("card session = %s, want child %s", card.SessionID, tc.child)
 		}
 	}
 

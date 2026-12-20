@@ -331,8 +331,11 @@ func (p *tasksPlugin) create(ctx context.Context, _ string, raw json.RawMessage,
 	if p.service == nil {
 		return taskError("backend_error", "the task log is not wired")
 	}
-	card, err := p.service.Create(ctx, scope, tasklog.CreateInput{Title: input.Title, Status: input.Status, ParentTaskID: parent},
-		tasklog.CallIDFromContext(ctx))
+	callID := tasklog.CallIDFromContext(ctx)
+	card, err := p.service.Create(ctx, scope, tasklog.CreateInput{
+		Title: input.Title, Status: input.Status, ParentTaskID: parent,
+		IdempotencyKey: strings.TrimSpace(callID),
+	}, callID)
 	if err != nil {
 		return taskFailure(err)
 	}

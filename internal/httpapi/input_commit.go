@@ -56,6 +56,10 @@ type ClientInputOptions struct {
 	// Quota measures the tenant's stored bytes before a reference is accepted.
 	// Nil skips the check; the upload middleware is still the primary gate.
 	Quota *quota.Edge
+	// Prepare is the placement preflight (EnsurePlacement only, separate
+	// transaction). It must never create/reserve a Run, queue row, attempt or
+	// slot; claim admission owns the reservation. Nil skips the preflight.
+	Prepare func(ctx context.Context, tenantID, sessionID uuid.UUID) error
 }
 
 // ClientInput is one client input, validated by its caller and ready for the
@@ -102,9 +106,14 @@ type inputCommit = ClientInputCommit
 // It returns the store/kernel error verbatim; writeInputError owns the wire
 // mapping.
 func (s *Server) commitUserInput(ctx context.Context, in userInput) (inputCommit, error) {
+	var prepare func(context.Context, uuid.UUID, uuid.UUID) error
+	if s.cfg.Placement != nil {
+		prepare = s.cfg.Placement.Prepare
+	}
 	return CommitClientInput(ctx, s.cfg.Store, s.cfg.Edge, in, ClientInputOptions{
 		MaxUpload: s.cfg.MaxUpload,
 		Quota:     s.cfg.Quota,
+		Prepare:   prepare,
 	})
 }
 
@@ -143,6 +152,14 @@ func CommitClientInput(ctx context.Context, st *store.Store, edge kernel.Committ
 		return ClientInputCommit{}, err
 	} else if found {
 		replay = existing
+	}
+	// Placement preflight is a separate transaction that may only ensure the
+	// placement row (never a Run/queue/attempt/slot). A replay needs none: no
+	// new Run will be created by the deduped commit.
+	if replay.ID == uuid.Nil && opts.Prepare != nil {
+		if err := opts.Prepare(ctx, in.TenantID, in.SessionID); err != nil {
+			return ClientInputCommit{}, err
+		}
 	}
 	payload, err := buildClientInputPayload(ctx, st, in, replay, opts)
 	if err != nil {
@@ -188,11 +205,9 @@ func CommitClientInput(ctx context.Context, st *store.Store, edge kernel.Committ
 		// transient "pending" the row was inserted with.
 		sub.Status = "committed"
 	}
-	// Enqueue on replays too: if the first enqueue failed after the event was
-	// committed, the client's retry repairs it without creating a second event.
-	if err := st.EnqueueRun(ctx, in.TenantID, in.SessionID); err != nil {
-		return ClientInputCommit{}, err
-	}
+	// The kernel commit created the Run (or a queued successor) in the same
+	// transaction as the user.message. No second legacy EnqueueRun path runs
+	// here; a replay reuses the existing Run via requestId dedupe.
 	return ClientInputCommit{Submission: sub, Created: created}, nil
 }
 

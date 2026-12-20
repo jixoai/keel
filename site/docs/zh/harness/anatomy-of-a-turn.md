@@ -21,12 +21,12 @@
 
 客户端发送 `{text, requestId?, delivery?, selection?, attachments?}`
 （`internal/httpapi/input_commit.go:34`）。输入端点与重试端点汇入同一条提交路径
-`commitUserInput`（`internal/httpapi/input_commit.go:61`），因此载荷形状、外部会话预检与
+`commitUserInput`（`internal/httpapi/input_commit.go:65`），因此载荷形状、外部会话预检与
 内核提交不会在两者之间漂移。
 
 - 提交是 **edge 类**：不携带租约围栏。内核校验 tenant/session/kind/幂等键、分配 `seq`，并
   **在同一事务中把 run 入队**——输入绝不会可见而没有 run 等待它
-  （`internal/httpapi/input_commit.go:61`、`docs/KERNEL.md` §2）。
+  （`internal/httpapi/input_commit.go:65`、`docs/KERNEL.md` §2）。
 - `requestId` 是 durable 幂等键（`KeyRequest`）：同一请求重投返回同一 submission 与 seq，
   绝不会产生第二条消息（`internal/kernel/validate.go:37`）。
 - `delivery` 取 `queue`（默认）或 `guide`。`guide` 意为「注入运行中的 turn」；若没有活跃
@@ -38,10 +38,10 @@
 worker 轮询可领取的 run，每个 claim 在自己的 goroutine 中执行，由并发信号量设界
 （`internal/agent/worker.go:170`）。`Kernel.Claim` 返回 `Lease`：作用域、fencing 令牌
 `owner@epoch`、到期时间、是否有**未读输入**、上一 attempt 的 **read watermark**，以及本次
-claim 是否接管了过期租约（`internal/kernel/kernel.go:137`、`internal/kernel/lease.go:16`）。
+claim 是否接管了过期租约（`internal/kernel/kernel.go:142`、`internal/kernel/lease.go:16`）。
 
 claim 是「恰好一个写者」成立的根源：attempt 的每次提交都携带令牌，内核以
-`stale-epoch`/`lease-lost` 拒绝过期 owner（`internal/kernel/kernel.go:386`）。worker 每
+`stale-epoch`/`lease-lost` 拒绝过期 owner（`internal/kernel/kernel.go:393`）。worker 每
 `ttl/3` 续租，一旦续租证明 claim 已丢立即取消 attempt，被取代的 run 无法继续写入
 （`internal/agent/worker.go:327`）。
 
@@ -140,7 +140,7 @@ provider 失败由 loop 以终止消息 `stopReason: error` 交付，worker 将�
 ## 8. ⑧ 投影
 
 客户端视图只由已提交事件构建。SSE 端点以 `id: <seq>` 发出它们；partials 以无 id 的帧旁路
-传输（`internal/httpapi/server.go:1173`，见[流式与 partial](/zh/harness/streaming-and-partial)）。
+传输（`internal/httpapi/server.go:1145`，见[流式与 partial](/zh/harness/streaming-and-partial)）。
 `@keel/chat-surface` 解析载荷，投影为 turns/work segments/queue/decisions，并以
 `run.started`/`run.finished` 作为回合边界（`packages/chat-surface/src/projection.ts`）。
 

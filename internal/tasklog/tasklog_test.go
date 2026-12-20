@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -76,8 +77,8 @@ func TestInitialCardIsIdempotentAndAutoAttributed(t *testing.T) {
 	if first.TaskID != second.TaskID {
 		t.Fatalf("initial card id is not deterministic: %s vs %s", first.TaskID, second.TaskID)
 	}
-	if want := tasklog.InitialTaskID(scope.TenantID, scope.SessionID); first.TaskID != want {
-		t.Fatalf("initial card id = %s, want %s", first.TaskID, want)
+	if first.TaskID == uuid.Nil || first.TaskID == scope.SessionID {
+		t.Fatalf("initial card id = %s, want a minted id distinct from the session", first.TaskID)
 	}
 	if first.Origin != tasklog.OriginSession || first.Status != tasklog.StatusOpen {
 		t.Fatalf("initial card = %+v", first)
@@ -101,6 +102,78 @@ func TestInitialCardIsIdempotentAndAutoAttributed(t *testing.T) {
 	events := ledgerTaskEvents(t, kern, scope)
 	if len(events) != 1 || events[0].Kind != kernel.KindTaskCreated {
 		t.Fatalf("ledger task events = %+v", events)
+	}
+}
+
+func TestConcurrentInitialCardAndSuccessorConverge(t *testing.T) {
+	st, kern, _, scope := taskLogHarness(t)
+	ctx := context.Background()
+	service := tasklog.New(tasklog.Options{
+		Committer: kern, Reader: kern, Projection: tasklog.NewPGProjection(st), Pointers: st,
+	})
+	const workers = 8
+	ids := make([]uuid.UUID, workers)
+	errs := make([]error, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		i := i
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			card, err := service.EnsureCard(ctx, scope)
+			ids[i], errs[i] = card.TaskID, err
+		}()
+	}
+	wg.Wait()
+	for i := 0; i < workers; i++ {
+		if errs[i] != nil {
+			t.Fatalf("concurrent EnsureCard %d: %v", i, errs[i])
+		}
+		if ids[i] == uuid.Nil || ids[i] != ids[0] {
+			t.Fatalf("concurrent initial ids = %v, want one minted id", ids)
+		}
+	}
+	initial := mustCard(t)(service.EnsureCard(ctx, scope))
+	if initial.TaskID != ids[0] {
+		t.Fatalf("initial card = %s, want %s", initial.TaskID, ids[0])
+	}
+	if active, found, err := st.GetSessionActiveTaskID(ctx, scope.TenantID, scope.SessionID); err != nil || !found || active != initial.TaskID {
+		t.Fatalf("active task = %s found=%v err=%v, want %s", active, found, err, initial.TaskID)
+	}
+	if got := len(ledgerTaskEvents(t, kern, scope)); got != 1 {
+		t.Fatalf("task events after concurrent initial = %d, want 1", got)
+	}
+
+	closed := mustCard(t)(service.Close(ctx, scope, initial.TaskID, "done", "close-initial"))
+	successors := make([]uuid.UUID, workers)
+	for i := 0; i < workers; i++ {
+		i := i
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			card, err := service.EnsureActiveTask(ctx, scope)
+			successors[i], errs[i] = card.TaskID, err
+		}()
+	}
+	wg.Wait()
+	for i := 0; i < workers; i++ {
+		if errs[i] != nil {
+			t.Fatalf("concurrent EnsureActiveTask %d: %v", i, errs[i])
+		}
+		if successors[i] == uuid.Nil || successors[i] != successors[0] || successors[i] == closed.TaskID {
+			t.Fatalf("successor ids = %v, want one id distinct from closed %s", successors, closed.TaskID)
+		}
+	}
+	successor := mustCard(t)(service.EnsureActiveTask(ctx, scope))
+	if successor.TaskID != successors[0] || successor.ParentTaskID == nil ||
+		*successor.ParentTaskID != closed.TaskID || successor.IdempotencyKey != "successor:"+closed.TaskID.String() {
+		t.Fatalf("successor card = %+v", successor)
+	}
+	if active, found, err := st.GetSessionActiveTaskID(ctx, scope.TenantID, scope.SessionID); err != nil || !found || active != successor.TaskID {
+		t.Fatalf("active successor pointer = %s found=%v err=%v, want %s", active, found, err, successor.TaskID)
+	}
+	if got := len(ledgerTaskEvents(t, kern, scope)); got != 3 {
+		t.Fatalf("task events after close+successor = %d, want 3 (initial, close, successor)", got)
 	}
 }
 
@@ -544,9 +617,8 @@ func TestForkCardIsIdempotentAndReopens(t *testing.T) {
 	}
 	childScope := kernel.Scope{TenantID: scope.TenantID, SessionID: child}
 	first := mustCard(t)(service.ForkCard(ctx, scope, origin.TaskID, 7, childScope, "branch", "fork-1"))
-	wantID := tasklog.InitialTaskID(scope.TenantID, child)
-	if first.TaskID != wantID {
-		t.Fatalf("forked card id = %s, want the deterministic child card %s", first.TaskID, wantID)
+	if first.TaskID == uuid.Nil || first.TaskID == origin.TaskID || first.TaskID == child {
+		t.Fatalf("forked card id = %s, want a minted id distinct from origin/session", first.TaskID)
 	}
 	second := mustCard(t)(service.ForkCard(ctx, scope, origin.TaskID, 7, childScope, "branch", "fork-1"))
 	if second.TaskID != first.TaskID {
@@ -607,18 +679,52 @@ func TestForkCardIsIdempotentAndReopens(t *testing.T) {
 	}
 }
 
-// TestIdempotentTaskIDRequiresAKey keeps the derivation from minting an
-// "empty key" card: an absent idempotency key is uuid.Nil, which Create
-// refuses, and two different keys never converge on one card id.
-func TestIdempotentTaskIDRequiresAKey(t *testing.T) {
-	tenant, session := uuid.New(), uuid.New()
-	if got := tasklog.IdempotentTaskID(tenant, session, ""); got != uuid.Nil {
-		t.Fatalf("empty key id = %s, want nil", got)
+// TestForkCardWithoutCallIDUsesStableOriginKey pins the omitted-callId retry:
+// the ledger key must derive from the origin facts, never from the minted card
+// id, so a retried fork converges on one card and one task.created event.
+func TestForkCardWithoutCallIDUsesStableOriginKey(t *testing.T) {
+	st, _, service, scope := taskLogHarness(t)
+	ctx := context.Background()
+	origin := mustCard(t)(service.EnsureCard(ctx, scope))
+	child := uuid.New()
+	if err := st.CreateSession(ctx, scope.TenantID, child); err != nil {
+		t.Fatal(err)
 	}
-	first := tasklog.IdempotentTaskID(tenant, session, "k1")
-	second := tasklog.IdempotentTaskID(tenant, session, "k2")
-	if first == uuid.Nil || first == second {
-		t.Fatalf("derived ids = %s / %s", first, second)
+	childScope := kernel.Scope{TenantID: scope.TenantID, SessionID: child}
+	first := mustCard(t)(service.ForkCard(ctx, scope, origin.TaskID, 9, childScope, "branch", ""))
+	second := mustCard(t)(service.ForkCard(ctx, scope, origin.TaskID, 9, childScope, "branch", "   "))
+	if second.TaskID != first.TaskID {
+		t.Fatalf("omitted-callId retry card = %s, want %s", second.TaskID, first.TaskID)
+	}
+	created := 0
+	for _, event := range mustView(t)(service.Show(ctx, childScope, first.TaskID)).Events {
+		if event.Kind == string(kernel.KindTaskCreated) {
+			created++
+		}
+	}
+	if created != 1 {
+		t.Fatalf("omitted-callId task.created events = %d, want 1", created)
+	}
+}
+
+// TestValidateIdempotencyKey keeps the durable key contract: an empty key means
+// no caller idempotency, non-empty keys are bounded to 200 characters and are
+// never truncated or hashed, and whitespace-only keys fail closed.
+func TestValidateIdempotencyKey(t *testing.T) {
+	if err := tasklog.ValidateIdempotencyKey(""); err != nil {
+		t.Fatalf("empty key = %v, want accepted", err)
+	}
+	if err := tasklog.ValidateIdempotencyKey("http:create-1"); err != nil {
+		t.Fatalf("normal key = %v", err)
+	}
+	if err := tasklog.ValidateIdempotencyKey("   "); !errors.Is(err, tasklog.ErrTaskKeyInvalid) {
+		t.Fatalf("whitespace key = %v, want ErrTaskKeyInvalid", err)
+	}
+	if err := tasklog.ValidateIdempotencyKey(strings.Repeat("k", 201)); !errors.Is(err, tasklog.ErrTaskKeyInvalid) {
+		t.Fatalf("overlong key = %v, want ErrTaskKeyInvalid", err)
+	}
+	if err := tasklog.ValidateIdempotencyKey(strings.Repeat("k", 200)); err != nil {
+		t.Fatalf("200-char key = %v, want accepted", err)
 	}
 }
 
@@ -630,13 +736,12 @@ func TestIdempotentCreateConvergesOnOneCard(t *testing.T) {
 	_, kern, service, scope := taskLogHarness(t)
 	ctx := context.Background()
 	key := "http:create-1"
-	taskID := tasklog.IdempotentTaskID(scope.TenantID, scope.SessionID, key)
-	in := tasklog.CreateInput{Title: "同一张卡", TaskID: &taskID}
+	in := tasklog.CreateInput{Title: "同一张卡", IdempotencyKey: key}
 
 	first := mustCard(t)(service.Create(ctx, scope, in, key))
 	second := mustCard(t)(service.Create(ctx, scope, in, key))
-	if first.TaskID != taskID || second.TaskID != first.TaskID {
-		t.Fatalf("derived card ids = %s / %s, want %s", first.TaskID, second.TaskID, taskID)
+	if first.TaskID == uuid.Nil || second.TaskID != first.TaskID {
+		t.Fatalf("idempotent create ids = %s / %s, want one minted card", first.TaskID, second.TaskID)
 	}
 	// The tool/service default stays OriginTool; only the HTTP surface opts into
 	// OriginHuman.
@@ -653,9 +758,9 @@ func TestIdempotentCreateConvergesOnOneCard(t *testing.T) {
 		t.Fatalf("task.created events = %d, want 1", created)
 	}
 
-	conflict := tasklog.CreateInput{Title: "另一个标题", TaskID: &taskID}
-	if _, err := service.Create(ctx, scope, conflict, key); !errors.Is(err, kernel.ErrKeyConflict) {
-		t.Fatalf("same key + different content = %v, want kernel.ErrKeyConflict", err)
+	conflict := tasklog.CreateInput{Title: "另一个标题", IdempotencyKey: key}
+	if _, err := service.Create(ctx, scope, conflict, key); !errors.Is(err, tasklog.ErrIdempotencyConflict) {
+		t.Fatalf("same key + different content = %v, want tasklog.ErrIdempotencyConflict", err)
 	}
 }
 

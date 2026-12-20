@@ -467,25 +467,261 @@ DROP TRIGGER IF EXISTS events_notify ON events;
 CREATE TRIGGER events_notify AFTER INSERT ON events
 FOR EACH ROW EXECUTE FUNCTION notify_event();
 
--- One run row per session. Workers claim it with FOR UPDATE SKIP LOCKED; a
--- crashed process leaves the lease behind and any worker may reclaim it.
--- 'queued' is the placement queue's waiting state: durable, but neither
--- claimable (the kernel's predicate matches only pending/running) nor counted
--- against a group/tenant slot until promotion turns it into 'pending'.
+-- --- durable run lifecycle (change: keel-durable-run-lifecycle) ------------
+--
+-- The legacy per-session runs row is replaced by immutable Run/RunAttempt
+-- identities plus a durable session queue and transactionally linearized stop
+-- batches. Alpha zero-compatibility: the old shape is renamed out of the way
+-- once and its rows migrate into the new tables (see the migration block at the
+-- end of this file); no legacy column alias or dual write survives.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.tables
+        WHERE table_schema = current_schema() AND table_name = 'runs'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = 'runs' AND column_name = 'run_id'
+    ) THEN
+        ALTER TABLE runs RENAME TO runs_v1_legacy;
+        -- Old index/constraint names are schema-global in PostgreSQL; release
+        -- them so the new lifecycle indexes can claim the published names.
+        DROP INDEX IF EXISTS runs_claim;
+        DROP INDEX IF EXISTS runs_lease_reclaim;
+        DROP INDEX IF EXISTS runs_pending_depth;
+        DROP INDEX IF EXISTS runs_supervisor;
+        DROP INDEX IF EXISTS runs_queued_fifo;
+        DROP INDEX IF EXISTS runs_queued_group_fifo;
+        DROP INDEX IF EXISTS runs_active_group;
+        DROP INDEX IF EXISTS runs_active_tenant;
+        IF EXISTS (
+            SELECT 1 FROM pg_constraint
+            WHERE conname = 'runs_pkey' AND conrelid = 'runs_v1_legacy'::regclass
+        ) THEN
+            ALTER TABLE runs_v1_legacy RENAME CONSTRAINT runs_pkey TO runs_v1_legacy_pkey;
+        END IF;
+    END IF;
+END
+$$;
+
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS active_task_id uuid;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS head_run_id uuid;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS last_run_id uuid;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS next_run_queue_seq bigint NOT NULL DEFAULT 0;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS lineage_root_run_id uuid;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS spawn_parent_session_id uuid;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS spawn_parent_run_id uuid;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS spawn_root_run_id uuid;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS spawn_state text NOT NULL DEFAULT 'none';
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'sessions_spawn_state_check' AND conrelid = 'sessions'::regclass
+    ) THEN
+        ALTER TABLE sessions ADD CONSTRAINT sessions_spawn_state_check
+            CHECK (spawn_state IN ('none', 'pending', 'consumed', 'canceled'));
+    END IF;
+END
+$$;
+
 CREATE TABLE IF NOT EXISTS runs (
-    tenant_id   uuid NOT NULL,
-    session_id  uuid NOT NULL,
-    status      text NOT NULL DEFAULT 'pending', -- queued|pending|running|done|failed
-    lease_until timestamptz,
-    attempts    int NOT NULL DEFAULT 0,
-    cursor_seq  bigint NOT NULL DEFAULT 0,
-    last_error  text,
-    created_at  timestamptz NOT NULL DEFAULT now(),
-    updated_at  timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (tenant_id, session_id)
+    tenant_id            uuid NOT NULL,
+    run_id               uuid NOT NULL,
+    session_id           uuid NOT NULL,
+    task_id              uuid NOT NULL,
+    kind                 text NOT NULL,
+    status               text NOT NULL,
+    queue_reason         text,
+    queue_block_reason   text,
+    parent_run_id        uuid,
+    root_run_id          uuid NOT NULL,
+    created_epoch        bigint NOT NULL,
+    start_seq            bigint NOT NULL DEFAULT 0,
+    cursor_seq           bigint NOT NULL DEFAULT 0,
+    read_watermark       bigint NOT NULL DEFAULT 0,
+    pending_input        boolean NOT NULL DEFAULT false,
+    attempt_count        int NOT NULL DEFAULT 0,
+    group_id             uuid,
+    queue_seq            bigint,
+    memory_bytes         bigint NOT NULL DEFAULT 0,
+    last_error           text,
+    created_at           timestamptz NOT NULL DEFAULT now(),
+    updated_at           timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, run_id),
+    FOREIGN KEY (tenant_id, session_id) REFERENCES sessions (tenant_id, session_id),
+    CONSTRAINT runs_kind_check CHECK (kind IN
+        ('user_turn', 'trigger', 'subagent', 'team', 'compaction', 'migration')),
+    CONSTRAINT runs_status_check CHECK (status IN
+        ('queued', 'pending', 'running', 'canceling', 'canceled', 'done', 'failed')),
+    CONSTRAINT runs_queue_reason_check CHECK
+        (queue_reason IS NULL OR queue_reason IN ('session', 'placement', 'spawn')),
+    CONSTRAINT runs_queue_status_check CHECK
+        ((status = 'queued') = (queue_reason IS NOT NULL)),
+    CONSTRAINT runs_queue_block_reason_check CHECK
+        (queue_block_reason IS NULL OR queue_block_reason IN
+            ('tenant_quota', 'group_concurrency', 'group_memory', 'group_status',
+             'placement_unavailable', 'placement_lease_expired', 'placement_lease_held',
+             'placement_epoch_mismatch')),
+    CONSTRAINT runs_queue_block_status_check CHECK
+        (queue_block_reason IS NULL OR (status = 'queued' AND queue_reason = 'placement'))
 );
 
-CREATE INDEX IF NOT EXISTS runs_claim ON runs (status, updated_at);
+CREATE UNIQUE INDEX IF NOT EXISTS runs_one_active_per_session
+    ON runs (tenant_id, session_id)
+    WHERE status IN ('pending', 'running', 'canceling');
+CREATE INDEX IF NOT EXISTS runs_lineage_root ON runs (tenant_id, root_run_id);
+CREATE INDEX IF NOT EXISTS runs_lineage_parent ON runs (tenant_id, parent_run_id)
+    WHERE parent_run_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS runs_scope_session ON runs (tenant_id, session_id, status);
+CREATE INDEX IF NOT EXISTS runs_task ON runs (tenant_id, task_id, created_at);
+CREATE INDEX IF NOT EXISTS runs_active_group ON runs (tenant_id, group_id)
+    WHERE group_id IS NOT NULL AND status IN ('pending', 'running', 'canceling');
+CREATE INDEX IF NOT EXISTS runs_active_tenant ON runs (tenant_id)
+    WHERE status IN ('pending', 'running', 'canceling');
+CREATE INDEX IF NOT EXISTS runs_queued_fifo ON runs (tenant_id, group_id, queue_seq)
+    WHERE status = 'queued' AND queue_reason = 'placement';
+
+CREATE TABLE IF NOT EXISTS run_attempts (
+    tenant_id          uuid NOT NULL,
+    attempt_id         uuid NOT NULL,
+    run_id             uuid NOT NULL,
+    owner              text NOT NULL,
+    lease_epoch        bigint NOT NULL,
+    status             text NOT NULL,
+    lease_until        timestamptz,
+    loadout_id         text NOT NULL DEFAULT '',
+    loadout_revision   bigint NOT NULL DEFAULT 0,
+    loadout_generation bigint NOT NULL DEFAULT 0,
+    outcome            text NOT NULL DEFAULT '',
+    started_at         timestamptz NOT NULL DEFAULT now(),
+    ended_at           timestamptz,
+    PRIMARY KEY (tenant_id, attempt_id),
+    FOREIGN KEY (tenant_id, run_id) REFERENCES runs (tenant_id, run_id),
+    CONSTRAINT run_attempts_status_check CHECK
+        (status IN ('running', 'canceling', 'settled', 'canceled', 'abandoned', 'failed'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS run_attempts_one_active
+    ON run_attempts (tenant_id, run_id)
+    WHERE status IN ('running', 'canceling');
+CREATE UNIQUE INDEX IF NOT EXISTS run_attempts_lease_epoch
+    ON run_attempts (tenant_id, run_id, lease_epoch);
+CREATE INDEX IF NOT EXISTS run_attempts_run
+    ON run_attempts (tenant_id, run_id, started_at);
+
+CREATE TABLE IF NOT EXISTS session_run_queue (
+    tenant_id     uuid NOT NULL,
+    session_id    uuid NOT NULL,
+    seq           bigint NOT NULL,
+    run_id        uuid NOT NULL,
+    status        text NOT NULL,
+    created_epoch bigint NOT NULL,
+    enqueued_at   timestamptz NOT NULL DEFAULT now(),
+    promoted_at   timestamptz,
+    PRIMARY KEY (tenant_id, session_id, seq),
+    UNIQUE (tenant_id, run_id),
+    FOREIGN KEY (tenant_id, run_id) REFERENCES runs (tenant_id, run_id),
+    FOREIGN KEY (tenant_id, session_id) REFERENCES sessions (tenant_id, session_id),
+    CONSTRAINT session_run_queue_status_check CHECK
+        (status IN ('queued', 'promoted', 'canceled'))
+);
+
+CREATE INDEX IF NOT EXISTS session_run_queue_order
+    ON session_run_queue (tenant_id, session_id, seq)
+    WHERE status = 'queued';
+
+CREATE TABLE IF NOT EXISTS tenant_stop_epochs (
+    tenant_id uuid PRIMARY KEY,
+    epoch     bigint NOT NULL DEFAULT 0,
+    CONSTRAINT tenant_stop_epochs_epoch_check CHECK (epoch >= 0)
+);
+
+INSERT INTO tenant_stop_epochs (tenant_id, epoch)
+SELECT tenant_id, 0 FROM tenants
+ON CONFLICT (tenant_id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS stop_batches (
+    tenant_id        uuid NOT NULL,
+    stop_id          uuid NOT NULL,
+    request_id       text NOT NULL,
+    scope_hash       text NOT NULL,
+    scope_kind       text NOT NULL,
+    scope_run_id     uuid,
+    scope_session_id uuid,
+    epoch            bigint,
+    reason           text NOT NULL DEFAULT '',
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, stop_id),
+    UNIQUE (tenant_id, request_id),
+    FOREIGN KEY (tenant_id, scope_run_id) REFERENCES runs (tenant_id, run_id),
+    FOREIGN KEY (tenant_id, scope_session_id) REFERENCES sessions (tenant_id, session_id),
+    CONSTRAINT stop_batches_scope_check CHECK (
+        (scope_kind = 'tenant' AND scope_run_id IS NULL AND scope_session_id IS NULL)
+        OR (scope_kind IN ('run', 'root_run') AND scope_run_id IS NOT NULL AND scope_session_id IS NULL)
+        OR (scope_kind IN ('session', 'session_subtree') AND scope_session_id IS NOT NULL AND scope_run_id IS NULL)
+    ),
+    CONSTRAINT stop_batches_scope_kind_check CHECK (scope_kind IN
+        ('run', 'root_run', 'session', 'session_subtree', 'tenant')),
+    CONSTRAINT stop_batches_epoch_check CHECK (epoch IS NULL OR epoch > 0)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS stop_batches_epoch
+    ON stop_batches (tenant_id, epoch) WHERE epoch IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS run_cancels (
+    tenant_id       uuid NOT NULL,
+    stop_id         uuid NOT NULL,
+    run_id          uuid NOT NULL,
+    attempt_id      uuid,
+    epoch           bigint NOT NULL,
+    status_before   text NOT NULL,
+    status_after    text NOT NULL,
+    reason          text NOT NULL DEFAULT '',
+    requested_at    timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, stop_id, run_id),
+    FOREIGN KEY (tenant_id, stop_id) REFERENCES stop_batches (tenant_id, stop_id),
+    FOREIGN KEY (tenant_id, run_id) REFERENCES runs (tenant_id, run_id),
+    FOREIGN KEY (tenant_id, attempt_id) REFERENCES run_attempts (tenant_id, attempt_id),
+    CONSTRAINT run_cancels_before_check CHECK
+        (status_before IN ('queued', 'pending', 'running', 'canceling')),
+    CONSTRAINT run_cancels_after_check CHECK
+        (status_after IN ('canceling', 'canceled'))
+);
+
+CREATE INDEX IF NOT EXISTS run_cancels_run ON run_cancels (tenant_id, run_id);
+
+CREATE TABLE IF NOT EXISTS cu_action_ledger (
+    tenant_id           uuid NOT NULL,
+    task_id             uuid NOT NULL,
+    logical_action_id   text NOT NULL,
+    idempotency_key     text NOT NULL,
+    run_id              uuid,
+    attempt_id          uuid,
+    owner               text NOT NULL DEFAULT '',
+    owner_epoch         bigint NOT NULL DEFAULT 0,
+    owner_lease_until   timestamptz,
+    state               text NOT NULL,
+    command_fingerprint text NOT NULL DEFAULT '',
+    result_payload      text NOT NULL DEFAULT '',
+    failure_payload     text NOT NULL DEFAULT '',
+    resend_count        int NOT NULL DEFAULT 0,
+    created_at          timestamptz NOT NULL DEFAULT now(),
+    updated_at          timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, task_id, logical_action_id),
+    UNIQUE (tenant_id, idempotency_key),
+    CONSTRAINT cu_action_ledger_key_len_check CHECK (char_length(idempotency_key) <= 200),
+    CONSTRAINT cu_action_ledger_resend_check CHECK (resend_count >= 0 AND resend_count <= 1),
+    CONSTRAINT cu_action_ledger_result_check CHECK
+        ((state = 'succeeded' AND result_payload <> '') OR (state <> 'succeeded' AND result_payload = '')),
+    CONSTRAINT cu_action_ledger_failure_check CHECK
+        ((state = 'failed' AND failure_payload <> '') OR (state <> 'failed' AND failure_payload = '')),
+    CONSTRAINT cu_action_ledger_owner_lease_check CHECK
+        (state NOT IN ('prepared', 'dispatched') OR owner_lease_until IS NOT NULL),
+    CONSTRAINT cu_action_ledger_state_check CHECK
+        (state IN ('prepared', 'dispatched', 'succeeded', 'failed', 'unknown'))
+);
 
 -- Bash background jobs (change keel-harness-v2, W2.2). The job itself is an
 -- in-process goroutine plus its own gbash session; this table is the durable
@@ -1033,6 +1269,19 @@ CREATE INDEX IF NOT EXISTS task_cards_parent ON task_cards (tenant_id, parent_ta
 CREATE INDEX IF NOT EXISTS task_cards_session
     ON task_cards (tenant_id, session_id, updated_at DESC);
 
+-- Durable Task identity (change keel-durable-run-lifecycle): new task ids are
+-- minted, never derived from session/run/request ids. Idempotent creation uses
+-- the caller key (written to task_cards and the task.created payload); the
+-- session's initial card is one partial unique row, with the ledger key
+-- <session>:init providing the cross-process winner.
+ALTER TABLE task_cards ADD COLUMN IF NOT EXISTS idempotency_key text NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX IF NOT EXISTS task_cards_session_idempotent
+    ON task_cards (tenant_id, session_id, idempotency_key)
+    WHERE idempotency_key <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS task_cards_one_initial
+    ON task_cards (tenant_id, session_id)
+    WHERE origin = 'session' AND parent_task_id IS NULL;
+
 CREATE TABLE IF NOT EXISTS task_events (
     tenant_id  uuid NOT NULL,
     session_id uuid NOT NULL,
@@ -1077,6 +1326,18 @@ CREATE TABLE IF NOT EXISTS approval_provenance (
 
 CREATE INDEX IF NOT EXISTS approval_provenance_by_session
     ON approval_provenance (tenant_id, session_id, updated_at DESC);
+
+-- Durable Run/Attempt attribution for decisions (change
+-- keel-durable-run-lifecycle). Historical rows stay nullable; post-migration
+-- writes carry run_id so a stop can cancel only target Run approvals.
+-- run_id/attempt_id are historical value references (no FK): retention may clean
+-- the Run while provenance follows its own ledger retention policy.
+ALTER TABLE approval_provenance ADD COLUMN IF NOT EXISTS run_id uuid;
+ALTER TABLE approval_provenance ADD COLUMN IF NOT EXISTS attempt_id uuid;
+ALTER TABLE approval_provenance ADD COLUMN IF NOT EXISTS closed_reason text NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS approval_provenance_by_run
+    ON approval_provenance (tenant_id, run_id)
+    WHERE run_id IS NOT NULL;
 
 -- Notifications (change keel-harness-v2, W2.5): the durable row behind the
 -- `notify` aggregate tool. `notification.ack` and `notification.push_sent` are
@@ -1260,23 +1521,12 @@ CREATE INDEX IF NOT EXISTS session_placement_group
 CREATE INDEX IF NOT EXISTS session_placement_lease
     ON session_placement (lease_until);
 
--- A run belongs to the group it was admitted into. The runs table stays the one
--- active-run account (there is no second slot ledger): placement admission
--- counts pending+running rows here, and this column is what makes the group
--- count correct across a later placement move. NULL marks a row enqueued
--- before placement admission existed (or by the legacy queue path); it still
--- counts against the tenant quota, never against a group's slots.
--- The column add is guarded by a catalog probe rather than ADD COLUMN IF NOT
--- EXISTS: schema.sql re-runs on every boot and in every test process, and an
--- ALTER TABLE would take ACCESS EXCLUSIVE on the hot runs table even when the
--- column is already there.
+-- A run belongs to the group it was admitted into (diagnostic after leaving the
+-- placement queue; the run row never carries lease state — that lives on
+-- run_attempts). The composite FK is added here because groups is created
+-- below the lifecycle block above.
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                   WHERE table_schema = current_schema()
-                     AND table_name = 'runs' AND column_name = 'group_id') THEN
-        ALTER TABLE runs ADD COLUMN group_id uuid;
-    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_constraint
                    WHERE conname = 'runs_group_fk'
                      AND conrelid = 'runs'::regclass) THEN
@@ -1287,49 +1537,11 @@ BEGIN
 END
 $$;
 
--- Group slot counts and the tenant-wide quota sum are both predicates over the
--- same runs table; the partial indexes keep them proportional to active work,
--- not to the historical run count.
-CREATE INDEX IF NOT EXISTS runs_active_group
-    ON runs (tenant_id, group_id)
-    WHERE group_id IS NOT NULL AND status IN ('pending', 'running');
-CREATE INDEX IF NOT EXISTS runs_active_tenant
-    ON runs (tenant_id)
-    WHERE status IN ('pending', 'running');
-
 -- --- run queue and ETA history (change keel-harness-v2, W2 queue+ETA) -------
---
--- A full group no longer refuses a run: the run row becomes 'queued', a durable
--- FIFO entry that holds no slot and that the kernel's claim predicate never
--- matches. queue_seq is the arrival order (a global sequence is enough because
--- positions are compared inside one group). memory_bytes is the admission
--- memory estimate: the pack strategy's headroom and the group memory ceiling
--- are sums over active rows, so the number travels with the run it describes.
---
--- Promotion is the single guarded transition queued -> pending. It runs in the
--- same transaction as the release that freed a slot (and on an attempt
--- settlement through the runtime's settlement hook), under the per-tenant
--- admission advisory lock, so a row is promoted exactly once and FIFO.
+-- queue_seq is the per-group arrival order for placement-queued runs. The
+-- lifecycle schema's runs_queued_fifo/active indexes are defined in the block
+-- above with the public status vocabulary (including canceling).
 CREATE SEQUENCE IF NOT EXISTS runs_queue_seq;
-
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                   WHERE table_schema = current_schema()
-                     AND table_name = 'runs' AND column_name = 'queue_seq') THEN
-        ALTER TABLE runs ADD COLUMN queue_seq bigint;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                   WHERE table_schema = current_schema()
-                     AND table_name = 'runs' AND column_name = 'memory_bytes') THEN
-        ALTER TABLE runs ADD COLUMN memory_bytes bigint NOT NULL DEFAULT 0;
-    END IF;
-END
-$$;
-
-CREATE INDEX IF NOT EXISTS runs_queued_fifo
-    ON runs (tenant_id, group_id, queue_seq)
-    WHERE status = 'queued';
 
 -- Observed attempt durations: the ONLY source of the queue ETA average. A
 -- sample is written when an attempt settles (the worker's settlement hook); the
@@ -2150,3 +2362,191 @@ SELECT bt.tenant_id, b.blob_id, 'bot', bt.bot_id
    AND bt.avatar->>'kind' = 'image'
    AND jsonb_typeof(bt.avatar->'fileId') = 'string'
 ON CONFLICT (tenant_id, resource_type, resource_id) DO NOTHING;
+
+-- --- legacy runs migration (change: keel-durable-run-lifecycle) -------------
+--
+-- The pre-lifecycle per-session runs row is imported as a status-only audit
+-- snapshot: done/failed keep their status, in-flight pending/running/queued
+-- rows become terminal canceled with the reopen reason (Alpha never resumes a
+-- half-executed run). One synthetic attempt row preserves the loadout/outcome
+-- audit facts; task cards reuse any existing session card (including a legacy
+-- child card), minting an initial card only when the session has none. Only a
+-- migrated row that became terminal canceled writes run.canceled (migration
+-- outcome, no stop/attempt identity); done/failed stay status-only snapshots.
+DO $$
+DECLARE
+    rec record;
+    card_rec record;
+    v_run uuid;
+    v_card uuid;
+    v_seq bigint;
+    v_epoch bigint;
+    v_status text;
+    v_attempt_status text;
+    v_created timestamptz;
+    v_updated timestamptz;
+    v_legacy jsonb;
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.tables
+        WHERE table_schema = current_schema() AND table_name = 'runs_v1_legacy'
+    ) THEN
+        RETURN;
+    END IF;
+
+    INSERT INTO tenant_stop_epochs (tenant_id, epoch)
+    SELECT tenant_id, 0 FROM tenants
+    ON CONFLICT (tenant_id) DO NOTHING;
+
+    FOR rec IN
+        SELECT DISTINCT tenant_id, session_id FROM runs_v1_legacy
+    LOOP
+        SELECT task_id INTO v_card
+          FROM task_cards
+         WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
+           AND origin = 'session' AND parent_task_id IS NULL
+         ORDER BY created_at, task_id
+         LIMIT 1;
+        IF v_card IS NULL THEN
+            SELECT task_id INTO v_card
+              FROM task_cards
+             WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
+             ORDER BY created_at, task_id
+             LIMIT 1;
+        END IF;
+        IF v_card IS NULL THEN
+            v_card := gen_random_uuid();
+            UPDATE sessions
+               SET next_seq = next_seq + 1
+             WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
+             RETURNING next_seq - 1 INTO v_seq;
+            INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin,
+                                    origin_seq, created_seq, updated_seq, closed_seq)
+            VALUES (rec.tenant_id, rec.session_id, v_card, 'Session', 'open', 'session',
+                    0, v_seq, v_seq, 0);
+            INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, 'task.created',
+                    jsonb_build_object('taskId', v_card::text, 'title', 'Session',
+                                       'status', 'open', 'origin', 'session', 'originSeq', 0),
+                    rec.session_id::text || ':init');
+            INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, v_card, 'task.created',
+                    jsonb_build_object('taskId', v_card::text, 'title', 'Session',
+                                       'status', 'open', 'origin', 'session', 'originSeq', 0));
+        END IF;
+        UPDATE sessions
+           SET active_task_id = COALESCE(active_task_id, v_card)
+         WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id;
+    END LOOP;
+
+    FOR rec IN
+        SELECT l.*
+          FROM runs_v1_legacy l
+          JOIN sessions s ON s.tenant_id = l.tenant_id AND s.session_id = l.session_id
+         ORDER BY l.tenant_id, l.session_id
+    LOOP
+        v_legacy := to_jsonb(rec);
+        SELECT epoch INTO v_epoch FROM tenant_stop_epochs WHERE tenant_id = rec.tenant_id;
+        v_epoch := COALESCE(v_epoch, 0);
+        SELECT task_id INTO v_card
+          FROM task_cards
+         WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
+         ORDER BY (origin = 'session' AND parent_task_id IS NULL) DESC, created_at, task_id
+         LIMIT 1;
+        IF v_card IS NULL THEN
+            v_card := gen_random_uuid();
+            UPDATE sessions
+               SET next_seq = next_seq + 1
+             WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
+             RETURNING next_seq - 1 INTO v_seq;
+            INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin,
+                                    origin_seq, created_seq, updated_seq, closed_seq)
+            VALUES (rec.tenant_id, rec.session_id, v_card, 'Session', 'open', 'session',
+                    0, v_seq, v_seq, 0);
+            INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, 'task.created',
+                    jsonb_build_object('taskId', v_card::text, 'title', 'Session',
+                                       'status', 'open', 'origin', 'session', 'originSeq', 0),
+                    rec.session_id::text || ':init');
+            INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, v_card, 'task.created',
+                    jsonb_build_object('taskId', v_card::text, 'title', 'Session',
+                                       'status', 'open', 'origin', 'session', 'originSeq', 0));
+        END IF;
+        v_run := gen_random_uuid();
+        v_status := CASE
+            WHEN v_legacy->>'status' = 'done' THEN 'done'
+            WHEN v_legacy->>'status' = 'failed' THEN 'failed'
+            ELSE 'canceled'
+        END;
+        v_attempt_status := CASE v_status
+            WHEN 'done' THEN 'settled'
+            WHEN 'failed' THEN 'failed'
+            ELSE 'canceled'
+        END;
+        v_created := COALESCE((v_legacy->>'created_at')::timestamptz, now());
+        v_updated := COALESCE((v_legacy->>'updated_at')::timestamptz, v_created);
+        INSERT INTO runs (
+            tenant_id, run_id, session_id, task_id, kind, status,
+            queue_reason, queue_block_reason, parent_run_id, root_run_id,
+            created_epoch, start_seq, cursor_seq, read_watermark, pending_input,
+            attempt_count, group_id, queue_seq, memory_bytes, last_error,
+            created_at, updated_at
+        ) VALUES (
+            rec.tenant_id, v_run, rec.session_id, v_card, 'migration', v_status,
+            NULL, NULL, NULL, v_run,
+            v_epoch, 0,
+            COALESCE((v_legacy->>'cursor_seq')::bigint, 0),
+            COALESCE((v_legacy->>'read_watermark')::bigint, 0),
+            COALESCE((v_legacy->>'pending_input')::boolean, false),
+            COALESCE((v_legacy->>'attempts')::int, 0),
+            NULLIF(v_legacy->>'group_id', '')::uuid,
+            NULLIF(v_legacy->>'queue_seq', '')::bigint,
+            COALESCE((v_legacy->>'memory_bytes')::bigint, 0),
+            CASE WHEN v_status = 'canceled' THEN 'migration: reopen required'
+                 ELSE v_legacy->>'last_error' END,
+            v_created, v_updated
+        );
+        INSERT INTO run_attempts (
+            tenant_id, attempt_id, run_id, owner, lease_epoch, status,
+            lease_until, loadout_id, loadout_revision, loadout_generation,
+            outcome, started_at, ended_at
+        ) VALUES (
+            rec.tenant_id, gen_random_uuid(), v_run, 'migration', 1, v_attempt_status,
+            NULL,
+            COALESCE(v_legacy->>'loadout_id', ''),
+            COALESCE((v_legacy->>'loadout_revision')::bigint, 0),
+            COALESCE((v_legacy->>'loadout_generation')::bigint, 0),
+            v_attempt_status, v_created, v_updated
+        );
+        -- Only migrated rows that became terminal canceled write run.canceled;
+        -- done/failed stay status-only audit snapshots.
+        IF v_status = 'canceled' THEN
+            UPDATE sessions
+               SET next_seq = next_seq + 1
+             WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
+             RETURNING next_seq - 1 INTO v_seq;
+            INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, 'run.canceled',
+                    jsonb_build_object('runId', v_run::text, 'taskId', v_card::text,
+                                       'status', 'canceled',
+                                       'statusBefore', v_legacy->>'status',
+                                       'statusAfter', 'canceled',
+                                       'outcome', 'migration'),
+                    'run-canceled:' || v_run::text);
+        END IF;
+        UPDATE sessions
+           SET head_run_id = NULL,
+               last_run_id = v_run,
+               active_task_id = v_card,
+               lineage_root_run_id = NULL,
+               spawn_parent_session_id = NULL,
+               spawn_parent_run_id = NULL,
+               spawn_root_run_id = NULL,
+               spawn_state = 'none'
+         WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id;
+    END LOOP;
+
+    DROP TABLE runs_v1_legacy;
+END
+$$;

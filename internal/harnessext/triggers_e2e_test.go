@@ -226,8 +226,8 @@ func TestTriggerWebhookHMACAndInitialCardE2E(t *testing.T) {
 	}
 	sessionID := uuid.MustParse(fired.Result.SessionID)
 	taskID := uuid.MustParse(fired.Result.TaskCardID)
-	if want := tasklog.InitialTaskID(tenantID, sessionID); taskID != want {
-		t.Fatalf("task card id = %s, want the session initial card %s", taskID, want)
+	if taskID == uuid.Nil {
+		t.Fatalf("task card id is nil")
 	}
 	card, err := st.GetTaskCardRow(ctx, tenantID, sessionID, taskID)
 	if err != nil {

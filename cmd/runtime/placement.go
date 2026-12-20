@@ -16,10 +16,11 @@ import (
 // quota.runConcurrency moves the durable gate on the next admission.
 func newPlacementRuntime(st *store.Store, limits *quota.Limits, committer kernel.Committer, runtimeID string, log *slog.Logger) (*placementwiring.Runtime, error) {
 	return placementwiring.FromEnv(os.Getenv, placementwiring.Config{
-		Store:    st,
-		Kernel:   committer,
-		Quota:    limits,
-		WorkerID: runtimeID,
-		Logger:   log,
+		Store:           st,
+		Kernel:          committer,
+		Quota:           limits,
+		WorkerID:        runtimeID,
+		MemoryEstimator: placementwiring.StaticMemoryEstimator(placementwiring.DefaultRunMemoryEstimateBytes),
+		Logger:          log,
 	})
 }

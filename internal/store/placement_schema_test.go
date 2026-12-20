@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -87,10 +88,26 @@ func TestPlacementSchemaMigratesWithRLS(t *testing.T) {
 		tenantB, groupB); err != nil {
 		t.Fatalf("insert group B: %v", err)
 	}
+	sessionA := uuid.New()
+	if err := st.CreateSession(ctx, tenantA, sessionA); err != nil {
+		t.Fatalf("create session A: %v", err)
+	}
+	cardA, err := st.EnsureTaskCard(ctx, tenantA, sessionA, "")
+	if err != nil {
+		t.Fatalf("ensure card A: %v", err)
+	}
+	runA := uuid.New()
 	if _, err := st.PoolForTest().Exec(ctx,
-		`INSERT INTO runs (tenant_id, session_id, status, group_id) VALUES ($1, $2, 'pending', $3)`,
-		tenantA, uuid.New(), groupB); err == nil {
+		`INSERT INTO runs (tenant_id, run_id, session_id, task_id, kind, status,
+		        queue_reason, queue_block_reason, parent_run_id, root_run_id, created_epoch,
+		        start_seq, cursor_seq, read_watermark, pending_input, attempt_count,
+		        group_id, queue_seq, memory_bytes, last_error)
+		 VALUES ($1, $2, $3, $4, 'user_turn', 'pending', NULL, NULL, NULL, $2, 0,
+		         0, 0, 0, false, 0, $5, NULL, 0, NULL)`,
+		tenantA, runA, sessionA, cardA.TaskID, groupB); err == nil {
 		t.Fatal("a run admitted into another tenant's group was accepted")
+	} else if !strings.Contains(err.Error(), "runs_group_fk") {
+		t.Fatalf("foreign group insert error = %v, want runs_group_fk", err)
 	}
 }
 

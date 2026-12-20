@@ -614,8 +614,8 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 		tenant, session).Scan(&nextSeq); err != nil {
 		t.Fatalf("session after upgrade: %v", err)
 	}
-	if nextSeq != 2 {
-		t.Fatalf("session next_seq = %d, want 2", nextSeq)
+	if nextSeq != 3 {
+		t.Fatalf("session next_seq = %d, want 3 (migrated run.canceled allocated one seq)", nextSeq)
 	}
 	if err := db.QueryRow(ctx,
 		`SELECT payload FROM events WHERE tenant_id = ?1 AND session_id = ?2 AND seq = 1`,
@@ -640,7 +640,7 @@ func TestTenantSchemaUpgradesFromV2(t *testing.T) {
 		t.Fatalf("submission request = %q", request)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT attempts FROM runs WHERE tenant_id = ?1`, tenant).Scan(&attempts); err != nil {
+		`SELECT attempt_count FROM runs WHERE tenant_id = ?1`, tenant).Scan(&attempts); err != nil {
 		t.Fatalf("run after upgrade: %v", err)
 	}
 	if attempts != 2 {

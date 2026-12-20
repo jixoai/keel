@@ -45,8 +45,12 @@ func pgSession(t *testing.T, st *keelstore.Store, tenant uuid.UUID) uuid.UUID {
 func pgRunStatus(t *testing.T, st *keelstore.Store, tenant, session uuid.UUID) string {
 	t.Helper()
 	var status string
+	// A released terminal Run is no longer the session head (the successor, if
+	// any, takes the head pointer), so read the newest row for the session.
 	if err := st.ControlDB().QueryRow(context.Background(),
-		`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT status FROM runs
+		  WHERE tenant_id = $1 AND session_id = $2
+		  ORDER BY updated_at DESC, run_id DESC LIMIT 1`,
 		tenant, session).Scan(&status); err != nil {
 		t.Fatalf("read run status: %v", err)
 	}
@@ -217,10 +221,7 @@ func TestPGAdmitAdoptsAnUnstampedPendingRow(t *testing.T) {
 	}
 	// The kernel wake inserts the run row before placement admits it: pending,
 	// group_id NULL.
-	if _, err := st.ControlDB().Exec(ctx,
-		`INSERT INTO runs (tenant_id, session_id, status) VALUES ($1, $2, 'pending')
-		 ON CONFLICT (tenant_id, session_id) DO UPDATE SET status = 'pending'`,
-		tenant, legacy); err != nil {
+	if err := st.EnqueueRun(ctx, tenant, legacy); err != nil {
 		t.Fatal(err)
 	}
 
@@ -235,7 +236,7 @@ func TestPGAdmitAdoptsAnUnstampedPendingRow(t *testing.T) {
 	// Free the group: the queued row is promoted (FIFO) and stamped with the
 	// group; the tenant slot accounting is unchanged.
 	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
+		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL WHERE tenant_id = $1 AND session_id = $2`,
 		tenant, filler); err != nil {
 		t.Fatal(err)
 	}

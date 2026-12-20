@@ -356,7 +356,7 @@ func TestSQLiteMixedStoreWritesQueueWithoutLoss(t *testing.T) {
 				n := seq.Add(1)
 				if err := st.UpsertTaskCardRow(ctx, TaskCardRow{
 					TenantID: tenant, SessionID: session, TaskID: uuid.New(),
-					Title: fmt.Sprintf("card-%d", n), Status: "open", Origin: "session",
+					Title: fmt.Sprintf("card-%d", n), Status: "open", Origin: "tool",
 					CreatedSeq: n, UpdatedSeq: n,
 				}); err != nil {
 					errs <- fmt.Errorf("task card %d: %w", n, err)
@@ -1005,7 +1005,7 @@ func TestSQLiteCoordinatedWritesSurviveRestart(t *testing.T) {
 	// The reopened store has a fresh coordinator and accepts writes.
 	if err := reopened.UpsertTaskCardRow(ctx, TaskCardRow{
 		TenantID: tenant, SessionID: session, TaskID: uuid.New(),
-		Title: "after-restart", Status: "open", Origin: "session", CreatedSeq: 2, UpdatedSeq: 2,
+		Title: "after-restart", Status: "open", Origin: "tool", CreatedSeq: 2, UpdatedSeq: 2,
 	}); err != nil {
 		t.Fatalf("write after restart: %v", err)
 	}

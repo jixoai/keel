@@ -219,17 +219,14 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	in := tasklog.CreateInput{
 		Title: body.Title, Status: body.Status, ParentTaskID: parent,
 		Origin: tasklog.OriginHuman,
+		// The caller key makes a create retry converge on the same minted card
+		// through task_cards.idempotency_key + the task.created payload field.
+		IdempotencyKey: callID,
 	}
 	if parent != nil {
 		// A human-created child stays in the path session; cross-session tree
 		// links belong to the tool-side LinkSubagent/fork flows.
 		in.ParentSessionID = &sessionID
-	}
-	if callID != "" {
-		// The derived id is what makes a create retry converge: the event key
-		// includes the card id, so a fresh id would append a second card.
-		taskID := tasklog.IdempotentTaskID(tenantID, sessionID, callID)
-		in.TaskID = &taskID
 	}
 	card, err := s.cfg.TaskWrites.Create(r.Context(),
 		kernel.Scope{TenantID: tenantID, SessionID: sessionID}, in, callID)
@@ -357,12 +354,14 @@ func (s *Server) writeTaskError(w http.ResponseWriter, err error) {
 		errors.Is(err, tasklog.ErrInvalidStatus),
 		errors.Is(err, tasklog.ErrTaskCycle),
 		errors.Is(err, tasklog.ErrTaskRequired),
+		errors.Is(err, tasklog.ErrTaskKeyInvalid),
 		errors.Is(err, kernel.ErrInvalidRequest):
 		writeErr(w, http.StatusBadRequest, err)
 	case errors.Is(err, tasklog.ErrTaskNotFound),
 		errors.Is(err, kernel.ErrNotFound):
 		writeErr(w, http.StatusNotFound, err)
 	case errors.Is(err, kernel.ErrKeyConflict),
+		errors.Is(err, tasklog.ErrIdempotencyConflict),
 		errors.Is(err, tasklog.ErrCardClosed):
 		writeErr(w, http.StatusConflict, err)
 	case errors.Is(err, tasklog.ErrNoBackend):

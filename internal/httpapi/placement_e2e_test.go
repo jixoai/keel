@@ -3,7 +3,9 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -27,14 +29,17 @@ import (
 )
 
 // placementFixture is the production wiring over a real database: the same
-// placement gate, gated committer and HTTP server the runtime boots.
+// placement gate, claim-time admission kernel and HTTP server the runtime
+// boots. Inputs commit a pending Run; the first claim is the sole placement
+// reservation point (design 4.6).
 type placementFixture struct {
-	st      *store.Store
-	kern    *kernel.Kernel
-	runtime *placementwiring.Runtime
-	server  *httptest.Server
-	client  *http.Client
-	tenant  uuid.UUID
+	st       *store.Store
+	kern     *kernel.Kernel
+	runtime  *placementwiring.Runtime
+	server   *httptest.Server
+	client   *http.Client
+	tenant   uuid.UUID
+	workerID string
 }
 
 type placementFixtureOptions struct {
@@ -53,19 +58,27 @@ func newPlacementFixture(t *testing.T, opts placementFixtureOptions) *placementF
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
-	kernelLog, err := kernel.NewPG(ctx, st.ControlDB())
+	limits := quota.New(host.QuotaConfig{RunConcurrency: opts.tenantRunLimit})
+	tenantLimit := func(ctx context.Context, tenantID uuid.UUID) (int, error) {
+		resolved, err := limits.Quota(ctx, tenantID)
+		if err != nil {
+			return 0, err
+		}
+		return resolved.RunConcurrency, nil
+	}
+	kernelLog, err := kernel.NewPG(ctx, st.ControlDB(), kernel.WithPlacementAdmission(tenantLimit))
 	if err != nil {
 		st.Close()
 		t.Fatalf("kernel migrate: %v", err)
 	}
 	kern := kernel.New(kernelLog, kernel.Options{})
-	limits := quota.New(host.QuotaConfig{RunConcurrency: opts.tenantRunLimit})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	workerID := "http-e2e-" + uuid.NewString()[:8]
 	rt, err := placementwiring.New(placementwiring.Config{
 		Store:                    st,
 		Kernel:                   kern,
 		Quota:                    limits,
-		WorkerID:                 "http-e2e-" + uuid.NewString()[:8],
+		WorkerID:                 workerID,
 		Strategy:                 placement.Pack,
 		DefaultMaxConcurrentRuns: opts.defaultGroupRuns,
 		Logger:                   log,
@@ -102,7 +115,7 @@ func newPlacementFixture(t *testing.T, opts placementFixtureOptions) *placementF
 		cancelHub()
 		st.Close()
 	})
-	return &placementFixture{st: st, kern: kern, runtime: rt, server: hs, client: hs.Client(), tenant: tenant}
+	return &placementFixture{st: st, kern: kern, runtime: rt, server: hs, client: hs.Client(), tenant: tenant, workerID: workerID}
 }
 
 func (f *placementFixture) session(t *testing.T) uuid.UUID {
@@ -129,7 +142,7 @@ func (f *placementFixture) join(t *testing.T, session, group uuid.UUID) {
 	t.Helper()
 	if _, err := f.runtime.Service.Join(context.Background(), placement.JoinRequest{
 		TenantID: f.tenant, SessionID: session, GroupID: &group,
-		WorkerID: "http-e2e-owner", TTL: time.Minute,
+		WorkerID: f.workerID, TTL: time.Minute,
 	}); err != nil {
 		t.Fatalf("join session into group: %v", err)
 	}
@@ -169,11 +182,37 @@ func (f *placementFixture) input(t *testing.T, session uuid.UUID, requestID, tex
 		map[string]string{"text": text, "requestId": requestID})
 }
 
+func (f *placementFixture) claim(t *testing.T, session uuid.UUID) (kernel.Lease, error) {
+	t.Helper()
+	return f.kern.ClaimScope(context.Background(),
+		kernel.Scope{TenantID: f.tenant, SessionID: session}, f.workerID, time.Minute)
+}
+
+func (f *placementFixture) mustClaim(t *testing.T, session uuid.UUID) kernel.Lease {
+	t.Helper()
+	lease, err := f.claim(t, session)
+	if err != nil {
+		t.Fatalf("claim %s: %v", session, err)
+	}
+	return lease
+}
+
+func (f *placementFixture) finish(t *testing.T, session uuid.UUID, lease kernel.Lease, seq int64) {
+	t.Helper()
+	if err := f.kern.Finish(context.Background(), kernel.FinishRequest{
+		Lease: lease, Cursor: seq, ReadThrough: seq, MaxAttempts: 3,
+	}); err != nil {
+		t.Fatalf("finish %s: %v", session, err)
+	}
+}
+
 func (f *placementFixture) runRow(t *testing.T, session uuid.UUID) (status string, group *uuid.UUID, eventSeq int64) {
 	t.Helper()
 	var groupText string
 	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT status, COALESCE(group_id::text, '') FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT status, COALESCE(group_id::text, '') FROM runs
+		  WHERE tenant_id = $1 AND session_id = $2
+		  ORDER BY created_at, run_id LIMIT 1`,
 		f.tenant, session).Scan(&status, &groupText); err != nil {
 		t.Fatalf("read run row: %v", err)
 	}
@@ -190,6 +229,20 @@ func (f *placementFixture) runRow(t *testing.T, session uuid.UUID) (status strin
 	return status, group, eventSeq
 }
 
+func (f *placementFixture) runQueue(t *testing.T, session uuid.UUID) (reason, block string, queueSeq int64) {
+	t.Helper()
+	var reasonRaw, blockRaw sql.NullString
+	var seqRaw sql.NullInt64
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
+		`SELECT queue_reason, queue_block_reason, queue_seq FROM runs
+		  WHERE tenant_id = $1 AND session_id = $2
+		  ORDER BY created_at, run_id LIMIT 1`,
+		f.tenant, session).Scan(&reasonRaw, &blockRaw, &seqRaw); err != nil {
+		t.Fatalf("read run queue state: %v", err)
+	}
+	return reasonRaw.String, blockRaw.String, seqRaw.Int64
+}
+
 func (f *placementFixture) runRows(t *testing.T, session uuid.UUID) int {
 	t.Helper()
 	var n int
@@ -197,6 +250,20 @@ func (f *placementFixture) runRows(t *testing.T, session uuid.UUID) int {
 		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND session_id = $2`,
 		f.tenant, session).Scan(&n); err != nil {
 		t.Fatalf("count run rows: %v", err)
+	}
+	return n
+}
+
+func (f *placementFixture) attemptCount(t *testing.T, session uuid.UUID) int {
+	t.Helper()
+	var n int
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
+		`SELECT count(*) FROM run_attempts a
+		  WHERE a.tenant_id = $1 AND a.run_id = (
+		      SELECT run_id FROM runs WHERE tenant_id = $1 AND session_id = $2
+		      ORDER BY created_at, run_id LIMIT 1)`,
+		f.tenant, session).Scan(&n); err != nil {
+		t.Fatalf("count attempts: %v", err)
 	}
 	return n
 }
@@ -212,8 +279,9 @@ func (f *placementFixture) activeGroupRuns(t *testing.T, group uuid.UUID) int {
 	return n
 }
 
-// TestPlacementHTTPAdmitOK is the happy path: a native input is admitted into
-// the pack group, the run row carries the group, and the input commits.
+// TestPlacementHTTPAdmitOK is the new happy path: HTTP accepts the input and
+// creates a pending Run with no group; the first claim runs placement admission
+// (design 4.6), stamps the pack group and starts the attempt.
 func TestPlacementHTTPAdmitOK(t *testing.T) {
 	f := newPlacementFixture(t, placementFixtureOptions{defaultGroupRuns: 2})
 	session := f.session(t)
@@ -223,11 +291,19 @@ func TestPlacementHTTPAdmitOK(t *testing.T) {
 		t.Fatalf("input = %d %v, want 201", res.code, res.body)
 	}
 	status, groupID, seq := f.runRow(t, session)
-	if status != "pending" || groupID == nil || *groupID == uuid.Nil {
-		t.Fatalf("run row = status %q group %v, want pending with a group", status, groupID)
+	if status != "pending" || groupID != nil || seq != 1 {
+		t.Fatalf("pre-claim run = status %q group %v seq %d, want pending/no-group/seq 1", status, groupID, seq)
 	}
-	if seq != 1 {
-		t.Fatalf("user.message seq = %d, want 1", seq)
+	if n := f.attemptCount(t, session); n != 0 {
+		t.Fatalf("pre-claim attempts = %d, want 0", n)
+	}
+	lease := f.mustClaim(t, session)
+	if !lease.PendingInput {
+		t.Fatalf("claim = %+v, want pending input", lease)
+	}
+	status, groupID, _ = f.runRow(t, session)
+	if status != "running" || groupID == nil || *groupID == uuid.Nil {
+		t.Fatalf("claimed run = status %q group %v, want running with a group", status, groupID)
 	}
 	placed, err := f.runtime.Service.Store().GetPlacement(context.Background(), f.tenant, session)
 	if err != nil {
@@ -243,13 +319,83 @@ func TestPlacementHTTPAdmitOK(t *testing.T) {
 	if group.Name != placement.PackDefaultGroupName {
 		t.Fatalf("group = %q, want %q", group.Name, placement.PackDefaultGroupName)
 	}
+	if n := f.attemptCount(t, session); n != 1 {
+		t.Fatalf("claimed attempts = %d, want 1", n)
+	}
 }
 
-// TestPlacementHTTPGroupFullQueues202 is the spec's explainable admission: a
-// full group answers 202 with the durable FIFO position and an ETA derived from
-// observed attempts, commits the input (the message is durable), writes a
-// queued run row, and starts the run on promotion when a slot frees.
-func TestPlacementHTTPGroupFullQueues202(t *testing.T) {
+// TestPlacementHTTPEventsPreflight pins P1-2: POST /v1/sessions/{id}/events
+// with user.message applies Placement.Prepare before Edge.Commit. A fresh
+// session gets a placement row at accept time so the pending Run is claimable
+// in one claim instead of bouncing to placement_unavailable forever.
+func TestPlacementHTTPEventsPreflight(t *testing.T) {
+	f := newPlacementFixture(t, placementFixtureOptions{defaultGroupRuns: 2})
+	session := f.session(t)
+
+	res := f.post(t, "/v1/sessions/"+session.String()+"/events", map[string]any{
+		"kind":    "user.message",
+		"payload": map[string]any{"text": "edge hello", "requestId": "edge-fresh"},
+	})
+	if res.code != http.StatusCreated {
+		t.Fatalf("POST /events = %d %v, want 201", res.code, res.body)
+	}
+	placed, err := f.runtime.Service.Store().GetPlacement(context.Background(), f.tenant, session)
+	if err != nil {
+		t.Fatalf("placement after /events: %v", err)
+	}
+	if placed.WorkerID != f.workerID {
+		t.Fatalf("placement worker = %q, want %q", placed.WorkerID, f.workerID)
+	}
+	if status, groupID, _ := f.runRow(t, session); status != "pending" || groupID != nil {
+		t.Fatalf("pre-claim /events run = status %q group %v, want pending/no-group", status, groupID)
+	}
+	lease := f.mustClaim(t, session)
+	if !lease.PendingInput {
+		t.Fatalf("claim after /events = %+v, want pending input", lease)
+	}
+	if status, groupID, _ := f.runRow(t, session); status != "running" || groupID == nil {
+		t.Fatalf("claimed /events run = status %q group %v, want running with group", status, groupID)
+	}
+}
+
+// TestPlacementHTTPEventsRecoversMissingPlacement pins the recovery half: a
+// pending Run stranded without a placement row (accepted before the edge
+// preflight) becomes claimable after a user.message POST /events commits and
+// runs the placement preflight.
+func TestPlacementHTTPEventsRecoversMissingPlacement(t *testing.T) {
+	f := newPlacementFixture(t, placementFixtureOptions{defaultGroupRuns: 2})
+	session := f.session(t)
+	if err := f.st.EnqueueRun(context.Background(), f.tenant, session); err != nil {
+		t.Fatalf("enqueue pending run without placement: %v", err)
+	}
+	if _, err := f.runtime.Service.Store().GetPlacement(context.Background(), f.tenant, session); err == nil {
+		t.Fatal("fixture unexpectedly has a placement before /events")
+	}
+	res := f.post(t, "/v1/sessions/"+session.String()+"/events", map[string]any{
+		"kind":    "user.message",
+		"payload": map[string]any{"text": "recover", "requestId": "edge-recover"},
+	})
+	if res.code != http.StatusCreated {
+		t.Fatalf("POST /events recovery = %d %v, want 201", res.code, res.body)
+	}
+	if _, err := f.runtime.Service.Store().GetPlacement(context.Background(), f.tenant, session); err != nil {
+		t.Fatalf("placement after recovery /events: %v", err)
+	}
+	lease := f.mustClaim(t, session)
+	if lease.Scope.SessionID != session {
+		t.Fatalf("recovered claim = %+v, want session %s", lease, session)
+	}
+	status, groupID, _ := f.runRow(t, session)
+	if status != "running" || groupID == nil {
+		t.Fatalf("recovered run = status %q group %v, want running with group", status, groupID)
+	}
+}
+
+// TestPlacementHTTPGroupFullClaimQueues pins the claim-time full-group path:
+// HTTP accepts and durably commits both inputs; the second claim is the point
+// that queues it with a block reason, FIFO position and ETA, and promotion
+// makes it claimable after the holder settles.
+func TestPlacementHTTPGroupFullClaimQueues(t *testing.T) {
 	f := newPlacementFixture(t, placementFixtureOptions{})
 	group := f.group(t, "limited", 1)
 	running, waiting := f.session(t), f.session(t)
@@ -259,65 +405,68 @@ func TestPlacementHTTPGroupFullQueues202(t *testing.T) {
 	if res := f.input(t, running, "slot-1", "first"); res.code != http.StatusCreated {
 		t.Fatalf("first input = %d %v", res.code, res.body)
 	}
-	// The worker claimed the run; one observed attempt gives the queue its ETA.
-	if _, err := f.st.PoolForTest().Exec(context.Background(),
-		`UPDATE runs SET status = 'running', lease_until = now() + interval '2 seconds'
-		  WHERE tenant_id = $1 AND session_id = $2`, f.tenant, running); err != nil {
-		t.Fatal(err)
+	holder := f.mustClaim(t, running)
+	_, _, holderSeq := f.runRow(t, running)
+	if holderSeq != 1 {
+		t.Fatalf("holder user.message seq = %d, want 1", holderSeq)
 	}
 	if err := f.runtime.Service.ObserveRunDuration(context.Background(), f.tenant, running, 2*time.Second); err != nil {
 		t.Fatalf("observe duration: %v", err)
 	}
 
-	res := f.input(t, waiting, "slot-2", "second")
-	if res.code != http.StatusAccepted {
-		t.Fatalf("full-group input = %d %v, want 202", res.code, res.body)
+	if res := f.input(t, waiting, "slot-2", "second"); res.code != http.StatusCreated {
+		t.Fatalf("second input = %d %v, want 201 (durable before claim)", res.code, res.body)
 	}
-	queued, ok := res.body["queued"].(map[string]any)
-	if !ok {
-		t.Fatalf("response has no queued block: %v", res.body)
+	if status, groupID, seq := f.runRow(t, waiting); status != "pending" || groupID != nil || seq != 1 {
+		t.Fatalf("pre-claim waiting run = %q group %v seq %d, want pending/no-group/1", status, groupID, seq)
 	}
-	if position, _ := queued["position"].(float64); position != 1 {
-		t.Fatalf("queue position = %v, want 1", queued["position"])
+	if _, err := f.claim(t, waiting); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim of full-group run = %v, want ErrNoRunnable", err)
 	}
-	if eta, _ := queued["etaSeconds"].(float64); eta != 2 {
-		t.Fatalf("etaSeconds = %v, want the observed 2s", queued["etaSeconds"])
+	status, groupID, _ := f.runRow(t, waiting)
+	reason, block, queueSeq := f.runQueue(t, waiting)
+	if status != "queued" || reason != "placement" || block != "group_concurrency" ||
+		groupID == nil || *groupID != group.GroupID || queueSeq == 0 {
+		t.Fatalf("queued waiting run = status %q reason %q block %q group %v seq %d",
+			status, reason, block, groupID, queueSeq)
 	}
-	if res.header.Get("Retry-After") != "2" {
-		t.Fatalf("Retry-After = %q, want 2", res.header.Get("Retry-After"))
+	if n := f.attemptCount(t, waiting); n != 0 {
+		t.Fatalf("blocked claim attempts = %d, want 0", n)
 	}
-	status, groupID, seq := f.runRow(t, waiting)
-	if status != "queued" || groupID == nil || *groupID != group.GroupID {
-		t.Fatalf("queued run row = %q group %v, want queued in %s", status, groupID, group.GroupID)
-	}
-	if seq != 1 {
-		t.Fatalf("queued input seq = %d, want the message committed (1)", seq)
+	queued, err := f.runtime.Service.QueueState(context.Background(), f.tenant, waiting)
+	if err != nil || !queued.Queued || queued.Position != 1 || queued.Active != 1 || queued.Limit != 1 ||
+		queued.GroupID != group.GroupID || !queued.ETA.Known || queued.ETA.Wait != 2*time.Second {
+		t.Fatalf("queue state = %+v err=%v, want position 1 active 1 limit 1 eta 2s", queued, err)
 	}
 	if got := f.activeGroupRuns(t, group.GroupID); got != 1 {
 		t.Fatalf("active group runs = %d, want 1 (the queued row holds no slot)", got)
 	}
 
-	// The running attempt settles: the settlement hook promotes the FIFO head.
-	if _, err := f.st.PoolForTest().Exec(context.Background(),
-		`UPDATE runs SET status = 'done', lease_until = NULL WHERE tenant_id = $1 AND session_id = $2`,
-		f.tenant, running); err != nil {
-		t.Fatal(err)
+	// The running attempt settles; promotion makes the queued head pending and
+	// the next claim re-runs admission and starts it.
+	f.finish(t, running, holder, holderSeq)
+	promoted, err := f.runtime.Service.PromoteQueued(context.Background(), f.tenant)
+	if err != nil || len(promoted) != 1 || promoted[0].SessionID != waiting {
+		t.Fatalf("promotion = %+v err=%v, want waiting promoted", promoted, err)
 	}
-	f.runtime.Gate.RunSettled(context.Background(),
-		kernel.Scope{TenantID: f.tenant, SessionID: running}, "done", 2*time.Second)
 	status, _, _ = f.runRow(t, waiting)
 	if status != "pending" {
 		t.Fatalf("run after promotion = %q, want pending", status)
 	}
+	waitingLease := f.mustClaim(t, waiting)
+	if !waitingLease.PendingInput {
+		t.Fatalf("promoted claim = %+v, want pending input", waitingLease)
+	}
 	if got := f.activeGroupRuns(t, group.GroupID); got != 1 {
-		t.Fatalf("active group runs after promotion = %d, want 1", got)
+		t.Fatalf("active group runs after promotion/claim = %d, want 1", got)
 	}
 }
 
-// TestPlacementHTTPTenantQuotaAcrossGroups429 proves grouping cannot oversell
-// the tenant quota: two groups, one tenant limit, the second run is refused
-// with the tenant reason and frees after the first becomes terminal.
-func TestPlacementHTTPTenantQuotaAcrossGroups429(t *testing.T) {
+// TestPlacementHTTPTenantQuotaAcrossGroups proves grouping cannot oversell the
+// tenant quota under claim-time admission: both inputs are committed durably,
+// the second claim blocks with tenant_quota, and after the holder settles
+// promotion + claim admit it.
+func TestPlacementHTTPTenantQuotaAcrossGroups(t *testing.T) {
 	f := newPlacementFixture(t, placementFixtureOptions{tenantRunLimit: 1})
 	groupA := f.group(t, "quota-a", 0)
 	groupB := f.group(t, "quota-b", 0)
@@ -328,30 +477,42 @@ func TestPlacementHTTPTenantQuotaAcrossGroups429(t *testing.T) {
 	if res := f.input(t, sessionA, "quota-a-1", "a"); res.code != http.StatusCreated {
 		t.Fatalf("group A input = %d %v", res.code, res.body)
 	}
-	res := f.input(t, sessionB, "quota-b-1", "b")
-	if res.code != http.StatusTooManyRequests {
-		t.Fatalf("cross-group input = %d %v, want 429", res.code, res.body)
+	holder := f.mustClaim(t, sessionA)
+	_, _, holderSeq := f.runRow(t, sessionA)
+
+	if res := f.input(t, sessionB, "quota-b-1", "b"); res.code != http.StatusCreated {
+		t.Fatalf("cross-group input = %d %v, want 201 (durable before claim)", res.code, res.body)
 	}
-	if reason, _ := res.body["reason"].(string); reason != string(placement.CapacityTenant) {
-		t.Fatalf("reason = %v, want %s", res.body["reason"], placement.CapacityTenant)
+	if _, err := f.claim(t, sessionB); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim under spent tenant quota = %v, want ErrNoRunnable", err)
 	}
-	if res.header.Get("Retry-After") == "" {
-		t.Fatal("tenant quota refusal missing Retry-After")
+	status, groupID, _ := f.runRow(t, sessionB)
+	reason, block, _ := f.runQueue(t, sessionB)
+	if status != "queued" || reason != "placement" || block != "tenant_quota" ||
+		groupID == nil || *groupID != groupB.GroupID {
+		t.Fatalf("quota-blocked run = status %q reason %q block %q group %v",
+			status, reason, block, groupID)
+	}
+	if n := f.attemptCount(t, sessionB); n != 0 {
+		t.Fatalf("quota-blocked attempts = %d, want 0", n)
 	}
 
-	if _, err := f.st.PoolForTest().Exec(context.Background(),
-		`UPDATE runs SET status = 'failed' WHERE tenant_id = $1 AND session_id = $2`,
-		f.tenant, sessionA); err != nil {
-		t.Fatal(err)
+	f.finish(t, sessionA, holder, holderSeq)
+	promoted, err := f.runtime.Service.PromoteQueued(context.Background(), f.tenant)
+	if err != nil || len(promoted) != 1 || promoted[0].SessionID != sessionB {
+		t.Fatalf("promotion after quota release = %+v err=%v, want session B", promoted, err)
 	}
-	if res := f.input(t, sessionB, "quota-b-2", "b"); res.code != http.StatusCreated {
-		t.Fatalf("group B after release = %d %v, want 201", res.code, res.body)
+	f.mustClaim(t, sessionB)
+	status, groupID, _ = f.runRow(t, sessionB)
+	if status != "running" || groupID == nil || *groupID != groupB.GroupID {
+		t.Fatalf("session B after claim = status %q group %v, want running in %s", status, groupID, groupB.GroupID)
 	}
 }
 
-// TestPlacementHTTPConcurrentAdmissionsNoOversell fires concurrent HTTP inputs:
-// exactly the group limit holds slots, the rest queue (202), and every input is
-// durable (a queued run is stored work, not a dropped message).
+// TestPlacementHTTPConcurrentAdmissionsNoOversell fires concurrent HTTP inputs
+// (all 201 durable) and then concurrent claims: exactly the group limit starts
+// attempts, the rest become queued/placement with no attempt, and no input or
+// slot is lost.
 func TestPlacementHTTPConcurrentAdmissionsNoOversell(t *testing.T) {
 	f := newPlacementFixture(t, placementFixtureOptions{})
 	const limit = 3
@@ -362,7 +523,7 @@ func TestPlacementHTTPConcurrentAdmissionsNoOversell(t *testing.T) {
 		sessions[i] = f.session(t)
 		f.join(t, sessions[i], group.GroupID)
 	}
-	var admitted, queued, other int
+	var other int
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for i, session := range sessions {
@@ -371,23 +532,46 @@ func TestPlacementHTTPConcurrentAdmissionsNoOversell(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			res := f.input(t, session, fmt.Sprintf("race-%d", i), "race")
-			mu.Lock()
-			defer mu.Unlock()
-			switch res.code {
-			case http.StatusCreated:
-				admitted++
-			case http.StatusAccepted:
-				queued++
-			default:
+			if res.code != http.StatusCreated {
+				mu.Lock()
 				other++
-				t.Errorf("race input %d = %d %v", i, res.code, res.body)
+				mu.Unlock()
+				t.Errorf("race input %d = %d %v, want 201", i, res.code, res.body)
 			}
 		}()
 	}
 	wg.Wait()
-	if admitted != limit || queued != attempts-limit || other != 0 {
-		t.Fatalf("admitted=%d queued=%d other=%d, want %d/%d/0",
-			admitted, queued, other, limit, attempts-limit)
+	if other != 0 {
+		t.Fatalf("unexpected HTTP failures = %d", other)
+	}
+	if got := f.runRows(t, sessions[0]); got != 1 {
+		t.Fatalf("runs per session = %d, want 1", got)
+	}
+
+	var admitted, blocked, claimErrors int
+	for _, session := range sessions {
+		session := session
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := f.claim(t, session)
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case err == nil:
+				admitted++
+			case errors.Is(err, kernel.ErrNoRunnable):
+				blocked++
+			default:
+				claimErrors++
+				t.Errorf("claim %s: %v", session, err)
+			}
+		}()
+	}
+	wg.Wait()
+	if admitted != limit || blocked != attempts-limit || claimErrors != 0 {
+		t.Fatalf("admitted=%d blocked=%d errors=%d, want %d/%d/0",
+			admitted, blocked, claimErrors, limit, attempts-limit)
 	}
 	if got := f.activeGroupRuns(t, group.GroupID); got != limit {
 		t.Fatalf("active runs in group = %d, want %d", got, limit)
@@ -399,7 +583,8 @@ func TestPlacementHTTPConcurrentAdmissionsNoOversell(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2 AND status = 'queued'`,
+		`SELECT count(*) FROM runs WHERE tenant_id = $1 AND group_id = $2 AND status = 'queued'
+		    AND queue_reason = 'placement' AND queue_block_reason = 'group_concurrency'`,
 		f.tenant, group.GroupID).Scan(&waiting); err != nil {
 		t.Fatal(err)
 	}
@@ -415,12 +600,22 @@ func TestPlacementHTTPConcurrentAdmissionsNoOversell(t *testing.T) {
 	if waiting != attempts-limit {
 		t.Fatalf("queued rows = %d, want %d", waiting, attempts-limit)
 	}
+	var activeAttempts int
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
+		`SELECT count(*) FROM run_attempts a
+		  JOIN runs r ON r.tenant_id = a.tenant_id AND r.run_id = a.run_id
+		 WHERE r.tenant_id = $1 AND r.group_id = $2
+		   AND a.status IN ('running', 'canceling')`,
+		f.tenant, group.GroupID).Scan(&activeAttempts); err != nil {
+		t.Fatal(err)
+	}
+	if activeAttempts != limit {
+		t.Fatalf("active attempts = %d, want %d", activeAttempts, limit)
+	}
 }
 
 // TestPlacementHTTPCancelReleasesSlot settles a claimed run through the
-// kernel's cancel outcome and proves the slot is free: the next session's input
-// is admitted. The cancel path is the worker's Finish(cancelled), which the
-// product cancel endpoint drives.
+// kernel's cancel outcome and proves the slot is free for the next claim.
 func TestPlacementHTTPCancelReleasesSlot(t *testing.T) {
 	f := newPlacementFixture(t, placementFixtureOptions{})
 	group := f.group(t, "cancel", 1)
@@ -432,12 +627,10 @@ func TestPlacementHTTPCancelReleasesSlot(t *testing.T) {
 		t.Fatalf("input = %d %v", res.code, res.body)
 	}
 	ctx := context.Background()
-	lease, err := f.kern.ClaimScope(ctx, kernel.Scope{TenantID: f.tenant, SessionID: cancelled}, "worker-cancel", 30*time.Second)
-	if err != nil {
-		t.Fatalf("claim run: %v", err)
-	}
+	lease := f.mustClaim(t, cancelled)
+	_, _, seq := f.runRow(t, cancelled)
 	if err := f.kern.Finish(ctx, kernel.FinishRequest{
-		Lease: lease, Err: nil, MaxAttempts: 3, Cancelled: true,
+		Lease: lease, Cursor: seq, ReadThrough: seq, Err: nil, MaxAttempts: 3, Cancelled: true,
 	}); err != nil {
 		t.Fatalf("cancel finish: %v", err)
 	}
@@ -445,16 +638,26 @@ func TestPlacementHTTPCancelReleasesSlot(t *testing.T) {
 	if status != "failed" {
 		t.Fatalf("cancelled run status = %q, want failed (the terminal policy)", status)
 	}
+	if got := f.activeGroupRuns(t, group.GroupID); got != 0 {
+		t.Fatalf("active group runs after cancel = %d, want 0", got)
+	}
 	if res := f.input(t, next, "cancel-2", "after cancel"); res.code != http.StatusCreated {
 		t.Fatalf("input after cancel = %d %v, want 201", res.code, res.body)
 	}
+	nextLease := f.mustClaim(t, next)
+	if nextLease.Scope.SessionID != next {
+		t.Fatalf("claim after cancel = %+v, want next session", nextLease)
+	}
+	status, groupID, _ := f.runRow(t, next)
+	if status != "running" || groupID == nil || *groupID != group.GroupID {
+		t.Fatalf("next run = status %q group %v, want running in %s", status, groupID, group.GroupID)
+	}
 }
 
-// TestPlacementHTTPCrashPendingConverges simulates a crash between admission
-// and the input commit (the pending row the gate writes), then restarts: the
-// pending row is claimable, an empty attempt settles it, and the queued next
-// input is promoted. The input that arrived while the stale row held the slot
-// is durable in the queue, not refused.
+// TestPlacementHTTPCrashPendingConverges simulates a stale pending Run created
+// without input (the legacy facility path), then proves a new input is durably
+// accepted, its claim queues behind the stale holder, and after the stale run
+// settles promotion makes it claimable.
 func TestPlacementHTTPCrashPendingConverges(t *testing.T) {
 	f := newPlacementFixture(t, placementFixtureOptions{})
 	group := f.group(t, "crash", 1)
@@ -462,8 +665,6 @@ func TestPlacementHTTPCrashPendingConverges(t *testing.T) {
 	f.join(t, stale, group.GroupID)
 	f.join(t, next, group.GroupID)
 
-	// The gate admitted the run, then the process died before the kernel
-	// commit: a pending row exists with no user.message.
 	admission, err := f.runtime.Gate.Admit(context.Background(), f.tenant, stale)
 	if err != nil {
 		t.Fatalf("admit before crash: %v", err)
@@ -473,47 +674,54 @@ func TestPlacementHTTPCrashPendingConverges(t *testing.T) {
 		t.Fatalf("pre-crash run = %q group %v seq %d", status, groupID, seq)
 	}
 	res := f.input(t, next, "crash-next", "blocked while the stale run holds the slot")
-	if res.code != http.StatusAccepted {
-		t.Fatalf("input while stale pending run holds the slot = %d %v, want 202 queued", res.code, res.body)
+	if res.code != http.StatusCreated {
+		t.Fatalf("input while stale pending run holds the slot = %d %v, want 201", res.code, res.body)
 	}
-	if status, _, seq := f.runRow(t, next); status != "queued" || seq != 1 {
-		t.Fatalf("next run = %q seq %d, want queued with the input committed", status, seq)
+	if status, groupID, seq := f.runRow(t, next); status != "pending" || groupID != nil || seq != 1 {
+		t.Fatalf("next run before claim = %q group %v seq %d, want pending/no-group/1", status, groupID, seq)
+	}
+	if _, err := f.claim(t, next); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim behind stale holder = %v, want ErrNoRunnable", err)
+	}
+	status, groupID, _ = f.runRow(t, next)
+	reason, block, _ := f.runQueue(t, next)
+	if status != "queued" || reason != "placement" || block != "group_concurrency" ||
+		groupID == nil || *groupID != group.GroupID {
+		t.Fatalf("blocked next run = status %q reason %q block %q group %v", status, reason, block, groupID)
 	}
 
-	// Restart: a worker reclaims the pending row, sees no owed input, and
-	// settles it. The empty attempt is not a leaked slot, and the settlement
-	// hook promotes the queued input.
+	// Restart: a worker claims the stale pending row, sees no owed input, and
+	// settles it; promotion makes the queued input pending.
 	ctx := context.Background()
-	lease, err := f.kern.ClaimScope(ctx, kernel.Scope{TenantID: f.tenant, SessionID: stale}, "worker-restarted", 30*time.Second)
-	if err != nil {
-		t.Fatalf("restart claim: %v", err)
-	}
+	lease := f.mustClaim(t, stale)
 	if err := f.kern.Finish(ctx, kernel.FinishRequest{Lease: lease, MaxAttempts: 3}); err != nil {
 		t.Fatalf("restart settle: %v", err)
 	}
-	f.runtime.Gate.RunSettled(ctx, kernel.Scope{TenantID: f.tenant, SessionID: stale}, "done", 0)
 	status, _, _ = f.runRow(t, stale)
 	if status != "done" {
 		t.Fatalf("stale run after restart = %q, want done", status)
 	}
-	if status, _, _ := f.runRow(t, next); status != "pending" {
-		t.Fatalf("queued run after restart = %q, want pending (promoted)", status)
+	promoted, err := f.runtime.Service.PromoteQueued(ctx, f.tenant)
+	if err != nil || len(promoted) != 1 || promoted[0].SessionID != next {
+		t.Fatalf("promotion after restart = %+v err=%v, want next promoted", promoted, err)
 	}
+	status, _, _ = f.runRow(t, next)
+	if status != "pending" {
+		t.Fatalf("queued run after promotion = %q, want pending", status)
+	}
+	f.mustClaim(t, next)
 	if got := f.activeGroupRuns(t, group.GroupID); got != 1 {
 		t.Fatalf("active runs after convergence = %d, want the promoted run (1)", got)
 	}
 	if res := f.input(t, next, "crash-next-2", "after restart"); res.code != http.StatusCreated {
-		t.Fatalf("input after restart = %d %v, want 201 (the session is already admitted)", res.code, res.body)
+		t.Fatalf("input after restart = %d %v, want 201", res.code, res.body)
 	}
 }
 
-// TestPlacementHTTPDrainingGroup409 is the line-level check for
-// writePlacementError's *Conflict branch: a draining group is a placement
-// decision, not a capacity refusal, and the edge must answer 409 with the
-// reason and group id while still storing nothing. The service-level tests
-// already pin the typed error; this one drives it through the real HTTP
-// handler, the production wiring and PostgreSQL.
-func TestPlacementHTTPDrainingGroup409(t *testing.T) {
+// TestPlacementHTTPDrainingGroupClaimBlocks proves a draining group is a
+// claim-time placement block (group_status) instead of an HTTP refusal: the
+// input commits durably, the claim queues it, and no attempt/slot is taken.
+func TestPlacementHTTPDrainingGroupClaimBlocks(t *testing.T) {
 	f := newPlacementFixture(t, placementFixtureOptions{})
 	group := f.group(t, "draining", 2)
 	session := f.session(t)
@@ -523,44 +731,48 @@ func TestPlacementHTTPDrainingGroup409(t *testing.T) {
 	}
 
 	res := f.input(t, session, "draining-1", "hello")
-	if res.code != http.StatusConflict {
-		t.Fatalf("input into a draining group = %d %v, want 409", res.code, res.body)
+	if res.code != http.StatusCreated {
+		t.Fatalf("input into a draining group = %d %v, want 201 (durable)", res.code, res.body)
 	}
-	if reason, _ := res.body["reason"].(string); reason != string(placement.ReasonGroupDraining) {
-		t.Fatalf("reason = %v, want %s", res.body["reason"], placement.ReasonGroupDraining)
+	if _, err := f.claim(t, session); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim into draining group = %v, want ErrNoRunnable", err)
 	}
-	if got, _ := res.body["groupId"].(string); got != group.GroupID.String() {
-		t.Fatalf("groupId = %q, want %s", got, group.GroupID)
+	status, groupID, seq := f.runRow(t, session)
+	reason, block, _ := f.runQueue(t, session)
+	if status != "queued" || reason != "placement" || block != "group_status" ||
+		groupID == nil || *groupID != group.GroupID || seq != 1 {
+		t.Fatalf("draining run = status %q reason %q block %q group %v seq %d",
+			status, reason, block, groupID, seq)
 	}
-	if res.header.Get("Retry-After") != "" {
-		t.Fatalf("conflict carried Retry-After %q; only a capacity refusal does", res.header.Get("Retry-After"))
+	if n := f.attemptCount(t, session); n != 0 {
+		t.Fatalf("draining claim attempts = %d, want 0", n)
 	}
-	var seq int64
-	if err := f.st.PoolForTest().QueryRow(context.Background(),
-		`SELECT COALESCE(max(seq), 0) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
-		f.tenant, session).Scan(&seq); err != nil {
-		t.Fatal(err)
-	}
-	if seq != 0 || f.runRows(t, session) != 0 {
-		t.Fatalf("refused input wrote user.message seq %d / %d run rows; a conflict stores nothing", seq, f.runRows(t, session))
+	if got := f.activeGroupRuns(t, group.GroupID); got != 0 {
+		t.Fatalf("active runs in draining group = %d, want 0", got)
 	}
 }
 
-// TestPlacementHTTPTriggerRunGated covers the second enqueue door: POST /run
-// has no user.message, so it admits through the same gate explicitly. A full
-// group answers 202 with the queue position (the run starts on promotion).
-func TestPlacementHTTPTriggerRunGated(t *testing.T) {
+// TestPlacementHTTPTriggerRunClaimGated covers the second enqueue door: POST
+// /run answers 202 enqueued and creates a pending Run; the first claim applies
+// admission, queues when the group is full, and promotion + claim start it.
+func TestPlacementHTTPTriggerRunClaimGated(t *testing.T) {
 	f := newPlacementFixture(t, placementFixtureOptions{})
 	group := f.group(t, "trigger", 1)
 	first, second := f.session(t), f.session(t)
 	f.join(t, first, group.GroupID)
 	f.join(t, second, group.GroupID)
 
-	if res := f.post(t, "/v1/sessions/"+first.String()+"/run", map[string]any{}); res.code != http.StatusAccepted {
-		t.Fatalf("trigger first = %d %v, want 202", res.code, res.body)
+	firstRes := f.post(t, "/v1/sessions/"+first.String()+"/run", map[string]any{})
+	if firstRes.code != http.StatusAccepted {
+		t.Fatalf("trigger first = %d %v, want 202", firstRes.code, firstRes.body)
 	}
-	// One observed attempt: the queued /run answer must carry the same ETA
-	// fields (etaSamples/etaBasis) as input/retry, not a reduced body.
+	if enqueued, _ := firstRes.body["enqueued"].(bool); !enqueued {
+		t.Fatalf("trigger first body = %v, want enqueued true", firstRes.body)
+	}
+	firstLease := f.mustClaim(t, first)
+	if status, groupID, _ := f.runRow(t, first); status != "running" || groupID == nil || *groupID != group.GroupID {
+		t.Fatalf("trigger first after claim = %q group %v, want running in %s", status, groupID, group.GroupID)
+	}
 	if _, err := f.st.PoolForTest().Exec(context.Background(),
 		`INSERT INTO run_duration_samples (tenant_id, group_id, duration_ms)
 		 VALUES ($1, $2, 4000)`, f.tenant, group.GroupID); err != nil {
@@ -568,42 +780,38 @@ func TestPlacementHTTPTriggerRunGated(t *testing.T) {
 	}
 	res := f.post(t, "/v1/sessions/"+second.String()+"/run", map[string]any{})
 	if res.code != http.StatusAccepted {
-		t.Fatalf("trigger second = %d %v, want 202 queued", res.code, res.body)
+		t.Fatalf("trigger second = %d %v, want 202 enqueued", res.code, res.body)
 	}
-	queued, ok := res.body["queued"].(map[string]any)
-	if !ok {
-		t.Fatalf("trigger response has no queued block: %v", res.body)
+	if status, groupID, _ := f.runRow(t, second); status != "pending" || groupID != nil {
+		t.Fatalf("trigger second before claim = %q group %v, want pending/no-group", status, groupID)
 	}
-	// The exact contract input/retry render through queuedAdmissionBody.
-	if position, _ := queued["position"].(float64); position != 1 {
-		t.Fatalf("trigger queue position = %v, want 1", queued["position"])
+	if _, err := f.claim(t, second); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim second trigger = %v, want ErrNoRunnable", err)
 	}
-	if active, _ := queued["active"].(float64); active != 1 {
-		t.Fatalf("trigger queue active = %v, want 1", queued["active"])
+	queued, err := f.runtime.Service.QueueState(context.Background(), f.tenant, second)
+	if err != nil || !queued.Queued || queued.Position != 1 || queued.Active != 1 || queued.Limit != 1 {
+		t.Fatalf("trigger queue state = %+v err=%v, want queued position 1 active 1 limit 1", queued, err)
 	}
-	if limit, _ := queued["limit"].(float64); limit != 1 {
-		t.Fatalf("trigger queue limit = %v, want 1", queued["limit"])
+	if !queued.ETA.Known || queued.ETA.Wait != 4*time.Second || queued.ETA.Samples != 1 || queued.ETA.Basis != "group" {
+		t.Fatalf("trigger queue ETA = %+v, want known/4s/1/group", queued.ETA)
 	}
-	if known, _ := queued["etaKnown"].(bool); !known {
-		t.Fatalf("trigger etaKnown = %v, want true from the observed sample", queued["etaKnown"])
-	}
-	if seconds, _ := queued["etaSeconds"].(float64); seconds != 4 {
-		t.Fatalf("trigger etaSeconds = %v, want 4", queued["etaSeconds"])
-	}
-	if samples, _ := queued["etaSamples"].(float64); samples != 1 {
-		t.Fatalf("trigger etaSamples = %v, want 1 (same helper as input/retry)", queued["etaSamples"])
-	}
-	if basis, _ := queued["etaBasis"].(string); basis != "group" {
-		t.Fatalf("trigger etaBasis = %v, want group", queued["etaBasis"])
-	}
-	if got, _ := queued["groupId"].(string); got != group.GroupID.String() {
-		t.Fatalf("trigger groupId = %q, want %s", got, group.GroupID)
-	}
-	if got := res.header.Get("Retry-After"); got != "4" {
-		t.Fatalf("trigger Retry-After = %q, want 4", got)
+	if queued.GroupID != group.GroupID {
+		t.Fatalf("trigger queue group = %s, want %s", queued.GroupID, group.GroupID)
 	}
 	if status, _, _ := f.runRow(t, second); status != "queued" {
 		t.Fatalf("triggered run status = %q, want queued", status)
+	}
+	// The trigger run has no user.message; finishing it frees the slot.
+	if err := f.kern.Finish(context.Background(), kernel.FinishRequest{Lease: firstLease, MaxAttempts: 3}); err != nil {
+		t.Fatalf("finish first trigger: %v", err)
+	}
+	promoted, err := f.runtime.Service.PromoteQueued(context.Background(), f.tenant)
+	if err != nil || len(promoted) != 1 || promoted[0].SessionID != second {
+		t.Fatalf("promotion after trigger release = %+v err=%v, want second", promoted, err)
+	}
+	f.mustClaim(t, second)
+	if status, groupID, _ := f.runRow(t, second); status != "running" || groupID == nil || *groupID != group.GroupID {
+		t.Fatalf("second trigger after promotion = %q group %v, want running", status, groupID)
 	}
 }
 
@@ -647,10 +855,11 @@ func TestPlacementHTTPMemoryRefusalDiagnostics(t *testing.T) {
 	}
 }
 
-// TestPlacementHTTPMemoryEstimateUnavailable501 is the honest configuration
-// failure: a memory-bounded group with no estimator answers 501 with the typed
-// reason instead of packing with an invented number.
-func TestPlacementHTTPMemoryEstimateUnavailable501(t *testing.T) {
+// TestPlacementHTTPMemoryEstimateUnavailableAtClaim pins the fail-closed memory
+// contract at the claim: HTTP accepts the durable input, the claim sees the
+// bounded group without an estimate and terminalizes the Run failed with
+// run.admission_failed (no attempt, no run.finished).
+func TestPlacementHTTPMemoryEstimateUnavailableAtClaim(t *testing.T) {
 	f := newPlacementFixture(t, placementFixtureOptions{})
 	group, err := f.runtime.Service.CreateGroup(context.Background(), placement.GroupSpec{
 		TenantID: f.tenant, Name: "memory-bounded", MaxConcurrentRuns: 2, MemoryLimitBytes: 64 << 20,
@@ -662,13 +871,50 @@ func TestPlacementHTTPMemoryEstimateUnavailable501(t *testing.T) {
 	f.join(t, session, group.GroupID)
 
 	res := f.input(t, session, "memory-1", "hello")
-	if res.code != http.StatusNotImplemented {
-		t.Fatalf("memory-bounded input = %d %v, want 501", res.code, res.body)
+	if res.code != http.StatusCreated {
+		t.Fatalf("memory-bounded input = %d %v, want 201 (durable before claim)", res.code, res.body)
 	}
-	if reason, _ := res.body["reason"].(string); reason != string(placement.ReasonMemoryEstimateUnavailable) {
-		t.Fatalf("reason = %v, want %s", res.body["reason"], placement.ReasonMemoryEstimateUnavailable)
+	if _, err := f.claim(t, session); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim without memory estimate = %v, want ErrNoRunnable", err)
 	}
-	if f.runRows(t, session) != 0 {
-		t.Fatal("a 501 admission wrote a run row")
+	status, _, seq := f.runRow(t, session)
+	if status != "failed" || seq != 1 {
+		t.Fatalf("memory-failed run = status %q seq %d, want failed with committed input", status, seq)
+	}
+	var lastError string
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
+		`SELECT COALESCE(last_error, '') FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		f.tenant, session).Scan(&lastError); err != nil {
+		t.Fatal(err)
+	}
+	if lastError != string(placement.ReasonMemoryEstimateUnavailable) {
+		t.Fatalf("last_error = %q, want %s", lastError, placement.ReasonMemoryEstimateUnavailable)
+	}
+	if n := f.attemptCount(t, session); n != 0 {
+		t.Fatalf("admission-failed attempts = %d, want 0", n)
+	}
+	var admissionEvents, finishedEvents int
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
+		`SELECT count(*) FILTER (WHERE kind = 'run.admission_failed'),
+		        count(*) FILTER (WHERE kind = 'run.finished')
+		   FROM events WHERE tenant_id = $1 AND session_id = $2`,
+		f.tenant, session).Scan(&admissionEvents, &finishedEvents); err != nil {
+		t.Fatal(err)
+	}
+	if admissionEvents != 1 || finishedEvents != 0 {
+		t.Fatalf("events admission_failed=%d run.finished=%d, want 1/0", admissionEvents, finishedEvents)
+	}
+	var outcome, reason string
+	if err := f.st.PoolForTest().QueryRow(context.Background(),
+		`SELECT payload->>'outcome', payload->>'reason' FROM events
+		  WHERE tenant_id = $1 AND session_id = $2 AND kind = 'run.admission_failed'`,
+		f.tenant, session).Scan(&outcome, &reason); err != nil {
+		t.Fatal(err)
+	}
+	if outcome != "admission_unschedulable" || reason != string(placement.ReasonMemoryEstimateUnavailable) {
+		t.Fatalf("run.admission_failed = outcome %q reason %q", outcome, reason)
+	}
+	if got := f.activeGroupRuns(t, group.GroupID); got != 0 {
+		t.Fatalf("active runs after admission failure = %d, want 0", got)
 	}
 }
