@@ -16,7 +16,7 @@
 </style></head>
 <body>
 <h1>Keel S2-B — settings secondary navigation and legacy shell removal</h1>
-<p class="muted">Change <code>keel-s2-sg-shell</code> S2-B (#528), pinned Solid Glass <code>NativeShell</code> consumed as-is (Owner 2026-12-19). Before = <code>82616bbc9bc4e607da41de1a20d0f841a834509b</code> packaged web (S2-A NativeShell + legacy settings rails/card), after = <code>425ff4b5cc2c4a27ee06e3413d720cae6d2a7f7a</code> packaged web; changed-file audit against <code>82616bbc</code>; generated 2026-12-20T19:31:48.356Z.</p>
+<p class="muted">Change <code>keel-s2-sg-shell</code> S2-B (#528), pinned Solid Glass <code>NativeShell</code> consumed as-is (Owner 2026-12-19). Before = <code>82616bbc9bc4e607da41de1a20d0f841a834509b</code> packaged web (S2-A NativeShell + legacy settings rails/card), after = <code>ac7c2d13698de316f6497d32358b33cb1287d8f7</code> packaged web; changed-file audit against <code>82616bbc</code>; generated 2026-12-20T19:49:25.924Z.</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>160</b></div>
   <div class="card"><span class="muted">special captures</span><b>18</b></div>
@@ -24,7 +24,7 @@
   <div class="card"><span class="muted">UNCOVERED</span><b>0</b></div>
   <div class="card"><span class="muted">source dirty</span><b>0</b></div>
 </div>
-<p class="muted">Matrix: 390x844 + 768x900 + 1024x900 + 1280x900 + 1440x900 · light/dark · zh/en · settings-home, settings-models, settings-skills, settings-account. Build package hashes: before <code>dfe6159a3a6d27af</code> / after <code>1cca063b9082563b</code>. Source dirty at capture: [].</p>
+<p class="muted">Matrix: 390x844 + 768x900 + 1024x900 + 1280x900 + 1440x900 · light/dark · zh/en · settings-home, settings-models, settings-skills, settings-account. Build package hashes: before <code>dfe6159a3a6d27af</code> / after <code>05abdb71364fafc8</code>. Source dirty at capture: [].</p>
 <h2>Assertions (all passed)</h2>
 <table><thead><tr><th>result</th><th>assertion</th><th>detail</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>before/settings-home/390/light/zh: settings screen rendered with text</td><td>textLength=224 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>before/settings-home/390/light/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN expected=zh-CN</td></tr>
@@ -710,7 +710,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-account/390/dark/en: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/390/dark/en: content section tabs follow the declared layout</td><td>tabs=true count=4 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/390/dark/en: account section rendered</td><td>account=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/light/zh: settings screen rendered with text</td><td>textLength=371 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/light/zh: settings screen rendered with text</td><td>textLength=365 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN expected=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/zh: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/zh: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -722,7 +722,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/zh: content column is bounded beside the shell columns</td><td>content={&quot;x&quot;:392,&quot;y&quot;:92,&quot;width&quot;:376,&quot;height&quot;:808,&quot;right&quot;:768,&quot;bottom&quot;:900}</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/zh: the home is the content group map</td><td>home=true body=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/zh: the home has no section tab strip</td><td>tabs=false</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/light/zh: settings screen rendered with text</td><td>textLength=1325 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/light/zh: settings screen rendered with text</td><td>textLength=1319 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN expected=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/zh: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/zh: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -735,7 +735,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/zh: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/zh: content section tabs follow the declared layout</td><td>tabs=true count=2 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/zh: models section rendered</td><td>current=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/zh: settings screen rendered with text</td><td>textLength=363 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/zh: settings screen rendered with text</td><td>textLength=357 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN expected=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/zh: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/zh: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -748,7 +748,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/zh: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/zh: content section tabs follow the declared layout</td><td>tabs=true count=4 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/zh: skills section rendered</td><td>skills=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/light/zh: settings screen rendered with text</td><td>textLength=263 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/light/zh: settings screen rendered with text</td><td>textLength=257 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN expected=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/zh: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/zh: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -761,7 +761,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/zh: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/zh: content section tabs follow the declared layout</td><td>tabs=true count=4 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/zh: account section rendered</td><td>account=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/zh: settings screen rendered with text</td><td>textLength=371 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/zh: settings screen rendered with text</td><td>textLength=365 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN expected=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/zh: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/zh: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -773,7 +773,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/zh: content column is bounded beside the shell columns</td><td>content={&quot;x&quot;:392,&quot;y&quot;:92,&quot;width&quot;:376,&quot;height&quot;:808,&quot;right&quot;:768,&quot;bottom&quot;:900}</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/zh: the home is the content group map</td><td>home=true body=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/zh: the home has no section tab strip</td><td>tabs=false</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/zh: settings screen rendered with text</td><td>textLength=1325 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/zh: settings screen rendered with text</td><td>textLength=1319 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN expected=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/zh: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/zh: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -786,7 +786,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/zh: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/zh: content section tabs follow the declared layout</td><td>tabs=true count=2 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/zh: models section rendered</td><td>current=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/zh: settings screen rendered with text</td><td>textLength=363 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/zh: settings screen rendered with text</td><td>textLength=357 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN expected=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/zh: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/zh: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -799,7 +799,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/zh: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/zh: content section tabs follow the declared layout</td><td>tabs=true count=4 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/zh: skills section rendered</td><td>skills=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/zh: settings screen rendered with text</td><td>textLength=263 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/zh: settings screen rendered with text</td><td>textLength=257 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN expected=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/zh: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/zh: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -812,7 +812,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/zh: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/zh: content section tabs follow the declared layout</td><td>tabs=true count=4 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/zh: account section rendered</td><td>account=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/light/en: settings screen rendered with text</td><td>textLength=987 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/light/en: settings screen rendered with text</td><td>textLength=969 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/en: &lt;html lang&gt; matches capture locale</td><td>lang=en expected=en</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/en: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/en: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -824,7 +824,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/en: content column is bounded beside the shell columns</td><td>content={&quot;x&quot;:392,&quot;y&quot;:92,&quot;width&quot;:376,&quot;height&quot;:808,&quot;right&quot;:768,&quot;bottom&quot;:900}</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/en: the home is the content group map</td><td>home=true body=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/light/en: the home has no section tab strip</td><td>tabs=false</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/light/en: settings screen rendered with text</td><td>textLength=2115 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/light/en: settings screen rendered with text</td><td>textLength=2091 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/en: &lt;html lang&gt; matches capture locale</td><td>lang=en expected=en</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/en: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/en: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -837,7 +837,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/en: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/en: content section tabs follow the declared layout</td><td>tabs=true count=2 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/light/en: models section rendered</td><td>current=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/en: settings screen rendered with text</td><td>textLength=608 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/en: settings screen rendered with text</td><td>textLength=590 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/en: &lt;html lang&gt; matches capture locale</td><td>lang=en expected=en</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/en: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/en: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -850,7 +850,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/en: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/en: content section tabs follow the declared layout</td><td>tabs=true count=4 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/light/en: skills section rendered</td><td>skills=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/light/en: settings screen rendered with text</td><td>textLength=511 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/light/en: settings screen rendered with text</td><td>textLength=484 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/en: &lt;html lang&gt; matches capture locale</td><td>lang=en expected=en</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/en: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/en: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -863,7 +863,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/en: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/en: content section tabs follow the declared layout</td><td>tabs=true count=4 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/light/en: account section rendered</td><td>account=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/en: settings screen rendered with text</td><td>textLength=988 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/en: settings screen rendered with text</td><td>textLength=970 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/en: &lt;html lang&gt; matches capture locale</td><td>lang=en expected=en</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/en: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/en: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -875,7 +875,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/en: content column is bounded beside the shell columns</td><td>content={&quot;x&quot;:392,&quot;y&quot;:92,&quot;width&quot;:376,&quot;height&quot;:808,&quot;right&quot;:768,&quot;bottom&quot;:900}</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/en: the home is the content group map</td><td>home=true body=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/768/dark/en: the home has no section tab strip</td><td>tabs=false</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/en: settings screen rendered with text</td><td>textLength=2116 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/en: settings screen rendered with text</td><td>textLength=2092 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/en: &lt;html lang&gt; matches capture locale</td><td>lang=en expected=en</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/en: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/en: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -888,7 +888,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/en: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/en: content section tabs follow the declared layout</td><td>tabs=true count=2 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/768/dark/en: models section rendered</td><td>current=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/en: settings screen rendered with text</td><td>textLength=609 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/en: settings screen rendered with text</td><td>textLength=591 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/en: &lt;html lang&gt; matches capture locale</td><td>lang=en expected=en</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/en: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/en: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -901,7 +901,7 @@
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/en: the open section body is mounted, not the home</td><td>body=true home=false</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/en: content section tabs follow the declared layout</td><td>tabs=true count=4 expected=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark/en: skills section rendered</td><td>skills=true</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/en: settings screen rendered with text</td><td>textLength=512 page=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/en: settings screen rendered with text</td><td>textLength=485 page=true</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/en: &lt;html lang&gt; matches capture locale</td><td>lang=en expected=en</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/en: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/768/dark/en: NativeShell mounted with fill content</td><td>shell=true toolbar=true fill=true outerScroll=false</td></tr>
@@ -1542,22 +1542,22 @@
 <tr class="pass"><td>PASS</td><td>settings-models/390/dark/en: before and after differ</td><td>19d333ac774d != e6827ed260aa (luma 0.0483 vs 0.0392)</td></tr>
 <tr class="pass"><td>PASS</td><td>settings-skills/390/dark/en: before and after differ</td><td>e2422f2bd730 != 9e1b28c1644b (luma 0.0327 vs 0.0248)</td></tr>
 <tr class="pass"><td>PASS</td><td>settings-account/390/dark/en: before and after differ</td><td>18e3abb28cfa != 78c9672c5ff3 (luma 0.0259 vs 0.0177)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-home/768/light/zh: before and after differ</td><td>8c4a29f4cce9 != 1661ac436cf1 (luma 0.7779 vs 0.7451)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-models/768/light/zh: before and after differ</td><td>9c227833cb94 != 2feebf718b91 (luma 0.8165 vs 0.7871)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-skills/768/light/zh: before and after differ</td><td>d1076e30b982 != a80c5179d07c (luma 0.8248 vs 0.7945)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-account/768/light/zh: before and after differ</td><td>ed440620eca1 != a3b50a452591 (luma 0.8258 vs 0.7942)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-home/768/dark/zh: before and after differ</td><td>7d75eb202f2c != 8db6441c830a (luma 0.0262 vs 0.0225)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-models/768/dark/zh: before and after differ</td><td>ab1fe20e6bad != fee9b9a9ed96 (luma 0.0288 vs 0.0259)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-skills/768/dark/zh: before and after differ</td><td>aac00a85e302 != a3fde18f6e0a (luma 0.0214 vs 0.0192)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-account/768/dark/zh: before and after differ</td><td>9810de90834c != 922bcb068f78 (luma 0.0184 vs 0.0162)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-home/768/light/en: before and after differ</td><td>5e20f8d3afc9 != efea0fac9992 (luma 0.7753 vs 0.743)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-models/768/light/en: before and after differ</td><td>f11014a3b610 != 5dd89b13887e (luma 0.813 vs 0.7838)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-skills/768/light/en: before and after differ</td><td>d82ba1bd58c8 != d4ac1c756687 (luma 0.8236 vs 0.7942)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-account/768/light/en: before and after differ</td><td>9c6847db68be != 50cad44db967 (luma 0.8243 vs 0.7937)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-home/768/dark/en: before and after differ</td><td>ed9f6dab7b71 != d05cf279e178 (luma 0.028 vs 0.0241)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-models/768/dark/en: before and after differ</td><td>8de34bf7cfb3 != a081da4ec298 (luma 0.03 vs 0.0267)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-skills/768/dark/en: before and after differ</td><td>18d3f5cf2481 != 51caac7cb505 (luma 0.0219 vs 0.0193)</td></tr>
-<tr class="pass"><td>PASS</td><td>settings-account/768/dark/en: before and after differ</td><td>664f5178b5a5 != 528ef179e0d1 (luma 0.0192 vs 0.0163)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-home/768/light/zh: before and after differ</td><td>8c4a29f4cce9 != 6f0a56668e81 (luma 0.7779 vs 0.7455)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/768/light/zh: before and after differ</td><td>9c227833cb94 != 4e6f1df81b78 (luma 0.8165 vs 0.7875)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-skills/768/light/zh: before and after differ</td><td>d1076e30b982 != 0070d3c4911d (luma 0.8248 vs 0.795)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-account/768/light/zh: before and after differ</td><td>ed440620eca1 != 703a7f1a14e5 (luma 0.8258 vs 0.7946)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-home/768/dark/zh: before and after differ</td><td>7d75eb202f2c != 2db3f7244f20 (luma 0.0262 vs 0.0221)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/768/dark/zh: before and after differ</td><td>ab1fe20e6bad != 32941c9c023c (luma 0.0288 vs 0.0255)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-skills/768/dark/zh: before and after differ</td><td>aac00a85e302 != dc52d5b280a1 (luma 0.0214 vs 0.0188)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-account/768/dark/zh: before and after differ</td><td>9810de90834c != 4e748b636961 (luma 0.0184 vs 0.0158)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-home/768/light/en: before and after differ</td><td>5e20f8d3afc9 != 3c7a39f1abfa (luma 0.7753 vs 0.7435)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/768/light/en: before and after differ</td><td>f11014a3b610 != 5c4a08227485 (luma 0.813 vs 0.7841)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-skills/768/light/en: before and after differ</td><td>d82ba1bd58c8 != 7deb960df28c (luma 0.8236 vs 0.7945)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-account/768/light/en: before and after differ</td><td>9c6847db68be != a4b8948a4619 (luma 0.8243 vs 0.7941)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-home/768/dark/en: before and after differ</td><td>ed9f6dab7b71 != 3848d50cc93b (luma 0.028 vs 0.0236)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-models/768/dark/en: before and after differ</td><td>8de34bf7cfb3 != 679e54ba1dd3 (luma 0.03 vs 0.0264)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-skills/768/dark/en: before and after differ</td><td>18d3f5cf2481 != 5120cc4c7dc0 (luma 0.0219 vs 0.0189)</td></tr>
+<tr class="pass"><td>PASS</td><td>settings-account/768/dark/en: before and after differ</td><td>664f5178b5a5 != 2cb5cc34a7b9 (luma 0.0192 vs 0.016)</td></tr>
 <tr class="pass"><td>PASS</td><td>settings-home/1024/light/zh: before and after differ</td><td>75f1487e455c != f56c4a2413e4 (luma 0.7774 vs 0.7431)</td></tr>
 <tr class="pass"><td>PASS</td><td>settings-models/1024/light/zh: before and after differ</td><td>ff099cd04ee1 != 85bc7855e7fb (luma 0.835 vs 0.8039)</td></tr>
 <tr class="pass"><td>PASS</td><td>settings-skills/1024/light/zh: before and after differ</td><td>59ed25e2034f != 384f4aad7aef (luma 0.8379 vs 0.8061)</td></tr>
@@ -1798,38 +1798,38 @@
 <tr class="pass"><td>PASS</td><td>after/settings-account/390/en: light is brighter than dark</td><td>light=0.8171 dark=0.0177</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/390/en: light luminance is bright</td><td>light=0.8171</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/390/en: dark luminance is dark</td><td>dark=0.0177</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/zh: light and dark screenshots differ</td><td>1661ac436c != 8db6441c83</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/zh: light is brighter than dark</td><td>light=0.7451 dark=0.0225</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/zh: light luminance is bright</td><td>light=0.7451</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/zh: dark luminance is dark</td><td>dark=0.0225</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/zh: light and dark screenshots differ</td><td>2feebf718b != fee9b9a9ed</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/zh: light is brighter than dark</td><td>light=0.7871 dark=0.0259</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/zh: light luminance is bright</td><td>light=0.7871</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/zh: dark luminance is dark</td><td>dark=0.0259</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/zh: light and dark screenshots differ</td><td>a80c5179d0 != a3fde18f6e</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/zh: light is brighter than dark</td><td>light=0.7945 dark=0.0192</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/zh: light luminance is bright</td><td>light=0.7945</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/zh: dark luminance is dark</td><td>dark=0.0192</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/zh: light and dark screenshots differ</td><td>a3b50a4525 != 922bcb068f</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/zh: light is brighter than dark</td><td>light=0.7942 dark=0.0162</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/zh: light luminance is bright</td><td>light=0.7942</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/zh: dark luminance is dark</td><td>dark=0.0162</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/en: light and dark screenshots differ</td><td>efea0fac99 != d05cf279e1</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/en: light is brighter than dark</td><td>light=0.743 dark=0.0241</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/en: light luminance is bright</td><td>light=0.743</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/en: dark luminance is dark</td><td>dark=0.0241</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/en: light and dark screenshots differ</td><td>5dd89b1388 != a081da4ec2</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/en: light is brighter than dark</td><td>light=0.7838 dark=0.0267</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/en: light luminance is bright</td><td>light=0.7838</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/en: dark luminance is dark</td><td>dark=0.0267</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/en: light and dark screenshots differ</td><td>d4ac1c7566 != 51caac7cb5</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/en: light is brighter than dark</td><td>light=0.7942 dark=0.0193</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/en: light luminance is bright</td><td>light=0.7942</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/en: dark luminance is dark</td><td>dark=0.0193</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/en: light and dark screenshots differ</td><td>50cad44db9 != 528ef179e0</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/en: light is brighter than dark</td><td>light=0.7937 dark=0.0163</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/en: light luminance is bright</td><td>light=0.7937</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/en: dark luminance is dark</td><td>dark=0.0163</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/zh: light and dark screenshots differ</td><td>6f0a56668e != 2db3f7244f</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/zh: light is brighter than dark</td><td>light=0.7455 dark=0.0221</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/zh: light luminance is bright</td><td>light=0.7455</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/zh: dark luminance is dark</td><td>dark=0.0221</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/zh: light and dark screenshots differ</td><td>4e6f1df81b != 32941c9c02</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/zh: light is brighter than dark</td><td>light=0.7875 dark=0.0255</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/zh: light luminance is bright</td><td>light=0.7875</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/zh: dark luminance is dark</td><td>dark=0.0255</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/zh: light and dark screenshots differ</td><td>0070d3c491 != dc52d5b280</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/zh: light is brighter than dark</td><td>light=0.795 dark=0.0188</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/zh: light luminance is bright</td><td>light=0.795</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/zh: dark luminance is dark</td><td>dark=0.0188</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/zh: light and dark screenshots differ</td><td>703a7f1a14 != 4e748b6369</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/zh: light is brighter than dark</td><td>light=0.7946 dark=0.0158</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/zh: light luminance is bright</td><td>light=0.7946</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/zh: dark luminance is dark</td><td>dark=0.0158</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/en: light and dark screenshots differ</td><td>3c7a39f1ab != 3848d50cc9</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/en: light is brighter than dark</td><td>light=0.7435 dark=0.0236</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/en: light luminance is bright</td><td>light=0.7435</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/en: dark luminance is dark</td><td>dark=0.0236</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/en: light and dark screenshots differ</td><td>5c4a082274 != 679e54ba1d</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/en: light is brighter than dark</td><td>light=0.7841 dark=0.0264</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/en: light luminance is bright</td><td>light=0.7841</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/en: dark luminance is dark</td><td>dark=0.0264</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/en: light and dark screenshots differ</td><td>7deb960df2 != 5120cc4c7d</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/en: light is brighter than dark</td><td>light=0.7945 dark=0.0189</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/en: light luminance is bright</td><td>light=0.7945</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/en: dark luminance is dark</td><td>dark=0.0189</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/en: light and dark screenshots differ</td><td>a4b8948a46 != 2cb5cc34a7</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/en: light is brighter than dark</td><td>light=0.7941 dark=0.016</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/en: light luminance is bright</td><td>light=0.7941</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/en: dark luminance is dark</td><td>dark=0.016</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/1024/zh: light and dark screenshots differ</td><td>f56c4a2413 != d8d6f44b9f</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/1024/zh: light is brighter than dark</td><td>light=0.7431 dark=0.02</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/1024/zh: light luminance is bright</td><td>light=0.7431</td></tr>
@@ -1974,14 +1974,14 @@
 <tr class="pass"><td>PASS</td><td>after/settings-models/390/dark: zh and en captures differ</td><td>dc046c46d8 != e6827ed260</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/390/dark: zh and en captures differ</td><td>aab552b6aa != 9e1b28c164</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-account/390/dark: zh and en captures differ</td><td>f708907f9e != 78c9672c5f</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/light: zh and en captures differ</td><td>1661ac436c != efea0fac99</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/light: zh and en captures differ</td><td>2feebf718b != 5dd89b1388</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/light: zh and en captures differ</td><td>a80c5179d0 != d4ac1c7566</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/light: zh and en captures differ</td><td>a3b50a4525 != 50cad44db9</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-home/768/dark: zh and en captures differ</td><td>8db6441c83 != d05cf279e1</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-models/768/dark: zh and en captures differ</td><td>fee9b9a9ed != a081da4ec2</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark: zh and en captures differ</td><td>a3fde18f6e != 51caac7cb5</td></tr>
-<tr class="pass"><td>PASS</td><td>after/settings-account/768/dark: zh and en captures differ</td><td>922bcb068f != 528ef179e0</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/light: zh and en captures differ</td><td>6f0a56668e != 3c7a39f1ab</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/light: zh and en captures differ</td><td>4e6f1df81b != 5c4a082274</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/light: zh and en captures differ</td><td>0070d3c491 != 7deb960df2</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/light: zh and en captures differ</td><td>703a7f1a14 != a4b8948a46</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-home/768/dark: zh and en captures differ</td><td>2db3f7244f != 3848d50cc9</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-models/768/dark: zh and en captures differ</td><td>32941c9c02 != 679e54ba1d</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-skills/768/dark: zh and en captures differ</td><td>dc52d5b280 != 5120cc4c7d</td></tr>
+<tr class="pass"><td>PASS</td><td>after/settings-account/768/dark: zh and en captures differ</td><td>4e748b6369 != 2cb5cc34a7</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-home/1024/light: zh and en captures differ</td><td>f56c4a2413 != 6c6d5a9fb8</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-models/1024/light: zh and en captures differ</td><td>85bc7855e7 != 878a5e6b4d</td></tr>
 <tr class="pass"><td>PASS</td><td>after/settings-skills/1024/light: zh and en captures differ</td><td>384f4aad7a != 15d0e60c00</td></tr>
@@ -2111,52 +2111,52 @@
           <td><figure><img src="shots/after/matrix/settings-account-390-dark-en.png" loading="lazy"><figcaption>78c9672c5f · luma 0.0177</figcaption></figure></td></tr>
 <tr><td>settings-home/768/light/zh</td>
           <td><figure><img src="shots/before/matrix/settings-home-768-light-zh.png" loading="lazy"><figcaption>8c4a29f4cc · luma 0.7779</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-home-768-light-zh.png" loading="lazy"><figcaption>1661ac436c · luma 0.7451</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-home-768-light-zh.png" loading="lazy"><figcaption>6f0a56668e · luma 0.7455</figcaption></figure></td></tr>
 <tr><td>settings-models/768/light/zh</td>
           <td><figure><img src="shots/before/matrix/settings-models-768-light-zh.png" loading="lazy"><figcaption>9c227833cb · luma 0.8165</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-models-768-light-zh.png" loading="lazy"><figcaption>2feebf718b · luma 0.7871</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-models-768-light-zh.png" loading="lazy"><figcaption>4e6f1df81b · luma 0.7875</figcaption></figure></td></tr>
 <tr><td>settings-skills/768/light/zh</td>
           <td><figure><img src="shots/before/matrix/settings-skills-768-light-zh.png" loading="lazy"><figcaption>d1076e30b9 · luma 0.8248</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-skills-768-light-zh.png" loading="lazy"><figcaption>a80c5179d0 · luma 0.7945</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-skills-768-light-zh.png" loading="lazy"><figcaption>0070d3c491 · luma 0.795</figcaption></figure></td></tr>
 <tr><td>settings-account/768/light/zh</td>
           <td><figure><img src="shots/before/matrix/settings-account-768-light-zh.png" loading="lazy"><figcaption>ed440620ec · luma 0.8258</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-account-768-light-zh.png" loading="lazy"><figcaption>a3b50a4525 · luma 0.7942</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-account-768-light-zh.png" loading="lazy"><figcaption>703a7f1a14 · luma 0.7946</figcaption></figure></td></tr>
 <tr><td>settings-home/768/dark/zh</td>
           <td><figure><img src="shots/before/matrix/settings-home-768-dark-zh.png" loading="lazy"><figcaption>7d75eb202f · luma 0.0262</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-home-768-dark-zh.png" loading="lazy"><figcaption>8db6441c83 · luma 0.0225</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-home-768-dark-zh.png" loading="lazy"><figcaption>2db3f7244f · luma 0.0221</figcaption></figure></td></tr>
 <tr><td>settings-models/768/dark/zh</td>
           <td><figure><img src="shots/before/matrix/settings-models-768-dark-zh.png" loading="lazy"><figcaption>ab1fe20e6b · luma 0.0288</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-models-768-dark-zh.png" loading="lazy"><figcaption>fee9b9a9ed · luma 0.0259</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-models-768-dark-zh.png" loading="lazy"><figcaption>32941c9c02 · luma 0.0255</figcaption></figure></td></tr>
 <tr><td>settings-skills/768/dark/zh</td>
           <td><figure><img src="shots/before/matrix/settings-skills-768-dark-zh.png" loading="lazy"><figcaption>aac00a85e3 · luma 0.0214</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-skills-768-dark-zh.png" loading="lazy"><figcaption>a3fde18f6e · luma 0.0192</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-skills-768-dark-zh.png" loading="lazy"><figcaption>dc52d5b280 · luma 0.0188</figcaption></figure></td></tr>
 <tr><td>settings-account/768/dark/zh</td>
           <td><figure><img src="shots/before/matrix/settings-account-768-dark-zh.png" loading="lazy"><figcaption>9810de9083 · luma 0.0184</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-account-768-dark-zh.png" loading="lazy"><figcaption>922bcb068f · luma 0.0162</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-account-768-dark-zh.png" loading="lazy"><figcaption>4e748b6369 · luma 0.0158</figcaption></figure></td></tr>
 <tr><td>settings-home/768/light/en</td>
           <td><figure><img src="shots/before/matrix/settings-home-768-light-en.png" loading="lazy"><figcaption>5e20f8d3af · luma 0.7753</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-home-768-light-en.png" loading="lazy"><figcaption>efea0fac99 · luma 0.743</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-home-768-light-en.png" loading="lazy"><figcaption>3c7a39f1ab · luma 0.7435</figcaption></figure></td></tr>
 <tr><td>settings-models/768/light/en</td>
           <td><figure><img src="shots/before/matrix/settings-models-768-light-en.png" loading="lazy"><figcaption>f11014a3b6 · luma 0.813</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-models-768-light-en.png" loading="lazy"><figcaption>5dd89b1388 · luma 0.7838</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-models-768-light-en.png" loading="lazy"><figcaption>5c4a082274 · luma 0.7841</figcaption></figure></td></tr>
 <tr><td>settings-skills/768/light/en</td>
           <td><figure><img src="shots/before/matrix/settings-skills-768-light-en.png" loading="lazy"><figcaption>d82ba1bd58 · luma 0.8236</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-skills-768-light-en.png" loading="lazy"><figcaption>d4ac1c7566 · luma 0.7942</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-skills-768-light-en.png" loading="lazy"><figcaption>7deb960df2 · luma 0.7945</figcaption></figure></td></tr>
 <tr><td>settings-account/768/light/en</td>
           <td><figure><img src="shots/before/matrix/settings-account-768-light-en.png" loading="lazy"><figcaption>9c6847db68 · luma 0.8243</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-account-768-light-en.png" loading="lazy"><figcaption>50cad44db9 · luma 0.7937</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-account-768-light-en.png" loading="lazy"><figcaption>a4b8948a46 · luma 0.7941</figcaption></figure></td></tr>
 <tr><td>settings-home/768/dark/en</td>
           <td><figure><img src="shots/before/matrix/settings-home-768-dark-en.png" loading="lazy"><figcaption>ed9f6dab7b · luma 0.028</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-home-768-dark-en.png" loading="lazy"><figcaption>d05cf279e1 · luma 0.0241</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-home-768-dark-en.png" loading="lazy"><figcaption>3848d50cc9 · luma 0.0236</figcaption></figure></td></tr>
 <tr><td>settings-models/768/dark/en</td>
           <td><figure><img src="shots/before/matrix/settings-models-768-dark-en.png" loading="lazy"><figcaption>8de34bf7cf · luma 0.03</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-models-768-dark-en.png" loading="lazy"><figcaption>a081da4ec2 · luma 0.0267</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-models-768-dark-en.png" loading="lazy"><figcaption>679e54ba1d · luma 0.0264</figcaption></figure></td></tr>
 <tr><td>settings-skills/768/dark/en</td>
           <td><figure><img src="shots/before/matrix/settings-skills-768-dark-en.png" loading="lazy"><figcaption>18d3f5cf24 · luma 0.0219</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-skills-768-dark-en.png" loading="lazy"><figcaption>51caac7cb5 · luma 0.0193</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-skills-768-dark-en.png" loading="lazy"><figcaption>5120cc4c7d · luma 0.0189</figcaption></figure></td></tr>
 <tr><td>settings-account/768/dark/en</td>
           <td><figure><img src="shots/before/matrix/settings-account-768-dark-en.png" loading="lazy"><figcaption>664f5178b5 · luma 0.0192</figcaption></figure></td>
-          <td><figure><img src="shots/after/matrix/settings-account-768-dark-en.png" loading="lazy"><figcaption>528ef179e0 · luma 0.0163</figcaption></figure></td></tr>
+          <td><figure><img src="shots/after/matrix/settings-account-768-dark-en.png" loading="lazy"><figcaption>2cb5cc34a7 · luma 0.016</figcaption></figure></td></tr>
 <tr><td>settings-home/1024/light/zh</td>
           <td><figure><img src="shots/before/matrix/settings-home-1024-light-zh.png" loading="lazy"><figcaption>75f1487e45 · luma 0.7774</figcaption></figure></td>
           <td><figure><img src="shots/after/matrix/settings-home-1024-light-zh.png" loading="lazy"><figcaption>f56c4a2413 · luma 0.7431</figcaption></figure></td></tr>

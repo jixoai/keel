@@ -2,8 +2,8 @@
   "change": "keel-s2-sg-shell",
   "slice": "S2-B — settings secondary navigation + legacy settings shell removal (#528)",
   "ownerRule": "pinned Solid Glass NativeShell consumed as-is (Owner 2026-12-19); no Keel style overrides inside shell chrome; SETTINGS_GROUPS stays the one table.",
-  "generatedAt": "2026-12-20T19:31:48.356Z",
-  "codeCommit": "425ff4b5cc2c4a27ee06e3413d720cae6d2a7f7a",
+  "generatedAt": "2026-12-20T19:49:25.924Z",
+  "codeCommit": "ac7c2d13698de316f6497d32358b33cb1287d8f7",
   "baseCommit": "82616bbc9bc4e607da41de1a20d0f841a834509b",
   "diffBaseCommit": "82616bbc",
   "sourceDirtyAtCapture": [],
@@ -17,10 +17,10 @@
       }
     },
     "after": {
-      "commit": "425ff4b5",
+      "commit": "ac7c2d1",
       "label": "S2-B packaged web",
       "package": {
-        "sha256": "1cca063b9082563bda53eea9e14fa1177900712bc272ab90737cc23fa6073ba7",
+        "sha256": "05abdb71364fafc899d16931b78512f288944779748a0b48dd22b6e800e73bc4",
         "files": 83
       }
     }
@@ -3547,7 +3547,7 @@
     {
       "name": "after/settings-home/768/light/zh: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=371 page=true"
+      "detail": "textLength=365 page=true"
     },
     {
       "name": "after/settings-home/768/light/zh: <html lang> matches capture locale",
@@ -3607,7 +3607,7 @@
     {
       "name": "after/settings-models/768/light/zh: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=1325 page=true"
+      "detail": "textLength=1319 page=true"
     },
     {
       "name": "after/settings-models/768/light/zh: <html lang> matches capture locale",
@@ -3672,7 +3672,7 @@
     {
       "name": "after/settings-skills/768/light/zh: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=363 page=true"
+      "detail": "textLength=357 page=true"
     },
     {
       "name": "after/settings-skills/768/light/zh: <html lang> matches capture locale",
@@ -3737,7 +3737,7 @@
     {
       "name": "after/settings-account/768/light/zh: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=263 page=true"
+      "detail": "textLength=257 page=true"
     },
     {
       "name": "after/settings-account/768/light/zh: <html lang> matches capture locale",
@@ -3802,7 +3802,7 @@
     {
       "name": "after/settings-home/768/dark/zh: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=371 page=true"
+      "detail": "textLength=365 page=true"
     },
     {
       "name": "after/settings-home/768/dark/zh: <html lang> matches capture locale",
@@ -3862,7 +3862,7 @@
     {
       "name": "after/settings-models/768/dark/zh: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=1325 page=true"
+      "detail": "textLength=1319 page=true"
     },
     {
       "name": "after/settings-models/768/dark/zh: <html lang> matches capture locale",
@@ -3927,7 +3927,7 @@
     {
       "name": "after/settings-skills/768/dark/zh: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=363 page=true"
+      "detail": "textLength=357 page=true"
     },
     {
       "name": "after/settings-skills/768/dark/zh: <html lang> matches capture locale",
@@ -3992,7 +3992,7 @@
     {
       "name": "after/settings-account/768/dark/zh: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=263 page=true"
+      "detail": "textLength=257 page=true"
     },
     {
       "name": "after/settings-account/768/dark/zh: <html lang> matches capture locale",
@@ -4057,7 +4057,7 @@
     {
       "name": "after/settings-home/768/light/en: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=987 page=true"
+      "detail": "textLength=969 page=true"
     },
     {
       "name": "after/settings-home/768/light/en: <html lang> matches capture locale",
@@ -4117,7 +4117,7 @@
     {
       "name": "after/settings-models/768/light/en: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=2115 page=true"
+      "detail": "textLength=2091 page=true"
     },
     {
       "name": "after/settings-models/768/light/en: <html lang> matches capture locale",
@@ -4182,7 +4182,7 @@
     {
       "name": "after/settings-skills/768/light/en: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=608 page=true"
+      "detail": "textLength=590 page=true"
     },
     {
       "name": "after/settings-skills/768/light/en: <html lang> matches capture locale",
@@ -4247,7 +4247,7 @@
     {
       "name": "after/settings-account/768/light/en: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=511 page=true"
+      "detail": "textLength=484 page=true"
     },
     {
       "name": "after/settings-account/768/light/en: <html lang> matches capture locale",
@@ -4312,7 +4312,7 @@
     {
       "name": "after/settings-home/768/dark/en: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=988 page=true"
+      "detail": "textLength=970 page=true"
     },
     {
       "name": "after/settings-home/768/dark/en: <html lang> matches capture locale",
@@ -4372,7 +4372,7 @@
     {
       "name": "after/settings-models/768/dark/en: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=2116 page=true"
+      "detail": "textLength=2092 page=true"
     },
     {
       "name": "after/settings-models/768/dark/en: <html lang> matches capture locale",
@@ -4437,7 +4437,7 @@
     {
       "name": "after/settings-skills/768/dark/en: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=609 page=true"
+      "detail": "textLength=591 page=true"
     },
     {
       "name": "after/settings-skills/768/dark/en: <html lang> matches capture locale",
@@ -4502,7 +4502,7 @@
     {
       "name": "after/settings-account/768/dark/en: settings screen rendered with text",
       "pass": true,
-      "detail": "textLength=512 page=true"
+      "detail": "textLength=485 page=true"
     },
     {
       "name": "after/settings-account/768/dark/en: <html lang> matches capture locale",
@@ -7707,82 +7707,82 @@
     {
       "name": "settings-home/768/light/zh: before and after differ",
       "pass": true,
-      "detail": "8c4a29f4cce9 != 1661ac436cf1 (luma 0.7779 vs 0.7451)"
+      "detail": "8c4a29f4cce9 != 6f0a56668e81 (luma 0.7779 vs 0.7455)"
     },
     {
       "name": "settings-models/768/light/zh: before and after differ",
       "pass": true,
-      "detail": "9c227833cb94 != 2feebf718b91 (luma 0.8165 vs 0.7871)"
+      "detail": "9c227833cb94 != 4e6f1df81b78 (luma 0.8165 vs 0.7875)"
     },
     {
       "name": "settings-skills/768/light/zh: before and after differ",
       "pass": true,
-      "detail": "d1076e30b982 != a80c5179d07c (luma 0.8248 vs 0.7945)"
+      "detail": "d1076e30b982 != 0070d3c4911d (luma 0.8248 vs 0.795)"
     },
     {
       "name": "settings-account/768/light/zh: before and after differ",
       "pass": true,
-      "detail": "ed440620eca1 != a3b50a452591 (luma 0.8258 vs 0.7942)"
+      "detail": "ed440620eca1 != 703a7f1a14e5 (luma 0.8258 vs 0.7946)"
     },
     {
       "name": "settings-home/768/dark/zh: before and after differ",
       "pass": true,
-      "detail": "7d75eb202f2c != 8db6441c830a (luma 0.0262 vs 0.0225)"
+      "detail": "7d75eb202f2c != 2db3f7244f20 (luma 0.0262 vs 0.0221)"
     },
     {
       "name": "settings-models/768/dark/zh: before and after differ",
       "pass": true,
-      "detail": "ab1fe20e6bad != fee9b9a9ed96 (luma 0.0288 vs 0.0259)"
+      "detail": "ab1fe20e6bad != 32941c9c023c (luma 0.0288 vs 0.0255)"
     },
     {
       "name": "settings-skills/768/dark/zh: before and after differ",
       "pass": true,
-      "detail": "aac00a85e302 != a3fde18f6e0a (luma 0.0214 vs 0.0192)"
+      "detail": "aac00a85e302 != dc52d5b280a1 (luma 0.0214 vs 0.0188)"
     },
     {
       "name": "settings-account/768/dark/zh: before and after differ",
       "pass": true,
-      "detail": "9810de90834c != 922bcb068f78 (luma 0.0184 vs 0.0162)"
+      "detail": "9810de90834c != 4e748b636961 (luma 0.0184 vs 0.0158)"
     },
     {
       "name": "settings-home/768/light/en: before and after differ",
       "pass": true,
-      "detail": "5e20f8d3afc9 != efea0fac9992 (luma 0.7753 vs 0.743)"
+      "detail": "5e20f8d3afc9 != 3c7a39f1abfa (luma 0.7753 vs 0.7435)"
     },
     {
       "name": "settings-models/768/light/en: before and after differ",
       "pass": true,
-      "detail": "f11014a3b610 != 5dd89b13887e (luma 0.813 vs 0.7838)"
+      "detail": "f11014a3b610 != 5c4a08227485 (luma 0.813 vs 0.7841)"
     },
     {
       "name": "settings-skills/768/light/en: before and after differ",
       "pass": true,
-      "detail": "d82ba1bd58c8 != d4ac1c756687 (luma 0.8236 vs 0.7942)"
+      "detail": "d82ba1bd58c8 != 7deb960df28c (luma 0.8236 vs 0.7945)"
     },
     {
       "name": "settings-account/768/light/en: before and after differ",
       "pass": true,
-      "detail": "9c6847db68be != 50cad44db967 (luma 0.8243 vs 0.7937)"
+      "detail": "9c6847db68be != a4b8948a4619 (luma 0.8243 vs 0.7941)"
     },
     {
       "name": "settings-home/768/dark/en: before and after differ",
       "pass": true,
-      "detail": "ed9f6dab7b71 != d05cf279e178 (luma 0.028 vs 0.0241)"
+      "detail": "ed9f6dab7b71 != 3848d50cc93b (luma 0.028 vs 0.0236)"
     },
     {
       "name": "settings-models/768/dark/en: before and after differ",
       "pass": true,
-      "detail": "8de34bf7cfb3 != a081da4ec298 (luma 0.03 vs 0.0267)"
+      "detail": "8de34bf7cfb3 != 679e54ba1dd3 (luma 0.03 vs 0.0264)"
     },
     {
       "name": "settings-skills/768/dark/en: before and after differ",
       "pass": true,
-      "detail": "18d3f5cf2481 != 51caac7cb505 (luma 0.0219 vs 0.0193)"
+      "detail": "18d3f5cf2481 != 5120cc4c7dc0 (luma 0.0219 vs 0.0189)"
     },
     {
       "name": "settings-account/768/dark/en: before and after differ",
       "pass": true,
-      "detail": "664f5178b5a5 != 528ef179e0d1 (luma 0.0192 vs 0.0163)"
+      "detail": "664f5178b5a5 != 2cb5cc34a7b9 (luma 0.0192 vs 0.016)"
     },
     {
       "name": "settings-home/1024/light/zh: before and after differ",
@@ -8987,162 +8987,162 @@
     {
       "name": "after/settings-home/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "1661ac436c != 8db6441c83"
+      "detail": "6f0a56668e != 2db3f7244f"
     },
     {
       "name": "after/settings-home/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7451 dark=0.0225"
+      "detail": "light=0.7455 dark=0.0221"
     },
     {
       "name": "after/settings-home/768/zh: light luminance is bright",
       "pass": true,
-      "detail": "light=0.7451"
+      "detail": "light=0.7455"
     },
     {
       "name": "after/settings-home/768/zh: dark luminance is dark",
       "pass": true,
-      "detail": "dark=0.0225"
+      "detail": "dark=0.0221"
     },
     {
       "name": "after/settings-models/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "2feebf718b != fee9b9a9ed"
+      "detail": "4e6f1df81b != 32941c9c02"
     },
     {
       "name": "after/settings-models/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7871 dark=0.0259"
+      "detail": "light=0.7875 dark=0.0255"
     },
     {
       "name": "after/settings-models/768/zh: light luminance is bright",
       "pass": true,
-      "detail": "light=0.7871"
+      "detail": "light=0.7875"
     },
     {
       "name": "after/settings-models/768/zh: dark luminance is dark",
       "pass": true,
-      "detail": "dark=0.0259"
+      "detail": "dark=0.0255"
     },
     {
       "name": "after/settings-skills/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "a80c5179d0 != a3fde18f6e"
+      "detail": "0070d3c491 != dc52d5b280"
     },
     {
       "name": "after/settings-skills/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7945 dark=0.0192"
+      "detail": "light=0.795 dark=0.0188"
     },
     {
       "name": "after/settings-skills/768/zh: light luminance is bright",
       "pass": true,
-      "detail": "light=0.7945"
+      "detail": "light=0.795"
     },
     {
       "name": "after/settings-skills/768/zh: dark luminance is dark",
       "pass": true,
-      "detail": "dark=0.0192"
+      "detail": "dark=0.0188"
     },
     {
       "name": "after/settings-account/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "a3b50a4525 != 922bcb068f"
+      "detail": "703a7f1a14 != 4e748b6369"
     },
     {
       "name": "after/settings-account/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7942 dark=0.0162"
+      "detail": "light=0.7946 dark=0.0158"
     },
     {
       "name": "after/settings-account/768/zh: light luminance is bright",
       "pass": true,
-      "detail": "light=0.7942"
+      "detail": "light=0.7946"
     },
     {
       "name": "after/settings-account/768/zh: dark luminance is dark",
       "pass": true,
-      "detail": "dark=0.0162"
+      "detail": "dark=0.0158"
     },
     {
       "name": "after/settings-home/768/en: light and dark screenshots differ",
       "pass": true,
-      "detail": "efea0fac99 != d05cf279e1"
+      "detail": "3c7a39f1ab != 3848d50cc9"
     },
     {
       "name": "after/settings-home/768/en: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.743 dark=0.0241"
+      "detail": "light=0.7435 dark=0.0236"
     },
     {
       "name": "after/settings-home/768/en: light luminance is bright",
       "pass": true,
-      "detail": "light=0.743"
+      "detail": "light=0.7435"
     },
     {
       "name": "after/settings-home/768/en: dark luminance is dark",
       "pass": true,
-      "detail": "dark=0.0241"
+      "detail": "dark=0.0236"
     },
     {
       "name": "after/settings-models/768/en: light and dark screenshots differ",
       "pass": true,
-      "detail": "5dd89b1388 != a081da4ec2"
+      "detail": "5c4a082274 != 679e54ba1d"
     },
     {
       "name": "after/settings-models/768/en: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7838 dark=0.0267"
+      "detail": "light=0.7841 dark=0.0264"
     },
     {
       "name": "after/settings-models/768/en: light luminance is bright",
       "pass": true,
-      "detail": "light=0.7838"
+      "detail": "light=0.7841"
     },
     {
       "name": "after/settings-models/768/en: dark luminance is dark",
       "pass": true,
-      "detail": "dark=0.0267"
+      "detail": "dark=0.0264"
     },
     {
       "name": "after/settings-skills/768/en: light and dark screenshots differ",
       "pass": true,
-      "detail": "d4ac1c7566 != 51caac7cb5"
+      "detail": "7deb960df2 != 5120cc4c7d"
     },
     {
       "name": "after/settings-skills/768/en: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7942 dark=0.0193"
+      "detail": "light=0.7945 dark=0.0189"
     },
     {
       "name": "after/settings-skills/768/en: light luminance is bright",
       "pass": true,
-      "detail": "light=0.7942"
+      "detail": "light=0.7945"
     },
     {
       "name": "after/settings-skills/768/en: dark luminance is dark",
       "pass": true,
-      "detail": "dark=0.0193"
+      "detail": "dark=0.0189"
     },
     {
       "name": "after/settings-account/768/en: light and dark screenshots differ",
       "pass": true,
-      "detail": "50cad44db9 != 528ef179e0"
+      "detail": "a4b8948a46 != 2cb5cc34a7"
     },
     {
       "name": "after/settings-account/768/en: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7937 dark=0.0163"
+      "detail": "light=0.7941 dark=0.016"
     },
     {
       "name": "after/settings-account/768/en: light luminance is bright",
       "pass": true,
-      "detail": "light=0.7937"
+      "detail": "light=0.7941"
     },
     {
       "name": "after/settings-account/768/en: dark luminance is dark",
       "pass": true,
-      "detail": "dark=0.0163"
+      "detail": "dark=0.016"
     },
     {
       "name": "after/settings-home/1024/zh: light and dark screenshots differ",
@@ -9867,42 +9867,42 @@
     {
       "name": "after/settings-home/768/light: zh and en captures differ",
       "pass": true,
-      "detail": "1661ac436c != efea0fac99"
+      "detail": "6f0a56668e != 3c7a39f1ab"
     },
     {
       "name": "after/settings-models/768/light: zh and en captures differ",
       "pass": true,
-      "detail": "2feebf718b != 5dd89b1388"
+      "detail": "4e6f1df81b != 5c4a082274"
     },
     {
       "name": "after/settings-skills/768/light: zh and en captures differ",
       "pass": true,
-      "detail": "a80c5179d0 != d4ac1c7566"
+      "detail": "0070d3c491 != 7deb960df2"
     },
     {
       "name": "after/settings-account/768/light: zh and en captures differ",
       "pass": true,
-      "detail": "a3b50a4525 != 50cad44db9"
+      "detail": "703a7f1a14 != a4b8948a46"
     },
     {
       "name": "after/settings-home/768/dark: zh and en captures differ",
       "pass": true,
-      "detail": "8db6441c83 != d05cf279e1"
+      "detail": "2db3f7244f != 3848d50cc9"
     },
     {
       "name": "after/settings-models/768/dark: zh and en captures differ",
       "pass": true,
-      "detail": "fee9b9a9ed != a081da4ec2"
+      "detail": "32941c9c02 != 679e54ba1d"
     },
     {
       "name": "after/settings-skills/768/dark: zh and en captures differ",
       "pass": true,
-      "detail": "a3fde18f6e != 51caac7cb5"
+      "detail": "dc52d5b280 != 5120cc4c7d"
     },
     {
       "name": "after/settings-account/768/dark: zh and en captures differ",
       "pass": true,
-      "detail": "922bcb068f != 528ef179e0"
+      "detail": "4e748b6369 != 2cb5cc34a7"
     },
     {
       "name": "after/settings-home/1024/light: zh and en captures differ",
@@ -20542,7 +20542,7 @@
       "locale": "zh",
       "file": "shots/after/matrix/settings-home-768-light-zh.png",
       "facts": {
-        "textLength": 371,
+        "textLength": 365,
         "title": "Keel",
         "lang": "zh-CN",
         "urlPath": "/settings",
@@ -20647,15 +20647,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "返回工作区\n设置",
+        "breadcrumbText": "设置",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n返回工作区\n设置\n账号与安全\n当前登录的账号，以及这台部署持有的密\n钥。\n当前账号\n密钥\n模型与 Provider\n默认模型、服务商、接口地址与凭据。\n模型接入\n技能与插件\n已安装技能、可添加的来源与扩展面。\n技能\n插件\n团队与权限\n身份、记录与需要你决定的事项。\n团队与权限\n外观与动画\n主题、语言、阅读偏好与快捷键。\n外观\n通用\n快捷键\n部署与诊断\n存储、检查点、设备、更新状态与只读能力\n探测。\n存储\n检查点\n设备\n能力\n关于",
+        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n设置\n账号与安全\n当前登录的账号，以及这台部署持有的密\n钥。\n当前账号\n密钥\n模型与 Provider\n默认模型、服务商、接口地址与凭据。\n模型接入\n技能与插件\n已安装技能、可添加的来源与扩展面。\n技能\n插件\n团队与权限\n身份、记录与需要你决定的事项。\n团队与权限\n外观与动画\n主题、语言、阅读偏好与快捷键。\n外观\n通用\n快捷键\n部署与诊断\n存储、检查点、设备、更新状态与只读能力\n探测。\n存储\n检查点\n设备\n能力\n关于",
         "settingsText": "账号与安全\n当前登录的账号，以及这台部署持有的密\n钥。\n当前账号\n密钥\n模型与 Provider\n默认模型、服务商、接口地址与凭据。\n模型接入\n技能与插件\n已安装技能、可添加的来源与扩展面。\n技能\n插件\n团队与权限\n身份、记录与需要你决定的事项。\n团队与权限\n外观与动画\n主题、语言、阅读偏好与快捷键。\n外观\n通用\n快捷键\n部署与诊断\n存储、检查点、设备、更新状态与只读能力\n探测。\n存储\n检查点\n设备\n能力\n关于"
       },
-      "bytes": 237458,
-      "sha256": "1661ac436cf1ef832802ef5ede494184d594cf073efdfc8371f7646ed58a66d9",
-      "averageLuminance": 0.7451,
+      "bytes": 236394,
+      "sha256": "6f0a56668e81b7a10980e1fb3698b866a623059715f41fc43b6beb59ab4d1d54",
+      "averageLuminance": 0.7455,
       "minLuminance": 0.0037,
       "maxLuminance": 0.9823,
       "width": 768,
@@ -20669,7 +20669,7 @@
       "locale": "zh",
       "file": "shots/after/matrix/settings-models-768-light-zh.png",
       "facts": {
-        "textLength": 1325,
+        "textLength": 1319,
         "title": "Keel",
         "lang": "zh-CN",
         "urlPath": "/settings/models",
@@ -20777,15 +20777,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "返回工作区\n设置\n模型与 Provider\n模型接入",
+        "breadcrumbText": "设置\n模型与 Provider\n模型接入",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n返回工作区\n设置\n模型与 Provider\n模型接入\n模型接入\n模型接入\n这里决定每个会话能用哪个模型、按什么计费；保存后新会\n话立即生效，在飞的任务继续用旧配置跑完。\n当前默认模型\n配置保存后立即生效，无需重启；在飞的\n任务继续用旧配置跑完。\n更换\nS2API\nDeepSeek V4.1 Flash · 高\ns2api/deepseek-v4.1-flash · 高\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n部署默认\n第 3 版\nProvider\n一个服务商一张卡片；点「配置」只编辑这一个，保存后立\n即生效。\n添加 Provider\nS2API\nOpenAI 兼容 ·\nhttps://s2api.top/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:S2API_KEY\n复制\n配置\nA6API\nOpenAI 兼容 ·\nhttps://api.a6api.com/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:A6API_KEY\n复制\n配置\nMagpie\nAnthropic Messages ·\nhttps://magpie.aiweb.xin\n已配置\nGroup Free\n可执行\n免费\n上下文 128K · 输出上限 8,192 ·\n免费\n参数\nen",
+        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n设置\n模型与 Provider\n模型接入\n模型接入\n模型接入\n这里决定每个会话能用哪个模型、按什么计费；保存后新会\n话立即生效，在飞的任务继续用旧配置跑完。\n当前默认模型\n配置保存后立即生效，无需重启；在飞的\n任务继续用旧配置跑完。\n更换\nS2API\nDeepSeek V4.1 Flash · 高\ns2api/deepseek-v4.1-flash · 高\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n部署默认\n第 3 版\nProvider\n一个服务商一张卡片；点「配置」只编辑这一个，保存后立\n即生效。\n添加 Provider\nS2API\nOpenAI 兼容 ·\nhttps://s2api.top/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:S2API_KEY\n复制\n配置\nA6API\nOpenAI 兼容 ·\nhttps://api.a6api.com/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:A6API_KEY\n复制\n配置\nMagpie\nAnthropic Messages ·\nhttps://magpie.aiweb.xin\n已配置\nGroup Free\n可执行\n免费\n上下文 128K · 输出上限 8,192 ·\n免费\n参数\nenv:MAGP",
         "settingsText": "模型接入\n这里决定每个会话能用哪个模型、按什么计费；保存后新会\n话立即生效，在飞的任务继续用旧配置跑完。\n当前默认模型\n配置保存后立即生效，无需重启；在飞的\n任务继续用旧配置跑完。\n更换\nS2API\nDeepSeek V4.1 Flash · 高\ns2api/deepseek-v4.1-flash · 高\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n部署默认\n第 3 版\nProvider\n一个服务商一张卡片；点「配置」只编辑这一个，保存后立\n即生效。\n添加 Provider\nS2API\nOpenAI 兼容 ·\nhttps://s2api.top/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:S2API_KEY\n复制\n配置\nA6API\nOpenAI 兼容 ·\nhttps://api.a6api.com/v1\n已配置\nDeepSeek "
       },
-      "bytes": 238711,
-      "sha256": "2feebf718b91395f144586c7a032067b333c935eb3ec5438c6818fc54d01f686",
-      "averageLuminance": 0.7871,
+      "bytes": 237608,
+      "sha256": "4e6f1df81b781718d82e55d5d9ff6f9680d34c205ba7788b2affbc75b0fd3a28",
+      "averageLuminance": 0.7875,
       "minLuminance": 0.0037,
       "maxLuminance": 0.9823,
       "width": 768,
@@ -20799,7 +20799,7 @@
       "locale": "zh",
       "file": "shots/after/matrix/settings-skills-768-light-zh.png",
       "facts": {
-        "textLength": 363,
+        "textLength": 357,
         "title": "Keel",
         "lang": "zh-CN",
         "urlPath": "/settings/skills",
@@ -20909,15 +20909,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "返回工作区\n设置\n技能与插件\n技能",
+        "breadcrumbText": "设置\n技能与插件\n技能",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n返回工作区\n设置\n技能与插件\n技能\n技能\n插件\n技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\n已安装 1\n可添加\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除",
+        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n设置\n技能与插件\n技能\n技能\n插件\n技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\n已安装 1\n可添加\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除",
         "settingsText": "技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\n已安装 1\n可添加\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除"
       },
-      "bytes": 192142,
-      "sha256": "a80c5179d07c4937675b7c11970a5d4b2d435038cc5ecfd479ec49f22565f02f",
-      "averageLuminance": 0.7945,
+      "bytes": 190816,
+      "sha256": "0070d3c4911d6d15a5f4ce6cd861912aa80a6fb09ed4b2ea518810ca138a6772",
+      "averageLuminance": 0.795,
       "minLuminance": 0.0037,
       "maxLuminance": 0.9823,
       "width": 768,
@@ -20931,7 +20931,7 @@
       "locale": "zh",
       "file": "shots/after/matrix/settings-account-768-light-zh.png",
       "facts": {
-        "textLength": 263,
+        "textLength": 257,
         "title": "Keel",
         "lang": "zh-CN",
         "urlPath": "/settings/account",
@@ -21041,15 +21041,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "返回工作区\n设置\n账号与安全\n当前账号",
+        "breadcrumbText": "设置\n账号与安全\n当前账号",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n返回工作区\n设置\n账号与安全\n当前账号\n当前账号\n密钥\n当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录",
+        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n设置\n账号与安全\n当前账号\n当前账号\n密钥\n当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录",
         "settingsText": "当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录"
       },
-      "bytes": 185874,
-      "sha256": "a3b50a452591b7b5b44d14567ca93e414b0515dc97fb3342424ef7b8269a6458",
-      "averageLuminance": 0.7942,
+      "bytes": 184413,
+      "sha256": "703a7f1a14e51d7d3df7e7bcd034e1a047dc58e3a5dcd651d33adcce9e9894d6",
+      "averageLuminance": 0.7946,
       "minLuminance": 0.004,
       "maxLuminance": 0.9823,
       "width": 768,
@@ -21063,7 +21063,7 @@
       "locale": "zh",
       "file": "shots/after/matrix/settings-home-768-dark-zh.png",
       "facts": {
-        "textLength": 371,
+        "textLength": 365,
         "title": "Keel",
         "lang": "zh-CN",
         "urlPath": "/settings",
@@ -21168,15 +21168,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "返回工作区\n设置",
+        "breadcrumbText": "设置",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n返回工作区\n设置\n账号与安全\n当前登录的账号，以及这台部署持有的密\n钥。\n当前账号\n密钥\n模型与 Provider\n默认模型、服务商、接口地址与凭据。\n模型接入\n技能与插件\n已安装技能、可添加的来源与扩展面。\n技能\n插件\n团队与权限\n身份、记录与需要你决定的事项。\n团队与权限\n外观与动画\n主题、语言、阅读偏好与快捷键。\n外观\n通用\n快捷键\n部署与诊断\n存储、检查点、设备、更新状态与只读能力\n探测。\n存储\n检查点\n设备\n能力\n关于",
+        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n设置\n账号与安全\n当前登录的账号，以及这台部署持有的密\n钥。\n当前账号\n密钥\n模型与 Provider\n默认模型、服务商、接口地址与凭据。\n模型接入\n技能与插件\n已安装技能、可添加的来源与扩展面。\n技能\n插件\n团队与权限\n身份、记录与需要你决定的事项。\n团队与权限\n外观与动画\n主题、语言、阅读偏好与快捷键。\n外观\n通用\n快捷键\n部署与诊断\n存储、检查点、设备、更新状态与只读能力\n探测。\n存储\n检查点\n设备\n能力\n关于",
         "settingsText": "账号与安全\n当前登录的账号，以及这台部署持有的密\n钥。\n当前账号\n密钥\n模型与 Provider\n默认模型、服务商、接口地址与凭据。\n模型接入\n技能与插件\n已安装技能、可添加的来源与扩展面。\n技能\n插件\n团队与权限\n身份、记录与需要你决定的事项。\n团队与权限\n外观与动画\n主题、语言、阅读偏好与快捷键。\n外观\n通用\n快捷键\n部署与诊断\n存储、检查点、设备、更新状态与只读能力\n探测。\n存储\n检查点\n设备\n能力\n关于"
       },
-      "bytes": 94264,
-      "sha256": "8db6441c830ab1c92fb78bc69c3a3f5a1eb5c2b70bd3e7cd50454921dc9918a4",
-      "averageLuminance": 0.0225,
+      "bytes": 93230,
+      "sha256": "2db3f7244f20a1016fa3dabb9b411499ab7e4e9bb78971ded13faaff34d42eb8",
+      "averageLuminance": 0.0221,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
       "width": 768,
@@ -21190,7 +21190,7 @@
       "locale": "zh",
       "file": "shots/after/matrix/settings-models-768-dark-zh.png",
       "facts": {
-        "textLength": 1325,
+        "textLength": 1319,
         "title": "Keel",
         "lang": "zh-CN",
         "urlPath": "/settings/models",
@@ -21298,15 +21298,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "返回工作区\n设置\n模型与 Provider\n模型接入",
+        "breadcrumbText": "设置\n模型与 Provider\n模型接入",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n返回工作区\n设置\n模型与 Provider\n模型接入\n模型接入\n模型接入\n这里决定每个会话能用哪个模型、按什么计费；保存后新会\n话立即生效，在飞的任务继续用旧配置跑完。\n当前默认模型\n配置保存后立即生效，无需重启；在飞的\n任务继续用旧配置跑完。\n更换\nS2API\nDeepSeek V4.1 Flash · 高\ns2api/deepseek-v4.1-flash · 高\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n部署默认\n第 3 版\nProvider\n一个服务商一张卡片；点「配置」只编辑这一个，保存后立\n即生效。\n添加 Provider\nS2API\nOpenAI 兼容 ·\nhttps://s2api.top/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:S2API_KEY\n复制\n配置\nA6API\nOpenAI 兼容 ·\nhttps://api.a6api.com/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:A6API_KEY\n复制\n配置\nMagpie\nAnthropic Messages ·\nhttps://magpie.aiweb.xin\n已配置\nGroup Free\n可执行\n免费\n上下文 128K · 输出上限 8,192 ·\n免费\n参数\nen",
+        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n设置\n模型与 Provider\n模型接入\n模型接入\n模型接入\n这里决定每个会话能用哪个模型、按什么计费；保存后新会\n话立即生效，在飞的任务继续用旧配置跑完。\n当前默认模型\n配置保存后立即生效，无需重启；在飞的\n任务继续用旧配置跑完。\n更换\nS2API\nDeepSeek V4.1 Flash · 高\ns2api/deepseek-v4.1-flash · 高\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n部署默认\n第 3 版\nProvider\n一个服务商一张卡片；点「配置」只编辑这一个，保存后立\n即生效。\n添加 Provider\nS2API\nOpenAI 兼容 ·\nhttps://s2api.top/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:S2API_KEY\n复制\n配置\nA6API\nOpenAI 兼容 ·\nhttps://api.a6api.com/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:A6API_KEY\n复制\n配置\nMagpie\nAnthropic Messages ·\nhttps://magpie.aiweb.xin\n已配置\nGroup Free\n可执行\n免费\n上下文 128K · 输出上限 8,192 ·\n免费\n参数\nenv:MAGP",
         "settingsText": "模型接入\n这里决定每个会话能用哪个模型、按什么计费；保存后新会\n话立即生效，在飞的任务继续用旧配置跑完。\n当前默认模型\n配置保存后立即生效，无需重启；在飞的\n任务继续用旧配置跑完。\n更换\nS2API\nDeepSeek V4.1 Flash · 高\ns2api/deepseek-v4.1-flash · 高\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n部署默认\n第 3 版\nProvider\n一个服务商一张卡片；点「配置」只编辑这一个，保存后立\n即生效。\n添加 Provider\nS2API\nOpenAI 兼容 ·\nhttps://s2api.top/v1\n已配置\nDeepSeek V4.1 Flash\n可执行\n上下文 128K · 输出上限 8,192 ·\n输入价 USD 0.27 · 输出价 USD 1.10\n· （每 1M tokens）\n参数\nenv:S2API_KEY\n复制\n配置\nA6API\nOpenAI 兼容 ·\nhttps://api.a6api.com/v1\n已配置\nDeepSeek "
       },
-      "bytes": 109301,
-      "sha256": "fee9b9a9ed96494ed06f4bd364b81821f1d52f70e91d6c73d9839a8d765e0abf",
-      "averageLuminance": 0.0259,
+      "bytes": 108520,
+      "sha256": "32941c9c023c184051064ebc93eb567c2406084411677ed41c1c069ee47a97c2",
+      "averageLuminance": 0.0255,
       "minLuminance": 0.0037,
       "maxLuminance": 1,
       "width": 768,
@@ -21320,7 +21320,7 @@
       "locale": "zh",
       "file": "shots/after/matrix/settings-skills-768-dark-zh.png",
       "facts": {
-        "textLength": 363,
+        "textLength": 357,
         "title": "Keel",
         "lang": "zh-CN",
         "urlPath": "/settings/skills",
@@ -21430,15 +21430,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "返回工作区\n设置\n技能与插件\n技能",
+        "breadcrumbText": "设置\n技能与插件\n技能",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n返回工作区\n设置\n技能与插件\n技能\n技能\n插件\n技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\n已安装 1\n可添加\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除",
+        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n设置\n技能与插件\n技能\n技能\n插件\n技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\n已安装 1\n可添加\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除",
         "settingsText": "技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\n已安装 1\n可添加\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除"
       },
-      "bytes": 78783,
-      "sha256": "a3fde18f6e0a449a472ed3c87ec4556cb01618cbc013b797d31cd709aa547187",
-      "averageLuminance": 0.0192,
+      "bytes": 77928,
+      "sha256": "dc52d5b280a1d03ff2afee7eaf075db63af4cf77b0c85d43033fe596ba79da64",
+      "averageLuminance": 0.0188,
       "minLuminance": 0.0037,
       "maxLuminance": 0.956,
       "width": 768,
@@ -21452,7 +21452,7 @@
       "locale": "zh",
       "file": "shots/after/matrix/settings-account-768-dark-zh.png",
       "facts": {
-        "textLength": 263,
+        "textLength": 257,
         "title": "Keel",
         "lang": "zh-CN",
         "urlPath": "/settings/account",
@@ -21562,15 +21562,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "返回工作区\n设置\n账号与安全\n当前账号",
+        "breadcrumbText": "设置\n账号与安全\n当前账号",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n返回工作区\n设置\n账号与安全\n当前账号\n当前账号\n密钥\n当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录",
+        "bodyText": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n设置\n账号与安全\n当前登录的账号，以及这…\n模型与 Provider\n默认模型、服务商、接口…\n技能与插件\n已安装技能、可添加的来…\n团队与权限\n身份、记录与需要你决定…\n外观与动画\n主题、语言、阅读偏好与…\n部署与诊断\n存储、检查点、设备、更…\n设置\n账号与安全\n当前账号\n当前账号\n密钥\n当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录",
         "settingsText": "当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录"
       },
-      "bytes": 62885,
-      "sha256": "922bcb068f78449ec822cc8e4b883cdea6acd53a160a4319ff8c79bc039df1e0",
-      "averageLuminance": 0.0162,
+      "bytes": 62039,
+      "sha256": "4e748b63696188e08c4e073f3af14697edd6b0ad1ff86f0d50308cd0a47fa951",
+      "averageLuminance": 0.0158,
       "minLuminance": 0.0037,
       "maxLuminance": 0.956,
       "width": 768,
@@ -21584,7 +21584,7 @@
       "locale": "en",
       "file": "shots/after/matrix/settings-home-768-light-en.png",
       "facts": {
-        "textLength": 987,
+        "textLength": 969,
         "title": "Keel",
         "lang": "en",
         "urlPath": "/settings",
@@ -21689,15 +21689,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "Back to workspace\nSettings",
+        "breadcrumbText": "Settings",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nDark\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nBack to workspace\nSettings\nAccount & security\nWho is signed in, and the keys this\ndeployment holds.\nCurrent account\nKeys\nModels & providers\nThe default model, providers, endpoints\nand credentials.\nModel access\nSkills & plugins\nInstalled skills, installable sources and\nthe extension surface.\nSkills\nPlugins\nTeam & access\nIdentity, records and the work that needs\na decision.\nTeam & access\nAppearance & motion\nTheme, language, reading preferences\nand shortcuts.\nAppearance\nGeneral\nShortcuts\nDeployment & diagnostics\nStorage, checkpoints, devices, update",
+        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nDark\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nSettings\nAccount & security\nWho is signed in, and the keys this\ndeployment holds.\nCurrent account\nKeys\nModels & providers\nThe default model, providers, endpoints\nand credentials.\nModel access\nSkills & plugins\nInstalled skills, installable sources and\nthe extension surface.\nSkills\nPlugins\nTeam & access\nIdentity, records and the work that needs\na decision.\nTeam & access\nAppearance & motion\nTheme, language, reading preferences\nand shortcuts.\nAppearance\nGeneral\nShortcuts\nDeployment & diagnostics\nStorage, checkpoints, devices, update\nstatus and read-o",
         "settingsText": "Account & security\nWho is signed in, and the keys this\ndeployment holds.\nCurrent account\nKeys\nModels & providers\nThe default model, providers, endpoints\nand credentials.\nModel access\nSkills & plugins\nInstalled skills, installable sources and\nthe extension surface.\nSkills\nPlugins\nTeam & access\nIdentity, records and the work that needs\na decision.\nTeam & access\nAppearance & motion\nTheme, language, reading preferences\nand shortcuts.\nAppearance\nGeneral\nShortcuts\nDeployment & diagnostics\nStorage, che"
       },
-      "bytes": 254693,
-      "sha256": "efea0fac9992edb95ae48930441982d4d37f15228780385aea8668b00fb292f6",
-      "averageLuminance": 0.743,
+      "bytes": 252585,
+      "sha256": "3c7a39f1abfaf6864715134d01a4d290f18e7da72ccf05fc557fffa1c242bb07",
+      "averageLuminance": 0.7435,
       "minLuminance": 0.0037,
       "maxLuminance": 0.9823,
       "width": 768,
@@ -21711,7 +21711,7 @@
       "locale": "en",
       "file": "shots/after/matrix/settings-models-768-light-en.png",
       "facts": {
-        "textLength": 2115,
+        "textLength": 2091,
         "title": "Keel",
         "lang": "en",
         "urlPath": "/settings/models",
@@ -21819,15 +21819,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "Back to workspace\nSettings\nModels & providers\nModel access",
+        "breadcrumbText": "Settin…\nModels & provi…\nModel acc…",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nDark\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nBack to workspace\nSettings\nModels & providers\nModel access\nModel access\nModel access\nThis decides which model each session can use and\nhow it is billed; saved changes apply to new sessions\nimmediately, while running tasks finish on the old\nconfiguration.\nCurrent default model\nChanges apply as soon as they are\nsaved, with no restart; running\ntasks finish on the old\nconfiguration.\nChange\nS2API\nDeepSeek V4.1 Flash · High\ns2api/deepseek-v4.1-flash · High\nContext 128K · Output limit 8,192 ·\nInput USD 0.27 · Output USD 1.10\n· （per 1M tokens）\nDeployment",
+        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nDark\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nSettin…\nModels & provi…\nModel acc…\nModel access\nModel access\nThis decides which model each session can use and\nhow it is billed; saved changes apply to new sessions\nimmediately, while running tasks finish on the old\nconfiguration.\nCurrent default model\nChanges apply as soon as they are\nsaved, with no restart; running\ntasks finish on the old\nconfiguration.\nChange\nS2API\nDeepSeek V4.1 Flash · High\ns2api/deepseek-v4.1-flash · High\nContext 128K · Output limit 8,192 ·\nInput USD 0.27 · Output USD 1.10\n· （per 1M tokens）\nDeployment default\nRevision 3\nProv",
         "settingsText": "Model access\nThis decides which model each session can use and\nhow it is billed; saved changes apply to new sessions\nimmediately, while running tasks finish on the old\nconfiguration.\nCurrent default model\nChanges apply as soon as they are\nsaved, with no restart; running\ntasks finish on the old\nconfiguration.\nChange\nS2API\nDeepSeek V4.1 Flash · High\ns2api/deepseek-v4.1-flash · High\nContext 128K · Output limit 8,192 ·\nInput USD 0.27 · Output USD 1.10\n· （per 1M tokens）\nDeployment default\nRevision 3\n"
       },
-      "bytes": 247791,
-      "sha256": "5dd89b13887e47bde302eb2995397e866d37d2ffd15e5540a4a61838dc2c3369",
-      "averageLuminance": 0.7838,
+      "bytes": 246405,
+      "sha256": "5c4a082274854c7021d165113d6ade677d677abdb520bb227f51da530868057b",
+      "averageLuminance": 0.7841,
       "minLuminance": 0.0037,
       "maxLuminance": 0.9823,
       "width": 768,
@@ -21841,7 +21841,7 @@
       "locale": "en",
       "file": "shots/after/matrix/settings-skills-768-light-en.png",
       "facts": {
-        "textLength": 608,
+        "textLength": 590,
         "title": "Keel",
         "lang": "en",
         "urlPath": "/settings/skills",
@@ -21951,15 +21951,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "Back to workspace\nSettings\nSkills & plugins\nSkills",
+        "breadcrumbText": "Settings\nSkills & plugins\nSkills",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nDark\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nBack to workspace\nSettings\nSkills & plugins\nSkills\nSkills\nPlugins\n技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\nInstalled 1\nAddable\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除",
+        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nDark\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nSettings\nSkills & plugins\nSkills\nSkills\nPlugins\n技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\nInstalled 1\nAddable\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除",
         "settingsText": "技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\nInstalled 1\nAddable\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除"
       },
-      "bytes": 200758,
-      "sha256": "d4ac1c7566872aebe57693a4f2a6566968f366a728026a8a461ac00d09e92928",
-      "averageLuminance": 0.7942,
+      "bytes": 199124,
+      "sha256": "7deb960df28c8007fd4485132de187a5a5c8c0e956d07b729338bfd500be31dd",
+      "averageLuminance": 0.7945,
       "minLuminance": 0.0037,
       "maxLuminance": 0.9823,
       "width": 768,
@@ -21973,7 +21973,7 @@
       "locale": "en",
       "file": "shots/after/matrix/settings-account-768-light-en.png",
       "facts": {
-        "textLength": 511,
+        "textLength": 484,
         "title": "Keel",
         "lang": "en",
         "urlPath": "/settings/account",
@@ -22083,15 +22083,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "Back to workspace\nSettings\nAccount & security\nCurrent account",
+        "breadcrumbText": "Setti…\nAccount & sec…\nCurrent acc…",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nDark\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nBack to workspace\nSettings\nAccount & security\nCurrent account\nCurrent account\nKeys\n当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录",
+        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nDark\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nSetti…\nAccount & sec…\nCurrent acc…\nCurrent account\nKeys\n当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录",
         "settingsText": "当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录"
       },
-      "bytes": 195290,
-      "sha256": "50cad44db96735070bb8e8fabd25224dfc48631939a1ac111b9654775339f989",
-      "averageLuminance": 0.7937,
+      "bytes": 193831,
+      "sha256": "a4b8948a461958c846be6e20614ab0d44591fb4c9db07ec14bf22c9f96492715",
+      "averageLuminance": 0.7941,
       "minLuminance": 0.004,
       "maxLuminance": 0.9823,
       "width": 768,
@@ -22105,7 +22105,7 @@
       "locale": "en",
       "file": "shots/after/matrix/settings-home-768-dark-en.png",
       "facts": {
-        "textLength": 988,
+        "textLength": 970,
         "title": "Keel",
         "lang": "en",
         "urlPath": "/settings",
@@ -22210,15 +22210,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "Back to workspace\nSettings",
+        "breadcrumbText": "Settings",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nLight\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nBack to workspace\nSettings\nAccount & security\nWho is signed in, and the keys this\ndeployment holds.\nCurrent account\nKeys\nModels & providers\nThe default model, providers, endpoints\nand credentials.\nModel access\nSkills & plugins\nInstalled skills, installable sources and\nthe extension surface.\nSkills\nPlugins\nTeam & access\nIdentity, records and the work that needs\na decision.\nTeam & access\nAppearance & motion\nTheme, language, reading preferences\nand shortcuts.\nAppearance\nGeneral\nShortcuts\nDeployment & diagnostics\nStorage, checkpoints, devices, updat",
+        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nLight\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nSettings\nAccount & security\nWho is signed in, and the keys this\ndeployment holds.\nCurrent account\nKeys\nModels & providers\nThe default model, providers, endpoints\nand credentials.\nModel access\nSkills & plugins\nInstalled skills, installable sources and\nthe extension surface.\nSkills\nPlugins\nTeam & access\nIdentity, records and the work that needs\na decision.\nTeam & access\nAppearance & motion\nTheme, language, reading preferences\nand shortcuts.\nAppearance\nGeneral\nShortcuts\nDeployment & diagnostics\nStorage, checkpoints, devices, update\nstatus and read-",
         "settingsText": "Account & security\nWho is signed in, and the keys this\ndeployment holds.\nCurrent account\nKeys\nModels & providers\nThe default model, providers, endpoints\nand credentials.\nModel access\nSkills & plugins\nInstalled skills, installable sources and\nthe extension surface.\nSkills\nPlugins\nTeam & access\nIdentity, records and the work that needs\na decision.\nTeam & access\nAppearance & motion\nTheme, language, reading preferences\nand shortcuts.\nAppearance\nGeneral\nShortcuts\nDeployment & diagnostics\nStorage, che"
       },
-      "bytes": 96855,
-      "sha256": "d05cf279e178705371d362d0eac238c85e3a3524c0ccedb478aeab9d0bdcecf2",
-      "averageLuminance": 0.0241,
+      "bytes": 95505,
+      "sha256": "3848d50cc93ba9ded36a70c5b6edaeee3edeba02bf2c4602e672d21850fad262",
+      "averageLuminance": 0.0236,
       "minLuminance": 0.004,
       "maxLuminance": 0.956,
       "width": 768,
@@ -22232,7 +22232,7 @@
       "locale": "en",
       "file": "shots/after/matrix/settings-models-768-dark-en.png",
       "facts": {
-        "textLength": 2116,
+        "textLength": 2092,
         "title": "Keel",
         "lang": "en",
         "urlPath": "/settings/models",
@@ -22340,15 +22340,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "Back to workspace\nSettings\nModels & providers\nModel access",
+        "breadcrumbText": "Settin…\nModels & provi…\nModel acc…",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nLight\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nBack to workspace\nSettings\nModels & providers\nModel access\nModel access\nModel access\nThis decides which model each session can use and\nhow it is billed; saved changes apply to new sessions\nimmediately, while running tasks finish on the old\nconfiguration.\nCurrent default model\nChanges apply as soon as they are\nsaved, with no restart; running\ntasks finish on the old\nconfiguration.\nChange\nS2API\nDeepSeek V4.1 Flash · High\ns2api/deepseek-v4.1-flash · High\nContext 128K · Output limit 8,192 ·\nInput USD 0.27 · Output USD 1.10\n· （per 1M tokens）\nDeploymen",
+        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nLight\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nSettin…\nModels & provi…\nModel acc…\nModel access\nModel access\nThis decides which model each session can use and\nhow it is billed; saved changes apply to new sessions\nimmediately, while running tasks finish on the old\nconfiguration.\nCurrent default model\nChanges apply as soon as they are\nsaved, with no restart; running\ntasks finish on the old\nconfiguration.\nChange\nS2API\nDeepSeek V4.1 Flash · High\ns2api/deepseek-v4.1-flash · High\nContext 128K · Output limit 8,192 ·\nInput USD 0.27 · Output USD 1.10\n· （per 1M tokens）\nDeployment default\nRevision 3\nPro",
         "settingsText": "Model access\nThis decides which model each session can use and\nhow it is billed; saved changes apply to new sessions\nimmediately, while running tasks finish on the old\nconfiguration.\nCurrent default model\nChanges apply as soon as they are\nsaved, with no restart; running\ntasks finish on the old\nconfiguration.\nChange\nS2API\nDeepSeek V4.1 Flash · High\ns2api/deepseek-v4.1-flash · High\nContext 128K · Output limit 8,192 ·\nInput USD 0.27 · Output USD 1.10\n· （per 1M tokens）\nDeployment default\nRevision 3\n"
       },
-      "bytes": 108272,
-      "sha256": "a081da4ec298f7da059d7f6b2745127788c81bfefbf545fc0dd83b1ebf608506",
-      "averageLuminance": 0.0267,
+      "bytes": 107453,
+      "sha256": "679e54ba1dd31fb15a546111d2ba5bf7b010338fe76b9888e70b4a11a7fef785",
+      "averageLuminance": 0.0264,
       "minLuminance": 0.0037,
       "maxLuminance": 1,
       "width": 768,
@@ -22362,7 +22362,7 @@
       "locale": "en",
       "file": "shots/after/matrix/settings-skills-768-dark-en.png",
       "facts": {
-        "textLength": 609,
+        "textLength": 591,
         "title": "Keel",
         "lang": "en",
         "urlPath": "/settings/skills",
@@ -22472,15 +22472,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "Back to workspace\nSettings\nSkills & plugins\nSkills",
+        "breadcrumbText": "Settings\nSkills & plugins\nSkills",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nLight\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nBack to workspace\nSettings\nSkills & plugins\nSkills\nSkills\nPlugins\n技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\nInstalled 1\nAddable\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除",
+        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nLight\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nSettings\nSkills & plugins\nSkills\nSkills\nPlugins\n技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\nInstalled 1\nAddable\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除",
         "settingsText": "技能\n技能是带资源的 SKILL.md：每次\n保存产生一个不可变版本，按内容\n哈希去重。技能里的脚本不会在技\n能库执行，运行时交给 bash 工具\n（沙箱、作业与输出上限都在那\n里）。\n检查更新\nInstalled 1\nAddable\ndeplo…\n发布检查清\n单与回滚…\n本地\n当前 6465706c6f79\n1 个版本 · 2 个文件 · 512 字节\n查看\n更新\n固定当前版本\n移除"
       },
-      "bytes": 78665,
-      "sha256": "51caac7cb505dc8d7c61a958f7dd3dfa2488df12ee79ea5f38367089692e6dde",
-      "averageLuminance": 0.0193,
+      "bytes": 77512,
+      "sha256": "5120cc4c7dc02cf64d7848cd83fc5719cb8ff86cdfca662cdacc9a2ed5b18e57",
+      "averageLuminance": 0.0189,
       "minLuminance": 0.0037,
       "maxLuminance": 0.956,
       "width": 768,
@@ -22494,7 +22494,7 @@
       "locale": "en",
       "file": "shots/after/matrix/settings-account-768-dark-en.png",
       "facts": {
-        "textLength": 512,
+        "textLength": 485,
         "title": "Keel",
         "lang": "en",
         "urlPath": "/settings/account",
@@ -22604,15 +22604,15 @@
           "bottom": 900
         },
         "mobileNavRect": null,
-        "breadcrumbText": "Back to workspace\nSettings\nAccount & security\nCurrent account",
+        "breadcrumbText": "Setti…\nAccount & sec…\nCurrent acc…",
         "storedSection": null,
         "storedCollapsed": null,
-        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nLight\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nBack to workspace\nSettings\nAccount & security\nCurrent account\nCurrent account\nKeys\n当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录",
+        "bodyText": "Settings\n4\nNavigation\nWork\nBoard\nTeams\nSystem\nSettings\nKeel\nLight\nSettings\nAccount & security\nWho is signed in, and th…\nModels & providers\nThe default model, provi…\nSkills & plugins\nInstalled skills, installabl…\nTeam & access\nIdentity, records and the…\nAppearance & motion\nTheme, language, readin…\nDeployment & diagnostics\nStorage, checkpoints, de…\nSetti…\nAccount & sec…\nCurrent acc…\nCurrent account\nKeys\n当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录",
         "settingsText": "当前账号\n这个浏览器登录的账号。退出后服务端会话立即失\n效，需要重新输入用户名和密码。\n李娜\n普通账号\n@lina\n实时\n浏览器会话 · 租户 本部署\n退出登录"
       },
-      "bytes": 63067,
-      "sha256": "528ef179e0d133acc3c8ead4f94ee3ed84ab1b6ed9085982b3b40d2ebe34c702",
-      "averageLuminance": 0.0163,
+      "bytes": 62169,
+      "sha256": "2cb5cc34a7b9d64e9a887f0eaf490cc0ceb108a7e65046833101eb1c21274db1",
+      "averageLuminance": 0.016,
       "minLuminance": 0.0037,
       "maxLuminance": 0.956,
       "width": 768,
