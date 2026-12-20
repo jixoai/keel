@@ -145,11 +145,27 @@ func (f *sqliteLeaseFixture) newSessionInTenant(t *testing.T, tenantID uuid.UUID
 
 func (f *sqliteLeaseFixture) appendUser(t *testing.T, scope Scope, text string) int64 {
 	t.Helper()
+	return f.appendUserPayload(t, scope, sqliteUserPayload(t, text))
+}
+
+// appendGuide appends a guide-delivery user.message: it joins the head Run in
+// pending/running rather than creating a queued successor Run.
+func (f *sqliteLeaseFixture) appendGuide(t *testing.T, scope Scope, text string) int64 {
+	t.Helper()
+	payload, err := json.Marshal(map[string]any{"text": text, "delivery": DeliveryGuide})
+	if err != nil {
+		t.Fatalf("encode guide payload: %v", err)
+	}
+	return f.appendUserPayload(t, scope, payload)
+}
+
+func (f *sqliteLeaseFixture) appendUserPayload(t *testing.T, scope Scope, payload json.RawMessage) int64 {
+	t.Helper()
 	txn, err := f.log.BeginSession(f.ctx, scope.TenantID, scope.SessionID)
 	if err != nil {
 		t.Fatalf("begin session: %v", err)
 	}
-	seq, err := txn.Append(f.ctx, KindUserMessage, sqliteUserPayload(t, text), "")
+	seq, err := txn.Append(f.ctx, KindUserMessage, payload, "")
 	if err != nil {
 		t.Fatalf("append user: %v", err)
 	}
@@ -474,7 +490,7 @@ func TestSQLiteLeaseFinishOutcomes(t *testing.T) {
 		ctx := f.ctx
 		scope := f.scope()
 		lease := f.claim(t, scope, "runtime-a", time.Minute)
-		seq := f.appendUser(t, scope, "mid-run")
+		seq := f.appendGuide(t, scope, "mid-run")
 
 		if err := f.log.FinishLease(ctx, FinishRequest{Lease: lease, Cursor: 0}); err != nil {
 			t.Fatalf("finish: %v", err)
@@ -544,7 +560,7 @@ func TestSQLiteLeaseFinishOutcomes(t *testing.T) {
 		scope := f.scope()
 		lease := f.claim(t, scope, "runtime-a", time.Minute)
 		_ = f.appendAssistantRaw(t, scope, sqliteAssistantPayload(t, "start", nil))
-		guide := f.appendUser(t, scope, "guide")
+		guide := f.appendGuide(t, scope, "guide")
 		answer := f.appendAssistantRaw(t, scope, sqliteAssistantPayload(t, "answer", map[string]any{
 			"inputSeqs": []int64{guide}, "stopReason": "end_turn",
 		}))
@@ -563,7 +579,7 @@ func TestSQLiteLeaseFinishOutcomes(t *testing.T) {
 		scope := f.scope()
 		lease := f.claim(t, scope, "runtime-a", time.Minute)
 		_ = f.appendAssistantRaw(t, scope, sqliteAssistantPayload(t, "start", nil))
-		guide := f.appendUser(t, scope, "guide")
+		guide := f.appendGuide(t, scope, "guide")
 		answer := f.appendAssistantRaw(t, scope, sqliteAssistantPayload(t, "failed", map[string]any{
 			"inputSeqs": []int64{guide}, "stopReason": "error",
 		}))
@@ -607,16 +623,16 @@ func TestSQLiteLeaseReadWatermarkRegression(t *testing.T) {
 	scope := f.scope()
 	lease := f.claim(t, scope, "runtime-a", time.Minute)
 
-	loaded := f.appendUser(t, scope, "loaded")
-	arrived := f.appendUser(t, scope, "arrived")
-	if loaded != 1 || arrived != 2 {
-		t.Fatalf("setup seqs = loaded %d arrived %d, want 1/2", loaded, arrived)
+	loaded := f.appendGuide(t, scope, "loaded")
+	arrived := f.appendGuide(t, scope, "arrived")
+	if loaded != 2 || arrived != 3 {
+		t.Fatalf("setup seqs = loaded %d arrived %d, want 2/3 (seq 1 is the initial task.created)", loaded, arrived)
 	}
 	cursor := f.appendAssistantRaw(t, scope, sqliteAssistantPayload(t, "answer", map[string]any{
 		"inputSeqs": []int64{loaded}, "stopReason": "end_turn",
 	}))
-	if cursor != 3 {
-		t.Fatalf("cursor = %d, want 3", cursor)
+	if cursor != 4 {
+		t.Fatalf("cursor = %d, want 4", cursor)
 	}
 
 	if err := f.log.FinishLease(ctx, FinishRequest{Lease: lease, Cursor: cursor, ReadThrough: loaded}); err != nil {
@@ -671,7 +687,7 @@ func TestSQLiteLeaseReclaimAfterRequeue(t *testing.T) {
 	scope := f.scope()
 
 	first := f.claim(t, scope, "runtime-a", time.Minute)
-	seq := f.appendUser(t, scope, "mid-run")
+	seq := f.appendGuide(t, scope, "mid-run")
 	if err := f.log.FinishLease(ctx, FinishRequest{Lease: first, Cursor: 0}); err != nil {
 		t.Fatalf("finish: %v", err)
 	}

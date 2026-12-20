@@ -595,6 +595,56 @@ func TestLifecycleSpawnPlaceholderAttachTimeoutAndStop(t *testing.T) {
 			if _, err := st.AttachSpawnInput(ctx, SpawnAttachRequest{TenantID: tenant, SessionID: stopSession, InputSeq: 1}); !errors.Is(err, ErrRunCanceled) {
 				t.Fatalf("attach after stop = %v, want ErrRunCanceled", err)
 			}
+
+			// Spawn validation rejects a parent session that does not own the
+			// parent run (lineage cannot cross sessions).
+			validateSession := lcSession(t, st, tenant)
+			validateCard, err := st.EnsureTaskCard(ctx, tenant, validateSession, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			otherParent := lcSession(t, st, tenant)
+			if _, err := st.CreateSpawnPlaceholder(ctx, SpawnPlaceholderRequest{
+				TenantID: tenant, SessionID: validateSession, TaskID: validateCard.TaskID,
+				Kind: RunKindSubagent, SpawnParentSessionID: otherParent,
+				SpawnParentRunID: rootID, SpawnRootRunID: rootID,
+			}); !errors.Is(err, ErrStopRouteMismatch) {
+				t.Fatalf("spawn with mismatched parent session = %v, want ErrStopRouteMismatch", err)
+			}
+
+			// A corrupted pending spawn_state with no placeholder commits the
+			// canceled state without touching an unrelated head Run.
+			unrelatedSession, unrelatedCard := lcSessionWithCard(t, st, tenant)
+			unrelatedRun, err := st.CreateRun(ctx, CreateRunRequest{
+				TenantID: tenant, SessionID: unrelatedSession, TaskID: unrelatedCard.TaskID,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			lcExec(t, st, tenant, func(ctx context.Context, e *lcEngine) error {
+				q := fmt.Sprintf(`UPDATE sessions SET spawn_state = 'pending'
+					WHERE tenant_id = %s AND session_id = %s`, e.d.p(1), e.d.p(2))
+				_, err := e.tx.Exec(ctx, q, e.d.uuidArg(tenant), e.d.uuidArg(unrelatedSession))
+				return err
+			})
+			if _, err := st.CancelSpawnTimeout(ctx, tenant, unrelatedSession); !errors.Is(err, ErrNoSpawnPlaceholder) {
+				t.Fatalf("timeout without placeholder = %v, want ErrNoSpawnPlaceholder", err)
+			}
+			state, _ = st.GetSessionRunState(ctx, tenant, unrelatedSession)
+			if state.SpawnState != SpawnStateCanceled || state.HeadRunID == nil || *state.HeadRunID != unrelatedRun.Run.RunID {
+				t.Fatalf("no-placeholder timeout state = %+v, want canceled spawn_state and unrelated head kept", state)
+			}
+			if row, err := st.GetRunRecord(ctx, tenant, unrelatedRun.Run.RunID); err != nil || row.Status != RunStatusPending {
+				t.Fatalf("unrelated head after timeout = %+v err=%v, want pending", row, err)
+			}
+			if _, err := st.AttachSpawnInput(ctx, SpawnAttachRequest{
+				TenantID: tenant, SessionID: unrelatedSession, InputSeq: 1,
+			}); !errors.Is(err, ErrRunCanceled) {
+				t.Fatalf("attach after no-placeholder timeout = %v, want ErrRunCanceled", err)
+			}
+			if row, err := st.GetRunRecord(ctx, tenant, unrelatedRun.Run.RunID); err != nil || row.Status != RunStatusPending {
+				t.Fatalf("unrelated head after refused attach = %+v err=%v, want pending", row, err)
+			}
 		})
 	}
 }
@@ -1086,6 +1136,10 @@ func ptrTime(t time.Time) *time.Time { return &t }
 // tenant-scoped transaction cannot read or write another tenant's rows.
 func TestLifecycleNewTablesRLSAndReadiness(t *testing.T) {
 	st := tenancyStore(t)
+	// Readiness requires the kernel and handoff boot migrations, exactly as a
+	// running process applies them before serving.
+	applyKernelSchema(t, st)
+	applyHandoffSchema(t, st)
 	ctx := context.Background()
 	tables := []string{
 		"runs", "run_attempts", "session_run_queue", "tenant_stop_epochs",

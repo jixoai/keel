@@ -615,11 +615,11 @@ func (s *Store) sandboxVisibilityWhere(tenantID uuid.UUID, caller SandboxCaller)
 			    ON se.tenant_id = ss.tenant_id AND se.session_id = ss.session_id
 			 WHERE ss.tenant_id = ? AND se.bot_id = ?)
 	)`, []any{
-		botID,
-		tenantArg, botID,
-		tenantArg, botID,
-		tenantArg, botID,
-	}
+			botID,
+			tenantArg, botID,
+			tenantArg, botID,
+			tenantArg, botID,
+		}
 }
 
 // GetSandboxVisible reads one sandbox only if the caller may see it under the

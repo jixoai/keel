@@ -165,8 +165,8 @@ func TestRetryTurnAppendsANewInputAndQueuesTheRun(t *testing.T) {
 		t.Fatalf("append original input: %d", code)
 	}
 	before := loadSessionEvents(t, st, tenantID, session)
-	if len(before) != 1 || appended.Seq != 1 {
-		t.Fatalf("original log = %d events, seq %d", len(before), appended.Seq)
+	if len(before) != 2 || appended.Seq != 1 {
+		t.Fatalf("original log = %d events (user.message + task.created), seq %d", len(before), appended.Seq)
 	}
 
 	turnID := "t_" + strconv.FormatInt(appended.Seq, 10)
@@ -177,8 +177,8 @@ func TestRetryTurnAppendsANewInputAndQueuesTheRun(t *testing.T) {
 	if retry.Created == nil || !*retry.Created {
 		t.Fatalf("retry body = %+v, want created true", retry)
 	}
-	if retry.Seq == nil || *retry.Seq != appended.Seq+1 {
-		t.Fatalf("retry seq = %v, want %d", retry.Seq, appended.Seq+1)
+	if retry.Seq == nil || *retry.Seq != appended.Seq+2 {
+		t.Fatalf("retry seq = %v, want %d (after the initial task.created)", retry.Seq, appended.Seq+2)
 	}
 	if !strings.HasPrefix(retry.RequestID, "retry:") {
 		t.Fatalf("retry requestId = %q, want the generated retry:<uuid> key", retry.RequestID)
@@ -303,11 +303,11 @@ func TestRetryTurnResolvesThroughAssistantInputSeqs(t *testing.T) {
 	}
 
 	var retry retryBody
-	if code := postRetry(t, hc, hs, tenant, session, "t_2", "", &retry); code != http.StatusCreated {
+	if code := postRetry(t, hc, hs, tenant, session, "t_3", "", &retry); code != http.StatusCreated {
 		t.Fatalf("retry of the assistant turn: %d (%+v)", code, retry)
 	}
-	if retry.Seq == nil || *retry.Seq != 4 {
-		t.Fatalf("retry seq = %v, want 4 (appended after the compaction)", retry.Seq)
+	if retry.Seq == nil || *retry.Seq != 5 {
+		t.Fatalf("retry seq = %v, want 5 (appended after the compaction)", retry.Seq)
 	}
 	payload, _ := committedInput(t, st, tenantID, session, retry.RequestID)
 	var text string
@@ -332,7 +332,7 @@ func TestRetryTurnResolvesThroughAssistantInputSeqs(t *testing.T) {
 
 	// A turn on the compaction event is not a user turn.
 	var notUser retryBody
-	if code := postRetry(t, hc, hs, tenant, session, "t_3", "", &notUser); code != http.StatusBadRequest {
+	if code := postRetry(t, hc, hs, tenant, session, "t_4", "", &notUser); code != http.StatusBadRequest {
 		t.Fatalf("retry of a maintenance turn: %d (%+v)", code, notUser)
 	}
 	if !strings.Contains(notUser.Error, "not a user turn") {
@@ -492,6 +492,7 @@ func TestRetryRejectsAnInvalidAttachment(t *testing.T) {
 		map[string]any{"kind": "user.message", "payload": original}, &appended); code != http.StatusCreated {
 		t.Fatalf("append original: %d", code)
 	}
+	before := loadSessionEvents(t, st, tenantID, session)
 	var retry retryBody
 	code := postRetry(t, hc, hs, tenant, session, "t_"+strconv.FormatInt(appended.Seq, 10), "", &retry)
 	if code != http.StatusBadRequest {
@@ -500,7 +501,7 @@ func TestRetryRejectsAnInvalidAttachment(t *testing.T) {
 	if !strings.Contains(retry.Error, "attachments[0].fileId") {
 		t.Fatalf("retry error = %q, want the field path", retry.Error)
 	}
-	if events := loadSessionEvents(t, st, tenantID, session); len(events) != 1 {
-		t.Fatalf("a refused retry wrote events: %d", len(events))
+	if after := loadSessionEvents(t, st, tenantID, session); len(after) != len(before) {
+		t.Fatalf("a refused retry grew the log from %d to %d events", len(before), len(after))
 	}
 }

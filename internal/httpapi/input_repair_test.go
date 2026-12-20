@@ -133,12 +133,12 @@ func TestInputRepairsBookkeepingAfterCrash(t *testing.T) {
 		seq        *int64
 	)
 	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
 		tenantID, session).Scan(&eventCount); err != nil {
 		t.Fatal(err)
 	}
 	if eventCount != 1 {
-		t.Fatalf("events = %d, want exactly 1 (the retry must not append)", eventCount)
+		t.Fatalf("user.message events = %d, want exactly 1 (the retry must not append)", eventCount)
 	}
 	if err := st.PoolForTest().QueryRow(ctx,
 		`SELECT status, seq FROM submissions WHERE tenant_id = $1 AND request_id = $2`,
@@ -155,11 +155,11 @@ func TestInputRepairsBookkeepingAfterCrash(t *testing.T) {
 		t.Fatalf("conflicting retry: %d, want 409", code)
 	}
 	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
 		tenantID, session).Scan(&eventCount); err != nil {
 		t.Fatal(err)
 	}
 	if eventCount != 1 {
-		t.Fatalf("events after the conflict = %d, want 1", eventCount)
+		t.Fatalf("user.message events after the conflict = %d, want 1", eventCount)
 	}
 }

@@ -64,7 +64,7 @@ func NewPGSessionLister(st *store.Store) *PGSessionLister {
 // their ledger rows stay.
 const sessionSelect = `SELECT s.session_id, s.created_at, s.updated_at,
        GREATEST(s.next_seq - 1, 0) AS last_seq,
-       COALESCE(r.status, '') AS run_status,
+       COALESCE(rh.status, rl.status, '') AS run_status,
        (SELECT max(e.created_at) FROM events e
          WHERE e.tenant_id = s.tenant_id AND e.session_id = s.session_id) AS last_message_at,
        (SELECT max(e.created_at) FROM events e
@@ -99,8 +99,8 @@ COALESCE(s.created_by_account_id::text, '') AS created_by_account_id,
        COALESCE(b.avatar::text, '') AS bot_avatar,
        s.updated_at AS work_sort
   FROM sessions s
-  LEFT JOIN runs r ON r.tenant_id = s.tenant_id
-       AND r.run_id = COALESCE(s.head_run_id, s.last_run_id)
+  LEFT JOIN runs rh ON rh.tenant_id = s.tenant_id AND rh.run_id = s.head_run_id
+  LEFT JOIN runs rl ON rl.tenant_id = s.tenant_id AND rl.run_id = s.last_run_id
   LEFT JOIN LATERAL (
        SELECT e.payload ->> 'text' AS text
          FROM events e

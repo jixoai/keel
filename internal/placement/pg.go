@@ -829,12 +829,20 @@ func groupHasQueuedTx(ctx context.Context, tx storage.Tx, tenantID, groupID uuid
 	return queued, nil
 }
 
-// queuePositionQuery is the 1-based FIFO position of one session inside its
-// group (0 when the session has no queued row).
-const queuePositionQuery = `SELECT count(*) FROM runs
-	 WHERE tenant_id = $1 AND group_id = $2 AND status = 'queued'
-	   AND queue_seq <= COALESCE(
-	       (SELECT queue_seq FROM runs WHERE tenant_id = $1 AND session_id = $3), 0)`
+// queuePositionQuery is the 1-based FIFO position of one session's head
+// placement-queued Run inside its group (0 when the session has no queued
+// placement head).
+const queuePositionQuery = `SELECT count(*) FROM runs r
+	 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+	                AND s.head_run_id = r.run_id
+	 WHERE r.tenant_id = $1 AND r.group_id = $2
+	   AND r.status = 'queued' AND r.queue_reason = 'placement'
+	   AND r.queue_seq <= COALESCE(
+	       (SELECT cur.queue_seq FROM runs cur
+	         JOIN sessions cs ON cs.tenant_id = cur.tenant_id AND cs.session_id = cur.session_id
+	                         AND cs.head_run_id = cur.run_id
+	        WHERE cur.tenant_id = $1 AND cur.session_id = $3
+	          AND cur.status = 'queued' AND cur.queue_reason = 'placement'), 0)`
 
 // queueETATx builds the explainable wait from observed attempts. With no
 // history it returns QueueETA{Known:false}: unknown, never a fabricated zero.
@@ -973,7 +981,7 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID u
 	// write.
 	var queued bool
 	if err := tx.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM runs WHERE tenant_id = $1 AND status = 'queued')`,
+		`SELECT EXISTS (SELECT 1 FROM runs WHERE tenant_id = $1 AND status = 'queued' AND queue_reason = 'placement')`,
 		tenantID).Scan(&queued); err != nil {
 		return nil, fmt.Errorf("placement: probe queued runs: %w", err)
 	}
@@ -1074,15 +1082,20 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID u
 				}
 			}
 			var (
+				runID     uuid.UUID
 				sessionID uuid.UUID
 				memory    int64
 			)
 			err := tx.QueryRow(ctx,
-				`SELECT session_id, memory_bytes FROM runs
-				  WHERE tenant_id = $1 AND group_id = $2 AND status = 'queued'
-				  ORDER BY queue_seq
+				`SELECT r.run_id, r.session_id, r.memory_bytes
+				   FROM runs r
+				   JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+				                  AND s.head_run_id = r.run_id
+				  WHERE r.tenant_id = $1 AND r.group_id = $2
+				    AND r.status = 'queued' AND r.queue_reason = 'placement'
+				  ORDER BY r.queue_seq
 				  LIMIT 1
-				  FOR UPDATE`, tenantID, group.groupID).Scan(&sessionID, &memory)
+				  FOR UPDATE OF r`, tenantID, group.groupID).Scan(&runID, &sessionID, &memory)
 			if errors.Is(err, storage.ErrNotFound) {
 				break
 			}
@@ -1094,27 +1107,31 @@ func (s *PGStore) promoteQueuedTx(ctx context.Context, tx storage.Tx, tenantID u
 					break
 				}
 			}
-			// The write itself re-checks the quota in the same statement: the
-			// guarded UPDATE and the count cannot be separated by a concurrent
-			// writer that lands between the read above and this write.
+			// The write itself re-checks the quota in the same statement and is
+			// guarded by status='queued', queue_reason='placement' and the head
+			// pointer (a stop/settlement racing with promotion wins exactly once).
 			tag, err := tx.Exec(ctx,
 				`UPDATE runs SET status = 'pending', queue_reason = NULL,
-				        queue_block_reason = NULL, queue_seq = NULL, updated_at = now()
-				  WHERE tenant_id = $1 AND session_id = $2 AND status = 'queued'
+				        queue_block_reason = NULL, updated_at = now()
+				  WHERE tenant_id = $1 AND run_id = $2
+				    AND status = 'queued' AND queue_reason = 'placement'
+				    AND EXISTS (SELECT 1 FROM sessions s
+				                 WHERE s.tenant_id = runs.tenant_id AND s.session_id = runs.session_id
+				                   AND s.head_run_id = runs.run_id)
 				    AND ($3 = 0 OR (SELECT count(*) FROM runs
 				                     WHERE tenant_id = $1 AND status IN ('pending', 'running')) < $3)`,
-				tenantID, sessionID, tenantLimit)
+				tenantID, runID, tenantLimit)
 			if err != nil {
 				return nil, fmt.Errorf("placement: promote queued run: %w", err)
 			}
 			if tag.RowsAffected() == 0 {
-				// The row stopped being queued (a concurrent release settled it)
-				// or the quota filled. A still-queued head means this group is
+				// The row stopped being queued (a concurrent release/stop settled
+				// it) or the quota filled. A still-queued head means this group is
 				// blocked; anything else means re-read the next head.
 				var status string
 				err := tx.QueryRow(ctx,
-					`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2`,
-					tenantID, sessionID).Scan(&status)
+					`SELECT status FROM runs WHERE tenant_id = $1 AND run_id = $2`,
+					tenantID, runID).Scan(&status)
 				if errors.Is(err, storage.ErrNotFound) {
 					continue
 				}
@@ -1162,8 +1179,10 @@ func (s *PGStore) QueueState(ctx context.Context, tenantID, sessionID uuid.UUID)
 		position int
 	)
 	err := s.db.QueryRow(ctx,
-		`SELECT status, COALESCE(group_id, '00000000-0000-0000-0000-000000000000'::uuid)
-		   FROM runs WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID).
+		`SELECT r.status, COALESCE(r.group_id, '00000000-0000-0000-0000-000000000000'::uuid)
+		   FROM sessions s
+		   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+		  WHERE s.tenant_id = $1 AND s.session_id = $2`, tenantID, sessionID).
 		Scan(&status, &groupID)
 	if errors.Is(err, storage.ErrNotFound) {
 		return state, nil
@@ -1270,8 +1289,10 @@ func (s *PGStore) ReleaseRun(ctx context.Context, tenantID, sessionID uuid.UUID,
 		// already running and is settled by the kernel's finish path.
 		if _, err := tx.Exec(ctx,
 			`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL,
-			        queue_seq = NULL, updated_at = now()
-			  WHERE tenant_id = $1 AND session_id = $2
+			        updated_at = now()
+			  WHERE tenant_id = $1 AND run_id = (
+			          SELECT s.head_run_id FROM sessions s
+			           WHERE s.tenant_id = $1 AND s.session_id = $2)
 			    AND status IN ('pending', 'queued') AND NOT pending_input`,
 			tenantID, sessionID); err != nil {
 			return fmt.Errorf("placement: release run: %w", err)
@@ -1339,10 +1360,15 @@ func (s *PGStore) ObserveRunDuration(ctx context.Context, tenantID, groupID uuid
 // GroupUsage reports each group's active-run count and memory estimate.
 func (s *PGStore) GroupUsage(ctx context.Context, tenantID uuid.UUID) (map[uuid.UUID]GroupUsage, error) {
 	rows, err := s.db.Query(ctx,
-		`SELECT group_id, count(*), COALESCE(sum(memory_bytes), 0)
-		   FROM runs
-		  WHERE tenant_id = $1 AND status IN ('pending', 'running') AND group_id IS NOT NULL
-		  GROUP BY group_id`, tenantID)
+		`SELECT r.group_id, count(*), COALESCE(sum(r.memory_bytes), 0)
+		   FROM runs r
+		  WHERE r.tenant_id = $1 AND r.group_id IS NOT NULL
+		    AND (r.status IN ('pending', 'running') OR (r.status = 'canceling' AND EXISTS (
+		         SELECT 1 FROM run_attempts a
+		          WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
+		            AND a.status IN ('running', 'canceling')
+		            AND a.lease_until IS NOT NULL AND a.lease_until > now())))
+		  GROUP BY r.group_id`, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("placement: group usage: %w", err)
 	}
@@ -1364,7 +1390,8 @@ func (s *PGStore) GroupUsage(ctx context.Context, tenantID uuid.UUID) (map[uuid.
 // QueuedTenants lists the tenants with queued runs (crash-recovery sweep).
 func (s *PGStore) QueuedTenants(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := s.db.Query(ctx,
-		`SELECT DISTINCT tenant_id FROM runs WHERE status = 'queued' ORDER BY tenant_id`)
+		`SELECT DISTINCT tenant_id FROM runs
+		  WHERE status = 'queued' AND queue_reason = 'placement' ORDER BY tenant_id`)
 	if err != nil {
 		return nil, fmt.Errorf("placement: queued tenants: %w", err)
 	}

@@ -262,8 +262,8 @@ func TestSQLiteBlobRefsShareTheAppendTransaction(t *testing.T) {
 		t.Fatalf("blob_refs rows after rollback = %d, want 1", got)
 	}
 	events, err := f.log.LoadEvents(ctx, scope.TenantID, scope.SessionID, 0, 10)
-	if err != nil || len(events) != 1 || events[0].Seq != seq {
-		t.Fatalf("events after rollback = %+v err=%v, want only seq %d", events, err, seq)
+	if err != nil || len(events) != 2 || events[0].Seq != seq || events[1].Kind != KindTaskCreated {
+		t.Fatalf("events after rollback = %+v err=%v, want seq %d + task.created", events, err, seq)
 	}
 }
 

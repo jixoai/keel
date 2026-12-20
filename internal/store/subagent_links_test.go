@@ -184,16 +184,16 @@ func TestSubagentLinkCapsBudgetAndCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancelled, status, err := st.CancelQueuedRun(ctx, tenant, child, "operator stop")
-	if err != nil || !cancelled || status != "failed" {
+	if err != nil || !cancelled || status != "canceled" {
 		t.Fatalf("cancel queued = cancelled=%v status=%q err=%v", cancelled, status, err)
 	}
 	run, err := st.GetRun(ctx, tenant, child)
-	if err != nil || run.Status != "failed" || run.LastError != "operator stop" {
+	if err != nil || run.Status != "canceled" || run.LastError != "operator stop" {
 		t.Fatalf("cancelled run = %+v err=%v", run, err)
 	}
 	// A terminal row is settled, not cancelled again.
 	cancelled, status, err = st.CancelQueuedRun(ctx, tenant, child, "again")
-	if err != nil || cancelled || status != "failed" {
+	if err != nil || cancelled || status != "canceled" {
 		t.Fatalf("repeat cancel = cancelled=%v status=%q err=%v", cancelled, status, err)
 	}
 	// A ghost link can be cleared.

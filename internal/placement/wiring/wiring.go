@@ -65,17 +65,18 @@ type Config struct {
 // its promotion, or a queue inherited from a previous process).
 const DefaultQueueInterval = 5 * time.Second
 
-// Runtime is the wired admission surface.
+// Runtime is the wired placement surface.
 type Runtime struct {
-	// Gate admits a run (placement + slot/queue), releases abandoned
-	// reservations and is the worker's settlement observer (a settled attempt
-	// promotes the queue).
+	// Gate prepares placement facts and is the worker's settlement observer (a
+	// settled attempt promotes the queue). Claim-time admission is the sole
+	// reservation point; no pre-input committer wrapper exists.
 	Gate *placement.Gate
 	// Service exposes the placement policy for diagnostics and tests.
 	Service *placement.Service
-	// Edge is the gated kernel committer the HTTP edge and the product turn
-	// starters must use for native input.
-	Edge *placement.GatedCommitter
+	// Edge is the raw kernel committer for native input. It is not wrapped by
+	// placement: the kernel commit creates the Run and its triggering input in
+	// one transaction, and claim admission reserves the placement slot.
+	Edge kernel.Committer
 	// QueueInterval is the recovery sweep interval.
 	QueueInterval time.Duration
 }
@@ -169,15 +170,11 @@ func New(cfg Config) (*Runtime, error) {
 	if err != nil {
 		return nil, err
 	}
-	edge, err := placement.NewGatedCommitter(cfg.Kernel, gate, cfg.Logger)
-	if err != nil {
-		return nil, err
-	}
 	queueInterval := cfg.QueueInterval
 	if queueInterval <= 0 {
 		queueInterval = DefaultQueueInterval
 	}
-	return &Runtime{Gate: gate, Service: service, Edge: edge, QueueInterval: queueInterval}, nil
+	return &Runtime{Gate: gate, Service: service, Edge: cfg.Kernel, QueueInterval: queueInterval}, nil
 }
 
 // sessionState is the gate's session check over the store's tenant boundary.

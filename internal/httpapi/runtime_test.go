@@ -208,8 +208,8 @@ func TestRuntimeDrainHandoffAdmitsEdgeWrites(t *testing.T) {
 	if in.StatusCode != http.StatusCreated {
 		t.Fatalf("handoff input status = %d, want 201 (the edge path stays open)", in.StatusCode)
 	}
-	if seq, _ := duringBody["seq"].(float64); seq != firstSeq+1 {
-		t.Fatalf("input seq = %v, want %v", duringBody["seq"], firstSeq+1)
+	if seq, _ := duringBody["seq"].(float64); seq != firstSeq+2 {
+		t.Fatalf("input seq = %v, want %v (after the first input's task.created)", duringBody["seq"], firstSeq+2)
 	}
 	// The same request id is still idempotent.
 	replay, _ := http.NewRequest("POST", hs.URL+"/v1/sessions/"+session.String()+"/input",
@@ -225,17 +225,27 @@ func TestRuntimeDrainHandoffAdmitsEdgeWrites(t *testing.T) {
 	if rep.StatusCode != http.StatusOK || replayBody["created"] != false {
 		t.Fatalf("replay = %d %v, want a deduplicated 200", rep.StatusCode, replayBody)
 	}
-	if seq, _ := replayBody["seq"].(float64); seq != firstSeq+1 {
-		t.Fatalf("replay seq = %v, want %v", replayBody["seq"], firstSeq+1)
+	if seq, _ := replayBody["seq"].(float64); seq != firstSeq+2 {
+		t.Fatalf("replay seq = %v, want %v", replayBody["seq"], firstSeq+2)
 	}
 
-	// The event landed in the durable log.
+	// The inputs landed in the durable log (plus the first input's task.created).
 	events, err := st.LoadEvents(ctx, tenant, session, 0, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 2 {
-		t.Fatalf("committed events = %d, want 2 (nothing dropped during the drain)", len(events))
+	userMessages, taskCards := 0, 0
+	for _, event := range events {
+		switch event.Kind {
+		case "user.message":
+			userMessages++
+		case "task.created":
+			taskCards++
+		}
+	}
+	if userMessages != 2 || taskCards != 1 {
+		t.Fatalf("committed events = %d (user=%d task=%d), want 2 user messages + 1 task.created (nothing dropped during the drain)",
+			len(events), userMessages, taskCards)
 	}
 
 	// Non-edge routes are refused during the handoff drain: reads and

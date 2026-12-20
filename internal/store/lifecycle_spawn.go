@@ -47,6 +47,9 @@ func (s *Store) CreateSpawnPlaceholder(ctx context.Context, req SpawnPlaceholder
 		}
 		if state.HeadRunID != nil {
 			head, err := e.getRun(ctx, *state.HeadRunID, false)
+			if err != nil && !errors.Is(err, ErrRunNotFound) && !errors.Is(err, storage.ErrNotFound) {
+				return err
+			}
 			if err == nil && !TerminalRunStatus(head.Status) {
 				return fmt.Errorf("store: child session already has a non-terminal head run")
 			}
@@ -64,19 +67,18 @@ func (s *Store) CreateSpawnPlaceholder(ctx context.Context, req SpawnPlaceholder
 			}
 			return err
 		}
-		if _, err := e.getRun(ctx, req.SpawnParentRunID, false); err != nil {
-			return err
-		}
-		if _, err := e.getRun(ctx, req.SpawnRootRunID, false); err != nil {
-			return err
-		}
-		// The spawn root must be the parent's root run (a descendant inherits the
-		// frozen root; it never invents a new tree).
 		parentRun, err := e.getRun(ctx, req.SpawnParentRunID, false)
 		if err != nil {
 			return err
 		}
-		if parentRun.RootRunID != req.SpawnRootRunID {
+		rootRun, err := e.getRun(ctx, req.SpawnRootRunID, false)
+		if err != nil {
+			return err
+		}
+		if parentRun.SessionID != req.SpawnParentSessionID ||
+			parentRun.RootRunID != req.SpawnRootRunID ||
+			rootRun.RootRunID != req.SpawnRootRunID ||
+			rootRun.RunID != req.SpawnRootRunID {
 			return ErrStopRouteMismatch
 		}
 		if err := e.normalizeTerminalHeadLocked(ctx, state); err != nil {
@@ -153,6 +155,20 @@ func (s *Store) AttachSpawnInput(ctx context.Context, req SpawnAttachRequest) (R
 	return out, nil
 }
 
+// isSpawnPlaceholder reports whether a Run has the spawn placeholder identity
+// (the only Run an attach or timeout may touch).
+func isSpawnPlaceholder(r RunRecord) bool {
+	return (r.Kind == RunKindSubagent || r.Kind == RunKindTeam) &&
+		r.QueueReason == QueueReasonSpawn && r.Status == RunStatusQueued && r.StartSeq == 0
+}
+
+// isSpawnRelated reports whether a Run is plausibly a corrupted spawn
+// placeholder (but not a valid one): it must at least declare a spawn kind or
+// spawn queue reason. A normal user/trigger/compaction head is never related.
+func isSpawnRelated(r RunRecord) bool {
+	return (r.Kind == RunKindSubagent || r.Kind == RunKindTeam) || r.QueueReason == QueueReasonSpawn
+}
+
 // attachSpawnInputLocked implements the session-locked attach branch. A
 // deterministic failure returns *spawnAttachFailure (the caller rolls back and
 // terminalizes the placeholder in a separate transaction); run_canceled /
@@ -176,7 +192,7 @@ func (e *lcEngine) attachSpawnInputLocked(ctx context.Context, sessionID uuid.UU
 		if err != nil && !errors.Is(err, ErrRunNotFound) {
 			return RunRecord{}, err
 		}
-		if err == nil {
+		if err == nil && (isSpawnPlaceholder(r) || isSpawnRelated(r)) {
 			placeholder = &r
 		}
 	}
@@ -186,7 +202,9 @@ func (e *lcEngine) attachSpawnInputLocked(ctx context.Context, sessionID uuid.UU
 			  AND status = 'queued' ORDER BY created_at, run_id LIMIT 1`,
 			e.d.p(1), e.d.p(2))
 		if r, err := e.scanRun(e.tx.QueryRow(ctx, q, e.d.uuidArg(e.tenantID), e.d.uuidArg(sessionID))); err == nil {
-			placeholder = &r
+			if isSpawnRelated(r) {
+				placeholder = &r
+			}
 		} else if !errors.Is(err, storage.ErrNotFound) && !errors.Is(err, ErrNotFound) {
 			return RunRecord{}, err
 		}
@@ -211,11 +229,9 @@ func (e *lcEngine) attachSpawnInputLocked(ctx context.Context, sessionID uuid.UU
 	// Validate every attach invariant; any deterministic violation fails closed
 	// by terminalizing the placeholder (separate transaction in the wrapper).
 	if placeholder == nil || state.HeadRunID == nil || placeholder.RunID != *state.HeadRunID ||
-		placeholder.Kind != RunKindSubagent && placeholder.Kind != RunKindTeam ||
-		placeholder.QueueReason != QueueReasonSpawn || placeholder.Status != RunStatusQueued ||
-		placeholder.StartSeq != 0 {
+		!isSpawnPlaceholder(*placeholder) {
 		runID := uuid.Nil
-		if placeholder != nil {
+		if placeholder != nil && isSpawnRelated(*placeholder) {
 			runID = placeholder.RunID
 		}
 		return RunRecord{}, &spawnAttachFailure{placeholderRunID: runID, reason: "placeholder/head invariant violated"}
@@ -268,7 +284,10 @@ func (e *lcEngine) setSpawnState(ctx context.Context, sessionID uuid.UUID, spawn
 // sweep timeout) with outcome spawn_timeout, clears its queue fields, consumes
 // spawn_state and applies the head rule in the same transaction.
 func (s *Store) CancelSpawnTimeout(ctx context.Context, tenantID, sessionID uuid.UUID) (RunRecord, error) {
-	var out RunRecord
+	var (
+		out    RunRecord
+		absent bool
+	)
 	err := s.runLifecycleTx(ctx, tenantID, func(e *lcEngine) error {
 		state, err := e.lockSession(ctx, sessionID)
 		if err != nil {
@@ -278,25 +297,32 @@ func (s *Store) CancelSpawnTimeout(ctx context.Context, tenantID, sessionID uuid
 			return err
 		}
 		if state.SpawnState != SpawnStatePending {
-			return ErrNoSpawnPlaceholder
+			absent = true
+			return nil
 		}
 		placeholderID := uuid.Nil
 		if state.HeadRunID != nil {
-			placeholderID = *state.HeadRunID
-		} else {
+			if r, err := e.getRun(ctx, *state.HeadRunID, false); err == nil && isSpawnRelated(r) {
+				placeholderID = r.RunID
+			}
+		}
+		if placeholderID == uuid.Nil {
 			q := fmt.Sprintf(`SELECT run_id FROM runs
 				WHERE tenant_id = %s AND session_id = %s AND queue_reason = 'spawn'
-				  AND status = 'queued' LIMIT 1`, e.d.p(1), e.d.p(2))
+				  AND status = 'queued' ORDER BY created_at, run_id LIMIT 1`, e.d.p(1), e.d.p(2))
 			var raw any
 			if err := e.tx.QueryRow(ctx, q, e.d.uuidArg(e.tenantID), e.d.uuidArg(sessionID)).Scan(&raw); err == nil {
-				placeholderID, _ = uuidFromAny(raw)
+				if id, parseErr := uuidFromAny(raw); parseErr == nil {
+					placeholderID = id
+				}
 			}
 		}
 		if placeholderID == uuid.Nil {
 			if err := e.setSpawnState(ctx, sessionID, SpawnStateCanceled); err != nil {
 				return err
 			}
-			return ErrNoSpawnPlaceholder
+			absent = true
+			return nil
 		}
 		if err := e.terminalizePlaceholderLocked(ctx, sessionID, placeholderID, CancelOutcomeSpawnTimeout, "spawn placeholder timed out"); err != nil {
 			return err
@@ -308,7 +334,13 @@ func (s *Store) CancelSpawnTimeout(ctx context.Context, tenantID, sessionID uuid
 		out = run
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return RunRecord{}, err
+	}
+	if absent {
+		return RunRecord{}, ErrNoSpawnPlaceholder
+	}
+	return out, nil
 }
 
 // terminalizeSpawnPlaceholder runs the deterministic attach-failure path in its
@@ -323,7 +355,9 @@ func (s *Store) terminalizeSpawnPlaceholder(ctx context.Context, tenantID, sessi
 			return err
 		}
 		if placeholderRunID == uuid.Nil && state.HeadRunID != nil {
-			placeholderRunID = *state.HeadRunID
+			if r, err := e.getRun(ctx, *state.HeadRunID, false); err == nil && isSpawnRelated(r) {
+				placeholderRunID = r.RunID
+			}
 		}
 		if placeholderRunID == uuid.Nil {
 			// The corruption case can have no run row at all: spawn_state still

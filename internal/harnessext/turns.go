@@ -128,6 +128,10 @@ type TurnStarter struct {
 	// a turn to a read-only session. Nil keeps a new-session-only deployment
 	// working; cmd/keel always wires it.
 	Writes SessionWriteGate
+	// Prepare is the placement preflight (EnsurePlacement only, separate
+	// transaction). It never reserves a Run/slot; kernel Claim is the sole
+	// admission point. Nil skips the preflight (deployments without placement).
+	Prepare func(ctx context.Context, tenantID, sessionID uuid.UUID) error
 }
 
 // NewTurnStarter validates the inputs. Gate and Edge are required.
@@ -181,6 +185,11 @@ func (s *TurnStarter) StartTurn(ctx context.Context, req StartTurnRequest) (Star
 	}
 	if err := s.Gate.CreateSession(ctx, req.TenantID, sessionID); err != nil {
 		return StartTurnResult{}, fmt.Errorf("harnessext: create session: %w", err)
+	}
+	if s.Prepare != nil {
+		if err := s.Prepare(ctx, req.TenantID, sessionID); err != nil {
+			return StartTurnResult{}, err
+		}
 	}
 	payload := map[string]any{"text": req.Text, "requestId": requestID}
 	for key, value := range req.Extras {
@@ -467,7 +476,7 @@ func (c *RunControl) CancelWithReason(ctx context.Context, scope kernel.Scope, r
 		return CancelResult{}, err
 	}
 	switch state.Status {
-	case "done", "failed", "cancelled":
+	case "done", "failed", "cancelled", "canceled":
 		return CancelResult{Status: "settled", RunStatus: state.Status, Cancelled: false,
 			Detail: "the run already reached a terminal state"}, nil
 	case "queued", "pending":
@@ -483,11 +492,11 @@ func (c *RunControl) CancelWithReason(ctx context.Context, scope kernel.Scope, r
 				c.mu.Lock()
 				c.setOverlayLocked(scope, "cancelled")
 				c.mu.Unlock()
-				return CancelResult{Status: "cancelled", RunStatus: "failed", Cancelled: true,
+				return CancelResult{Status: "cancelled", RunStatus: finalStatus, Cancelled: true,
 					Detail: "the queued run was durably cancelled; committed events are kept"}, nil
 			}
 			switch finalStatus {
-			case "done", "failed", "cancelled":
+			case "done", "failed", "cancelled", "canceled":
 				return CancelResult{Status: "settled", RunStatus: finalStatus, Cancelled: false,
 					Detail: "the run settled before the cancel landed"}, nil
 			}

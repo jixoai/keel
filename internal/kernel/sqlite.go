@@ -76,6 +76,19 @@ import (
 // obtained.
 type SQLiteStore struct {
 	st *store.Store
+	// placementEnabled turns the claim-time placement admission contract on
+	// (production wires it when the placement module is enabled).
+	placementEnabled bool
+	tenantRunLimit   func(ctx context.Context, tenantID uuid.UUID) (int, error)
+}
+
+// SQLiteOption configures optional SQLiteStore seams.
+type SQLiteOption func(*SQLiteStore)
+
+// WithSQLitePlacementAdmission enables claim-time placement admission for the
+// SQLite log store using limit to resolve the tenant run quota (0 = unlimited).
+func WithSQLitePlacementAdmission(limit func(ctx context.Context, tenantID uuid.UUID) (int, error)) SQLiteOption {
+	return func(s *SQLiteStore) { s.placementEnabled = true; s.tenantRunLimit = limit }
 }
 
 // sqliteTaskStamp supplies the compaction ledger's write ordering.
@@ -111,14 +124,18 @@ var _ LogStore = (*SQLiteStore)(nil)
 // nil store or a PostgreSQL-backed store: the PostgreSQL kernel keeps PGStore,
 // and running SQLite SQL against PostgreSQL (or the control file against a
 // tenant query) is never an option.
-func NewSQLite(st *store.Store) (*SQLiteStore, error) {
+func NewSQLite(st *store.Store, opts ...SQLiteOption) (*SQLiteStore, error) {
 	if st == nil {
 		return nil, fmt.Errorf("kernel: SQLite log store requires a store")
 	}
 	if st.Backend() != store.BackendSQLite {
 		return nil, fmt.Errorf("kernel: SQLite log store requires the SQLite backend, got %q", st.Backend())
 	}
-	return &SQLiteStore{st: st}, nil
+	s := &SQLiteStore{st: st}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s, nil
 }
 
 // sqliteUnsupported is the typed refusal for a method this slice does not
@@ -152,18 +169,34 @@ func sqliteTenantAbsent(err error) bool {
 	return errors.Is(err, store.ErrNoTenant) || errors.Is(err, store.ErrNoTenantScope)
 }
 
-// BeginSession opens one BEGIN IMMEDIATE transaction on the tenant file and
-// reads the session row under it. The row read is the linearization point:
-// next_seq, the lease authority and the external marks all come from it, so
-// the transaction that authorizes an append is also the transaction that read
-// the facts the append decision used.
+// BeginSession opens one BEGIN IMMEDIATE transaction on the tenant file,
+// takes the tenant stop-epoch shared lock before reading the session row, and
+// returns a session transaction. BeginSessionForKind skips the epoch lock for
+// non-user commits; BeginSession itself keeps the safe default for direct
+// callers.
 func (s *SQLiteStore) BeginSession(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionTxn, error) {
+	return s.beginSession(ctx, tenantID, sessionID, true)
+}
+
+func (s *SQLiteStore) BeginSessionForKind(ctx context.Context, tenantID, sessionID uuid.UUID, kind EventKind) (SessionTxn, error) {
+	return s.beginSession(ctx, tenantID, sessionID, kind == KindUserMessage)
+}
+
+func (s *SQLiteStore) beginSession(ctx context.Context, tenantID, sessionID uuid.UUID, lockEpoch bool) (SessionTxn, error) {
 	txn, err := s.st.BeginTenantTransaction(ctx, tenantID)
 	if err != nil {
 		if sqliteTenantAbsent(err) {
 			return nil, sqliteSessionNotFound(tenantID, sessionID)
 		}
 		return nil, fmt.Errorf("kernel: begin session: %w", sqliteFail(err))
+	}
+	var epoch int64
+	if lockEpoch {
+		epoch, err = store.LockStopEpochSharedTx(ctx, txn, true, tenantID, time.Now().UTC())
+		if err != nil {
+			_ = txn.Rollback(ctx)
+			return nil, fmt.Errorf("kernel: lock stop epoch: %w", sqliteFail(err))
+		}
 	}
 	var (
 		next           int64
@@ -202,6 +235,7 @@ func (s *SQLiteStore) BeginSession(ctx context.Context, tenantID, sessionID uuid
 		stateOwner: stateOwner, externalStatus: externalStatus,
 		owner: owner, ownerEpoch: ownerEpoch,
 		leaseFound: leaseFound != 0, leaseLive: leaseLive != 0,
+		epoch: epoch, epochLocked: lockEpoch,
 	}
 	if leaseUntil.Valid {
 		t.leaseUntil = time.UnixMicro(leaseUntil.Int64).UTC()
@@ -212,14 +246,16 @@ func (s *SQLiteStore) BeginSession(ctx context.Context, tenantID, sessionID uuid
 // sqliteTxn is one live session transaction on one tenant file. It holds
 // SQLite's writer lock from BeginSession until Commit/Rollback.
 type sqliteTxn struct {
-	txn        *store.TenantTransaction
-	st         *store.Store
-	tenantID   uuid.UUID
-	sessionID  uuid.UUID
-	nextSeq    int64
-	lastSeq    int64
-	done       bool
-	stateOwner string
+	txn         *store.TenantTransaction
+	st          *store.Store
+	tenantID    uuid.UUID
+	sessionID   uuid.UUID
+	nextSeq     int64
+	lastSeq     int64
+	epoch       int64
+	epochLocked bool
+	done        bool
+	stateOwner  string
 	// externalStatus is the external lifecycle mark; "" for a native session.
 	externalStatus string
 	// The fencing authority as read by BeginSession. The lease verbs
@@ -247,6 +283,36 @@ func (t *sqliteTxn) Lease(context.Context) (LeaseState, error) {
 			Until: t.leaseUntil,
 		},
 	}, nil
+}
+
+// CheckOwnerFence refuses an owner commit once the head Run is canceling or
+// canceled, or carries a durable run_cancels tombstone.
+func (t *sqliteTxn) CheckOwnerFence(ctx context.Context, token OwnerToken) error {
+	_ = token
+	var (
+		runID  string
+		status string
+		tomb   int64
+	)
+	err := t.txn.QueryRow(ctx,
+		`SELECT r.run_id, r.status, COALESCE(EXISTS (
+		        SELECT 1 FROM run_cancels c
+		         WHERE c.tenant_id = r.tenant_id AND c.run_id = r.run_id), 0)
+		 FROM runs r
+		 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+		                AND s.head_run_id = r.run_id
+		 WHERE r.tenant_id = ?1 AND r.session_id = ?2`,
+		t.tenantID.String(), t.sessionID.String()).Scan(&runID, &status, &tomb)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("kernel: check run fence: %w", sqliteFail(err))
+	}
+	if tomb != 0 || status == RunStatusCanceling || status == RunStatusCanceled {
+		return ErrRunCanceled
+	}
+	return nil
 }
 
 // ExternalState answers from the row BeginSession already read.
@@ -376,55 +442,36 @@ func (t *sqliteTxn) Append(ctx context.Context, kind EventKind, payload json.Raw
 		t.tenantID.String(), t.sessionID.String(), seq, string(kind), string(payload), dedupeKey, now); err != nil {
 		return 0, fmt.Errorf("kernel: insert event: %w", sqliteFail(err))
 	}
-	if kind == KindUserMessage {
-		if err := t.wakeRun(ctx, now, kernelInputTitle(payload)); err != nil {
-			return 0, err
-		}
-	}
-	t.nextSeq++
+	t.nextSeq = seq + 1
 	t.lastSeq = seq
-	return seq, nil
-}
-
-// wakeRun applies pgTxn.Append's run-wake transition inside the open tenant
-// transaction. SQLite cannot call nextval() from an ON CONFLICT CASE, so the
-// placement branch is decided by one pre-read in the same transaction:
-//
-//   - no run row: the bare-commit wake inserts `pending` (the kernel cannot
-//     invent a placement for a session that never had one);
-//   - running or queued: keep the status, mark `pending_input`, keep the queue
-//     key (the finish probe / promotion decides what happens next);
-//   - done/failed with a non-null group_id: become `queued` with a fresh
-//     placement_sequence key, exactly like PostgreSQL's
-//     `nextval('runs_queue_seq')` branch. The kernel never makes such a row
-//     pending: that would create an active row outside the placement gate and
-//     could oversell the tenant quota while a promotion counted slots;
-//   - anything else (pending, or a terminal run outside a group): `pending`.
-//
-// The external predicate stays in both statements as the second line of
-// defence; this transaction's writer lock already excludes a concurrent
-// state_owner change, so `t.stateOwner` is the authoritative pre-check.
-func (t *sqliteTxn) wakeRun(ctx context.Context, now int64, inputTitle string) error {
-	if t.stateOwner == StateOwnerExternal {
-		return nil
-	}
-	if err := kernelWakeRun(ctx, t.txn, true, t.tenantID, t.sessionID, t.stateOwner, time.UnixMicro(now).UTC(), inputTitle); err != nil {
-		return fmt.Errorf("kernel: wake run: %w", sqliteFail(err))
-	}
-	return nil
-}
-
-// sqliteAllocatePlacementQueueSeq allocates one durable FIFO key in the tenant
-// file, using the same per-tenant counter row the placement store uses
-// (tenant schema v10). The wake and the placement admission therefore share one
-// arrival order; the value is only compared inside the tenant/group.
-func sqliteAllocatePlacementQueueSeq(ctx context.Context, txn *store.TenantTransaction, tenantID uuid.UUID) (int64, error) {
-	var seq int64
-	if err := txn.QueryRow(ctx,
-		`INSERT INTO placement_sequence (tenant_id, next_seq) VALUES (?1, 1)
-		 ON CONFLICT (tenant_id) DO UPDATE SET next_seq = placement_sequence.next_seq + 1
-		 RETURNING next_seq`, tenantID.String()).Scan(&seq); err != nil {
-		return 0, fmt.Errorf("kernel: allocate placement queue sequence: %w", sqliteFail(err))
+	if kind == KindUserMessage && t.stateOwner != StateOwnerExternal {
+		nowTime := time.UnixMicro(now).UTC()
+		if kernelInputDelivery(payload) == DeliveryGuide {
+			joined, err := store.JoinGuideInputTx(ctx, t.txn, true, t.tenantID, t.sessionID, seq, nowTime)
+			if err != nil {
+				return 0, fmt.Errorf("kernel: join guide input: %w", sqliteFail(err))
+			}
+			if joined {
+				return seq, nil
+			}
+		}
+		card, err := store.EnsureInputTaskCardTx(ctx, t.txn, true, t.tenantID, t.sessionID, kernelInputTitle(payload), nowTime)
+		if err != nil {
+			return 0, fmt.Errorf("kernel: ensure input task card: %w", sqliteFail(err))
+		}
+		if err := t.txn.QueryRow(ctx,
+			`SELECT next_seq FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
+			t.tenantID.String(), t.sessionID.String()).Scan(&t.nextSeq); err != nil {
+			return 0, fmt.Errorf("kernel: refresh next_seq after task card: %w", sqliteFail(err))
+		}
+		if !t.epochLocked {
+			return 0, fmt.Errorf("kernel: input run creation requires the stop-epoch lock: %w", ErrInvalidRequest)
+		}
+		if _, err := store.CreateRunForInputTx(ctx, t.txn, true, t.tenantID, t.sessionID, t.epoch,
+			store.CreateRunRequest{TaskID: card.TaskID, Kind: store.RunKindUserTurn, StartSeq: seq, PendingInput: true},
+			nowTime); err != nil {
+			return 0, fmt.Errorf("kernel: create input run: %w", sqliteFail(err))
+		}
 	}
 	return seq, nil
 }

@@ -748,9 +748,9 @@ func (s *Service) Show(ctx context.Context, scope kernel.Scope, taskID uuid.UUID
 }
 
 // ForkCard creates (or converges on) the card of a forked child session. The
-// card id is the child's initial card id, derived from the session, and the
-// event key is derived from the caller's stable callID. A retried fork
-// therefore lands on the same card instead of appending a second task.created.
+// card id is minted and the ledger key is derived from the caller's stable
+// callID (or stable origin facts when it is omitted). A retried fork therefore
+// lands on the same card instead of appending a second task.created.
 //
 // A card left closed by a rolled-back fork attempt is reopened (task.updated)
 // so the retry that finally starts the child uses the one card the task tree
@@ -792,7 +792,10 @@ func (s *Service) ForkCard(ctx context.Context, origin kernel.Scope, originTaskI
 	}
 	keySuffix := strings.TrimSpace(callID)
 	if keySuffix == "" {
-		keySuffix = "auto:" + taskID.String()
+		// Stable from the origin facts, never the minted card id: a retry that
+		// omitted callId must collide with the first attempt's ledger key and
+		// converge through the conflict lookup below.
+		keySuffix = fmt.Sprintf("auto:%s:%d", originCard.TaskID, originSeq)
 	}
 	event, _, err := s.commit(ctx, target, kernel.KindTaskCreated, taskID, payload,
 		fmt.Sprintf("%s:created:fork:%s", target.SessionID, keySuffix))
@@ -910,15 +913,6 @@ func (s *Service) closedByForkRollback(ctx context.Context, scope kernel.Scope, 
 		return payload.Reason == ForkRollbackReason
 	}
 	return false
-}
-
-// forkCallSuffix keeps a fork's event key deterministic even when the caller
-// omitted a call id: the child card id is the stable identity of the fork.
-func forkCallSuffix(callID string, taskID uuid.UUID) string {
-	if strings.TrimSpace(callID) == "" {
-		return "auto:" + taskID.String()
-	}
-	return callSuffix(callID)
 }
 
 // OriginCard resolves the card that owns a ledger position: the card of the

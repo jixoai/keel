@@ -71,11 +71,11 @@ func TestNewBuildsSQLitePlacementStore(t *testing.T) {
 }
 
 // TestSQLiteGatedCommitterWithKernelStore is the end-to-end lite admission
-// path: the shipped GatedCommitter wraps a REAL kernel.SQLiteStore, one group
-// slot is shared by two sessions, and the kernel's edge wake must keep the
-// queued run queued until placement promotion opens the gate. It also proves
-// the kernel sees the placement rows the gate wrote (same tenant file, same
-// writer lock) rather than a parallel accounting.
+// path: the raw kernel edge committer creates the Run in the input transaction
+// (no pre-input reservation), placement performs only the EnsurePlacement
+// preflight, and the first claim applies the full admission contract (group
+// slot, placement lease, worker identity). A full group queues the claimed Run
+// as placement-queued; the sweep promotes it and a later claim starts it.
 func TestSQLiteGatedCommitterWithKernelStore(t *testing.T) {
 	ctx := context.Background()
 	st, err := store.Open(ctx, store.Config{
@@ -87,7 +87,8 @@ func TestSQLiteGatedCommitterWithKernelStore(t *testing.T) {
 	}
 	t.Cleanup(st.Close)
 
-	log, err := kernel.NewSQLite(st)
+	log, err := kernel.NewSQLite(st, kernel.WithSQLitePlacementAdmission(
+		func(context.Context, uuid.UUID) (int, error) { return 0, nil }))
 	if err != nil {
 		t.Fatalf("new sqlite kernel log: %v", err)
 	}
@@ -114,6 +115,9 @@ func TestSQLiteGatedCommitterWithKernelStore(t *testing.T) {
 	}
 	commit := func(session uuid.UUID, requestID string) kernel.Receipt {
 		t.Helper()
+		if err := rt.Gate.Prepare(ctx, tenant, session); err != nil {
+			t.Fatalf("placement preflight %s: %v", requestID, err)
+		}
 		receipt, err := rt.Edge.Commit(ctx, kernel.CommitRequest{
 			Scope:      kernel.Scope{TenantID: tenant, SessionID: session},
 			Kind:       kernel.KindUserMessage,
@@ -132,21 +136,21 @@ func TestSQLiteGatedCommitterWithKernelStore(t *testing.T) {
 		t.Fatalf("first session queue state = %+v err=%v, want not queued", admission, err)
 	}
 	firstScope := kernel.Scope{TenantID: tenant, SessionID: first}
-	firstLease, err := kern.ClaimScope(ctx, firstScope, "runtime-a", time.Minute)
+	firstLease, err := kern.ClaimScope(ctx, firstScope, "lite-edge", time.Minute)
 	if err != nil {
 		t.Fatalf("claim first: %v", err)
 	}
 
-	// The second input is admitted as a durable queue entry (the group's one
-	// slot is held by the running first attempt) and the kernel wake must not
-	// bypass promotion.
+	// The second input creates its own pending Run. Claiming it while the group's
+	// one slot is held by the first attempt applies claim admission and moves it
+	// to queued/placement (no attempt, no side effect).
 	commit(second, "lite-edge-2")
+	if _, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: second}, "lite-edge", time.Minute); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim of a queued placement run = %v, want ErrNoRunnable", err)
+	}
 	queued, err := rt.Gate.QueueState(ctx, tenant, second)
 	if err != nil || !queued.Queued || queued.Position != 1 {
 		t.Fatalf("second session queue state = %+v err=%v, want queued at 1", queued, err)
-	}
-	if _, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: second}, "runtime-b", time.Minute); !errors.Is(err, kernel.ErrNoRunnable) {
-		t.Fatalf("claim of a queued woken run = %v, want ErrNoRunnable", err)
 	}
 
 	// The first attempt settles through the real kernel store (it read exactly
@@ -163,7 +167,7 @@ func TestSQLiteGatedCommitterWithKernelStore(t *testing.T) {
 	if err != nil || len(promoted) != 1 || promoted[0].SessionID != second {
 		t.Fatalf("queue sweep = %+v err=%v, want the second session promoted", promoted, err)
 	}
-	lease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: second}, "runtime-b", time.Minute)
+	lease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: second}, "lite-edge", time.Minute)
 	if err != nil {
 		t.Fatalf("claim after promotion: %v", err)
 	}
@@ -172,11 +176,12 @@ func TestSQLiteGatedCommitterWithKernelStore(t *testing.T) {
 	}
 }
 
-// TestSQLiteRawKernelWakeQueuesTerminalGroupedRun is the end-to-end P1 path
-// without the gated edge: a placed run finishes, then the raw kernel commits a
-// new user.message. The wake must see done/failed + group_id and write queued
-// (with a fresh placement_sequence key) instead of pending; the recovery sweep
-// is what makes it claimable.
+// TestSQLiteRawKernelWakeQueuesTerminalGroupedRun is the end-to-end admission
+// path for a fresh input after a completed Run: the new user.message creates a
+// new immutable Pending Run (never reviving the terminal row), and claim
+// admission moves it to queued/placement while another Run holds the group's
+// only slot. The recovery sweep promotes it and the next claim starts it with
+// its own pending input.
 func TestSQLiteRawKernelWakeQueuesTerminalGroupedRun(t *testing.T) {
 	ctx := context.Background()
 	st, err := store.Open(ctx, store.Config{
@@ -187,7 +192,8 @@ func TestSQLiteRawKernelWakeQueuesTerminalGroupedRun(t *testing.T) {
 		t.Fatalf("open sqlite store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	log, err := kernel.NewSQLite(st)
+	log, err := kernel.NewSQLite(st, kernel.WithSQLitePlacementAdmission(
+		func(context.Context, uuid.UUID) (int, error) { return 0, nil }))
 	if err != nil {
 		t.Fatalf("new sqlite kernel log: %v", err)
 	}
@@ -205,9 +211,14 @@ func TestSQLiteRawKernelWakeQueuesTerminalGroupedRun(t *testing.T) {
 	if err := st.CreateTenant(ctx, tenant, "lite-raw-"+tenant.String()[:8]); err != nil {
 		t.Fatalf("create tenant: %v", err)
 	}
-	session := uuid.New()
-	if err := st.CreateSession(ctx, tenant, session); err != nil {
-		t.Fatalf("create session: %v", err)
+	session, holder := uuid.New(), uuid.New()
+	for _, s := range []uuid.UUID{session, holder} {
+		if err := st.CreateSession(ctx, tenant, s); err != nil {
+			t.Fatalf("create session: %v", err)
+		}
+		if err := rt.Gate.Prepare(ctx, tenant, s); err != nil {
+			t.Fatalf("prepare placement: %v", err)
+		}
 	}
 	scope := kernel.Scope{TenantID: tenant, SessionID: session}
 
@@ -218,7 +229,7 @@ func TestSQLiteRawKernelWakeQueuesTerminalGroupedRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first edge commit: %v", err)
 	}
-	lease, err := kern.ClaimScope(ctx, scope, "runtime-raw", time.Minute)
+	lease, err := kern.ClaimScope(ctx, scope, "lite-raw", time.Minute)
 	if err != nil {
 		t.Fatalf("claim first: %v", err)
 	}
@@ -228,8 +239,21 @@ func TestSQLiteRawKernelWakeQueuesTerminalGroupedRun(t *testing.T) {
 		t.Fatalf("finish first: %v", err)
 	}
 
-	// The raw kernel commit (no placement admission in front of it) must queue
-	// the terminal grouped run rather than resurrect it as pending.
+	// Occupy the group's one slot with an unrelated session.
+	holderScope := kernel.Scope{TenantID: tenant, SessionID: holder}
+	if _, err := rt.Edge.Commit(ctx, kernel.CommitRequest{
+		Scope: holderScope, Kind: kernel.KindUserMessage, RequestID: "raw-holder-1",
+		Payload: []byte(`{"text":"holder"}`), NativeEdge: true,
+	}); err != nil {
+		t.Fatalf("holder commit: %v", err)
+	}
+	holderLease, err := kern.ClaimScope(ctx, holderScope, "lite-raw", time.Minute)
+	if err != nil {
+		t.Fatalf("claim holder: %v", err)
+	}
+
+	// The raw kernel commit creates a NEW pending Run; claim admission applies
+	// the full placement plan and queues it because the group is full.
 	second, err := kern.Commit(ctx, kernel.CommitRequest{
 		Scope: scope, Kind: kernel.KindUserMessage, RequestID: "raw-wake-2",
 		Payload: []byte(`{"text":"second"}`),
@@ -240,18 +264,24 @@ func TestSQLiteRawKernelWakeQueuesTerminalGroupedRun(t *testing.T) {
 	if second.Seq <= first.Seq {
 		t.Fatalf("second seq = %d, want > %d", second.Seq, first.Seq)
 	}
+	if _, err := kern.ClaimScope(ctx, scope, "lite-raw", time.Minute); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim of the admission-queued run = %v, want ErrNoRunnable", err)
+	}
 	queued, err := rt.Gate.QueueState(ctx, tenant, session)
 	if err != nil || !queued.Queued || queued.Position != 1 {
-		t.Fatalf("queue state after raw wake = %+v err=%v, want queued at 1", queued, err)
+		t.Fatalf("queue state after admission block = %+v err=%v, want queued at 1", queued, err)
 	}
-	if _, err := kern.ClaimScope(ctx, scope, "runtime-raw", time.Minute); !errors.Is(err, kernel.ErrNoRunnable) {
-		t.Fatalf("claim of the raw-woken queued run = %v, want ErrNoRunnable", err)
+	// Settle the holder, then promote the blocked Run and claim it.
+	if err := kern.Finish(ctx, kernel.FinishRequest{
+		Lease: holderLease, Cursor: 1, ReadThrough: 1,
+	}); err != nil {
+		t.Fatalf("finish holder: %v", err)
 	}
 	promoted, err := rt.Gate.SweepQueues(ctx)
 	if err != nil || len(promoted) != 1 || promoted[0].SessionID != session {
 		t.Fatalf("queue sweep = %+v err=%v, want this session promoted", promoted, err)
 	}
-	reclaimed, err := kern.ClaimScope(ctx, scope, "runtime-raw", time.Minute)
+	reclaimed, err := kern.ClaimScope(ctx, scope, "lite-raw", time.Minute)
 	if err != nil {
 		t.Fatalf("claim after sweep: %v", err)
 	}

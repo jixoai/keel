@@ -67,11 +67,13 @@ type sqliteLeaseQuerier interface {
 // candidate read and the claim write, so a run settled between them cannot be
 // resurrected.
 func sqliteClaimablePredicate(alias, now string) string {
-	return alias + `status = 'pending' OR (` + alias + `status = 'running' AND NOT EXISTS (
+	return alias + `status IN ('pending', 'running') AND NOT EXISTS (
+		SELECT 1 FROM run_cancels c
+		 WHERE c.tenant_id = ` + alias + `tenant_id AND c.run_id = ` + alias + `run_id) AND (` + alias + `status = 'pending' OR (` + alias + `status = 'running' AND NOT EXISTS (
 		SELECT 1 FROM run_attempts la
 		 WHERE la.tenant_id = ` + alias + `tenant_id AND la.run_id = ` + alias + `run_id
 		   AND la.status IN ('running', 'canceling')
-		   AND la.lease_until IS NOT NULL AND la.lease_until > ` + now + `))`
+		   AND la.lease_until IS NOT NULL AND la.lease_until > ` + now + `)))`
 }
 
 // sqliteClaimCandidateSQL is one tenant file's oldest claimable run. The join
@@ -259,8 +261,18 @@ func (s *SQLiteStore) claimCandidate(ctx context.Context, candidate sqliteLeaseC
 		return Lease{}, false, fmt.Errorf("kernel: claim candidate: %w", sqliteFail(err))
 	}
 	scope := Scope{TenantID: candidate.tenantID, SessionID: candidate.sessionID}
-	lease, err := sqliteClaimLocked(ctx, txn, scope, owner, ttl, nowMicros)
+	tenantLimit, err := s.placementTenantLimit(ctx, scope.TenantID)
+	if err != nil {
+		return Lease{}, false, err
+	}
+	lease, err := s.sqliteClaimLocked(ctx, txn, scope, owner, ttl, nowMicros, tenantLimit)
 	if errors.Is(err, errClaimCandidateLost) {
+		return Lease{}, false, nil
+	}
+	if errors.Is(err, errClaimPlacementBlocked) {
+		if commitErr := txn.Commit(ctx); commitErr != nil {
+			return Lease{}, false, fmt.Errorf("kernel: claim commit: %w", sqliteFail(commitErr))
+		}
 		return Lease{}, false, nil
 	}
 	if err != nil {
@@ -270,6 +282,17 @@ func (s *SQLiteStore) claimCandidate(ctx context.Context, candidate sqliteLeaseC
 		return Lease{}, false, fmt.Errorf("kernel: claim commit: %w", sqliteFail(err))
 	}
 	return lease, true, nil
+}
+
+func (s *SQLiteStore) placementTenantLimit(ctx context.Context, tenantID uuid.UUID) (int, error) {
+	if !s.placementEnabled || s.tenantRunLimit == nil {
+		return 0, nil
+	}
+	limit, err := s.tenantRunLimit(ctx, tenantID)
+	if err != nil {
+		return 0, fmt.Errorf("kernel: resolve tenant run limit: %w", err)
+	}
+	return limit, nil
 }
 
 // ClaimScope claims one specific session. The transaction checks the session
@@ -340,7 +363,17 @@ func (s *SQLiteStore) ClaimScope(ctx context.Context, scope Scope, owner string,
 	if mirrorLive != 0 {
 		return Lease{}, fmt.Errorf("kernel: claim scope: %w", ErrLeaseHeld)
 	}
-	lease, err := sqliteClaimLocked(ctx, txn, scope, owner, ttl, nowMicros)
+	tenantLimit, err := s.placementTenantLimit(ctx, scope.TenantID)
+	if err != nil {
+		return Lease{}, err
+	}
+	lease, err := s.sqliteClaimLocked(ctx, txn, scope, owner, ttl, nowMicros, tenantLimit)
+	if errors.Is(err, errClaimPlacementBlocked) {
+		if commitErr := txn.Commit(ctx); commitErr != nil {
+			return Lease{}, fmt.Errorf("kernel: claim scope commit: %w", sqliteFail(commitErr))
+		}
+		return Lease{}, fmt.Errorf("kernel: claim scope: %w", ErrNoRunnable)
+	}
 	if errors.Is(err, errClaimCandidateLost) {
 		return Lease{}, fmt.Errorf("kernel: claim scope: %w", ErrNoRunnable)
 	}
@@ -354,10 +387,11 @@ func (s *SQLiteStore) ClaimScope(ctx context.Context, scope Scope, owner string,
 }
 
 // sqliteClaimLocked performs the claim in an open tenant transaction: read the
-// run facts it delivers, bump the session epoch, then claim the run row under
-// the same claimable predicate as the candidate scan. The delivered read point
-// is runs.read_watermark (v8), exactly as PGStore's claim reads it.
-func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope Scope, owner string, ttl time.Duration, nowMicros int64) (Lease, error) {
+// run facts it delivers, apply claim-time placement admission to a pending
+// head, bump the session epoch, then claim the run row under the same
+// claimable predicate as the candidate scan. The delivered read point is
+// runs.read_watermark (v8), exactly as PGStore's claim reads it.
+func (s *SQLiteStore) sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope Scope, owner string, ttl time.Duration, nowMicros int64, tenantLimit int) (Lease, error) {
 	var (
 		rawRunID      string
 		previous      string
@@ -381,6 +415,24 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 	runID, err := uuid.Parse(rawRunID)
 	if err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim run id: %w", err)
+	}
+	if previous == RunStatusPending && s.placementEnabled {
+		decision, err := store.AdmitPendingRunAtClaimTx(ctx, txn, true,
+			scope.TenantID, scope.SessionID, runID, owner, 0, tenantLimit,
+			time.UnixMicro(nowMicros).UTC())
+		if err != nil {
+			return Lease{}, fmt.Errorf("kernel: placement admission: %w", sqliteFail(err))
+		}
+		if decision.Blocked {
+			return Lease{}, errClaimPlacementBlocked
+		}
+		if decision.GroupID != nil {
+			if _, err := txn.Exec(ctx,
+				`UPDATE runs SET group_id = ?3 WHERE tenant_id = ?1 AND run_id = ?2`,
+				scope.TenantID.String(), runID.String(), decision.GroupID.String()); err != nil {
+				return Lease{}, fmt.Errorf("kernel: stamp placement group: %w", sqliteFail(err))
+			}
+		}
 	}
 
 	leaseUntil := nowMicros + ttl.Microseconds()
@@ -414,6 +466,9 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 		`UPDATE runs SET status = 'running', attempt_count = attempt_count + 1,
 		                 updated_at = ?3
 		 WHERE tenant_id = ?1 AND run_id = ?2
+		   AND status IN ('pending', 'running')
+		   AND NOT EXISTS (SELECT 1 FROM run_cancels c
+		                    WHERE c.tenant_id = runs.tenant_id AND c.run_id = runs.run_id)
 		   AND (status = 'pending' OR (status = 'running' AND NOT EXISTS (
 		       SELECT 1 FROM run_attempts la
 		        WHERE la.tenant_id = runs.tenant_id AND la.run_id = runs.run_id
@@ -433,11 +488,22 @@ func sqliteClaimLocked(ctx context.Context, txn *store.TenantTransaction, scope 
 		scope.TenantID.String(), runID.String(), nowMicros); err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim abandon attempt: %w", sqliteFail(err))
 	}
+	var maxAttemptEpoch int64
+	if err := txn.QueryRow(ctx,
+		`SELECT COALESCE(MAX(lease_epoch), 0) FROM run_attempts
+		  WHERE tenant_id = ?1 AND run_id = ?2`,
+		scope.TenantID.String(), runID.String()).Scan(&maxAttemptEpoch); err != nil {
+		return Lease{}, fmt.Errorf("kernel: claim next attempt epoch: %w", sqliteFail(err))
+	}
+	attemptEpoch := epoch
+	if attemptEpoch <= maxAttemptEpoch {
+		attemptEpoch = maxAttemptEpoch + 1
+	}
 	if _, err := txn.Exec(ctx,
 		`INSERT INTO run_attempts (tenant_id, attempt_id, run_id, owner, lease_epoch,
 		        status, lease_until, started_at)
 		 VALUES (?1, ?2, ?3, ?4, ?5, 'running', ?6, ?7)`,
-		scope.TenantID.String(), uuid.New().String(), runID.String(), owner, epoch,
+		scope.TenantID.String(), uuid.New().String(), runID.String(), owner, attemptEpoch,
 		leaseUntil, nowMicros); err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim attempt: %w", sqliteFail(err))
 	}
@@ -530,23 +596,49 @@ func (s *SQLiteStore) FinishLease(ctx context.Context, req FinishRequest) error 
 		return fmt.Errorf("kernel: finish: %w", err)
 	}
 	var (
+		rawRunID     string
+		runStatus    string
+		tombstone    int64
 		attempts     int64
 		pendingInput int64
 		oldWatermark int64
 	)
 	err = txn.QueryRow(ctx,
-		`SELECT r.attempt_count, r.pending_input, r.read_watermark
+		`SELECT r.run_id, r.status, COALESCE(EXISTS (
+		        SELECT 1 FROM run_cancels c
+		         WHERE c.tenant_id = r.tenant_id AND c.run_id = r.run_id), 0),
+		        r.attempt_count, r.pending_input, r.read_watermark
 		 FROM runs r
 		 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
 		                AND s.head_run_id = r.run_id
 		 WHERE r.tenant_id = ?1 AND r.session_id = ?2`,
 		scope.TenantID.String(), scope.SessionID.String()).
-		Scan(&attempts, &pendingInput, &oldWatermark)
+		Scan(&rawRunID, &runStatus, &tombstone, &attempts, &pendingInput, &oldWatermark)
 	if errors.Is(err, storage.ErrNotFound) {
 		return fmt.Errorf("kernel: finish: %w", ErrNotFound)
 	}
 	if err != nil {
 		return fmt.Errorf("kernel: finish run read: %w", sqliteFail(err))
+	}
+	if tombstone != 0 || runStatus == RunStatusCanceling || runStatus == RunStatusCanceled {
+		runID, parseErr := uuid.Parse(rawRunID)
+		if parseErr != nil {
+			return fmt.Errorf("kernel: finish canceled run id: %w", parseErr)
+		}
+		reason := "canceled"
+		if req.Err != nil {
+			reason = req.Err.Error()
+		}
+		if err := store.FinalizeCanceledRunTx(ctx, txn, true, scope.TenantID, scope.SessionID,
+			store.CanceledRunFinalizeRequest{RunID: runID, AttemptStatus: store.AttemptStatusCanceled,
+				AttemptOutcome: store.CancelOutcomeAttemptCanceled, Reason: reason},
+			time.UnixMicro(nowMicros).UTC()); err != nil {
+			return fmt.Errorf("kernel: finish canceled run: %w", sqliteFail(err))
+		}
+		if err := txn.Commit(ctx); err != nil {
+			return fmt.Errorf("kernel: finish commit: %w", sqliteFail(err))
+		}
+		return nil
 	}
 	moreInput := false
 	if !req.Cancelled {
@@ -635,6 +727,11 @@ func (s *SQLiteStore) FinishLease(ctx context.Context, req FinishRequest) error 
 		req.Loadout.ID, req.Loadout.Revision, req.Loadout.Generation); err != nil {
 		return fmt.Errorf("kernel: record run loadout: %w", sqliteFail(err))
 	}
+	if status == RunStatusDone || status == RunStatusFailed {
+		if err := store.PromoteTerminalHeadTx(ctx, txn, true, scope.TenantID, scope.SessionID, time.UnixMicro(nowMicros).UTC()); err != nil {
+			return fmt.Errorf("kernel: promote terminal head: %w", sqliteFail(err))
+		}
+	}
 	if err := txn.Commit(ctx); err != nil {
 		return fmt.Errorf("kernel: finish commit: %w", sqliteFail(err))
 	}
@@ -658,6 +755,12 @@ func sqliteUnreadInput(ctx context.Context, q sqliteLeaseQuerier, req FinishRequ
 		    SELECT 1 FROM events u
 		    WHERE u.tenant_id = ?1 AND u.session_id = ?2
 		      AND u.seq > ?3 AND u.kind = ?4
+		      AND NOT EXISTS (
+		          SELECT 1 FROM runs other
+		          WHERE other.tenant_id = u.tenant_id AND other.session_id = u.session_id
+		            AND other.start_seq = u.seq
+		            AND other.run_id <> (SELECT s.head_run_id FROM sessions s
+		                                  WHERE s.tenant_id = u.tenant_id AND s.session_id = u.session_id))
 		      AND NOT EXISTS (
 		          SELECT 1 FROM events a
 		          WHERE a.tenant_id = u.tenant_id AND a.session_id = u.session_id
@@ -703,17 +806,39 @@ func (s *SQLiteStore) ReleaseLease(ctx context.Context, scope Scope, token Owner
 		return fmt.Errorf("kernel: release: %w", err)
 	}
 	var (
+		rawRunID      string
+		runStatus     string
+		tombstone     int64
 		pendingInput  int64
 		readWatermark int64
 	)
 	if err := txn.QueryRow(ctx,
-		`SELECT r.pending_input, r.read_watermark
+		`SELECT r.run_id, r.status, COALESCE(EXISTS (
+		        SELECT 1 FROM run_cancels c
+		         WHERE c.tenant_id = r.tenant_id AND c.run_id = r.run_id), 0),
+		        r.pending_input, r.read_watermark
 		 FROM runs r
 		 JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
 		                AND s.head_run_id = r.run_id
 		 WHERE r.tenant_id = ?1 AND r.session_id = ?2`,
-		scope.TenantID.String(), scope.SessionID.String()).Scan(&pendingInput, &readWatermark); err != nil {
+		scope.TenantID.String(), scope.SessionID.String()).Scan(&rawRunID, &runStatus, &tombstone, &pendingInput, &readWatermark); err != nil {
 		return fmt.Errorf("kernel: release pending input: %w", sqliteFail(err))
+	}
+	if tombstone != 0 || runStatus == RunStatusCanceling || runStatus == RunStatusCanceled {
+		runID, parseErr := uuid.Parse(rawRunID)
+		if parseErr != nil {
+			return fmt.Errorf("kernel: release canceled run id: %w", parseErr)
+		}
+		if err := store.FinalizeCanceledRunTx(ctx, txn, true, scope.TenantID, scope.SessionID,
+			store.CanceledRunFinalizeRequest{RunID: runID, AttemptStatus: store.AttemptStatusAbandoned,
+				AttemptOutcome: store.CancelOutcomeAttemptAbandoned, Reason: "released"},
+			time.UnixMicro(nowMicros).UTC()); err != nil {
+			return fmt.Errorf("kernel: release canceled run: %w", sqliteFail(err))
+		}
+		if err := txn.Commit(ctx); err != nil {
+			return fmt.Errorf("kernel: release commit: %w", sqliteFail(err))
+		}
+		return nil
 	}
 	if _, err := txn.Exec(ctx,
 		`UPDATE run_attempts SET status = 'abandoned', outcome = 'abandoned',

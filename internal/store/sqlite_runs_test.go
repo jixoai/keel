@@ -176,10 +176,11 @@ func TestSQLiteRunEnqueueClaimRenewFinish(t *testing.T) {
 		t.Fatalf("renew missing run: %v", err)
 	}
 
-	if _, err := st.AppendEvent(ctx, tenant, session, EventUserMessage, map[string]string{"text": "one"}); err != nil {
+	userSeq, err := st.AppendEvent(ctx, tenant, session, EventUserMessage, map[string]string{"text": "one"})
+	if err != nil {
 		t.Fatalf("append user message: %v", err)
 	}
-	status, err := st.FinishRun(ctx, tenant, session, 1, nil, 3, 1)
+	status, err := st.FinishRun(ctx, tenant, session, userSeq, nil, 3, 1)
 	if err != nil {
 		t.Fatalf("finish: %v", err)
 	}
@@ -187,7 +188,7 @@ func TestSQLiteRunEnqueueClaimRenewFinish(t *testing.T) {
 		t.Fatalf("finish status = %q, want done", status)
 	}
 	done := mustSQLiteRun(t, st, tenant, session)
-	if done.Status != RunDone || done.Attempts != 1 || done.CursorSeq != 1 || done.LeaseUntil != nil || done.LastError != "" {
+	if done.Status != RunDone || done.Attempts != 1 || done.CursorSeq != userSeq || done.LeaseUntil != nil || done.LastError != "" {
 		t.Fatalf("finished run = %+v", done)
 	}
 	// A zombie attempt that still believes it owns attempt 1 must not move the
@@ -589,7 +590,8 @@ func TestSQLiteFinishRunNewInputAndReadThrough(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, mid); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.AppendEvent(ctx, tenant, mid, EventUserMessage, map[string]string{"text": "seed"}); err != nil {
+	seedSeq, err := st.AppendEvent(ctx, tenant, mid, EventUserMessage, map[string]string{"text": "seed"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := st.EnqueueRun(ctx, tenant, mid); err != nil {
@@ -599,19 +601,20 @@ func TestSQLiteFinishRunNewInputAndReadThrough(t *testing.T) {
 	if _, err := st.AppendEvent(ctx, tenant, mid, EventAssistantMessage, map[string]string{"text": "own commit"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.AppendEvent(ctx, tenant, mid, EventUserMessage, map[string]string{"text": "unread"}); err != nil {
+	unreadSeq, err := st.AppendEvent(ctx, tenant, mid, EventUserMessage, map[string]string{"text": "unread"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	// cursor 3 covers the unread message, readThrough 1 does not.
-	if status, err := st.FinishRunAfter(ctx, tenant, mid, 3, 1, nil, 3, 1); err != nil || status != RunPending {
-		t.Fatalf("finish after readThrough 1 = %q, %v; want pending", status, err)
+	// cursor covers the unread message, readThrough=seedSeq does not.
+	if status, err := st.FinishRunAfter(ctx, tenant, mid, unreadSeq, seedSeq, nil, 3, 1); err != nil || status != RunPending {
+		t.Fatalf("finish after readThrough %d = %q, %v; want pending", seedSeq, status, err)
 	}
 	claimSQLiteRun(t, st, tenant, mid, time.Minute)
-	if status, err := st.FinishRunAfter(ctx, tenant, mid, 3, 3, nil, 3, 2); err != nil || status != RunDone {
-		t.Fatalf("finish after readThrough 3 = %q, %v; want done", status, err)
+	if status, err := st.FinishRunAfter(ctx, tenant, mid, unreadSeq, unreadSeq, nil, 3, 2); err != nil || status != RunDone {
+		t.Fatalf("finish after readThrough %d = %q, %v; want done", unreadSeq, status, err)
 	}
-	if row := mustSQLiteRun(t, st, tenant, mid); row.CursorSeq != 3 || row.Status != RunDone {
-		t.Fatalf("watermark row = %+v", row)
+	if row := mustSQLiteRun(t, st, tenant, mid); row.CursorSeq != unreadSeq || row.Status != RunDone {
+		t.Fatalf("watermark row = %+v, want cursor %d", row, unreadSeq)
 	}
 
 	// readThrough <= 0 and readThrough > cursor both fall back to cursor.
@@ -754,9 +757,8 @@ func TestSQLiteRequeueRun(t *testing.T) {
 	sqliteRunExec(t, st, tenant,
 		`UPDATE runs SET status = 'canceling' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), unknown.String())
-	if _, err := st.RequeueRun(ctx, tenant, unknown); err == nil ||
-		!strings.Contains(err.Error(), `unknown run status "canceling"`) {
-		t.Fatalf("unknown status requeue = %v", err)
+	if outcome, err := st.RequeueRun(ctx, tenant, unknown); err != nil || outcome.Status != "canceled" {
+		t.Fatalf("canceling requeue = %+v, %v; must not reopen a canceling run", outcome, err)
 	}
 }
 
@@ -788,14 +790,14 @@ func TestSQLiteCancelQueuedRun(t *testing.T) {
 
 	pending := newPending()
 	cancelled, status, err := st.CancelQueuedRun(ctx, tenant, pending, "  operator stop  ")
-	if err != nil || !cancelled || status != RunFailed {
+	if err != nil || !cancelled || status != RunCanceled {
 		t.Fatalf("pending cancel = %v, %q, %v", cancelled, status, err)
 	}
 	row := mustSQLiteRun(t, st, tenant, pending)
-	if row.Status != RunFailed || row.LastError != "operator stop" {
+	if row.Status != RunCanceled || row.LastError != "operator stop" {
 		t.Fatalf("cancelled row = %+v", row)
 	}
-	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, pending, "again"); err != nil || cancelled || status != RunFailed {
+	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, pending, "again"); err != nil || cancelled || status != RunCanceled {
 		t.Fatalf("repeat cancel = %v, %q, %v", cancelled, status, err)
 	}
 
@@ -803,7 +805,7 @@ func TestSQLiteCancelQueuedRun(t *testing.T) {
 	sqliteRunExec(t, st, tenant,
 		`UPDATE runs SET status = 'queued', queue_reason = 'session' WHERE tenant_id = ?1 AND session_id = ?2`,
 		tenant.String(), queued.String())
-	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, queued, ""); err != nil || !cancelled || status != RunFailed {
+	if cancelled, status, err := st.CancelQueuedRun(ctx, tenant, queued, ""); err != nil || !cancelled || status != RunCanceled {
 		t.Fatalf("queued cancel = %v, %q, %v", cancelled, status, err)
 	}
 	if lastError := sqliteRunText(t, st, tenant,

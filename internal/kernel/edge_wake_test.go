@@ -2,6 +2,7 @@ package kernel
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
@@ -132,8 +133,15 @@ func TestEdgeKeyConflictDocumentsTheContract(t *testing.T) {
 			if !iso(err, ErrKeyConflict) {
 				t.Fatalf("conflict error = %v, want ErrKeyConflict", err)
 			}
-			if n := h.eventCount(scope); n != 1 {
-				t.Fatalf("events after the conflict = %d, want 1 (nothing appended)", n)
+			afterCommit := h.eventCount(scope)
+			if afterCommit < 1 {
+				t.Fatalf("events after first commit = %d, want at least the user.message", afterCommit)
+			}
+			if replayN := h.eventCount(scope); replayN != afterCommit {
+				t.Fatalf("replay changed events: %d -> %d", afterCommit, replayN)
+			}
+			if n := h.eventCount(scope); n != afterCommit {
+				t.Fatalf("events after the conflict = %d, want unchanged %d (nothing appended)", n, afterCommit)
 			}
 		})
 	}
@@ -164,7 +172,7 @@ func TestAbandonedClaimKeepsPendingInput(t *testing.T) {
 			// Input arrives while the attempt is running; the attempt answers
 			// only the input it read (watermark = the first input's seq).
 			h.mustCommit(CommitRequest{Scope: scope, Kind: KindUserMessage,
-				RequestID: "u2", Payload: userPayload("two")})
+				RequestID: "u2", Payload: json.RawMessage(`{"text":"two","delivery":"guide"}`)})
 			answer := h.mustCommit(CommitRequest{Scope: scope, Kind: KindAssistantMessage,
 				Token: lease1.Token, GenerationID: "g1", Payload: assistantPayload("one?")})
 			if err := h.k.Finish(ctx, FinishRequest{

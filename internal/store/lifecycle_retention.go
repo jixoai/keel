@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -144,10 +145,27 @@ func (e *lcEngine) pruneRunHistory(ctx context.Context, opts PruneRunHistoryOpti
 		if recentTargets > 0 {
 			keep = true
 		}
+		if !keep {
+			// A nonterminal target Run keeps its durable cancel tombstone/batch:
+			// deleting it would let a canceled/canceling Run lose its fence.
+			var nonterminalTargets int64
+			qn := fmt.Sprintf(`SELECT count(*) FROM run_cancels c
+				JOIN runs r ON r.tenant_id = c.tenant_id AND r.run_id = c.run_id
+				WHERE c.tenant_id = %s AND c.stop_id = %s
+				  AND r.status NOT IN ('done', 'failed', 'canceled')`,
+				e.d.p(1), e.d.p(2))
+			if err := e.tx.QueryRow(ctx, qn, e.d.uuidArg(e.tenantID), e.d.uuidArg(b.stopID)).Scan(&nonterminalTargets); err != nil {
+				return out, fmt.Errorf("store: inspect nonterminal stop batch targets: %w", err)
+			}
+			if nonterminalTargets > 0 {
+				keep = true
+			}
+		}
 		if !keep && b.scopeRunID != nil {
 			var recentScope int64
 			qs := fmt.Sprintf(`SELECT count(*) FROM runs
-				WHERE tenant_id = %s AND run_id = %s AND updated_at >= %s`,
+				WHERE tenant_id = %s AND run_id = %s AND (updated_at >= %s
+				  OR status NOT IN ('done', 'failed', 'canceled'))`,
 				e.d.p(1), e.d.p(2), e.d.p(3))
 			if err := e.tx.QueryRow(ctx, qs, e.d.uuidArg(e.tenantID), e.d.uuidArg(*b.scopeRunID), e.d.timeArg(cutoff)).Scan(&recentScope); err != nil {
 				return out, fmt.Errorf("store: inspect stop batch scope run: %w", err)
@@ -175,66 +193,90 @@ func (e *lcEngine) pruneRunHistory(ctx context.Context, opts PruneRunHistoryOpti
 		out.StopBatches += tag.RowsAffected()
 	}
 
-	// 2. Prune terminal Runs leaf-first in bounded passes. Each pass selects the
-	// oldest expired terminal candidates; a candidate guarded by a surviving
-	// reference or a retained batch is skipped, while a leaf pruned earlier in
-	// this pass unblocks its parent in the next pass.
-	processed := make(map[uuid.UUID]bool)
-	for pass := 0; pass <= opts.BatchSize; pass++ {
-		qc := fmt.Sprintf(`SELECT run_id FROM runs
-			WHERE tenant_id = %s AND status IN ('done', 'failed', 'canceled')
-			  AND updated_at < %s
-			ORDER BY updated_at, run_id LIMIT %s`,
-			e.d.p(1), e.d.p(2), e.d.p(3))
-		rows, err := e.tx.Query(ctx, qc, e.d.uuidArg(e.tenantID), e.d.timeArg(cutoff), opts.BatchSize)
-		if err != nil {
-			return out, fmt.Errorf("store: select retention candidates: %w", err)
-		}
-		var candidates []uuid.UUID
-		for rows.Next() {
-			var raw any
-			if err := rows.Scan(&raw); err != nil {
-				rows.Close()
-				return out, err
-			}
-			id, err := uuidFromAny(raw)
-			if err != nil {
-				rows.Close()
-				return out, err
-			}
-			candidates = append(candidates, id)
-		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return out, err
-		}
-		rows.Close()
-		if len(candidates) == 0 {
-			break
-		}
+	// 2. Prune terminal Runs leaf-first in bounded, cursor-paginated passes.
+	// Each pass visits every expired terminal candidate once (no first-page
+	// starvation); a pass with progress repeats so a parent unblocked by a leaf
+	// deleted earlier is visited on the next pass. A pass with no progress
+	// terminates the sweep.
+	for pass := 0; pass < 64; pass++ {
 		progress := false
-		for _, runID := range candidates {
-			guarded, err := e.runRetentionGuarded(ctx, runID)
-			if err != nil {
-				return out, err
+		var (
+			haveCursor bool
+			cursorAt   time.Time
+			cursorID   uuid.UUID
+		)
+		for {
+			var qc string
+			var args []any
+			if haveCursor {
+				qc = fmt.Sprintf(`SELECT run_id, updated_at FROM runs
+					WHERE tenant_id = %s AND status IN ('done', 'failed', 'canceled')
+					  AND updated_at < %s
+					  AND (updated_at > %s OR (updated_at = %s AND run_id > %s))
+					ORDER BY updated_at, run_id LIMIT %s`,
+					e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4), e.d.p(5), e.d.p(6))
+				args = []any{e.d.uuidArg(e.tenantID), e.d.timeArg(cutoff),
+					e.d.timeArg(cursorAt), e.d.timeArg(cursorAt), e.d.uuidArg(cursorID), opts.BatchSize}
+			} else {
+				qc = fmt.Sprintf(`SELECT run_id, updated_at FROM runs
+					WHERE tenant_id = %s AND status IN ('done', 'failed', 'canceled')
+					  AND updated_at < %s
+					ORDER BY updated_at, run_id LIMIT %s`,
+					e.d.p(1), e.d.p(2), e.d.p(3))
+				args = []any{e.d.uuidArg(e.tenantID), e.d.timeArg(cutoff), opts.BatchSize}
 			}
-			if guarded {
-				if !processed[runID] {
-					processed[runID] = true
-					out.Skipped++
+			rows, err := e.tx.Query(ctx, qc, args...)
+			if err != nil {
+				return out, fmt.Errorf("store: select retention candidates: %w", err)
+			}
+			type candidate struct {
+				runID uuid.UUID
+				at    time.Time
+			}
+			var candidates []candidate
+			for rows.Next() {
+				var raw any
+				var rawAt any
+				if err := rows.Scan(&raw, &rawAt); err != nil {
+					rows.Close()
+					return out, err
 				}
-				continue
+				id, err := uuidFromAny(raw)
+				if err != nil {
+					rows.Close()
+					return out, err
+				}
+				candidates = append(candidates, candidate{runID: id, at: e.scanTime(rawAt)})
 			}
-			deleted, res, err := e.pruneRunCluster(ctx, runID)
-			if err != nil {
+			if err := rows.Err(); err != nil {
+				rows.Close()
 				return out, err
 			}
-			if deleted {
-				progress = true
-				out.Runs += res.Runs
-				out.Attempts += res.Attempts
-				out.Cancels += res.Cancels
-				out.QueueRows += res.QueueRows
+			rows.Close()
+			if len(candidates) == 0 {
+				break
+			}
+			for _, cand := range candidates {
+				cursorAt, cursorID, haveCursor = cand.at, cand.runID, true
+				guarded, err := e.runRetentionGuarded(ctx, cand.runID)
+				if err != nil {
+					return out, err
+				}
+				if guarded {
+					out.Skipped++
+					continue
+				}
+				deleted, res, err := e.pruneRunCluster(ctx, cand.runID, cutoff)
+				if err != nil {
+					return out, err
+				}
+				if deleted {
+					progress = true
+					out.Runs += res.Runs
+					out.Attempts += res.Attempts
+					out.Cancels += res.Cancels
+					out.QueueRows += res.QueueRows
+				}
 			}
 		}
 		if !progress {
@@ -281,9 +323,10 @@ func (e *lcEngine) runRetentionGuarded(ctx context.Context, runID uuid.UUID) (bo
 // pruneRunCluster deletes one unguarded terminal Run in FK order:
 // run_cancels -> session_run_queue -> run_attempts -> runs, then clears session
 // pointers to it. No cascade is assumed anywhere.
-func (e *lcEngine) pruneRunCluster(ctx context.Context, runID uuid.UUID) (bool, PruneRunHistoryResult, error) {
+func (e *lcEngine) pruneRunCluster(ctx context.Context, runID uuid.UUID, cutoff time.Time) (bool, PruneRunHistoryResult, error) {
 	var out PruneRunHistoryResult
-	// Re-check status/expiry under the same transaction before deleting.
+	// Re-check status/expiry under the same transaction before deleting: a
+	// concurrent update may have revived or extended the run since the scan.
 	var status string
 	var updatedRaw any
 	q := fmt.Sprintf(`SELECT status, updated_at FROM runs WHERE tenant_id = %s AND run_id = %s`,
@@ -294,8 +337,7 @@ func (e *lcEngine) pruneRunCluster(ctx context.Context, runID uuid.UUID) (bool, 
 		}
 		return false, out, err
 	}
-	_ = updatedRaw
-	if !TerminalRunStatus(status) {
+	if !TerminalRunStatus(status) || !e.scanTime(updatedRaw).Before(cutoff) {
 		return false, out, nil
 	}
 	delCancels := fmt.Sprintf(`DELETE FROM run_cancels WHERE tenant_id = %s AND run_id = %s`, e.d.p(1), e.d.p(2))
@@ -434,4 +476,81 @@ func (e *lcEngine) scanNullTime(v any) *time.Time {
 		return &u
 	}
 	return nil
+}
+
+// PruneRunHistoryAllTenants runs one retention pass over every tenant the
+// store knows (tenant catalog on PostgreSQL, initialized tenant files on
+// SQLite). It is the production scheduler's entry point; a failure on one
+// tenant does not stop the others, and the returned error joins them.
+func (s *Store) PruneRunHistoryAllTenants(ctx context.Context, opts PruneRunHistoryOptions) (PruneRunHistoryResult, error) {
+	var tenants []uuid.UUID
+	if s.sqlite != nil {
+		ids, err := s.ListInitializedTenantIDs(ctx)
+		if err != nil {
+			return PruneRunHistoryResult{}, err
+		}
+		tenants = ids
+	} else {
+		records, err := s.ListTenants(ctx)
+		if err != nil {
+			return PruneRunHistoryResult{}, err
+		}
+		for _, record := range records {
+			tenants = append(tenants, record.TenantID)
+		}
+	}
+	var (
+		total PruneRunHistoryResult
+		errs  []error
+	)
+	for _, tenantID := range tenants {
+		res, err := s.PruneRunHistory(ctx, tenantID, opts)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("tenant %s: %w", tenantID, err))
+			continue
+		}
+		total.Runs += res.Runs
+		total.Attempts += res.Attempts
+		total.Cancels += res.Cancels
+		total.StopBatches += res.StopBatches
+		total.QueueRows += res.QueueRows
+		total.Skipped += res.Skipped
+	}
+	return total, errors.Join(errs...)
+}
+
+// RunRunHistoryRetention is the production retention loop: one sweep at boot,
+// then every interval until ctx is cancelled. Housekeeping failures are logged
+// and retried on the next tick; they never take the process down.
+func (s *Store) RunRunHistoryRetention(ctx context.Context, interval time.Duration, log *slog.Logger) {
+	if s == nil || interval <= 0 {
+		interval = time.Hour
+	}
+	if log == nil {
+		log = slog.Default()
+	}
+	sweep := func() {
+		res, err := s.PruneRunHistoryAllTenants(ctx, PruneRunHistoryOptions{})
+		if err != nil {
+			log.Warn("run history retention", "err", err)
+			return
+		}
+		if res.Runs > 0 || res.StopBatches > 0 {
+			log.Info("run history retention pruned",
+				"runs", res.Runs, "attempts", res.Attempts,
+				"cancels", res.Cancels, "stop_batches", res.StopBatches,
+				"queue_rows", res.QueueRows, "skipped", res.Skipped)
+		}
+	}
+	sweep()
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			sweep()
+		}
+	}
 }

@@ -148,10 +148,11 @@ func TestPGQueuedReAdmissionCannotJumpTheQueue(t *testing.T) {
 	}
 }
 
-// TestPGUserMessageCommitKeepsAQueuedRunQueued is the integration guard for the
-// two writers that force a run to pending: a user.message commit (and the
-// store's repair enqueue) must leave a queued row queued, because promotion, not
-// the wake, is what makes it runnable.
+// TestPGUserMessageCommitKeepsAQueuedRunQueued pins the claim-time admission
+// path on the real database: a user.message creates its immutable Run in the
+// commit transaction, the first claim moves a pending head to queued/placement
+// when the group is full, and later input queues behind that placement-queued
+// head instead of bypassing it. Promotion is what makes the head claimable.
 func TestPGUserMessageCommitKeepsAQueuedRunQueued(t *testing.T) {
 	st := pgPlacementStore(t)
 	svc := pgService(t, st, 0)
@@ -162,48 +163,97 @@ func TestPGUserMessageCommitKeepsAQueuedRunQueued(t *testing.T) {
 	for _, session := range []uuid.UUID{holder, waiting} {
 		mustJoin(t, svc, tenant, session, group.GroupID, "w1", time.Minute)
 	}
-	if _, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: holder}); err != nil {
-		t.Fatal(err)
+	kern := pgKernelWithAdmission(t, st, func(context.Context, uuid.UUID) (int, error) { return 0, nil })
+	commit := func(session uuid.UUID, requestID string) kernel.Receipt {
+		t.Helper()
+		receipt, err := kern.Commit(ctx, kernel.CommitRequest{
+			Scope:      kernel.Scope{TenantID: tenant, SessionID: session},
+			Kind:       kernel.KindUserMessage,
+			RequestID:  requestID,
+			Payload:    []byte(`{"text":"` + requestID + `"}`),
+			NativeEdge: true,
+		})
+		if err != nil {
+			t.Fatalf("commit %s: %v", requestID, err)
+		}
+		return receipt
 	}
-	if admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: waiting}); err != nil || !admission.Queued {
-		t.Fatalf("queue waiting = %+v err=%v", admission, err)
+	holderReceipt := commit(holder, "holder-1")
+	holderLease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: holder}, "w1", time.Minute)
+	if err != nil {
+		t.Fatalf("claim holder: %v", err)
 	}
-	kern := pgKernel(t, st)
-	if _, err := kern.Commit(ctx, kernel.CommitRequest{
-		Scope:      kernel.Scope{TenantID: tenant, SessionID: waiting},
-		Kind:       kernel.KindUserMessage,
-		RequestID:  "queued-input-1",
-		Payload:    []byte(`{"text":"queued input"}`),
-		NativeEdge: true,
-	}); err != nil {
-		t.Fatalf("commit user.message: %v", err)
+
+	commit(waiting, "queued-input-1")
+	// No admission has run yet: the input owns a pending head Run.
+	if status := pgRunStatus(t, st, tenant, waiting); status != RunStatusPending {
+		t.Fatalf("head after commit = %q, want pending before claim admission", status)
+	}
+	if _, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: waiting}, "w1", time.Minute); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim of pending head in full group = %v, want ErrNoRunnable", err)
 	}
 	if status := pgRunStatus(t, st, tenant, waiting); status != RunStatusQueued {
-		t.Fatalf("run after user.message = %q, want queued (the commit must not bypass promotion)", status)
+		t.Fatalf("head after blocked claim = %q, want queued", status)
+	}
+	queued, err := svc.QueueState(ctx, tenant, waiting)
+	if err != nil || !queued.Queued || queued.Position != 1 {
+		t.Fatalf("queue state = %+v err=%v, want queued at 1", queued, err)
+	}
+	if n := pgCount(t, st, `SELECT count(*) FROM run_attempts
+	                        WHERE tenant_id = $1 AND run_id = (
+	                            SELECT head_run_id FROM sessions WHERE tenant_id = $1 AND session_id = $2)`,
+		tenant, waiting); n != 0 {
+		t.Fatalf("blocked claim inserted %d attempts, want 0", n)
 	}
 	var pendingInput bool
 	if err := st.ControlDB().QueryRow(ctx,
-		`SELECT pending_input FROM runs WHERE tenant_id = $1 AND session_id = $2`,
+		`SELECT r.pending_input FROM sessions s
+		   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+		  WHERE s.tenant_id = $1 AND s.session_id = $2`,
 		tenant, waiting).Scan(&pendingInput); err != nil {
 		t.Fatal(err)
 	}
 	if !pendingInput {
-		t.Fatal("the committed input is not marked pending_input")
+		t.Fatal("the committed input on the head Run is not marked pending_input")
 	}
-	// The HTTP commit path's repair enqueue runs after the commit; it must not
-	// turn the queued row into a claimable pending row either.
+
+	// A later input behind the placement-queued head still creates a session
+	// queued successor; it must not create a pending bypass.
+	commit(waiting, "queued-input-2")
+	if status := pgRunStatus(t, st, tenant, waiting); status != RunStatusQueued {
+		t.Fatalf("head after second input = %q, want still queued", status)
+	}
+	if n := pgCount(t, st, `SELECT count(*) FROM runs
+	                        WHERE tenant_id = $1 AND session_id = $2`, tenant, waiting); n != 2 {
+		t.Fatalf("runs after second input = %d, want 2 immutable Runs", n)
+	}
 	if err := st.EnqueueRun(ctx, tenant, waiting); err != nil {
 		t.Fatalf("repair enqueue: %v", err)
 	}
 	if status := pgRunStatus(t, st, tenant, waiting); status != RunStatusQueued {
-		t.Fatalf("run after the repair enqueue = %q, want queued", status)
+		t.Fatalf("head after repair enqueue = %q, want queued", status)
 	}
-	// The input is durable and the run is promoted when the slot frees.
-	if err := svc.ReleaseRun(ctx, tenant, holder); err != nil {
-		t.Fatal(err)
+
+	// The slot frees when the holder finishes; promotion makes the queued head
+	// pending and the next claim starts it with its own input.
+	if err := kern.Finish(ctx, kernel.FinishRequest{
+		Lease: holderLease, Cursor: holderReceipt.Seq, ReadThrough: holderReceipt.Seq,
+	}); err != nil {
+		t.Fatalf("finish holder: %v", err)
+	}
+	promoted, err := svc.PromoteQueued(ctx, tenant)
+	if err != nil || len(promoted) != 1 || promoted[0].SessionID != waiting {
+		t.Fatalf("promotion = %+v err=%v, want waiting promoted", promoted, err)
 	}
 	if status := pgRunStatus(t, st, tenant, waiting); status != RunStatusPending {
-		t.Fatalf("run after promotion = %q, want pending", status)
+		t.Fatalf("head after promotion = %q, want pending", status)
+	}
+	waitingLease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: waiting}, "w1", time.Minute)
+	if err != nil {
+		t.Fatalf("claim waiting after promotion: %v", err)
+	}
+	if !waitingLease.PendingInput {
+		t.Fatalf("promoted claim = %+v, want pending input", waitingLease)
 	}
 }
 
@@ -580,69 +630,93 @@ func TestPGRunSettledOnlySamplesCompletedAttempts(t *testing.T) {
 	}
 }
 
-// TestPGUserMessageWakeOfATerminalRunJoinsTheQueue pins the quota-safety rule
-// for the kernel wake: a user.message for a session whose placement-governed
-// run is terminal queues the run instead of resurrecting it as pending. The
-// wake therefore cannot create an active row outside the placement gate, and
-// promotion (quota-guarded, under the admission lock) remains the only door to
-// a slot.
+// TestPGUserMessageWakeOfATerminalRunJoinsTheQueue pins claim-time admission
+// after a completed Run: the new user.message creates a new immutable Pending
+// Run, claim admission blocks it with tenant_quota when the tenant quota is
+// spent, promotion re-checks the quota, and after a holder settles the Run is
+// promoted and claimed normally.
 func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 	st := pgPlacementStore(t)
 	ctx := context.Background()
 	var limit atomic.Int64
-	limit.Store(3)
+	limit.Store(2)
+	limitFn := func(context.Context, uuid.UUID) (int, error) { return int(limit.Load()), nil }
 	svc, err := New(Options{
-		Store: NewPGStore(st.ControlDB()),
-		TenantRunLimit: func(context.Context, uuid.UUID) (int, error) {
-			return int(limit.Load()), nil
-		},
+		Store:          NewPGStore(st.ControlDB()),
+		TenantRunLimit: limitFn,
 	})
 	if err != nil {
 		t.Fatalf("new service: %v", err)
 	}
 	tenant := pgTenant(t, st)
-	// Three slots so the queue entry can be created while the tenant quota has
-	// room; the quota is lowered to the two busy holders before the assertions.
 	group := mustGroup(t, svc, tenant, "pg-wake-terminal", 2)
 	first, second, waking := pgSession(t, st, tenant), pgSession(t, st, tenant), pgSession(t, st, tenant)
 	for _, session := range []uuid.UUID{first, second, waking} {
 		mustJoin(t, svc, tenant, session, group.GroupID, "w1", time.Minute)
 	}
-	for _, session := range []uuid.UUID{first, second} {
-		if _, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: session}); err != nil {
-			t.Fatalf("admit holder: %v", err)
+	kern := pgKernelWithAdmission(t, st, limitFn)
+	commit := func(session uuid.UUID, requestID string) kernel.Receipt {
+		t.Helper()
+		receipt, err := kern.Commit(ctx, kernel.CommitRequest{
+			Scope:     kernel.Scope{TenantID: tenant, SessionID: session},
+			Kind:      kernel.KindUserMessage,
+			RequestID: requestID,
+			Payload:   []byte(`{"text":"` + requestID + `"}`),
+		})
+		if err != nil {
+			t.Fatalf("commit %s: %v", requestID, err)
 		}
+		return receipt
 	}
-	if admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: waking}); err != nil || !admission.Queued {
-		t.Fatalf("queue waking = %+v err=%v", admission, err)
+	// Finish one Run in the waking session so its next input is a new Run.
+	wakeFirst := commit(waking, "wake-first")
+	wakeLease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: waking}, "w1", time.Minute)
+	if err != nil {
+		t.Fatalf("claim waking first: %v", err)
 	}
-	// Make the waking row terminal inside its group: this is the state a wake
-	// must not turn back into an active run on its own.
-	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL
-		  WHERE tenant_id = $1 AND session_id = $2`, tenant, waking); err != nil {
-		t.Fatalf("settle waking directly: %v", err)
-	}
-	kern := pgKernel(t, st)
-	limit.Store(2)
-	if _, err := kern.Commit(ctx, kernel.CommitRequest{
-		Scope:     kernel.Scope{TenantID: tenant, SessionID: waking},
-		Kind:      kernel.KindUserMessage,
-		RequestID: "wake-terminal-1",
-		Payload:   []byte(`{"text":"wake"}`),
+	if err := kern.Finish(ctx, kernel.FinishRequest{
+		Lease: wakeLease, Cursor: wakeFirst.Seq, ReadThrough: wakeFirst.Seq,
 	}); err != nil {
-		t.Fatalf("wake terminal run: %v", err)
+		t.Fatalf("finish waking first: %v", err)
+	}
+
+	firstReceipt := commit(first, "holder-first-1")
+	firstLease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: first}, "w1", time.Minute)
+	if err != nil {
+		t.Fatalf("claim first: %v", err)
+	}
+	commit(second, "holder-second-1")
+	if _, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: second}, "w1", time.Minute); err != nil {
+		t.Fatalf("claim second: %v", err)
+	}
+
+	// The wake creates a new Pending Run; the first claim sees the spent tenant
+	// quota and moves it to queued/placement with block reason tenant_quota.
+	commit(waking, "wake-terminal-1")
+	if _, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: waking}, "w1", time.Minute); !errors.Is(err, kernel.ErrNoRunnable) {
+		t.Fatalf("claim under spent quota = %v, want ErrNoRunnable", err)
 	}
 	if status := pgRunStatus(t, st, tenant, waking); status != RunStatusQueued {
-		t.Fatalf("woken terminal run = %q, want queued (not pending)", status)
+		t.Fatalf("woken run after admission block = %q, want queued", status)
+	}
+	var blockReason string
+	if err := st.ControlDB().QueryRow(ctx,
+		`SELECT r.queue_block_reason FROM sessions s
+		   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+		  WHERE s.tenant_id = $1 AND s.session_id = $2`,
+		tenant, waking).Scan(&blockReason); err != nil {
+		t.Fatal(err)
+	}
+	if blockReason != "tenant_quota" {
+		t.Fatalf("block reason = %q, want tenant_quota", blockReason)
 	}
 	if n := pgCount(t, st, `SELECT count(*) FROM runs
 	                        WHERE tenant_id = $1 AND status IN ('pending','running')`, tenant); n != 2 {
-		t.Fatalf("active runs after the wake = %d, want 2 (the quota it must not exceed)", n)
+		t.Fatalf("active runs after the blocked claim = %d, want 2", n)
 	}
+
 	// Give the group a third slot while the tenant quota (2) is spent by the two
-	// holders: promotion must re-check the quota and keep the woken row queued
-	// even though the group now has room.
+	// holders: promotion must re-check the quota and keep the woken row queued.
 	if _, err := st.ControlDB().Exec(ctx,
 		`UPDATE groups SET max_concurrent_runs = 3 WHERE tenant_id = $1 AND group_id = $2`,
 		tenant, group.GroupID); err != nil {
@@ -654,11 +728,13 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 	if status := pgRunStatus(t, st, tenant, waking); status != RunStatusQueued {
 		t.Fatalf("woken run after a blocked promotion = %q, want queued", status)
 	}
-	// When the quota frees too, the queued wake is promoted normally.
-	if _, err := st.ControlDB().Exec(ctx,
-		`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL WHERE tenant_id = $1 AND session_id = $2`,
-		tenant, first); err != nil {
-		t.Fatalf("settle first holder directly: %v", err)
+
+	// Settle the first holder through the kernel; the quota frees and the queued
+	// wake is promoted, then claim admission admits it.
+	if err := kern.Finish(ctx, kernel.FinishRequest{
+		Lease: firstLease, Cursor: firstReceipt.Seq, ReadThrough: firstReceipt.Seq,
+	}); err != nil {
+		t.Fatalf("finish first holder: %v", err)
 	}
 	if promoted, err := svc.PromoteQueued(ctx, tenant); err != nil || len(promoted) != 1 || promoted[0].SessionID != waking {
 		t.Fatalf("promotion after the release = %+v err=%v, want the woken run", promoted, err)
@@ -666,26 +742,27 @@ func TestPGUserMessageWakeOfATerminalRunJoinsTheQueue(t *testing.T) {
 	if status := pgRunStatus(t, st, tenant, waking); status != RunStatusPending {
 		t.Fatalf("woken run after promotion = %q, want pending", status)
 	}
+	if _, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: waking}, "w1", time.Minute); err != nil {
+		t.Fatalf("claim woken run after promotion: %v", err)
+	}
 }
 
-// TestPGPromotionRacingAUserMessageWakeDoesNotOversell runs the promotion and
-// the kernel wake concurrently after the tenant quota is lowered to the one
-// slot the earlier queue entry gets. Whichever transaction wins, at most one
-// run holds an active slot: the wake joins the FIFO queue and promotion
-// re-reads the DB aggregate under the admission lock.
+// TestPGPromotionRacingAUserMessageWakeDoesNotOversell runs promotion and a
+// claim-time admission concurrently after the only slot frees under a quota of
+// one. Both paths take the per-tenant placement advisory lock, so whichever
+// wins, at most one Run ends active and the queued placement head is never
+// promoted past the quota.
 func TestPGPromotionRacingAUserMessageWakeDoesNotOversell(t *testing.T) {
 	st := pgPlacementStore(t)
 	ctx := context.Background()
-	kern := pgKernel(t, st)
 	for iteration := 0; iteration < 8; iteration++ {
 		tenant := pgTenant(t, st)
 		var limit atomic.Int64
-		limit.Store(2)
+		limit.Store(1)
+		limitFn := func(context.Context, uuid.UUID) (int, error) { return int(limit.Load()), nil }
 		svc, err := New(Options{
-			Store: NewPGStore(st.ControlDB()),
-			TenantRunLimit: func(context.Context, uuid.UUID) (int, error) {
-				return int(limit.Load()), nil
-			},
+			Store:          NewPGStore(st.ControlDB()),
+			TenantRunLimit: limitFn,
 		})
 		if err != nil {
 			t.Fatalf("iteration %d new service: %v", iteration, err)
@@ -695,32 +772,43 @@ func TestPGPromotionRacingAUserMessageWakeDoesNotOversell(t *testing.T) {
 		for _, session := range []uuid.UUID{holder, waiting, waking} {
 			mustJoin(t, svc, tenant, session, group.GroupID, "w1", time.Minute)
 		}
-		if _, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: holder}); err != nil {
-			t.Fatalf("iteration %d admit holder: %v", iteration, err)
+		kern := pgKernelWithAdmission(t, st, limitFn)
+		commit := func(session uuid.UUID, requestID string) kernel.Receipt {
+			t.Helper()
+			receipt, err := kern.Commit(ctx, kernel.CommitRequest{
+				Scope:     kernel.Scope{TenantID: tenant, SessionID: session},
+				Kind:      kernel.KindUserMessage,
+				RequestID: requestID,
+				Payload:   []byte(`{"text":"` + requestID + `"}`),
+			})
+			if err != nil {
+				t.Fatalf("iteration %d commit %s: %v", iteration, requestID, err)
+			}
+			return receipt
 		}
-		if admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: waiting}); err != nil || !admission.Queued {
-			t.Fatalf("iteration %d queue waiting = %+v err=%v", iteration, admission, err)
+		holderReceipt := commit(holder, "race-holder")
+		holderLease, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: holder}, "w1", time.Minute)
+		if err != nil {
+			t.Fatalf("iteration %d claim holder: %v", iteration, err)
 		}
-		if admission, err := svc.AdmitRun(ctx, AdmitRequest{TenantID: tenant, SessionID: waking}); err != nil || !admission.Queued {
-			t.Fatalf("iteration %d queue waking = %+v err=%v", iteration, admission, err)
+		commit(waiting, "race-waiting")
+		if _, err := kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: waiting}, "w1", time.Minute); !errors.Is(err, kernel.ErrNoRunnable) {
+			t.Fatalf("iteration %d claim waiting = %v, want ErrNoRunnable", iteration, err)
 		}
-		if _, err := st.ControlDB().Exec(ctx,
-			`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL
-			  WHERE tenant_id = $1 AND session_id = $2`, tenant, waking); err != nil {
-			t.Fatalf("iteration %d settle waking: %v", iteration, err)
+		if status := pgRunStatus(t, st, tenant, waiting); status != RunStatusQueued {
+			t.Fatalf("iteration %d waiting after blocked claim = %q, want queued", iteration, status)
 		}
-		// The crash window: the holder is terminal, the queue is not promoted,
-		// and the quota is lowered to the single slot the earlier entry gets.
-		if _, err := st.ControlDB().Exec(ctx,
-			`UPDATE runs SET status = 'done', queue_reason = NULL, queue_block_reason = NULL, queue_seq = NULL WHERE tenant_id = $1 AND session_id = $2`,
-			tenant, holder); err != nil {
-			t.Fatalf("iteration %d settle holder: %v", iteration, err)
+		// The waking input creates a Pending head; it does not reserve a slot yet.
+		commit(waking, "race-waking")
+		if err := kern.Finish(ctx, kernel.FinishRequest{
+			Lease: holderLease, Cursor: holderReceipt.Seq, ReadThrough: holderReceipt.Seq,
+		}); err != nil {
+			t.Fatalf("iteration %d finish holder: %v", iteration, err)
 		}
-		limit.Store(1)
 
 		start := make(chan struct{})
 		var wg sync.WaitGroup
-		var promoteErr, wakeErr error
+		var promoteErr, claimErr error
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
@@ -730,30 +818,25 @@ func TestPGPromotionRacingAUserMessageWakeDoesNotOversell(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, wakeErr = kern.Commit(ctx, kernel.CommitRequest{
-				Scope:     kernel.Scope{TenantID: tenant, SessionID: waking},
-				Kind:      kernel.KindUserMessage,
-				RequestID: "race-" + uuid.NewString(),
-				Payload:   []byte(`{"text":"wake"}`),
-			})
+			_, claimErr = kern.ClaimScope(ctx, kernel.Scope{TenantID: tenant, SessionID: waking}, "w1", time.Minute)
 		}()
 		close(start)
 		wg.Wait()
 		if promoteErr != nil {
 			t.Fatalf("iteration %d promotion: %v", iteration, promoteErr)
 		}
-		if wakeErr != nil {
-			t.Fatalf("iteration %d wake: %v", iteration, wakeErr)
+		if claimErr != nil {
+			t.Fatalf("iteration %d claim waking: %v", iteration, claimErr)
 		}
 		if n := pgCount(t, st, `SELECT count(*) FROM runs
-		                        WHERE tenant_id = $1 AND status IN ('pending','running')`, tenant); n > 1 {
-			t.Fatalf("iteration %d active runs = %d, want at most 1 (oversell)", iteration, n)
+		                        WHERE tenant_id = $1 AND status IN ('pending','running')`, tenant); n != 1 {
+			t.Fatalf("iteration %d active runs = %d, want 1 (the waking claim)", iteration, n)
 		}
-		waitingStatus := pgRunStatus(t, st, tenant, waiting)
-		wakingStatus := pgRunStatus(t, st, tenant, waking)
-		if waitingStatus != RunStatusPending || wakingStatus != RunStatusQueued {
-			t.Fatalf("iteration %d waiting=%q waking=%q, want the earlier queue entry pending and the wake queued",
-				iteration, waitingStatus, wakingStatus)
+		if status := pgRunStatus(t, st, tenant, waiting); status != RunStatusQueued {
+			t.Fatalf("iteration %d waiting = %q, want queued (no oversell)", iteration, status)
+		}
+		if status := pgRunStatus(t, st, tenant, waking); status != RunStatusRunning {
+			t.Fatalf("iteration %d waking = %q, want running", iteration, status)
 		}
 	}
 }

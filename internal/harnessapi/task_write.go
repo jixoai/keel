@@ -354,6 +354,7 @@ func (s *Server) writeTaskError(w http.ResponseWriter, err error) {
 		errors.Is(err, tasklog.ErrInvalidStatus),
 		errors.Is(err, tasklog.ErrTaskCycle),
 		errors.Is(err, tasklog.ErrTaskRequired),
+		errors.Is(err, tasklog.ErrTaskKeyInvalid),
 		errors.Is(err, kernel.ErrInvalidRequest):
 		writeErr(w, http.StatusBadRequest, err)
 	case errors.Is(err, tasklog.ErrTaskNotFound),

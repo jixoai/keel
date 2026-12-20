@@ -259,15 +259,46 @@ var tenantSchemaV31 = []string{
 		SELECT tenant_id, 0 FROM tenant_meta WHERE id = 1`,
 
 	// Mint an initial card only for legacy sessions that have no card at all;
-	// a legacy child card is reused as the session's active task.
-	`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin, idempotency_key)
-		SELECT DISTINCT l.tenant_id, l.session_id,
-		       ` + sqliteRandomUUIDExpr + `, 'Session', 'open', 'session', ''
+	// a legacy child card is reused as the session's active task. Every newly
+	// minted card also writes its task.created ledger event + task_events
+	// projection in the same migration transaction, so a projection rebuild
+	// reproduces the card (no raw task_cards insert bypasses tasklog).
+	`CREATE TEMP TABLE runs_v1_new_cards (
+		tenant_id  TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		task_id    TEXT NOT NULL,
+		PRIMARY KEY (tenant_id, session_id)
+	)`,
+	`INSERT INTO runs_v1_new_cards (tenant_id, session_id, task_id)
+		SELECT DISTINCT l.tenant_id, l.session_id, ` + sqliteRandomUUIDExpr + `
 		  FROM runs_v1_legacy l
 		  JOIN sessions s ON s.tenant_id = l.tenant_id AND s.session_id = l.session_id
 		 WHERE NOT EXISTS (
 		       SELECT 1 FROM task_cards c
 		        WHERE c.tenant_id = l.tenant_id AND c.session_id = l.session_id)`,
+	`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin, idempotency_key)
+		SELECT tenant_id, session_id, task_id, 'Session', 'open', 'session', ''
+		  FROM runs_v1_new_cards`,
+	`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
+		SELECT c.tenant_id, c.session_id, s.next_seq, 'task.created',
+		       json_object('taskId', c.task_id, 'title', 'Session', 'status', 'open',
+		                   'origin', 'session', 'originSeq', 0),
+		       c.session_id || ':init',
+		       CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)
+		  FROM runs_v1_new_cards c
+		  JOIN sessions s ON s.tenant_id = c.tenant_id AND s.session_id = c.session_id`,
+	`INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload, created_at)
+		SELECT c.tenant_id, c.session_id, s.next_seq, c.task_id, 'task.created',
+		       json_object('taskId', c.task_id, 'title', 'Session', 'status', 'open',
+		                   'origin', 'session', 'originSeq', 0),
+		       CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)
+		  FROM runs_v1_new_cards c
+		  JOIN sessions s ON s.tenant_id = c.tenant_id AND s.session_id = c.session_id`,
+	`UPDATE sessions
+	    SET next_seq = next_seq + 1
+	  WHERE EXISTS (SELECT 1 FROM runs_v1_new_cards c
+	                 WHERE c.tenant_id = sessions.tenant_id AND c.session_id = sessions.session_id)`,
+	`DROP TABLE runs_v1_new_cards`,
 
 	`UPDATE sessions
 	    SET active_task_id = COALESCE(active_task_id,
@@ -281,32 +312,42 @@ var tenantSchemaV31 = []string{
 	  WHERE EXISTS (SELECT 1 FROM runs_v1_legacy l
 	                 WHERE l.tenant_id = sessions.tenant_id AND l.session_id = sessions.session_id)`,
 
-	`WITH legacy AS (
-		SELECT l.*,
-		       ` + sqliteRandomUUIDExpr + ` AS new_run_id,
-		       (SELECT c.task_id FROM task_cards c
-		         WHERE c.tenant_id = l.tenant_id AND c.session_id = l.session_id
-		         ORDER BY (c.origin = 'session' AND c.parent_task_id IS NULL) DESC,
-		                  c.created_at, c.task_id LIMIT 1) AS card_id
-		  FROM runs_v1_legacy l
-		  JOIN sessions s ON s.tenant_id = l.tenant_id AND s.session_id = l.session_id
-	)
-	INSERT INTO runs (
+	// Materialize the minted Run ids once: run_id and root_run_id must be the
+	// same UUID (SQLite would re-evaluate a nondeterministic expression if the
+	// CTE column were referenced twice).
+	`CREATE TEMP TABLE runs_v1_ids (
+		tenant_id  TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		run_id     TEXT NOT NULL,
+		PRIMARY KEY (tenant_id, session_id)
+	)`,
+	`INSERT INTO runs_v1_ids (tenant_id, session_id, run_id)
+		SELECT tenant_id, session_id, ` + sqliteRandomUUIDExpr + `
+		  FROM runs_v1_legacy`,
+
+	`INSERT INTO runs (
 		tenant_id, run_id, session_id, task_id, kind, status,
 		queue_reason, queue_block_reason, parent_run_id, root_run_id,
 		created_epoch, start_seq, cursor_seq, read_watermark, pending_input,
 		attempt_count, group_id, queue_seq, memory_bytes, last_error,
 		created_at, updated_at)
-	SELECT l.tenant_id, l.new_run_id, l.session_id, l.card_id, 'migration',
+	SELECT l.tenant_id, i.run_id, l.session_id, c.task_id, 'migration',
 	       CASE l.status WHEN 'done' THEN 'done' WHEN 'failed' THEN 'failed' ELSE 'canceled' END,
-	       NULL, NULL, NULL, l.new_run_id, 0, 0,
+	       NULL, NULL, NULL, i.run_id, 0, 0,
 	       COALESCE(l.cursor_seq, 0), COALESCE(l.read_watermark, 0), COALESCE(l.pending_input, 0),
 	       COALESCE(l.attempts, 0), l.group_id, l.queue_seq, COALESCE(l.memory_bytes, 0),
 	       CASE WHEN l.status IN ('done', 'failed') THEN l.last_error
 	            ELSE 'migration: reopen required' END,
 	       COALESCE(l.created_at, CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)),
 	       COALESCE(l.updated_at, l.created_at, CAST(unixepoch('now','subsec') * 1000000 AS INTEGER))
-	  FROM legacy l`,
+	  FROM runs_v1_legacy l
+	  JOIN sessions s ON s.tenant_id = l.tenant_id AND s.session_id = l.session_id
+	  JOIN runs_v1_ids i ON i.tenant_id = l.tenant_id AND i.session_id = l.session_id
+	  JOIN task_cards c ON c.tenant_id = l.tenant_id AND c.session_id = l.session_id
+	 WHERE c.task_id = (SELECT c2.task_id FROM task_cards c2
+	                     WHERE c2.tenant_id = l.tenant_id AND c2.session_id = l.session_id
+	                     ORDER BY (c2.origin = 'session' AND c2.parent_task_id IS NULL) DESC,
+	                              c2.created_at, c2.task_id LIMIT 1)`,
 
 	`INSERT INTO run_attempts (
 		tenant_id, attempt_id, run_id, owner, lease_epoch, status, lease_until,
@@ -317,10 +358,33 @@ var tenantSchemaV31 = []string{
 	        COALESCE(l.loadout_generation, 0),
 	        CASE r.status WHEN 'done' THEN 'settled' WHEN 'failed' THEN 'failed' ELSE 'canceled' END,
 	        COALESCE(l.created_at, r.created_at), COALESCE(l.updated_at, r.updated_at)
+		   FROM runs r
+		   JOIN runs_v1_legacy l
+		     ON l.tenant_id = r.tenant_id AND l.session_id = r.session_id
+		  WHERE r.kind = 'migration'`,
+
+	// Only migrated rows that became terminal canceled write run.canceled;
+	// done/failed stay status-only audit snapshots and synthetic migration
+	// attempts never appear in the event payload.
+	`INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key, created_at)
+	 SELECT r.tenant_id, r.session_id, s.next_seq, 'run.canceled',
+	        json_object('runId', r.run_id, 'taskId', r.task_id, 'status', 'canceled',
+	                    'statusBefore', l.status, 'statusAfter', 'canceled',
+	                    'outcome', 'migration'),
+	        'run-canceled:' || r.run_id,
+	        CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)
 	   FROM runs r
 	   JOIN runs_v1_legacy l
 	     ON l.tenant_id = r.tenant_id AND l.session_id = r.session_id
-	  WHERE r.kind = 'migration'`,
+	   JOIN sessions s
+	     ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
+	  WHERE r.kind = 'migration' AND r.status = 'canceled'`,
+	`UPDATE sessions
+	    SET next_seq = next_seq + 1
+	  WHERE EXISTS (SELECT 1 FROM runs r
+	                 WHERE r.tenant_id = sessions.tenant_id
+	                   AND r.session_id = sessions.session_id
+	                   AND r.kind = 'migration' AND r.status = 'canceled')`,
 
 	`UPDATE sessions
 	    SET head_run_id = NULL,
@@ -334,11 +398,7 @@ var tenantSchemaV31 = []string{
 	              WHERE c.tenant_id = sessions.tenant_id AND c.session_id = sessions.session_id
 	              ORDER BY (c.origin = 'session' AND c.parent_task_id IS NULL) DESC,
 	                       c.created_at, c.task_id LIMIT 1)),
-	        lineage_root_run_id = (SELECT r.run_id FROM runs r
-	                                WHERE r.tenant_id = sessions.tenant_id
-	                                  AND r.session_id = sessions.session_id
-	                                  AND r.kind = 'migration'
-	                                ORDER BY r.created_at DESC, r.run_id DESC LIMIT 1),
+	        lineage_root_run_id = NULL,
 	        spawn_parent_session_id = NULL,
 	        spawn_parent_run_id = NULL,
 	        spawn_root_run_id = NULL,
@@ -347,6 +407,7 @@ var tenantSchemaV31 = []string{
 	                 WHERE l.tenant_id = sessions.tenant_id AND l.session_id = sessions.session_id)`,
 
 	`DROP TABLE runs_v1_legacy`,
+	`DROP TABLE runs_v1_ids`,
 }
 
 const sqliteRandomUUIDExpr = `lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))`

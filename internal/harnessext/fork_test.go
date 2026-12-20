@@ -205,8 +205,17 @@ func TestForkCreatesAPrefixSessionCardAndInheritedBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 1 || events[0].Kind != "user.message" {
-		t.Fatalf("child events = %+v", events)
+	var userEvent *store.Event
+	for i := range events {
+		if events[i].Kind == "user.message" {
+			if userEvent != nil {
+				t.Fatalf("child has more than one user.message: %+v", events)
+			}
+			userEvent = &events[i]
+		}
+	}
+	if userEvent == nil {
+		t.Fatalf("child events = %+v, want one user.message", events)
 	}
 	var payload struct {
 		Text      string          `json:"text"`
@@ -222,7 +231,7 @@ func TestForkCreatesAPrefixSessionCardAndInheritedBinding(t *testing.T) {
 			OriginTaskID    string `json:"originTaskId"`
 		} `json:"fork"`
 	}
-	if err := json.Unmarshal(events[0].Payload, &payload); err != nil {
+	if err := json.Unmarshal(userEvent.Payload, &payload); err != nil {
 		t.Fatal(err)
 	}
 	if payload.Text != "branch task" || payload.Subagent.Origin != "fork" || payload.Subagent.OriginSeq != tip {
@@ -282,8 +291,20 @@ func TestForkCreatesAPrefixSessionCardAndInheritedBinding(t *testing.T) {
 	if answers != 1 {
 		t.Fatalf("forked child answers = %d, want one", answers)
 	}
-	if len(childEvents) != 2 {
-		t.Fatalf("child ledger = %d events, want input + answer (the prefix is not copied)", len(childEvents))
+	if len(childEvents) != 3 {
+		t.Fatalf("child ledger = %d events, want input card + input + answer (the prefix is not copied)", len(childEvents))
+	}
+	userMessages, taskCards := 0, 0
+	for _, event := range childEvents {
+		switch event.Kind {
+		case "user.message":
+			userMessages++
+		case "task.created":
+			taskCards++
+		}
+	}
+	if userMessages != 1 || taskCards != 1 {
+		t.Fatalf("child user/task events = %d/%d, want 1/1", userMessages, taskCards)
 	}
 	// The structured return is self-describing: origin, origin seq and the
 	// parent card travel with the summary.

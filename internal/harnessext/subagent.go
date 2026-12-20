@@ -486,6 +486,9 @@ type SubagentOptions struct {
 	// Admission releases/leaves a slot reservation left by a failed first
 	// input. Nil skips the compensation (a deployment without placement).
 	Admission ForkAdmission
+	// PlacementPrepare is the placement preflight (EnsurePlacement only) used
+	// by the shared TurnStarter before committing a child input. Nil skips it.
+	PlacementPrepare func(ctx context.Context, tenantID, sessionID uuid.UUID) error
 	// Cleanup archives/deletes the child session of a fork that never started.
 	// Nil skips the compensation; the card is still closed and the fact cleared.
 	Cleanup ForkSessionCleanup
@@ -677,6 +680,7 @@ func NewSubagentRunner(opts SubagentOptions) *SubagentRunner {
 	if opts.Gate != nil && opts.Edge != nil {
 		r.starter = NewTurnStarter(opts.Gate, opts.Edge, opts.Hooks, opts.Logger)
 		r.starter.Bindings = opts.Bindings
+		r.starter.Prepare = opts.PlacementPrepare
 	}
 	return r
 }

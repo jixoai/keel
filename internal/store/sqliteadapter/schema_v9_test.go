@@ -89,8 +89,9 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 		t.Fatalf("v9 checksum = %s, want %s", stored, want)
 	}
 
-	// The v8 session and run survive with every earlier field intact; the new
-	// loadout columns read as the unpinned defaults.
+	// The v8 session and run survive as a migrated lifecycle Run (in-flight
+	// legacy rows become terminal canceled); the v9 loadout columns now live on
+	// the migrated run_attempts row and read as the unpinned defaults.
 	var (
 		next          int64
 		sessionOwner  string
@@ -107,7 +108,6 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 		loadoutID     string
 		revision      int64
 		generation    int64
-		loadoutEpoch  int64
 	)
 	if err := db.QueryRow(ctx,
 		`SELECT next_seq, COALESCE(owner, ''), owner_epoch, lease_until
@@ -115,36 +115,40 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 		tenant, session).Scan(&next, &sessionOwner, &sessionEpoch, &sessionLease); err != nil {
 		t.Fatalf("upgraded session: %v", err)
 	}
-	if next != 11 || sessionOwner != "runtime-v8" || sessionEpoch != 5 || sessionLease != 123456789 {
-		t.Fatalf("session after upgrade = next %d owner %q epoch %d lease %d",
+	if next != 13 || sessionOwner != "runtime-v8" || sessionEpoch != 5 || sessionLease != 123456789 {
+		t.Fatalf("session after upgrade = next %d owner %q epoch %d lease %d, want next 13",
 			next, sessionOwner, sessionEpoch, sessionLease)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT status, attempts, cursor_seq, COALESCE(owner, ''), owner_epoch,
-		        COALESCE(lease_until, 0), pending_input, read_watermark,
-		        loadout_id, loadout_revision, loadout_generation, loadout_owner_epoch
+		`SELECT status, attempt_count, cursor_seq, pending_input, read_watermark
 		 FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
-		tenant, session).Scan(&runStatus, &attempts, &cursor, &runOwner, &runEpoch,
-		&runLease, &pendingInput, &readWatermark,
-		&loadoutID, &revision, &generation, &loadoutEpoch); err != nil {
+		tenant, session).Scan(&runStatus, &attempts, &cursor, &pendingInput, &readWatermark); err != nil {
 		t.Fatalf("upgraded run: %v", err)
 	}
-	if runStatus != "running" || attempts != 4 || cursor != 21 || runOwner != "runtime-v8" ||
-		runEpoch != 5 || runLease != 123456789 || pendingInput != 1 || readWatermark != 17 {
+	if err := db.QueryRow(ctx,
+		`SELECT owner, lease_epoch, COALESCE(lease_until, 0),
+		        loadout_id, loadout_revision, loadout_generation
+		 FROM run_attempts
+		 WHERE tenant_id = ?1 AND status = 'canceled' LIMIT 1`,
+		tenant).Scan(&runOwner, &runEpoch, &runLease, &loadoutID, &revision, &generation); err != nil {
+		t.Fatalf("migrated attempt: %v", err)
+	}
+	if runStatus != "canceled" || attempts != 4 || cursor != 21 || runOwner != "migration" ||
+		runEpoch != 1 || runLease != 0 || pendingInput != 1 || readWatermark != 17 {
 		t.Fatalf("run after upgrade = status %q attempts %d cursor %d owner %q epoch %d lease %d pending %d watermark %d",
 			runStatus, attempts, cursor, runOwner, runEpoch, runLease, pendingInput, readWatermark)
 	}
-	if loadoutID != "" || revision != 0 || generation != 0 || loadoutEpoch != 0 {
-		t.Fatalf("unpinned loadout defaults = %q/%d/%d/%d, want ''/0/0/0",
-			loadoutID, revision, generation, loadoutEpoch)
+	if loadoutID != "" || revision != 0 || generation != 0 {
+		t.Fatalf("unpinned loadout defaults = %q/%d/%d, want ''/0/0",
+			loadoutID, revision, generation)
 	}
 
-	// The columns are writable and survive a reopen (the claim/pin/settle path).
+	// The loadout columns are writable and survive a reopen (the claim/pin/settle path).
 	execTenantScoped(t, db, tenant,
-		`UPDATE runs SET loadout_id = 'default', loadout_revision = 3,
-		                 loadout_generation = 2, loadout_owner_epoch = 5
-		 WHERE tenant_id = ?1 AND session_id = ?2`,
-		tenant, session)
+		`UPDATE run_attempts SET loadout_id = 'default', loadout_revision = 3,
+		                 loadout_generation = 2
+		 WHERE tenant_id = ?1 AND status = 'canceled'`,
+		tenant)
 	db.Close()
 	reopened, err := Open(ctx, Config{Path: path})
 	if err != nil {
@@ -152,13 +156,13 @@ func TestTenantSchemaUpgradesFromV8ToV9(t *testing.T) {
 	}
 	defer reopened.Close()
 	if err := reopened.QueryRow(ctx,
-		`SELECT loadout_id, loadout_revision, loadout_generation, loadout_owner_epoch
-		 FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
-		tenant, session).Scan(&loadoutID, &revision, &generation, &loadoutEpoch); err != nil {
+		`SELECT loadout_id, loadout_revision, loadout_generation
+		 FROM run_attempts WHERE tenant_id = ?1 AND status = 'canceled' LIMIT 1`,
+		tenant).Scan(&loadoutID, &revision, &generation); err != nil {
 		t.Fatalf("read loadout after reopen: %v", err)
 	}
-	if loadoutID != "default" || revision != 3 || generation != 2 || loadoutEpoch != 5 {
-		t.Fatalf("loadout after reopen = %q/%d/%d/%d, want default/3/2/5",
-			loadoutID, revision, generation, loadoutEpoch)
+	if loadoutID != "default" || revision != 3 || generation != 2 {
+		t.Fatalf("loadout after reopen = %q/%d/%d, want default/3/2",
+			loadoutID, revision, generation)
 	}
 }

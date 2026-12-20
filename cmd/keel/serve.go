@@ -908,11 +908,30 @@ func runServe(parent context.Context, opts serveOptions) error {
 		opts.onBashReady(bashManager)
 	}
 
+	limits := quota.New(host.QuotaConfig{
+		RunConcurrency:  envInt("KEEL_QUOTA_RUNS", 0),
+		EventsPerMinute: envInt("KEEL_QUOTA_EVENTS_PER_MINUTE", 0),
+	})
+	placementTenantLimit := func(ctx context.Context, tenantID uuid.UUID) (int, error) {
+		resolved, err := limits.Quota(ctx, tenantID)
+		if err != nil {
+			return 0, err
+		}
+		return resolved.RunConcurrency, nil
+	}
 	var kernelLog kernel.LogStore
 	if backend == store.BackendSQLite {
-		kernelLog, err = newSQLiteKernel(st)
+		var sqliteOpts []kernel.SQLiteOption
+		if opts.Modules.Placement {
+			sqliteOpts = append(sqliteOpts, kernel.WithSQLitePlacementAdmission(placementTenantLimit))
+		}
+		kernelLog, err = newSQLiteKernel(st, sqliteOpts...)
 	} else {
-		kernelLog, err = kernel.NewPG(ctx, st.ControlDB(), kernel.WithBlobRefs(st))
+		pgOpts := []kernel.PGOption{kernel.WithBlobRefs(st)}
+		if opts.Modules.Placement {
+			pgOpts = append(pgOpts, kernel.WithPlacementAdmission(placementTenantLimit))
+		}
+		kernelLog, err = kernel.NewPG(ctx, st.ControlDB(), pgOpts...)
 	}
 	if err != nil {
 		return fmt.Errorf("kernel migrate: %w", err)
@@ -925,10 +944,6 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if _, err := openHandoffRegistry(ctx, st); err != nil {
 		return fmt.Errorf("handoff migrate: %w", err)
 	}
-	limits := quota.New(host.QuotaConfig{
-		RunConcurrency:  envInt("KEEL_QUOTA_RUNS", 0),
-		EventsPerMinute: envInt("KEEL_QUOTA_EVENTS_PER_MINUTE", 0),
-	})
 	// Run concurrency is admitted durably by the placement gate below; the
 	// kernel keeps the event-rate dimension so a run is never counted twice.
 	kern := kernel.New(kernelLog, kernel.Options{
@@ -1823,6 +1838,9 @@ func runServe(parent context.Context, opts serveOptions) error {
 	blobGC.Interval = envDuration("KEEL_BLOB_GC_INTERVAL", blob.DefaultGCInterval)
 	blobGC.OrphanInterval = envDuration("KEEL_BLOB_ORPHAN_INTERVAL", blob.DefaultOrphanInterval)
 	go blobGC.Run(ctx)
+	// Run/attempt history retention (keel-durable-run-lifecycle): nonterminal
+	// rows are never touched; terminal history follows the 90d/min-30d window.
+	go st.RunRunHistoryRetention(ctx, envDuration("KEEL_RUN_RETENTION_INTERVAL", time.Hour), log)
 	// Prometheus text at /metrics: the fixed runtime/MCP set registered at
 	// boot (P4.7), plus the board families when the board surface is enabled.
 	var metricsExporter httpapi.MetricsExporter = metricsReg
@@ -2411,6 +2429,11 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	bindingRecorder := sessionbinding.New(st)
 	starter := harnessext.NewTurnStarter(sessions, admission, hooks, log)
 	starter.Bindings = bindingRecorder
+	var placementPrepare func(context.Context, uuid.UUID, uuid.UUID) error
+	if admissionGate != nil {
+		placementPrepare = admissionGate.Prepare
+		starter.Prepare = placementPrepare
+	}
 	// The archived/frozen append guard. StartTurn is the one seam bot invoke,
 	// team start, trigger fire, super-agent delivery and sub-agent spawn/fork
 	// share, so wiring it here closes all of them at once instead of one route
@@ -2432,13 +2455,14 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	// while the Host enforces another.
 	subagentPermissions := collabPermissionChecker{store: st, access: accessBridge}
 	subagents := harnessext.NewSubagentRunner(harnessext.SubagentOptions{
-		Gate:    sessions,
-		Edge:    admission,
-		Events:  kern,
-		Runs:    sessions,
-		Control: runControl,
-		Hooks:   hooks,
-		Logger:  log,
+		Gate:             sessions,
+		Edge:             admission,
+		PlacementPrepare: placementPrepare,
+		Events:           kern,
+		Runs:             sessions,
+		Control:          runControl,
+		Hooks:            hooks,
+		Logger:           log,
 		// The mode's depth setting lives in the request layer: -1/0 are
 		// interpreted there, and the Host only enforces the explicit DepthPolicy.
 		MaxDepth: &subagentMaxDepth,
@@ -2956,7 +2980,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		// durable audit table.
 		MCPAppRuntime:     mcpAppRuntimeOrNil(rt),
 		MCPAppAudit:       mcpAppAudit,
-		MCPAppInputCommit: mcpAppInputCommit(st, admission, edge, maxUpload),
+		MCPAppInputCommit: mcpAppInputCommit(st, admission, edge, maxUpload, placementPrepare),
 		// P5.5: ui/update-model-context persists into mcp_app_contexts (never the
 		// ledger); the runner reads the same table for the next attempt.
 		MCPAppContexts: mcpAppContexts,

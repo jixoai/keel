@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -280,5 +281,154 @@ func TestLifecycleRetentionGuardsAndFKOrder(t *testing.T) {
 				t.Fatalf("expired empty run batch prune = %+v, want 1 run / 1 batch", res)
 			}
 		})
+	}
+}
+
+// TestLifecycleRetentionPaginationAndQueueStates pins the two P1 retention
+// findings: a BatchSize smaller than the candidate set must not starve the
+// second page, all session_run_queue states are removed with their Run, and a
+// nonterminal target (even with an old batch/tombstone) keeps its batch and
+// cancel tombstone until the Run reaches a terminal state.
+func TestLifecycleRetentionPaginationAndQueueStates(t *testing.T) {
+	for name, st := range lifecycleBackends(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+
+			// Five old terminal runs with BatchSize=2 must all be pruned in one
+			// call; pagination beyond the first page cannot starve.
+			tenant := lcTenant(t, st)
+			for i := 0; i < 5; i++ {
+				session, card := lcSessionWithCard(t, st, tenant)
+				run, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
+				if err != nil {
+					t.Fatal(err)
+				}
+				lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 0, &old)
+				lcInsertAttempt(t, st, tenant, RunAttemptRecord{
+					AttemptID: uuid.New(), RunID: run.Run.RunID, Owner: "w1", LeaseEpoch: 1,
+					Status: AttemptStatusSettled, Outcome: "done",
+				})
+			}
+			res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{
+				Retention: RunRetentionMinimum, BatchSize: 2,
+			})
+			if err != nil {
+				t.Fatalf("pagination prune: %v", err)
+			}
+			if res.Runs != 5 || res.Attempts != 5 {
+				t.Fatalf("pagination prune = %+v, want all 5 runs/attempts", res)
+			}
+
+			// A terminal Run referenced by queued/promoted/canceled queue rows
+			// loses those rows in the same prune (no FK cascade).
+			queueTenant := lcTenant(t, st)
+			for _, status := range []string{"queued", "promoted", "canceled"} {
+				session, card := lcSessionWithCard(t, st, queueTenant)
+				run, _ := st.CreateRun(ctx, CreateRunRequest{TenantID: queueTenant, SessionID: session, TaskID: card.TaskID})
+				lcSetRun(t, st, queueTenant, run.Run.RunID, RunStatusDone, 0, &old)
+				lcExec(t, st, queueTenant, func(ctx context.Context, e *lcEngine) error {
+					q := fmt.Sprintf(`INSERT INTO session_run_queue
+						(tenant_id, session_id, seq, run_id, status, created_epoch, enqueued_at)
+						VALUES (%s,%s,%s,%s,%s,0,%s)`,
+						e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4), e.d.p(5), e.d.p(6))
+					_, err := e.tx.Exec(ctx, q, e.d.uuidArg(queueTenant), e.d.uuidArg(session),
+						int64(1), e.d.uuidArg(run.Run.RunID), status, e.d.timeArg(old))
+					return err
+				})
+			}
+			res, err = st.PruneRunHistory(ctx, queueTenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("queue-state prune: %v", err)
+			}
+			if res.Runs != 3 || res.QueueRows != 3 {
+				t.Fatalf("queue-state prune = %+v, want 3 runs / 3 queue rows", res)
+			}
+			if n := lcCount(t, st, queueTenant, `SELECT count(*) FROM session_run_queue WHERE tenant_id = $1`); n != 0 {
+				t.Fatalf("queue rows after prune = %d, want 0", n)
+			}
+
+			// A nonterminal target keeps its old batch and run_cancels row; once
+			// the Run terminalizes, both prune.
+			liveTenant := lcTenant(t, st)
+			liveSession, liveCard := lcSessionWithCard(t, st, liveTenant)
+			liveRun, _ := st.CreateRun(ctx, CreateRunRequest{TenantID: liveTenant, SessionID: liveSession, TaskID: liveCard.TaskID})
+			stopRes, err := st.BeginStop(ctx, BeginStopRequest{
+				TenantID: liveTenant, RequestID: "retention-nonterminal",
+				Scope: StopScope{Kind: StopScopeRun, RunID: &liveRun.Run.RunID},
+			})
+			if err != nil {
+				t.Fatalf("stop live run: %v", err)
+			}
+			// Simulate recovery-visible nonterminal state with an old batch.
+			lcSetRun(t, st, liveTenant, liveRun.Run.RunID, RunStatusPending, 0, &old)
+			lcTouchBatch(t, st, liveTenant, stopRes.StopID, old)
+			res, err = st.PruneRunHistory(ctx, liveTenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("prune nonterminal target: %v", err)
+			}
+			if res.Runs != 0 || res.StopBatches != 0 || res.Cancels != 0 {
+				t.Fatalf("nonterminal target prune = %+v, want batch/tombstone/run kept", res)
+			}
+			if n := lcCount(t, st, liveTenant, `SELECT count(*) FROM run_cancels WHERE tenant_id = $1`); n != 1 {
+				t.Fatalf("nonterminal run_cancels = %d, want 1", n)
+			}
+			lcSetRun(t, st, liveTenant, liveRun.Run.RunID, RunStatusDone, 0, &old)
+			res, err = st.PruneRunHistory(ctx, liveTenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("prune after terminalization: %v", err)
+			}
+			if res.Runs != 1 || res.StopBatches != 1 || res.Cancels != 1 {
+				t.Fatalf("terminalized prune = %+v, want run/batch/cancel removed", res)
+			}
+		})
+	}
+}
+
+// TestLifecycleRetentionSchedulerSweepsAtBootAndOnTicks pins the production
+// loop: the first sweep runs immediately, later sweeps repeat on the interval,
+// and canceling the context stops the loop promptly.
+func TestLifecycleRetentionSchedulerSweepsAtBootAndOnTicks(t *testing.T) {
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "retention-loop.db"))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		st.RunRunHistoryRetention(ctx, 20*time.Millisecond, nil)
+	}()
+	old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+	seedOldDoneRun := func(tenant uuid.UUID) uuid.UUID {
+		t.Helper()
+		session, card := lcSessionWithCard(t, st, tenant)
+		run, err := st.CreateRun(context.Background(), CreateRunRequest{
+			TenantID: tenant, SessionID: session, TaskID: card.TaskID,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 0, &old)
+		return run.Run.RunID
+	}
+	waitPruned := func(tenant, runID uuid.UUID) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for time.Now().Before(deadline) {
+			if n := lcCount(t, st, tenant, `SELECT count(*) FROM runs WHERE tenant_id = $1`); n == 0 {
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Fatalf("scheduler did not prune run %s", runID)
+	}
+	tenant := lcTenant(t, st)
+	first := seedOldDoneRun(tenant)
+	waitPruned(tenant, first)
+	second := seedOldDoneRun(tenant)
+	waitPruned(tenant, second)
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("retention scheduler did not stop after context cancellation")
 	}
 }

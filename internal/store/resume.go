@@ -61,6 +61,19 @@ func (s *Store) RequeueRun(ctx context.Context, tenantID, sessionID uuid.UUID) (
 		if err != nil {
 			return fmt.Errorf("store: requeue read: %w", err)
 		}
+		var tombstones int64
+		if err := e.tx.QueryRow(ctx, fmt.Sprintf(`SELECT count(*) FROM run_cancels
+			WHERE tenant_id = %s AND run_id = %s`, e.d.p(1), e.d.p(2)),
+			e.d.uuidArg(tenantID), e.d.uuidArg(run.RunID)).Scan(&tombstones); err != nil {
+			return fmt.Errorf("store: requeue tombstone: %w", err)
+		}
+		if tombstones > 0 || run.Status == RunStatusCanceling || run.Status == RunStatusCanceled {
+			outcome = RequeueOutcome{Status: "canceled", Attempts: run.AttemptCount}
+			return nil
+		}
+		if err := e.validateRunTask(ctx, sessionID, run.TaskID); err != nil {
+			return fmt.Errorf("store: requeue task card: %w", err)
+		}
 		active, hasActive, err := e.latestActiveAttempt(ctx, run.RunID)
 		if err != nil {
 			return err

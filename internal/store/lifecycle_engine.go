@@ -733,27 +733,15 @@ func (e *lcEngine) findOrCreateSessionCardLocked(ctx context.Context, state Sess
 			return card, nil
 		}
 	}
-	// No card exists at all: mint the loop's bootstrap initial card row. The
-	// tasklog service owns the ledger fact; adapters that call this primitive
-	// before batch 1's input-path migration rely on the row shape.
-	now := e.now()
-	q := fmt.Sprintf(`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin,
-		origin_seq, created_seq, updated_seq, closed_seq, idempotency_key, created_at, updated_at)
-		VALUES (%s,%s,%s,'Session','open','session',0,0,0,0,%s,%s,%s)`,
-		e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4), e.d.p(5), e.d.p(6))
-	taskID := uuid.New()
-	if _, err := e.tx.Exec(ctx, q, e.d.uuidArg(e.tenantID), e.d.uuidArg(state.SessionID),
-		e.d.uuidArg(taskID), idempotencyKey, e.d.timeArg(now), e.d.timeArg(now)); err != nil {
-		return TaskCardRow{}, fmt.Errorf("store: mint initial task card: %w", err)
+	// No card exists at all: mint the bootstrap initial card THROUGH the task
+	// ledger (task.created event + projection row + active pointer), so a
+	// projection rebuild reproduces the same card and no raw task_cards insert
+	// bypasses tasklog.
+	if idempotencyKey != "" {
+		dedupe := state.SessionID.String() + ":card:" + idempotencyKey
+		return e.materializeInputCard(ctx, state.SessionID, uuid.New(), "Session", idempotencyKey, nil, dedupe, e.now())
 	}
-	if err := e.setActiveTaskPointer(ctx, state.SessionID, taskID); err != nil {
-		return TaskCardRow{}, err
-	}
-	return TaskCardRow{
-		TenantID: e.tenantID, SessionID: state.SessionID, TaskID: taskID,
-		Title: "Session", Status: "open", Origin: "session",
-		CreatedAt: now, UpdatedAt: now,
-	}, nil
+	return e.createInitialCardTx(ctx, state.SessionID, "Session", e.now())
 }
 
 func (e *lcEngine) setActiveTaskPointer(ctx context.Context, sessionID, taskID uuid.UUID) error {
@@ -976,9 +964,9 @@ func (e *lcEngine) createRunLocked(ctx context.Context, req CreateRunRequest, ep
 		queue_reason, queue_block_reason, parent_run_id, root_run_id, created_epoch,
 		start_seq, cursor_seq, read_watermark, pending_input, attempt_count, group_id,
 		queue_seq, memory_bytes, last_error, created_at, updated_at)
-		VALUES (%s,%s,%s,%s,%s,%s,%s,NULL,%s,%s,%s,%s,%s,0,%s,0,%s,%s,%s,NULL,%s,%s)`,
+		VALUES (%s,%s,%s,%s,%s,%s,%s,NULL,%s,%s,%s,%s,%s,%s,%s,0,%s,%s,%s,NULL,%s,%s)`,
 		e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4), e.d.p(5), e.d.p(6), e.d.p(7),
-		e.d.p(8), e.d.p(9), e.d.p(10), e.d.p(11), e.d.p(12), e.d.p(13),
+		e.d.p(8), e.d.p(9), e.d.p(10), e.d.p(11), e.d.p(12), e.d.p(12), e.d.p(13),
 		e.d.p(14), e.d.p(15), e.d.p(16), e.d.p(17), e.d.p(18))
 	cursor := req.StartSeq - 1
 	if cursor < 0 {
@@ -1027,7 +1015,7 @@ func (e *lcEngine) createRunLocked(ctx context.Context, req CreateRunRequest, ep
 	run := RunRecord{
 		TenantID: e.tenantID, RunID: runID, SessionID: state.SessionID, TaskID: taskID,
 		Kind: kind, Status: status, ParentRunID: parent, RootRunID: root,
-		CreatedEpoch: epoch, StartSeq: req.StartSeq, CursorSeq: cursor,
+		CreatedEpoch: epoch, StartSeq: req.StartSeq, CursorSeq: cursor, ReadWatermark: cursor,
 		PendingInput: req.PendingInput, GroupID: req.GroupID, QueueSeq: queueSeq,
 		MemoryBytes: req.MemoryBytes, CreatedAt: now, UpdatedAt: now,
 	}

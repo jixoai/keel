@@ -102,7 +102,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 		attempts     int64
 		cursor       int64
 		loadoutID    string
-		groupID      sql.NullString
+		groupRaw     string
 		memoryBytes  int64
 	)
 	if err := db.QueryRow(ctx,
@@ -110,21 +110,26 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 		  WHERE tenant_id = ?1 AND session_id = ?2`, tenantID, sessionID).Scan(&next, &sessionOwner); err != nil {
 		t.Fatalf("upgraded session: %v", err)
 	}
-	if next != 7 || sessionOwner != "runtime-v9" {
-		t.Fatalf("session after upgrade = next %d owner %q", next, sessionOwner)
+	if next != 9 || sessionOwner != "runtime-v9" {
+		t.Fatalf("session after upgrade = next %d owner %q, want 9/runtime-v9 (migrated task.created and run.canceled allocated seqs)", next, sessionOwner)
 	}
 	if err := db.QueryRow(ctx,
-		`SELECT status, attempts, cursor_seq, loadout_id, group_id, memory_bytes
+		`SELECT status, attempt_count, cursor_seq, COALESCE(group_id, ''), memory_bytes
 		   FROM runs WHERE tenant_id = ?1 AND session_id = ?2`,
-		tenantID, sessionID).Scan(&runStatus, &attempts, &cursor, &loadoutID, &groupID, &memoryBytes); err != nil {
+		tenantID, sessionID).Scan(&runStatus, &attempts, &cursor, &groupRaw, &memoryBytes); err != nil {
 		t.Fatalf("upgraded run: %v", err)
 	}
-	if runStatus != "pending" || attempts != 2 || cursor != 9 || loadoutID != "default" {
-		t.Fatalf("run after upgrade = status %q attempts %d cursor %d loadout %q",
+	if err := db.QueryRow(ctx,
+		`SELECT loadout_id FROM run_attempts
+		  WHERE tenant_id = ?1 AND status = 'canceled' LIMIT 1`, tenantID).Scan(&loadoutID); err != nil {
+		t.Fatalf("migrated attempt loadout: %v", err)
+	}
+	if runStatus != "canceled" || attempts != 2 || cursor != 9 || loadoutID != "default" {
+		t.Fatalf("run after upgrade = status %q attempts %d cursor %d loadout %q, want canceled/2/9/default",
 			runStatus, attempts, cursor, loadoutID)
 	}
-	if groupID.Valid || memoryBytes != 0 {
-		t.Fatalf("ungrouped run after upgrade = group %v memory %d, want NULL/0", groupID, memoryBytes)
+	if groupRaw != "" || memoryBytes != 0 {
+		t.Fatalf("ungrouped run after upgrade = group %q memory %d, want empty/0", groupRaw, memoryBytes)
 	}
 
 	// The placement tables exist and their checks/FKs behave like the
@@ -146,7 +151,7 @@ func TestTenantSchemaUpgradesFromV9ToV10(t *testing.T) {
 	for _, index := range []string{
 		"groups_name", "groups_by_status", "session_placement_group",
 		"session_placement_lease", "runs_active_group", "runs_active_tenant",
-		"runs_queued_group_fifo", "run_duration_samples_group",
+		"runs_queued_fifo", "run_duration_samples_group",
 		"run_duration_samples_tenant",
 	} {
 		var exists bool

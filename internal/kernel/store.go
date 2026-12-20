@@ -157,6 +157,11 @@ type SessionTxn interface {
 	// NativeEdge commits use the same read for the mirror-image refusal.
 	ExternalState(ctx context.Context) (ExternalState, error)
 
+	// CheckOwnerFence verifies the owner-scoped commit still targets a live Run
+	// under the session lock: status canceling/canceled or a run_cancels
+	// tombstone refuses the append with ErrRunCanceled.
+	CheckOwnerFence(ctx context.Context, token OwnerToken) error
+
 	// Dedupe looks up a committed event by its namespaced dedupe key.
 	Dedupe(ctx context.Context, key string) (Event, bool, error)
 

@@ -55,6 +55,17 @@ func pgKernel(t *testing.T, st *keelstore.Store) *kernel.Kernel {
 	return kernel.New(pgKernelLog(t, st), kernel.Options{})
 }
 
+// pgKernelWithAdmission builds the kernel with claim-time placement admission
+// enabled and a tenant run-limit resolver.
+func pgKernelWithAdmission(t *testing.T, st *keelstore.Store, limit func(context.Context, uuid.UUID) (int, error)) *kernel.Kernel {
+	t.Helper()
+	klog, err := kernel.NewPG(context.Background(), st.ControlDB(), kernel.WithPlacementAdmission(limit))
+	if err != nil {
+		t.Fatalf("kernel migrate: %v", err)
+	}
+	return kernel.New(klog, kernel.Options{})
+}
+
 func pgTenant(t *testing.T, st *keelstore.Store) uuid.UUID {
 	t.Helper()
 	tenant := uuid.New()

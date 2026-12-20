@@ -115,7 +115,9 @@ func TestPGSessionListerKeysetPagination(t *testing.T) {
 			}
 			seen[summary.SessionID] = true
 			if summary.SessionID == runSessionID.String() {
-				if summary.RunStatus != "pending" || summary.LastSeq != 0 {
+				// EnqueueRun ensures the initial task card through the ledger,
+				// so the session carries one task.created sequence.
+				if summary.RunStatus != "pending" || summary.LastSeq != 1 {
 					t.Fatalf("run session summary = %+v", summary)
 				}
 			}

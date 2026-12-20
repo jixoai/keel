@@ -679,6 +679,34 @@ func TestForkCardIsIdempotentAndReopens(t *testing.T) {
 	}
 }
 
+// TestForkCardWithoutCallIDUsesStableOriginKey pins the omitted-callId retry:
+// the ledger key must derive from the origin facts, never from the minted card
+// id, so a retried fork converges on one card and one task.created event.
+func TestForkCardWithoutCallIDUsesStableOriginKey(t *testing.T) {
+	st, _, service, scope := taskLogHarness(t)
+	ctx := context.Background()
+	origin := mustCard(t)(service.EnsureCard(ctx, scope))
+	child := uuid.New()
+	if err := st.CreateSession(ctx, scope.TenantID, child); err != nil {
+		t.Fatal(err)
+	}
+	childScope := kernel.Scope{TenantID: scope.TenantID, SessionID: child}
+	first := mustCard(t)(service.ForkCard(ctx, scope, origin.TaskID, 9, childScope, "branch", ""))
+	second := mustCard(t)(service.ForkCard(ctx, scope, origin.TaskID, 9, childScope, "branch", "   "))
+	if second.TaskID != first.TaskID {
+		t.Fatalf("omitted-callId retry card = %s, want %s", second.TaskID, first.TaskID)
+	}
+	created := 0
+	for _, event := range mustView(t)(service.Show(ctx, childScope, first.TaskID)).Events {
+		if event.Kind == string(kernel.KindTaskCreated) {
+			created++
+		}
+	}
+	if created != 1 {
+		t.Fatalf("omitted-callId task.created events = %d, want 1", created)
+	}
+}
+
 // TestValidateIdempotencyKey keeps the durable key contract: an empty key means
 // no caller idempotency, non-empty keys are bounded to 200 characters and are
 // never truncated or hashed, and whitespace-only keys fail closed.

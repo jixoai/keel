@@ -66,8 +66,8 @@ func TestSQLiteEdgeCommitWakesTheRun(t *testing.T) {
 		t.Fatalf("claim did not deliver the woken input: %+v", claim)
 	}
 
-	// A second input while the run is executing keeps it running; the finish
-	// probe (read-through watermark) is what re-queues it.
+	// A second input while the Run is executing creates a queued successor Run
+	// (immutable identity per accepted input); the head stays running.
 	second, err := k.Commit(ctx, CommitRequest{
 		Scope: scope, Kind: KindUserMessage, RequestID: "wake-2",
 		Payload: sqliteUserPayload(t, "still here"),
@@ -75,16 +75,19 @@ func TestSQLiteEdgeCommitWakesTheRun(t *testing.T) {
 	if err != nil || second.Seq <= first.Seq {
 		t.Fatalf("second commit = %+v err=%v", second, err)
 	}
+	if n := sqliteRunCount(t, f, scope); n != 2 {
+		t.Fatalf("runs after mid-flight input = %d, want 2 immutable Runs", n)
+	}
 	pin, err = k.RunPin(ctx, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pin.Status != RunStatusRunning || !pin.PendingInput {
-		t.Fatalf("run after mid-flight input = %+v, want running with pending_input", pin)
+		t.Fatalf("head after mid-flight input = %+v, want running", pin)
 	}
 
-	// The owner finishes with the truthful read point: the second input forces a
-	// re-queue instead of being stranded.
+	// The first Run settles done; finishing head promotes the queued successor,
+	// whose own start_seq/read_watermark bound it to the second input only.
 	if err := k.Finish(ctx, FinishRequest{
 		Lease: claim, Cursor: second.Seq, ReadThrough: first.Seq,
 	}); err != nil {
@@ -95,13 +98,13 @@ func TestSQLiteEdgeCommitWakesTheRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	if pin.Status != RunStatusPending || !pin.PendingInput {
-		t.Fatalf("run after partial finish = %+v, want pending with the flag", pin)
+		t.Fatalf("promoted successor = %+v, want pending with pending_input", pin)
 	}
-	if pin.ReadWatermark != first.Seq {
-		t.Fatalf("watermark = %d, want %d", pin.ReadWatermark, first.Seq)
+	if pin.ReadWatermark != second.Seq-1 {
+		t.Fatalf("successor watermark = %d, want %d (its own start_seq-1)", pin.ReadWatermark, second.Seq-1)
 	}
 
-	// A deduplicated replay wakes nothing new and appends nothing.
+	// A deduplicated replay wakes nothing new and creates no Run.
 	replay, err := k.Commit(ctx, CommitRequest{
 		Scope: scope, Kind: KindUserMessage, RequestID: "wake-1",
 		Payload: sqliteUserPayload(t, "hello"),
@@ -109,8 +112,8 @@ func TestSQLiteEdgeCommitWakesTheRun(t *testing.T) {
 	if err != nil || !replay.Deduped || replay.Seq != first.Seq {
 		t.Fatalf("replay = %+v err=%v", replay, err)
 	}
-	if n := sqliteRunCount(t, f, scope); n != 1 {
-		t.Fatalf("replay created a second run row: %d", n)
+	if n := sqliteRunCount(t, f, scope); n != 2 {
+		t.Fatalf("replay changed run rows: %d, want 2", n)
 	}
 }
 
@@ -185,12 +188,28 @@ func TestSQLiteEdgeWakeKeepsAPlacementQueuedRunQueued(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run pin: %v", err)
 	}
-	if pin.Status != RunStatusQueued || !pin.PendingInput {
-		t.Fatalf("queued run after wake = %+v, want queued with pending_input", pin)
+	if pin.Status != RunStatusQueued {
+		t.Fatalf("head after wake = %+v, want the placement-queued head still queued", pin)
 	}
-	// A queued run is not claimable: promotion, not the wake, opens the gate.
+	if n := sqliteRunCount(t, f, scope); n != 2 {
+		t.Fatalf("runs after wake = %d, want 2 (queued head + queued session successor)", n)
+	}
+	// The placement-queued head is not claimable; the new input sits in a
+	// queued/session successor rather than bypassing the head with pending.
 	if _, err := k.ClaimScope(ctx, scope, "runtime-a", time.Minute); !errors.Is(err, ErrNoRunnable) {
-		t.Fatalf("claim of a woken queued run = %v, want ErrNoRunnable", err)
+		t.Fatalf("claim of a queued head = %v, want ErrNoRunnable", err)
+	}
+	var successorPending int64
+	if err := f.st.TenantRead(ctx, scope.TenantID, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT pending_input FROM runs
+			  WHERE tenant_id = ?1 AND session_id = ?2 AND status = 'queued' AND queue_reason = 'session'`,
+			scope.TenantID.String(), scope.SessionID.String()).Scan(&successorPending)
+	}); err != nil {
+		t.Fatalf("read queued successor: %v", err)
+	}
+	if successorPending == 0 {
+		t.Fatal("queued successor does not carry the committed input")
 	}
 }
 
@@ -284,29 +303,35 @@ func TestSQLiteEdgeWakeConcurrentCommitsOneRun(t *testing.T) {
 		}
 		seen[seq] = true
 	}
-	if n := sqliteRunCount(t, f, scope); n != 1 {
-		t.Fatalf("concurrent wakes produced %d run rows, want 1", n)
+	if n := sqliteRunCount(t, f, scope); n != writers {
+		t.Fatalf("concurrent wakes produced %d run rows, want %d (one immutable Run per input)", n, writers)
 	}
 	pin, err := k.RunPin(ctx, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pin.Status != RunStatusPending || !pin.PendingInput {
-		t.Fatalf("run after concurrent wakes = %+v", pin)
+		t.Fatalf("head after concurrent wakes = %+v, want pending with pending_input", pin)
+	}
+	if n := sqliteRunCount(t, f, scope); n != writers {
+		t.Fatalf("run rows = %d, want %d", n, writers)
 	}
 }
 
-// sqliteWakeRunState reads the run columns the placement wake touches.
+// sqliteWakeRunState reads the head Run's columns (only the head is a claim or
+// queue transition candidate when a session has multiple immutable Runs).
 func sqliteWakeRunState(t *testing.T, f *sqliteLogFixture, scope Scope) (status string, queueSeq sql.NullInt64, pendingInput bool) {
 	t.Helper()
 	if err := f.st.TenantRead(f.ctx, scope.TenantID, func(q store.TenantQuerier) error {
 		return q.QueryRow(f.ctx,
-			`SELECT status, queue_seq, pending_input FROM runs
-			  WHERE tenant_id = ?1 AND session_id = ?2`,
+			`SELECT r.status, r.queue_seq, r.pending_input
+			   FROM sessions s
+			   JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
+			  WHERE s.tenant_id = ?1 AND s.session_id = ?2`,
 			scope.TenantID.String(), scope.SessionID.String()).
 			Scan(&status, &queueSeq, &pendingInput)
 	}); err != nil {
-		t.Fatalf("read run wake state: %v", err)
+		t.Fatalf("read head run wake state: %v", err)
 	}
 	return status, queueSeq, pendingInput
 }
@@ -373,11 +398,10 @@ func sqlitePlacementSequence(t *testing.T, f *sqliteLogFixture, tenantID uuid.UU
 	return seq, true
 }
 
-// TestSQLiteEdgeWakeQueuesATerminalGroupedRun pins the P1 parity branch: a
-// settled (done/failed) run inside a placement group must wake to `queued`
-// with a fresh placement_sequence key, never to `pending` (which would create
-// an active row outside the placement gate and could oversell the tenant
-// quota). A terminal run outside a group keeps the ungated pending wake.
+// TestSQLiteEdgeWakeQueuesATerminalGroupedRun pins the immutable-Run rule: a
+// user.message after a terminal head creates a NEW pending Run (the old done/
+// failed row is never revived in place). Placement admission is deferred to
+// the claim transaction, so the commit allocates no placement queue key.
 func TestSQLiteEdgeWakeQueuesATerminalGroupedRun(t *testing.T) {
 	for _, terminal := range []string{RunStatusDone, RunStatusFailed} {
 		t.Run(terminal, func(t *testing.T) {
@@ -394,42 +418,49 @@ func TestSQLiteEdgeWakeQueuesATerminalGroupedRun(t *testing.T) {
 			}); err != nil {
 				t.Fatalf("commit: %v", err)
 			}
+			if n := sqliteRunCount(t, f, scope); n != 2 {
+				t.Fatalf("runs after input = %d, want 2 (terminal row + new pending Run)", n)
+			}
 			status, seq, pending := sqliteWakeRunState(t, f, scope)
-			if status != RunStatusQueued || !pending {
-				t.Fatalf("run after wake = %q pending=%v, want queued with pending_input", status, pending)
+			if status != RunStatusPending || !pending || seq.Valid {
+				t.Fatalf("head after input = %q pending=%v seq=%v, want pending with NULL queue_seq",
+					status, pending, seq)
 			}
-			if !seq.Valid || seq.Int64 <= 0 {
-				t.Fatalf("queued run queue_seq = %v, want a fresh positive key", seq)
+			// The old terminal row is untouched.
+			var oldStatus string
+			if err := f.st.TenantRead(ctx, scope.TenantID, func(q store.TenantQuerier) error {
+				return q.QueryRow(ctx,
+					`SELECT status FROM runs
+					  WHERE tenant_id = ?1 AND session_id = ?2 AND status IN ('done','failed')`,
+					scope.TenantID.String(), scope.SessionID.String()).Scan(&oldStatus)
+			}); err != nil || oldStatus != terminal {
+				t.Fatalf("old terminal row = %q err=%v, want %q", oldStatus, err, terminal)
 			}
-			if got, ok := sqlitePlacementSequence(t, f, scope.TenantID); !ok || got != 1 {
-				t.Fatalf("placement_sequence next_seq = %d (present=%v), want 1", got, ok)
+			if _, ok := sqlitePlacementSequence(t, f, scope.TenantID); ok {
+				t.Fatal("commit allocated a placement queue key before claim admission")
 			}
-			// A queued row is not claimable: only promotion opens the gate.
-			if _, err := k.ClaimScope(ctx, scope, "runtime-a", time.Minute); !errors.Is(err, ErrNoRunnable) {
-				t.Fatalf("claim of a woken grouped run = %v, want ErrNoRunnable", err)
-			}
-			// A repeated input keeps the existing FIFO key (the promotion, not a
-			// second wake, moves the row).
+			// A repeated input queues behind the new pending head (one immutable
+			// Run per accepted input).
 			if _, err := k.Commit(ctx, CommitRequest{
 				Scope: scope, Kind: KindUserMessage, RequestID: "terminal-" + terminal + "-again",
 				Payload: sqliteUserPayload(t, "still waiting"),
 			}); err != nil {
 				t.Fatalf("second commit: %v", err)
 			}
-			status, again, pending := sqliteWakeRunState(t, f, scope)
-			if status != RunStatusQueued || !pending || !again.Valid || again.Int64 != seq.Int64 {
-				t.Fatalf("run after repeated wake = %q pending=%v seq=%v, want queued/%d", status, pending, again, seq.Int64)
+			if n := sqliteRunCount(t, f, scope); n != 3 {
+				t.Fatalf("runs after repeated input = %d, want 3", n)
 			}
-			if got, _ := sqlitePlacementSequence(t, f, scope.TenantID); got != 1 {
-				t.Fatalf("repeated wake allocated another queue key: next_seq=%d", got)
+			status, seq, pending = sqliteWakeRunState(t, f, scope)
+			if status != RunStatusPending || !pending || seq.Valid {
+				t.Fatalf("head after repeated input = %q pending=%v seq=%v, want pending", status, pending, seq)
 			}
 		})
 	}
 }
 
-// TestSQLiteEdgeWakeUngroupedTerminalStaysPending pins the other half: a
-// terminal row with no placement group cannot be queued (the kernel cannot
-// invent a group), so it keeps PostgreSQL's ungated pending wake.
+// TestSQLiteEdgeWakeUngroupedTerminalStaysPending verifies the ungrouped
+// terminal case follows the same immutable-Run rule: a new pending Run, old
+// terminal row preserved, no placement queue key before claim admission.
 func TestSQLiteEdgeWakeUngroupedTerminalStaysPending(t *testing.T) {
 	for _, terminal := range []string{RunStatusDone, RunStatusFailed} {
 		t.Run(terminal, func(t *testing.T) {
@@ -448,6 +479,9 @@ func TestSQLiteEdgeWakeUngroupedTerminalStaysPending(t *testing.T) {
 			if status != RunStatusPending || !pending || seq.Valid {
 				t.Fatalf("ungrouped terminal wake = %q pending=%v seq=%v, want pending with NULL queue_seq",
 					status, pending, seq)
+			}
+			if n := sqliteRunCount(t, f, scope); n != 2 {
+				t.Fatalf("runs = %d, want terminal row + new Run", n)
 			}
 			if _, ok := sqlitePlacementSequence(t, f, scope.TenantID); ok {
 				t.Fatal("ungrouped wake allocated a placement queue key")

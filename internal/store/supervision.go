@@ -127,6 +127,18 @@ func (s *Store) ParkRun(ctx context.Context, tenantID, sessionID uuid.UUID, reas
 		if err != nil {
 			return fmt.Errorf("store: park run: %w", err)
 		}
+		var tombstones int64
+		if err := e.tx.QueryRow(ctx, fmt.Sprintf(`SELECT count(*) FROM run_cancels
+			WHERE tenant_id = %s AND run_id = %s`, e.d.p(1), e.d.p(2)),
+			e.d.uuidArg(tenantID), e.d.uuidArg(run.RunID)).Scan(&tombstones); err != nil {
+			return fmt.Errorf("store: park run tombstone: %w", err)
+		}
+		if tombstones > 0 || run.Status == RunStatusCanceling || run.Status == RunStatusCanceled {
+			return nil
+		}
+		if err := e.validateRunTask(ctx, sessionID, run.TaskID); err != nil {
+			return fmt.Errorf("store: park run task card: %w", err)
+		}
 		parkable := false
 		switch run.Status {
 		case RunStatusPending:

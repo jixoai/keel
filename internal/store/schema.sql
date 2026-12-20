@@ -2370,15 +2370,16 @@ ON CONFLICT (tenant_id, resource_type, resource_id) DO NOTHING;
 -- rows become terminal canceled with the reopen reason (Alpha never resumes a
 -- half-executed run). One synthetic attempt row preserves the loadout/outcome
 -- audit facts; task cards reuse any existing session card (including a legacy
--- child card), minting an initial card only when the session has none. A
--- migrated canceled row writes run.canceled in the next lifecycle migration
--- step (full event/migration contract tracked by task 5.1).
+-- child card), minting an initial card only when the session has none. Only a
+-- migrated row that became terminal canceled writes run.canceled (migration
+-- outcome, no stop/attempt identity); done/failed stay status-only snapshots.
 DO $$
 DECLARE
     rec record;
     card_rec record;
     v_run uuid;
     v_card uuid;
+    v_seq bigint;
     v_epoch bigint;
     v_status text;
     v_attempt_status text;
@@ -2417,6 +2418,19 @@ BEGIN
             v_card := gen_random_uuid();
             INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin)
             VALUES (rec.tenant_id, rec.session_id, v_card, 'Session', 'open', 'session');
+            UPDATE sessions
+               SET next_seq = next_seq + 1
+             WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
+             RETURNING next_seq - 1 INTO v_seq;
+            INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, 'task.created',
+                    jsonb_build_object('taskId', v_card::text, 'title', 'Session',
+                                       'status', 'open', 'origin', 'session', 'originSeq', 0),
+                    rec.session_id::text || ':init');
+            INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, v_card, 'task.created',
+                    jsonb_build_object('taskId', v_card::text, 'title', 'Session',
+                                       'status', 'open', 'origin', 'session', 'originSeq', 0));
         END IF;
         UPDATE sessions
            SET active_task_id = COALESCE(active_task_id, v_card)
@@ -2441,6 +2455,19 @@ BEGIN
             v_card := gen_random_uuid();
             INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin)
             VALUES (rec.tenant_id, rec.session_id, v_card, 'Session', 'open', 'session');
+            UPDATE sessions
+               SET next_seq = next_seq + 1
+             WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
+             RETURNING next_seq - 1 INTO v_seq;
+            INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, 'task.created',
+                    jsonb_build_object('taskId', v_card::text, 'title', 'Session',
+                                       'status', 'open', 'origin', 'session', 'originSeq', 0),
+                    rec.session_id::text || ':init');
+            INSERT INTO task_events (tenant_id, session_id, seq, task_id, kind, payload)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, v_card, 'task.created',
+                    jsonb_build_object('taskId', v_card::text, 'title', 'Session',
+                                       'status', 'open', 'origin', 'session', 'originSeq', 0));
         END IF;
         v_run := gen_random_uuid();
         v_status := CASE
@@ -2488,11 +2515,27 @@ BEGIN
             COALESCE((v_legacy->>'loadout_generation')::bigint, 0),
             v_attempt_status, v_created, v_updated
         );
+        -- Only migrated rows that became terminal canceled write run.canceled;
+        -- done/failed stay status-only audit snapshots.
+        IF v_status = 'canceled' THEN
+            UPDATE sessions
+               SET next_seq = next_seq + 1
+             WHERE tenant_id = rec.tenant_id AND session_id = rec.session_id
+             RETURNING next_seq - 1 INTO v_seq;
+            INSERT INTO events (tenant_id, session_id, seq, kind, payload, dedupe_key)
+            VALUES (rec.tenant_id, rec.session_id, v_seq, 'run.canceled',
+                    jsonb_build_object('runId', v_run::text, 'taskId', v_card::text,
+                                       'status', 'canceled',
+                                       'statusBefore', v_legacy->>'status',
+                                       'statusAfter', 'canceled',
+                                       'outcome', 'migration'),
+                    'run-canceled:' || v_run::text);
+        END IF;
         UPDATE sessions
            SET head_run_id = NULL,
                last_run_id = v_run,
                active_task_id = v_card,
-               lineage_root_run_id = v_run,
+               lineage_root_run_id = NULL,
                spawn_parent_session_id = NULL,
                spawn_parent_run_id = NULL,
                spawn_root_run_id = NULL,

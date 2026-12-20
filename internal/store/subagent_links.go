@@ -413,11 +413,11 @@ func (s *Store) SubagentTree(ctx context.Context, tenantID, rootSessionID uuid.U
 	return out, rows.Err()
 }
 
-// CancelQueuedRun stops a run that has not started executing yet. Only a queued
-// or pending row is cancelled; a running attempt is the RunControl's job (a
-// process that does not own it must not pretend it stopped). The row becomes
-// failed with the cancellation reason, so no worker will claim it. A newer
-// input can enqueue a new turn, which is a new request, not the cancelled one.
+// CancelQueuedRun stops a queued/pending session head through the durable
+// lifecycle stop protocol (BeginStop), so the Run gets a run_cancels tombstone,
+// a terminal canceled status, a run.canceled event and the session head is
+// promoted or cleared by the same transaction. A running attempt is not
+// stopped here (RunControl owns in-process cancellation).
 func (s *Store) CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (bool, string, error) {
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return false, "", ErrNoSession
@@ -427,67 +427,57 @@ func (s *Store) CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UU
 		reason = "cancelled"
 	}
 	var (
-		updated     bool
-		finalStatus string
+		runID  uuid.UUID
+		status string
 	)
 	err := s.runLifecycleTx(ctx, tenantID, func(e *lcEngine) error {
-		state, err := e.lockSession(ctx, sessionID)
+		state, err := e.readSession(ctx, sessionID)
 		if errors.Is(err, storage.ErrNotFound) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrNoSession) {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("store: cancel queued run: %w", err)
+			return fmt.Errorf("store: cancel queued run read: %w", err)
 		}
-		runID := state.HeadRunID
-		if runID == nil {
-			runID = state.LastRunID
+		id := state.HeadRunID
+		if id == nil {
+			id = state.LastRunID
 		}
-		if runID == nil {
+		if id == nil {
 			return nil
 		}
-		run, err := e.getRun(ctx, *runID, true)
+		run, err := e.getRun(ctx, *id, false)
 		if errors.Is(err, ErrRunNotFound) {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("store: cancel queued run: %w", err)
+			return fmt.Errorf("store: cancel queued run read: %w", err)
 		}
-		if run.Status != RunStatusQueued && run.Status != RunStatusPending {
-			finalStatus = run.Status
-			return nil
-		}
-		now := e.now()
-		qc := fmt.Sprintf(`UPDATE session_run_queue SET status = 'canceled'
-			WHERE tenant_id = %s AND run_id = %s AND status = 'queued'`,
-			e.d.p(1), e.d.p(2))
-		if _, err := e.tx.Exec(ctx, qc, e.d.uuidArg(tenantID), e.d.uuidArg(run.RunID)); err != nil {
-			return fmt.Errorf("store: cancel queued queue row: %w", err)
-		}
-		uq := fmt.Sprintf(`UPDATE runs SET status = 'failed', queue_reason = NULL,
-			queue_block_reason = NULL, last_error = %s, updated_at = %s
-			WHERE tenant_id = %s AND run_id = %s AND status IN ('queued', 'pending')`,
-			e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4))
-		if _, err := e.tx.Exec(ctx, uq, reason, e.d.timeArg(now),
-			e.d.uuidArg(tenantID), e.d.uuidArg(run.RunID)); err != nil {
-			return fmt.Errorf("store: cancel queued run update: %w", err)
-		}
-		updated = true
-		finalStatus = "failed"
-		if state.HeadRunID != nil && *state.HeadRunID == run.RunID {
-			if err := e.promoteHeadLocked(ctx, &state, "cancel_queued"); err != nil {
-				return err
-			}
-		}
+		runID, status = run.RunID, run.Status
 		return nil
 	})
 	if err != nil {
 		return false, "", err
 	}
-	if updated {
-		return true, "failed", nil
-	}
-	if finalStatus == "" {
+	if runID == uuid.Nil {
 		return false, "", nil
 	}
-	return false, finalStatus, nil
+	if status != RunStatusQueued && status != RunStatusPending {
+		return false, status, nil
+	}
+	stop, err := s.BeginStop(ctx, BeginStopRequest{
+		TenantID: tenantID, RequestID: "legacy-cancel:" + uuid.NewString(),
+		Scope: StopScope{Kind: StopScopeRun, RunID: &runID}, Reason: reason,
+	})
+	if err != nil {
+		return false, "", err
+	}
+	for _, target := range stop.Targets {
+		if target.RunID == runID && target.Terminal {
+			return true, target.StatusAfter, nil
+		}
+	}
+	if row, err := s.GetRunRecord(ctx, tenantID, runID); err == nil {
+		return false, row.Status, nil
+	}
+	return false, "", nil
 }
