@@ -22,8 +22,9 @@ Unchecked boxes are future implementation slices, not claims of this PR.
 - [x] 0.4 Ran `openspec validate keel-task-workspace-link --strict` and
   `git diff --check`; committed only OpenSpec files with marker
   `🤖jixoai/keel@wedge1⌨️` and `🤖 wedge1` trailer.
-- [ ] 0.5 Pushed the branch and opened a PR against `main` (`Refs #528 #551`,
-  planning-only, no merge); recorded the PR URL and final head in the handoff.
+- [x] 0.5 Pushed the branch and opened PR #555 against `main`
+  (`https://github.com/jixoai/keel/pull/555`; `Refs #528 #551`, planning-only,
+  no merge); recorded the PR URL and final head in the handoff.
 
 ## 1. Slice 1 — workspace kind and guarded profile (blocked on keel-bash-modules 4.0a-4.4 unless co-landed)
 
