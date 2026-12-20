@@ -83,7 +83,17 @@ async function openModels(width: number) {
   await view.waitFor("id:settings-page", { timeout: 30_000 });
   await openSettingsSection(view, "models");
   if (width !== startWidth) {
-    await view.setViewport(width, 844);
+    // The TUI shard runs this `.web.test` too and vacates it through
+    // `browserTarget`; `setViewport` is unsupported there, so return before
+    // the geometry steps and let `browserTarget` skip the case.
+    try {
+      await view.setViewport(width, 844);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      const message = error instanceof Error ? error.message : String(error);
+      if (code === "ERR_NSH_TEST_UNSUPPORTED" || /terminal viewport/.test(message)) return view;
+      throw error;
+    }
     await view.waitFor(width <= 767 ? "id:native-mobile-nav" : "id:native-secondary-nav", {
       timeout: 10_000,
     });
