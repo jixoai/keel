@@ -1,5 +1,8 @@
 # Design: keel-nsh-010
 
+> **状态更新（2026-12-20，issue #531）：** 第 1 节与 T0 表是立项时（0.9→0.10.0）的快照；
+> 当前工具链 pin 为 0.10.1（PR #527）。T1–T4 计划仍适用。
+
 ## 1. Context
 
 见 `proposal.md` 的 Why。当前状态（`origin/main` @ `f2409a57`）：

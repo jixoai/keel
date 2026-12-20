@@ -13,4 +13,14 @@
 // either: Go treats any root vendor/ as a vendored module tree and fails
 // go vet/build without modules.txt. The public `src/sg/**` is still compiled —
 // `nsh check` follows this import.
+//
+// `export *` deliberately mirrors the upstream public entry, not a curated
+// subset. Its transitive surface therefore includes the release metadata
+// (`SG_VERSION` / `SG_RELEASE` / `SG_RELEASES_URL` from `src/sg/version.ts`),
+// the AI kit (`src/sg/kit/ai.tsx`, `src/sg/kit/solid-ai.tsx`) and the effects
+// kit (`src/sg/kit/effects.tsx`) alongside the components Keel mounts today.
+// Keel consumes `SG_VERSION` in its smoke test; the AI/effects symbols are not
+// mounted, but they are part of the upstream public contract and reachable
+// through this barrel by design. Do not add another specifier or re-export a
+// demo/private module; `scripts/solid-glass-imports.mjs` pins this one door.
 export * from "../../../third_party/nsh-solid-glass/src/sg/index";

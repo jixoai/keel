@@ -4,6 +4,7 @@
 // half of the same door.
 import { setColorScheme, token } from "nsh";
 import { expect, open, test } from "nsh/test";
+import * as solidGlass from "./solid-glass";
 
 const STOCK_BRAND = { light: "#2eb184", dark: "#54d2a4" } as const;
 
@@ -38,4 +39,17 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("badge=function");
   expect(texts).toContain("sgVersion=1.5.3");
   setColorScheme("dark");
+});
+
+test("TUI: the Solid Glass barrel forwards the upstream public export surface", () => {
+  // `export *` mirrors the upstream public index, so version metadata, the AI
+  // kit and the effects kit are transitively available through Keel's barrel.
+  // Assert one representative per group (not an exhaustive name list) so a
+  // dropped public re-export fails without tying the test to every upstream
+  // symbol.
+  expect(typeof solidGlass.SG_VERSION).toBe("string");
+  expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
+  expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
+  expect(typeof solidGlass.Bubble).toBe("function");
+  expect(typeof solidGlass.Aurora).toBe("function");
 });

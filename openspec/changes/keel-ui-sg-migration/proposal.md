@@ -1,5 +1,10 @@
 # Proposal — Keel UI on nsh-solid-glass: Slice 1 infrastructure
 
+> **State update (2026-12-20, issue #531):** the `sg-v1.2.0` (`30b40c0`) pin below
+> is the Slice 1 baseline. The current submodule pin is `sg-v1.5.3` (`7f7ddfb`)
+> (later bumps through PR #537 superseded `sg-v1.2.0`); the generic `sg-v1.x`
+> contract in the spec delta still applies.
+
 ## Why
 
 Issue #485 (Owner 2026-12-18) directs Keel's UI layer to adopt

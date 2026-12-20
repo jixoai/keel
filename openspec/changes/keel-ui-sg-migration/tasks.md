@@ -4,6 +4,10 @@ Issue #488 under #485. Slice 1 is infrastructure only: submodule, barrel, theme,
 import gate, CI fetch and smoke. Slices 2–5 (component migration, shell,
 old-kit deletion) are tracked on #485 and are NOT part of this change.
 
+> **State update (2026-12-20, issue #531):** §1 records the Slice 1 baseline pin
+> `sg-v1.2.0` (`30b40c0`). The current submodule pin is `sg-v1.5.3` (`7f7ddfb`,
+> PR #537); those baseline lines are history, not the live pin.
+
 ## 1. Pin and vendoring
 
 - [x] 1.1 Added `third_party/nsh-solid-glass` as a git submodule at

@@ -1,5 +1,9 @@
 # Proposal — Keel UI on nsh-solid-glass: Slices 2A + 2B-1
 
+> **State update (2026-12-20, issue #531):** the `sg-v1.2.0` (`30b40c0`) baseline
+> quoted below is historical; the current submodule pin is `sg-v1.5.3` (`7f7ddfb`,
+> PR #537).
+
 ## Why
 
 Issue #519 (under #485) continues the migration started by slice 1
