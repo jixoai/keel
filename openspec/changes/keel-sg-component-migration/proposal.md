@@ -15,32 +15,39 @@ S1 and S2 have moved the boundary:
 
 - S1 (`keel-ui-sg-as-is`, PR #533; v0.28.0) deleted the 2B-1 visual overrides
   for Button/IconButton/Badge; 56/56 icons map directly to sg.
-- `sg-v1.7.0` (`66ab972`) is pinned on `origin/main` `e8ee0d1d` (v0.28.0).
-  Upstream has since published the latest **`sg-v1.7.2`** (PR #82; tag
-  `sg-v1.7.2`, annotated object `77eeaa8`, peeled commit `90f4233`) with
-  NativeShell/AppShell left-navigation scroll,
-  brand/search header overlay and sidebarBlur ramp changes; `sg-v1.7.1`
-  (PR #80, tag `d1f1645`) is included in that line with #79 reactive
+- `sg-v1.7.0` (`66ab972`) was pinned on `origin/main` `e8ee0d1d` (v0.28.0).
+  **Post-planning update (pinned by the separate `chore/sg-v1.8.1` bump after
+  S2-A `f41775ca`):** latest published **`sg-v1.8.1`** (annotated tag
+  `5ff83383…` → commit `312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`; `git
+  ls-remote` confirmed no newer tag) is now pinned. It contains the earlier
+  `sg-v1.7.2` (PR #82; NativeShell/AppShell left-nav scroll, brand/search
+  overlay header and sidebarBlur top ramp; `sg-v1.7.1` PR #80: #79 reactive
   Badge/Dot/Button appearance props, #78 Badge `info` tone + `NativeShell`
-  collapseSidebar label + Tabs/CardTitle/CardDescription `testID`s, and #76
-  monitor/arrow-up-right/log-out icons. This planning change does **not** bump
-  the pin; the separate dependency-bump PR after S2-A targets **`sg-v1.7.2`**
-  (not v1.7.1) with its own benefits/acceptance in `design.md` §9.4.
-  PR #82 also changes UnifiedShell layout; Keel checked it and S2 does not select UnifiedShell, so it has no S2 baseline impact (not a "UnifiedShell unchanged" claim).
-- Upstream **`sg-v1.8.0` Batch 1** is **PR #81** (OPEN, still in re-review,
-  created 2026-12-20T05:08Z, head `adf750cf`, now based on commit `90f4233`). Its
-  body/files add `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` +
-  `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`),
-  `DataTable`/`Tree`/`Scrollbar`, `Drawer` (a Sheet composition), and other
-  families. No `sg-v1.8.0` tag exists yet. S3 therefore moves `toolbar` from
-  retained to **wait/consume** (no duplicate local proposal; no branch/commit
-  pin), and records PR #81's `DataTable`/`Scrollbar`/`Drawer` intersections
-  with B3 `table`/`scroll-area` and B4 `sheet`. Earliest integration is after
-  PR #81 merges and a tagged release (`design.md` §9.6).
+  collapseSidebar label + Tabs/CardTitle/CardDescription `testID`s, #76
+  monitor/arrow-up-right/log-out icons), `sg-v1.8.0` Batch 1 (PR #81 merged,
+  tag `3d9a8ee0`): `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` +
+  `MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`/`Scrollbar`, `Drawer`
+  (Sheet composition), Calendar/DatePicker/TimeField, color family,
+  EmojiPicker, Carousel, AspectRatio — and `sg-v1.8.1` is a demo-only patch
+  (`src/sg/**` changes only `version.ts`). The separate dependency-bump PR
+  pinned **`sg-v1.8.1`** with its benefits/acceptance in `design.md` §9.4/§9.5
+  and ran the post-bump NativeShell visual review
+  (`openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`).
+  This planning change itself does not bump the pin.
+  PR #82's UnifiedShell layout change remains outside the S2 baseline (S2 does
+  not select UnifiedShell).
+- **`sg-v1.8.0` Batch 1 status:** PR #81 merged and is released/tagged in
+  `sg-v1.8.0`/`sg-v1.8.1` — `toolbar`, `DataTable`/`Tree`/`Scrollbar` and
+  `Drawer` are **published and consumable** on the pinned surface (no duplicate
+  local proposal, no branch/commit pin). The `DataTable`/`Scrollbar`/`Drawer`
+  intersections with B3 `table`/`scroll-area` and B4 `sheet` are evaluated
+  against the tagged API in those batches (`design.md` §9.6); the 6 retained
+  items remain retained (checked `src/sg/index.ts`: no matching exports in
+  `sg-v1.8.1`).
 - S2 planning (`keel-s2-sg-shell`, PR #544) selected `NativeShell`/`AppShell`
-  and split implementation into S2-A/B/C/D. S2-A is open in PR #547
-  (`feat/s2a-native-shell`) and is working on shell chrome; this change does
-  not duplicate shell work.
+  and split implementation into S2-A/B/C/D. S2-A merged as `f41775ca` (PR
+  #547); S2-B/C/D are not yet merged; this change does not duplicate shell
+  work.
 
 What remains is the component kit. On `origin/main` `e8ee0d1d`, the 47 kit
 component modules (excluding `styles.tsx` and harness/test files) split as:

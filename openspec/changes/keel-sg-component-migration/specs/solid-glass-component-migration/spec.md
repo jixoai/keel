@@ -340,11 +340,10 @@ released tag; no unreleased pin or parallel local replacement.
 
 ### Requirement: Upstream releases are consumed by tagged bumps and waiting items
 
-The plan MUST record `sg-v1.7.2` as the latest tagged bump after S2-A
-(including v1.7.1 fixes) and treat `sg-v1.8.0` Batch 1 as upstream PR #81
-(OPEN, still re-review, no tag). Each batch MUST check upstream status; an
-active family becomes a waiting item. No duplicate upstream work, no assumed
-coverage beyond verified exports, no unreleased pin.
+The plan MUST consume tagged upstream releases by separate dependency-bump PRs
+and keep waiting items tagged-only. Each batch MUST check upstream status; an
+active family becomes a waiting item. No duplicate work, no assumed coverage
+beyond verified exports, no untagged pin.
 
 #### Scenario: sg-v1.7.2 is the latest separate bump with acceptance
 
@@ -355,14 +354,18 @@ coverage beyond verified exports, no unreleased pin.
   reactive Badge/Dot/Button appearance props, #78 Badge `info` tone +
   NativeShell `collapseSidebar` label + Tabs/CardTitle/CardDescription
   `testID`s, #76 icons)
-- **AND** the future bump pins the released tag `sg-v1.7.2` (annotated object `77eeaa8`, commit `90f4233`) (never untagged
-  main/branch), updates NOTICE/smoke `SG_VERSION`, re-runs web/kit/theme gates,
-  and verifies both the v1.7.2 shell changes and the v1.7.1 fixes as
-  acceptance
-- **AND** after S2-A the sequence is bump v1.7.2 → post-bump NativeShell/
-  AppShell visual baseline review (nav scroll top = panel top, brand/search
-  overlay, top/bottom sidebarBlur ramp, drawer/collapsed/mobile) → only then
-  B0 shell-based evidence; the pre-v1.7.2 shell is not the S3 baseline
+- **AND** the executed bump pinned the released tag `sg-v1.8.1` (annotated
+  tag object `5ff83383…`, peeled commit
+  `312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`; never untagged main/branch),
+  updated NOTICE/smoke `SG_VERSION`/family representative assertions, re-ran
+  web/kit/theme gates, and verified the v1.7.2 shell changes + v1.7.1 fixes
+  (inherited) as acceptance
+- **AND** after S2-A (`f41775ca`) the executed sequence is bump
+  `sg-v1.8.1` → post-bump NativeShell visual baseline review
+  (`openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`: nav
+  scroll top = panel top, brand/search overlay, top/bottom sidebarBlur ramp,
+  drawer/collapsed/mobile) → only then B0 shell-based evidence; the
+  pre-v1.7.2 shell is not the S3 baseline
 - **AND** this planning change does not bump the pin
 
 #### Scenario: sg-v1.8.0/PR #81 activates the waiting gate, not assumptions
@@ -370,18 +373,21 @@ coverage beyond verified exports, no unreleased pin.
 - **WHEN** a B1–B4 batch is about to start or merge
 - **THEN** the batch checks upstream tags/releases and asks the
   `#NSH-Solid-Glass` session whether its component family (or any of the 6
-  remaining retained items) is in PR #81/v1.8.0; `toolbar` is already
-  wait/consume
-- **AND** PR #81 is recorded as OPEN, still re-review, head `adf750cf`, now
-  based on commit `90f4233` (latest published pin `sg-v1.7.2`), with no
-  `sg-v1.8.0` tag; Keel does not pin `feat/sg-kit-batch1` or any commit and
-  waits for the tagged release even though the head is based on v1.7.2
-- **AND** a confirmed/active upstream family (including `DataTable` vs table,
-  `Scrollbar` vs scroll-area, `Drawer` vs sheet) is moved to the waiting
-  register with “等上游版本/标签后再接，不 pin 未发布 commit”; Keel does not
-  migrate it against the old pin and does not duplicate upstream work
-- **AND** unconfirmed items remain drafts; no coverage is assumed beyond
-  PR #81's named exports and no wait item is integrated before its tag
+  remaining retained items) is planned; at planning time `toolbar` was already
+  wait/consume on PR #81, and **post-planning PR #81 merged and was tagged
+  `sg-v1.8.0` (`3d9a8ee0`) / pinned in `sg-v1.8.1`**
+- **AND** `toolbar`, `DataTable`, `Tree`, `Scrollbar`, `Drawer` and the other
+  Batch 1 families are **available on the pinned `sg-v1.8.1`** (no pre-tag wait
+  wording remains; Keel never pinned `feat/sg-kit-batch1` or an untagged
+  commit); B3/B4 evaluate the released `DataTable`/`Scrollbar`/`Drawer`
+  surfaces rather than old-pin APIs
+- **AND** the 6 retained items (`input-group`, `item`, `listbox`, `nav-stack`,
+  `password-input`, `status`) are **not** covered by `sg-v1.8.1` (no matching
+  exports in `src/sg/index.ts`); they remain drafts/retained and any *other*
+  active upstream family still moves to the waiting register with “等上游版本/
+  标签后再接，不 pin 未发布 commit”
+- **AND** no coverage is assumed beyond `sg-v1.8.1`'s verified exports and no
+  waiting item is integrated before its tag
 
 ### Requirement: Planning change validates cleanly
 

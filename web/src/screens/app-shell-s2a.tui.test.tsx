@@ -104,6 +104,28 @@ test("TUI: forceMobile 只在单列开启——768 为桌面侧栏，390 才是�
   expect(phone.shows("id:native-sidebar")).toBe(false);
 });
 
+test("TUI: 不透明窗口的平台壳显式 nativeGlass=false，macOS 侧栏走 token 填充而非空透明", async () => {
+  // The product window is opaque (`nsh.json` has no `transparent`), so the
+  // nativeGlass default would leave the macOS/Windows/iOS sidebar with only
+  // the OS window background (no token fill). INTEGRATION §5: the consumer
+  // opts into the fallback explicitly; the fallback paints `sidebarFill()`
+  // (`color-mix(foreground 6%, transparent)` in dark) on the sidebar panel.
+  const app = await open("../../App.tsx", {
+    width: 1440,
+    platform: "macos",
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:native-shell");
+  await app.waitFor("id:native-sidebar");
+  const sidebar = app.viewStyle("id:native-sidebar");
+  expect(sidebar?.backgroundColor ?? null).not.toBe(null);
+  // The shell root keeps the opaque token background in the fallback branch.
+  const root = app.viewStyle("id:native-shell");
+  expect(root?.backgroundColor ?? null).not.toBe(null);
+});
+
 test("TUI: 包裹路由都使用 contentMode=fill，无外层 scroll", async () => {
   const app = await open("../../App.tsx", {
     width: 1440,

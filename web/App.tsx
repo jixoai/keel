@@ -739,6 +739,15 @@ function ProductShell() {
         toolbarLeading={singleColumn() && workspaceHeaderVisible() ? <WorkspaceBackAction /> : undefined}
         labels={shellLabels()}
         contentMode="fill"
+        // The window is opaque (`nsh.json` has no `transparent`): sg's
+        // INTEGRATION §5 says an opaque window draws no system material and a
+        // consumer without blur "must" opt into the fallback explicitly.
+        // Without this prop macOS/Windows/iOS take the transparent-root
+        // nativeGlass path and the sidebar has only the OS window background
+        // (no token fill); `false` selects sg's opaque token fill + fallback
+        // exactly as the app-shell/client-shell specs describe. Web/Linux/
+        // Android/TUI already resolve this fallback by default.
+        nativeGlass={false}
         mobileNav={true}
         mobileNavMax={mobilePrimaryMax(primaryNavItems().length)}
         forceMobile={singleColumn() ? true : undefined}

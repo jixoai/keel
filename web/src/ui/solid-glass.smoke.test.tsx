@@ -30,15 +30,24 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v1.7.0` publishes the three layout entries and the generic kit: the
-  // barrel must forward them, but this smoke only checks availability; the S2
-  // shell migration consumes them later.
+  // `sg-v1.8.1` publishes the three layout entries, the generic kit and the
+  // Batch 1 families (date/time, color, emoji, data collections, toolbar,
+  // drawer/scrollbar): the barrel must forward them; the smoke checks one
+  // representative per family, not every upstream symbol.
   expect(texts).toContain("appShell=function");
   expect(texts).toContain("nativeShell=function");
   expect(texts).toContain("unifiedShell=function");
   expect(texts).toContain("button=function");
   expect(texts).toContain("badge=function");
-  expect(texts).toContain("sgVersion=1.7.0");
+  expect(texts).toContain("calendar=function");
+  expect(texts).toContain("colorPicker=function");
+  expect(texts).toContain("emojiPicker=function");
+  expect(texts).toContain("dataTable=function");
+  expect(texts).toContain("toolbar=function");
+  expect(texts).toContain("menuBar=function");
+  expect(texts).toContain("drawer=function");
+  expect(texts).toContain("scrollbar=function");
+  expect(texts).toContain("sgVersion=1.8.1");
   setColorScheme("dark");
 });
 
@@ -48,9 +57,17 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(typeof solidGlass.SG_VERSION).toBe("string");
+  expect(solidGlass.SG_VERSION).toBe("1.8.1");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
   expect(typeof solidGlass.Aurora).toBe("function");
+  // Batch 1 families the S3 batches will consume (sg-v1.8.0, pinned here as
+  // sg-v1.8.1): keep one representative per family so a dropped re-export
+  // fails without freezing every symbol.
+  expect(typeof solidGlass.Toolbar).toBe("function");
+  expect(typeof solidGlass.DataTable).toBe("function");
+  expect(typeof solidGlass.Drawer).toBe("function");
+  expect(typeof solidGlass.Scrollbar).toBe("function");
+  expect(typeof solidGlass.Calendar).toBe("function");
 });
