@@ -304,7 +304,7 @@ func (b *sqliteBackend) listSessionTaskEventRows(ctx context.Context, tenantID, 
 	defer release()
 	columns := `tenant_id, session_id, seq, task_id, kind, payload, created_at`
 	q := `SELECT ` + columns + ` FROM task_events
-	       WHERE tenant_id=?1 AND session_id=?2` + kindFilter
+	       WHERE tenant_id=?1 AND session_id=?2` + kindFilter + ` ORDER BY seq`
 	args := []any{tenantID.String(), sessionID.String()}
 	if limit > 0 {
 		args = append(args, limit)

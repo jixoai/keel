@@ -565,7 +565,7 @@ func (s *Store) listSessionTaskEventRows(ctx context.Context, tenantID, sessionI
 	}
 	columns := `tenant_id, session_id, seq, task_id, kind, payload, created_at`
 	q := `SELECT ` + columns + ` FROM task_events
-	       WHERE tenant_id=$1 AND session_id=$2` + kindFilter
+	       WHERE tenant_id=$1 AND session_id=$2` + kindFilter + ` ORDER BY seq`
 	args := []any{tenantID, sessionID}
 	if limit > 0 {
 		args = append(args, limit)
