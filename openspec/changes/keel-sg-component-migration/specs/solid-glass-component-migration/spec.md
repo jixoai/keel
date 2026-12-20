@@ -304,24 +304,31 @@ released tag; no unreleased pin or parallel local replacement.
 
 ### Requirement: Upstream releases are consumed by tagged bumps and waiting items
 
-The plan MUST record `sg-v1.7.1` as a separate tagged dependency bump after
-S2-A with named benefits/acceptance, and treat `sg-v1.8.0` Batch 1 as upstream
-PR #81 (OPEN, no tag) whose named exports are verified but whose broader
-coverage is not assumed. Each batch MUST check upstream status; an active
-upstream family becomes a waiting item. No duplicate upstream work, no assumed
-coverage beyond verified exports, no unreleased pin.
+The plan MUST record `sg-v1.7.2` as the latest tagged dependency bump after
+S2-A (including the v1.7.1 fixes) with named benefits/acceptance, and treat
+`sg-v1.8.0` Batch 1 as upstream PR #81 (OPEN, still re-review, built on
+v1.7.1, no tag) whose named exports are verified but whose broader coverage is
+not assumed. Each batch MUST check upstream status; an active upstream family
+becomes a waiting item. No duplicate upstream work, no assumed coverage beyond
+verified exports, no unreleased pin.
 
-#### Scenario: sg-v1.7.1 is a separate bump with acceptance
+#### Scenario: sg-v1.7.2 is the latest separate bump with acceptance
 
 - **WHEN** the plan and a future dependency PR are reviewed
-- **THEN** the plan records #79 reactive Badge/Dot/Button appearance props,
-  #78 Badge `info` tone + NativeShell `collapseSidebar` label +
-  Tabs/CardTitle/CardDescription `testID`s, and #76
-  monitor/arrow-up-right/log-out icons as v1.7.1 benefits
-- **AND** the future bump pins the released tag `d1f1645` (never untagged
-  main), updates NOTICE/smoke `SG_VERSION`, re-runs web/kit/theme gates, and
-  verifies those fixes as acceptance (light/dark appearance, contrast,
-  NativeShell label, Tabs/Card title testIDs, icon lint)
+- **THEN** the plan records `sg-v1.7.2` (PR #82, tag `90f4233`) NativeShell/
+  AppShell left-nav scroll + brand/search overlay header + sidebarBlur top
+  ramp as the latest baseline change, plus the included v1.7.1 fixes (#79
+  reactive Badge/Dot/Button appearance props, #78 Badge `info` tone +
+  NativeShell `collapseSidebar` label + Tabs/CardTitle/CardDescription
+  `testID`s, #76 icons)
+- **AND** the future bump pins the released tag `90f4233` (never untagged
+  main/branch), updates NOTICE/smoke `SG_VERSION`, re-runs web/kit/theme gates,
+  and verifies both the v1.7.2 shell changes and the v1.7.1 fixes as
+  acceptance
+- **AND** after S2-A the sequence is bump v1.7.2 → post-bump NativeShell/
+  AppShell visual baseline review (nav scroll top = panel top, brand/search
+  overlay, top/bottom sidebarBlur ramp, drawer/collapsed/mobile) → only then
+  B0 shell-based evidence; the pre-v1.7.2 shell is not the S3 baseline
 - **AND** this planning change does not bump the pin
 
 #### Scenario: sg-v1.8.0/PR #81 activates the waiting gate, not assumptions
@@ -331,8 +338,10 @@ coverage beyond verified exports, no unreleased pin.
   `#NSH-Solid-Glass` session whether its component family (or any of the 6
   remaining retained items) is in PR #81/v1.8.0; `toolbar` is already
   wait/consume
-- **AND** PR #81 is recorded as OPEN, built on `sg-v1.7.1`, with no
-  `sg-v1.8.0` tag; Keel does not pin `feat/sg-kit-batch1` or any commit
+- **AND** PR #81 is recorded as OPEN, still re-review, built on `sg-v1.7.1`
+  (latest published pin is `sg-v1.7.2`), with no `sg-v1.8.0` tag; Keel does
+  not pin `feat/sg-kit-batch1` or any commit and does not assume it is rebased
+  onto v1.7.2
 - **AND** a confirmed/active upstream family (including `DataTable` vs table,
   `Scrollbar` vs scroll-area, `Drawer` vs sheet) is moved to the waiting
   register with “等上游版本/标签后再接，不 pin 未发布 commit”; Keel does not

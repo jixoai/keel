@@ -8,23 +8,29 @@
   (`keel-ui-sg-as-is`, PR #533) and S2 planning (`keel-s2-sg-shell`, PR #544)
   are complete. S2-A is in progress in PR #547 (`feat/s2a-native-shell`);
   S2-B/C/D are not yet merged. This change does not duplicate shell work.
-- **Upstream release update (recorded, not consumed here):** `sg-v1.7.1` is
-  published (PR #80, tag `d1f1645`): #79 reactive Badge/Dot/Button appearance
-  props, #78 Badge `info` tone + `NativeShell` collapseSidebar label +
-  Tabs/CardTitle/CardDescription `testID`s, #76 monitor/arrow-up-right/log-out
-  icons. The current repo pin stays `sg-v1.7.0`; a separate dependency-bump PR
-  after S2-A will consume v1.7.1 (benefits/acceptance in §9.4).
-  `sg-v1.8.0` Batch 1 **component families are in development** in upstream
-  **PR #81** (OPEN, created 2026-12-20T05:08Z, built on `sg-v1.7.1`). Verified
-  from its body/files: `Toolbar`, `ToolbarGroup`, `ToolbarSeparator`,
-  `MenuBar`, `MenuButton`, `Submenu` (`src/sg/kit/toolbar.tsx`);
-  `DataTable`/`Tree`/`Scrollbar`; `Drawer` (a Sheet composition); plus
-  date/time/color/emoji/carousel/layout helpers. No `sg-v1.8.0` tag exists yet.
-  Batch start checks this upstream status (§9.5/§9.6); `toolbar` is
-  wait/consume (no duplicate family proposal), and any confirmed family is a
-  wait item: no duplicate local work, no unreleased branch/commit pin.
-  `DataTable`/`Scrollbar`/`Drawer` are recorded as intersections with B3
-  `table`/`scroll-area` and B4 `sheet`.
+- **Upstream release update (recorded, not consumed here):** **`sg-v1.7.2`**
+  is the latest published tag (PR #82, tag `90f4233`, merged): NativeShell/
+  AppShell left-navigation scroll reaches the panel top under an overlaid
+  brand/search header, and the sidebarBlur ramp anchors at the panel top;
+  UnifiedShell remains unselected by S2 (its PR-body note does not affect S2).
+  It includes `sg-v1.7.1` (PR #80, tag `d1f1645`): #79 reactive
+  Badge/Dot/Button appearance props, #78 Badge `info` tone + `NativeShell`
+  collapseSidebar label + Tabs/CardTitle/CardDescription `testID`s, #76
+  monitor/arrow-up-right/log-out icons. The current repo pin stays
+  `sg-v1.7.0`; after S2-A, bump **v1.7.2** (not v1.7.1), then run a post-bump
+  NativeShell/AppShell visual baseline review before B0 captures shell-based
+  evidence. Benefits/acceptance in §9.4.
+  `sg-v1.8.0` Batch 1 **component families** are in upstream **PR #81**
+  (OPEN, still in re-review, created 2026-12-20T05:08Z, built on
+  `sg-v1.7.1`; no tag). Verified from its body/files: `Toolbar`,
+  `ToolbarGroup`, `ToolbarSeparator`, `MenuBar`, `MenuButton`, `Submenu`
+  (`src/sg/kit/toolbar.tsx`); `DataTable`/`Tree`/`Scrollbar`; `Drawer` (a
+  Sheet composition); plus date/time/color/emoji/carousel/layout helpers.
+  No `sg-v1.8.0` tag exists yet. Batch start checks this upstream status
+  (§9.5/§9.6); `toolbar` is wait/consume (no duplicate family proposal), and
+  any confirmed family is a wait item: no duplicate local work, no unreleased
+  branch/commit pin. `DataTable`/`Scrollbar`/`Drawer` are recorded as
+  intersections with B3 `table`/`scroll-area` and B4 `sheet`.
 - Upstream source inspected read-only at `/private/tmp/keel-s2a/third_party/
   nsh-solid-glass` (`66ab972`, `SG_VERSION = "1.7.0"`). The public entry is
   `src/sg/index.ts`; the exported component surface is:
@@ -208,12 +214,14 @@ adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
 and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
 
 **Pin/dependency note:** this table targets the currently pinned `sg-v1.7.0`.
-After the separate `sg-v1.7.1` bump (§9.4), `Tabs`/`CardTitle`/`CardDescription`
-gain `testID`s, Badge gains `info`, and `NativeShell` gains a collapseSidebar
-label; S3 batches run after that bump can keep those testIDs instead of
-wrapper/selector workarounds. If `sg-v1.8.0` ships a component family before a
-component is migrated, the batch follows the §9.5 wait gate (do not migrate
-against an older API or duplicate upstream work).
+After the separate **`sg-v1.7.2`** bump (§9.4; includes v1.7.1),
+`Tabs`/`CardTitle`/`CardDescription` gain `testID`s, Badge gains `info`, and
+`NativeShell` gains a collapseSidebar label plus v1.7.2 left-nav scroll/
+brand-search/sidebarBlur changes; S3 batches run after that bump can keep those
+testIDs instead of wrapper/selector workarounds. If `sg-v1.8.0` (PR #81,
+still re-review, no tag) ships a component family before a component is
+migrated, the batch follows the §9.5 wait gate (do not migrate against an older
+API or duplicate upstream work).
 
 ### B1 — display/static (10)
 
@@ -253,7 +261,7 @@ against an older API or duplicate upstream work).
 | `collapsible` | Compound `Collapsible({open,reveal,content,children,a11y,testID,style})` + `CollapsibleTrigger` | `Collapsible({open, onOpenChange(bool), title: string, description?, icon?, disabled?, reveal?, children?, accessibilityLabel?, testID?, style?})` | **DR**. Migrate call sites from child trigger to title/description/icon/children; delete `CollapsibleTrigger` and its **26 product trigger refs (37 total including kit/gallery)**; content stays mounted per sg; no header/panel paint. |
 | `scroll-area` | `children`, `horizontal`, `scrollbar`, `maxHeight`, `fade`, `contentStyle`, `a11y`, `testID`, `style` | `ScrollArea({children?, height?, maxHeight?, contentStyle?, accessibilityLabel?, testID?, style?})` (vertical; own thumb; fill parent if neither height nor maxHeight) | **DR** after call-site cleanup **or wait**: upstream PR #81 (`sg-v1.8.0` Batch 1, OPEN) adds a standalone `Scrollbar`; B3.3 must check whether the released tag supersedes/augments ScrollArea before locking into v1.7.0's vertical-only API. Audit found no product `horizontal` usage; `scrollbar`/`fade` unsupported → migrate/record; preserve maxHeight/contentStyle/testID; verify parent-height/fill behavior; no Keel scrollbar paint. |
 | `segmented` | `items{id,label,count?:string,icon?,disabled?,accessibilityLabel?}`, `value`, `disabled`, `onSelect`, `size`, `height`, `fullWidth`, `itemAccessibilityPrefix`, `a11y`, `testID`, `style` | `Segmented({items: NavItem[], value, onChange, accessibilityLabel?, testID?, style?})` | **DR** with call-site migration (`onSelect`→`onChange`, `count` string→number or drop, drop size/height/fullWidth/prefix). Delete old tray/indicator paint. If migration shows many unchanged call sites, a TA may only map names—no paint. |
-| `tabs` | Compound `Tabs` (`variant default\|line`, `wrap`, children), `Tab` (`selected`, `onPress`, `underline`, ...), `TabsContent` | `Tabs({items: NavItem[], value, onChange, variant?: pill\|underline, orientation?, scrollable?, accessibilityLabel?, testID?, style?})` + low-level `Tab` | **DR**. Migrate call sites to data API (`default`→`pill`, `line`→`underline`); delete `TabsContent`; caller renders the active panel conditionally (sg owns no content); keep low-level `Tab` only where sg's contract requires it inside native tabs; delete old indicator/tab paint; update the **8 product files / 133 Tabs/Tab symbols** and TUI selectors (v1.7.1 adds Tabs item/testID after the separate bump). |
+| `tabs` | Compound `Tabs` (`variant default\|line`, `wrap`, children), `Tab` (`selected`, `onPress`, `underline`, ...), `TabsContent` | `Tabs({items: NavItem[], value, onChange, variant?: pill\|underline, orientation?, scrollable?, accessibilityLabel?, testID?, style?})` + low-level `Tab` | **DR**. Migrate call sites to data API (`default`→`pill`, `line`→`underline`); delete `TabsContent`; caller renders the active panel conditionally (sg owns no content); keep low-level `Tab` only where sg's contract requires it inside native tabs; delete old indicator/tab paint; update the **8 product files / 133 Tabs/Tab symbols** and TUI selectors (v1.7.2, including v1.7.1, adds Tabs item/testID after the separate bump). |
 | `table` | `Table({bare?, columns?, accessibilityLabel?, testID?, style?})` + `TableColumns` context + `TableHeaderRow`, `TableBodyRow`, `Th`, `Td`; `table-layout.ts` template/geometry guards | `Table({children?, accessibilityLabel?, scrollable?, minWidth?, style?, testID?})` + `TableHeader/Body/Footer/Row/Head/Cell/Caption` (panel surface; flex/width cells; no `columns` template/`bare`); upstream PR #81 also adds `DataTable`/`Tree` (`src/sg/kit/data.tsx`) | **Spike first, then DR or BW — and check PR #81 before choosing.** Evaluate whether Keel's `columns` grid-template and `bare` can be expressed with sg v1.7.0 `Table`/`TableHead`/`TableCell` widths/flex without Keel override styles; also evaluate whether the released `DataTable` is the intended future family (do not migrate to v1.7.0 Table if PR #81 changes the direction/API). Prefer migrating call sites to sg's native table API and accepting sg's panel baseline; if the template contract must remain, keep only a documented **business layout wrapper** (`table-layout.ts` guards/translate tracks to sg cell widths, no paint). Update `table-columns`, `table-geometry` and TUI tests; record any unresolvable gap for Owner. |
 
 ### B4 — overlays (7)
@@ -324,8 +332,10 @@ and re-runs its gates before review.
 **Per-batch upstream wait gate (`sg-v1.8.0` / PR #81):** before implementing
 each batch, the assigned subagent checks the current upstream release/tags and
 the `#NSH-Solid-Glass` status for `sg-v1.8.0` Batch 1 component families (B0
-records the check command/contact and a waiting register). PR #81 is OPEN and
-built on `sg-v1.7.1`; its `Toolbar` family makes `toolbar` wait/consume, and
+records the check command/contact and a waiting register). The latest published
+pin is **`sg-v1.7.2`** (`90f4233`); PR #81 is OPEN, still in re-review, and
+built on `sg-v1.7.1` (do not assume it is rebased onto v1.7.2 or tagged).
+Its `Toolbar` family makes `toolbar` wait/consume, and
 its `DataTable`/`Scrollbar`/`Drawer` intersect B3 `table`/`scroll-area` and B4
 `sheet`. If a batch's component family is under active upstream development,
 that component is moved to **waiting** — do not start or merge a local
@@ -379,9 +389,14 @@ Shared/hot files and protocol:
   and kit tests can be developed independently; screens owned by S2 slices wait
   for that slice or rebase after it.
 - **S2 coordination:** S2-A (PR #547) touches shell files, not these component
-  implementations; B0/B4 may start after S2-A merges. B1/B2 settings screen
-  edits coordinate with S2-B; B1/B3 workspace/work-navigation edits with
-  S2-C; all preview/gallery manifest edits coordinate with S2-D (S2-D changes
+  implementations; B0/B4 may start after S2-A merges. **After S2-A merges,
+  first pin `sg-v1.7.2` (`90f4233`) in a separate dependency-bump PR and run a
+  post-bump NativeShell/AppShell visual baseline review (left-nav scroll,
+  brand-search header, sidebarBlur ramp) before B0 captures shell-based
+  evidence; do not capture the pre-v1.7.2 shell as the S3 baseline.**
+  B1/B2 settings screen edits coordinate with S2-B; B1/B3 workspace/
+  work-navigation edits with S2-C; all preview/gallery manifest edits
+  coordinate with S2-D (S2-D changes
   `KitGallery`/`ComponentsPreview`; S3 re-generates after S2-D or S2-D merges
   first). Do not edit S2's shell files or `resizable*` in any S3 batch.
 - **No cross-batch fixes:** if a batch discovers a problem in another batch's
@@ -570,10 +585,13 @@ fork.
 > 3) 每个项的 Keel 真实用法、最小契约、测试与验收已在 Keel 的
 >    `openspec/changes/keel-sg-component-migration/design.md` §9 列出；
 >    需要的话我们可以按项开 issue 或 PR，也可以按你们节奏排期。
-> 4) 已看到 `sg-v1.7.1`（PR #80, tag `d1f1645`）修复 #79/#78/#76，感谢；
->    我们会在 S2-A 之后走单独的 pin bump 验收。也看到 **PR #81**
->    （`sg-v1.8.0` Batch 1, OPEN, built on v1.7.1）：Toolbar family、DataTable/
->    Tree/Scrollbar、Drawer（Sheet composition）等。想确认：预计哪个 tag 发布？
+> 4) 已看到 **`sg-v1.7.2`**（PR #82, tag `90f4233`, merged）的 NativeShell/
+>    AppShell 左导航滚动、brand/search overlay header、sidebarBlur ramp 变化，
+>    也包含 v1.7.1 的 #79/#78/#76 修复。我们会在 S2-A 之后 bump **v1.7.2**
+>    并做 post-bump NativeShell/AppShell 视觉复核。也看到 **PR #81**
+>    （`sg-v1.8.0` Batch 1, OPEN, still re-review, built on v1.7.1）：
+>    Toolbar family、DataTable/Tree/Scrollbar、Drawer（Sheet composition）等。
+>    想确认：预计哪个 tag 发布？是否会 rebase 到 v1.7.2？
 >    DataTable/Scrollbar 与现有 Table/ScrollArea 的关系（替代/补充），以及
 >    Drawer 与 Sheet 的推荐分工？在 tag 前 Keel 不会 pin 未发布 commit，也不
 >    会重复造本地实现；Toolbar 我们会标 wait/consume。
@@ -582,14 +600,17 @@ fork.
 > 6) Keel 侧原则：等上游版本/标签后再接，不 pin 未发布 commit；不过度在
 >    Keel 本地重画样式。32 个 sg 已有组件只做消费迁移，不麻烦上游开 PR。
 
-### 9.4 `sg-v1.7.1` released fixes — separate dependency bump after S2-A
+### 9.4 `sg-v1.7.2` latest bump (includes `sg-v1.7.1`) — separate dependency bump after S2-A
 
-`sg-v1.7.1` (PR #80, tag `d1f1645`) is published but **not** pinned by this
-change. After S2-A (#547) merges, a separate dependency-bump PR should pin
-`sg-v1.7.1` and verify the fixes as acceptance items (this also feeds S3):
+`sg-v1.7.2` (PR #82, tag `90f4233`, merged) is the latest published pin and
+**not** pinned by this change. After S2-A (#547) merges, a separate
+dependency-bump PR should pin **`sg-v1.7.2`** (not v1.7.1) and verify its
+changes plus the included v1.7.1 fixes as acceptance items (this also feeds
+S3):
 
-| Upstream fix | Benefit for Keel / S3 | Bump acceptance |
+| Upstream change | Benefit for Keel / S3 | Bump acceptance |
 |---|---|---|
+| v1.7.2 NativeShell/AppShell left-nav scroll + brand/search overlay header + sidebarBlur top ramp | Shell nav scroll reaches panel top, brand/search overlays content, progressive blur anchors correctly; **changes the NativeShell/AppShell visual baseline** | Post-bump packaged capture at 390/768/1024/1440 × light/dark: nav scroll top = panel top, first row clears header at offset 0, scrolled rows pass under header, top ramp = panel top, bottom ramp above footer, drawer/collapsed/mobile/safe-area preserved; UnifiedShell is unselected by S2 (PR-body note non-blocking) |
 | #79 reactive Badge/Dot/Button appearance props | Theme/appearance switches re-render those props without remount; S1/S2 visual baseline stays stable | Light/dark + runtime appearance toggle capture for Badge/Button/Dot; no stale prop snapshot; existing S1 contrast checks stay >=4.5 |
 | #78 Badge `info` tone | Keel can map/consume `info` directly in S1 adapters/gallery | Badge `info` tone renders/contrast in light/dark; no Keel tone override |
 | #78 NativeShell `collapseSidebar` label | TUI/a11y control label available; narrows S2's built-in-control gap | NativeShell sidebar collapse control has localized label in TUI/a11y tests; record what remains of the two P0 gaps |
@@ -597,13 +618,17 @@ change. After S2-A (#547) merges, a separate dependency-bump PR should pin
 | #76 monitor / arrow-up-right / log-out icons | More sg `IconName`s for product/gallery without Keel glyph fallback | `kit-icon-lint`/icon alias tests pass; product uses direct sg names; no fallback |
 
 Bump PR also updates `NOTICE`/smoke `SG_VERSION`, re-runs web/kit gates and
-theme-stock-equivalence; `sg-v1.7.1` tag must be pinned (never an untagged
-main). This planning PR does not touch the pin.
+theme-stock-equivalence; it pins the released tag **`90f4233`** (never an
+untagged main/branch). **Sequencing:** after S2-A, bump v1.7.2 → run the
+post-bump NativeShell/AppShell visual baseline review → only then B0 captures
+shell-based evidence. This planning PR does not touch the pin.
 
 ### 9.5 `sg-v1.8.0` Batch 1 / PR #81 — waiting policy (verified facts only)
 
-- Upstream **PR #81** is OPEN (`createdAt 2026-12-20T05:08Z`, head
-  `feat/sg-kit-batch1`, built on `sg-v1.7.1`). Its body/files add:
+- Upstream **PR #81** is OPEN and still in re-review (`createdAt
+  2026-12-20T05:08Z`, head `feat/sg-kit-batch1`, built on `sg-v1.7.1`; the
+  latest published pin is `sg-v1.7.2`, and PR #81 is not assumed rebased onto
+  it). Its body/files add:
   `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
   `Submenu` (`src/sg/kit/toolbar.tsx`); `DataTable`/`Tree`/`Scrollbar`
   (`src/sg/kit/data.tsx`/`layout-parts.tsx`); `Drawer` as a Sheet composition;
@@ -648,11 +673,13 @@ main). This planning PR does not touch the pin.
 | `sheet` vs `Drawer` | Adds `Drawer` as a right-edge default composition of the existing `Sheet` | B4.3 keeps `Sheet` migration; do not rewrite it as Drawer or duplicate Drawer. Reuse Drawer only if the released tag shows it replaces a Keel use case. | After tag; B4.3 pre-check. |
 | remaining 6 retained | Not mentioned in PR #81 body/files for `item`, `listbox`, `status`, `input-group`, `password-input`, `nav-stack` | Keep as §9.1 drafts; ask `#NSH-Solid-Glass` whether any is planned in v1.8.0/next; do not assume coverage. | Only after confirmed + tagged. |
 
-**Earliest tag policy:** PR #81 is not merged and no `sg-v1.8.0` tag exists.
-Keel MUST NOT pin `feat/sg-kit-batch1` or any commit; it waits for the actual
-release tag, then uses a separate dependency-bump PR (NOTICE/SG_VERSION/gates)
-before any waiting batch starts. If PR #81's API changes in review, the wait
-item is re-evaluated against the tagged surface, not a draft branch.
+**Earliest tag policy:** PR #81 is not merged and no `sg-v1.8.0` tag exists
+(the latest published pin is `sg-v1.7.2`). Keel MUST NOT pin
+`feat/sg-kit-batch1` or any commit; it waits for the actual release tag, then
+uses a separate dependency-bump PR (NOTICE/SG_VERSION/gates) before any
+waiting batch starts. If PR #81's API changes in review, or it is rebased onto
+v1.7.2, the wait item is re-evaluated against the tagged surface, not a draft
+branch.
 
 ## 10. Explicit non-goals and residuals
 
@@ -677,8 +704,10 @@ item is re-evaluated against the tagged surface, not a draft branch.
   migrate call sites to sg native contract, preserve a no-paint a11y/testID
   wrapper, or record accepted delta; do not add Keel restyle.
 - Upstream issue/PR creation and session messaging are not done here; only the
-  plan in §9 is recorded. `sg-v1.7.1` bump is a separate dependency PR after
-  S2-A (not this change). `sg-v1.8.0` is upstream PR #81 (OPEN, no tag): its
-  Toolbar/DataTable/Scrollbar/Drawer scope is recorded, `toolbar` is
-  wait/consume, and other coverage awaits `#NSH-Solid-Glass` confirmation;
-  waiting items are pinned only after a released tag.
+  plan in §9 is recorded. The **`sg-v1.7.2`** bump (`90f4233`) is a separate
+  dependency PR after S2-A (not this change), followed by the post-bump
+  NativeShell/AppShell visual baseline review. `sg-v1.8.0` is upstream PR #81
+  (OPEN, still re-review, no tag): its Toolbar/DataTable/Scrollbar/Drawer
+  scope is recorded, `toolbar` is wait/consume, and other coverage awaits
+  `#NSH-Solid-Glass` confirmation; waiting items are pinned only after a
+  released tag.

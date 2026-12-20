@@ -30,16 +30,19 @@ and does not edit issues or upstream.
   wait list/intersections and the `open-intelligent` follow-up note.
 - [x] 0.5 Ran `openspec validate keel-sg-component-migration --strict` and
   `git diff --check`.
-- [x] 0.6 Recorded upstream release update for planning: `sg-v1.7.1` published
-  (PR #80, tag `d1f1645`; #79 reactive Badge/Dot/Button appearance props, #78
-  Badge `info` tone + NativeShell collapseSidebar label + Tabs/CardTitle/
-  CardDescription testIDs, #76 icons) as separate bump benefits/acceptance
-  after S2-A; `sg-v1.8.0` Batch 1 is upstream **PR #81** (OPEN, created
-  2026-12-20T05:08Z, built on sg-v1.7.1) adding `Toolbar`/
-  `ToolbarGroup`/`ToolbarSeparator` (+ `MenuBar`/`MenuButton`/`Submenu`),
-  `DataTable`/`Tree`/`Scrollbar` and `Drawer` (Sheet composition); no tag yet.
-  `toolbar` moved from retained to wait/consume; no duplicate family draft;
-  no unreleased pin. Did not bump the pin or open upstream actions.
+- [x] 0.6 Recorded upstream release update for planning: latest **`sg-v1.7.2`**
+  published (PR #82, tag `90f4233`, merged; NativeShell/AppShell left-nav
+  scroll + brand/search overlay header + sidebarBlur ramp; UnifiedShell
+  unselected by S2 and non-blocking), including the v1.7.1 fixes (PR #80, tag
+  `d1f1645`; #79 reactive appearance props, #78 Badge info tone/NativeShell
+  collapseSidebar label/Tabs/CardTitle/CardDescription testIDs, #76 icons).
+  The separate bump after S2-A targets **v1.7.2**, then a post-bump
+  NativeShell/AppShell visual baseline review. `sg-v1.8.0` Batch 1 is upstream
+  **PR #81** (OPEN, still re-review, built on sg-v1.7.1, no tag) adding
+  `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` (+ `MenuBar`/`MenuButton`/
+  `Submenu`), `DataTable`/`Tree`/`Scrollbar` and `Drawer` (Sheet composition).
+  `toolbar` moved from retained to wait/consume; no duplicate family draft; no
+  unreleased pin. Did not bump the pin or open upstream actions.
 - [x] 0.7 Committed only the planning files with title
   `docs(sg): plan S3 component migration (#528) 🤖jixoai/keel@wedge1⌨️` and
   trailer `🤖 wedge1`; pushed `docs/s3-sg-component-plan` and opened the PR with
@@ -58,13 +61,22 @@ and does not edit issues or upstream.
   8/32/6+1; P2 counts/API/gate commands corrected. Re-ran
   `openspec validate --strict` and `git diff --check`; pushed the new head,
   did not merge.
+- [x] 0.9 Updated the latest-pin plan after `sg-v1.7.2` release: the separate
+  bump after S2-A now targets **v1.7.2** (`90f4233`, PR #82) instead of v1.7.1,
+  records NativeShell/AppShell left-nav scroll/brand-search header/sidebarBlur
+  ramp as post-bump visual baseline acceptance, and notes SafeArea/S2-A
+  sequencing. `sg-v1.8.0` PR #81 is still re-review/built on v1.7.1/no tag; no
+  unreleased pin. Revalidated strict/diff and pushed same branch; not merged.
 
 ## B0. Shared prerequisites (subagent `s3-b0-prereq`)
 
 - [ ] B0.0 由子代理 `s3-b0-prereq` 执行：先完整阅读本 change 的
   `proposal.md`/`design.md`/`spec.md`/`tasks.md` 与 S2-A 结果；只改 B0 文件清单
-  内文件；完成后在本 `tasks.md` tick 对应项并 commit（标题带
-  `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
+  内文件；如果 B0 证据涉及 NativeShell/AppShell 视觉基线，必须在 S2-A 合并后
+  先 bump `sg-v1.7.2`（`90f4233`，独立 dependency PR）并完成 post-bump
+  NativeShell/AppShell 视觉复核（左导航滚动、brand/search header、sidebarBlur
+  ramp），再做基线采集；不 pin 未发布 v1.8.0。完成后在本 `tasks.md` tick 对应项
+  并 commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
 - [ ] B0.1 As-is consumer lint baseline and scoping (NOT a green gate in B0):
   run `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs
   --self-test`; `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs
@@ -125,7 +137,9 @@ and does not edit issues or upstream.
   A/B/C axis checklists, fresh-context vision criteria and exact gate commands
   from `design.md` §7 (including `node scripts/kit-size-vocabulary.mjs
   --check` and `node scripts/theme-stock-equivalence.test.mjs`); no `/tmp`
-  paths or production writes.
+  paths or production writes. If the baseline includes NativeShell/AppShell,
+  record that S2-A merged → v1.7.2 bump → post-bump visual review happens
+  before capture; do not use the pre-v1.7.2 shell as the S3 baseline.
 - [ ] B0.7 Retained/waiting + upstream register: confirm the §9 table against
   source and land the register (no migrations, no upstream actions). Cover the
   **6 retained** (`input-group`, `item`, `listbox`, `nav-stack`,
@@ -135,17 +149,17 @@ and does not edit issues or upstream.
   pin unreleased commit” wording; no upstream repo/issue/PR/session changes
   until Owner confirmation.
 - [ ] B0.8 Upstream release gate and waiting register: record current tags
-  (`sg-v1.7.0` pinned; `sg-v1.7.1` published tag `d1f1645` → separate bump
-  after S2-A; `sg-v1.8.0` Batch 1 = upstream PR #81, OPEN, built on v1.7.1,
-  no tag yet). PR #81 adds `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` +
-  `MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`/`Scrollbar`, `Drawer`
-  (Sheet composition); record intersections with `toolbar`, `table`,
-  `scroll-area`, `sheet`. Before each batch check upstream tags/releases +
-  `#NSH-Solid-Glass` confirmation of coverage for the 32 and the 6 retained
-  items. Any active family goes to the waiting list with task wording
-  “等上游版本/标签后再接，不 pin 未发布 commit”; do not pin
-  `feat/sg-kit-batch1` or any commit, and do not duplicate upstream work. Do
-  not bump the pin or open upstream actions in B0.
+  (`sg-v1.7.0` pinned; latest published `sg-v1.7.2` tag `90f4233` → separate
+  bump after S2-A; `sg-v1.8.0` Batch 1 = upstream PR #81, OPEN, still
+  re-review, built on v1.7.1, no tag yet). PR #81 adds
+  `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
+  `Submenu`, `DataTable`/`Tree`/`Scrollbar`, `Drawer` (Sheet composition);
+  record intersections with `toolbar`, `table`, `scroll-area`, `sheet`. Before
+  each batch check upstream tags/releases + `#NSH-Solid-Glass` confirmation of
+  coverage for the 32 and the 6 retained items. Any active family goes to the
+  waiting list with task wording “等上游版本/标签后再接，不 pin 未发布 commit”;
+  do not pin `feat/sg-kit-batch1` or any commit, and do not duplicate upstream
+  work. Do not bump the pin or open upstream actions in B0.
 - [ ] B0.9 Verification: `nsh check` web+kit where applicable; new guards/tests
   pass; existing kit/import/theme/alignment gates stay green; `git diff
   --check`; commit/PR with marker + trailer, only B0 files, open for review
@@ -210,11 +224,11 @@ and does not edit issues or upstream.
   B1 harnesses/tests (`basic`, `container`, `p1-*`, `alignment` as affected).
 - [ ] B1.12 Upstream wait gate (`sg-v1.8.0`): before starting/merging, check
   upstream tags/releases and `#NSH-Solid-Glass` scope for B1's 10 components
-  (and use `sg-v1.7.1` Tabs/CardTitle/CardDescription testIDs only after the
-  separate bump is pinned). Any component family under active upstream
-  development moves to waiting — do not migrate it against sg-v1.7.0, do not
-  duplicate upstream work, do not pin unreleased; record “等上游版本/标签后再接，
-  不 pin 未发布 commit”.
+  (and use `sg-v1.7.2` Tabs/CardTitle/CardDescription testIDs only after the
+  separate v1.7.2 bump is pinned; PR #81 is still re-review/built on v1.7.1).
+  Any component family under active upstream development moves to waiting — do
+  not migrate it against sg-v1.7.0, do not duplicate upstream work, do not pin
+  unreleased; record “等上游版本/标签后再接，不 pin 未发布 commit”.
 - [ ] B1.13 Evidence + review: script-generated before/after report per
   changed file at 390/768/1024/1440 × light/dark (+ TUI where reachable),
   changed-file coverage `UNCOVERED=0`, `sourceDirtyAtCapture` recorded; no
@@ -327,7 +341,7 @@ and does not edit issues or upstream.
 - [ ] B3.5 `tabs.tsx`: DR sg `Tabs`/`Tab` data API; migrate `Tabs`/`Tab`/
   `TabsContent` (**8 product files / 133 Tabs/Tab symbols**) to items +
   conditional panels; delete `TabsContent` and old indicator/tab paint; update
-  TUI/web tests and gallery entries; verify after the separate sg-v1.7.1 bump
+  TUI/web tests and gallery entries; verify after the separate sg-v1.7.2 bump
   the Tabs item/testID behavior is available.
 - [ ] B3.6 `table.tsx`: **check PR #81 `DataTable`/`Tree` first**; spike sg
   Table vs Keel `columns`/`bare`/table parts and the released DataTable
@@ -351,7 +365,7 @@ and does not edit issues or upstream.
 - [ ] B3.9 Upstream wait gate (`sg-v1.8.0` / PR #81): before starting/merging,
   check upstream tags/releases and `#NSH-Solid-Glass` scope for B3's 6
   components: DataTable/Scrollbar intersection with `table`/`scroll-area`,
-  and Tabs/CardTitle/CardDescription testIDs from the separate sg-v1.7.1 bump
+  and Tabs/CardTitle/CardDescription testIDs from the separate sg-v1.7.2 bump
   (not an unreleased pin). Any family under active upstream work moves to
   waiting — no migration against sg-v1.7.0, no duplicate upstream work, no
   unreleased pin; record “等上游版本/标签后再接，不 pin 未发布 commit”.
@@ -455,14 +469,18 @@ and does not edit issues or upstream.
   layout preview legacy only after S2/S3; update base specs (`ui-kit`,
   `component-sizing`, `ui-alignment`, `ui-craft`, `localization`,
   `web-test-baseline`) in each batch PR that changes their contracts.
-- [ ] X.6 `sg-v1.7.1` dependency bump (separate PR after S2-A; not this
-  planning change): pin the released tag `d1f1645` (never untagged main),
-  update NOTICE/smoke `SG_VERSION`, re-run web/kit gates and
-  theme-stock-equivalence, and verify the bump acceptance in `design.md` §9.4
-  (#79 reactive Badge/Dot/Button appearance, #78 Badge info tone +
+- [ ] X.6 `sg-v1.7.2` dependency bump (separate PR after S2-A; not this
+  planning change): pin the released tag **`90f4233`** (latest published;
+  never untagged main), update NOTICE/smoke `SG_VERSION`, re-run web/kit gates
+  and `scripts/theme-stock-equivalence.test.mjs`, and verify both the v1.7.2
+  NativeShell/AppShell changes (left-nav scroll, brand/search overlay header,
+  sidebarBlur top ramp; UnifiedShell unselected/non-blocking) and the included
+  v1.7.1 fixes (#79 reactive Badge/Dot/Button appearance, #78 Badge info tone +
   NativeShell collapseSidebar label + Tabs/CardTitle/CardDescription testIDs,
-  #76 monitor/arrow-up-right/log-out icons). S3 batches run after this bump
-  may rely on those testIDs; before it, record selector workarounds.
+  #76 icons) in `design.md` §9.4. **Post-bump:** run the NativeShell/AppShell
+  visual baseline review before B0 captures shell-based evidence; S3 batches
+  may rely on the v1.7.2 testIDs only after this bump. Do not pin v1.8.0 until
+  PR #81 merges and a real tag exists.
 - [ ] X.7 `sg-v1.8.0` / PR #81 follow-up: wait until upstream PR #81 merges
   and a real `sg-v1.8.0` tag is cut; then a separate dependency-bump PR pins
   the tag (never `feat/sg-kit-batch1`/commit), updates NOTICE/SG_VERSION and

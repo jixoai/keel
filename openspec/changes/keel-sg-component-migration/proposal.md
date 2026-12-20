@@ -16,15 +16,18 @@ S1 and S2 have moved the boundary:
 - S1 (`keel-ui-sg-as-is`, PR #533; v0.28.0) deleted the 2B-1 visual overrides
   for Button/IconButton/Badge; 56/56 icons map directly to sg.
 - `sg-v1.7.0` (`66ab972`) is pinned on `origin/main` `e8ee0d1d` (v0.28.0).
-  Upstream has since published **`sg-v1.7.1`** (PR #80, tag `d1f1645`) with
-  fixes that benefit later Keel work: #79 reactive Badge/Dot/Button appearance
-  props; #78 Badge `info` tone, `NativeShell` collapseSidebar label,
-  Tabs/CardTitle/CardDescription `testID`s; #76
+  Upstream has since published the latest **`sg-v1.7.2`** (PR #82, tag
+  `90f4233`; merged) with NativeShell/AppShell left-navigation scroll,
+  brand/search header overlay and sidebarBlur ramp changes; `sg-v1.7.1`
+  (PR #80, tag `d1f1645`) is included in that line with #79 reactive
+  Badge/Dot/Button appearance props, #78 Badge `info` tone + `NativeShell`
+  collapseSidebar label + Tabs/CardTitle/CardDescription `testID`s, and #76
   monitor/arrow-up-right/log-out icons. This planning change does **not** bump
-  the pin; `sg-v1.7.1` is a separate dependency-bump PR after S2-A with its
-  own benefits/acceptance in `design.md` §9.4.
-- Upstream is also developing **`sg-v1.8.0` Batch 1 component families** in
-  **PR #81** (OPEN, created 2026-12-20T05:08Z, built on `sg-v1.7.1`). Its
+  the pin; the separate dependency-bump PR after S2-A targets **`sg-v1.7.2`**
+  (not v1.7.1) with its own benefits/acceptance in `design.md` §9.4.
+  UnifiedShell remains unselected by S2; its PR #82 note does not affect S2.
+- Upstream **`sg-v1.8.0` Batch 1** is **PR #81** (OPEN, still in re-review,
+  created 2026-12-20T05:08Z, built on `sg-v1.7.1`). Its
   body/files add `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` +
   `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`),
   `DataTable`/`Tree`/`Scrollbar`, `Drawer` (a Sheet composition), and other
@@ -119,10 +122,14 @@ reviewable batches without waiting for S4's token/style cleanup.
     collapse; TUI-readable/replaceable/hide collapse-appearance controls) are
     listed as P0 upstream requests; optional mobile bottom-bar-hide request is
     P2. A ready-to-send `#NSH-Solid-Glass` session briefing is included.
-  - **`sg-v1.7.1` benefits** (reactive appearance props, Badge `info` tone,
-    `NativeShell` collapseSidebar label, Tabs/CardTitle/CardDescription
-    `testID`s, new icons) are recorded as acceptance for a separate dependency
-    bump after S2-A, not implemented here.
+  - **`sg-v1.7.2` benefits** (latest pin: v1.7.1 reactive appearance props,
+    Badge `info` tone, `NativeShell` collapseSidebar label, Tabs/CardTitle/
+    CardDescription `testID`s, new icons, plus v1.7.2 NativeShell/AppShell
+    left-nav scroll/brand-search header/sidebarBlur ramp) are recorded as
+    acceptance for a separate dependency bump after S2-A, not implemented
+    here. After S2-A merges, bump **v1.7.2** first, then run the post-bump
+    NativeShell/AppShell visual baseline review before B0 captures evidence
+    that relies on shell chrome.
   - **`sg-v1.8.0` Batch 1 (PR #81, OPEN)** is now partly known: `Toolbar`
     family is already implemented there (remove toolbar from the “add family”
     drafts), while `DataTable`/`Tree`/`Scrollbar` and `Drawer` intersect B3
@@ -204,12 +211,15 @@ reviewable batches without waiting for S4's token/style cleanup.
   NativeShell gaps, the plan may intentionally wait for an upstream tag. Batch
   tasks must say so and must not pin an unreleased commit or create a parallel
   local implementation.
-- **Upstream churn (`sg-v1.7.1` / `sg-v1.8.0`).** `sg-v1.7.1` is already
+- **Upstream churn (`sg-v1.7.2` / `sg-v1.8.0`).** `sg-v1.7.2` is already
   published, so its fixes should be consumed via a separate bump PR (after
-  S2-A) before/while S3 lands; `sg-v1.8.0` Batch 1 component families are in
-  development, so starting a migration whose sg counterpart is being reworked
-  would duplicate upstream work or lock in soon-changed APIs. B0 defines the
-  per-batch upstream check and wait list; no unpinned commit is allowed.
+  S2-A) before/while S3 lands; after that bump, re-capture the NativeShell/
+  AppShell visual baseline because v1.7.2 changes the left-nav scroll,
+  brand-search header and sidebarBlur ramp. `sg-v1.8.0` Batch 1 (PR #81) is
+  still in re-review, so starting a migration whose sg counterpart is being
+  reworked would duplicate upstream work or lock in soon-changed APIs. B0
+  defines the per-batch upstream check and wait list; no unpinned commit is
+  allowed.
 
 ## Capabilities
 
@@ -267,7 +277,7 @@ where their requirements name migrated kit behavior (`ui-kit`,
   B0–B4 batch plan with
   files/tests/evidence/acceptance, conflict/order rules, and the
   upstream-contribution/communication section with issue/PR titles, minimal
-  contracts, acceptance and session briefing, plus the `sg-v1.7.1` bump
+  contracts, acceptance and session briefing, plus the `sg-v1.7.2` bump
   benefits/acceptance and the `sg-v1.8.0` Batch 1 wait policy.
 - `tasks.md` has actionable, assignable tasks per batch (including the
   "由子代理 X 执行 / only batch files / read plan / tick tasks & commit"
