@@ -35,14 +35,14 @@ Go 的 `internal/` 规则意味着这些包只能被模块 `github.com/jixoai/ke
 
 1. `store.Open(ctx, store.Config{...})` —— pgx 池（默认 24 连接，`internal/store/store.go:76`）。
 2. `kernel.NewPG(ctx, st.ControlDB())` —— 应用基础 schema 与内核迁移（`cmd/runtime/main.go:111`、
-   `internal/kernel/pg.go:68`）。
+   `internal/kernel/pg.go:99`）。
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` —— 账本对象；`OnCommit` 在不阻塞
-   写路径的前提下喂指标（`cmd/runtime/main.go:137`、`internal/kernel/kernel.go:629`）。
+   写路径的前提下喂指标（`cmd/runtime/main.go:155`、`internal/kernel/kernel.go:642`）。
 4. `servicehost.Boot(ctx, cfg)` —— 从租户文档解析默认 loadout，经服务图引擎应用，断言运行路径服务
-   全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:398`、
+   全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:418`、
    `internal/servicehost/host.go:254`）。
 5. `httpapi.New(httpapi.Config{...})` —— HTTP/SSE 壳从**服务实例**取投影与写路径句柄，而不是从全局
-   （`cmd/runtime/main.go:519`）。
+   （`cmd/runtime/main.go:539`）。
 
 `servicehost.Config` 就是嵌入面（`internal/servicehost/host.go:161`）：
 

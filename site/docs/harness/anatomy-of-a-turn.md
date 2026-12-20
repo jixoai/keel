@@ -24,14 +24,14 @@ process dies mid-turn.
 The client sends `{text, requestId?, delivery?, selection?, attachments?}`
 (`internal/httpapi/input_commit.go:34`). Both the input endpoint and the retry
 endpoint funnel into the same commit path, `commitUserInput`
-(`internal/httpapi/input_commit.go:61`), so the payload shape, the
+(`internal/httpapi/input_commit.go:65`), so the payload shape, the
 external-session pre-check and the kernel commit cannot drift apart between
 them.
 
 - The commit is **edge class**: it carries no lease fence. The kernel validates
   tenant/session/kind/idempotency-key, assigns the `seq`, and **queues the run
   in the same transaction** — an input can never be visible without a run
-  queued for it (`internal/httpapi/input_commit.go:61`, `docs/KERNEL.md` §2).
+  queued for it (`internal/httpapi/input_commit.go:65`, `docs/KERNEL.md` §2).
 - `requestId` is the durable idempotency key (`KeyRequest`): a retry of the
   same request returns the same submission and sequence, never a second
   message (`internal/kernel/validate.go:37`).
@@ -47,11 +47,11 @@ goroutine, bounded by a concurrency semaphore (`internal/agent/worker.go:170`).
 `Kernel.Claim` returns a `Lease`: the scope, the fencing token
 `owner@epoch`, the expiry, whether the run carries **pending input**, the
 previous attempt's **read watermark**, and whether this claim took over an
-expired one (`internal/kernel/kernel.go:137`, `internal/kernel/lease.go:16`).
+expired one (`internal/kernel/kernel.go:142`, `internal/kernel/lease.go:16`).
 
 The claim is what makes exactly-one-writer true: every commit of the attempt
 carries the token, and the kernel rejects a stale owner with
-`stale-epoch`/`lease-lost` (`internal/kernel/kernel.go:386`). The worker renews
+`stale-epoch`/`lease-lost` (`internal/kernel/kernel.go:393`). The worker renews
 the lease at `ttl/3` and cancels the attempt the moment renewal proves the
 claim is gone, so a superseded run cannot keep writing
 (`internal/agent/worker.go:327`).
@@ -173,7 +173,7 @@ failed settle so the input is retried and the run row records why
 
 The client's view is built from committed events only. The SSE endpoint emits
 them with `id: <seq>`; partials travel as frames without an id
-(`internal/httpapi/server.go:1173`, [Streaming and
+(`internal/httpapi/server.go:1145`, [Streaming and
 partials](/harness/streaming-and-partial)). `@keel/chat-surface` parses the
 payloads, projects them into turns/work segments/queue/decisions, and keeps
 `run.started`/`run.finished` as the turn boundaries

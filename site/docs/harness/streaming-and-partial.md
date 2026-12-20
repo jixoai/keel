@@ -16,30 +16,30 @@ The invariant is stated in the transport itself: a partial frame is not an
 event — it is never stored, never replayed and never carries an SSE `id`, so it
 cannot move a client's `Last-Event-ID` cursor, and a client that resumes from a
 cursor never sees a partial twice
-(`internal/httpapi/partials.go:5`, `internal/httpapi/server.go:1455`).
+(`internal/httpapi/partials.go:5`, `internal/httpapi/server.go:1427`).
 
 ## 2. The committed stream
 
-`streamEvents` (`internal/httpapi/server.go:1173`) does the following, in order:
+`streamEvents` (`internal/httpapi/server.go:1145`) does the following, in order:
 
 1. **tenant boundary first** — a foreign or missing session is a 404 *before*
    any SSE headers are written; a stream that would answer 200 with an empty
-   body and never end is rejected instead (`internal/httpapi/server.go:1193`).
+   body and never end is rejected instead (`internal/httpapi/server.go:1165`).
 2. **admission** — a token-bucket admitter bounds new streams with 429 +
    `Retry-After`, and the control lane takes a scheduler slot; exhaustion is
-   answered the same way (`internal/httpapi/server.go:1198`, `:1185`).
+   answered the same way (`internal/httpapi/server.go:1170`, `:1185`).
 3. **headers** — `text/event-stream`, `no-store`, `X-Accel-Buffering: no`, then
    an immediate flush so the client sees the stream is live.
 4. **wakeups** — the handler subscribes to the process hub, which is woken by
    PostgreSQL `LISTEN/NOTIFY` on commit; a five-second fallback timer covers a
    dropped notification, and a 15-second heartbeat keeps intermediaries from
-   reaping an idle stream (`internal/httpapi/hub.go:188`, `internal/httpapi/server.go:1313`).
+   reaping an idle stream (`internal/httpapi/hub.go:188`, `internal/httpapi/server.go:1285`).
 5. **frames** — committed events are written as
    `id: <seq>\nevent: <kind>\ndata: <payload>\n\n`; the `seq` is the resume
-   cursor (`internal/httpapi/server.go:1386`).
+   cursor (`internal/httpapi/server.go:1358`).
 
 Clients resume with `Last-Event-ID` (header) or `?after=` (query); both land on
-the same parser (`internal/httpapi/server.go:1184`). A non-streaming snapshot is
+the same parser (`internal/httpapi/server.go:1156`). A non-streaming snapshot is
 `GET /v1/sessions/{id}/events?after=&limit=`.
 
 ### What a client must do on gaps
@@ -77,7 +77,7 @@ committed while its run waits behind a full group slot answers **202** with a
 `Retry-After` when the ETA is known) instead of 429 — the durable input is not
 rejected, it is queued FIFO, and 429 stays reserved for the tenant quota and the
 memory ceiling so the queue cannot become an oversell channel
-(`internal/httpapi/server.go:573`, `internal/httpapi/server.go:643`, `internal/httpapi/server.go:1001`).
+(`internal/httpapi/server.go:565`, `internal/httpapi/server.go:635`, `internal/httpapi/server.go:973`).
 
 ## 4. Partials: the token-level bypass
 
@@ -92,7 +92,7 @@ harnessext.StreamTee            wraps the provider StreamFn; extracts text/think
    │                          internal/harnessext/streamtee.go:28
    ▼
 harnessext.PartialHub           process-local, per (tenant, session); bounded buffer (16)
-   │  Publish / Subscribe     internal/harnessext/turns.go:458, :386, :407
+   │  Publish / Subscribe     internal/harnessext/turns.go:460, :386, :407
    ▼
 harnessapi.PartialSource        adapts the hub to the HTTP frame type
    │                          internal/harnessapi/partials.go:16
@@ -107,7 +107,7 @@ Properties, verbatim from the design:
   `GET /events`; a reconnecting client cannot replay them
   (`internal/harnessext/doc.go`).
 - **droppable** — the hub is a bounded ring; a slow consumer drops frames
-  rather than blocking the producer (`internal/harnessext/turns.go:471`,
+  rather than blocking the producer (`internal/harnessext/turns.go:480`,
   `internal/httpapi/partials.go:28`).
 - **no cursor** — because the frame has no `id:`, `Last-Event-ID` is untouched;
   the committed `assistant.message` that follows is the authoritative copy and
@@ -119,7 +119,7 @@ Properties, verbatim from the design:
 
 If a process needs to know whether partials are flowing, the hub exposes
 counters (published, dropped, subscribers) through its `Stats`
-(`internal/harnessext/turns.go:528`).
+(`internal/harnessext/turns.go:537`).
 
 ## 5. Draining a stream
 

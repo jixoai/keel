@@ -14,21 +14,21 @@ Keel 在两种存储引擎下都是多租户。**PostgreSQL mount** 使用一个
 
 `tenants` 保存身份与边缘限额（`internal/store/schema.sql:5`），以及配置文档和每次写入都会变动的
 revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALTER` 追加，让既有库收敛而不是
-重建（`internal/store/schema.sql:966`）。
+重建（`internal/store/schema.sql:1202`）。
 
 ## 2. 行级安全默认开启
 
 - 应用不以表属主身份连接：它 `SET ROLE` 到专用非属主角色（`keel_app`，创建时
   `NOLOGIN NOSUPERUSER NOBYPASSRLS`），因为属主与超级用户会绕过 RLS（`internal/store/rls.go:46`、
-  `internal/store/rls.go:317`）。
+  `internal/store/rls.go:323`）。
 - 每张租户表都 `ENABLE` + `FORCE ROW LEVEL SECURITY`，并有一条 `tenant_isolation` 策略，其
   `USING`/`WITH CHECK` 把 `tenant_id` 与 `current_setting('app.tenant_id', true)` 比较。missing-ok
   形式让未设置的变量取 NULL，因此忘记谓词的查询返回**零行**而不是别的租户的数据；运维路径显式用
-  `app.bypass_rls = 'on'` 放行（`internal/store/rls.go:350`）。
+  `app.bypass_rls = 'on'` 放行（`internal/store/rls.go:356`）。
 - 受保护表清单只在一处维护（`internal/store/rls.go:66`）。`plugins` 被刻意排除：插件启用是进程事实而
   不是租户事实，租户角色在它上面没有任何授权（`internal/store/rls.go:54`）。
 - 迁移幂等、用 advisory lock 串行化、对并发目录写错误重试；无法创建角色的集群会**明确失败**，而不是
-  留着 `FORCE` RLS 却没有可用的角色（`internal/store/rls.go:173`）。
+  留着 `FORCE` RLS 却没有可用的角色（`internal/store/rls.go:179`）。
 - `postgres` mount 上的 `disable_rls = true` 是托管集群禁止 `CREATE ROLE` 时的显式逃生门，
   不会被推断出来。旧的 `KEEL_RLS=off` 输入已删除。
 
@@ -39,11 +39,11 @@ run 与事件预算在租户配置文档里；流、带宽与存储预算在 `te
 
 | 词汇 | 维度 | 执行点 | 拒绝方式 |
 |---|---|---|---|
-| 租户文档（`host.QuotaConfig`） | `runConcurrency`、`eventsPerMinute` | run 并发：持久放置闸门；事件速率：内核进程内 token bucket | `429`（`internal/httpapi/server.go:954`） |
+| 租户文档（`host.QuotaConfig`） | `runConcurrency`、`eventsPerMinute` | run 并发：持久放置闸门；事件速率：内核进程内 token bucket | `429`（`internal/httpapi/server.go:926`） |
 | `tenants` 配额列 | `quota_streams`、`quota_bytes_per_sec`、`quota_storage_bytes` | 进程边缘，在任何账本行存在之前 | `429` / `413`（`internal/quota/edge.go:9`） |
 
 run 并发由放置闸门做持久准入，内核只保留 event-rate 桶；这个分工是刻意的，一个 run 不会被计两次
-（`cmd/keel/serve.go:932`、`internal/quota/limits.go:227`）。存储的租户文档覆盖部署默认值，并以 2 秒
+（`cmd/keel/serve.go:947`、`internal/quota/limits.go:227`）。存储的租户文档覆盖部署默认值，并以 2 秒
 缓存重读（`internal/quota/limits.go:58`、`internal/quota/limits.go:244`）；读取或解析失败时拒绝准入而
 不是猜一个配额（`internal/quota/limits.go:20`）。存储配额是对 blobs 表的实时测量，所以删掉 blob 就真的
 释放配额（`internal/quota/edge.go:24`）。放置的细节见[放置与组](/zh/core/placement)。

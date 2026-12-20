@@ -50,11 +50,11 @@ Three clarifications that the source insists on (`internal/kernel/validate.go:34
   registry (every `task.*` kind and `fs.capture`) is owner-scoped while a run owns the fact, and may
   also be committed through the system lane when no run does — the initial task card exists before
   any run, and a capture job outlives the attempt that started it
-  (`internal/kernel/validate.go:64`).
+  (`internal/kernel/validate.go:67`).
 
 ## 2. Commit classes: who carries the fence
 
-`internal/kernel/kernel.go:323` defines four classes; a commit's class is a property of its kind,
+`internal/kernel/kernel.go:330` defines four classes; a commit's class is a property of its kind,
 not of the caller.
 
 | Class | Kinds | Fence (lease token) | Checked against |
@@ -67,11 +67,11 @@ not of the caller.
 The last class is the one that keeps "harness fact" from becoming "forged lease": a system-scoped
 commit is accepted only through the explicit system lane, so a harness-driven fact (a failed
 capture, a placement change, a notification ack) never has to fabricate an owner token
-(`internal/kernel/kernel.go:337`). A client cannot reach that lane at all: the edge endpoint is
+(`internal/kernel/kernel.go:344`). A client cannot reach that lane at all: the edge endpoint is
 exactly the `ClassEdge` entries.
 
 The edge whitelist is exactly the `ClassEdge` entries (`EdgeKinds()` in
-`internal/kernel/validate.go:129`), so `POST /v1/sessions/{id}/events` accepts `user.message` and
+`internal/kernel/validate.go:132`), so `POST /v1/sessions/{id}/events` accepts `user.message` and
 answers 400 for anything else; a cross-tenant or missing session answers 404. During a handoff
 drain, edge-scoped input still commits (that is how users keep typing while the process is being
 replaced) — the loop consumes it in whichever process owns the lease next
@@ -85,7 +85,7 @@ run row is never claimed.
 ## 3. Idempotency: one key, one scope
 
 A commit carries exactly one idempotency key, and the kind decides which space it lives in
-(`keyFor` in `internal/kernel/validate.go:231`):
+(`keyFor` in `internal/kernel/validate.go:237`):
 
 - `requestId` — `user.message`, `external.event`
 - `generationId` — `assistant.message`
@@ -95,7 +95,7 @@ A commit carries exactly one idempotency key, and the kind decides which space i
 - `task` — the six `task.*` kinds; `fs` — `fs.write`; `capture` / `capture-failed` — `fs.capture` /
   `fs.capture_failed`; `config` / `placement` / `supervision` / `guardrail` / `resume` /
   `notif-ack` / `notif-push` — the matching system-scoped kind
-  (`internal/kernel/kernel.go:254`)
+  (`internal/kernel/kernel.go:261`)
 - `compaction`, `run.started` and `run.failed` declare no key and must carry **none**; passing one
   is an error, not a silent ignore
 
@@ -111,12 +111,12 @@ The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial uniq
   the final log holds exactly one result per `toolCallId`. Replay-safe ≠ exactly-once, and the
   framework does not pretend otherwise (`docs/ARCHITECTURE.md:55`).
 - Comparing payloads ignores formatting: the same request with re-ordered keys or different
-  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:708`).
+  whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:714`).
 
 ## 4. Delivery: `queue` and `guide`
 
 `user.message.payload.delivery` is the durable contract between the edge (which writes the intent)
-and the loop (which consumes it) (`internal/kernel/validate.go:448`):
+and the loop (which consumes it) (`internal/kernel/validate.go:454`):
 
 - **`queue`** (the default; an absent field means `queue`, so old clients and old dumps keep
   working): the input enters the model context after the current run ends, at the next claim.
@@ -150,13 +150,13 @@ it to answer a harder question: **is any input still unanswered?**
   assistant carrying `inputSeqs`, inputs are judged by the watermark; from that point on,
   `inputSeqs` decides. `runs.pending_input` and `runs.read_watermark` survive a takeover precisely
   so a drain/kill/exit does not swallow unread input
-  (`internal/kernel/schema/0004-pending-input.sql:25`, `docs/HANDOFF.md:156`).
+  (`internal/store/schema.sql:543`, `docs/HANDOFF.md:156`).
 
 ## 6. Settling: the status policy
 
 The worker commits `run.finished` under the same lease before settling; a failed summary write does
 not change the run's terminal state. The status policy is `finishStatus`
-(`internal/kernel/validate.go:384`):
+(`internal/kernel/validate.go:390`):
 
 | Situation | Resulting run status |
 |---|---|
@@ -221,21 +221,21 @@ Those are run-row and process concerns; the log records facts a successor must b
 ## 8. Validation: what the kernel refuses
 
 The kernel validates payload shapes that a replay depends on, at commit time, because a bad payload
-in the log is permanent (`internal/kernel/validate.go:303`):
+in the log is permanent (`internal/kernel/validate.go:309`):
 
 - `user.message`: `text`/`requestId` must be strings if present; `delivery` must be exactly
   `queue`/`guide`; `selection` must be a JSON object; `retryOf` must be a non-negative integer.
   Unknown fields are allowed so the edge can carry metadata without a kernel change.
 - `assistant.message`: every `toolCall` block must have an `id` and a `name`, and no `id` may repeat
   inside the message — otherwise a result could no longer be attached to a unique call
-  (`internal/kernel/validate.go:303`).
+  (`internal/kernel/validate.go:309`).
 - `tool.result`: `payload.toolCallId` must equal the request's `toolCallId`, and the result must
-  point at a committed assistant call for that id (`internal/kernel/validate.go:354`).
+  point at a committed assistant call for that id (`internal/kernel/validate.go:360`).
 - `run.finished`: `status` must be one of `done`/`failed`/`cancelled`; counters must be
   non-negative integers when present; `toolTimings` must be an array of objects (never null)
-  (`internal/kernel/validate.go:487`).
+  (`internal/kernel/validate.go:493`).
 - `external.event`: the payload must name `backend` and `externalRef`, and `stateOwner` must be
-  `external` when present (`internal/kernel/validate.go:640`).
+  `external` when present (`internal/kernel/validate.go:646`).
 
 ## 9. Ask the server, do not guess
 
