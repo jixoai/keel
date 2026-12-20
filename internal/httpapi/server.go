@@ -840,6 +840,16 @@ func (s *Server) appendEvent(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, errKernelUnwired)
 		return
 	}
+	// A user.message accepted through this second edge door creates a pending
+	// Run, so it needs the same placement preflight as /input and triggerRun
+	// before commit; otherwise a fresh session's Run has no placement row and
+	// claim admission can only bounce it to placement_unavailable forever.
+	if body.Kind == string(kernel.KindUserMessage) && s.cfg.Placement != nil {
+		if err := s.cfg.Placement.Prepare(r.Context(), tenantID, sessionID); err != nil {
+			writeEnqueueError(w, err)
+			return
+		}
+	}
 	receipt, err := s.cfg.Edge.Commit(r.Context(), kernel.CommitRequest{
 		Scope:      kernel.Scope{TenantID: tenantID, SessionID: sessionID},
 		Kind:       kernel.EventKind(body.Kind),

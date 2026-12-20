@@ -138,3 +138,123 @@ func TestPGRetentionDeleteRacesConcurrentRequeueRun(t *testing.T) {
 		t.Fatalf("run_attempts after race = %d, want 1 (not partially deleted)", n)
 	}
 }
+
+// waitPGEpochShareWaiter waits until a backend is blocked on the shared tenant
+// stop epoch lock, proving retention reached the epoch before any session/Run
+// lock. The holder mimics BeginStop's exclusive epoch row lock.
+func waitPGEpochShareWaiter(t *testing.T, st *Store) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var n int
+		if err := st.ControlDB().QueryRow(context.Background(),
+			`SELECT count(*) FROM pg_stat_activity
+			  WHERE datname = current_database()
+			    AND state = 'active' AND wait_event_type = 'Lock'
+			    AND query LIKE '%FROM tenant_stop_epochs%'
+			    AND pid <> pg_backend_pid()`).Scan(&n); err != nil {
+			t.Fatalf("probe blocked epoch waiter: %v", err)
+		}
+		if n > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for retention to block on shared tenant stop epoch")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// TestPGRetentionTakesSharedStopEpochBeforeSessionLocks pins P2-1: retention
+// takes the shared tenant stop epoch before any session/Run lock, so it can
+// never hold a session while waiting for an epoch held by BeginStop (which
+// takes the exclusive epoch then locks sessions ascending). A concurrent
+// exclusive epoch holder makes retention wait before it touches the session.
+func TestPGRetentionTakesSharedStopEpochBeforeSessionLocks(t *testing.T) {
+	dsn := os.Getenv("KEEL_TEST_DSN")
+	if dsn == "" {
+		t.Skip("KEEL_TEST_DSN not set")
+	}
+	ctx := context.Background()
+	st, err := Open(ctx, Config{DSN: dsn})
+	if err != nil {
+		t.Fatalf("open PG store: %v", err)
+	}
+	t.Cleanup(st.Close)
+
+	tenant := lcTenant(t, st)
+	if err := st.EnsureTenantStopEpoch(ctx, tenant); err != nil {
+		t.Fatalf("ensure tenant stop epoch: %v", err)
+	}
+	session, card := lcSessionWithCard(t, st, tenant)
+	run, err := st.CreateRun(ctx, CreateRunRequest{
+		TenantID: tenant, SessionID: session, TaskID: card.TaskID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+	lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 1, &old)
+
+	// Connection 1 takes the exclusive epoch row lock exactly as BeginStop's
+	// incrementEpochExclusive does.
+	holder, err := st.ControlDB().Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin epoch holder: %v", err)
+	}
+	defer holder.Rollback(ctx)
+	var epoch int64
+	if err := holder.QueryRow(ctx,
+		`SELECT epoch FROM tenant_stop_epochs WHERE tenant_id = $1 FOR UPDATE`, tenant).Scan(&epoch); err != nil {
+		t.Fatalf("lock tenant stop epoch exclusively: %v", err)
+	}
+
+	pruneCh := make(chan struct {
+		res PruneRunHistoryResult
+		err error
+	}, 1)
+	go func() {
+		res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+		pruneCh <- struct {
+			res PruneRunHistoryResult
+			err error
+		}{res, err}
+	}()
+	waitPGEpochShareWaiter(t, st)
+
+	// With retention blocked on the epoch it must not already hold the candidate
+	// session lock: a third connection can take it NOWAIT immediately.
+	probe, err := st.ControlDB().Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin session probe: %v", err)
+	}
+	var probed uuid.UUID
+	if err := probe.QueryRow(ctx,
+		`SELECT session_id FROM sessions WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE NOWAIT`,
+		tenant, session).Scan(&probed); err != nil {
+		_ = probe.Rollback(ctx)
+		t.Fatalf("retention held a session lock while waiting on the stop epoch: %v", err)
+	}
+	if err := probe.Rollback(ctx); err != nil {
+		t.Fatalf("rollback session probe: %v", err)
+	}
+	select {
+	case early := <-pruneCh:
+		t.Fatalf("retention completed while epoch was exclusively held: %+v err=%v", early.res, early.err)
+	default:
+	}
+
+	if err := holder.Rollback(ctx); err != nil {
+		t.Fatalf("release epoch lock: %v", err)
+	}
+	done := <-pruneCh
+	if done.err != nil {
+		t.Fatalf("retention after epoch release: %v", done.err)
+	}
+	if done.res.Runs != 1 {
+		t.Fatalf("retention result = %+v, want 1 pruned run", done.res)
+	}
+	if _, err := st.GetRunRecord(ctx, tenant, run.Run.RunID); err == nil {
+		t.Fatal("old terminal run survived retention after epoch release")
+	}
+}

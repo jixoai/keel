@@ -16,9 +16,9 @@ import (
 
 // Run/attempt history retention defaults. Non-terminal Runs/Attempts and their
 // queue rows are never pruned; terminal history keeps an audit window of 90
-// days (configurable, minimum 30), batches process a tenant in bounded pages,
-// and a retained stop batch keeps its replay identity for at least
-// max(stopReplayWindow, 24h).
+// days (configurable, minimum 30), stop batches retire together with the Runs
+// they protect once all are expired and unguarded, and a retained stop batch
+// keeps its replay identity for at least max(stopReplayWindow, 24h).
 const (
 	RunRetentionDefault  = 90 * 24 * time.Hour
 	RunRetentionMinimum  = 30 * 24 * time.Hour
@@ -28,8 +28,9 @@ const (
 
 // PruneRunHistoryOptions tunes retention. Retention=0 uses 90d (values below
 // 30d are clamped to the minimum); StopReplayWindow=0 uses 24h (the effective
-// window is always max(configured, 24h)); BatchSize caps runs considered in
-// one transaction.
+// window is always max(configured, 24h)); BatchSize is retained for callers but
+// the sweep locks its full candidate set globally and visits every candidate,
+// so a small value can never starve a later page.
 type PruneRunHistoryOptions struct {
 	Retention        time.Duration
 	StopReplayWindow time.Duration
@@ -77,238 +78,6 @@ func (s *Store) PruneRunHistory(ctx context.Context, tenantID uuid.UUID, opts Pr
 		return nil
 	})
 	return out, err
-}
-
-func (e *lcEngine) pruneRunHistory(ctx context.Context, opts PruneRunHistoryOptions) (PruneRunHistoryResult, error) {
-	var out PruneRunHistoryResult
-	now := e.now()
-	cutoff := now.Add(-opts.Retention)
-	replayCutoff := now.Add(-opts.StopReplayWindow)
-
-	// 1. Delete eligible stop batches together with their run_cancels. A batch
-	// stays while its replay window is open, while any target Run is still
-	// inside the retention window, or while its scope_run_id Run is still inside
-	// the retention window (empty/run-scoped batches therefore protect the Run).
-	type batchRow struct {
-		stopID     uuid.UUID
-		scopeRunID *uuid.UUID
-		createdAt  time.Time
-	}
-	q := fmt.Sprintf(`SELECT stop_id, scope_run_id, created_at FROM stop_batches
-		WHERE tenant_id = %s ORDER BY created_at, stop_id`, e.d.p(1))
-	rows, err := e.tx.Query(ctx, q, e.d.uuidArg(e.tenantID))
-	if err != nil {
-		return out, fmt.Errorf("store: list stop batches for retention: %w", err)
-	}
-	var batches []batchRow
-	for rows.Next() {
-		var (
-			rawStop, rawScope any
-			createdRaw        any
-		)
-		if err := rows.Scan(&rawStop, &rawScope, &createdRaw); err != nil {
-			rows.Close()
-			return out, err
-		}
-		stopID, err := uuidFromAny(rawStop)
-		if err != nil {
-			rows.Close()
-			return out, err
-		}
-		b := batchRow{stopID: stopID, createdAt: e.scanTime(createdRaw)}
-		if rawScope != nil {
-			if sid, err := uuidFromAny(rawScope); err == nil && sid != uuid.Nil {
-				b.scopeRunID = &sid
-			}
-		}
-		batches = append(batches, b)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return out, err
-	}
-	rows.Close()
-
-	for _, b := range batches {
-		if !b.createdAt.Before(replayCutoff) {
-			continue
-		}
-		// Lock every Run the batch references through run_cancels or its
-		// scope_run_id (session -> run order, matching RequeueRun and Run
-		// creation) before deciding. A target Run that is still live/recent or
-		// protected by lineage or another retained batch keeps the whole batch
-		// and its tombstones; otherwise deleting the batch would strip a guarded
-		// Run's durable cancel fence.
-		ids := make([]uuid.UUID, 0, 4)
-		seenIDs := make(map[uuid.UUID]struct{}, 4)
-		if b.scopeRunID != nil {
-			seenIDs[*b.scopeRunID] = struct{}{}
-			ids = append(ids, *b.scopeRunID)
-		}
-		qr := fmt.Sprintf(`SELECT run_id FROM run_cancels WHERE tenant_id = %s AND stop_id = %s`,
-			e.d.p(1), e.d.p(2))
-		rows, err := e.tx.Query(ctx, qr, e.d.uuidArg(e.tenantID), e.d.uuidArg(b.stopID))
-		if err != nil {
-			return out, fmt.Errorf("store: list stop batch target runs: %w", err)
-		}
-		for rows.Next() {
-			var raw any
-			if err := rows.Scan(&raw); err != nil {
-				rows.Close()
-				return out, err
-			}
-			rid, err := uuidFromAny(raw)
-			if err != nil {
-				rows.Close()
-				return out, err
-			}
-			if _, dup := seenIDs[rid]; dup {
-				continue
-			}
-			seenIDs[rid] = struct{}{}
-			ids = append(ids, rid)
-		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return out, err
-		}
-		rows.Close()
-		sort.Slice(ids, func(i, j int) bool { return ids[i].String() < ids[j].String() })
-		locked, err := e.lockRunsForRetention(ctx, ids)
-		if err != nil {
-			return out, err
-		}
-		keep := false
-		for _, rid := range ids {
-			run, ok := locked[rid]
-			if !ok {
-				continue
-			}
-			// Any target or scope Run still live, nonterminal or inside the
-			// retention window keeps the batch.
-			if !TerminalRunStatus(run.Status) || !run.UpdatedAt.Before(cutoff) {
-				keep = true
-				break
-			}
-			guarded, err := e.runRetentionGuardedExcludingStop(ctx, rid, b.stopID)
-			if err != nil {
-				return out, err
-			}
-			if guarded {
-				keep = true
-				break
-			}
-		}
-		if keep {
-			continue
-		}
-		dc := fmt.Sprintf(`DELETE FROM run_cancels WHERE tenant_id = %s AND stop_id = %s`,
-			e.d.p(1), e.d.p(2))
-		tag, err := e.tx.Exec(ctx, dc, e.d.uuidArg(e.tenantID), e.d.uuidArg(b.stopID))
-		if err != nil {
-			return out, fmt.Errorf("store: delete expired run cancels: %w", err)
-		}
-		out.Cancels += tag.RowsAffected()
-		db := fmt.Sprintf(`DELETE FROM stop_batches WHERE tenant_id = %s AND stop_id = %s`,
-			e.d.p(1), e.d.p(2))
-		tag, err = e.tx.Exec(ctx, db, e.d.uuidArg(e.tenantID), e.d.uuidArg(b.stopID))
-		if err != nil {
-			return out, fmt.Errorf("store: delete expired stop batch: %w", err)
-		}
-		out.StopBatches += tag.RowsAffected()
-	}
-
-	// 2. Prune terminal Runs leaf-first in bounded, cursor-paginated passes.
-	// Each pass visits every expired terminal candidate once (no first-page
-	// starvation); a pass with progress repeats so a parent unblocked by a leaf
-	// deleted earlier is visited on the next pass. A pass with no progress
-	// terminates the sweep.
-	for pass := 0; pass < 64; pass++ {
-		progress := false
-		var (
-			haveCursor bool
-			cursorAt   time.Time
-			cursorID   uuid.UUID
-		)
-		for {
-			var qc string
-			var args []any
-			if haveCursor {
-				qc = fmt.Sprintf(`SELECT run_id, updated_at FROM runs
-					WHERE tenant_id = %s AND status IN ('done', 'failed', 'canceled')
-					  AND updated_at < %s
-					  AND (updated_at > %s OR (updated_at = %s AND run_id > %s))
-					ORDER BY updated_at, run_id LIMIT %s`,
-					e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4), e.d.p(5), e.d.p(6))
-				args = []any{e.d.uuidArg(e.tenantID), e.d.timeArg(cutoff),
-					e.d.timeArg(cursorAt), e.d.timeArg(cursorAt), e.d.uuidArg(cursorID), opts.BatchSize}
-			} else {
-				qc = fmt.Sprintf(`SELECT run_id, updated_at FROM runs
-					WHERE tenant_id = %s AND status IN ('done', 'failed', 'canceled')
-					  AND updated_at < %s
-					ORDER BY updated_at, run_id LIMIT %s`,
-					e.d.p(1), e.d.p(2), e.d.p(3))
-				args = []any{e.d.uuidArg(e.tenantID), e.d.timeArg(cutoff), opts.BatchSize}
-			}
-			rows, err := e.tx.Query(ctx, qc, args...)
-			if err != nil {
-				return out, fmt.Errorf("store: select retention candidates: %w", err)
-			}
-			type candidate struct {
-				runID uuid.UUID
-				at    time.Time
-			}
-			var candidates []candidate
-			for rows.Next() {
-				var raw any
-				var rawAt any
-				if err := rows.Scan(&raw, &rawAt); err != nil {
-					rows.Close()
-					return out, err
-				}
-				id, err := uuidFromAny(raw)
-				if err != nil {
-					rows.Close()
-					return out, err
-				}
-				candidates = append(candidates, candidate{runID: id, at: e.scanTime(rawAt)})
-			}
-			if err := rows.Err(); err != nil {
-				rows.Close()
-				return out, err
-			}
-			rows.Close()
-			if len(candidates) == 0 {
-				break
-			}
-			for _, cand := range candidates {
-				cursorAt, cursorID, haveCursor = cand.at, cand.runID, true
-				guarded, err := e.runRetentionGuarded(ctx, cand.runID)
-				if err != nil {
-					return out, err
-				}
-				if guarded {
-					out.Skipped++
-					continue
-				}
-				deleted, res, err := e.pruneRunCluster(ctx, cand.runID, cutoff)
-				if err != nil {
-					return out, err
-				}
-				if deleted {
-					progress = true
-					out.Runs += res.Runs
-					out.Attempts += res.Attempts
-					out.Cancels += res.Cancels
-					out.QueueRows += res.QueueRows
-				}
-			}
-		}
-		if !progress {
-			break
-		}
-	}
-	return out, nil
 }
 
 // runRetentionGuarded evaluates every guard before any child row is touched.
@@ -419,32 +188,12 @@ func (e *lcEngine) lockRunsForRetention(ctx context.Context, runIDs []uuid.UUID)
 
 // pruneRunCluster deletes one unguarded terminal Run in FK order:
 // run_cancels -> session_run_queue -> run_attempts -> runs, then clears session
-// pointers to it. No cascade is assumed anywhere.
+// pointers to it. No cascade is assumed anywhere. The caller already holds the
+// shared stop epoch and every session/Run lock in global order, so this only
+// re-checks under those locks and never acquires another lock.
 func (e *lcEngine) pruneRunCluster(ctx context.Context, runID uuid.UUID, cutoff time.Time) (bool, PruneRunHistoryResult, error) {
 	var out PruneRunHistoryResult
-	// Resolve and lock session -> Run before re-checking. A concurrent
-	// RequeueRun takes the same locks, so it either commits first (the Run is
-	// no longer terminal and we skip) or waits until the cluster is gone.
-	var rawSession any
-	q0 := fmt.Sprintf(`SELECT session_id FROM runs WHERE tenant_id = %s AND run_id = %s`,
-		e.d.p(1), e.d.p(2))
-	if err := e.tx.QueryRow(ctx, q0, e.d.uuidArg(e.tenantID), e.d.uuidArg(runID)).Scan(&rawSession); err != nil {
-		if errors.Is(err, storage.ErrNotFound) || errors.Is(err, ErrNotFound) {
-			return false, out, nil
-		}
-		return false, out, fmt.Errorf("store: locate prune run session: %w", err)
-	}
-	sessionID, err := uuidFromAny(rawSession)
-	if err != nil {
-		return false, out, err
-	}
-	if _, err := e.lockSession(ctx, sessionID); err != nil {
-		if errors.Is(err, storage.ErrNotFound) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrNoSession) {
-			return false, out, nil
-		}
-		return false, out, fmt.Errorf("store: lock prune session: %w", err)
-	}
-	run, err := e.getRun(ctx, runID, true)
+	run, err := e.getRun(ctx, runID, false)
 	if errors.Is(err, ErrRunNotFound) {
 		return false, out, nil
 	}
@@ -454,7 +203,7 @@ func (e *lcEngine) pruneRunCluster(ctx context.Context, runID uuid.UUID, cutoff 
 	if !TerminalRunStatus(run.Status) || !run.UpdatedAt.Before(cutoff) {
 		return false, out, nil
 	}
-	// Re-evaluate guards with the session/Run locks held.
+	// Re-evaluate guards with the pre-acquired session/Run locks held.
 	guarded, err := e.runRetentionGuarded(ctx, runID)
 	if err != nil {
 		return false, out, err

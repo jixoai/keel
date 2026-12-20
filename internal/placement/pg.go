@@ -492,6 +492,25 @@ func (s *PGStore) ReleasePlacement(ctx context.Context, tenantID, sessionID uuid
 	})
 }
 
+func (s *PGStore) ExpireWorkerPlacements(ctx context.Context, workerID string) (int64, error) {
+	if workerID == "" {
+		return 0, errors.New("placement: expire worker placements requires a worker id")
+	}
+	var n int64
+	err := s.inTx(ctx, func(tx storage.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`UPDATE session_placement
+			    SET lease_until = now() - interval '1 second', updated_at = now()
+			  WHERE worker_id = $1 AND lease_until > now()`, workerID)
+		if err != nil {
+			return fmt.Errorf("placement: expire worker placements: %w", err)
+		}
+		n = tag.RowsAffected()
+		return nil
+	})
+	return n, err
+}
+
 // lockPlacementTenant serialises admissions and promotions for one tenant.
 // The tenant quota is a cross-group sum and promotion must happen exactly once,
 // so both paths take this one transaction-scoped advisory lock.

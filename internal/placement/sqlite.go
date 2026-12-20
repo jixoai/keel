@@ -563,6 +563,44 @@ func (s *SQLiteStore) ReleasePlacement(ctx context.Context, tenantID, sessionID 
 	})
 }
 
+func (s *SQLiteStore) ExpireWorkerPlacements(ctx context.Context, workerID string) (int64, error) {
+	if workerID == "" {
+		return 0, errors.New("placement: expire worker placements requires a worker id")
+	}
+	if s.tenants == nil {
+		return 0, fmt.Errorf("placement: SQLite store is not wired: %w", storage.ErrUnsupported)
+	}
+	tenants, err := s.tenants.ListInitializedTenantIDs(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("placement: list tenants for placement expiry: %w", err)
+	}
+	var (
+		total int64
+		errs  []error
+	)
+	for _, tenantID := range tenants {
+		tenantID := tenantID
+		err := s.inTx(ctx, tenantID, func(tx storage.Tx) error {
+			now := sqliteNowMicros()
+			expired := now - int64(time.Second/time.Microsecond)
+			tag, err := tx.Exec(ctx,
+				`UPDATE session_placement
+				    SET lease_until = ?2, updated_at = ?3
+				  WHERE tenant_id = ?4 AND worker_id = ?1 AND lease_until > ?2`,
+				workerID, expired, now, tenantID.String())
+			if err != nil {
+				return fmt.Errorf("placement: expire worker placements: %w", err)
+			}
+			total += tag.RowsAffected()
+			return nil
+		})
+		if err != nil {
+			errs = append(errs, fmt.Errorf("tenant %s: %w", tenantID, err))
+		}
+	}
+	return total, errors.Join(errs...)
+}
+
 // sqliteCheckGroupTx refuses a group that cannot take the write. Retired and
 // missing are the same refusal (there is no target); draining is distinct
 // because the group comes back after its sessions finish.

@@ -324,6 +324,73 @@ func TestPlacementHTTPAdmitOK(t *testing.T) {
 	}
 }
 
+// TestPlacementHTTPEventsPreflight pins P1-2: POST /v1/sessions/{id}/events
+// with user.message applies Placement.Prepare before Edge.Commit. A fresh
+// session gets a placement row at accept time so the pending Run is claimable
+// in one claim instead of bouncing to placement_unavailable forever.
+func TestPlacementHTTPEventsPreflight(t *testing.T) {
+	f := newPlacementFixture(t, placementFixtureOptions{defaultGroupRuns: 2})
+	session := f.session(t)
+
+	res := f.post(t, "/v1/sessions/"+session.String()+"/events", map[string]any{
+		"kind":    "user.message",
+		"payload": map[string]any{"text": "edge hello", "requestId": "edge-fresh"},
+	})
+	if res.code != http.StatusCreated {
+		t.Fatalf("POST /events = %d %v, want 201", res.code, res.body)
+	}
+	placed, err := f.runtime.Service.Store().GetPlacement(context.Background(), f.tenant, session)
+	if err != nil {
+		t.Fatalf("placement after /events: %v", err)
+	}
+	if placed.WorkerID != f.workerID {
+		t.Fatalf("placement worker = %q, want %q", placed.WorkerID, f.workerID)
+	}
+	if status, groupID, _ := f.runRow(t, session); status != "pending" || groupID != nil {
+		t.Fatalf("pre-claim /events run = status %q group %v, want pending/no-group", status, groupID)
+	}
+	lease := f.mustClaim(t, session)
+	if !lease.PendingInput {
+		t.Fatalf("claim after /events = %+v, want pending input", lease)
+	}
+	if status, groupID, _ := f.runRow(t, session); status != "running" || groupID == nil {
+		t.Fatalf("claimed /events run = status %q group %v, want running with group", status, groupID)
+	}
+}
+
+// TestPlacementHTTPEventsRecoversMissingPlacement pins the recovery half: a
+// pending Run stranded without a placement row (accepted before the edge
+// preflight) becomes claimable after a user.message POST /events commits and
+// runs the placement preflight.
+func TestPlacementHTTPEventsRecoversMissingPlacement(t *testing.T) {
+	f := newPlacementFixture(t, placementFixtureOptions{defaultGroupRuns: 2})
+	session := f.session(t)
+	if err := f.st.EnqueueRun(context.Background(), f.tenant, session); err != nil {
+		t.Fatalf("enqueue pending run without placement: %v", err)
+	}
+	if _, err := f.runtime.Service.Store().GetPlacement(context.Background(), f.tenant, session); err == nil {
+		t.Fatal("fixture unexpectedly has a placement before /events")
+	}
+	res := f.post(t, "/v1/sessions/"+session.String()+"/events", map[string]any{
+		"kind":    "user.message",
+		"payload": map[string]any{"text": "recover", "requestId": "edge-recover"},
+	})
+	if res.code != http.StatusCreated {
+		t.Fatalf("POST /events recovery = %d %v, want 201", res.code, res.body)
+	}
+	if _, err := f.runtime.Service.Store().GetPlacement(context.Background(), f.tenant, session); err != nil {
+		t.Fatalf("placement after recovery /events: %v", err)
+	}
+	lease := f.mustClaim(t, session)
+	if lease.Scope.SessionID != session {
+		t.Fatalf("recovered claim = %+v, want session %s", lease, session)
+	}
+	status, groupID, _ := f.runRow(t, session)
+	if status != "running" || groupID == nil {
+		t.Fatalf("recovered run = status %q group %v, want running with group", status, groupID)
+	}
+}
+
 // TestPlacementHTTPGroupFullClaimQueues pins the claim-time full-group path:
 // HTTP accepts and durably commits both inputs; the second claim is the point
 // that queues it with a block reason, FIFO position and ETA, and promotion

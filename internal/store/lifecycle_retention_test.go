@@ -439,32 +439,174 @@ func TestLifecycleRetentionKeepsOldBatchForLineageGuardedTarget(t *testing.T) {
 				t.Fatalf("guarded target old batch found=%v err=%v, want retained", found, err)
 			}
 
-			// Once the child is old too, leaf-first pruning removes the child; the
-			// parent stays protected by its batch for that pass (the batch guard
-			// was evaluated while the child still existed). The next sweep sees
-			// the parent unguarded, retires the batch/cancels, then the parent.
+			// Once the child is old too, the set-based fixpoint retires the old
+			// batch together with its tombstone and leaf-first prunes the child
+			// then the parent in the same sweep; no mutual lineage/batch cycle.
 			lcTouchRun(t, st, tenant, child.Run.RunID, old)
 			res, err = st.PruneRunHistory(context.Background(), tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
 			if err != nil {
 				t.Fatalf("prune after child old: %v", err)
 			}
-			if res.Runs != 1 || res.StopBatches != 0 {
-				t.Fatalf("first follow-up prune = %+v, want child pruned and guarded parent/batch kept", res)
+			if res.Runs != 2 || res.StopBatches != 1 || res.Cancels != 1 {
+				t.Fatalf("follow-up prune = %+v, want child+parent+batch+cancel removed", res)
 			}
-			if _, err := st.GetRunRecord(context.Background(), tenant, parent.Run.RunID); err != nil {
-				t.Fatalf("guarded parent pruned before batch could retire: %v", err)
-			}
-			res, err = st.PruneRunHistory(context.Background(), tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
-			if err != nil {
-				t.Fatalf("prune parent after guard clears: %v", err)
-			}
-			if res.Runs != 1 || res.StopBatches != 1 {
-				t.Fatalf("final prune = %+v, want parent and stop batch removed", res)
+			if _, err := st.GetRunRecord(context.Background(), tenant, parent.Run.RunID); err == nil {
+				t.Fatal("parent survived after batch and child could retire jointly")
 			}
 			if _, found, _ := st.GetStopBatch(context.Background(), tenant, "retention-lineage-batch"); found {
 				t.Fatal("old batch survived after its guarded target pruned")
 			}
 		})
+	}
+}
+
+// TestLifecycleRetentionRetiresStopBatchCycles pins the P1-1 set-retirement
+// regressions: mutually referencing expired batches, duplicate empty
+// run-scoped batches, and a root/subtree batch targeting both parent and child
+// all retire completely in one sweep instead of locking each other forever.
+func TestLifecycleRetentionRetiresStopBatchCycles(t *testing.T) {
+	for name, st := range lifecycleBackends(t) {
+		t.Run(name+"/duplicate-empty-run-scoped-batches", func(t *testing.T) {
+			ctx := context.Background()
+			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+			tenant := lcTenant(t, st)
+			session, card := lcSessionWithCard(t, st, tenant)
+			run, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 0, &old)
+			first, err := st.BeginStop(ctx, BeginStopRequest{
+				TenantID: tenant, RequestID: "dup-empty-1",
+				Scope: StopScope{Kind: StopScopeRun, RunID: &run.Run.RunID},
+			})
+			if err != nil || len(first.Targets) != 0 {
+				t.Fatalf("first empty stop = %+v err=%v", first, err)
+			}
+			second, err := st.BeginStop(ctx, BeginStopRequest{
+				TenantID: tenant, RequestID: "dup-empty-2",
+				Scope: StopScope{Kind: StopScopeRun, RunID: &run.Run.RunID},
+			})
+			if err != nil || len(second.Targets) != 0 {
+				t.Fatalf("second empty stop = %+v err=%v", second, err)
+			}
+			lcTouchBatch(t, st, tenant, first.StopID, old)
+			lcTouchBatch(t, st, tenant, second.StopID, old)
+			res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("prune duplicate empty batches: %v", err)
+			}
+			if res.Runs != 1 || res.StopBatches != 2 {
+				t.Fatalf("duplicate empty prune = %+v, want 1 run / 2 batches", res)
+			}
+			if n := lcCount(t, st, tenant, `SELECT count(*) FROM stop_batches WHERE tenant_id = $1`); n != 0 {
+				t.Fatalf("stop_batches after duplicate empty prune = %d, want 0", n)
+			}
+		})
+
+		t.Run(name+"/overlapping-target-batches", func(t *testing.T) {
+			ctx := context.Background()
+			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+			tenant := lcTenant(t, st)
+			session, card := lcSessionWithCard(t, st, tenant)
+			run, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			lcSetRun(t, st, tenant, run.Run.RunID, RunStatusRunning, 1, nil)
+			lcInsertAttempt(t, st, tenant, RunAttemptRecord{
+				AttemptID: uuid.New(), RunID: run.Run.RunID, Owner: "w1", LeaseEpoch: 1,
+				Status: AttemptStatusRunning, LeaseUntil: ptrTime(time.Now().UTC().Add(time.Hour)),
+			})
+			first, err := st.BeginStop(ctx, BeginStopRequest{
+				TenantID: tenant, RequestID: "overlap-1",
+				Scope: StopScope{Kind: StopScopeSession, SessionID: &session},
+			})
+			if err != nil || len(first.Targets) != 1 {
+				t.Fatalf("first overlapping stop = %+v err=%v", first, err)
+			}
+			second, err := st.BeginStop(ctx, BeginStopRequest{
+				TenantID: tenant, RequestID: "overlap-2",
+				Scope: StopScope{Kind: StopScopeSession, SessionID: &session},
+			})
+			if err != nil || len(second.Targets) != 1 {
+				t.Fatalf("second overlapping stop = %+v err=%v", second, err)
+			}
+			lcSetRun(t, st, tenant, run.Run.RunID, RunStatusCanceled, 1, &old)
+			lcTouchBatch(t, st, tenant, first.StopID, old)
+			lcTouchBatch(t, st, tenant, second.StopID, old)
+			res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("prune overlapping batches: %v", err)
+			}
+			if res.Runs != 1 || res.StopBatches != 2 || res.Cancels != 2 || res.Attempts != 1 {
+				t.Fatalf("overlapping prune = %+v, want 1 run / 2 batches / 2 cancels / 1 attempt", res)
+			}
+			for _, table := range []string{"runs", "run_cancels", "stop_batches", "run_attempts"} {
+				if n := lcCount(t, st, tenant, `SELECT count(*) FROM `+table+` WHERE tenant_id = $1`); n != 0 {
+					t.Fatalf("%s after overlapping prune = %d, want 0", table, n)
+				}
+			}
+		})
+
+		for _, scopeKind := range []string{"root_run", "session_subtree"} {
+			scopeKind := scopeKind
+			t.Run(name+"/"+scopeKind+"-same-batch-parent-child", func(t *testing.T) {
+				ctx := context.Background()
+				old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+				tenant := lcTenant(t, st)
+				parentSession, parentCard := lcSessionWithCard(t, st, tenant)
+				parent, err := st.CreateRun(ctx, CreateRunRequest{
+					TenantID: tenant, SessionID: parentSession, TaskID: parentCard.TaskID,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				childSession, childCard := lcSessionWithCard(t, st, tenant)
+				child, err := st.CreateRun(ctx, CreateRunRequest{
+					TenantID: tenant, SessionID: childSession, TaskID: childCard.TaskID,
+					ParentRunID: &parent.Run.RunID, RootRunID: &parent.Run.RunID,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if scopeKind == "session_subtree" {
+					lcExec(t, st, tenant, func(ctx context.Context, e *lcEngine) error {
+						q := fmt.Sprintf(`UPDATE sessions SET spawn_parent_session_id = %s
+							WHERE tenant_id = %s AND session_id = %s`,
+							e.d.p(1), e.d.p(2), e.d.p(3))
+						_, err := e.tx.Exec(ctx, q, e.d.uuidArg(parentSession),
+							e.d.uuidArg(tenant), e.d.uuidArg(childSession))
+						return err
+					})
+				}
+				scope := StopScope{Kind: StopScopeRootRun, RunID: &parent.Run.RunID}
+				if scopeKind == "session_subtree" {
+					scope = StopScope{Kind: StopScopeSessionSubtree, SessionID: &parentSession}
+				}
+				stopRes, err := st.BeginStop(ctx, BeginStopRequest{
+					TenantID: tenant, RequestID: "lineage-" + scopeKind, Scope: scope,
+				})
+				if err != nil || len(stopRes.Targets) != 2 {
+					t.Fatalf("stop parent+child = %+v err=%v, want 2 targets", stopRes, err)
+				}
+				lcSetRun(t, st, tenant, parent.Run.RunID, RunStatusDone, 0, &old)
+				lcSetRun(t, st, tenant, child.Run.RunID, RunStatusDone, 0, &old)
+				lcTouchBatch(t, st, tenant, stopRes.StopID, old)
+				res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+				if err != nil {
+					t.Fatalf("prune same-batch parent/child: %v", err)
+				}
+				if res.Runs != 2 || res.StopBatches != 1 || res.Cancels != 2 {
+					t.Fatalf("same-batch parent/child prune = %+v, want 2 runs / 1 batch / 2 cancels", res)
+				}
+				for _, table := range []string{"runs", "run_cancels", "stop_batches"} {
+					if n := lcCount(t, st, tenant, `SELECT count(*) FROM `+table+` WHERE tenant_id = $1`); n != 0 {
+						t.Fatalf("%s after same-batch parent/child prune = %d, want 0", table, n)
+					}
+				}
+			})
+		}
 	}
 }
 

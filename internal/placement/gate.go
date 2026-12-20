@@ -257,6 +257,13 @@ func (g *Gate) Prepare(ctx context.Context, tenantID, sessionID uuid.UUID) error
 	return err
 }
 
+// ExpireWorkerPlacements hands this runtime's placement leases over on drain:
+// every live lease it owns becomes expired so the successor can adopt it
+// immediately instead of waiting out the TTL. The placement row itself is kept.
+func (g *Gate) ExpireWorkerPlacements(ctx context.Context) (int64, error) {
+	return g.service.ExpireWorkerPlacements(ctx, g.workerID)
+}
+
 // Admit places an unplaced session (strategy pack by default) and admits its
 // run: a slot when the group has room, otherwise a durable FIFO queue entry
 // with position and ETA. The tenant quota is a typed *CapacityError (hard

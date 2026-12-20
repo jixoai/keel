@@ -339,6 +339,24 @@ func (m *MemStore) ReleasePlacement(_ context.Context, tenantID, sessionID uuid.
 	return nil
 }
 
+func (m *MemStore) ExpireWorkerPlacements(_ context.Context, workerID string) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := m.now()
+	expired := now.Add(-time.Second)
+	var n int64
+	for key, current := range m.placements {
+		if current.WorkerID != workerID || !current.LeaseUntil.After(now) {
+			continue
+		}
+		current.LeaseUntil = expired
+		current.UpdatedAt = now
+		m.placements[key] = current
+		n++
+	}
+	return n, nil
+}
+
 func (m *MemStore) AdmitRun(_ context.Context, req admitWrite) (Admission, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

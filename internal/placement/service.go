@@ -216,6 +216,17 @@ func (s *Service) Leave(ctx context.Context, req LeaveRequest) (Placement, error
 	return current, nil
 }
 
+// ExpireWorkerPlacements expires every live placement lease held by workerID.
+// A draining runtime calls it once it has stopped claiming: the placement rows
+// stay (so the successor can adopt them through claim admission instead of
+// hitting placement_unavailable) and any worker may adopt them immediately.
+func (s *Service) ExpireWorkerPlacements(ctx context.Context, workerID string) (int64, error) {
+	if workerID == "" {
+		return 0, errors.New("placement: expire worker placements requires a worker id")
+	}
+	return s.store.ExpireWorkerPlacements(ctx, workerID)
+}
+
 // Seek returns a migration plan; it moves nothing. The caller drives the plan:
 // drain the old group, then let the new group rebuild the session from the
 // event ledger (no process state is copied).

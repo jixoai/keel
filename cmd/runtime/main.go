@@ -233,6 +233,18 @@ func main() {
 			// Wake the SSE drainer (flush committed events, hint a reconnect,
 			// close at the configured rate) and stop claiming.
 			runtimeDrain.BeginMode(mode, deadline)
+			// Expire this runtime's placement leases so the successor can adopt
+			// them without waiting for the TTL once it takes over the sessions.
+			go func() {
+				expireCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				expired, err := placementRT.Gate.ExpireWorkerPlacements(expireCtx)
+				if err != nil {
+					log.Warn("expire placement leases on drain", "err", err)
+				} else if expired > 0 {
+					log.Info("expired placement leases on drain", "expired", expired)
+				}
+			}()
 			if mode == handoff.ModeShutdown {
 				// Shutdown: in-flight runs may be abandoned; their leases
 				// expire and the next process recovers the sessions.
