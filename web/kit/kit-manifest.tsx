@@ -78,14 +78,6 @@ const demoNav = () => (
     {demoNavRow("更新预览构建脚本")}
   </View>
 );
-const demoList = () => (
-  <View style={{ padding: space.md, gap: space.xs }}>
-    <Text style={{ fontSize: typeScale.xs, fontWeight: weight.semibold, color: color.mutedForeground }}>工作项</Text>
-    {demoNavRow("设计评审 · 2 个变体", true)}
-    {demoNavRow("浮层结果图层 · 键盘关闭")}
-    {demoNavRow("三 Player 无 iframe 画布")}
-  </View>
-);
 const demoMain = () => (
   <View style={{ padding: space.lg, gap: space.md }}>
     <View style={{ gap: space.xxs }}>
@@ -1048,28 +1040,6 @@ export const KIT_MANIFEST: KitEntry[] = [
     states: TRIO,
   },
   {
-    name: "ResizablePane",
-    wide: true,
-    group: "layout",
-    base: {
-      testID: "gallery-resizable-pane",
-      persist: false,
-      mainMinWidthPx: 320,
-    },
-    compose: () => ({
-      leftNav: { children: demoNav() },
-      secondaryNav: { children: demoList() },
-      extensionRail: { children: demoContext() },
-      main: demoMain(),
-    }),
-    states: [
-      { id: "default" },
-      { id: "empty", props: { secondaryNav: null, extensionRail: null } },
-      { id: "error", props: { leftNav: { children: text("左导航"), collapsed: true } } },
-    ],
-    note: "三栏容器：拖拽 / 键盘调整 / 双击复位，支持窄屏折叠。",
-  },
-  {
     name: "Sidebar",
     group: "layout",
     base: { collapsed: false, persist: false },
@@ -1115,26 +1085,6 @@ export const KIT_MANIFEST: KitEntry[] = [
       { id: "error", props: { defaultSidebarCollapsed: true } },
     ],
     note: "工作区壳层：标题栏 + 侧栏 + 主区 + 右侧上下文。",
-  },
-  {
-    name: "SettingsShell",
-    wide: true,
-    group: "block",
-    base: {
-      sections: [
-        { id: "general", label: "通用", icon: "settings" },
-        { id: "model", label: "模型", icon: "spark" },
-      ],
-      breadcrumb: ["设置", "通用"],
-      persist: false,
-      children: text("内容列 max-w-4xl"),
-    },
-    states: [
-      { id: "default" },
-      { id: "empty", props: { children: null } },
-      { id: "error", props: { section: "model" } },
-    ],
-    note: "设置壳层：图标栏（68→268）+ 内容卡 + 面包屑。",
   },
   {
     name: "ConversationColumn",

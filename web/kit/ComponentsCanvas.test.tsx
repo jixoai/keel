@@ -1,5 +1,6 @@
 import { expect, open, test } from "nsh/test";
 import { resolvedEntrySource } from "./ComponentsPreview";
+import { KIT_MANIFEST } from "./kit-manifest";
 import { CANVAS_CAMERA_ORIGIN, CANVAS_CARD_STEP_KEYS, CANVAS_FOCUS_INSET, canvasSchemeFromSearch, cardStepIndex, clampCamera, fitCamera, fitScale, focusOffset, pinchAt, pinchTouches, resizeCamera, wheelScale, zoomAt, zoomFloor, type Camera } from "./preview/components-canvas";
 
 const anchorDrift = (camera: Camera, anchor: { x: number; y: number }, next: Camera) => {
@@ -128,6 +129,12 @@ test("wheelScale uses reciprocal zoom steps without round-trip drift", () => {
 
 test("resolved alias reports its generated registry source", () => {
   expect(resolvedEntrySource("kit", "ResizablePanelGroup")).toBe("../src/ui/kit/index");
+});
+
+test("S2-B deleted the settings shell and the settings pane container", () => {
+  const names = KIT_MANIFEST.map((entry) => entry.name);
+  expect(names).not.toContain("SettingsShell");
+  expect(names).not.toContain("ResizablePane");
 });
 
 test("pinchAt keeps the trackpad centroid fixed and applies the host's fractional delta", () => {

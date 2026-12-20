@@ -8,6 +8,7 @@
 // views.
 import { afterEach, expect, open, test } from "nsh/test";
 import { openPrimaryNav, openSettings } from "./shell-test-helpers";
+import { openSettingsSection } from "./settings-test-helpers";
 import { setLocale } from "nsh/i18n";
 
 afterEach(() => setLocale(null));
@@ -38,10 +39,7 @@ const openPlugins = async () => {
   await app.waitFor("id:session-list");
   await openSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
-  await app.press("id:settings-group-skills");
-  await app.press("id:settings-section-plugins");
+  await openSettingsSection(app, "plugins");
   await app.press("label:打开插件页");
   await app.waitFor("text:已装插件");
   return app;
@@ -110,10 +108,7 @@ test("TUI: 服务端 data / unavailable / failed 路由仍走原兜底", async (
   await app.waitFor("id:session-list");
   await openSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
-  await app.press("id:settings-group-skills");
-  await app.press("id:settings-section-plugins");
+  await openSettingsSection(app, "plugins");
   await app.press("label:打开插件页");
   await app.waitFor("text:已装插件");
 
@@ -137,10 +132,7 @@ test("TUI: loading 路由显示装载面，不显示失败面", async () => {
   await app.waitFor("id:session-list");
   await openSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
-  await app.press("id:settings-group-skills");
-  await app.press("id:settings-section-plugins");
+  await openSettingsSection(app, "plugins");
   await app.press("label:打开插件页");
   await app.waitFor("text:已装插件");
 
@@ -159,10 +151,7 @@ test("TUI: [data, chunk] 多路由选择 chunk，而不是 data 失败面", asyn
   await app.waitFor("id:session-list");
   await openSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
-  await app.press("id:settings-group-skills");
-  await app.press("id:settings-section-plugins");
+  await openSettingsSection(app, "plugins");
   await app.press("label:打开插件页");
   await app.waitFor("text:已装插件");
 

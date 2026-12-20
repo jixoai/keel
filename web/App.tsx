@@ -54,7 +54,13 @@ import { WorkNavigation } from "./src/screens/work-navigation";
 import { WorkDraftPanel } from "./src/screens/work-draft-panel";
 import { workDraft } from "./src/data/work-draft";
 import { SessionStatusPane } from "./src/screens/session-status-pane";
-import { SettingsScreen } from "./src/screens/settings";
+import {
+  activeSettingsGroup,
+  activeSettingsSection,
+  openSettingsGroup,
+  SettingsScreen,
+} from "./src/screens/settings";
+import { settingsSecondaryNav } from "./src/screens/settings-secondary-nav";
 import {
   primaryNavCollapsedNow,
   primaryNavPreferenceRestored,
@@ -718,9 +724,10 @@ function DeleteConfirm() {
  * `keel:shell:primary-nav-collapsed` read settled, because NativeShell
  * snapshots `defaultCollapsed` once in its body; the stored `"1"` must be in
  * place before its first render. All wrapped routes use `contentMode="fill"`:
- * the pages own their bounded height and internal scrolling. `secondaryNav` is
- * deliberately absent until S2-B; workspace/settings content stays mounted
- * inside fill until S2-B/C. */
+ * the pages own their bounded height and internal scrolling. On `/settings`
+ * the shell's secondary column is the settings groups (S2-B); the page owns
+ * the section tabs and the content. The phone layout (≤767, forceMobile) hides
+ * that column, so the same groups stay reachable in the content home. */
 function ProductShell() {
   return (
     <If
@@ -739,6 +746,11 @@ function ProductShell() {
         toolbarLeading={singleColumn() && workspaceHeaderVisible() ? <WorkspaceBackAction /> : undefined}
         labels={shellLabels()}
         contentMode="fill"
+        secondaryNav={
+          appRoute() === "settings"
+            ? settingsSecondaryNav(activeSettingsSection(), activeSettingsGroup(), openSettingsGroup)
+            : undefined
+        }
         // The window is opaque (`nsh.json` has no `transparent`): sg's
         // INTEGRATION §5 says an opaque window draws no system material and a
         // consumer without blur "must" opt into the fallback explicitly.

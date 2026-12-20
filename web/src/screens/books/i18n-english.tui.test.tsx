@@ -4,6 +4,7 @@
 // global header actions stay as data.
 import { afterEach, expect, open, test } from "nsh/test";
 import { mobileItem, openPrimaryNav, openSettings } from "../shell-test-helpers";
+import { openSettingsSection } from "../settings-test-helpers";
 import { setLocale } from "nsh/i18n";
 
 const en = () => setLocale("en");
@@ -21,8 +22,7 @@ const app = (width = 1440, height = width <= 767 ? 844 : 900) => {
 const openIdentity = async (view: Awaited<ReturnType<typeof app>>) => {
   await openSettings(view);
   await view.waitFor("id:settings-page");
-  await view.press("id:settings-group-team");
-  await view.press("id:settings-section-team");
+  await openSettingsSection(view, "team");
   await view.waitFor("id:settings-chapters");
   await view.press("id:settings-open-identity");
   await view.waitFor("id:identity-index");
@@ -40,8 +40,7 @@ const openBotDetail = async (view: Awaited<ReturnType<typeof app>>) => {
 const openRecords = async (view: Awaited<ReturnType<typeof app>>) => {
   await openSettings(view);
   await view.waitFor("id:settings-page");
-  await view.press("id:settings-group-team");
-  await view.press("id:settings-section-team");
+  await openSettingsSection(view, "team");
   await view.waitFor("id:settings-chapters");
   await view.press("id:settings-open-records");
   await view.waitFor("id:records-head");
@@ -223,8 +222,7 @@ test("English: Settings → Appearance is translated", async () => {
   const view = await app();
   await openSettings(view);
   await view.waitFor("id:settings-page");
-  await view.press("id:settings-group-appearance");
-  await view.press("id:settings-section-appearance");
+  await openSettingsSection(view, "appearance");
   await view.waitFor("id:settings-appearance");
   const page = view.texts().join("\n");
   expect(page).toContain("Back to workspace");
@@ -386,9 +384,7 @@ test("English: 390 Records cards and the detail sheet are translated", async () 
   const view = await app(390);
   await openSettings(view);
   await view.waitFor("id:settings-page");
-  if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
-  await view.press("id:settings-group-team");
-  if (view.shows("id:settings-section-team")) await view.press("id:settings-section-team");
+  await openSettingsSection(view, "team");
   await view.waitFor("id:settings-chapters");
   await view.press("id:settings-open-records");
   await view.waitFor("id:records-head");

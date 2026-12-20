@@ -2,9 +2,11 @@
 //
 // These cases pin the one mapping every surface reads: six groups, every
 // section in exactly one group, the group's first section as its default, and
-// the settings-specific pure geometry (phone one-column, desktop three-column).
-// A section added without a group, a duplicate id, or a group with no section
-// fails here before a screen can draw an empty rail.
+// the settings-specific pure geometry (the phone one-column band; S2-B moved
+// the desktop groups into NativeShell's secondary column, so only the phone
+// breakpoint remains a frame concern). A section added without a group, a
+// duplicate id, or a group with no section fails here before a screen can draw
+// an empty rail.
 import { expect, test } from "nsh/test";
 import {
   DEFAULT_SETTINGS_SECTION,
@@ -21,7 +23,6 @@ import {
 } from "./settings-nav";
 import {
   settingsPhoneLayout,
-  settingsThreeColumnLayout,
   SETTINGS_PHONE_MAX_WINDOW_PX,
 } from "./settings-frame";
 
@@ -82,13 +83,14 @@ test("settings IA: the capability page is a read-only deployment section, not a 
   }
 });
 
-test("settings layout: phone is one column, desktop is the three-column band", () => {
+test("settings layout: phone is one content column; 768+ shares the shell secondary column", () => {
   expect(SETTINGS_PHONE_MAX_WINDOW_PX).toBe(768);
   expect(settingsPhoneLayout(390)).toBe(true);
   expect(settingsPhoneLayout(767)).toBe(true);
+  // NativeShell keeps the phone layout only through 767; from 768 its
+  // non-mobile layout shows the groups secondary column and this frame draws
+  // the section tabs beside it. There is no separate 1280/768 rail branch.
   expect(settingsPhoneLayout(768)).toBe(false);
-  expect(settingsThreeColumnLayout(1023)).toBe(false);
-  expect(settingsThreeColumnLayout(1024)).toBe(false);
-  expect(settingsThreeColumnLayout(1279)).toBe(false);
-  expect(settingsThreeColumnLayout(1280)).toBe(true);
+  expect(settingsPhoneLayout(1024)).toBe(false);
+  expect(settingsPhoneLayout(1280)).toBe(false);
 });

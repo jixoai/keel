@@ -72,8 +72,11 @@ MUST NOT 出现裸 session id、MUST NOT 出现任何演示/演示数据入口�
 
 ### Requirement: 设置面
 
-设置 MUST 为分栏结构（icon rail 68→268 + 内容卡 + 面包屑 + 内容列 max-w-4xl），分区
-至少：通用、外观、模型与 Provider、密钥、插件、快捷键、关于。
+设置 MUST 挂在 NativeShell 的二级导航上：全局主侧栏保持可见，设置分组由
+`secondaryNav`（`SETTINGS_GROUPS`）承载，内容区为 h-12 面包屑 + 分区页签 +
+max-w-4xl 内容列；390/手机隐藏二级列，由内容首页承载分组、分区入口与返回路径。
+不保留独立分组栏、分区栏或内容卡。分区至少：通用、外观、模型与 Provider、密钥、
+插件、快捷键、关于。
 模型/Provider MUST 以结构化表单呈现；原始 JSON 只在「高级」折叠内。
 密钥 MUST 只输入不回读。
 
@@ -94,7 +97,7 @@ MUST NOT 出现裸 session id、MUST NOT 出现任何演示/演示数据入口�
 ### Requirement: 同等结构与回归
 
 同一份代码 MUST 同时服务 web 与 TUI；既有 TUI 验收（7 条）MUST 保持绿，
-且新增：外壳布局、设置分栏、插件入口三条断言。
+且新增：外壳布局、设置二级导航与页签、插件入口三条断言。
 
 #### Scenario: 结构一致
 - **WHEN** 分别在 web 与 TUI 打开同一会话

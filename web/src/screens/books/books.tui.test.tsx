@@ -25,6 +25,7 @@ import {
   primaryNavLabel,
   sidebarItem,
 } from "../shell-test-helpers";
+import { openSettingsSection } from "../settings-test-helpers";
 
 /** These screens' copy is asserted in Chinese; pin the engine locale before the
  * app mounts (the app itself follows the system locale by default). */
@@ -65,9 +66,7 @@ const openManagement = async (
   void mobile;
   await openSettings(view);
   await view.waitFor("id:settings-page");
-  if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
-  await view.press("id:settings-group-team");
-  if (view.shows("id:settings-section-team")) await view.press("id:settings-section-team");
+  await openSettingsSection(view, "team");
   await view.waitFor("id:settings-chapters");
   await view.press(`id:settings-open-${chapter}`);
 };
@@ -107,16 +106,12 @@ test("TUI: NativeShell 是全局壳，章节只留四个日常项；身份/记�
   expect(phone.shows("id:native-more-panel >> label:员工")).toBe(false);
   await phone.press(morePanelItem("settings"));
   await phone.waitFor("id:settings-page");
-  await phone.press("id:settings-back-section");
-  await phone.press("id:settings-group-account");
-  await phone.press("id:settings-section-account");
+  await openSettingsSection(phone, "account");
   await phone.waitFor("id:settings-live");
   expect(phone.shows("id:settings-logout")).toBe(true);
-  await phone.press("id:settings-back-section");
-  await phone.press("id:settings-group-team");
+  await openSettingsSection(phone, "team");
   // A one-section group no longer renders a duplicate tab strip on a phone;
   // the group press lands on its default section.
-  if (phone.shows("id:settings-section-team")) await phone.press("id:settings-section-team");
   await phone.waitFor("id:settings-chapters");
   expect(phone.shows("id:settings-todo")).toBe(true);
   expect(phone.shows("id:settings-open-identity")).toBe(true);
@@ -333,9 +328,7 @@ test("TUI: 390 页头主操作独占一行，不挤压标题", async () => {
   await openMoreSheet(phone);
   await phone.press(morePanelItem("settings"));
   await phone.waitFor("id:settings-page");
-  if (phone.shows("id:settings-back-section")) await phone.press("id:settings-back-section");
-  await phone.press("id:settings-group-team");
-  if (phone.shows("id:settings-section-team")) await phone.press("id:settings-section-team");
+  await openSettingsSection(phone, "team");
   await phone.waitFor("id:settings-chapters");
   await phone.press("id:settings-open-records");
   await phone.waitFor("id:records-head");
@@ -805,9 +798,7 @@ test("TUI: 英文与语言切换——身份界面双语，设置里的选择即
   });
   await openSettings(view);
   await view.waitFor("id:settings-page");
-  if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
-  await view.press("id:settings-group-team");
-  if (view.shows("id:settings-section-team")) await view.press("id:settings-section-team");
+  await openSettingsSection(view, "team");
   await view.waitFor("id:settings-chapters");
   await view.press("id:settings-open-identity");
   await view.waitFor("id:identity-index");
@@ -825,9 +816,7 @@ test("TUI: 英文与语言切换——身份界面双语，设置里的选择即
   // Settings → Appearance: switching to 中文 updates the same surface at once.
   await openSettings(view);
   await view.waitFor("id:settings-page");
-  if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
-  await view.press("id:settings-group-appearance");
-  await view.press("id:settings-section-appearance");
+  await openSettingsSection(view, "appearance");
   await view.waitFor("id:settings-appearance");
   expect(view.texts()).toContain("Language");
   await view.press("label:中文");

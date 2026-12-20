@@ -207,7 +207,6 @@ import {
   RadioGroup,
   Select,
   Separator,
-  SETTINGS_SECTION_STORAGE_KEY,
   Skeleton,
   Spinner,
   Switch,
@@ -271,8 +270,14 @@ export type { SettingsSection } from "./settings-nav";
 
 const isSection = (value: string): value is SettingsSection => isSettingsSection(value);
 
-/** The group whose sections the middle column lists. It follows the open
- * section, so the rail and the page cannot name different groups. */
+/** The device's remembered section (survives the process). The key keeps its
+ * historical value so an existing installation opens where it left off. */
+const SETTINGS_SECTION_STORAGE_KEY = "zcode-settings-last-section";
+
+/** The group the settings secondary navigation highlights when no section is
+ * open (the settings home): the last group the reader visited. It follows the
+ * open section otherwise, so the shell column and the page cannot name
+ * different groups. */
 const settingsGroup = signal<SettingsGroup>("models");
 
 const selectSection = (section: SettingsSection) => {
@@ -295,8 +300,9 @@ const chooseSection = (sectionId: string) => {
   });
 };
 
-/** A group entry in the settings home: open its first section. */
-const chooseGroup = (group: SettingsGroup) => {
+/** A group entry in the settings home or the shell's secondary column: open
+ * its first section through the same choose path (signals, URL, storage). */
+export const openSettingsGroup = (group: SettingsGroup) => {
   chooseSection(defaultSectionOfGroup(group));
 };
 
@@ -307,7 +313,14 @@ const routeSettingsSection = (): SettingsSection | null => {
 };
 
 /** The section body the page frame draws; null renders the home instead. */
-const activeSettingsSection = (): SettingsSection | null => routeSettingsSection();
+export const activeSettingsSection = (): SettingsSection | null => routeSettingsSection();
+
+/** The group the shell's secondary column highlights: the open section's
+ * group, or the last visited group on the settings home. */
+export const activeSettingsGroup = (): SettingsGroup => {
+  const section = activeSettingsSection();
+  return section !== null ? settingsGroupOf(section) : settingsGroup();
+};
 
 // ---- the document draft ---------------------------------------------------
 
@@ -7863,9 +7876,10 @@ function SettingsSectionGate(props: { section: SettingsSection; children: JSX.El
 }
 
 /** The standalone settings page. The workspace (and its open session) waits
- * underneath. The frame is the navigation: groups on the left, the open
- * group's sections in the middle, one section on the right; the URL
- * (`/settings/<section>`) names the open page, and `/settings` is the home. */
+ * underneath. The shell's secondary column (S2-B) is the navigation: its six
+ * groups come from `SETTINGS_GROUPS`; the page frame draws the content's group
+ * home, section tabs and one section body. The URL (`/settings/<section>`)
+ * names the open page, and `/settings` is the home. */
 export function SettingsScreen() {
   // The remembered section, read once per mount. A choice made before the read
   // resolves wins: its token bump makes the late answer stale. The URL is
@@ -7930,7 +7944,7 @@ export function SettingsScreen() {
   });
 
   const active = () => activeSettingsSection();
-  const group = () => (active() !== null ? settingsGroupOf(active() as SettingsSection) : settingsGroup());
+  const group = () => activeSettingsGroup();
   const breadcrumb = () => {
     const section = active();
     if (section === null) return [t("settings.title")];
@@ -7946,7 +7960,6 @@ export function SettingsScreen() {
       testID="settings-page"
       activeSection={active}
       activeGroup={group}
-      onSelectGroup={(next) => chooseSection(defaultSectionOfGroup(next))}
       onSelectSection={chooseSection}
       onHome={() => store.openSettingsHome()}
       onBack={() => store.closeSettings()}

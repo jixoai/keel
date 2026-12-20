@@ -6,6 +6,7 @@
 // so all three render there — the spec's "chunk works in TUI" rule.
 import { afterEach, expect, open, test } from "nsh/test";
 import { openMoreSheet, openSettings } from "../screens/shell-test-helpers";
+import { openSettingsSection } from "../screens/settings-test-helpers";
 import { setLocale } from "nsh/i18n";
 
 afterEach(() => setLocale(null));
@@ -61,9 +62,7 @@ test("TUI: 设置页渲染 action 与 settings-section 贡献", async () => {
   const app = await openApp();
   await openSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  await app.press("id:settings-group-skills");
-  await app.press("id:settings-section-plugins");
+  await openSettingsSection(app, "plugins");
   await app.waitFor("text:W12 插件设置区");
   await app.waitFor("text:W12 插件动作");
   expect(app.shows("id:plugin-settings-sections")).toBe(true);

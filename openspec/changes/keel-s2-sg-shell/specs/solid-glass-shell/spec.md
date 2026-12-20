@@ -83,7 +83,7 @@ use `contentMode="fill"` in S2; gallery/preview uses `fullBleed`.
   other product NativeShell routes render
 - **THEN** NativeShell uses `contentMode="fill"` and does not use sg `scroll`
   mode's auto-height wrapper (which collapses `flex:1`/internal-`Scroll` pages
-  such as SettingsFrame/ResizablePane, board/page, Paper chapters, workspace)
+  such as SettingsFrame, board/page, Paper chapters, workspace)
 - **AND** pages keep bounded height and own their internal scroll; no
   zero-height page or nested outer scroll; `AppShell` gallery/preview uses
   `contentMode="fullBleed"`

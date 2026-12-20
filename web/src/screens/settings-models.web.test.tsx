@@ -13,7 +13,8 @@
 // ERR_NSH_TEST_UNSUPPORTED outside the browser, and their green is vacuous.
 import { expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
-import { openPrimaryNav, openSettings } from "./shell-test-helpers";
+import { openSettings } from "./shell-test-helpers";
+import { openSettingsSection } from "./settings-test-helpers";
 
 /** Whether these tests run on the browser target. Only it has a forward
  * history; any other rejection is a real error and must fail the case. */
@@ -67,16 +68,36 @@ const DESKTOP_FACTS = [
 ];
 
 async function openModels(width: number) {
+  // Open the section through the desktop shell, then resize to the target:
+  // the browser host's phone More sheet is a separate S2-A interaction whose
+  // synthetic press this geometry suite does not need. Resizing also exercises
+  // the live reflow into the phone layout the geometry cases assert.
+  const startWidth = Math.max(width, 1280);
   const view = await open("../../App.tsx", {
     locale: "zh-CN",
     localeSettings: { languages: ["zh-CN"] },
-    width,
+    width: startWidth,
     host: { params: { fixture: true } },
   });
-  // NativeShell's sidebar (desktop) or phone More sheet owns the door; the
-  // helper reads the rendered shell rather than assuming the viewport.
   await openSettings(view);
   await view.waitFor("id:settings-page", { timeout: 30_000 });
+  await openSettingsSection(view, "models");
+  if (width !== startWidth) {
+    // The TUI shard runs this `.web.test` too and vacates it through
+    // `browserTarget`; `setViewport` is unsupported there, so return before
+    // the geometry steps and let `browserTarget` skip the case.
+    try {
+      await view.setViewport(width, 844);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      const message = error instanceof Error ? error.message : String(error);
+      if (code === "ERR_NSH_TEST_UNSUPPORTED" || /terminal viewport/.test(message)) return view;
+      throw error;
+    }
+    await view.waitFor(width <= 767 ? "id:native-mobile-nav" : "id:native-secondary-nav", {
+      timeout: 10_000,
+    });
+  }
   await view.waitFor("id:settings-default-facts", { timeout: 30_000 });
   return view;
 }
@@ -230,7 +251,13 @@ test("WEB: 390 诊断触发器——按钮本体 44px", async () => {
   const view = await openModels(390);
   if (!(await browserTarget(view))) return;
   // The same kit trigger on the page's 诊断 disclosure: the 44px floor applies
-  // to every touch-host CollapsibleTrigger, not only the dialog's 高级.
+  // to every touch-host CollapsibleTrigger, not only the dialog's 高级. The
+  // diagnostics table sits inside the 高级 disclosure, so open that first.
+  const advanced = await scrollIntoView(view, "settings-advanced");
+  expect(advanced).toBeDefined();
+  expect(advanced!.height).toBeGreaterThanOrEqual(44);
+  await view.press("id:settings-advanced");
+  await view.waitFor("id:settings-models-diagnostics");
   const trigger = await scrollIntoView(view, "settings-models-diagnostics");
   expect(trigger).toBeDefined();
   expect(trigger!.height).toBeGreaterThanOrEqual(44);

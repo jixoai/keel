@@ -53,12 +53,12 @@ Keel 的 UI kit：以 shadcn/ui（zcode 的 radix-mira + neutral + lucide 语汇
 
 ### Requirement: 内容列与设置参数与 zcode 对齐
 
-`ConversationColumn` / `SettingsShell` / `ComposerDock` MUST 采用 zcode 实测的内容参数：
+`ConversationColumn` / 设置内容面 / `ComposerDock` MUST 采用 zcode 实测的内容参数：
 
 | 项 | 值 |
 |---|---|
 | 对话列宽 | 草稿/空态 max-w-2xl；≥864 max-w-4xl；≥1280 max-w-6xl 且左移 168px |
-| 设置栏 | icon rail 68px → lg 268px；内容卡 rounded-xl + h-12 面包屑；内容列 max-w-4xl |
+| 设置内容面 | 全局主侧栏 + NativeShell secondaryNav 分组列；h-12 面包屑 + 内容页签；内容列 max-w-4xl；无独立分组栏/分区栏/内容卡 |
 | 面板圆角 | 6px（平台分支 ≤6）；手柄内缩 = 圆角 + 4 |
 | 输入区 | sticky dock；输入壳 rounded-2xl / border / p-3 / focus ring |
 
@@ -66,9 +66,11 @@ Keel 的 UI kit：以 shadcn/ui（zcode 的 radix-mira + neutral + lucide 语汇
 - **WHEN** 视口 800 / 1200 / 1440
 - **THEN** 对话列依次为 max-w-4xl / max-w-4xl / max-w-6xl 左移档位，且不与右侧状态栏重叠
 
-#### Scenario: 设置栏展开
-- **WHEN** 视口 ≥lg
-- **THEN** 设置左栏 268px、内容卡与面包屑齐备、内容列不超过 max-w-4xl
+#### Scenario: 设置二级导航与页签
+- **WHEN** 视口 ≥768（NativeShell 非手机布局）
+- **THEN** 设置分组在 shell 的 secondaryNav 中，内容区显示分区页签、面包屑与不超过
+  max-w-4xl 的内容列；390/手机隐藏 secondaryNav，由内容首页承载分组与返回
+- **AND** 不挂载独立分组栏、分区栏或玻璃内容卡
 
 ### Requirement: 视觉令牌对齐
 
@@ -109,7 +111,7 @@ MUST 提供 `scripts/kit-gate.sh`（`nsh check` + kit TUI 测试 + gallery 三�
 **范围**：本批新增或改动的交互面（`Button`、会话行、books `PressRow`、
 `Card` 的可选反馈 API、`Dialog`/`AlertDialog` 的原生入口）。要求 MUST NOT 被读成
 全仓规则：仓库仍有既有的 transition 字面量（`switch.tsx`、`kit/layout/composer-dock.tsx`、
-`kit/layout/settings-shell.tsx`、`kit/layout/resizable.tsx`、`kit/layout/sidebar.tsx`、
+`kit/layout/resizable.tsx`、`kit/layout/sidebar.tsx`、
 `src/ui/primitives.tsx`、`src/screens/messages.tsx`、
 `src/open-intelligent/ui/selection.tsx`），它们是 batch-2 债务（`design.md` §D8 与
 `keel-motion-batch2`），MUST NOT 被本要求判为合规。

@@ -39,13 +39,10 @@ export {
   paneRange,
   paneStep,
   paneVisible,
-  ResizablePane,
   stepPaneWidth,
   type PaneRange,
   type PaneRole,
   type PaneStep,
-  type ResizablePaneColumn,
-  type ResizablePaneProps,
 } from "./resizable-pane";
 export {
   clampWorkspaceSidebarWidth,
@@ -129,14 +126,3 @@ export {
   type ComposerDockProps,
   type ComposerSurfaceProps,
 } from "./composer-dock";
-export {
-  SETTINGS_BREADCRUMB_HEIGHT_PX,
-  SETTINGS_CONTENT_MAX_WIDTH_PX,
-  SETTINGS_RAIL_WIDE_MIN_WINDOW_PX,
-  SETTINGS_RAIL_WIDE_WIDTH_PX,
-  SETTINGS_RAIL_WIDTH_PX,
-  SETTINGS_SECTION_STORAGE_KEY,
-  SettingsShell,
-  type SettingsSectionEntry,
-  type SettingsShellProps,
-} from "./settings-shell";
