@@ -28,9 +28,11 @@ const (
 
 // PruneRunHistoryOptions tunes retention. Retention=0 uses 90d (values below
 // 30d are clamped to the minimum); StopReplayWindow=0 uses 24h (the effective
-// window is always max(configured, 24h)); BatchSize is retained for callers but
-// the sweep locks its full candidate set globally and visits every candidate,
-// so a small value can never starve a later page.
+// window is always max(configured, 24h)). BatchSize caps the terminal Runs
+// selected and locked by one PruneRunHistory transaction; a stop-batch cluster
+// reached from a selected Run is processed atomically with it so a batch/lineage
+// cycle is never split across pages. Callers repeat the sweep until a pass
+// reports no progress.
 type PruneRunHistoryOptions struct {
 	Retention        time.Duration
 	StopReplayWindow time.Duration
@@ -63,9 +65,10 @@ func normalizePruneOptions(opts PruneRunHistoryOptions) PruneRunHistoryOptions {
 	return opts
 }
 
-// PruneRunHistory removes expired terminal history for one tenant in FK-safe
-// order. Every guard is evaluated before any child row of a candidate Run is
-// deleted; a guarded Run keeps its whole cluster (queue/attempts/cancels).
+// PruneRunHistory removes one bounded page of expired terminal history for one
+// tenant in FK-safe order; callers repeat it until a pass reports no progress.
+// Every guard is evaluated before any child row of a candidate Run is deleted;
+// a guarded Run keeps its whole cluster (queue/attempts/cancels).
 func (s *Store) PruneRunHistory(ctx context.Context, tenantID uuid.UUID, opts PruneRunHistoryOptions) (PruneRunHistoryResult, error) {
 	opts = normalizePruneOptions(opts)
 	var out PruneRunHistoryResult

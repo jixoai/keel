@@ -108,6 +108,23 @@ func (e *lcEngine) beginStop(ctx context.Context, req BeginStopRequest) (StopRes
 	if err := e.validateStopScopeResource(ctx, req.Scope); err != nil {
 		return StopResult{}, err
 	}
+	// The epoch is the first row lock of a stop. The stop_batches insert below
+	// takes FK KEY SHARE locks on scope_run_id/scope_session_id; taking it first
+	// keeps retention (shared epoch -> session/Run locks) and BeginStop
+	// (exclusive epoch -> session/Run locks) in one global lock order.
+	if _, err := e.lockEpochExclusive(ctx); err != nil {
+		return StopResult{}, err
+	}
+	// Another BeginStop with the same request id may have committed while this
+	// transaction waited for the epoch. Replay it without allocating an epoch.
+	if existing, ok, err := e.findStopBatchByRequest(ctx, req.RequestID); err != nil {
+		return StopResult{}, err
+	} else if ok {
+		if existing.ScopeHash != scopeHash {
+			return StopResult{}, ErrStopRequestConflict
+		}
+		return e.stopResultForBatch(ctx, existing)
+	}
 	stopID := uuid.New()
 	now := e.now()
 	insert := fmt.Sprintf(`INSERT INTO stop_batches (tenant_id, stop_id, request_id,
@@ -137,7 +154,8 @@ func (e *lcEngine) beginStop(ctx context.Context, req BeginStopRequest) (StopRes
 		return e.stopResultForBatch(ctx, existing)
 	}
 
-	// Allocate the stop epoch and hold its exclusive row lock to commit.
+	// Allocate the stop epoch and hold its exclusive row lock to commit. The
+	// epoch row is already exclusively locked above.
 	epoch, err := e.incrementEpochExclusive(ctx)
 	if err != nil {
 		return StopResult{}, err

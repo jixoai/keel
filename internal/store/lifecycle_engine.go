@@ -215,6 +215,22 @@ func (e *lcEngine) lockEpochShared(ctx context.Context) (int64, error) {
 	return epoch, nil
 }
 
+// lockEpochExclusive takes the exclusive epoch row lock without advancing it.
+// BeginStop acquires this before inserting the stop batch (whose scope columns
+// take FK KEY SHARE locks), so every stop's first row lock is always the epoch.
+func (e *lcEngine) lockEpochExclusive(ctx context.Context) (int64, error) {
+	if err := e.ensureEpoch(ctx); err != nil {
+		return 0, err
+	}
+	q := e.d.forUpdate(fmt.Sprintf(
+		`SELECT epoch FROM tenant_stop_epochs WHERE tenant_id = %s`, e.d.p(1)))
+	var epoch int64
+	if err := e.tx.QueryRow(ctx, q, e.d.uuidArg(e.tenantID)).Scan(&epoch); err != nil {
+		return 0, fmt.Errorf("store: lock tenant stop epoch exclusively: %w", err)
+	}
+	return epoch, nil
+}
+
 // incrementEpochExclusive allocates the next stop epoch with one atomic
 // INSERT ... ON CONFLICT DO UPDATE ... RETURNING statement. The exclusive row
 // lock is held until the transaction ends.
@@ -315,7 +331,7 @@ const lcRunColumns = `tenant_id, run_id, session_id, task_id, kind, status,
 	COALESCE(queue_reason, ''), COALESCE(queue_block_reason, ''),
 	parent_run_id, root_run_id, created_epoch, start_seq, cursor_seq,
 	read_watermark, pending_input, attempt_count, group_id, queue_seq,
-	memory_bytes, COALESCE(last_error, '')`
+	memory_bytes, COALESCE(last_error, ''), created_at, updated_at`
 
 func (e *lcEngine) scanRun(row storage.Row) (RunRecord, error) {
 	var (
@@ -326,6 +342,7 @@ func (e *lcEngine) scanRun(row storage.Row) (RunRecord, error) {
 		queueSeq                               sql.NullInt64
 		pending                                int64
 		readWatermark, attemptCount, memBytes  int64
+		createdRaw, updatedRaw                 any
 	)
 	// SQLite scans TEXT ids into strings; PostgreSQL pgx also scans uuid into
 	// *string? It does not: scan into a dialect-aware raw value instead.
@@ -333,7 +350,7 @@ func (e *lcEngine) scanRun(row storage.Row) (RunRecord, error) {
 		if err := row.Scan(&rawTenant, &rawRun, &rawSession, &rawTask, &r.Kind, &r.Status,
 			&r.QueueReason, &r.QueueBlockReason, &parent, &root, &r.CreatedEpoch,
 			&r.StartSeq, &r.CursorSeq, &readWatermark, &pending, &attemptCount,
-			&group, &queueSeq, &memBytes, &r.LastError); err != nil {
+			&group, &queueSeq, &memBytes, &r.LastError, &createdRaw, &updatedRaw); err != nil {
 			return RunRecord{}, err
 		}
 		_ = rawParent
@@ -367,6 +384,8 @@ func (e *lcEngine) scanRun(row storage.Row) (RunRecord, error) {
 		r.PendingInput = pending != 0
 		r.AttemptCount = int(attemptCount)
 		r.MemoryBytes = memBytes
+		r.CreatedAt = e.scanTime(createdRaw)
+		r.UpdatedAt = e.scanTime(updatedRaw)
 		return r, nil
 	}
 	// PostgreSQL: scan into uuid/pointers/nullable scalars.
@@ -376,11 +395,12 @@ func (e *lcEngine) scanRun(row storage.Row) (RunRecord, error) {
 		parentID, groupID                  *uuid.UUID
 		queueSeqPtr                        *int64
 		pendingBool                        bool
+		createdAt, updatedAt               time.Time
 	)
 	if err := row.Scan(&tenantID, &runID, &sessionID, &taskID, &r.Kind, &r.Status,
 		&r.QueueReason, &r.QueueBlockReason, &parentID, &rootID, &r.CreatedEpoch,
 		&r.StartSeq, &r.CursorSeq, &r.ReadWatermark, &pendingBool, &r.AttemptCount,
-		&groupID, &queueSeqPtr, &r.MemoryBytes, &r.LastError); err != nil {
+		&groupID, &queueSeqPtr, &r.MemoryBytes, &r.LastError, &createdAt, &updatedAt); err != nil {
 		return RunRecord{}, err
 	}
 	_ = rawTenant
@@ -401,6 +421,7 @@ func (e *lcEngine) scanRun(row storage.Row) (RunRecord, error) {
 	r.TenantID, r.RunID, r.SessionID, r.TaskID = tenantID, runID, sessionID, taskID
 	r.ParentRunID, r.RootRunID, r.GroupID, r.QueueSeq = parentID, rootID, groupID, queueSeqPtr
 	r.PendingInput = pendingBool
+	r.CreatedAt, r.UpdatedAt = createdAt, updatedAt
 	return r, nil
 }
 

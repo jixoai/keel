@@ -258,3 +258,143 @@ func TestPGRetentionTakesSharedStopEpochBeforeSessionLocks(t *testing.T) {
 		t.Fatal("old terminal run survived retention after epoch release")
 	}
 }
+
+// waitPGBlockedQuery waits until one backend is actively blocked on a lock and
+// its current statement matches fragment. The store tests are sequential, so
+// the fragment identifies the operation under test.
+func waitPGBlockedQuery(t *testing.T, st *Store, fragment string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var n int
+		if err := st.ControlDB().QueryRow(context.Background(),
+			`SELECT count(*) FROM pg_stat_activity
+			  WHERE datname = current_database()
+			    AND state = 'active' AND wait_event_type = 'Lock'
+			    AND query LIKE '%' || $1 || '%'
+			    AND pid <> pg_backend_pid()`, fragment).Scan(&n); err != nil {
+			t.Fatalf("probe blocked query %q: %v", fragment, err)
+		}
+		if n > 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for a backend blocked on %q", fragment)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// TestPGBeginStopTakesEpochBeforeStopBatchFK pins P2-1: BeginStop must take the
+// exclusive stop epoch before inserting stop_batches (whose scope columns take
+// FK KEY SHARE locks). The gate transaction holds FOR NO KEY UPDATE on the
+// session, which is compatible with the FK KEY SHARE but blocks retention's
+// later FOR UPDATE. The old insert-before-epoch order puts BeginStop's FK lock
+// under retention's session wait while BeginStop waits for retention's shared
+// epoch: a deadlock. The new order waits on the epoch before any FK lock.
+func TestPGBeginStopTakesEpochBeforeStopBatchFK(t *testing.T) {
+	dsn := os.Getenv("KEEL_TEST_DSN")
+	if dsn == "" {
+		t.Skip("KEEL_TEST_DSN not set")
+	}
+	ctx := context.Background()
+	st, err := Open(ctx, Config{DSN: dsn})
+	if err != nil {
+		t.Fatalf("open PG store: %v", err)
+	}
+	t.Cleanup(st.Close)
+
+	tenant := lcTenant(t, st)
+	if err := st.EnsureTenantStopEpoch(ctx, tenant); err != nil {
+		t.Fatalf("ensure tenant stop epoch: %v", err)
+	}
+	session, card := lcSessionWithCard(t, st, tenant)
+	run, err := st.CreateRun(ctx, CreateRunRequest{
+		TenantID: tenant, SessionID: session, TaskID: card.TaskID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+	lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 1, &old)
+
+	gate, err := st.ControlDB().Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin session gate: %v", err)
+	}
+	defer gate.Rollback(ctx)
+	var gated uuid.UUID
+	if err := gate.QueryRow(ctx,
+		`SELECT session_id FROM sessions WHERE tenant_id = $1 AND session_id = $2 FOR NO KEY UPDATE`,
+		tenant, session).Scan(&gated); err != nil {
+		t.Fatalf("take session key-share-compatible gate: %v", err)
+	}
+
+	pruneCh := make(chan struct {
+		res PruneRunHistoryResult
+		err error
+	}, 1)
+	go func() {
+		res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+		pruneCh <- struct {
+			res PruneRunHistoryResult
+			err error
+		}{res, err}
+	}()
+	// Retention has acquired the shared epoch and is blocked on the normal
+	// session FOR UPDATE behind the gate.
+	waitPGBlockedQuery(t, st, "FROM sessions")
+
+	stopCh := make(chan struct {
+		res StopResult
+		err error
+	}, 1)
+	go func() {
+		res, err := st.BeginStop(ctx, BeginStopRequest{
+			TenantID: tenant, RequestID: "epoch-before-stop-batch-fk",
+			Scope: StopScope{Kind: StopScopeSession, SessionID: &session},
+		})
+		stopCh <- struct {
+			res StopResult
+			err error
+		}{res, err}
+	}()
+	// The new order blocks here before the stop_batches insert; the old order
+	// already holds the scope_session FK KEY SHARE and blocks on the same epoch.
+	waitPGBlockedQuery(t, st, "FROM tenant_stop_epochs")
+
+	if err := gate.Rollback(ctx); err != nil {
+		t.Fatalf("release session gate: %v", err)
+	}
+
+	var pruned struct {
+		res PruneRunHistoryResult
+		err error
+	}
+	select {
+	case pruned = <-pruneCh:
+	case <-time.After(10 * time.Second):
+		t.Fatal("retention did not finish after the gate released")
+	}
+	if pruned.err != nil {
+		t.Fatalf("retention under concurrent BeginStop: %v", pruned.err)
+	}
+	var stopped struct {
+		res StopResult
+		err error
+	}
+	select {
+	case stopped = <-stopCh:
+	case <-time.After(10 * time.Second):
+		t.Fatal("BeginStop did not finish after the gate released")
+	}
+	if stopped.err != nil {
+		t.Fatalf("BeginStop under retention: %v", stopped.err)
+	}
+	if len(stopped.res.Targets) != 0 {
+		t.Fatalf("BeginStop targets after retention pruned the old Run = %+v, want none", stopped.res.Targets)
+	}
+	if _, found, err := st.GetStopBatch(ctx, tenant, "epoch-before-stop-batch-fk"); err != nil || !found {
+		t.Fatalf("BeginStop batch found=%v err=%v, want durable replay row", found, err)
+	}
+}

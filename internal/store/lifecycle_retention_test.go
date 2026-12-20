@@ -284,19 +284,97 @@ func TestLifecycleRetentionGuardsAndFKOrder(t *testing.T) {
 	}
 }
 
+// TestLifecycleRetentionKeepsRecentRunReachedByOldBatch is the P1 timestamp
+// regression: a Run reached only through an old stop batch must still be
+// protected by its real updated_at. A zero RunRecord timestamp used to make the
+// lock-set scan treat every batch target/scope as expired and delete a recent
+// terminal Run.
+func TestLifecycleRetentionKeepsRecentRunReachedByOldBatch(t *testing.T) {
+	for name, st := range lifecycleBackends(t) {
+		t.Run(name+"/recent-target", func(t *testing.T) {
+			ctx := context.Background()
+			tenant := lcTenant(t, st)
+			session, card := lcSessionWithCard(t, st, tenant)
+			run, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			stopRes, err := st.BeginStop(ctx, BeginStopRequest{
+				TenantID: tenant, RequestID: "retention-old-batch-recent-target",
+				Scope: StopScope{Kind: StopScopeRun, RunID: &run.Run.RunID},
+			})
+			if err != nil || len(stopRes.Targets) != 1 {
+				t.Fatalf("stop target = %+v err=%v, want one target", stopRes, err)
+			}
+			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+			recent := time.Now().UTC().Add(-time.Minute)
+			lcTouchBatch(t, st, tenant, stopRes.StopID, old)
+			lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 0, &recent)
+			res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("prune recent target through old batch: %v", err)
+			}
+			if res.Runs != 0 || res.StopBatches != 0 || res.Cancels != 0 {
+				t.Fatalf("recent target prune = %+v, want batch/tombstone/run kept", res)
+			}
+			if _, err := st.GetRunRecord(ctx, tenant, run.Run.RunID); err != nil {
+				t.Fatalf("recent target Run deleted: %v", err)
+			}
+			if _, found, _ := st.GetStopBatch(ctx, tenant, "retention-old-batch-recent-target"); !found {
+				t.Fatal("old batch deleted while its recent target survived")
+			}
+		})
+
+		t.Run(name+"/recent-scope", func(t *testing.T) {
+			ctx := context.Background()
+			tenant := lcTenant(t, st)
+			session, card := lcSessionWithCard(t, st, tenant)
+			run, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			recent := time.Now().UTC().Add(-time.Minute)
+			lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 0, &recent)
+			stopRes, err := st.BeginStop(ctx, BeginStopRequest{
+				TenantID: tenant, RequestID: "retention-old-batch-recent-scope",
+				Scope: StopScope{Kind: StopScopeRun, RunID: &run.Run.RunID},
+			})
+			if err != nil || len(stopRes.Targets) != 0 {
+				t.Fatalf("terminal scope stop = %+v err=%v, want no targets", stopRes, err)
+			}
+			lcTouchBatch(t, st, tenant, stopRes.StopID, time.Now().UTC().Add(-100*24*time.Hour))
+			res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			if err != nil {
+				t.Fatalf("prune recent scope through old batch: %v", err)
+			}
+			if res.Runs != 0 || res.StopBatches != 0 {
+				t.Fatalf("recent scope prune = %+v, want batch/run kept", res)
+			}
+			if _, err := st.GetRunRecord(ctx, tenant, run.Run.RunID); err != nil {
+				t.Fatalf("recent scope Run deleted: %v", err)
+			}
+			if _, found, _ := st.GetStopBatch(ctx, tenant, "retention-old-batch-recent-scope"); !found {
+				t.Fatal("old scope batch deleted while its recent Run survived")
+			}
+		})
+	}
+}
+
 // TestLifecycleRetentionPaginationAndQueueStates pins the two P1 retention
-// findings: a BatchSize smaller than the candidate set must not starve the
-// second page, all session_run_queue states are removed with their Run, and a
-// nonterminal target (even with an old batch/tombstone) keeps its batch and
-// cancel tombstone until the Run reaches a terminal state.
+// findings: a BatchSize smaller than the candidate set must be honored by each
+// bounded pass (and every page must eventually drain), all session_run_queue
+// states are removed with their Run, and a nonterminal target (even with an old
+// batch/tombstone) keeps its batch and cancel tombstone until the Run reaches a
+// terminal state.
 func TestLifecycleRetentionPaginationAndQueueStates(t *testing.T) {
 	for name, st := range lifecycleBackends(t) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
 			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
 
-			// Five old terminal runs with BatchSize=2 must all be pruned in one
-			// call; pagination beyond the first page cannot starve.
+			// Five old terminal runs with BatchSize=2 must drain in bounded passes:
+			// each transaction may prune at most two, but repeated sweeps must not
+			// starve the later pages.
 			tenant := lcTenant(t, st)
 			for i := 0; i < 5; i++ {
 				session, card := lcSessionWithCard(t, st, tenant)
@@ -310,14 +388,25 @@ func TestLifecycleRetentionPaginationAndQueueStates(t *testing.T) {
 					Status: AttemptStatusSettled, Outcome: "done",
 				})
 			}
-			res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{
-				Retention: RunRetentionMinimum, BatchSize: 2,
-			})
-			if err != nil {
-				t.Fatalf("pagination prune: %v", err)
+			var totalRuns, totalAttempts int64
+			for pass := 0; pass < 10; pass++ {
+				res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{
+					Retention: RunRetentionMinimum, BatchSize: 2,
+				})
+				if err != nil {
+					t.Fatalf("pagination prune pass %d: %v", pass, err)
+				}
+				if res.Runs > 2 || res.Attempts > 2 {
+					t.Fatalf("pagination pass %d = %+v, want at most 2 runs/attempts", pass, res)
+				}
+				totalRuns += res.Runs
+				totalAttempts += res.Attempts
+				if res.Runs == 0 {
+					break
+				}
 			}
-			if res.Runs != 5 || res.Attempts != 5 {
-				t.Fatalf("pagination prune = %+v, want all 5 runs/attempts", res)
+			if totalRuns != 5 || totalAttempts != 5 {
+				t.Fatalf("pagination totals = %d runs / %d attempts, want all 5", totalRuns, totalAttempts)
 			}
 
 			// A terminal Run referenced by queued/promoted/canceled queue rows
@@ -337,7 +426,7 @@ func TestLifecycleRetentionPaginationAndQueueStates(t *testing.T) {
 					return err
 				})
 			}
-			res, err = st.PruneRunHistory(ctx, queueTenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+			res, err := st.PruneRunHistory(ctx, queueTenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
 			if err != nil {
 				t.Fatalf("queue-state prune: %v", err)
 			}
