@@ -6,15 +6,17 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v1.8.1` (`312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`).
-  Latest released upstream is `sg-v1.10.0` (see `s3-b0-retained-upstream-register.md`);
-  a separate dependency bump will move the pin — B1–B4 record the pin they were
-  captured on.
+- **Pinned sg:** `sg-v1.10.0` (`5b017d8d108476f764db5d58203d48ac4062392c`),
+  latest released upstream too (see `s3-b0-retained-upstream-register.md`).
+  The B0 baseline capture was on `sg-v1.8.1` (`312ad02`); B1–B4 record the pin
+  they were captured on.
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
   brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell
-  visual review `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`.
-  S3 evidence uses this post-bump shell; never the pre-v1.7.2 shell.
+  visual review `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`,
+  then the `sg-v1.10.0` pin bump (`feat/sg-v1.10.0-bump`) with its visual smoke
+  under `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.0/`.
+  S3 evidence uses this current shell; never the pre-v1.7.2 shell.
 - **Before/after builds:** two real packaged builds (`nsh package --target web`)
   on the same fixtures/data/state:
   - before = the batch branch's merge-base with `origin/main` (the pinned code
