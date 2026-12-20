@@ -62,7 +62,7 @@
 - The planning snapshot recorded `sg-v1.8.0` Batch 1 **component families** in
   upstream **PR #81** (then OPEN, head `adf750cf`, based on `90f4233`);
   **post-planning it merged and was tagged** as `sg-v1.8.0` (`3d9a8ee0`) and
-  is included in the pinned surface (`sg-v1.8.1` → later `sg-v1.10.1`). The
+  is included in the pinned surface (`sg-v1.10.1`; previously `sg-v1.8.1`). The
   released surface adds
   `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
   `Submenu` (`src/sg/kit/toolbar.tsx`); `DataTable`/`Tree`/`Scrollbar`;
