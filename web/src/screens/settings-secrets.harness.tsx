@@ -13,7 +13,6 @@ import { t } from "nsh/i18n";
 import { color } from "../ui/kit";
 import { store } from "../data/store";
 import { SecretsSection } from "./settings";
-import { SystemBar } from "./system-bar";
 import { SettingsFrame } from "./settings-frame";
 import { settingsGroupEntry, settingsGroupOf, settingsSectionEntry } from "./settings-nav";
 import { seedEvidenceChrome } from "./evidence-chrome";
@@ -32,8 +31,6 @@ const breadcrumb = (): string[] => [
 function Harness() {
   effect(() => {
     if (store.mode() === "checking") return;
-    // The system bar names the route it is on; a standalone harness must say
-    // Settings, not the default Work/工作台.
     if (store.route() !== "settings") store.route.set("settings");
     if (scenario() === "loading") {
       store.secretsLoading.set(true);
@@ -58,7 +55,6 @@ function Harness() {
   });
   return (
     <View style={{ flex: 1, flexDirection: "column", backgroundColor: color.background }}>
-      <SystemBar />
       <SettingsFrame
         activeSection={() => "secrets"}
         activeGroup={() => "account"}

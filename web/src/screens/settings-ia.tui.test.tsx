@@ -6,6 +6,7 @@
 // App, SettingsScreen and SettingsFrame. Locale is pinned to zh-CN so the
 // assertions read the product copy rather than the test machine's language.
 import { expect, open, test } from "nsh/test";
+import { openPrimaryNav, openSettings } from "./shell-test-helpers";
 import { setLocale } from "nsh/i18n";
 
 const openSettingsAt = async (
@@ -169,18 +170,10 @@ test("TUI: 768 是分组栏 + 页签（不是三栏），页签可切换二级�
 
 test("TUI: 768 从真实壳进入设置——分组栏 + 页签，不是三栏", async () => {
   const app = await openShell(768);
-  await app.waitFor("id:keel-system-bar");
-  if (app.shows("id:books-mobile-settings")) {
-    await app.press("id:books-mobile-settings");
-  } else {
-    // A narrow desktop starts with the primary list collapsed (issue #381):
-    // the system bar's toggle opens it, then Settings is its footer entry.
-    if (!app.shows("id:books-settings")) {
-      await app.press("id:system-bar-primary-nav");
-      await app.waitFor("id:books-rail");
-    }
-    await app.press("id:books-settings");
-  }
+  await app.waitFor("id:native-shell");
+  // 768 is a full native sidebar; Settings is the last group/item.
+  expect(app.shows("id:native-sidebar")).toBe(true);
+  await openSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");

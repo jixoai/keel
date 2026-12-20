@@ -1039,11 +1039,11 @@ export function TeamAccessSection() {
     </View>
   );
 }
-/** The management entries the daily rail no longer carries. 身份 and 记录 are
- * low-frequency, high-consequence faces: the settings page is their one door,
- * the rail stays three daily chapters. The entries keep the old
- * `books-chapter-*` test ids and the chapters' own permission gates, so a
- * reader without a key never sees a destination with no path. */
+/** The management entries the daily navigation no longer carries. 身份 and
+ * 记录 are low-frequency, high-consequence faces: the settings page is their
+ * one door, the primary nav stays three daily chapters plus Settings. The
+ * entries keep `settings-open-*` test ids and the chapters' own permission
+ * gates, so a reader without a key never sees a destination with no path. */
 function WorkspaceChaptersCard() {
   const doors = () => managementDoors();
   return (
@@ -1056,7 +1056,7 @@ function WorkspaceChaptersCard() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
           <If when={doors().identity}>
             <Button
-              testID="books-chapter-identity"
+              testID="settings-open-identity"
               variant="outline"
               label="身份与权限"
               accessibilityLabel="打开身份章节"
@@ -1066,7 +1066,7 @@ function WorkspaceChaptersCard() {
           </If>
           <If when={doors().records}>
             <Button
-              testID="books-chapter-records"
+              testID="settings-open-records"
               variant="outline"
               label="记录"
               accessibilityLabel="打开记录章节"

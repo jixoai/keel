@@ -4,6 +4,7 @@
 // add/revoke transitions these tests drive are the same calls the live
 // transport makes.
 import { afterEach, expect, open, test } from "nsh/test";
+import { openPrimaryNav, openSettings } from "./shell-test-helpers";
 import { setLocale } from "nsh/i18n";
 
 afterEach(() => setLocale(null));
@@ -103,7 +104,7 @@ test("TUI: Bot 共享——已有共享、添加权限组、撤销与已共享�
 
 test("TUI: 团队共享——只影响可见性的文案与已有权限组共享", async () => {
   const view = await app();
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("label:打开团队 客服团队");
   await view.waitFor("id:team-page");

@@ -32,7 +32,6 @@ import { identityAccess } from "../../data/identity-access";
 import { botAccess } from "../../data/bots";
 import { store } from "../../data/store";
 import { color } from "../../ui/kit";
-import { BooksChrome } from "./shell";
 import { BooksChapterRoute } from "./chapters";
 
 const scenario = (): string => String(host.params.scenario ?? "run-success");
@@ -277,9 +276,7 @@ store.openTeamRun(TEAM_ID, RUN_ID);
 function Harness() {
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-      <BooksChrome>
-        <BooksChapterRoute />
-      </BooksChrome>
+      <BooksChapterRoute />
     </View>
   );
 }

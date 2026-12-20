@@ -45,7 +45,7 @@ a precondition for all slices, never an untagged pin.
 ### Requirement: NativeShell maps Keel chrome, navigation and full-height content
 
 Keel MUST map the global bar/primary nav to NativeShell slots/items, phone nav
-to `mobileNav` with `mobileNavMax={3}` and `forceMobile={singleColumn() ? true
+to `mobileNav` with `mobileNavMax={mobilePrimaryMax(count)}` and `forceMobile={singleColumn() ? true
 : undefined}`, header actions to `headerMeta`/`headerActions`, and appearance
 to `appearanceToggle`/`onAppearanceChange`. All product NativeShell routes MUST
 use `contentMode="fill"` in S2; gallery/preview uses `fullBleed`.
@@ -60,8 +60,8 @@ use `contentMode="fill"` in S2; gallery/preview uses `fullBleed`.
 
 #### Scenario: phone primary navigation and forceMobile
 - **WHEN** the viewport is 390 (or any Keel ≤767 single-column layout)
-- **THEN** NativeShell shows the first three visible entries plus 「更多」
-  (`mobileNavMax={3}`) and Settings is reachable from More
+- **THEN** NativeShell shows at most three visible entries plus 「更多」
+  (`mobileNavMax={mobilePrimaryMax(count)}`, one slot always reserved for More) and Settings is reachable from More
 - **AND** `forceMobile` is true only in that branch and `undefined` otherwise
   (never explicit `false`, which would suppress sg's own mobile detection)
 - **AND** capability gates/navigation results are unchanged; no horizontal
@@ -132,8 +132,8 @@ as upstream requests or accepted deltas.
 
 ### Requirement: Window transparency and native title bar follow sg
 
-`web/nsh.json` MUST use `window.titleBar = { style: "hidden", height: 44 }`
-and `window.transparent = true` with no `controlsOffset`. NativeShell's
+`web/nsh.json` MUST use `window.titleBar = { style: "hidden", height: 44, controls: "system" }`
+without `transparent`, with no `controlsOffset`. NativeShell's
 native TitleBar panes MUST own traffic-light/caption room via
 `titleBar().left`/`right`; Keel MUST NOT draw window controls or a custom
 window material plan, and MUST remove `installWindowMaterial()` and root
@@ -141,20 +141,21 @@ material painting.
 
 #### Scenario: window config and native controls
 - **WHEN** the packaged macOS/Windows client opens
-- **THEN** `nsh.json` has hidden title bar height 44, `transparent: true`, and
-  no `controlsOffset`
+- **THEN** `nsh.json` has hidden title bar height 44, `controls: "system"`, no
+  `transparent`, and no `controlsOffset`
 - **AND** NativeShell's sidebar band owns the traffic-light inset on macOS and
   its toolbar band ends before caption buttons on Windows
 - **AND** no `system-bar-window-controls`/custom window control code remains
 
 #### Scenario: material and transparency
 - **WHEN** macOS/Windows/web/TUI renders the product shell
-- **THEN** the shell root is transparent on native glass and paints the token
-  background where no system material exists, as sg does
+- **THEN** the window is opaque with a hidden title bar: on Windows nsh draws the
+  system caption buttons over the app and reports their width in `titleBar().right`;
+  on macOS the traffic lights stay; the shell paints the token background on every
+  host, with sg's view-level material contract where the host supports it
 - **AND** the old Keel material plan/root background is not applied to the
   shell
-- **AND** the report records honest host coverage and the Windows 11
-  transparent-window caveat
+- **AND** the report records honest host coverage and the Windows/macOS host caveat
 
 ### Requirement: S2 lands in independent evidence-backed slices
 

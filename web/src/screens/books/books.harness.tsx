@@ -24,8 +24,6 @@ import type { IdentityApi } from "../../data/identity-api";
 import type { AccountView, AuditEventView, PermissionGroupSummary, PermissionScope } from "../../data/identity";
 import { identityAccess } from "../../data/identity-access";
 import { store } from "../../data/store";
-import { BooksChrome } from "./shell";
-import { SystemBar } from "../system-bar";
 import { seedEvidenceChrome } from "../evidence-chrome";
 import { color } from "../../ui/kit";
 import { IdentityChapter } from "./identity";
@@ -282,17 +280,10 @@ function Harness() {
   return (
     <If when={params() !== null} else={<View style={{ flex: 1, backgroundColor: color.background }} />}>
       <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-        {/* The five-state evidence keeps the product's top bar: a bare chapter
-            would not show the shell the reader actually gets. */}
-        <SystemBar />
-        <View style={{ flex: 1, minHeight: 0 }}>
-          <BooksChrome>
-            <If when={recordsChapter()} else={<IdentityChapter />}>
-              <RecordsChapter />
-            </If>
-            <CreateAccountDialog />
-          </BooksChrome>
-        </View>
+        <If when={recordsChapter()} else={<IdentityChapter />}>
+          <RecordsChapter />
+        </If>
+        <CreateAccountDialog />
       </View>
     </If>
   );

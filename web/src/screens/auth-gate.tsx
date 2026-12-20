@@ -12,7 +12,8 @@
 // deployment with no local administrator). It never offers username/password,
 // so a native launch cannot be pinned at a Web login.
 import { Text, View } from "nsh";
-import { Button, Card, CardContent, CardHeader, Empty, EmptyContent, EmptyDescription, EmptyTitle, Spinner, color, overlay, space, typeScale } from "../ui/kit";
+import { TitleBar } from "nsh/base";
+import { Button, Card, CardContent, CardHeader, Empty, EmptyContent, EmptyDescription, EmptyTitle, Spinner, color, overlay, rowHeight, space, typeScale } from "../ui/kit";
 import { store } from "../data/store";
 import { LoginScreen } from "./login";
 
@@ -22,15 +23,34 @@ export function NativeAdminGate() {
   const offline = () => store.mode() === "offline";
   const unavailable = () => !checking() && !offline();
   return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: color.background,
-        padding: space["2xl"],
-      }}
-    >
+    <View style={{ flex: 1 }}>
+      {/* The window's own title bar is hidden (`nsh.json`), so the window moves
+          only from a `windowDrag` view. NativeShell provides one per route, but
+          this gate renders outside it; the native boot/retry face therefore
+          carries its own stock `nsh/base` TitleBar strip with an explicit
+          `rowHeight.base` (44) drag area, independent of `titleBar().top`.
+          The strip is not rendered on the web login face (this component only
+          renders for the native shell). Window buttons stay the platform's:
+          with an opaque hidden title bar, nsh 0.10.1 draws the Windows caption
+          buttons and keeps the macOS traffic lights; Keel draws no window
+          controls (a `transparent` window would be frameless on Windows and
+          lose both the caption buttons and `titleBar()` area). */}
+      <View
+        testID="auth-gate-titlebar"
+        desktop={{ windowDrag: true }}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: rowHeight.base, zIndex: 1 }}
+      >
+        <TitleBar style={{ flex: 1 }} />
+      </View>
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: color.background,
+          padding: space["2xl"],
+        }}
+      >
       <Card
         testID="native-admin-gate"
         accessibilityLabel="本机管理员"
@@ -83,6 +103,7 @@ export function NativeAdminGate() {
           </If>
         </CardContent>
       </Card>
+      </View>
     </View>
   );
 }

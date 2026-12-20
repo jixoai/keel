@@ -73,7 +73,8 @@
     `currentWindow().set({ transparent, backdrop })` at boot based on Keel's
     `materials.ts` plan; `web/nsh.json` has
     `window.titleBar: { style: "hidden", height: 48, controlsOffset: {x:8,y:16} }`
-    and no `transparent` field.
+    and no `transparent` field (S2-A keeps the window opaque and changes the
+    hidden height to 44 + `controls: "system"`).
   - `web/src/screens/settings.tsx` mounts `SettingsFrame`; `web/kit/KitGallery.tsx`
     and `web/kit/ComponentsPreview.tsx` draw their own gallery/review chrome;
     `web/kit/preview/shell-preview.tsx` is a preview-only five-layer simulator.
@@ -94,25 +95,36 @@ Source references: `nsh-solid-glass/src/sg/layout.tsx` (`AppShell`,
 | `AppShell` | present by `sg-v1.5.3`; `sg-v1.7.0` adds `contentMode:"padded"|"fullBleed"`, `topBar` (JSX or `(activeId)=>JSX`), `topBarPlacement:"center"|"replaceTitle"` | Full-width `TitleBar`; glass rail 232/64 (drawer 264); one scrolling content region; bottom status dock + ramp (`statusLeft`/`statusRight`/`showStatusDock`); `railFooter`, `appearanceToggle`/`onAppearanceChange`, `languageControl`, `renderPage`, `floatingCanvas`/`floatingPanels`. No `secondaryNav`, no phone bottom tabs (rail/drawer model). | **Selected for gallery/preview hosts** (`/kit` `KitGallery`, `ComponentsPreview` default/canvas review modes): persistent rail + status dock is the intended dev-tool/gallery shell; v1.7.0 `fullBleed`/`topBar` let preview own its scrolling/canvas without double scroll. Not the product shell: no native split titlebar/sidebar band, no `secondaryNav`, status dock would add a row Keel does not have. `?mode=shell` is a separate preview-only `ShellCanvasApp` entry rendering the old `ShellPreview` five-layer simulator; it is not an AppShell claim in S2. |
 | `UnifiedShell` | `sg-v1.6.0`+ only | No full-width top-bar band: full-height 240pt sidebar (or overlay below 760), strictly binary collapse, native `TitleBar` panes floating over sidebar/main, internal `mainBar`; provides `brand`/`title`/`subtitle`/`toolbarLeading`/`headerActions`/`headerMeta`, `sidebarHeader`/`sidebarSearch`/`railFooter`/`languageControl`/`appearanceToggle`/`onAppearanceChange`/`defaultCollapsed`/`onCollapsedChange`/`renderPage`/`labels`/`nativeGlass`, same `ShellItem` contract. Lacks `toolbarActions`/`toolbarSearch`, `secondaryNav`, `statusBar`, `contentMode` fill/fullBleed (main is always scroll), and mobile bottom nav (`mobileNav`/`mobileNavMax`); `headerMeta` is hidden on narrow widths. | **Not selected.** Keel needs `secondaryNav` (settings groups), `contentMode="fill"` (full-height workspace/settings/board/chapters), a full-width top-bar band for plugin top-band/global system actions/workspace header, and the phone 3-tab+More bar; `UnifiedShell` lacks all four, and its 240pt binary sidebar does not match Keel's 192pt grouped sidebar + inner columns. It has more header/sidebar slots than previously noted and `onCollapsedChange` (an API precedent for NativeShell's collapse gap), but those do not offset the missing contracts. |
 
-**Window transparency and title bar (INTEGRATION.md lines 604–627, 696–704):**
+**Window title bar and material (INTEGRATION.md lines 604–627, 696–704; corrected for pinned nsh 0.10.1):**
 
-- `nsh.json` must carry:
+- Keel keeps an **opaque** hidden-title-bar window (no `transparent: true`):
   ```json
   {
     "window": {
-      "titleBar": { "style": "hidden", "height": 44 },
-      "transparent": true
+      "titleBar": { "style": "hidden", "height": 44, "controls": "system" }
     }
   }
   ```
+  nsh 0.10.1's Windows platform treats `transparent: true` as **frameless**
+  (`WS_POPUP`, no `WS_CAPTION`, `hidden_title_bar()` false): system caption
+  buttons and `titleBar()` area disappear. Without `transparent`, a hidden
+  title bar with `controls: "system"` enters the `!frameless && hidden` branch:
+  Windows nsh draws the system caption buttons over the app and reports
+  `titleBar().right`; macOS keeps the traffic lights and
+  `FullSizeContentView`. sg's `behindWindow`/Windows blur materials need a
+  transparent window; with an opaque window the sg shell still paints its
+  token/fallback fills (verified visually in web evidence; native host
+  material remains a documented/window-verification gap).
 - **Do not set `titleBar.controlsOffset`** when using either layout: both
   shells measure the runtime's `titleBar().left` / `titleBar().right` and
   reserve the room from the pane owning each edge (`NativeShell`'s sidebar band
   owns the macOS traffic lights; its toolbar band ends at the Windows caption
   buttons).
-- `transparent: true` is what lets the macOS `behindWindow` sidebar/rail
-  material and Windows 11 system blur show through; without it the layout roots
-  stay transparent but the window is opaque, so the sidebar has no material.
+- `transparent: true` was sg's recommendation for macOS `behindWindow` sidebar/rail
+  material and Windows 11 system blur; it is **not** used in Keel because on
+  pinned nsh 0.10.1 it makes the Windows window frameless and removes caption
+  buttons and `titleBar()`. The sg shell's fallback fills carry the sidebar in
+  an opaque window; native material parity is a recorded follow-up.
 - `NativeShell` uses `windowBarHeight(desktop, titleBar().height, insets().top)`
   with `APP_BAR_HEIGHT = 44`; the existing Keel `48` height + `controlsOffset`
   is replaced by this contract in S2-A.
@@ -154,7 +166,7 @@ for every S2 slice** (A/B/C/D): `scripts/lint-solid-glass.mjs` exists only in
 |---|---|---|
 | Global top bar / window drag / brand / plugin top-band / actions | `NativeShell` toolbar (`brand`, `title`, `subtitle`, `headerMeta`, `headerActions`, `toolbarLeading`, `toolbarActions`, `toolbarSearch`) + sidebar brand row | No custom `TitleBar`, no `SystemBar`; native two-pane titlebar owns drag/caption insets. Mobile toolbar hides `headerMeta`/`toolbarActions`/`toolbarSearch`; the phone More sheet includes ONLY `headerMeta` + nav list (not `headerActions`/`toolbarActions`). Put mobile-reachable non-critical actions in `headerMeta`, keep `headerActions` minimal, reserve `toolbarActions`/`toolbarSearch` for desktop-only extras; count the built-in 31pt appearance circle in 390 width budget. |
 | Primary navigation (Workspace/Board/Teams/Settings) | `NativeShell` `items`, `activeId`, `onNavigate`, `group`, `labels` | `ShellItem` requires `icon` + `group`. `railFooter` is a content slot above the appearance toggle, NOT a selectable/active-state nav item; settings becomes the last item/group (documented delta). |
-| Phone primary navigation | `mobileNav`, `mobileNavMax={3}`, `forceMobile={singleColumn() ? true : undefined}` | Preserves 3 daily tabs + More sheet with Settings in the sheet. Do NOT pass explicit `false`: `forceMobile={false}` overrides sg's own `!platform.desktop && (width<600 || compact)` detection. Draft route `hideBottomBar` delta: NativeShell has no hide-bottom-bar-only prop and `mobileNav={false}` disables mobile mode entirely, so the draft page keeps the bottom bar (accepted delta; content must stay non-overlapping). |
+| Phone primary navigation | `mobileNav`, `mobileNavMax={mobilePrimaryMax(count)}`, `forceMobile={singleColumn() ? true : undefined}` | Preserves 3 daily tabs + More sheet with Settings in the sheet. Do NOT pass explicit `false`: `forceMobile={false}` overrides sg's own `!platform.desktop && (width<600 || compact)` detection. Draft route `hideBottomBar` delta: NativeShell has no hide-bottom-bar-only prop and `mobileNav={false}` disables mobile mode entirely, so the draft page keeps the bottom bar (accepted delta; content must stay non-overlapping). |
 | Auth gate | **Outside NativeShell** | `AuthGate` renders as the root full-surface face when `store.auth() !== "ok"`: no items/sidebar/toolbar/bottom bar/plugin top-band; root theme background; native local-admin and web login faces unchanged. |
 | `/kit` route | **Outside NativeShell**; `KitGallery` owns `AppShell` in S2-D | `App.tsx` `route === "kit"` bypasses NativeShell and renders `<KitGallery />` directly (temporary bare page in S2-A, AppShell host in S2-D); no NativeShell + AppShell nesting. |
 | Workspace session list (`WorkNavigation`) | Content column inside `NativeShell` `contentMode="fill"` | **Not** `secondaryNav`: WorkNavigation is a rich business composite (modes/search/filters/rosters/projects). |
@@ -166,21 +178,21 @@ for every S2 slice** (A/B/C/D): `scripts/lint-solid-glass.mjs` exists only in
 | Full-height content / scroll ownership | All product `NativeShell` routes use `contentMode="fill"` in S2 | sg `scroll` mode renders children in an auto-height `View` (no `flex:1`/bounded height), collapsing `SettingsFrame`/`ResizablePane`, `board/page`, `Paper` chapters, workspace and other `flex:1`+internal-`Scroll` pages. `AppShell` gallery/preview uses `contentMode="fullBleed"` for the same reason. Pages keep owning their internal scroll; do not use scroll mode until a page is refactored and verified. |
 | Status row | `NativeShell` `statusBar` **unused** in S2 | Keel has no existing bottom status row; do not invent one. Gallery/preview AppShell uses status dock for counts. |
 | Workspace auto-collapse | NativeShell owns sidebar collapse; content owns right-pane auto-collapse | Sidebar <360 auto-collapse cannot be driven without controlled-collapse API; recorded residual. |
-| Window / material | `web/nsh.json` `transparent:true`, hidden 44; NativeShell view materials | Remove `installWindowMaterial()` and custom window controls; no `controlsOffset`. |
+| Window / material | `web/nsh.json` hidden 44 + `controls: "system"`, opaque (no `transparent`); NativeShell view materials fallback | Remove `installWindowMaterial()` and custom window controls; no `controlsOffset`; system caption buttons stay the platform's (nsh draws Windows captions on an opaque hidden bar). |
 | Root overlays | Siblings at app root, not shell slots | `CommandPalette`, notification/sound panels, toasts, delete/share/bot/freeze/model dialogs unchanged; still render for unauthenticated gate as today. |
 
 ### 4.2 File/component mapping
 
 | Keel file/component | Current role | sg target / prop | Disposition |
 |---|---|---|---|
-| `web/App.tsx` | Global `SystemBar` + routes + overlays; boot restore; root material/background | App root structure: `Head` + overlays; if `auth !== "ok"` render `<AuthGate />` **outside any shell**; once authenticated, if `route === "kit"` render `<KitGallery />` directly (no NativeShell; S2-D makes KitGallery own AppShell), else render one `NativeShell` around route content with `items`, `activeId={store.route()}`, `onNavigate`, `title`/`subtitle`, `brand` (`logo` can carry `KeelMark`), `labels`, `headerMeta`, `headerActions`, `toolbarLeading`, **`contentMode="fill"` for all wrapped routes** (no `scroll` mode), `mobileNav`, `mobileNavMax={3}`, `forceMobile={singleColumn() ? true : undefined}`, `defaultCollapsed` (after pre-mount restore), `appearanceToggle`, `onAppearanceChange={applyAppearance}`, `contentMaxWidth`, `children`. `secondaryNav` is NOT passed in S2-A; it is added in S2-B for settings; workspace header/fill content is finalized in S2-C. Route `If`s, boot restores and root overlays stay; delete custom root material/background and `installWindowMaterial` call. `hideBottomBar` draft delta: NativeShell bottom bar remains on workspace draft at ≤767 mobile (no hide-only prop; `mobileNav={false}` disables mobile mode); verify no overlap. Risk: global sidebar appears on settings during S2-A (temporary until S2-B); AuthGate has no shell chrome (declared visual delta). |
+| `web/App.tsx` | Global `SystemBar` + routes + overlays; boot restore; root material/background | App root structure: `Head` + overlays; if `auth !== "ok"` render `<AuthGate />` **outside any shell**; once authenticated, if `route === "kit"` render `<KitGallery />` directly (no NativeShell; S2-D makes KitGallery own AppShell), else render one `NativeShell` around route content with `items`, `activeId={store.route()}`, `onNavigate`, `title`/`subtitle`, `brand` (`logo` can carry `KeelMark`), `labels`, `headerMeta`, `headerActions`, `toolbarLeading`, **`contentMode="fill"` for all wrapped routes** (no `scroll` mode), `mobileNav`, `mobileNavMax={mobilePrimaryMax(count)}`, `forceMobile={singleColumn() ? true : undefined}`, `defaultCollapsed` (after pre-mount restore), `appearanceToggle`, `onAppearanceChange={applyAppearance}`, `contentMaxWidth`, `children`. `secondaryNav` is NOT passed in S2-A; it is added in S2-B for settings; workspace header/fill content is finalized in S2-C. Route `If`s, boot restores and root overlays stay; delete custom root material/background and `installWindowMaterial` call. `hideBottomBar` draft delta: NativeShell bottom bar remains on workspace draft at ≤767 mobile (no hide-only prop; `mobileNav={false}` disables mobile mode); verify no overlap. Risk: global sidebar appears on settings during S2-A (temporary until S2-B); AuthGate has no shell chrome (declared visual delta). |
 | `web/src/screens/system-bar.tsx` | 52px `TitleBar` chrome: brand, breadcrumb, connection notice, plugin top-band, actions, window controls; overlays | `brand`/`logo`; route/session `title`/`subtitle`; **`headerMeta`** ← `PluginTopPanels` + `ConnectionNotice` + non-critical mobile-reachable global actions (sound menu, notifications, command palette, settings door on plugins/kit) + desktop-only breadcrumb/context wrapped in `If when={!isMobile()}`; **`headerActions`** ← minimal critical workspace controls (session model chip, owner-only share, side-pane toggle only when >1024; built-in appearance circle counted in 390 budget); `toolbarLeading` ← workspace back/context in single column; `toolbarActions`/`toolbarSearch` desktop-only extras if any; built-in `appearanceToggle` replaces custom theme button | Delete `SystemBar`, custom `TitleBar`, `BrandMark` wrapper, `SystemBreadcrumb` chrome, `WindowControls`/`WindowButton`, `windowControlsAvailable`, bar insets/material; keep `systemBarConnectionNotice` pure projection (move/update tests) and `SystemBarOverlays`/NotificationPanel/SoundSettingsDialog at root. Extract reusable header slot elements to a small Keel content module (e.g. `app-chrome.tsx`) if needed; no style overrides. S2-A. **Mobile rule:** `NativeShell` hides `headerMeta`/`toolbarActions`/`toolbarSearch` on phone toolbar; phone More sheet shows only `headerMeta` + nav list, so NEVER put mobile-needed actions in `toolbarActions`/`toolbarSearch`; mobile-reachable non-critical actions belong in `headerMeta`; `headerActions` must be minimal and fit 390 with appearance circle; desktop breadcrumb/context must be conditionally omitted on phone (`isMobile()`) so it does not appear in More. |
 | `web/src/screens/system-bar-metrics.ts` | titlebar room / window-control availability | None; NativeShell reads `titleBar().left/right` and owns two `TitleBar` panes | Delete with the custom bar/window controls in S2-A; remove/update its tests; no app-drawn controls. |
 | `web/src/screens/books/plugin-top-panels.tsx` | `BrandMark`; `PluginTopPanels` + `keel.ui.top-band` slot | `brand.logo` ← `KeelMark`; `PluginTopPanels` rendered in `headerMeta` (desktop toolbar; compact overflow popover; phone More sheet). Desktop-only breadcrumb/context is separate and `!isMobile()`-gated | Keep plugin registry/contribution contract and testIDs (`books-top`, `plugin-top-panels`, `plugin-top-band-*`); remove Keel panel styling if it is shell chrome (panel node styling is plugin contribution); no blank panel when empty. Verify plugin contribution reachable on phone via More without mixing desktop breadcrumb context. S2-A. |
-| `web/src/screens/books/shell.tsx` | `PrimaryNav`, `PrimaryNavRow`, `BottomBar`, `BooksChrome`, side effects; `Paper`/`IndexColumn`/`SummaryBand`/`BackToIndex` | Nav rows → NativeShell `items`/sidebar; `BottomBar` → `mobileNav`/`mobileNavMax=3`; `BooksChrome` wrapper → NativeShell content; `Paper`/`IndexColumn` etc. remain content | Delete `PrimaryNav`/`BottomBar`/`BooksChrome` and their row/rail/tab styles; move `identityStream`/`botAccess` sync effects to App/root; keep `openPrimaryNavEntry`/content helpers. S2-A. No Keel accent rail/selected pill remains. `hideBottomBar` (App passes `hideBottomBar={workDraft.botId() !== null}`; old shell hid phone BottomBar on draft): NativeShell has no hide-bottom-bar-only prop and passing `mobileNav={false}` would turn off mobile mode/drawer at 390, so draft page keeps NativeShell bottom bar as an accepted delta; ensure draft panel scroll/buttons stay above the bar (no overlap) and add to S2-A/C acceptance. |
-| `web/src/screens/books/nav-model.ts`, `nav-state.ts` | One nav table, capability keys/features, mobile 3+More partition, collapse persistence | Adapter `primaryNavItems(): ShellItem[]` (`id/title/icon/group`, labels via `t()`), `openPrimaryNavEntry`; visibility predicate unchanged; `mobileNavMax=3`; `forceMobile={singleColumn() ? true : undefined}`; `defaultCollapsed` from `keel:shell:primary-nav-collapsed` | Keep one table + capability gates; add `group` (e.g. main items + settings group) because sg `ShellItem.group` is required; `railFooter` exists only as content slot, not selectable nav footer, so settings stays last item/group; delete obsolete partition/toggle/narrow helpers once consumers are updated; retain restore read for `defaultCollapsed`, but **restore must complete before NativeShell's first mount** (NativeShell initializes its `pinned` signal from `defaultCollapsed` once; gate shell render on a `navPreferenceRestored` signal, and test stored `"1"` at launch); write-through toggle cannot persist (NativeShell has no `onCollapsedChange`; residual). `forceMobile` must be omitted (`undefined`) when singleColumn is false so sg's default narrow non-desktop detection still applies; explicit false suppresses it. S2-A. |
-| `web/src/desktop/window-material.ts` | Applies Keel window material plan via `currentWindow().set` at boot | None; `nsh.json` static `transparent:true`; sg view-level `macos`/`windows`/`ios` materials inside `NativeShell`/`AppShell` | Delete `installWindowMaterial`/import in S2-A; verify macOS vibrancy `behindWindow`, Windows 11 blur, and web fallback; note old Windows Mica window `backdrop:"window"` is replaced by sg's view material contract. |
-| `web/nsh.json` | hidden `titleBar` height 48 + `controlsOffset`; no `transparent`; stock theme | `window: { titleBar: { style:"hidden", height:44 }, transparent:true }`, no `controlsOffset`; keep theme/capabilities | S2-A; cite INTEGRATION lines 604–627/696–704; update docs/specs/tests that pinned 48/controlsOffset. `web/kit/nsh.json`/preview canvas window config in S2-D if native preview run. |
+| `web/src/screens/books/shell.tsx` | `PrimaryNav`, `PrimaryNavRow`, `BottomBar`, `BooksChrome`, side effects; `Paper`/`IndexColumn`/`SummaryBand`/`BackToIndex` | Nav rows → NativeShell `items`/sidebar; `BottomBar` → `mobileNav`/`mobileNavMax={mobilePrimaryMax(count)}`; `BooksChrome` wrapper → NativeShell content; `Paper`/`IndexColumn` etc. remain content | Delete `PrimaryNav`/`BottomBar`/`BooksChrome` and their row/rail/tab styles; move `identityStream`/`botAccess` sync effects to App/root; keep `openPrimaryNavEntry`/content helpers. S2-A. No Keel accent rail/selected pill remains. `hideBottomBar` (App passes `hideBottomBar={workDraft.botId() !== null}`; old shell hid phone BottomBar on draft): NativeShell has no hide-bottom-bar-only prop and passing `mobileNav={false}` would turn off mobile mode/drawer at 390, so draft page keeps NativeShell bottom bar as an accepted delta; ensure draft panel scroll/buttons stay above the bar (no overlap) and add to S2-A/C acceptance. |
+| `web/src/screens/books/nav-model.ts`, `nav-state.ts` | One nav table, capability keys/features, mobile 3+More partition, collapse persistence | Adapter `primaryNavItems(): ShellItem[]` (`id/title/icon/group`, labels via `t()`), `openPrimaryNavEntry`; visibility predicate unchanged; `mobileNavMax={mobilePrimaryMax(count)}`; `forceMobile={singleColumn() ? true : undefined}`; `defaultCollapsed` from `keel:shell:primary-nav-collapsed` | Keep one table + capability gates; add `group` (e.g. main items + settings group) because sg `ShellItem.group` is required; `railFooter` exists only as content slot, not selectable nav footer, so settings stays last item/group; delete obsolete partition/toggle/narrow helpers once consumers are updated; retain restore read for `defaultCollapsed`, but **restore must complete before NativeShell's first mount** (NativeShell initializes its `pinned` signal from `defaultCollapsed` once; gate shell render on a `navPreferenceRestored` signal, and test stored `"1"` at launch); write-through toggle cannot persist (NativeShell has no `onCollapsedChange`; residual). `forceMobile` must be omitted (`undefined`) when singleColumn is false so sg's default narrow non-desktop detection still applies; explicit false suppresses it. S2-A. |
+| `web/src/desktop/window-material.ts` | Applies Keel window material plan via `currentWindow().set` at boot | None; `nsh.json` opaque hidden title bar; sg view-level `macos`/`windows`/`ios` materials fall back on an opaque window | Delete `installWindowMaterial`/import in S2-A; verify web fallback; macOS vibrancy/Windows 11 blur require a transparent window and are recorded as native host gaps (pinned nsh makes transparent Windows frameless). |
+| `web/nsh.json` | hidden `titleBar` height 48 + `controlsOffset`; no `transparent`; stock theme | `window: { titleBar: { style:"hidden", height:44, controls:"system" } }` (opaque; no `transparent`), no `controlsOffset`; keep theme/capabilities | S2-A; cite INTEGRATION lines 604–627/696–704; update docs/specs/tests that pinned 48/controlsOffset. `web/kit/nsh.json`/preview canvas window config in S2-D if native preview run. |
 | `web/src/ui/kit/layout/materials.ts` | Keel material plan for nav/topbar | Not used by product shell; sg owns shell materials | Remove imports from product shell files in S2-A/B/C; keep helper only for preview-only `shell-preview` until S4 (or migrate preview); update `materials.test.ts` source-call guard. No Keel `resolveShellMaterial` overrides on sg shell. |
 | `web/src/ui/kit/layout/workspace-shell.tsx` | `WorkspaceShell` three-column chrome, header, sidebar, side pane, auto-collapse, material; `ShellColumn` | NativeShell `contentMode="fill"` page; header content → NativeShell toolbar slots; content page owns WorkNavigation/main/SessionStatusPane columns | S2-A keeps `WorkspaceShell` inside NativeShell **fill** content temporarily (bounded height preserved); S2-C deletes `WorkspaceShell`/`ShellColumn`/`SidePane` shell chrome and moves header content to slots; right-pane auto-collapse/toggle retained in content; sidebar <360 auto-collapse and custom collapse strip lost (residual); no custom material/header chrome. Cleanup includes kit manifest/preview/registry/pages/fixtures (see §4.3). |
 | `web/src/ui/kit/layout/sidebar.tsx` | Workspace session sidebar `ResizablePanel` + collapse strip + material + width persistence | WorkNavigation stays content column inside fill; width/split via kept content `resizable.tsx` (or content columns) | S2-C deletes `Sidebar`/`SidebarCollapseStrip` custom chrome; preserve session-list width behavior if content split kept; NativeShell sidebar is primary nav only. Cleanup includes `sidebar-collapse-affordance.fixture/test`, kit preview/registry (see §4.3). |
@@ -276,8 +288,9 @@ They expose `accessibilityLabel`/visible localized text only. Therefore:
 ## 5. Window / title bar / material plan (S2-A)
 
 - `web/nsh.json`:
-  - `window.titleBar = { style: "hidden", height: 44 }`.
-  - `window.transparent = true`.
+  - `window.titleBar = { style: "hidden", height: 44, controls: "system" }`.
+  - No `window.transparent` (opaque window; hidden title bar keeps the system
+    frame so Windows caption buttons and macOS traffic lights remain).
   - Delete `window.titleBar.controlsOffset`.
   - Keep `theme: "theme.solid-glass.json"`, capabilities, `appearance: "dark"`,
     singleInstance, schemes.
@@ -292,13 +305,15 @@ They expose `accessibilityLabel`/visible localized text only. Therefore:
   app-drawn fallback are superseded when S2-A lands (update that base spec in
   S2-A).
 - Remove `installWindowMaterial()` and Keel root `shellWindowSurface`
-  background: `NativeShell` is transparent on native glass and paints the token
-  background on web/fallback; `macos={{ backdrop: { material: "sidebar",
-  blending: "behindWindow" } }}`, `windows={{ backdrop: { material: "blur" } }}`
-  and `ios` materials are applied inside sg. Evidence must state which hosts
-  were actually captured (macOS native if available; Windows code path if not)
-  and repeat the sg caveat that Windows blur requires Windows 11 +
-  `transparent: true`.
+  background: `NativeShell` paints its token/fallback background on every host;
+  the sg view materials (`macos={{ backdrop: { material: "sidebar", blending:
+  "behindWindow" } }}`, `windows={{ backdrop: { material: "blur" } }}`, `ios`)
+  are still applied inside sg, but with an opaque window they have no
+  behind-window surface (Windows 11 blur needs `transparent: true`, which this
+  slice rejects for the frameless caption loss). Evidence must state which
+  hosts were actually captured (web only here; macOS/Windows native UNCOVERED)
+  and must not claim NativeShell or `controls: "system"` owns the caption
+  buttons.
 
 ## 6. Slice plan
 
@@ -361,7 +376,7 @@ this planning change. Unless noted, slice acceptance is:
   shell); other authenticated routes render one `NativeShell` with
   `items`/`activeId`/`onNavigate`/`title`/`subtitle`/`brand`/`labels`/
   `headerMeta`/`headerActions`/`toolbarLeading`, **`contentMode="fill"`** for
-  every wrapped route, `mobileNav`, `mobileNavMax={3}`,
+  every wrapped route, `mobileNav`, `mobileNavMax={mobilePrimaryMax(count)}`,
   `forceMobile={singleColumn() ? true : undefined}`, `defaultCollapsed`
   (pre-mount restore), `appearanceToggle`/`onAppearanceChange`. Do NOT pass
   `secondaryNav` in S2-A (settings secondaryNav lands S2-B); settings/workspace
@@ -562,7 +577,7 @@ this planning change. Unless noted, slice acceptance is:
 3. **Mobile breakpoint/`forceMobile`**: NativeShell's built-in phone mode is
    non-desktop `<600`; Keel's single-column breakpoint is ≤767 across native/
    web/TUI. S2 passes `forceMobile={singleColumn() ? true : undefined}` +
-   `mobileNavMax={3}`; passing explicit `false` would override sg's own
+   `mobileNavMax={mobilePrimaryMax(count)}`; passing explicit `false` would override sg's own
    `!desktop && (width<600 || compact)` detection and is forbidden. Verify
    390/768/1024/1440 on each host.
 4. **Header action fit / mobile reachability on 390**: NativeShell hides
@@ -623,10 +638,13 @@ this planning change. Unless noted, slice acceptance is:
     generated registry, `components-canvas.tsx`, pages coverage, fixtures/tests
     and workspace/embed harnesses in the same slice (§4.3) — otherwise
     `gen-registry --check`/`pages-coverage --check`/preview tests fail.
-12. **Windows/Mica visual verification**: old `installWindowMaterial` used
-    window `backdrop:"window"` Mica; sg uses view-level `windows` blur on a
-    transparent window. If no Windows runner is available, evidence marks the
-    Windows path as code-path/UNCOVERED with reason (never claims a capture).
+12. **Windows/macOS native verification**: old `installWindowMaterial` used
+    window `backdrop:"window"` Mica; sg's `windows`/`macos` view materials
+    expect a transparent window, which pinned nsh 0.10.1 makes frameless on
+    Windows. Keel therefore keeps an opaque hidden-title-bar window with
+    `controls: "system"` (Windows nsh draws caption buttons; macOS traffic
+    lights stay). If no native runner is available, evidence marks Windows and
+    macOS as UNCOVERED/DOCUMENTED with reason (never claims a capture).
 13. **`sg-v1.7.0` dependency bump**: tag exists; no blocker to planning, but
     the separate bump PR is a **precondition for S2-A/B/C/D** (also supplies
     `scripts/lint-solid-glass.mjs`, absent in v1.5.3). Pin `sg-v1.7.0`

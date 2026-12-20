@@ -16,8 +16,7 @@
 // sideways at 390/768/1024/1440.
 import type { JSX } from "nsh";
 import { signal, Text, View } from "nsh";
-import { color, column, radius, space, typeScale, rowHeight, corners, tracking, weight, iconSize } from "../../ui/kit";
-import { KeelMark } from "../../ui/keel-brand";
+import { color, column, radius, space, typeScale, rowHeight, corners } from "../../ui/kit";
 import { currentPluginTarget } from "../../plugins/forms";
 import { pluginSlots } from "../../plugins";
 import { PluginSlot, PluginTopBandEntry } from "../../plugins/slots";
@@ -120,20 +119,5 @@ export function PluginTopPanels(props: { testID?: string }) {
         />
       </View>
     </If>
-  );
-}
-
-/** Shared product-specific Joined Keel mark; this title-bar wrapper keeps the
- * product wordmark but delegates geometry and host fallback to the UI asset. */
-export function BrandMark() {
-  const compact = () => isMobile();
-  return (
-    <View accessibilityLabel="Keel" style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 0 }}>
-      <KeelMark size={iconSize.xl} />
-      <If when={!compact()}>
-        <Text style={{ fontSize: typeScale.brand, fontWeight: weight.semibold, letterSpacing: tracking.brand,
-          color: color.foreground }}>KEEL</Text>
-      </If>
-    </View>
   );
 }

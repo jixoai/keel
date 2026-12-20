@@ -22,7 +22,7 @@ State: source changes are local to `task/keel-ui-overhaul`. The worktree preview
 
 - [ ] At 390px in English Settings, the secondary navigation truncates several labels (including Appearance, Model access, Checkpoints, Capabilities and Shortcuts). Triage this in the Settings follow-up slice; it was observed but intentionally not folded into the workspace-first scope.
 - [ ] A host that flips `composer.guide` off while a run is active can leave the mode/placeholder/hint stale; read `effectiveMode()` in those surfaces (B-axis P2).
-- [ ] `scripts/system-bar-shell-e2e.mjs` still expects the old inline sound settings; update it for the menu-based sound control (B-axis P2).
+- [x] `scripts/system-bar-shell-e2e.mjs` is deprecated by S2-A #528: its `keel-system-bar`/`system-bar-*` targets were deleted. It carries a DEPRECATED header and no longer runs against current builds (S2-A evidence: `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-s2a-native-shell/capture.mjs`).
 - [ ] Keep the report's `UNCOVERED=0` framed as file-level screenshot coverage, not five-state or core-flow functional acceptance (B-axis P2; the PR body states this).
 
 ## Independent review gates

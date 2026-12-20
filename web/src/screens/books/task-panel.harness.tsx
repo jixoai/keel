@@ -27,7 +27,6 @@ import type { FilePreviewView, TaskPanelView } from "../../data/contract";
 import { store } from "../../data/store";
 import { taskPanelAccess } from "../../data/tasks";
 import { color } from "../../ui/kit";
-import { BooksChrome } from "./shell";
 import { TaskPanelBody } from "./task-panel";
 
 const scenario = (): string => String(host.params.scenario ?? "panel-success");
@@ -236,11 +235,9 @@ taskPanelAccess.ensure(scenario() === "panel-empty" ? EMPTY_SESSION : SESSION);
 function Harness() {
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-      <BooksChrome>
-        <View style={{ flex: 1, minHeight: 0, paddingHorizontal: 24, paddingTop: 16 }}>
-          <TaskPanelBody sessionId={scenario() === "panel-empty" ? EMPTY_SESSION : SESSION} />
-        </View>
-      </BooksChrome>
+      <View style={{ flex: 1, minHeight: 0, paddingHorizontal: 24, paddingTop: 16 }}>
+        <TaskPanelBody sessionId={scenario() === "panel-empty" ? EMPTY_SESSION : SESSION} />
+      </View>
     </View>
   );
 }

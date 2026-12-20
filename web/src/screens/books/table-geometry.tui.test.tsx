@@ -16,6 +16,7 @@
 // row. Accounts and groups render their tables below 1440; at 1440 the identity
 // chapter swaps them for the index + detail layout by design.
 import { expect, open, test } from "nsh/test";
+import { openPrimaryNav, openSettings } from "../shell-test-helpers";
 import { setLocale } from "nsh/i18n";
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -55,23 +56,23 @@ const openApp = (width: number) => {
 };
 
 const toIdentity = async (app: Awaited<ReturnType<typeof openApp>>) => {
-  await app.press("id:books-settings");
+  await openSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   await app.press("id:settings-group-team");
   await app.press("id:settings-section-team");
   await app.waitFor("id:settings-chapters");
-  await app.press("id:books-chapter-identity");
+  await app.press("id:settings-open-identity");
 };
 
 const toRecords = async (app: Awaited<ReturnType<typeof openApp>>) => {
-  await app.press("id:books-settings");
+  await openSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   await app.press("id:settings-group-team");
   await app.press("id:settings-section-team");
   await app.waitFor("id:settings-chapters");
-  await app.press("id:books-chapter-records");
+  await app.press("id:settings-open-records");
   await app.waitFor("id:records-table");
 };
 
@@ -80,7 +81,7 @@ for (const width of [1280, 1024, 1440]) {
     const app = await openApp(width);
 
     // 团队 — the row the audit measured (客服团队).
-    await app.press("id:books-chapter-teams");
+    await openPrimaryNav(app, "teams");
     await app.waitFor("id:teams-table");
     const teamRow = "id:team-row-bfb7f85f-1111-4111-8111-bfb7f85fbfb7";
     assertAligned(app, `${width} teams name`, "id:teams-table-head >> role:columnheader[团队]", `${teamRow} >> role:cell[客服团队]`);

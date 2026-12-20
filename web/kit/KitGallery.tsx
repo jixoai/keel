@@ -230,7 +230,7 @@ function EntryCard(props: { entry: KitEntry }) {
   );
 }
 
-function Header(props: { rendered: number; objects: number; missing: string[] }) {
+function Header(props: { rendered: number; objects: number; missing: string[]; onExit?: () => void }) {
   return (
     <View
       style={{
@@ -244,6 +244,30 @@ function Header(props: { rendered: number; objects: number; missing: string[] })
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         <Icon name="layers" size={iconSize.lg} tint={color.brand} />
         <Text style={{ fontSize: typeScale.lg, fontWeight: weight.bold, color: color.foreground }}>Keel UI Kit Gallery</Text>
+        <View style={{ flex: 1 }} />
+        {props.onExit ? (
+          <View
+            testID="kit-exit"
+            role="button"
+            focusable
+            accessibilityLabel="返回工作台"
+            onPress={() => props.onExit?.()}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.xxs,
+              paddingHorizontal: space.sm,
+              paddingVertical: space.xs,
+              borderRadius: radius.pill,
+              borderWidth: 1,
+              borderColor: alpha(color.border, 0.7),
+              backgroundColor: alpha(color.panel, 0.9),
+            }}
+          >
+            <Icon name="chevron-left" size={iconSize.sm} tint={color.foreground} />
+            <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>返回工作台</Text>
+          </View>
+        ) : null}
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
         {`组件清单 ${KIT_MANIFEST.length} 件 · 已渲染 ${props.rendered} · 复合对象 ${props.objects} · 缺件 ${props.missing.length} · 公开 runtime 出口 ${kitPublicInventory.runtime} 件 · 扫描到的模块值 ${kitDetected.length} 件（含公开出口；清单引用 ${kitDetected.length - kitUnlisted.length} · 未引用 ${kitUnlisted.length}）`}
@@ -300,13 +324,13 @@ function Unlisted(props: { names: string[] }) {
 /** Every entry the gallery renders. */
 const ENTRIES = KIT_MANIFEST;
 
-export function KitGallery() {
+export function KitGallery(props: { onExit?: () => void } = {}) {
   const missing = () => ENTRIES.filter((entry) => resolveEntry(entry).kind === "missing").map((entry) => entry.name);
   const objects = () => ENTRIES.filter((entry) => resolveEntry(entry).kind === "object").length;
   const rendered = () => ENTRIES.filter((entry) => resolveEntry(entry).kind === "component").length;
   return (
     <View style={{ flex: 1, backgroundColor: color.background }}>
-      <Header rendered={rendered()} objects={objects()} missing={missing()} />
+      <Header rendered={rendered()} objects={objects()} missing={missing()} onExit={props.onExit} />
       <Scroll style={{ flex: 1 }} contentStyle={{ padding: pad(), gap: space["2xl"] }}>
         {KIT_GROUPS.map((group) => (
           <Group label={group.label} entries={ENTRIES.filter((entry) => entry.group === group.id)} />

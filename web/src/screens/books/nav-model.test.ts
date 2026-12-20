@@ -1,27 +1,31 @@
-// Issue #381 item 2: the primary navigation's table, the phone's 4 + 更多
-// partition and the collapsed-state gates. Pure, so every host runs them.
-import { expect, test } from "nsh/test";
-import {
-  MOBILE_PRIMARY_MAX,
-  PRIMARY_NAV,
-  PRIMARY_NAV_NARROW_BELOW_PX,
-  mobilePrimaryPartition,
-  primaryNavNarrow,
-  primaryNavRoute,
-  primaryNavToggleVisible,
-  visiblePrimaryNav,
-} from "./nav-model";
+// S2-A #528: the primary navigation's one table adapted to NativeShell.
+// Pure/capability cases, so every host runs them.
+import { afterEach, expect, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
+import { resetPermissions, setEffectivePermissions } from "../../data/permissions";
+import { setClientCapabilities, setDeploymentCapabilities } from "../../data/capabilities";
+import { store } from "../../data/store";
+import { MOBILE_PRIMARY_MAX, PRIMARY_NAV, mobilePrimaryMax, navigatePrimaryNav, primaryNavItems, visiblePrimaryNav } from "./nav-model";
 import { primaryNavCollapsedNow, primaryNavPreference } from "./nav-state";
 
-test("one table holds every first-level entry, settings pinned to the footer", () => {
+afterEach(() => {
+  setLocale(null);
+  resetPermissions();
+  store.route.set("workspace");
+});
+
+test("one table holds every first-level entry; settings is the last group/item", () => {
   expect(PRIMARY_NAV.map((entry) => entry.id)).toEqual([
     "workspace",
     "board",
     "teams",
     "settings",
   ]);
-  expect(PRIMARY_NAV.filter((entry) => entry.footer === true).map((entry) => entry.id)).toEqual([
-    "settings",
+  expect(PRIMARY_NAV.map((entry) => entry.groupKey)).toEqual([
+    "shell.nav.group.main",
+    "shell.nav.group.main",
+    "shell.nav.group.main",
+    "shell.nav.group.settings",
   ]);
 });
 
@@ -31,33 +35,57 @@ test("the gate filters without reordering", () => {
   expect(visiblePrimaryNav(() => false)).toEqual([]);
 });
 
-test("a phone shows three entries and overflows Settings into 更多", () => {
-  const four = mobilePrimaryPartition(PRIMARY_NAV);
-  expect(four.tabs.length).toBe(MOBILE_PRIMARY_MAX);
-  expect(four.tabs.map((entry) => entry.id)).toEqual(["workspace", "board", "teams"]);
-  expect(four.overflow.length).toBe(1);
-  expect(four.overflow[0].id).toBe("settings");
-
-  const three = mobilePrimaryPartition(PRIMARY_NAV.slice(0, 3));
-  expect(three.tabs.length).toBe(3);
-  expect(three.overflow.length).toBe(0);
-
-  const five = mobilePrimaryPartition([...PRIMARY_NAV, { id: "identity", labelKey: "shell.chapter.bots", icon: "users" }]);
-  expect(five.tabs.map((entry) => entry.id)).toEqual(["workspace", "board", "teams"]);
-  expect(five.overflow.length).toBe(2);
+test("the phone reserves one slot for More in every permission state (max three tabs)", () => {
+  expect(MOBILE_PRIMARY_MAX).toBe(3);
+  // NativeShell draws More only when items.length > mobileNavMax. With the
+  // minimum two visible entries (workspace + settings) a fixed 3 would hide
+  // More, and with it the only phone home for headerMeta (notifications,
+  // sound, command, plugin top-band, connection notice).
+  expect([2, 3, 4, 5, 8].map((count) => mobilePrimaryMax(count))).toEqual([1, 2, 3, 3, 3]);
+  for (const count of [2, 3, 4, 5]) {
+    const tabs = mobilePrimaryMax(count);
+    expect(tabs).toBeGreaterThanOrEqual(1);
+    expect(tabs).toBeLessThanOrEqual(MOBILE_PRIMARY_MAX);
+    expect(count - tabs).toBeGreaterThanOrEqual(1);
+  }
+  expect(mobilePrimaryMax(0)).toBe(1);
 });
 
-test("the phone never needs the desktop toggle", () => {
-  expect(primaryNavToggleVisible(true)).toBe(false);
-  expect(primaryNavToggleVisible(false)).toBe(true);
+test("navigatePrimaryNav re-checks the capability gate before dispatch", () => {
+  setClientCapabilities({ board: false });
+  setDeploymentCapabilities({ features: { board: false } });
+  setEffectivePermissions({ "session.read": "team" }, false);
+  store.route.set("workspace");
+  navigatePrimaryNav("board");
+  expect(store.route()).toBe("workspace");
+
+  setClientCapabilities({ board: true });
+  setDeploymentCapabilities({ features: { board: true } });
+  setEffectivePermissions({ "session.read": "team", "board.read": "team" }, false);
+  navigatePrimaryNav("board");
+  expect(store.route()).toBe("board");
 });
 
-test("a narrow desktop keeps the list open at its floor width", () => {
-  expect(primaryNavNarrow(PRIMARY_NAV_NARROW_BELOW_PX - 1)).toBe(true);
-  expect(primaryNavNarrow(PRIMARY_NAV_NARROW_BELOW_PX)).toBe(false);
+test("primaryNavItems maps the visible table to localized NativeShell items", () => {
+  setLocale("zh-CN");
+  setEffectivePermissions({}, true);
+  setClientCapabilities({ board: true });
+  setDeploymentCapabilities({ features: { board: true } });
+  const items = primaryNavItems();
+  expect(items.map((item) => item.id)).toEqual(["workspace", "board", "teams", "settings"]);
+  expect(items[0]).toEqual({ id: "workspace", title: "工作", icon: "message", group: "导航" });
+  expect(items[3]).toEqual({ id: "settings", title: "设置", icon: "settings", group: "系统" });
 });
 
-test("the list is expanded until the reader collapses it", () => {
+test("primaryNavItems omits a capability-gated entry without reordering", () => {
+  setLocale("zh-CN");
+  setEffectivePermissions({ "session.read": "team" }, false);
+  setClientCapabilities({ board: false });
+  setDeploymentCapabilities({ features: { board: false } });
+  expect(primaryNavItems().map((item) => item.id)).toEqual(["workspace", "settings"]);
+});
+
+test("the stored preference is expanded until the reader chose collapsed", () => {
   primaryNavPreference.set(null);
   expect(primaryNavCollapsedNow()).toBe(false);
   primaryNavPreference.set(true);
@@ -65,13 +93,4 @@ test("the list is expanded until the reader collapses it", () => {
   primaryNavPreference.set(false);
   expect(primaryNavCollapsedNow()).toBe(false);
   primaryNavPreference.set(null);
-});
-
-test("only chapter routes carry the primary list", () => {
-  for (const route of ["workspace", "board", "teams", "identity", "records"]) {
-    expect(primaryNavRoute(route)).toBe(true);
-  }
-  for (const route of ["settings", "plugins", "kit", "gone"]) {
-    expect(primaryNavRoute(route)).toBe(false);
-  }
 });

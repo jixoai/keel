@@ -29,7 +29,7 @@
 //
 // The success writes run on the app's own fixture transport; this harness only
 // supplies the failing/permission states.
-import { effect, host, mount, Text, View } from "nsh";
+import { effect, host, mount, Text, View, windowSize } from "nsh";
 import { KeelApiError, KeelHttp } from "../../data/http";
 import type { BoardApi, BoardChannelView, BoardSyncEntryView } from "../../data/board-wire";
 import { FixtureBoard } from "../../data/fixture-board";
@@ -41,11 +41,14 @@ import { setEffectivePermissions } from "../../data/permissions";
 import type { CreateProjectInput, ProjectDetail, WorkApi, WorkProject } from "../../data/work-contract";
 import { store } from "../../data/store";
 import { workNavigation } from "../../data/work-navigation";
-import { restoreAppearance } from "../../ui/appearance";
+import { applyAppearance, restoreAppearance } from "../../ui/appearance";
 import { restoreLocale } from "../../ui/locale";
 import { setStoredIconImagesForTest } from "../../ui/stored-icon";
-import { BooksChrome } from "../books/shell";
-import { SystemBar } from "../system-bar";
+import { color } from "../../ui/kit";
+import { KeelMark } from "../../ui/keel-brand";
+import { NativeShell } from "../../ui/solid-glass";
+import { AppHeaderMeta, appRouteTitle, shellLabels } from "../app-chrome";
+import { mobilePrimaryMax, navigatePrimaryNav, primaryNavItems } from "../books/nav-model";
 import { seedEvidenceChrome } from "../evidence-chrome";
 import { BoardPage, GonePage } from "./page";
 import { channelManageOpen, newScheduleOpen, newWatcherOpen } from "./state";
@@ -714,21 +717,30 @@ function Harness() {
     }
   });
   return (
-    <View style={{ flex: 1, minHeight: 0 }}>
-      {/* The five-state evidence keeps the product's top bar: a bare board
-          would not show the shell the reader actually gets. */}
-      <SystemBar />
-      <View style={{ flex: 1, minHeight: 0 }}>
-        <BooksChrome>
-          <View style={{ flex: 1, minHeight: 0 }}>
-            <If when={store.route() === "gone"} else={<BoardPage />}>
-              <GonePage />
-            </If>
-            <Text testID="harness-state" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`route=${store.route()} project=${workNavigation.selectedProjectId() ?? ""} projectActors=${boardStore.projectActors().length}`}</Text>
-          </View>
-        </BooksChrome>
+    <NativeShell
+      items={primaryNavItems()}
+      activeId={store.route()}
+      onNavigate={navigatePrimaryNav}
+      brand={{ name: "Keel", logo: <KeelMark size={24} /> }}
+      title={appRouteTitle()}
+      headerMeta={<AppHeaderMeta />}
+      labels={shellLabels()}
+      contentMode="fill"
+      mobileNav={true}
+      mobileNavMax={mobilePrimaryMax(primaryNavItems().length)}
+      forceMobile={windowSize().width <= 767 ? true : undefined}
+      appearanceToggle={true}
+      onAppearanceChange={applyAppearance}
+    >
+      <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
+        <View style={{ flex: 1, minHeight: 0 }}>
+          <If when={store.route() === "gone"} else={<BoardPage />}>
+            <GonePage />
+          </If>
+          <Text testID="harness-state" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`route=${store.route()} project=${workNavigation.selectedProjectId() ?? ""} projectActors=${boardStore.projectActors().length}`}</Text>
+        </View>
       </View>
-    </View>
+    </NativeShell>
   );
 }
 

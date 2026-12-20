@@ -7,14 +7,24 @@
 // non-success states are a separate harness inside the app's module graph
 // (`books.harness.tsx`), because a test's module graph is not the app's.
 //
-// Layout under test: the daily rail and phone tabs carry only 工作区 / 员工 /
-// 团队; 身份 and 记录 are entered from the settings page's 管理入口, which
-// keeps their old `books-chapter-*` test ids and their permission gates.
+// Layout under test: NativeShell's sidebar and phone tabs carry only the daily
+// entries (工作 / 任务 / 团队 + 设置); 身份 and 记录 are entered from the
+// settings page's 管理入口, which keeps their permission gates.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 import { Storage } from "nsh";
 import { LOCALE_STORAGE_KEY } from "../../ui/locale";
 import { CAPABILITIES } from "../../data/permission-catalog";
+import {
+  mobileItem,
+  moreButton,
+  morePanelItem,
+  openMoreSheet,
+  openPrimaryNav,
+  openSettings,
+  primaryNavLabel,
+  sidebarItem,
+} from "../shell-test-helpers";
 
 /** These screens' copy is asserted in Chinese; pin the engine locale before the
  * app mounts (the app itself follows the system locale by default). */
@@ -52,61 +62,50 @@ const openManagement = async (
   chapter: "identity" | "records",
   mobile = false,
 ) => {
-  if (mobile) {
-    // Three entries + 更多: settings lives in the complete sheet.
-    if (view.shows("id:books-tab-settings")) {
-      await view.press("id:books-tab-settings");
-    } else {
-      await view.press("id:books-more");
-      await view.waitFor("id:books-mobile-settings");
-      await view.press("id:books-mobile-settings");
-    }
-  } else {
-    await view.press("id:books-settings");
-  }
+  void mobile;
+  await openSettings(view);
   await view.waitFor("id:settings-page");
   if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
   await view.press("id:settings-group-team");
   if (view.shows("id:settings-section-team")) await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
-  await view.press(`id:books-chapter-${chapter}`);
+  await view.press(`id:settings-open-${chapter}`);
 };
 
-test("TUI: 系统栏是全局壳，章节只留四个日常章；身份/记录在设置页入口", async () => {
+test("TUI: NativeShell 是全局壳，章节只留四个日常项；身份/记录在设置页入口", async () => {
   const wide = await app(1440);
-  expect(wide.shows("id:keel-system-bar")).toBe(true);
-  expect(wide.shows("id:books-rail")).toBe(true);
-  // The daily rail: exactly the four daily chapters.
-  expect(wide.shows("id:books-chapter-workspace")).toBe(true);
-  expect(wide.shows("id:books-chapter-board")).toBe(true);
-  expect(wide.shows("id:books-chapter-bots")).toBe(false);
-  expect(wide.shows("id:books-chapter-teams")).toBe(true);
-  expect(wide.shows("id:books-chapter-identity")).toBe(false);
-  expect(wide.shows("id:books-chapter-records")).toBe(false);
-  // The old top-band entries stay gone, and the system bar carries the plugin
+  expect(wide.shows("id:native-shell")).toBe(true);
+  expect(wide.shows("id:native-sidebar")).toBe(true);
+  // The grouped sidebar: workspace / board / teams + settings as the last item.
+  expect(wide.shows(sidebarItem("workspace"))).toBe(true);
+  expect(wide.shows(sidebarItem("board"))).toBe(true);
+  expect(wide.shows(sidebarItem("teams"))).toBe(true);
+  expect(wide.shows(sidebarItem("settings"))).toBe(true);
+  expect(wide.shows("id:native-sidebar >> label:员工")).toBe(false);
+  expect(wide.shows("id:settings-open-identity")).toBe(false);
+  expect(wide.shows("id:settings-open-records")).toBe(false);
+  // The old top-band entries stay gone, and headerMeta carries the plugin
   // slot even when it is empty.
   expect(wide.shows("id:books-search")).toBe(false);
   expect(wide.shows("id:books-todo")).toBe(false);
   expect(wide.shows("id:books-account-menu")).toBe(false);
   expect(wide.shows("id:books-top")).toBe(true);
   expect(wide.shows("id:plugin-top-panels")).toBe(false);
-  expect(wide.shows("id:books-settings")).toBe(true);
 
   const phone = await app(390);
-  await phone.waitFor("id:books-tabbar");
-  expect(phone.shows("id:books-rail")).toBe(false);
-  expect(phone.shows("id:books-tab-workspace")).toBe(true);
-  expect(phone.shows("id:books-tab-board")).toBe(true);
-  expect(phone.shows("id:books-tab-bots")).toBe(false);
-  expect(phone.shows("id:books-tab-teams")).toBe(true);
-  expect(phone.shows("id:books-tab-settings")).toBe(false);
-  expect(phone.shows("id:books-tab-identity")).toBe(false);
-  expect(phone.shows("id:books-tab-records")).toBe(false);
-  // Three entries + 更多 (4 cells): Settings is the first overflow entry.
-  expect(phone.shows("id:books-more")).toBe(true);
-  await phone.press("id:books-more");
-  await phone.waitFor("id:books-mobile-settings");
-  await phone.press("id:books-mobile-settings");
+  await phone.waitFor("id:native-mobile-nav");
+  expect(phone.shows("id:native-sidebar")).toBe(false);
+  expect(phone.shows(mobileItem("workspace"))).toBe(true);
+  expect(phone.shows(mobileItem("board"))).toBe(true);
+  expect(phone.shows(mobileItem("teams"))).toBe(true);
+  expect(phone.shows(`id:native-mobile-nav >> label:${primaryNavLabel("settings")}`)).toBe(false);
+  expect(phone.shows("id:native-mobile-nav >> label:员工")).toBe(false);
+  // Three entries + 更多 (4 cells): Settings lives in the complete sheet.
+  expect(phone.shows(moreButton())).toBe(true);
+  await openMoreSheet(phone);
+  expect(phone.shows(morePanelItem("settings"))).toBe(true);
+  expect(phone.shows("id:native-more-panel >> label:员工")).toBe(false);
+  await phone.press(morePanelItem("settings"));
   await phone.waitFor("id:settings-page");
   await phone.press("id:settings-back-section");
   await phone.press("id:settings-group-account");
@@ -120,30 +119,30 @@ test("TUI: 系统栏是全局壳，章节只留四个日常章；身份/记录�
   if (phone.shows("id:settings-section-team")) await phone.press("id:settings-section-team");
   await phone.waitFor("id:settings-chapters");
   expect(phone.shows("id:settings-todo")).toBe(true);
-  expect(phone.shows("id:books-chapter-identity")).toBe(true);
-  expect(phone.shows("id:books-chapter-records")).toBe(true);
-  await phone.press("id:books-chapter-identity");
+  expect(phone.shows("id:settings-open-identity")).toBe(true);
+  expect(phone.shows("id:settings-open-records")).toBe(true);
+  await phone.press("id:settings-open-identity");
   await phone.waitFor("id:identity-segment");
 });
 
-test("TUI: 系统栏——声音选项合并，通知、主题与命令仍可直达", async () => {
+test("TUI: headerMeta——声音选项合并，通知、主题与命令仍可直达", async () => {
   const view = await app(1440);
-  expect(view.shows("id:system-bar-sound")).toBe(true);
-  expect(view.shows("id:system-bar-sound-settings")).toBe(false);
-  expect(view.shows("id:system-bar-settings")).toBe(false);
-  expect(view.shows("id:system-bar-notifications")).toBe(true);
-  expect(view.shows("id:system-bar-theme")).toBe(true);
-  expect(view.shows("id:system-bar-command")).toBe(true);
-  // The terminal/browser host reserves no app-drawn window buttons.
-  expect(view.shows("id:system-bar-window-controls")).toBe(false);
+  expect(view.shows("id:native-shell")).toBe(true);
+  expect(view.shows("id:app-chrome-sound")).toBe(true);
+  expect(view.shows("id:app-chrome-sound-settings")).toBe(false);
+  expect(view.shows("id:app-chrome-settings")).toBe(false);
+  expect(view.shows("id:app-chrome-notifications")).toBe(true);
+  expect(view.shows("id:app-chrome-command")).toBe(true);
+  // NativeShell's built-in appearance control replaces the custom theme button.
+  expect(view.shows("id:native-sidebar >> label:切换到浅色主题")).toBe(true);
 
-  await view.press("id:system-bar-sound");
-  await view.waitFor("id:system-bar-sound-toggle");
+  await view.press("id:app-chrome-sound");
+  await view.waitFor("id:app-chrome-sound-toggle");
   expect(view.texts().join("\\n")).toContain("提示音");
-  await view.press("id:system-bar-sound-toggle");
-  await view.press("id:system-bar-sound");
-  await view.waitFor("id:system-bar-sound-settings");
-  await view.press("id:system-bar-sound-settings");
+  await view.press("id:app-chrome-sound-toggle");
+  await view.press("id:app-chrome-sound");
+  await view.waitFor("id:app-chrome-sound-settings");
+  await view.press("id:app-chrome-sound-settings");
   await view.waitFor("id:sound-settings");
   expect(view.texts().join("\n")).toContain("提示音");
   expect(view.shows("id:sound-settings-enabled")).toBe(true);
@@ -154,24 +153,20 @@ test("TUI: 系统栏——声音选项合并，通知、主题与命令仍可直
   await view.keyboard.press("escape");
 
   // Notification panel: the fixture has sessions waiting on a decision.
-  await view.press("id:system-bar-notifications");
+  await view.press("id:app-chrome-notifications");
   await view.waitFor("id:notifications-panel");
   expect(view.texts().join("\n")).toContain("待审批");
   expect(view.texts().join("\n")).toContain("发布审批");
   expect(view.shows("id:notifications-live")).toBe(true);
   await view.keyboard.press("escape");
 
-  // Theme: the label is the action, not the current state (the terminal shows
-  // the short action word; the full sentence stays its accessibility label).
-  // The headless phone host renders the same control icon-only, so only the
-  // terminal can assert the word.
-  const themeLabel = view.texts().includes("浅色");
-  if (themeLabel) expect(view.texts()).toContain("浅色");
-  await view.press("id:system-bar-theme");
-  if (themeLabel) await view.waitFor("text:深色");
+  // Built-in appearance toggle: the full sidebar control is label-bearing;
+  // the icon-only toolbar/mobile form is the documented S2-A TUI gap.
+  await view.press("id:native-sidebar >> label:切换到浅色主题");
+  await view.waitFor("id:native-sidebar >> label:切换到深色主题");
 
   // The palette entry is the same Mod+K overlay.
-  await view.press("id:system-bar-command");
+  await view.press("id:app-chrome-command");
   await view.waitFor("id:command-palette");
 });
 
@@ -189,7 +184,7 @@ test("TUI: 账簿壳——1440 身份默认选中当前账号，详情有角色�
   // A4.4f: the live-channel word is not in the top band any more — it lives on
   // the settings page's account card. The chapter navigation is the left rail.
   expect(view.shows("id:books-live")).toBe(false);
-  expect(view.shows("id:books-rail")).toBe(true);
+  expect(view.shows("id:native-sidebar")).toBe(true);
   // 账号页：唯一 H1 与章节索引。
   await view.press("id:account-section-capabilities");
   await view.waitFor("id:account-capabilities");
@@ -335,15 +330,14 @@ test("TUI: 记录——默认打开首条，详情写缺什么/归属/可授予�
 
 test("TUI: 390 页头主操作独占一行，不挤压标题", async () => {
   const phone = await app(390);
-  await phone.press("id:books-more");
-  await phone.waitFor("id:books-mobile-settings");
-  await phone.press("id:books-mobile-settings");
+  await openMoreSheet(phone);
+  await phone.press(morePanelItem("settings"));
   await phone.waitFor("id:settings-page");
   if (phone.shows("id:settings-back-section")) await phone.press("id:settings-back-section");
   await phone.press("id:settings-group-team");
   if (phone.shows("id:settings-section-team")) await phone.press("id:settings-section-team");
   await phone.waitFor("id:settings-chapters");
-  await phone.press("id:books-chapter-records");
+  await phone.press("id:settings-open-records");
   await phone.waitFor("id:records-head");
   const title = phone.layout("id:records-head-title");
   const actions = phone.layout("id:records-head-actions");
@@ -689,10 +683,10 @@ test("TUI: 四档——1440 有身份索引；1024/768 全宽；390 底部三 ta
   expect(pad.texts().join("\n")).toContain("缺少能力");
 
   const phone = await app(390);
-  await phone.waitFor("id:books-tabbar");
+  await phone.waitFor("id:native-mobile-nav");
   await openManagement(phone, "identity", true);
   await phone.waitFor("id:identity-segment");
-  expect(phone.shows("id:books-tabbar")).toBe(true);
+  expect(phone.shows("id:native-mobile-nav")).toBe(true);
   expect(phone.texts()).toContain("李娜");
   await phone.press("label:打开账号 李娜");
   await phone.waitFor("id:account-head");
@@ -809,13 +803,13 @@ test("TUI: 英文与语言切换——身份界面双语，设置里的选择即
     localeSettings: { languages: ["en"] },
     host: { params: { fixture: true } },
   });
-  await view.press("id:books-settings");
+  await openSettings(view);
   await view.waitFor("id:settings-page");
   if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
   await view.press("id:settings-group-team");
   if (view.shows("id:settings-section-team")) await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
-  await view.press("id:books-chapter-identity");
+  await view.press("id:settings-open-identity");
   await view.waitFor("id:identity-index");
   // Built-in preset names and account kinds are English in this locale.
   expect(view.texts()).toContain("Organization admin");
@@ -829,7 +823,7 @@ test("TUI: 英文与语言切换——身份界面双语，设置里的选择即
   await view.keyboard.press("escape");
 
   // Settings → Appearance: switching to 中文 updates the same surface at once.
-  await view.press("id:books-settings");
+  await openSettings(view);
   await view.waitFor("id:settings-page");
   if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
   await view.press("id:settings-group-appearance");
@@ -1031,7 +1025,7 @@ test("TUI: 页头标题采用紧凑 title 层级——桌面 28/34，手机 20/2
   // The page H1 is the design language's `title` role (28/34), never the
   // 40/48 display scale. A phone keeps the 20/24 responsive exception.
   const view = await app(1280);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   expect(view.spanStyle("id:teams-head-title >> text:团队").fontSize).toBe(28);
   expect(view.spanStyle("id:teams-head-title >> text:团队").lineHeight).toBe(34);
@@ -1051,8 +1045,8 @@ test("TUI: 页头标题采用紧凑 title 层级——桌面 28/34，手机 20/2
   expect(view.spanStyle("id:records-head-title >> text:记录").lineHeight).toBe(34);
 
   const phone = await app(390);
-  await phone.waitFor("id:books-tabbar");
-  await phone.press("id:books-tab-teams");
+  await phone.waitFor("id:native-mobile-nav");
+  await phone.press(mobileItem("teams"));
   await phone.waitFor("id:teams-head");
   expect(phone.spanStyle("id:teams-head-title >> text:团队").fontSize).toBe(20);
   expect(phone.spanStyle("id:teams-head-title >> text:团队").lineHeight).toBe(24);
@@ -1074,7 +1068,7 @@ test("TUI: 精灵创建真实 Bot 后主动刷新，Bot 索引无需事件流即
   await view.press("id:account-create-submit");
   await view.waitFor("text:账号已创建");
   await view.press("id:account-create-dialog >> label:关闭 >> nth=0");
-  await view.press("id:books-chapter-workspace");
+  await openPrimaryNav(view, "workspace");
   await view.waitFor("id:work-roster-count");
   expect(view.texts()).toContain("索引刷新精灵");
 });

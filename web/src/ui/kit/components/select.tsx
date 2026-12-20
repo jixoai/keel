@@ -1,3 +1,5 @@
+// solid-glass-lint-ignore standard-select — the UI Kit wrapper owns the trigger,
+// popup/sheet and row styling on the native nsh/base Select behavior.
 // C2 · Select — shadcn/ui `Select` on NSH's native `nsh/base` Select: the list,
 // the popup/sheet placement, the keys (arrows, Home/End, typeahead), the
 // controlled `value` and the AT trigger value are native; the kit supplies the

@@ -16,11 +16,11 @@ import { restoreAppearance } from "../../ui/appearance";
 //
 // The success faces are driven by the app's own fixture transport
 // (`?fixture=1` / `host.params.fixture`), not here.
-import { host, mount, signal, Text, View } from "nsh";
+import { effect, host, mount, signal, Text, View } from "nsh";
 import { setIconUploaderForTest } from "../../data/blob-image";
 import { setIconRendererForTest } from "../../data/icon-save";
 import { setIconSaveAvailableForTest } from "../../data/icon-image";
-import { setEffectivePermissions } from "../../data/permissions";
+import { canAny, setEffectivePermissions } from "../../data/permissions";
 import { setClientCapabilities, setDeploymentCapabilities } from "../../data/capabilities";
 import { KeelApiError } from "../../data/http";
 import type { IdentityApi } from "../../data/identity-api";
@@ -28,11 +28,10 @@ import type { AccountView, BotView, PermissionScope, TeamBotView } from "../../d
 import type { ProfileView, RoleView } from "../../data/bots-wire";
 import type { SessionSummary } from "../../data/contract";
 import { identityAccess } from "../../data/identity-access";
+import { identityStream } from "../../data/identity-stream";
 import { botAccess } from "../../data/bots";
 import { store } from "../../data/store";
 import { color } from "../../ui/kit";
-import { BooksChrome } from "./shell";
-import { SystemBar } from "../system-bar";
 import { seedEvidenceChrome } from "../evidence-chrome";
 import { BooksChapterRoute } from "./chapters";
 import { EmployeeDetailPanel, BotDialogs } from "./bots";
@@ -288,14 +287,18 @@ setIconRendererForTest(async () => new Blob(["harness-avatar-png"], { type: "ima
 setIconUploaderForTest(async (blob) => ({ fileId: blob.type === "image/svg+xml" ? "harness-avatar-svg" : "harness-avatar-png" }));
 
 function Harness() {
+  // The app root owns these reads; this harness stands in for that root.
+  effect(() => {
+    identityStream.sync(store.auth());
+    if (canAny(["bot.read", "bot.manage"])) botAccess.ensureBots();
+    if (canAny(["team_bot.read", "team_bot.manage"])) botAccess.ensureTeams();
+  });
   return (
     <View style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-      <SystemBar />
       <Text testID="harness-draft-sent" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`sent=${JSON.stringify(retrySent())}`}</Text>
       <Text testID="harness-bot-avatar" style={{ position: "absolute", opacity: 0, width: 1, height: 1, overflow: "hidden" }}>{`avatar=${JSON.stringify(botAccess.botDetail()?.avatar ?? null)}`}</Text>
       <View style={{ flex: 1, minHeight: 0 }}>
         <If when={scenario() === "draft-error" || scenario() === "draft-permission" || scenario() === "draft-retry"} else={
-        <BooksChrome>
           <If when={chapter() !== "teams" && chapter() !== "run"} else={<BooksChapterRoute />}>
             <View style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "row" }}>
               <View style={{ width: 340, flexShrink: 0, minHeight: 0 }}>
@@ -310,7 +313,6 @@ function Harness() {
               </If>
             </View>
           </If>
-        </BooksChrome>
         }>
           <WorkDraftPanel botId={BOT_ID} onOpenSession={() => {}} />
         </If>

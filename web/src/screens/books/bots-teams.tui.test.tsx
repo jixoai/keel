@@ -6,6 +6,7 @@
 // five states run in a harness inside the app's module graph, because a test's
 // module graph is not the app's.
 import { afterEach, expect, open, test } from "nsh/test";
+import { mobileItem, openPrimaryNav, openSettings } from "../shell-test-helpers";
 import { setLocale } from "nsh/i18n";
 import { Storage } from "nsh";
 import { LOCALE_STORAGE_KEY } from "../../ui/locale";
@@ -88,12 +89,12 @@ test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 B
   expect(view.texts().join("\n")).not.toContain("人设未读取");
 
   // The same flow created the account: it is searchable in the identity index.
-  await view.press("id:books-settings");
+  await openSettings(view);
   await view.waitFor("id:settings-page");
   await view.press("id:settings-group-team");
   await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
-  await view.press("id:books-chapter-identity");
+  await view.press("id:settings-open-identity");
   await view.waitFor("id:identity-index");
   await view.type("id:accounts-search", "sprite-acceptance");
   expect(view.texts()).toContain("精灵验收");
@@ -182,7 +183,7 @@ test("TUI: 新建 Bot 的 403 按 requiredKey 指出缺的能力，草稿保留"
 
 test("TUI: 新建团队表单——团队名/使命/队长三个 Field，缺项不可提交", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("id:teams-create");
   await view.waitFor("id:team-create-dialog");
@@ -337,7 +338,7 @@ test("TUI: Bot 页——试跑走真实 invoke 回执并打开会话", async () 
 
 test("TUI: 团队索引——队长、使命、状态与待处理", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   expect(view.texts()).toContain("客服团队");
   expect(view.texts()).toContain("内容运营");
@@ -350,7 +351,7 @@ test("TUI: 团队索引——队长、使命、状态与待处理", async () => 
 
 test("TUI: 团队页——使命、名单、启动前检查与启动", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("label:打开团队 客服团队");
   await view.waitFor("id:team-roster");
@@ -370,7 +371,7 @@ test("TUI: 团队页——使命、名单、启动前检查与启动", async () 
 
 test("TUI: 团队页——添加成员走账本确认", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("label:打开团队 客服团队");
   await view.waitFor("id:team-roster");
@@ -388,7 +389,7 @@ test("TUI: 团队页——添加成员走账本确认", async () => {
 
 test("TUI: 团队页——更换队长必须高危确认", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("label:打开团队 客服团队");
   await view.waitFor("id:team-roster");
@@ -452,7 +453,7 @@ test("TUI: Bot 页——归档后只读", async () => {
 
 test("TUI: 团队页——使命保存走账本确认", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("label:打开团队 客服团队");
   await view.waitFor("id:team-roster");
@@ -469,7 +470,7 @@ test("TUI: 团队页——使命保存走账本确认", async () => {
 
 test("TUI: 运行页——泳道、失败横条、默认失败检查器与图切换", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("label:打开团队 客服团队");
   await view.waitFor("id:team-roster");
@@ -496,7 +497,7 @@ test("TUI: 运行页——泳道、失败横条、默认失败检查器与图切
 
 test("TUI: 团队页——启动后出现最近运行入口", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("label:打开团队 客服团队");
   await view.waitFor("id:team-roster");
@@ -513,7 +514,7 @@ test("TUI: 团队页——启动后出现最近运行入口", async () => {
 
 test("TUI: 运行页——停止二次确认与停止后的状态", async () => {
   const view = await app(1440);
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("label:打开团队 客服团队");
   await view.waitFor("id:team-roster");
@@ -624,7 +625,7 @@ test("TUI: 草稿失败后修改文本再重试，发送当前输入并在成功
 
 test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 Sheet", async () => {
   const pad = await app(768);
-  await pad.press("id:books-chapter-teams");
+  await openPrimaryNav(pad, "teams");
   await pad.waitFor("id:teams-head");
   await pad.press("label:打开团队 客服团队");
   await pad.waitFor("id:team-roster");
@@ -637,7 +638,7 @@ test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 
   await pad.waitFor("text:对象归属者");
 
   const phone = await app(390);
-  await phone.press("id:books-tab-teams");
+  await phone.press(mobileItem("teams"));
   await phone.waitFor("id:teams-head");
   await phone.press("label:打开团队 客服团队");
   await phone.waitFor("id:team-roster");
@@ -773,7 +774,7 @@ test("TUI: Teams English — index, table and detail are coherent English", asyn
     localeSettings: { languages: ["en"] },
     host: { params: { fixture: true } },
   });
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head", { timeout: 20_000 });
   const index = view.texts().join("\n");
   expect(index).toContain("Teams");
@@ -830,7 +831,7 @@ test("TUI: 员工名单不是表；Teams 使命在 1280 完整", async () => {
   expect(view.shows("id:bots-table-head")).toBe(false);
   expect(view.texts()).toContain("客服一号");
   expect(view.texts()).toContain("订单查询");
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-table-head");
   const mission = "先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。";
   expect(view.texts().join("\n")).toContain(mission);

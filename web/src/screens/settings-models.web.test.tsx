@@ -12,6 +12,8 @@
 // Other targets return at once: `forward()` rejects with
 // ERR_NSH_TEST_UNSUPPORTED outside the browser, and their green is vacuous.
 import { expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
+import { openPrimaryNav, openSettings } from "./shell-test-helpers";
 
 /** Whether these tests run on the browser target. Only it has a forward
  * history; any other rejection is a real error and must fail the case. */
@@ -25,6 +27,7 @@ async function browserTarget(view: Awaited<ReturnType<typeof open>>) {
   }
 }
 
+setLocale("zh-CN");
 const right = (box: { x: number; width: number }) => box.x + box.width;
 
 /** Scroll the settings content in small steps until `id` is fully on screen.
@@ -70,20 +73,9 @@ async function openModels(width: number) {
     width,
     host: { params: { fixture: true } },
   });
-  // The TUI host snaps some widths onto its cell grid (767 → 768), so choose
-  // the entry that is actually rendered rather than assuming the viewport.
-  // A phone reaches Settings through 更多 (issue #381: four entries + More).
-  if (view.shows("id:books-settings")) {
-    await view.press("id:books-settings");
-  } else if (view.shows("id:books-tab-settings")) {
-    await view.press("id:books-tab-settings");
-  } else {
-    if (!view.shows("id:books-mobile-settings")) {
-      await view.press("id:books-more");
-      await view.waitFor("id:books-mobile-settings");
-    }
-    await view.press("id:books-mobile-settings");
-  }
+  // NativeShell's sidebar (desktop) or phone More sheet owns the door; the
+  // helper reads the rendered shell rather than assuming the viewport.
+  await openSettings(view);
   await view.waitFor("id:settings-page", { timeout: 30_000 });
   await view.waitFor("id:settings-default-facts", { timeout: 30_000 });
   return view;
