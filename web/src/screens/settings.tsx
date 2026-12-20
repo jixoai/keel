@@ -178,6 +178,7 @@ import {
 import { Icon } from "../ui/icons";
 import { ProviderLogo } from "../ui/provider-logo";
 import {
+  Alert,
   AlertDialog,
   Badge,
   Button,
@@ -190,10 +191,10 @@ import {
   CollapsibleTrigger,
   Dialog,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
+
+
+
+
   Field,
   FieldGroup,
   Input,
@@ -807,8 +808,8 @@ function LoadingRow(props: { text: string }) {
   );
 }
 
-/** A tonal notice: the Card's face, retinted. The kit has no banner of its own
- * and this is the same composition the conversation's failure banner uses. */
+/** A tonal notice: the pinned sg Alert carries the tone face (icon, edge and
+ * ink) as-is; Keel only supplies the message/action children. */
 function Notice(props: {
   tone: "danger" | "warning";
   children?: JSX.Element;
@@ -816,18 +817,13 @@ function Notice(props: {
   testID?: string;
 }) {
   return (
-    <Card
+    <Alert
+      variant={props.tone === "danger" ? "destructive" : "warning"}
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
-      style={{
-        gap: space.sm,
-        padding: space.md,
-        backgroundColor: props.tone === "danger" ? color.dangerTint : color.warningTint,
-        borderColor: alpha(props.tone === "danger" ? color.danger : color.warning, 0.3),
-      }}
     >
       {props.children}
-    </Card>
+    </Alert>
   );
 }
 
@@ -1027,11 +1023,7 @@ export function TeamAccessSection() {
       <If when={denied()}>
         <Card testID="settings-team-permission">
           <CardContent>
-            <Empty accessibilityLabel={t("settings.team.permissionTitle")}>
-              <EmptyMedia icon="shield" tone="brand" />
-              <EmptyTitle label={t("settings.team.permissionTitle")} />
-              <EmptyDescription label={t("settings.team.permissionBody")} />
-            </Empty>
+            <Empty accessibilityLabel={t("settings.team.permissionTitle")} icon="shield" title={t("settings.team.permissionTitle")} description={t("settings.team.permissionBody")} />
           </CardContent>
         </Card>
       </If>
@@ -2517,19 +2509,12 @@ function ProvidersSection() {
       </If>
       <If when={!loading() && providers().length === 0 && !!store.settings()}>
         <Card testID="providers-empty">
-          <Empty accessibilityLabel={t("settings.models.providers.emptyTitle")}>
-            <EmptyMedia icon="plus" tone="brand" />
-            <EmptyTitle label={t("settings.models.providers.emptyTitle")} />
-            <EmptyDescription label={t("settings.models.providers.emptyBody")} />
-            <EmptyContent>
-              <Button
+          <Empty accessibilityLabel={t("settings.models.providers.emptyTitle")} icon="plus" title={t("settings.models.providers.emptyTitle")} description={t("settings.models.providers.emptyBody")} action={<><Button
                 icon="plus"
                 label={t("settings.models.provider.add")}
                 accessibilityLabel={t("settings.models.provider.add")}
                 onPress={() => openAddProvider("preset")}
-              />
-            </EmptyContent>
-          </Empty>
+              /></>} />
         </Card>
       </If>
       <Each of={providers()} key={(provider) => provider.id}>
@@ -4307,21 +4292,14 @@ function ProviderAddBrowseStep() {
       <If
         when={!providerAddLoading() && !store.settingsError() && results().length === 0}
       >
-        <Empty accessibilityLabel="没有匹配的 Provider 预设">
-          <EmptyMedia icon="search" tone="brand" />
-          <EmptyTitle label={`没有找到「${providerAddQuery().trim()}」`} />
-          <EmptyDescription label="可以换一个词，或把它作为自定义 Provider 添加。" />
-          <EmptyContent>
-            <Button
+        <Empty accessibilityLabel="没有匹配的 Provider 预设" icon="search" title={`没有找到「${providerAddQuery().trim()}」`} description="可以换一个词，或把它作为自定义 Provider 添加。" action={<><Button
               variant="outline"
               size="sm"
               icon="plus"
               label="自定义 Provider"
               accessibilityLabel="自定义 Provider"
               onPress={startProviderAddCustom}
-            />
-          </EmptyContent>
-        </Empty>
+            /></>} />
       </If>
       <If when={!providerAddLoading() && !store.settingsError() && results().length > 0}>
         <Each of={PRESET_GROUPS} key={(group) => group.kind}>
@@ -4804,11 +4782,7 @@ function ProviderAddModelsStep() {
         />
       </If>
       <If when={filtered().length === 0}>
-        <Empty accessibilityLabel="没有匹配的模型">
-          <EmptyMedia icon="search" tone="brand" />
-          <EmptyTitle label={available().length === 0 ? "服务端没有返回模型" : "没有匹配的模型"} />
-          <EmptyDescription label="可以在下面手动添加一个模型 ID；服务端的清单会按实际配置生效。" />
-        </Empty>
+        <Empty accessibilityLabel="没有匹配的模型" icon="search" title={available().length === 0 ? "服务端没有返回模型" : "没有匹配的模型"} description="可以在下面手动添加一个模型 ID；服务端的清单会按实际配置生效。" />
       </If>
       <If when={filtered().length > 0}>
         <View
@@ -6115,12 +6089,7 @@ export function ModelsSection() {
     // first thing a reader sees, then the default card and the providers.
     <If when={denied()} else={<ModelsBody />}>
       <Card testID="settings-models-permission">
-        <Empty accessibilityLabel={t("settings.models.permission.title")}>
-          <EmptyMedia icon="key" />
-          <EmptyTitle label={t("settings.models.permission.title")} />
-          <EmptyDescription label={t("settings.models.permission.body")} />
-          <EmptyContent>
-            <Button
+        <Empty accessibilityLabel={t("settings.models.permission.title")} icon="key" title={t("settings.models.permission.title")} description={t("settings.models.permission.body")} action={<><Button
               testID="settings-models-permission-retry"
               variant="outline"
               icon="refresh"
@@ -6128,9 +6097,7 @@ export function ModelsSection() {
               accessibilityLabel={t("settings.models.permission.retryA11y")}
               onPress={() => void store.loadModelsPanel()}
               style={touchStyle()}
-            />
-          </EmptyContent>
-        </Empty>
+            /></>} />
       </Card>
     </If>
   );
@@ -6327,10 +6294,7 @@ export function SecretsSection() {
             <ErrorBlock text={store.secretsError() ?? ""} onRetry={() => void store.loadSecrets()} />
           </If>
           <If when={!store.secretsError() && !store.secretsLoading() && store.secrets().length === 0}>
-            <Empty accessibilityLabel={t("settings.secrets.empty.title")}>
-              <EmptyTitle label={t("settings.secrets.empty.title")} />
-              <EmptyDescription label={t("settings.secrets.empty.body")} />
-            </Empty>
+            <Empty accessibilityLabel={t("settings.secrets.empty.title")} icon="key" title={t("settings.secrets.empty.title")} description={t("settings.secrets.empty.body")} />
           </If>
           <Each of={store.secrets()} key={(secret) => secret.name}>
             {(secret) => <SecretRow secret={secret} />}
@@ -6769,10 +6733,7 @@ function PluginsSection() {
               </Text>
             </If>
             <If when={plugins().length === 0}>
-              <Empty accessibilityLabel={t("settings.plugins.empty.title")}>
-                <EmptyTitle label={t("settings.plugins.empty.title")} />
-                <EmptyDescription label={t("settings.plugins.empty.body")} />
-              </Empty>
+              <Empty accessibilityLabel={t("settings.plugins.empty.title")} icon="tool" title={t("settings.plugins.empty.title")} description={t("settings.plugins.empty.body")} />
             </If>
           </If>
           <Each of={plugins()} key={(plugin) => plugin.id}>
@@ -7193,13 +7154,7 @@ export function CapabilitiesSection() {
           <LoadingRow text={t("settings.capabilities.loading")} />
         </If>
         <If when={!capabilitiesState().loading && capabilitiesState().rows.length === 0}>
-          <Empty accessibilityLabel={t("settings.capabilities.emptyTitle")}>
-            <EmptyMedia icon="activity" tone="brand" />
-            <EmptyContent>
-              <EmptyTitle label={t("settings.capabilities.emptyTitle")} />
-              <EmptyDescription label={t("settings.capabilities.emptyBody")} />
-            </EmptyContent>
-          </Empty>
+          <Empty accessibilityLabel={t("settings.capabilities.emptyTitle")} icon="activity" title={t("settings.capabilities.emptyTitle")} description={t("settings.capabilities.emptyBody")} />
         </If>
         <If when={!capabilitiesState().loading && capabilitiesState().rows.length > 0}>
           <View style={{ gap: space["3xl"] }}>
@@ -7862,11 +7817,7 @@ function SettingsSectionGate(props: { section: SettingsSection; children: JSX.El
       <If when={denied()}>
         <Card testID="settings-section-permission">
           <CardContent>
-            <Empty accessibilityLabel={t("settings.page.permissionTitle")}>
-              <EmptyMedia icon="lock" tone="brand" />
-              <EmptyTitle label={t("settings.page.permissionTitle")} />
-              <EmptyDescription label={permissionHint(requiredKey() ?? "")} />
-            </Empty>
+            <Empty accessibilityLabel={t("settings.page.permissionTitle")} icon="lock" title={t("settings.page.permissionTitle")} description={permissionHint(requiredKey() ?? "")} />
           </CardContent>
         </Card>
       </If>

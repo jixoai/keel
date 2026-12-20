@@ -44,6 +44,7 @@ import {
 } from "../data/devices";
 import { can, permissionHint, permissionsLoaded } from "../data/permissions";
 import {
+  Alert,
   AlertDialog,
   Badge,
   Button,
@@ -52,10 +53,6 @@ import {
   CardHeader,
   Dialog,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   Field,
   Input,
   Segmented,
@@ -346,26 +343,11 @@ function LoadingRow(props: { text: string; testID?: string }) {
 
 function DeviceNotice(props: { tone: "danger" | "warning"; text: string; testID?: string }) {
   return (
-    <Card
+    <Alert
+      variant={props.tone === "danger" ? "destructive" : "warning"}
       testID={props.testID}
-      style={{
-        gap: space.sm,
-        padding: space.md,
-        backgroundColor: props.tone === "danger" ? color.dangerTint : color.warningTint,
-        borderColor: alpha(props.tone === "danger" ? color.danger : color.warning, 0.3),
-      }}
-    >
-      <Text
-        style={{
-          flex: 1,
-          fontSize: typeScale.sm,
-          lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-          color: color.foreground,
-        }}
-      >
-        {props.text}
-      </Text>
-    </Card>
+      description={props.text}
+    />
   );
 }
 
@@ -827,12 +809,7 @@ export function DevicesSection() {
                 </View>
               </If>
               <If when={!devicesState().loading && notice() === null && devices().length === 0}>
-                <Empty accessibilityLabel={t("settings.devices.empty.title")} testID="settings-devices-empty">
-                  <EmptyMedia icon="wifi" tone="brand" />
-                  <EmptyTitle label={t("settings.devices.empty.title")} />
-                  <EmptyDescription label={t("settings.devices.empty.description")} />
-                  <EmptyContent>
-                    <View style={{ flexDirection: "column", alignItems: "center", gap: space.sm }}>
+                <Empty accessibilityLabel={t("settings.devices.empty.title")} testID="settings-devices-empty" icon="wifi" title={t("settings.devices.empty.title")} description={t("settings.devices.empty.description")} action={<><View style={{ flexDirection: "column", alignItems: "center", gap: space.sm }}>
                       <If when={can("device.manage")}>
                         <Button
                           icon="plus"
@@ -852,9 +829,7 @@ export function DevicesSection() {
                       >
                         {t("settings.devices.empty.command")}
                       </Text>
-                    </View>
-                  </EmptyContent>
-                </Empty>
+                    </View></>} />
               </If>
               <If when={!devicesState().loading && notice() === null && devices().length > 0}>
                 <View testID="settings-devices-list" style={{ flexDirection: "column" }}>

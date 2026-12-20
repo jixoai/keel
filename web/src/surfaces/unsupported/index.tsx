@@ -22,10 +22,6 @@ import {
   color,
   ConversationColumn,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   space,
   typeScale,
 } from "../../ui/kit";
@@ -53,47 +49,51 @@ export function UnsupportedSurface(props: {
   return (
     <View style={{ flex: 1, minHeight: 0, justifyContent: "center" }} testID="unsupported-surface">
       <ConversationColumn rail={false} windowWidthPx={windowSize().width} testID="unsupported-column">
-        <Empty accessibilityLabel={`${props.descriptor.label}暂无专用面板`} testID="unsupported-empty">
-          <EmptyMedia icon={props.kind === "video" ? "play" : "info"} tone="neutral" />
-          <View style={{ alignItems: "center", gap: space.sm, paddingHorizontal: space.xl }}>
-            <EmptyTitle label={props.descriptor.label} testID="unsupported-title" />
-            <EmptyDescription label={unsupportedReason(props.kind, props.descriptor)} testID="unsupported-reason" />
-          </View>
-          <EmptyContent>
-            <Button
-              testID="unsupported-open-settings"
-              variant="default"
-              size="lg"
-              icon="settings"
-              label="打开模型设置"
-              accessibilityLabel="打开模型设置"
-              onPress={() => props.onOpenSettings()}
-              style={{ minHeight: 36 }}
-            />
-            <If when={!!props.onLeave}>
-              <Button
-                testID="unsupported-leave"
-                variant="secondary"
-                size="lg"
-                icon="chevron-left"
-                label="返回对话"
-                accessibilityLabel="返回对话"
-                onPress={() => props.onLeave?.()}
-                style={{ minHeight: 36 }}
-              />
-            </If>
-          </EmptyContent>
-          <Text
-            style={{
-              fontSize: typeScale.xs,
-              lineHeight: Math.round(typeScale.xs * 1.5),
-              color: color.mutedForeground,
-              textAlign: "center",
-            }}
-          >
-            也可以用顶栏的模型切换换回文本模型；跨类型的切换会新建会话，历史不会混用。
-          </Text>
-        </Empty>
+        <Empty
+          accessibilityLabel={`${props.descriptor.label}暂无专用面板`}
+          testID="unsupported-empty"
+          icon={props.kind === "video" ? "play" : "info"}
+          title={props.descriptor.label}
+          description={unsupportedReason(props.kind, props.descriptor)}
+          action={
+            <View style={{ flexDirection: "column", alignItems: "center", gap: space.sm }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.sm }}>
+                <Button
+                  testID="unsupported-open-settings"
+                  variant="default"
+                  size="lg"
+                  icon="settings"
+                  label="打开模型设置"
+                  accessibilityLabel="打开模型设置"
+                  onPress={() => props.onOpenSettings()}
+                  style={{ minHeight: 36 }}
+                />
+                <If when={!!props.onLeave}>
+                  <Button
+                    testID="unsupported-leave"
+                    variant="secondary"
+                    size="lg"
+                    icon="chevron-left"
+                    label="返回对话"
+                    accessibilityLabel="返回对话"
+                    onPress={() => props.onLeave?.()}
+                    style={{ minHeight: 36 }}
+                  />
+                </If>
+              </View>
+              <Text
+                style={{
+                  fontSize: typeScale.xs,
+                  lineHeight: Math.round(typeScale.xs * 1.5),
+                  color: color.mutedForeground,
+                  textAlign: "center",
+                }}
+              >
+                也可以用顶栏的模型切换换回文本模型；跨类型的切换会新建会话，历史不会混用。
+              </Text>
+            </View>
+          }
+        />
       </ConversationColumn>
     </View>
   );

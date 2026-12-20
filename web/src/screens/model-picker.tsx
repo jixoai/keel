@@ -367,13 +367,10 @@ function PickerGroups() {
           accessibilityLabel={
             notWired() ? t("modelPicker.registry.notWiredTitle") : t("modelPicker.registry.unavailableTitle")
           }
-          size="sm"
           style={{
             flexDirection: "row",
             alignItems: "flex-start",
             gap: space.md,
-            backgroundColor: color.warningTint,
-            borderColor: alpha(color.warning, 0.32),
           }}
         >
           <Icon name="alert" size={iconSize.sm} tint={color.warning} />
@@ -618,7 +615,7 @@ export function SessionModelPicker() {
           </If>
         </View>
         <If when={!!pendingSwitch()}>
-          <Card size="sm" testID="surface-switch-confirm" accessibilityLabel={t("modelPicker.switchConfirm.title")}>
+          <Card testID="surface-switch-confirm" accessibilityLabel={t("modelPicker.switchConfirm.title")}>
             <CardContent>
               <View style={{ gap: space.sm }}>
                 {/* The badge gets its own row: inline with a long wrapping

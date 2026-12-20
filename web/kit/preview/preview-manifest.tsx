@@ -80,10 +80,6 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "destructive", props: { destructive: true } },
     { id: "default", props: { destructive: false } },
   ],
-  Progress: [
-    { id: "default", props: { tone: "default" } },
-    { id: "danger", props: { tone: "danger" } },
-  ],
   Tabs: [
     { id: "default", props: { variant: "default" } },
     { id: "line", props: { variant: "line" } },
@@ -129,10 +125,6 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "sm", props: { size: "sm" } },
     { id: "default", props: { size: "default" } },
     { id: "lg", props: { size: "lg" } },
-  ],
-  Card: [
-    { id: "default", props: { size: "default" } },
-    { id: "sm", props: { size: "sm" } },
   ],
   Dialog: [
     { id: "sm", props: { size: "sm" } },
@@ -503,7 +495,6 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
 
 /** 仅列真实 renderer 内部使用的子组件；生成器逐条验证运行时引用可达。 */
 export const KIT_COMPOSITE_CHILDREN = [
-  { parent: "Kbd", child: "KbdCap" },
   { parent: "Td", child: "TableCell" },
   { parent: "Th", child: "TableHead" },
   { parent: "TableHeaderRow", child: "TableHeader" },
@@ -524,7 +515,6 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   BadgeVariant: "Type alias declared by web/src/ui/kit/components/badge.tsx; no runtime value or renderer.",
   ButtonVariant: "Type alias declared by web/src/ui/kit/components/button.tsx; no runtime value or renderer.",
   ButtonSize: "Type alias declared by web/src/ui/kit/components/button.tsx; no runtime value or renderer.",
-  CardSize: "Type alias declared by web/src/ui/kit/components/card.tsx; no runtime value or renderer.",
   CommandEntry: "Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.",
   CommandGroup: "Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.",
   CommandItem: "Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.",
@@ -532,6 +522,7 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   InputGroupAddonAlign: "Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.",
   InputGroupButtonSize: "Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.",
   NumberInputSteps: "Type alias declared by web/src/ui/kit/components/number-input.tsx; no runtime value or renderer.",
+  SpinnerSize: "Type alias declared by web/src/ui/kit/components/spinner.tsx; no runtime value or renderer.",
   StatusTone: "Type alias declared by web/src/ui/kit/components/status.tsx; no runtime value or renderer.",
   ToolbarGroupFold: "Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.",
   ToolbarRule: "Interface declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.",
@@ -651,7 +642,7 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   glassPanel: "Style helper; not a renderable component.", glassPopover: "Style helper; not a renderable component.", glassPrimary: "Style helper; not a renderable component.",
   glassState: "Style helper; not a renderable component.", glassStateFill: "Style helper; not a renderable component.", glassTabsActive: "Style helper; not a renderable component.",
   glassTabsTray: "Style helper; not a renderable component.", hairline: "Style helper; not a renderable component.", handleDragJustEnded: "Resize interaction helper; not renderable.",
-  iconSize: "Token map; not a renderable component.", initialsOf: "Avatar text helper; not a renderable component.", invalidRing: "Style helper; not a renderable component.", lineHeight: "Token map; not a renderable component.", menuRow: "Style helper; not a renderable component.",
+  iconSize: "Token map; not a renderable component.", invalidRing: "Style helper; not a renderable component.", lineHeight: "Token map; not a renderable component.", menuRow: "Style helper; not a renderable component.",
   motion: "Token map; not a renderable component.", offset: "Token map; not a renderable component.", overlay: "Token map; not a renderable component.", overlayHeight: "Layout token; not a renderable component.",
   PANE_BREAKPOINT_DESKTOP_PX: "Pane threshold constant; not a renderable component.", PANE_BREAKPOINT_PHONE_PX: "Pane threshold constant; not a renderable component.",
   PANE_BREAKPOINT_TABLET_PX: "Pane threshold constant; not a renderable component.", PANE_BREAKPOINT_WIDE_PX: "Pane threshold constant; not a renderable component.",

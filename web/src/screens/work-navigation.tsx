@@ -45,10 +45,6 @@ import {
   ContextMenuItem,
   corners,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   font,
   Input,
   radius,
@@ -930,12 +926,7 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
         </StateNote>
       </If>
       <If when={phase() === "empty"}>
-        <Empty testID={`project-board-empty-${props.project.projectId}`} accessibilityLabel={t("work.project.board.emptyTitle")}>
-          <EmptyMedia icon="inbox" />
-          <EmptyTitle label={t("work.project.board.emptyTitle")} />
-          <EmptyDescription label={t("work.project.board.emptyBody")} />
-          <EmptyContent>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+        <Empty testID={`project-board-empty-${props.project.projectId}`} accessibilityLabel={t("work.project.board.emptyTitle")} icon="inbox" title={t("work.project.board.emptyTitle")} description={t("work.project.board.emptyBody")} action={<><View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
               <If when={boardStore.hasMore()}>
                 <Button
                   testID={`project-board-load-more-empty-${props.project.projectId}`}
@@ -958,9 +949,7 @@ function ProjectBoardSection(props: { project: WorkProject; botIds: string[] }) 
                 onPress={openWork}
                 style={touchTargetStyle(isMobile())}
               />
-            </View>
-          </EmptyContent>
-        </Empty>
+            </View></>} />
       </If>
       <If when={phase() === "success"}>
         <View testID={`project-board-channels-${props.project.projectId}`} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
@@ -1502,10 +1491,10 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel={t("work.column.listA11y")} style={{ flex: 1, minHeight: 0 }}>
         {listLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><View style={{ paddingHorizontal: space.xs, paddingVertical: space.xxs }}><Skeleton width={72} height={10} /></View><WorkRowSkeleton /><WorkRowSkeleton /><WorkRowSkeleton /></View> : null}
         {workNavigation.mode() === "sessions" && !listLoading() && store.sessionsError() && can("session.read") ? (
-          <Empty testID="work-load-error" accessibilityLabel={t("work.column.loadErrorTitle")}><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label={t("work.column.loadErrorTitle")} /><EmptyDescription label={store.sessionsError() ?? ""} /><EmptyContent><Button variant="outline" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={retry} /></EmptyContent></Empty>
+          <Empty testID="work-load-error" accessibilityLabel={t("work.column.loadErrorTitle")} icon="alert" title={t("work.column.loadErrorTitle")} description={store.sessionsError() ?? ""} action={<Button variant="outline" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={retry} />} />
         ) : null}
         {!listLoading() && !can("session.read") && workNavigation.mode() === "sessions" ? (
-          <Empty testID="work-permission" accessibilityLabel={t("work.column.permissionTitle")}><EmptyMedia icon="lock" /><EmptyTitle label={t("work.column.permissionTitle")} /><EmptyDescription label={t("work.column.permissionDescription")} /><EmptyContent><Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>session.read</Text></EmptyContent></Empty>
+          <Empty testID="work-permission" accessibilityLabel={t("work.column.permissionTitle")} icon="lock" title={t("work.column.permissionTitle")} description={t("work.column.permissionDescription")} children={<Text style={{ fontFamily: font.mono, fontSize: typeScale.key, color: color.mutedForeground }}>session.read</Text>} />
         ) : null}
         {!listLoading() && (workNavigation.mode() !== "sessions" || (store.sessionsError() === null && can("session.read"))) ? (
           <View style={{ flexDirection: "column", gap: space.md, paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingTop: space.xs, paddingBottom: space.xl }}>
@@ -1539,7 +1528,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
               <View testID="session-list" style={{ flexDirection: "column", gap: space.xs }}>
                 {searchAvailable() && search().length >= 2 ? <MessageHits onSelect={props.onSelect} /> : null}
                 {filterRows(sessionsRows().filter((row) => !workNavigation.isPinned(row.sessionId))).length === 0 && visiblePinned().length === 0 ? (
-                  <Empty testID="work-sessions-empty" accessibilityLabel={search() ? t("work.column.emptySearchTitle") : t("work.column.emptyTitle")}><EmptyMedia icon="message" /><EmptyTitle label={search() ? t("work.column.emptySearchTitle") : t("work.column.emptyTitle")} /><EmptyDescription label={search() ? t("work.column.emptySearchDescription") : t("work.column.emptyDescription")} /><EmptyContent>{search() ? <Button variant="ghost" label={t("work.column.clearSearch")} onPress={() => searchText.set("")} /> : null}</EmptyContent></Empty>
+                  <Empty testID="work-sessions-empty" accessibilityLabel={search() ? t("work.column.emptySearchTitle") : t("work.column.emptyTitle")} icon="message" title={search() ? t("work.column.emptySearchTitle") : t("work.column.emptyTitle")} description={search() ? t("work.column.emptySearchDescription") : t("work.column.emptyDescription")} action={search() ? <Button variant="ghost" label={t("work.column.clearSearch")} onPress={() => searchText.set("")} /> : null} />
                 ) : (
                   <Each of={filterRows(sessionsRows().filter((row) => !workNavigation.isPinned(row.sessionId)))} key={(row) => row.sessionId}>
                     {(row) => <SessionWorkRow row={row()} activeId={props.activeId} onSelect={() => props.onSelect(row().sessionId)} onCreateFromSession={() => startCreate(row())} showBot />}
@@ -1550,33 +1539,15 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
             {workNavigation.mode() === "bots" ? (
               <View testID="work-bots-list" style={{ flexDirection: "column", gap: space.xxs }}>
                 {botModePermission() ? (
-                  <Empty testID="work-roster-permission" accessibilityLabel={t("work.roster.permissionTitle")}>
-                    <EmptyMedia icon="lock" />
-                    <EmptyTitle label={t("work.roster.permissionTitle")} />
-                    <EmptyDescription label={t("work.roster.permissionDescription")} />
-                  </Empty>
+                  <Empty testID="work-roster-permission" accessibilityLabel={t("work.roster.permissionTitle")} icon="lock" title={t("work.roster.permissionTitle")} description={t("work.roster.permissionDescription")} />
                 ) : null}
                 {botModeError() ? (
-                  <Empty testID="work-roster-error" accessibilityLabel={t("work.roster.errorTitle")}>
-                    <EmptyMedia icon="alert" tone="danger" />
-                    <EmptyTitle label={t("work.roster.errorTitle")} />
-                    <EmptyDescription label={`${botAccess.botsError()?.message ?? ""}${botAccess.botsError()?.requestId ? ` · ${t("work.roster.errorRequest", { id: botAccess.botsError()?.requestId ?? "" })}` : ""}`} />
-                    <EmptyContent>
-                      <Button testID="work-roster-retry" variant="outline" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={() => void botAccess.loadBots()} />
-                    </EmptyContent>
-                  </Empty>
+                  <Empty testID="work-roster-error" accessibilityLabel={t("work.roster.errorTitle")} icon="alert" title={t("work.roster.errorTitle")} description={`${botAccess.botsError()?.message ?? ""}${botAccess.botsError()?.requestId ? ` · ${t("work.roster.errorRequest", { id: botAccess.botsError()?.requestId ?? "" })}` : ""}`} action={<><Button testID="work-roster-retry" variant="outline" icon="refresh" label={t("work.column.loadErrorRetry")} onPress={() => void botAccess.loadBots()} /></>} />
                 ) : null}
                 {botModeEmpty() ? (
-                  <Empty testID="work-roster-empty" accessibilityLabel={t("work.roster.emptyTitle")}>
-                    <EmptyMedia icon="bot" />
-                    <EmptyTitle label={search() ? t("work.column.emptySearchTitle") : t("work.roster.emptyTitle")} />
-                    <EmptyDescription label={search() ? t("work.roster.emptySearchHint") : t("work.roster.emptyBody")} />
-                    <EmptyContent>
-                      {!search() && canCreateBotIdentity() ? (
+                  <Empty testID="work-roster-empty" accessibilityLabel={t("work.roster.emptyTitle")} icon="bot" title={search() ? t("work.column.emptySearchTitle") : t("work.roster.emptyTitle")} description={search() ? t("work.roster.emptySearchHint") : t("work.roster.emptyBody")} action={<>{!search() && canCreateBotIdentity() ? (
                         <Button testID="work-roster-empty-create" icon="plus" label={t("work.roster.newEmployee")} onPress={() => openBotCreateDialog()} />
-                      ) : null}
-                    </EmptyContent>
-                  </Empty>
+                      ) : null}</>} />
                 ) : null}
                 {botAccess.botsError() !== null && roster().length > 0 ? (
                   <View
@@ -1606,10 +1577,10 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
             ) : null}
             {workNavigation.mode() === "projects" ? (
               <View testID="work-projects-list" style={{ flexDirection: "column", gap: space.sm }}>
-                {!can("project.read") ? <Empty testID="projects-permission" accessibilityLabel={t("work.projects.permissionTitle")}><EmptyMedia icon="lock" /><EmptyTitle label={t("work.projects.permissionTitle")} /><EmptyDescription label={t("work.projects.permissionDescription")} /></Empty> : null}
-                {can("project.read") && !workNavigation.apiAvailable() ? <Empty testID="projects-unavailable" accessibilityLabel={t("work.projects.unavailableTitle")}><EmptyMedia icon="layers" /><EmptyTitle label={t("work.projects.unavailableTitle")} /><EmptyDescription label={t("work.projects.unavailableDescription")} /></Empty> : null}
-                {can("project.read") && workNavigation.apiAvailable() && workNavigation.projectsError() ? <Empty testID="projects-error" accessibilityLabel={t("work.projects.errorTitle")}><EmptyMedia icon="alert" tone="danger" /><EmptyTitle label={t("work.projects.errorTitle")} /><EmptyDescription label={workNavigation.projectsError() ?? ""} /><EmptyContent><Button testID="projects-retry" variant="outline" icon="refresh" label={t("work.projects.retry")} onPress={() => void workNavigation.refresh()} /></EmptyContent></Empty> : null}
-                {can("project.read") && workNavigation.apiAvailable() && !workNavigation.projectsError() && projects().length === 0 ? <Empty testID="projects-empty" accessibilityLabel={t("work.projects.emptyTitle")}><EmptyMedia icon="layers" /><EmptyTitle label={t("work.projects.emptyTitle")} /><EmptyDescription label={t("work.projects.emptyDescription")} /><EmptyContent>{can("project.manage") ? <Button icon="plus" label={t("work.column.newProject")} onPress={() => startCreate()} /> : null}</EmptyContent></Empty> : null}
+                {!can("project.read") ? <Empty testID="projects-permission" accessibilityLabel={t("work.projects.permissionTitle")} icon="lock" title={t("work.projects.permissionTitle")} description={t("work.projects.permissionDescription")} /> : null}
+                {can("project.read") && !workNavigation.apiAvailable() ? <Empty testID="projects-unavailable" accessibilityLabel={t("work.projects.unavailableTitle")} icon="layers" title={t("work.projects.unavailableTitle")} description={t("work.projects.unavailableDescription")} /> : null}
+                {can("project.read") && workNavigation.apiAvailable() && workNavigation.projectsError() ? <Empty testID="projects-error" accessibilityLabel={t("work.projects.errorTitle")} icon="alert" title={t("work.projects.errorTitle")} description={workNavigation.projectsError() ?? ""} action={<Button testID="projects-retry" variant="outline" icon="refresh" label={t("work.projects.retry")} onPress={() => void workNavigation.refresh()} />} /> : null}
+                {can("project.read") && workNavigation.apiAvailable() && !workNavigation.projectsError() && projects().length === 0 ? <Empty testID="projects-empty" accessibilityLabel={t("work.projects.emptyTitle")} icon="layers" title={t("work.projects.emptyTitle")} description={t("work.projects.emptyDescription")} action={can("project.manage") ? <Button icon="plus" label={t("work.column.newProject")} onPress={() => startCreate()} /> : null} /> : null}
                 {can("project.read") && workNavigation.apiAvailable() && !workNavigation.projectsError() ? (
                   <Each of={projects()} key={(project) => project.projectId}>
                     {(projectRef) => {

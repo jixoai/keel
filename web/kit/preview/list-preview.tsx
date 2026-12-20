@@ -7,7 +7,7 @@ import { Avatar } from "../../src/ui/kit/components/avatar";
 import { Badge } from "../../src/ui/kit/components/badge";
 import { Button } from "../../src/ui/kit/components/button";
 import { Checkbox } from "../../src/ui/kit/components/checkbox";
-import { Empty, EmptyContent, EmptyDescription, EmptyMedia, EmptyTitle } from "../../src/ui/kit/components/empty";
+import { Empty } from "../../src/ui/kit/components/empty";
 import { Separator } from "../../src/ui/kit/components/separator";
 import { Skeleton } from "../../src/ui/kit/components/skeleton";
 import { Spinner } from "../../src/ui/kit/components/spinner";
@@ -87,40 +87,36 @@ export function ListPreview(props: { state?: string; density?: "comfortable" | "
   const emptyPanel = () => {
     if (mode() === "error") {
       return <View testID="list-preview-error" style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, backgroundColor: color.card }}>
-        <Empty>
-          <EmptyMedia icon="alert" tone="danger" />
-          <EmptyTitle label="加载会话失败" />
-          <EmptyDescription label="网络中断或服务暂时不可用，已保留上次筛选条件。" />
-          <EmptyContent>
-            <Button testID="list-preview-retry" size="sm" variant="outline" label="重试" onPress={() => retried.set(true)} />
-          </EmptyContent>
-        </Empty>
+        <Empty
+          icon="alert"
+          title="加载会话失败"
+          description="网络中断或服务暂时不可用，已保留上次筛选条件。"
+          action={<Button testID="list-preview-retry" size="sm" variant="outline" label="重试" onPress={() => retried.set(true)} />}
+        />
       </View>;
     }
     if (mode() === "permission-denied") {
       return <View testID="list-preview-permission" style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, backgroundColor: color.card }}>
-        <Empty>
-          <EmptyMedia icon="lock" tone="brand" />
-          <EmptyTitle label="无法查看此列表" />
-          <EmptyDescription label="当前工作区未获得查看会话列表的权限。" />
-          <EmptyContent>
+        <Empty
+          icon="lock"
+          title="无法查看此列表"
+          description="当前工作区未获得查看会话列表的权限。"
+          action={
             <View style={{ alignItems: "center", gap: space.sm }}>
               <Button testID="list-preview-request-access" size="sm" variant="outline" label="申请访问" onPress={() => requested.set(true)} />
               <If when={requested()}><Badge testID="list-preview-request-sent" variant="success" label="已提交访问申请" /></If>
             </View>
-          </EmptyContent>
-        </Empty>
+          }
+        />
       </View>;
     }
     return <View testID="list-preview-empty" style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, backgroundColor: color.card }}>
-      <Empty>
-        <EmptyMedia icon="message" tone="neutral" />
-        <EmptyTitle label="还没有会话" />
-        <EmptyDescription label="新建一个会话后，这里会显示最近的工作记录。" />
-        <EmptyContent>
-          <Button testID="list-preview-create" size="sm" label="新建会话" onPress={() => created.set(true)} />
-        </EmptyContent>
-      </Empty>
+      <Empty
+        icon="message"
+        title="还没有会话"
+        description="新建一个会话后，这里会显示最近的工作记录。"
+        action={<Button testID="list-preview-create" size="sm" label="新建会话" onPress={() => created.set(true)} />}
+      />
     </View>;
   };
 

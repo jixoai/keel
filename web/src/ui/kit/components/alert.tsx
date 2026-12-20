@@ -1,42 +1,37 @@
-// C3 · Alert — shadcn/ui `Alert` (+ Title / Description / Action): an inline
-// notice, not a modal. The material is the vendor's quiet pane: the thinnest
-// glass for the neutral kind, the same pane tinted the colour of failure for
-// `destructive`. It never invents a second colour language: the icon, the title
-// and the description all read the kit's tokens.
+// C3 · Alert — issue #528 S3 B1: Solid Glass `Alert` behind a thin Keel adapter.
 //
-// Props — Alert
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | variant | "default" \| "destructive" | "default" | neutral pane or failure tint |
-// | icon | IconName? | – | a leading glyph ("info", "alert", …) |
-// | title / description | string? | – | the notice's words |
-// | children | JSX.Element? | – | richer body |
-// | action | JSX.Element? | – | a trailing control |
-// | accessibilityLabel | string? | title | what screen readers call the notice |
-// | testID | string? | – | `id:` selector for tests |
+// The face (pane, tone edge, icon tile, title/description type and motion) is
+// the pinned Solid Glass component as-is. Keel keeps only the call-site
+// vocabulary the product already speaks.
 //
-// Props — AlertTitle / AlertDescription: `label` (or `children`).
+// Kept adapter surface
+// - `variant` → sg `tone`: `default`/`destructive` are the legacy names; the
+//   sg-native tones (`info`/`success`/`warning`) pass through under the same
+//   prop so a caller can use the released palette without a second component.
+// - `title ?? ""` (sg requires a string), `description`, `children`, `action`,
+//   `accessibilityLabel ?? title` and `testID` are forwarded.
+// - `icon` maps through `glassIconName`; with no icon, sg draws the tone's
+//   native glyph (info / triangle-alert / circle-check).
+// - `style` is caller-owned placement (layout only) and is forwarded verbatim.
 //
-// States: default · destructive · title-only · with action. TUI: the title and
-// description render as text rows and the action is pressable.
-import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
-import { Icon, type IconName } from "../../icons";
-import { alpha, color, lineHeight, radius, space, typeScale, weight } from "../tokens";
-import { corners, glassPanel } from "./styles";
+// Deleted
+// - `AlertTitle` / `AlertDescription`: sg renders the title and description
+//   from props (or `children` for richer body content). The only callers were
+//   the gallery demo, updated in `web/kit/kit-manifest.tsx` in the same batch.
+import type { JSX, ViewStyle } from "nsh";
+import { Alert as GlassAlert, type AlertTone } from "../../solid-glass";
+import type { IconName } from "../../icons";
+import { glassIconName } from "./icon-alias";
 
-export type AlertVariant = "default" | "destructive";
+export type AlertVariant = "default" | "destructive" | "info" | "success" | "warning";
 
-const alertFace = (variant: AlertVariant): StyleProp<ViewStyle> =>
-  variant === "destructive"
-    ? {
-        backgroundColor: alpha(color.destructive, 0.1),
-        borderWidth: 1,
-        borderColor: alpha(color.destructive, 0.3),
-        boxShadow: `inset 0 1px 0 ${alpha(color.destructive, 0.3)}`,
-        ...corners(),
-      }
-    : { ...glassPanel(), borderRadius: radius.lg, ...corners() };
+const TONE: Record<AlertVariant, AlertTone> = {
+  default: "default",
+  destructive: "destructive",
+  info: "info",
+  success: "success",
+  warning: "warning",
+};
 
 export function Alert(props: {
   variant?: AlertVariant;
@@ -47,75 +42,21 @@ export function Alert(props: {
   action?: JSX.Element;
   accessibilityLabel?: string;
   testID?: string;
-  style?: StyleProp<ViewStyle>;
+  style?: ViewStyle;
 }) {
-  const destructive = () => (props.variant ?? "default") === "destructive";
-  const ink = () => (destructive() ? color.destructive : color.foreground);
+  const tone = () => TONE[props.variant ?? "default"];
   return (
-    <View
-      testID={props.testID}
+    <GlassAlert
+      tone={tone()}
+      title={props.title ?? ""}
+      description={props.description}
+      icon={props.icon ? glassIconName(props.icon) : undefined}
+      action={props.action}
       accessibilityLabel={props.accessibilityLabel ?? props.title}
-      style={[
-        {
-          flexDirection: "row",
-          alignItems: "flex-start",
-          gap: space.md,
-          padding: space.lg,
-          borderRadius: radius.lg,
-          borderCurve: "continuous",
-        },
-        alertFace(props.variant ?? "default"),
-        props.style ?? null,
-      ]}
-    >
-      {props.icon !== undefined ? (
-        <View style={{ paddingTop: 1 }}>
-          <Icon name={props.icon} size={16} tint={ink()} />
-        </View>
-      ) : null}
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "column", gap: space.xxs }}>
-        {props.title !== undefined ? (
-          <Text style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: ink() }}>{props.title}</Text>
-        ) : null}
-        {props.description !== undefined ? (
-          <Text
-            style={{
-              fontSize: typeScale.sm,
-              lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-              color: destructive() ? color.destructive : color.mutedForeground,
-            }}
-          >
-            {props.description}
-          </Text>
-        ) : null}
-        {props.children}
-      </View>
-      {props.action !== undefined ? <View style={{ flexShrink: 0 }}>{props.action}</View> : null}
-    </View>
-  );
-}
-
-export function AlertTitle(props: { label?: string; children?: JSX.Element; testID?: string }) {
-  return (
-    <Text testID={props.testID} style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground }}>
-      {props.label ?? ""}
-      {props.children}
-    </Text>
-  );
-}
-
-export function AlertDescription(props: { label?: string; children?: JSX.Element; testID?: string }) {
-  return (
-    <Text
       testID={props.testID}
-      style={{
-        fontSize: typeScale.sm,
-        lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-        color: color.mutedForeground,
-      }}
+      style={props.style}
     >
-      {props.label ?? ""}
       {props.children}
-    </Text>
+    </GlassAlert>
   );
 }

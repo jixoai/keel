@@ -1,93 +1,61 @@
-// C3 · Card — shadcn/ui `Card` (+ Header / Title / Description / Content /
-// Footer): the one container every surface uses, so padding and borders do not
-// drift per screen.
+// C3 · Card — issue #528 S3 B1: Solid Glass `Card`/`CardHeader`/`CardTitle`/
+// `CardDescription`/`CardContent`/`CardFooter` behind thin Keel adapters.
 //
-// Props — Card
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | size | "default" \| "sm" | "default" | sm drops the padding one step |
-// | children | JSX.Element? | – | Header / Content / Footer |
-// | accessibilityLabel | string? | – | what screen readers call the group |
-// | testID | string? | – | `id:` selector for tests |
-// | hoverStyle / activeStyle / focusStyle | StyleProp<ViewStyle>? | – | pointer / press / keyboard feedback |
-// | onPress | () => void? | – | makes the card a real button (role + focusability) |
-// | focusable | boolean? | – | keyboard focus without a press action (absent keeps the runtime default) |
-// | style | StyleProp<ViewStyle>? | – | overrides |
+// The pane, its 12pt gap and 16pt vertical padding, the header rail and the
+// footer row are the pinned Solid Glass components as-is. Keel keeps only the
+// legacy call-site vocabulary:
 //
-// Props — CardHeader
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | leading | JSX.Element? | – | a mark before the heading column (a provider logo) |
-// | title | string? | – | the card's title |
-// | description | string? | – | muted line under the title |
-// | action | JSX.Element? | – | trailing control (a menu, a button) |
-// | children | JSX.Element? | – | richer content |
-// | headingTestID | string? | – | `id:` selector for the title/column (layout tests) |
-// | titleTestID | string? | – | `id:` selector for the title line (layout tests) |
+// - `Card`: `children`, `selected`, `onPress`, `accessibilityLabel`, `testID`
+//   and a caller-owned layout `style` pass through. `size` (the old
+//   `"sm"`/`"default"` padding switch), `hoverStyle`, `activeStyle`,
+//   `focusStyle` and `focusable` are deleted; sg owns the interactive face
+//   (`onPress` adds its own active/focus states) and the padding. Call sites
+//   dropped `size="sm"` in this batch; the accepted padding/radius delta is
+//   recorded in the change docs.
+// - `CardHeader`: `title`/`description` become sg `CardTitle`/
+//   `CardDescription`, `leading` is content before the heading column,
+//   `action` is sg's trailing slot, `children` is richer heading content.
+//   `titleTestID` maps to sg `CardTitle`'s native testID; `headingTestID` and
+//   the header `testID` are carried by a no-paint `View` wrapper (layout only,
+//   no colour/surface/geometry), because sg's `CardHeader` exposes no testID.
+// - `CardContent`/`CardFooter` carry their `testID` the same way (no-paint
+//   wrapper); sg's parts expose no testID. `CardFooter` maps the legacy
+//   left-aligned row to sg's native `justify` (default `"start"`), and the
+//   caller's layout style is forwarded.
 //
-// Props — CardContent / CardFooter: `children` + `style`. `CardFooter` is a row.
-//
-// States: default · with action · with description · footer-less. TUI: a bordered
-// block whose title/description/content render as text rows.
-import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
-import { color, lineHeight, radius, space, typeScale, useMotion, weight } from "../tokens";
-import { glassCard } from "./styles";
-
-export type CardSize = "default" | "sm";
+// Deleted: the Keel `glassCard` paint, the 20px gap/24px padding and the
+// `CardSize` type (no sg size; `CardSize` is removed from the gallery's
+// excluded-export table in this batch).
+import type { JSX, ViewStyle } from "nsh";
+import { View } from "nsh";
+import {
+  Card as GlassCard,
+  CardContent as GlassCardContent,
+  CardDescription as GlassCardDescription,
+  CardFooter as GlassCardFooter,
+  CardHeader as GlassCardHeader,
+  CardTitle as GlassCardTitle,
+} from "../../solid-glass";
+import { space } from "../tokens";
 
 export function Card(props: {
-  size?: CardSize;
   children?: JSX.Element;
+  selected?: boolean;
+  onPress?: () => void;
   accessibilityLabel?: string;
   testID?: string;
-  hoverStyle?: StyleProp<ViewStyle>;
-  activeStyle?: StyleProp<ViewStyle>;
-  focusStyle?: StyleProp<ViewStyle>;
-  onPress?: () => void;
-  focusable?: boolean;
-  style?: StyleProp<ViewStyle>;
+  style?: ViewStyle;
 }) {
-  const pad = () => (props.size === "sm" ? space.lg : space.xl);
-  const feedback = useMotion();
-  const interactive = () =>
-    props.onPress !== undefined ||
-    props.hoverStyle !== undefined ||
-    props.activeStyle !== undefined ||
-    props.focusStyle !== undefined ||
-    props.focusable === true;
   return (
-    <View
+    <GlassCard
       testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel}
-      role={props.onPress !== undefined ? "button" : undefined}
-      // Only an interactive card declares focusability: a plain container must
-      // keep the runtime's default, not an explicit `false`.
-      focusable={props.focusable ?? (props.onPress !== undefined ? true : undefined)}
+      selected={props.selected}
       onPress={props.onPress}
-      hoverStyle={props.hoverStyle}
-      activeStyle={props.activeStyle}
-      focusStyle={props.focusStyle}
-      style={[
-        {
-          flexDirection: "column",
-          gap: props.size === "sm" ? space.md : space.lg,
-          padding: pad(),
-          borderRadius: radius.lg,
-          borderCurve: "continuous",
-          ...glassCard(),
-          overflow: "hidden",
-        },
-        // A glass card animates opacity only. Its paint carries a
-        // `backdrop-filter`; a transform transition would re-rasterize the
-        // blurred backdrop on every frame, so a caller's transform face (if
-        // any) applies at once and colour/opacity carries the feedback.
-        interactive() ? feedback.transition("opacity") : null,
-        props.style ?? null,
-      ]}
+      accessibilityLabel={props.accessibilityLabel}
+      style={props.style}
     >
       {props.children}
-    </View>
+    </GlassCard>
   );
 }
 
@@ -98,66 +66,64 @@ export function CardHeader(props: {
   action?: JSX.Element;
   children?: JSX.Element;
   testID?: string;
-  /** `id:` selector for the title/description column (layout tests). */
   headingTestID?: string;
-  /** `id:` selector for the title line (layout tests). */
   titleTestID?: string;
-  style?: StyleProp<ViewStyle>;
+  style?: ViewStyle;
 }) {
-  return (
+  const heading = () => (
     <View
-      testID={props.testID}
-      style={[
-        { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: space.md },
-        props.style ?? null,
-      ]}
+      testID={props.headingTestID}
+      style={{ flexDirection: "column", gap: space.xxs, flex: 1, minWidth: 0 }}
     >
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md, flex: 1, minWidth: 0 }}>
+      <If when={props.title !== undefined}>
+        <GlassCardTitle testID={props.titleTestID}>{props.title ?? ""}</GlassCardTitle>
+      </If>
+      <If when={props.description !== undefined}>
+        <GlassCardDescription>{props.description ?? ""}</GlassCardDescription>
+      </If>
+      {props.children}
+    </View>
+  );
+  const header = (
+    <GlassCardHeader action={props.action} style={props.style}>
+      <View
+        style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md, flex: 1, minWidth: 0 }}
+      >
         {props.leading ?? null}
-        <View testID={props.headingTestID} style={{ flexDirection: "column", gap: space.xxs, flex: 1, minWidth: 0 }}>
-          {props.title !== undefined ? (
-            <Text
-              testID={props.titleTestID}
-              style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.cardForeground }}
-            >
-              {props.title}
-            </Text>
-          ) : null}
-          {props.description !== undefined ? (
-            // The description is prose that wraps: 1.5, not the host's ~1.25.
-            <Text
-              style={{
-                fontSize: typeScale.sm,
-                lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-                color: color.mutedForeground,
-              }}
-            >
-              {props.description}
-            </Text>
-          ) : null}
-          {props.children}
-        </View>
+        {heading()}
       </View>
-      {props.action}
-    </View>
+    </GlassCardHeader>
+  );
+  return (
+    <If when={props.testID !== undefined} else={header}>
+      <View testID={props.testID}>{header}</View>
+    </If>
   );
 }
 
-export function CardContent(props: { children?: JSX.Element; testID?: string; style?: StyleProp<ViewStyle> }) {
+export function CardContent(props: { children?: JSX.Element; testID?: string; style?: ViewStyle }) {
+  const content = <GlassCardContent style={props.style}>{props.children}</GlassCardContent>;
   return (
-    <View testID={props.testID} style={[{ flexDirection: "column", gap: space.md }, props.style ?? null]}>
-      {props.children}
-    </View>
+    <If when={props.testID !== undefined} else={content}>
+      <View testID={props.testID}>{content}</View>
+    </If>
   );
 }
 
-export function CardFooter(props: { children?: JSX.Element; testID?: string; style?: StyleProp<ViewStyle> }) {
-  return (
-    <View
-      testID={props.testID}
-      style={[{ flexDirection: "row", alignItems: "center", gap: space.md }, props.style ?? null]}
-    >
+export function CardFooter(props: {
+  children?: JSX.Element;
+  justify?: "start" | "center" | "end";
+  testID?: string;
+  style?: ViewStyle;
+}) {
+  const footer = (
+    <GlassCardFooter justify={props.justify ?? "start"} style={props.style}>
       {props.children}
-    </View>
+    </GlassCardFooter>
+  );
+  return (
+    <If when={props.testID !== undefined} else={footer}>
+      <View testID={props.testID}>{footer}</View>
+    </If>
   );
 }

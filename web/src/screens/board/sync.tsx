@@ -11,10 +11,10 @@ import {
   Badge,
   Button,
   Card,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
+
+
+
+
   ScrollArea,
   Sheet,
   Skeleton,
@@ -255,7 +255,7 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
   return (
     <Card
       testID={`board-sync-entry-${props.entry.key}`}
-      style={{ padding: space.lg, flexDirection: "column", gap: space.sm, backgroundColor: color.card }}
+      style={{ padding: space.lg, flexDirection: "column", gap: space.sm }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
         <Badge variant="outline" label={boardPlatformLabel(props.entry.platform)} />

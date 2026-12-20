@@ -241,7 +241,6 @@ export function AttachmentRow(props: {
   };
   return (
     <Card
-      size="sm"
       testID={`attachment-${props.item.fileId || `local-${props.index}`}`}
       accessibilityLabel={t("attachment.a11y", { name: name() })}
       style={{ alignSelf: "flex-end", maxWidth: "100%", width: column.attachment, gap: space.sm, padding: space.sm }}

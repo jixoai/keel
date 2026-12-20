@@ -35,10 +35,10 @@ import {
   CardHeader,
   Dialog,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
+
+
+
+
   Field,
   FieldGroup,
   Input,
@@ -530,13 +530,7 @@ export function SkillsSection() {
           </If>
           <If when={skillsPane() === "installed"}>
           <If when={!store.skillsLoading() && !store.skillsError() && skills().length === 0}>
-            <Empty accessibilityLabel="还没有技能">
-              <EmptyMedia icon="spark" tone="brand" />
-              <EmptyContent>
-                <EmptyTitle label="还没有技能" />
-                <EmptyDescription label={t("settings.skills.empty.addable")} />
-              </EmptyContent>
-            </Empty>
+            <Empty accessibilityLabel="还没有技能" icon="spark" title="还没有技能" description={t("settings.skills.empty.addable")} />
           </If>
           <View testID="settings-skills-installed" style={{ gap: space.md }}>
             {skills().map((skill) => (

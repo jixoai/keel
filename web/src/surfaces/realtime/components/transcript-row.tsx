@@ -8,7 +8,6 @@
 // are replaced in place by the final row that follows.
 import { Text, View, type LengthValue } from "nsh";
 import {
-  alpha,
   Badge,
   Card,
   color,
@@ -118,14 +117,11 @@ export function UserTranscriptRow(props: {
       style={{ alignItems: "flex-end", gap: space.xs, opacity: props.partial ? 0.62 : 1 }}
     >
       <Card
-        size="sm"
         style={{
           maxWidth: props.maxWidth,
-          borderBottomRightRadius: radius.sm,
           paddingHorizontal: space.lg,
           paddingVertical: space.md,
           gap: space.none,
-          ...(props.partial ? { borderColor: alpha(color.brand, 0.35) } : null),
         }}
       >
         <Text
@@ -164,7 +160,6 @@ export function AssistantTranscriptRow(props: {
   const meta = () => ASSISTANT_STATUS[props.status];
   return (
     <Card
-      size="sm"
       testID={props.testID ?? "realtime-assistant-row"}
       // `alignSelf: flex-start` keeps a short reply a short card: the row is
       // content-sized inside the conversation column, never a full-width slab.

@@ -165,7 +165,7 @@ export function CompletionMenu(props: {
       : [];
   const total = () => groups().reduce((count, group) => count + group.items.length, 0);
   return (
-    <Card size="sm" testID="composer-completion" accessibilityLabel="$ 补全">
+    <Card testID="composer-completion" accessibilityLabel="$ 补全">
       <CardHeader
         title="$ 补全"
         description="技能、文件、任务共用同一个唤醒符；选择后写入输入框，不直接发送。"

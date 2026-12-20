@@ -18,10 +18,10 @@ import {
   CollapsibleTrigger,
   Dialog,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
+
+
+
+
   Input,
   Progress,
   RadioGroup,
@@ -203,7 +203,6 @@ function LeaseBlock(props: { taskId: string; task: BoardTaskView }) {
       <Progress
         testID="board-task-lease-progress"
         value={facts().fraction}
-        tone={facts().tone === "danger" ? "danger" : "default"}
         label={facts().expired ? t("board.lease.expired") : t("board.lease.prefix", { text: facts().text })}
       />
     </View>
@@ -497,7 +496,6 @@ export function BoardTaskCard(props: { taskId: string; task: BoardTaskView; mess
         padding: isMobile() ? space.md : space.lg,
         gap: isMobile() ? space.sm : space.md,
         flexDirection: "column",
-        backgroundColor: color.card,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm }}>
@@ -865,11 +863,7 @@ function ThreadBody(props: {
         </If>
       </View>
       <If when={empty()}>
-        <Empty testID="board-thread-empty" accessibilityLabel={t("board.task.emptyThreadTitle")}>
-          <EmptyMedia icon="message" />
-          <EmptyTitle label={t("board.task.emptyThreadTitle")} />
-          <EmptyDescription label={t("board.task.emptyThreadDescription")} />
-        </Empty>
+        <Empty testID="board-thread-empty" accessibilityLabel={t("board.task.emptyThreadTitle")} icon="message" title={t("board.task.emptyThreadTitle")} description={t("board.task.emptyThreadDescription")} />
       </If>
       <Each of={props.replies} key={(reply) => reply.id}>
         {(reply) => <ReplyBlock message={reply()} />}

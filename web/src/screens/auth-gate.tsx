@@ -13,7 +13,7 @@
 // so a native launch cannot be pinned at a Web login.
 import { Text, View } from "nsh";
 import { TitleBar } from "nsh/base";
-import { Button, Card, CardContent, CardHeader, Empty, EmptyContent, EmptyDescription, EmptyTitle, Spinner, color, overlay, rowHeight, space, typeScale } from "../ui/kit";
+import { Button, Card, CardContent, CardHeader, Empty, Spinner, color, overlay, rowHeight, space, typeScale } from "../ui/kit";
 import { store } from "../data/store";
 import { LoginScreen } from "./login";
 
@@ -72,34 +72,22 @@ export function NativeAdminGate() {
             </View>
           </If>
           <If when={offline()}>
-            <Empty testID="native-admin-offline" accessibilityLabel="无法连接本机 Keel 服务">
-              <EmptyTitle label="无法连接本机 Keel 服务" />
-              <EmptyDescription label={store.sessionsError() ?? "确认本机服务已启动，然后重试。"} />
-              <EmptyContent>
-                <Button
+            <Empty testID="native-admin-offline" icon="wifi-off" accessibilityLabel="无法连接本机 Keel 服务" title="无法连接本机 Keel 服务" description={store.sessionsError() ?? "确认本机服务已启动，然后重试。"} action={<><Button
                   testID="native-admin-retry"
                   variant="outline"
                   label="重试"
                   accessibilityLabel="重新连接本机 Keel 服务"
                   onPress={() => void store.reconnect()}
-                />
-              </EmptyContent>
-            </Empty>
+                /></>} />
           </If>
           <If when={unavailable()}>
-            <Empty testID="native-admin-unavailable" accessibilityLabel="本机管理员入口不可用">
-              <EmptyTitle label={store.authError() ?? "本机管理员入口不可用"} />
-              <EmptyDescription label="这个应用以本机管理员身份运行。确认本机 Keel 服务正常后重试。" />
-              <EmptyContent>
-                <Button
+            <Empty testID="native-admin-unavailable" icon="lock" accessibilityLabel="本机管理员入口不可用" title={store.authError() ?? "本机管理员入口不可用"} description="这个应用以本机管理员身份运行。确认本机 Keel 服务正常后重试。" action={<><Button
                   testID="native-admin-retry"
                   variant="outline"
                   label="重试"
                   accessibilityLabel="重试以本机管理员进入"
                   onPress={() => void store.reconnect()}
-                />
-              </EmptyContent>
-            </Empty>
+                /></>} />
           </If>
         </CardContent>
       </Card>

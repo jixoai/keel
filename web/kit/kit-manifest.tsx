@@ -171,7 +171,7 @@ export const KIT_MANIFEST: KitEntry[] = [
     name: "Separator",
     group: "base",
     base: { label: "分隔" },
-    states: defaultThenEmpty({ label: "", children: null }),
+    states: defaultThenEmpty({ label: "" }),
   },
   {
     name: "Kbd",
@@ -182,8 +182,8 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Spinner",
     group: "base",
-    base: { size: 24 },
-    states: defaultThenEmpty({ size: 8 }),
+    base: { size: "lg" },
+    states: defaultThenEmpty({ size: "sm" }),
   },
   {
     name: "Avatar",
@@ -203,10 +203,10 @@ export const KIT_MANIFEST: KitEntry[] = [
     base: { value: 0.4 },
     states: [
       { id: "default" },
-      { id: "error", props: { value: 1, tone: "danger" } },
+      { id: "error", props: { value: 1 } },
       { id: "empty", props: { value: 0 } },
     ],
-    note: "进度条：凹槽轨道 + 实心墨面填充。",
+    note: "进度条：sg 凹槽轨道 + ink 指示条；value 仍按调用方的 0–1 分数传入。",
   },
 
   // C2 · 表单件
@@ -332,7 +332,11 @@ export const KIT_MANIFEST: KitEntry[] = [
     name: "Label",
     group: "form",
     base: { label: "示例标签", required: true },
-    states: TRIO,
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "error", props: { invalid: true } },
+    ],
   },
   {
     name: "Field",
@@ -505,26 +509,17 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Alert",
     group: "container",
-    compose: (need) => {
-      const Title = need("AlertTitle");
-      const Description = need("AlertDescription");
-      return {
-        title: undefined,
-        icon: "info",
-        children: (
-          <>
-            <Title label="连接已恢复" />
-            <Description label="断线期间的事件已按顺序补齐。" />
-          </>
-        ),
-      };
+    base: {
+      title: "连接已恢复",
+      description: "断线期间的事件已按顺序补齐。",
+      icon: "info",
     },
     states: [
       { id: "default" },
-      { id: "error", props: { variant: "destructive", icon: "alert", children: null } },
-      { id: "empty", props: { title: "", description: "", children: null } },
+      { id: "error", props: { variant: "destructive", icon: "alert", title: "连接失败", description: "请检查网络后重试。" } },
+      { id: "empty", props: { title: "", description: "" } },
     ],
-    note: "内联提示：中性与失败两种语气。",
+    note: "内联提示：variant 映射 sg tone（default/destructive，sg 另有 info/success/warning）。",
   },
   {
     name: "Card",
@@ -556,8 +551,6 @@ export const KIT_MANIFEST: KitEntry[] = [
         props: {
           testID: "gallery-card-press",
           onPress: () => {},
-          hoverStyle: { borderColor: color.ring },
-          activeStyle: { opacity: 0.92 },
         },
       },
       ...defaultThenEmpty({ children: null }),
@@ -905,25 +898,15 @@ export const KIT_MANIFEST: KitEntry[] = [
     name: "Empty",
     group: "overlay",
     compose: (need) => {
-      const Media = need("EmptyMedia");
-      const Title = need("EmptyTitle");
-      const Description = need("EmptyDescription");
-      const Content = need("EmptyContent");
       const Button = need("Button");
       return {
-        children: (
-          <>
-            <Media icon="message" tone="neutral" />
-            <Title label="还没有消息" />
-            <Description label="发送一条消息，Keel 会在这里开始工作。" />
-            <Content>
-              <Button label="新建会话" />
-            </Content>
-          </>
-        ),
+        icon: "message",
+        title: "还没有消息",
+        description: "发送一条消息，Keel 会在这里开始工作。",
+        action: <Button label="新建会话" />,
       };
     },
-    states: defaultThenEmpty({ children: null }),
+    states: defaultThenEmpty({ title: "", description: "", action: null }),
   },
   {
     name: "Breadcrumb",

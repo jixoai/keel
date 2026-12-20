@@ -1,30 +1,40 @@
-// C4 · Empty — shadcn/ui `Empty` (+ Header / Media / Title / Description /
-// Content): the one empty state every list and panel uses, so "nothing here"
-// looks the same everywhere.
+// C4 · Empty — issue #528 S3 B1: Solid Glass `Empty` behind a thin Keel
+// adapter (TA, not a direct re-export).
 //
-// Props — Empty
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | children | JSX.Element? | – | Media / Title / Description / Content |
-// | accessibilityLabel | string? | – | what screen readers call the region |
-// | testID | string? | – | `id:` selector for tests |
+// Why an adapter: the pinned sg `Empty` has no `accessibilityLabel` prop, while
+// 48 product call sites pass one; dropping it would silently remove the
+// region's accessible name. The adapter renders the sg component unchanged and
+// carries the label (and the caller's legacy `testID`) on a no-paint layout
+// wrapper: no colour, surface, ink, radius, shadow, typography or geometry of
+// its own.
 //
-// Props — EmptyMedia: `icon` (IconName) or `children`; `tone` picks the disc's
-// tint ("neutral" \| "brand" \| "danger").
-// Props — EmptyTitle / EmptyDescription: `label` (or `children`).
-// Props — EmptyContent: `children` — the actions row.
+// Call-site vocabulary (migrated in this batch from the deleted compound parts)
+// - `icon` → sg's 44pt mark (mapped through `glassIconName`); sg draws its own
+//   muted disc. The old `EmptyMedia tone="brand"|"danger"` has no sg
+//   counterpart: every empty state now uses sg's muted disc (accepted delta,
+//   recorded in the change docs).
+// - `title` (required by sg) / `description` → sg's text slots.
+// - `action` → sg's bottom action row; pass a fragment for several actions or
+//   a layout-only `View` when the group needs wrapping.
+// - `children` → content between description and action (request ids,
+//   technical detail, samples).
+// - `accessibilityLabel` and `testID` → the no-paint wrapper.
+// - `style` is caller-owned placement (layout only) on the wrapper.
 //
-// States: default (icon + title + description + actions) · icon-less · text-only
-// (title alone) · with a primary action. TUI: the title and description render
-// as text rows and the action is pressable.
+// Deleted: `EmptyMedia` / `EmptyTitle` / `EmptyDescription` / `EmptyContent`
+// and the Keel control-disc paint.
 import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
-import { Icon, type IconName } from "../../icons";
-import { alpha, color, lineHeight, radius, space, typeScale, weight } from "../tokens";
-import { glassControl } from "./styles";
+import { View } from "nsh";
+import { Empty as GlassEmpty } from "../../solid-glass";
+import type { IconName } from "../../icons";
+import { glassIconName } from "./icon-alias";
 
 export function Empty(props: {
-  children?: JSX.Element;
+  icon?: IconName;
+  title?: string;
+  description?: string | null;
+  action?: JSX.Element | null;
+  children?: JSX.Element | null;
   accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -33,83 +43,16 @@ export function Empty(props: {
     <View
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
-      style={[
-        {
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: space.lg,
-          padding: space["3xl"],
-        },
-        props.style ?? null,
-      ]}
+      style={props.style}
     >
-      {props.children}
-    </View>
-  );
-}
-
-export function EmptyMedia(props: { icon?: IconName; tone?: "neutral" | "brand" | "danger"; children?: JSX.Element }) {
-  const tint = () =>
-    props.tone === "brand" ? color.brand : props.tone === "danger" ? color.danger : color.mutedForeground;
-  const face = () =>
-    props.tone === "brand" ? color.brandTint : props.tone === "danger" ? color.dangerTint : color.muted;
-  return (
-    <View
-      style={{
-        width: 44,
-        height: 44,
-        borderRadius: radius.pill,
-        borderCurve: "continuous",
-        alignItems: "center",
-        justifyContent: "center",
-        ...glassControl(),
-        backgroundColor: face(),
-        borderColor: alpha(tint(), 0.25),
-      }}
-    >
-      {props.icon ? <Icon name={props.icon} size={20} tint={tint()} /> : null}
-      {props.children}
-    </View>
-  );
-}
-
-export function EmptyTitle(props: { label?: string; children?: JSX.Element; testID?: string }) {
-  return (
-    <Text
-      testID={props.testID}
-      style={{ fontSize: typeScale.base, fontWeight: weight.medium, color: color.foreground, textAlign: "center" }}
-    >
-      {props.label ?? ""}
-      {props.children}
-    </Text>
-  );
-}
-
-/** The description is prose that wraps on a narrow column, so it carries a 1.5
- * line height: the host's default lands near 1.25, which packs a two-line
- * sentence into a block of unreadable ink. */
-export function EmptyDescription(props: { label?: string; children?: JSX.Element; testID?: string }) {
-  return (
-    <Text
-      testID={props.testID}
-      style={{
-        fontSize: typeScale.sm,
-        lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-        color: color.mutedForeground,
-        textAlign: "center",
-      }}
-    >
-      {props.label ?? ""}
-      {props.children}
-    </Text>
-  );
-}
-
-export function EmptyContent(props: { children?: JSX.Element; style?: StyleProp<ViewStyle> }) {
-  return (
-    <View style={[{ flexDirection: "row", alignItems: "center", gap: space.md }, props.style ?? null]}>
-      {props.children}
+      <GlassEmpty
+        icon={props.icon ? glassIconName(props.icon) : "inbox"}
+        title={props.title ?? ""}
+        description={props.description ?? undefined}
+        action={props.action ?? undefined}
+      >
+        {props.children}
+      </GlassEmpty>
     </View>
   );
 }

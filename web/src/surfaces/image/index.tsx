@@ -74,10 +74,6 @@ import {
   ConversationColumn,
   Dialog,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   Field,
   IconButton,
   Input,
@@ -815,7 +811,7 @@ function renderTurn(turn: GalleryTurn, index: number) {
 
 function renderSamples() {
   return (
-    <EmptyContent style={{ flexWrap: "wrap", justifyContent: "center", maxWidth: 560 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.sm, maxWidth: 560 }}>
       <Button
         variant="secondary"
         label={SAMPLE_PROMPTS[0]}
@@ -830,69 +826,88 @@ function renderSamples() {
         testID="image-sample-1"
         onPress={() => prefill(SAMPLE_PROMPTS[1]!)}
       />
-    </EmptyContent>
+    </View>
   );
 }
 
 function renderChecking() {
   return (
-    <Empty testID="image-checking" accessibilityLabel="正在检查图像服务" style={{ paddingVertical: space["3xl"] }}>
-      <EmptyMedia icon="image" tone="brand" />
-      <View style={{ alignItems: "center", gap: space.sm }}>
-        <Spinner size={18} accessibilityLabel="检查中" />
-        <EmptyTitle label="正在检查图像服务" />
-        <EmptyDescription label="确认图像 Provider 是否可用…" />
-      </View>
-    </Empty>
+    <Empty
+      testID="image-checking"
+      accessibilityLabel="正在检查图像服务"
+      icon="image"
+      title="正在检查图像服务"
+      description="确认图像 Provider 是否可用…"
+      children={<Spinner size={18} accessibilityLabel="检查中" />}
+    />
   );
 }
 
 function renderConfigState() {
   return (
-    <Empty testID="image-config-state" accessibilityLabel="图像服务配置态" style={{ paddingVertical: space["3xl"] }}>
-      <EmptyMedia icon="image" tone="brand" />
-      <View style={{ alignItems: "center", gap: space.sm }}>
-        <EmptyTitle label="图像生成尚未配置" />
-        <EmptyDescription label="配置一个图像 Provider 后，才能在这里生成或编辑图片。" />
-        <If when={mediaNote() !== ""}>
-          <EmptyDescription label={mediaNote()} testID="image-config-reason" />
-        </If>
-        <EmptyDescription label="示例只填入 prompt，不会自动发送。" />
-      </View>
-      {renderSamples()}
-      <EmptyContent style={{ flexWrap: "wrap", justifyContent: "center" }}>
-        <Button
-          variant="outline"
-          icon="settings"
-          label="配置图像 Provider"
-          accessibilityLabel="配置图像 Provider"
-          testID="image-config-cta"
-          onPress={() => configOpen.set(true)}
-        />
-        <Button
-          variant="secondary"
-          icon="refresh"
-          label="重新检查"
-          accessibilityLabel="重新检查图像服务"
-          testID="image-config-recheck"
-          onPress={() => void probeMedia()}
-        />
-      </EmptyContent>
-    </Empty>
+    <Empty
+      testID="image-config-state"
+      accessibilityLabel="图像服务配置态"
+      icon="image"
+      title="图像生成尚未配置"
+      description="配置一个图像 Provider 后，才能在这里生成或编辑图片。"
+      children={
+        <>
+          <If when={mediaNote() !== ""}>
+            <Text
+              testID="image-config-reason"
+              style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground, textAlign: "center" }}
+            >
+              {mediaNote()}
+            </Text>
+          </If>
+          <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground, textAlign: "center" }}>
+            示例只填入 prompt，不会自动发送。
+          </Text>
+          {renderSamples()}
+        </>
+      }
+      action={
+        <>
+          <Button
+            variant="outline"
+            icon="settings"
+            label="配置图像 Provider"
+            accessibilityLabel="配置图像 Provider"
+            testID="image-config-cta"
+            onPress={() => configOpen.set(true)}
+          />
+          <Button
+            variant="secondary"
+            icon="refresh"
+            label="重新检查"
+            accessibilityLabel="重新检查图像服务"
+            testID="image-config-recheck"
+            onPress={() => void probeMedia()}
+          />
+        </>
+      }
+    />
   );
 }
 
 function renderReadyEmpty() {
   return (
-    <Empty testID="image-empty" accessibilityLabel="图像空态" style={{ paddingVertical: space["3xl"] }}>
-      <EmptyMedia icon="image" tone="brand" />
-      <View style={{ alignItems: "center", gap: space.sm }}>
-        <EmptyTitle label="描述一张图，开始第一轮生成" />
-        <EmptyDescription label="图像服务已连接：生成会调用真实 Provider，结果由网关返回。" />
-        <EmptyDescription label="示例只填入 prompt，不会自动发送；生成可能产生 Provider 费用。" />
-      </View>
-      {renderSamples()}
-    </Empty>
+    <Empty
+      testID="image-empty"
+      accessibilityLabel="图像空态"
+      icon="image"
+      title="描述一张图，开始第一轮生成"
+      description="图像服务已连接：生成会调用真实 Provider，结果由网关返回。"
+      children={
+        <>
+          <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground, textAlign: "center" }}>
+            示例只填入 prompt，不会自动发送；生成可能产生 Provider 费用。
+          </Text>
+          {renderSamples()}
+        </>
+      }
+    />
   );
 }
 

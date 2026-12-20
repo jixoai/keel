@@ -44,9 +44,6 @@ import {
   ComposerSurface,
   ConversationColumn,
   Empty,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   Input,
   lineHeight,
   space,
@@ -995,16 +992,20 @@ export function RealtimeSurface(props: { wide: boolean }): JSX.Element {
             <ConversationColumn rail={false} windowWidthPx={windowSize().width} testID="realtime-empty-column">
               {/* The empty state explains; it never repeats the call control.
                   There is exactly one 开始实时对话, and it lives in the dock. */}
-              <Empty accessibilityLabel="空转写" testID="realtime-empty">
-                <EmptyMedia icon="message" tone="brand" />
-                <View style={{ alignItems: "center", gap: space.sm, paddingHorizontal: space.xl }}>
-                  <EmptyTitle label="还没有转写" />
-                  <EmptyDescription label="开始实时对话后，你和助手的话会实时出现在这里：麦克风持续收音、助手语音边说边播，不是录音后再转写。" />
+              <Empty
+                accessibilityLabel="空转写"
+                testID="realtime-empty"
+                icon="message"
+                title="还没有转写"
+                description="开始实时对话后，你和助手的话会实时出现在这里：麦克风持续收音、助手语音边说边播，不是录音后再转写。"
+                children={
                   <If when={!blocker()}>
-                    <EmptyDescription label="用下方的「开始实时对话」开始。" />
+                    <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground, textAlign: "center" }}>
+                      用下方的「开始实时对话」开始。
+                    </Text>
                   </If>
-                </View>
-              </Empty>
+                }
+              />
             </ConversationColumn>
           </View>
         </If>

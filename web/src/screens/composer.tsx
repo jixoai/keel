@@ -48,7 +48,6 @@ import {
   CardHeader,
   color,
   ComposerSurface,
-  corners,
   font,
   IconButton,
   Kbd,
@@ -175,16 +174,11 @@ function QueueCard(props: { queue: QueueItemView[] }) {
   return (
     <If when={items().length > 0}>
       <Card
-        size="sm"
         testID="composer-queue"
         accessibilityLabel={t("composer.queueA11y")}
         style={{
           gap: space.md,
           padding: space.none,
-          borderWidth: 0,
-          borderRadius: radius.none, ...corners(),
-          backgroundColor: "transparent",
-          boxShadow: "none",
         }}
       >
         <CardHeader
