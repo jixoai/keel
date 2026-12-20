@@ -347,6 +347,11 @@ export const workshop = {
   mobileGutter: 20,
 } as const;
 
+/** The settings content column (S2-B): the shell's secondary column carries
+ * the groups, the page owns the section tabs and the readable content. */
+export const SETTINGS_CONTENT_MAX_WIDTH_PX = 896;
+export const SETTINGS_BREADCRUMB_HEIGHT_PX = 48;
+
 /** The dense-row heights the books paper uses for one-, two- and four-line
  * rows: a row that carries a name and a state reads `rowHeight.one`, a row
  * with a description reads `rowHeight.tall`. `rowHeight.base` is the 44px band
@@ -513,8 +518,8 @@ export const column = {
  * #147): the left navigation (the chapter rail), the secondary navigation (the
  * session list) and the right extension rail. The default is the width a
  * column opens at (and returns to on a double-click); `min`/`max` are its
- * clamps. The layout block `ResizablePane` reads these roles — no page writes
- * a pane width.
+ * clamps. The pane width policy and the workspace shell read these roles — no
+ * page writes a pane width.
  */
 export const paneWidth = {
   /** 208px default · 168px floor · 320px ceiling — the left navigation. */

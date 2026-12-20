@@ -1,33 +1,35 @@
 # pane-resize Specification
 
 ## Purpose
-Defines the three-column resizable shell of the app (issue #147): the left
+Defines the resizable columns of the workspace shell (issue #147): the left
 navigation, the secondary navigation and the right extension rail each expose
 one set of behaviors — drag, keyboard, reset, persistence, accessible value —
 and the conversation panel between them is untouched.
 
-The reusable container (`ResizablePane`) is the navigation-layer container: the
-books chapter rail is one of its columns in the wide band (≥1280, the same width
-at which the reference draws the labelled rail), and #145's settings secondary
-navigation becomes another. The workspace shell keeps its own native split for
-the session list and the status pane: NSH 0.9.0 lays a generic group directly
-above the conversation viewport an order of magnitude slower (the
-long-conversation TUI guard), so the shell's columns carry the same splitter
-semantics through the kit's grip and bindings instead of a second container.
+S2-B (#528) deleted the reusable `ResizablePane` settings container and its
+fixtures/tests: the settings groups now live in pinned Solid Glass
+`NativeShell`'s `secondaryNav`, with section tabs in the content. The pane
+width policy in `web/src/ui/kit/layout/resizable-pane.tsx` remains for the
+workspace `WorkspaceShell`/`Sidebar` (and `App.tsx`'s breakpoint read) until
+S2-C removes that shell; no settings page mounts a resizable container.
+
+The workspace shell keeps its own native split for the session list and the
+status pane: NSH 0.9.0 lays a generic group directly above the conversation
+viewport an order of magnitude slower (the long-conversation TUI guard), so the
+shell's columns carry the same splitter semantics through the kit's grip and
+bindings instead of a second container.
 
 Intended contract (narrower than "all three columns adjustable at every
 width"): the chapter rail is adjustable in the wide band (≥1280). In 1025–1279
 it is the reference's fixed 60px compact rail, with no grip: the conversation
-needs the width, and resizing a 60px icon rail would only cost it. The
-container itself supports a resizable left column at 1025 (kit gallery/tests);
-the app chooses not to mount it there.
+needs the width, and resizing a 60px icon rail would only cost it.
 
 ## Requirements
 
 ### Requirement: One splitter behavior across the three columns
 
-Every adjustable column MUST expose the same behavior, whether a
-`ResizablePane` column or a shell panel: pointer drag; a
+Every adjustable column MUST expose the same behavior, whether a shell panel
+or a content splitter: pointer drag; a
 focusable grip with `role="adjustable"` and an accessible name and value;
 keyboard steps while the grip has the focus; a reset on a double click/tap on
 the grip's own center; and width persistence under one `keel:pane:*` key per

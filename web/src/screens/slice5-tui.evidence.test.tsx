@@ -11,6 +11,7 @@
 import { expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 import { openPrimaryNav, openSettings } from "./shell-test-helpers";
+import { openSettingsSection } from "./settings-test-helpers";
 
 setLocale("zh-CN");
 const OUT = "/tmp/keel-slice5-tui";
@@ -64,8 +65,7 @@ async function openBoard(app: Awaited<ReturnType<typeof open>>, width: number) {
 async function openRecords(app: Awaited<ReturnType<typeof open>>) {
   await openSettings(app);
   await app.waitFor("id:settings-page", { timeout: 20_000 });
-  await app.press("id:settings-group-team");
-  await app.press("id:settings-section-team");
+  await openSettingsSection(app, "team");
   await app.waitFor("id:settings-chapters", { timeout: 20_000 });
   await app.press("id:settings-open-records");
   await app.waitFor("id:records-head", { timeout: 20_000 });

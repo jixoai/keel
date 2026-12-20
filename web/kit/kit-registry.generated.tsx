@@ -8,7 +8,7 @@
 // a module no manifest entry needs cannot break the gallery's build.
 // kit:      ../src/ui/kit
 // barrel:   ../src/ui/kit/index (public exit)
-// public runtime exports: 277; scanned module value names: 289 (imported 118, unlisted 171)
+// public runtime exports: 271; scanned module value names: 283 (imported 116, unlisted 167)
 // composite sub-components: 59
 
 import { Accordion as kit0 } from "../src/ui/kit/index";
@@ -90,45 +90,43 @@ import { PasswordInput as kit75 } from "../src/ui/kit/index";
 import { Popover as kit76 } from "../src/ui/kit/index";
 import { Progress as kit77 } from "../src/ui/kit/index";
 import { RadioGroup as kit78 } from "../src/ui/kit/index";
-import { ResizablePane as kit79 } from "../src/ui/kit/index";
-import { ResizablePanel as kit80 } from "../src/ui/kit/index";
-import { ResizablePanelGroup as kit81 } from "../src/ui/kit/index";
-import { ScrollArea as kit82 } from "../src/ui/kit/index";
-import { Segmented as kit83 } from "../src/ui/kit/index";
-import { Select as kit84 } from "../src/ui/kit/index";
-import { Separator as kit85 } from "../src/ui/kit/index";
-import { SettingsShell as kit86 } from "../src/ui/kit/index";
-import { Sheet as kit87 } from "../src/ui/kit/index";
-import { Sidebar as kit88 } from "../src/ui/kit/index";
-import { SidePane as kit89 } from "../src/ui/kit/index";
-import { Skeleton as kit90 } from "../src/ui/kit/index";
-import { Spinner as kit91 } from "../src/ui/kit/index";
-import { Status as kit92 } from "../src/ui/kit/index";
-import { Switch as kit93 } from "../src/ui/kit/index";
-import { Tab as kit94 } from "../src/ui/kit/index";
-import { Table as kit95 } from "../src/ui/kit/index";
-import { TableBody as kit96 } from "../src/ui/kit/index";
-import { TableBodyRow as kit97 } from "../src/ui/kit/index";
-import { TableCaption as kit98 } from "../src/ui/kit/index";
-import { TableFooter as kit99 } from "../src/ui/kit/index";
-import { TableHeaderRow as kit100 } from "../src/ui/kit/index";
-import { Tabs as kit101 } from "../src/ui/kit/index";
-import { TabsContent as kit102 } from "../src/ui/kit/index";
-import { Td as kit103 } from "../src/ui/kit/index";
-import { Textarea as kit104 } from "../src/ui/kit/index";
-import { Th as kit105 } from "../src/ui/kit/index";
-import { Toast as kit106 } from "../src/ui/kit/index";
-import { ToastViewport as kit107 } from "../src/ui/kit/index";
-import { Toggle as kit108 } from "../src/ui/kit/index";
-import { ToggleGroup as kit109 } from "../src/ui/kit/index";
-import { Toolbar as kit110 } from "../src/ui/kit/index";
-import { ToolbarGroup as kit111 } from "../src/ui/kit/index";
-import { ToolbarItem as kit112 } from "../src/ui/kit/index";
-import { ToolbarOverflow as kit113 } from "../src/ui/kit/index";
-import { ToolbarSeparator as kit114 } from "../src/ui/kit/index";
-import { Tooltip as kit115 } from "../src/ui/kit/index";
-import { TooltipText as kit116 } from "../src/ui/kit/index";
-import { WorkspaceShell as kit117 } from "../src/ui/kit/index";
+import { ResizablePanel as kit79 } from "../src/ui/kit/index";
+import { ResizablePanelGroup as kit80 } from "../src/ui/kit/index";
+import { ScrollArea as kit81 } from "../src/ui/kit/index";
+import { Segmented as kit82 } from "../src/ui/kit/index";
+import { Select as kit83 } from "../src/ui/kit/index";
+import { Separator as kit84 } from "../src/ui/kit/index";
+import { Sheet as kit85 } from "../src/ui/kit/index";
+import { Sidebar as kit86 } from "../src/ui/kit/index";
+import { SidePane as kit87 } from "../src/ui/kit/index";
+import { Skeleton as kit88 } from "../src/ui/kit/index";
+import { Spinner as kit89 } from "../src/ui/kit/index";
+import { Status as kit90 } from "../src/ui/kit/index";
+import { Switch as kit91 } from "../src/ui/kit/index";
+import { Tab as kit92 } from "../src/ui/kit/index";
+import { Table as kit93 } from "../src/ui/kit/index";
+import { TableBody as kit94 } from "../src/ui/kit/index";
+import { TableBodyRow as kit95 } from "../src/ui/kit/index";
+import { TableCaption as kit96 } from "../src/ui/kit/index";
+import { TableFooter as kit97 } from "../src/ui/kit/index";
+import { TableHeaderRow as kit98 } from "../src/ui/kit/index";
+import { Tabs as kit99 } from "../src/ui/kit/index";
+import { TabsContent as kit100 } from "../src/ui/kit/index";
+import { Td as kit101 } from "../src/ui/kit/index";
+import { Textarea as kit102 } from "../src/ui/kit/index";
+import { Th as kit103 } from "../src/ui/kit/index";
+import { Toast as kit104 } from "../src/ui/kit/index";
+import { ToastViewport as kit105 } from "../src/ui/kit/index";
+import { Toggle as kit106 } from "../src/ui/kit/index";
+import { ToggleGroup as kit107 } from "../src/ui/kit/index";
+import { Toolbar as kit108 } from "../src/ui/kit/index";
+import { ToolbarGroup as kit109 } from "../src/ui/kit/index";
+import { ToolbarItem as kit110 } from "../src/ui/kit/index";
+import { ToolbarOverflow as kit111 } from "../src/ui/kit/index";
+import { ToolbarSeparator as kit112 } from "../src/ui/kit/index";
+import { Tooltip as kit113 } from "../src/ui/kit/index";
+import { TooltipText as kit114 } from "../src/ui/kit/index";
+import { WorkspaceShell as kit115 } from "../src/ui/kit/index";
 
 /** name -> the export, for the gallery's dynamic render. */
 export const kitComponents: Record<string, unknown> = {
@@ -211,45 +209,43 @@ export const kitComponents: Record<string, unknown> = {
   "Popover": kit76,
   "Progress": kit77,
   "RadioGroup": kit78,
-  "ResizablePane": kit79,
-  "ResizablePanel": kit80,
-  "ResizablePanelGroup": kit81,
-  "ScrollArea": kit82,
-  "Segmented": kit83,
-  "Select": kit84,
-  "Separator": kit85,
-  "SettingsShell": kit86,
-  "Sheet": kit87,
-  "Sidebar": kit88,
-  "SidePane": kit89,
-  "Skeleton": kit90,
-  "Spinner": kit91,
-  "Status": kit92,
-  "Switch": kit93,
-  "Tab": kit94,
-  "Table": kit95,
-  "TableBody": kit96,
-  "TableBodyRow": kit97,
-  "TableCaption": kit98,
-  "TableFooter": kit99,
-  "TableHeaderRow": kit100,
-  "Tabs": kit101,
-  "TabsContent": kit102,
-  "Td": kit103,
-  "Textarea": kit104,
-  "Th": kit105,
-  "Toast": kit106,
-  "ToastViewport": kit107,
-  "Toggle": kit108,
-  "ToggleGroup": kit109,
-  "Toolbar": kit110,
-  "ToolbarGroup": kit111,
-  "ToolbarItem": kit112,
-  "ToolbarOverflow": kit113,
-  "ToolbarSeparator": kit114,
-  "Tooltip": kit115,
-  "TooltipText": kit116,
-  "WorkspaceShell": kit117,
+  "ResizablePanel": kit79,
+  "ResizablePanelGroup": kit80,
+  "ScrollArea": kit81,
+  "Segmented": kit82,
+  "Select": kit83,
+  "Separator": kit84,
+  "Sheet": kit85,
+  "Sidebar": kit86,
+  "SidePane": kit87,
+  "Skeleton": kit88,
+  "Spinner": kit89,
+  "Status": kit90,
+  "Switch": kit91,
+  "Tab": kit92,
+  "Table": kit93,
+  "TableBody": kit94,
+  "TableBodyRow": kit95,
+  "TableCaption": kit96,
+  "TableFooter": kit97,
+  "TableHeaderRow": kit98,
+  "Tabs": kit99,
+  "TabsContent": kit100,
+  "Td": kit101,
+  "Textarea": kit102,
+  "Th": kit103,
+  "Toast": kit104,
+  "ToastViewport": kit105,
+  "Toggle": kit106,
+  "ToggleGroup": kit107,
+  "Toolbar": kit108,
+  "ToolbarGroup": kit109,
+  "ToolbarItem": kit110,
+  "ToolbarOverflow": kit111,
+  "ToolbarSeparator": kit112,
+  "Tooltip": kit113,
+  "TooltipText": kit114,
+  "WorkspaceShell": kit115,
 };
 
 /** name -> the module it came from (shown in the gallery's source line). */
@@ -333,14 +329,12 @@ export const kitComponentSources: Record<string, string> = {
   "Popover": "../src/ui/kit/index",
   "Progress": "../src/ui/kit/index",
   "RadioGroup": "../src/ui/kit/index",
-  "ResizablePane": "../src/ui/kit/index",
   "ResizablePanel": "../src/ui/kit/index",
   "ResizablePanelGroup": "../src/ui/kit/index",
   "ScrollArea": "../src/ui/kit/index",
   "Segmented": "../src/ui/kit/index",
   "Select": "../src/ui/kit/index",
   "Separator": "../src/ui/kit/index",
-  "SettingsShell": "../src/ui/kit/index",
   "Sheet": "../src/ui/kit/index",
   "Sidebar": "../src/ui/kit/index",
   "SidePane": "../src/ui/kit/index",
@@ -375,7 +369,7 @@ export const kitComponentSources: Record<string, string> = {
 };
 
 /** Exact public-barrel inventory: runtime values and compiler-only type exports. */
-export const kitPublicInventory = {"runtime":277,"typeOnly":{"AlertVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/alert.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/alert.tsx","kind":"TypeAliasDeclaration"}]},"AvatarSize":{"rationale":"Type alias declared by web/src/ui/kit/components/avatar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/avatar.tsx","kind":"TypeAliasDeclaration"}]},"BadgeVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/badge.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/badge.tsx","kind":"TypeAliasDeclaration"}]},"ButtonSize":{"rationale":"Type alias declared by web/src/ui/kit/components/button.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/button.tsx","kind":"TypeAliasDeclaration"}]},"ButtonVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/button.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/button.tsx","kind":"TypeAliasDeclaration"}]},"CardSize":{"rationale":"Type alias declared by web/src/ui/kit/components/card.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/card.tsx","kind":"TypeAliasDeclaration"}]},"CellAlign":{"rationale":"Type alias declared by web/src/ui/kit/components/table.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/table.tsx","kind":"TypeAliasDeclaration"}]},"CommandEntry":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"CommandGroup":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"CommandItem":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"ComposerDockProps":{"rationale":"Interface declared by web/src/ui/kit/layout/composer-dock.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/composer-dock.tsx","kind":"InterfaceDeclaration"}]},"ComposerSurfaceProps":{"rationale":"Interface declared by web/src/ui/kit/layout/composer-dock.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/composer-dock.tsx","kind":"InterfaceDeclaration"}]},"ControlSize":{"rationale":"Type alias declared by web/src/ui/kit/components/styles.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/styles.tsx","kind":"TypeAliasDeclaration"}]},"ConversationColumnProps":{"rationale":"Interface declared by web/src/ui/kit/layout/conversation-column.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/conversation-column.tsx","kind":"InterfaceDeclaration"}]},"ConversationStatusRailProps":{"rationale":"Interface declared by web/src/ui/kit/layout/conversation-column.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/conversation-column.tsx","kind":"InterfaceDeclaration"}]},"DialogSize":{"rationale":"Type alias declared by web/src/ui/kit/components/dialog.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/dialog.tsx","kind":"TypeAliasDeclaration"}]},"InputGroupAddonAlign":{"rationale":"Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/input-group.tsx","kind":"TypeAliasDeclaration"}]},"InputGroupButtonSize":{"rationale":"Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/input-group.tsx","kind":"TypeAliasDeclaration"}]},"ItemActionsProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemContentProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemDescriptionProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemFooterProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemGroupProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemHeaderProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemMediaProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemMediaVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemSeparatorProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemSize":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemTitleProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"KitResizablePanelGroupProps":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable.tsx","kind":"InterfaceDeclaration"}]},"KitResizablePanelProps":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable.tsx","kind":"InterfaceDeclaration"}]},"ListboxActivation":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxChangeDetails":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxChangeReason":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxChangeSource":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxGroupLabelProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxGroupProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxItemIndicatorProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxItemProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxOrientation":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxSeparatorProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"MotionProperty":{"rationale":"Type alias declared by web/src/ui/kit/tokens.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/tokens.ts","kind":"TypeAliasDeclaration"}]},"NavPageHeader":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"NavPageProps":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"NavPageSlot":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"NavStackChangeEvent":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"NavStackProps":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"NavStackState":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"NumberInputSteps":{"rationale":"Type alias declared by web/src/ui/kit/components/number-input.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/number-input.tsx","kind":"TypeAliasDeclaration"}]},"PageHeaderProps":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"PaneRange":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable-pane.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable-pane.tsx","kind":"InterfaceDeclaration"}]},"PaneRole":{"rationale":"Type alias declared by web/src/ui/kit/layout/resizable-pane.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable-pane.tsx","kind":"TypeAliasDeclaration"}]},"PaneStep":{"rationale":"Type alias declared by web/src/ui/kit/layout/resizable-pane.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable-pane.tsx","kind":"TypeAliasDeclaration"}]},"ResizablePaneColumn":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable-pane.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable-pane.tsx","kind":"InterfaceDeclaration"}]},"ResizablePaneProps":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable-pane.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable-pane.tsx","kind":"InterfaceDeclaration"}]},"ResizeHandleCommand":{"rationale":"Type alias declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable.tsx","kind":"TypeAliasDeclaration"}]},"ResizeHandleValue":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable.tsx","kind":"InterfaceDeclaration"}]},"SelectItem":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"SettingsSectionEntry":{"rationale":"Interface declared by web/src/ui/kit/layout/settings-shell.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/settings-shell.tsx","kind":"InterfaceDeclaration"}]},"SettingsShellProps":{"rationale":"Interface declared by web/src/ui/kit/layout/settings-shell.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/settings-shell.tsx","kind":"InterfaceDeclaration"}]},"SheetSide":{"rationale":"Type alias declared by web/src/ui/kit/components/sheet.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/sheet.tsx","kind":"TypeAliasDeclaration"}]},"ShellHost":{"rationale":"Type alias declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"TypeAliasDeclaration"}]},"ShellMacosBackdrop":{"rationale":"Interface declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"InterfaceDeclaration"}]},"ShellMaterialKind":{"rationale":"Type alias declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"TypeAliasDeclaration"}]},"ShellMaterialPlan":{"rationale":"Interface declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"InterfaceDeclaration"}]},"ShellSurface":{"rationale":"Type alias declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"TypeAliasDeclaration"}]},"ShellWindowBackdrop":{"rationale":"Interface declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"InterfaceDeclaration"}]},"SidebarProps":{"rationale":"Interface declared by web/src/ui/kit/layout/sidebar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/sidebar.tsx","kind":"InterfaceDeclaration"}]},"SidePaneProps":{"rationale":"Interface declared by web/src/ui/kit/layout/workspace-shell.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/workspace-shell.tsx","kind":"InterfaceDeclaration"}]},"StatusTone":{"rationale":"Type alias declared by web/src/ui/kit/components/status.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/status.tsx","kind":"TypeAliasDeclaration"}]},"SwitchSize":{"rationale":"Type alias declared by web/src/ui/kit/components/switch.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/switch.tsx","kind":"TypeAliasDeclaration"}]},"TabsVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/tabs.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/tabs.tsx","kind":"TypeAliasDeclaration"}]},"ToastItem":{"rationale":"Interface declared by web/src/ui/kit/components/toast.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toast.tsx","kind":"InterfaceDeclaration"}]},"ToastTone":{"rationale":"Type alias declared by web/src/ui/kit/components/toast.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toast.tsx","kind":"TypeAliasDeclaration"}]},"ToggleSize":{"rationale":"Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toggle.tsx","kind":"TypeAliasDeclaration"}]},"ToggleVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toggle.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarGroupFold":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarGroupProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarItemProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarOverflowProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarRule":{"rationale":"Interface declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"InterfaceDeclaration"}]},"ToolbarSeparatorProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"WorkspaceShellLayoutEvent":{"rationale":"Interface declared by web/src/ui/kit/layout/workspace-shell.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/workspace-shell.tsx","kind":"InterfaceDeclaration"}]},"WorkspaceShellProps":{"rationale":"Interface declared by web/src/ui/kit/layout/workspace-shell.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/workspace-shell.tsx","kind":"InterfaceDeclaration"}]}}} as const;
+export const kitPublicInventory = {"runtime":271,"typeOnly":{"AlertVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/alert.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/alert.tsx","kind":"TypeAliasDeclaration"}]},"AvatarSize":{"rationale":"Type alias declared by web/src/ui/kit/components/avatar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/avatar.tsx","kind":"TypeAliasDeclaration"}]},"BadgeVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/badge.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/badge.tsx","kind":"TypeAliasDeclaration"}]},"ButtonSize":{"rationale":"Type alias declared by web/src/ui/kit/components/button.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/button.tsx","kind":"TypeAliasDeclaration"}]},"ButtonVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/button.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/button.tsx","kind":"TypeAliasDeclaration"}]},"CardSize":{"rationale":"Type alias declared by web/src/ui/kit/components/card.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/card.tsx","kind":"TypeAliasDeclaration"}]},"CellAlign":{"rationale":"Type alias declared by web/src/ui/kit/components/table.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/table.tsx","kind":"TypeAliasDeclaration"}]},"CommandEntry":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"CommandGroup":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"CommandItem":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"ComposerDockProps":{"rationale":"Interface declared by web/src/ui/kit/layout/composer-dock.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/composer-dock.tsx","kind":"InterfaceDeclaration"}]},"ComposerSurfaceProps":{"rationale":"Interface declared by web/src/ui/kit/layout/composer-dock.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/composer-dock.tsx","kind":"InterfaceDeclaration"}]},"ControlSize":{"rationale":"Type alias declared by web/src/ui/kit/components/styles.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/styles.tsx","kind":"TypeAliasDeclaration"}]},"ConversationColumnProps":{"rationale":"Interface declared by web/src/ui/kit/layout/conversation-column.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/conversation-column.tsx","kind":"InterfaceDeclaration"}]},"ConversationStatusRailProps":{"rationale":"Interface declared by web/src/ui/kit/layout/conversation-column.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/conversation-column.tsx","kind":"InterfaceDeclaration"}]},"DialogSize":{"rationale":"Type alias declared by web/src/ui/kit/components/dialog.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/dialog.tsx","kind":"TypeAliasDeclaration"}]},"InputGroupAddonAlign":{"rationale":"Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/input-group.tsx","kind":"TypeAliasDeclaration"}]},"InputGroupButtonSize":{"rationale":"Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/input-group.tsx","kind":"TypeAliasDeclaration"}]},"ItemActionsProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemContentProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemDescriptionProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemFooterProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemGroupProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemHeaderProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemMediaProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemMediaVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemSeparatorProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemSize":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemTitleProps":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"ItemVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/item.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/item.tsx","kind":"TypeAliasDeclaration"}]},"KitResizablePanelGroupProps":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable.tsx","kind":"InterfaceDeclaration"}]},"KitResizablePanelProps":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable.tsx","kind":"InterfaceDeclaration"}]},"ListboxActivation":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxChangeDetails":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxChangeReason":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxChangeSource":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxGroupLabelProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxGroupProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxItemIndicatorProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxItemProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxOrientation":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"ListboxSeparatorProps":{"rationale":"Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/listbox.tsx","kind":"TypeAliasDeclaration"}]},"MotionProperty":{"rationale":"Type alias declared by web/src/ui/kit/tokens.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/tokens.ts","kind":"TypeAliasDeclaration"}]},"NavPageHeader":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"NavPageProps":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"NavPageSlot":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"NavStackChangeEvent":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"NavStackProps":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"NavStackState":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"NumberInputSteps":{"rationale":"Type alias declared by web/src/ui/kit/components/number-input.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/number-input.tsx","kind":"TypeAliasDeclaration"}]},"PageHeaderProps":{"rationale":"Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/nav-stack.tsx","kind":"TypeAliasDeclaration"}]},"PaneRange":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable-pane.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable-pane.tsx","kind":"InterfaceDeclaration"}]},"PaneRole":{"rationale":"Type alias declared by web/src/ui/kit/layout/resizable-pane.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable-pane.tsx","kind":"TypeAliasDeclaration"}]},"PaneStep":{"rationale":"Type alias declared by web/src/ui/kit/layout/resizable-pane.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable-pane.tsx","kind":"TypeAliasDeclaration"}]},"ResizeHandleCommand":{"rationale":"Type alias declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable.tsx","kind":"TypeAliasDeclaration"}]},"ResizeHandleValue":{"rationale":"Interface declared by web/src/ui/kit/layout/resizable.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/resizable.tsx","kind":"InterfaceDeclaration"}]},"SelectItem":{"rationale":"Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.","declarations":[{"file":"web/.nsh/types/nsh/base.d.ts","kind":"InterfaceDeclaration"}]},"SheetSide":{"rationale":"Type alias declared by web/src/ui/kit/components/sheet.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/sheet.tsx","kind":"TypeAliasDeclaration"}]},"ShellHost":{"rationale":"Type alias declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"TypeAliasDeclaration"}]},"ShellMacosBackdrop":{"rationale":"Interface declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"InterfaceDeclaration"}]},"ShellMaterialKind":{"rationale":"Type alias declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"TypeAliasDeclaration"}]},"ShellMaterialPlan":{"rationale":"Interface declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"InterfaceDeclaration"}]},"ShellSurface":{"rationale":"Type alias declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"TypeAliasDeclaration"}]},"ShellWindowBackdrop":{"rationale":"Interface declared by web/src/ui/kit/layout/materials.ts; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/materials.ts","kind":"InterfaceDeclaration"}]},"SidebarProps":{"rationale":"Interface declared by web/src/ui/kit/layout/sidebar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/sidebar.tsx","kind":"InterfaceDeclaration"}]},"SidePaneProps":{"rationale":"Interface declared by web/src/ui/kit/layout/workspace-shell.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/workspace-shell.tsx","kind":"InterfaceDeclaration"}]},"StatusTone":{"rationale":"Type alias declared by web/src/ui/kit/components/status.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/status.tsx","kind":"TypeAliasDeclaration"}]},"SwitchSize":{"rationale":"Type alias declared by web/src/ui/kit/components/switch.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/switch.tsx","kind":"TypeAliasDeclaration"}]},"TabsVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/tabs.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/tabs.tsx","kind":"TypeAliasDeclaration"}]},"ToastItem":{"rationale":"Interface declared by web/src/ui/kit/components/toast.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toast.tsx","kind":"InterfaceDeclaration"}]},"ToastTone":{"rationale":"Type alias declared by web/src/ui/kit/components/toast.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toast.tsx","kind":"TypeAliasDeclaration"}]},"ToggleSize":{"rationale":"Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toggle.tsx","kind":"TypeAliasDeclaration"}]},"ToggleVariant":{"rationale":"Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toggle.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarGroupFold":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarGroupProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarItemProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarOverflowProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"ToolbarRule":{"rationale":"Interface declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"InterfaceDeclaration"}]},"ToolbarSeparatorProps":{"rationale":"Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/components/toolbar.tsx","kind":"TypeAliasDeclaration"}]},"WorkspaceShellLayoutEvent":{"rationale":"Interface declared by web/src/ui/kit/layout/workspace-shell.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/workspace-shell.tsx","kind":"InterfaceDeclaration"}]},"WorkspaceShellProps":{"rationale":"Interface declared by web/src/ui/kit/layout/workspace-shell.tsx; no runtime value or renderer.","declarations":[{"file":"web/src/ui/kit/layout/workspace-shell.tsx","kind":"InterfaceDeclaration"}]}}} as const;
 
 /** name -> whether it came from the public exit or a module directly. */
 export const kitComponentVia: Record<string, string> = {
@@ -458,14 +452,12 @@ export const kitComponentVia: Record<string, string> = {
   "Popover": "barrel",
   "Progress": "barrel",
   "RadioGroup": "barrel",
-  "ResizablePane": "barrel",
   "ResizablePanel": "barrel",
   "ResizablePanelGroup": "barrel",
   "ScrollArea": "barrel",
   "Segmented": "barrel",
   "Select": "barrel",
   "Separator": "barrel",
-  "SettingsShell": "barrel",
   "Sheet": "barrel",
   "Sidebar": "barrel",
   "SidePane": "barrel",
@@ -685,7 +677,6 @@ export const kitDetected: string[] = [
   "relativeLuminance",
   "ResizableFocusedHandle",
   "ResizableGroupWidth",
-  "ResizablePane",
   "ResizablePanel",
   "ResizablePanelGroup",
   "RESIZE_HANDLE_BAND_PX",
@@ -708,11 +699,6 @@ export const kitDetected: string[] = [
   "Separator",
   "SETTINGS_BREADCRUMB_HEIGHT_PX",
   "SETTINGS_CONTENT_MAX_WIDTH_PX",
-  "SETTINGS_RAIL_WIDE_MIN_WINDOW_PX",
-  "SETTINGS_RAIL_WIDE_WIDTH_PX",
-  "SETTINGS_RAIL_WIDTH_PX",
-  "SETTINGS_SECTION_STORAGE_KEY",
-  "SettingsShell",
   "Sheet",
   "shellHost",
   "shellSurfaceStyle",
@@ -915,10 +901,6 @@ export const kitUnlisted: string[] = [
   "rowHeight",
   "SETTINGS_BREADCRUMB_HEIGHT_PX",
   "SETTINGS_CONTENT_MAX_WIDTH_PX",
-  "SETTINGS_RAIL_WIDE_MIN_WINDOW_PX",
-  "SETTINGS_RAIL_WIDE_WIDTH_PX",
-  "SETTINGS_RAIL_WIDTH_PX",
-  "SETTINGS_SECTION_STORAGE_KEY",
   "shellHost",
   "shellSurfaceStyle",
   "shellWindowBackdrop",

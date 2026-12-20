@@ -17,6 +17,7 @@
 // chapter swaps them for the index + detail layout by design.
 import { expect, open, test } from "nsh/test";
 import { openPrimaryNav, openSettings } from "../shell-test-helpers";
+import { openSettingsSection } from "../settings-test-helpers";
 import { setLocale } from "nsh/i18n";
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -58,9 +59,7 @@ const openApp = (width: number) => {
 const toIdentity = async (app: Awaited<ReturnType<typeof openApp>>) => {
   await openSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  await app.press("id:settings-group-team");
-  await app.press("id:settings-section-team");
+  await openSettingsSection(app, "team");
   await app.waitFor("id:settings-chapters");
   await app.press("id:settings-open-identity");
 };
@@ -68,9 +67,7 @@ const toIdentity = async (app: Awaited<ReturnType<typeof openApp>>) => {
 const toRecords = async (app: Awaited<ReturnType<typeof openApp>>) => {
   await openSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  await app.press("id:settings-group-team");
-  await app.press("id:settings-section-team");
+  await openSettingsSection(app, "team");
   await app.waitFor("id:settings-chapters");
   await app.press("id:settings-open-records");
   await app.waitFor("id:records-table");

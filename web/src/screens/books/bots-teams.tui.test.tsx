@@ -7,6 +7,7 @@
 // module graph is not the app's.
 import { afterEach, expect, open, test } from "nsh/test";
 import { mobileItem, openPrimaryNav, openSettings } from "../shell-test-helpers";
+import { openSettingsSection } from "../settings-test-helpers";
 import { setLocale } from "nsh/i18n";
 import { Storage } from "nsh";
 import { LOCALE_STORAGE_KEY } from "../../ui/locale";
@@ -91,8 +92,7 @@ test("TUI: 新建 Bot——人设直接写在表单里，创建后新账号与 B
   // The same flow created the account: it is searchable in the identity index.
   await openSettings(view);
   await view.waitFor("id:settings-page");
-  await view.press("id:settings-group-team");
-  await view.press("id:settings-section-team");
+  await openSettingsSection(view, "team");
   await view.waitFor("id:settings-chapters");
   await view.press("id:settings-open-identity");
   await view.waitFor("id:identity-index");

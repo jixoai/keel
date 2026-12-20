@@ -117,7 +117,7 @@ Extraction targets for page-fitted components: `attachment`, `bubble`, `code-blo
 | skeleton | Skeleton | covered | `Skeleton` — `web/src/ui/kit/components/skeleton.tsx:19` | — | No |
 | slider | Slider | missing | None | P1 — blocked upstream TS2740 in `slider.tsx:152` under NSH 0.10 | Blocked (not imported) |
 | spinner | Spinner | covered | `Spinner` — `web/src/ui/kit/components/spinner.tsx:18` | — | No |
-| split-view | ResizablePane | covered | `ResizablePane` — `web/src/ui/kit/layout/resizable-pane.tsx:264` | — | No |
+| split-view | ResizablePanelGroup | covered | `ResizablePanelGroup` — `web/src/ui/kit/layout/resizable.tsx:177` | — | No |
 | stat | Metric | page-fitted | Label-above-value metric — `web/src/screens/board/sync.tsx:155` | Extract to kit | Yes |
 | status | Status | covered | `Status` — `web/src/ui/kit/components/status.tsx:49` | — | Yes |
 | swipe-actions | SwipeActions | missing | None | P2 | No |

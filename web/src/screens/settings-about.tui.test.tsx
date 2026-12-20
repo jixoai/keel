@@ -14,6 +14,7 @@
 import { expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
 import { openPrimaryNav, openSettings } from "./shell-test-helpers";
+import { openSettingsSection } from "./settings-test-helpers";
 import { bundleVersion } from "../data/build-info";
 
 setLocale("zh-CN");
@@ -34,9 +35,7 @@ const openAbout = async (width: number, injectNsh = true) => {
   // NativeShell's sidebar (desktop) or phone More sheet owns the door.
   await openSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  await app.press("id:settings-group-deployment");
-  await app.press("id:settings-section-about");
+  await openSettingsSection(app, "about");
   await app.waitFor("id:settings-about");
   return app;
 };

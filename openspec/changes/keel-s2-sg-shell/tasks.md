@@ -179,12 +179,12 @@ does not change `third_party/nsh-solid-glass` or issue #528.
 
 ## S2-B. Settings secondary navigation + legacy settings shell removal
 
-- [ ] S2-B.1 Build the settings `NativeShellSecondaryNav` from
+- [x] S2-B.1 Build the settings `NativeShellSecondaryNav` from
   `SETTINGS_GROUPS` when `route === "settings"`: `id/title/icon/detail`,
   `activeId` = active group, `onNavigate` opens group home/default section
   (preserve `settings-nav.ts` as the single table and capability gates). This
   `secondaryNav` is added in S2-B (not S2-A).
-- [ ] S2-B.2 Reduce `SettingsFrame` to content inside the existing NativeShell
+- [x] S2-B.2 Reduce `SettingsFrame` to content inside the existing NativeShell
   `contentMode="fill"`: remove `GroupRail`, `SectionRail`,
   `ResizablePane`/`settings-split`, 1280/768/phone rail branches and Keel glass
   card chrome; keep `SettingsHomeGroups` in content for phone/home, keep
@@ -194,17 +194,18 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   sidebar + groups secondary column + tabbed content; no separate section rail/
   card) while preserving data/permission/deep-link/section-memory/back
   behavior.
-- [ ] S2-B.3 Delete legacy `web/src/ui/kit/layout/settings-shell.tsx` and
+- [x] S2-B.3 Delete legacy `web/src/ui/kit/layout/settings-shell.tsx` and
   `ResizablePane` if no consumer remains, with full cleanup (§4.3):
   `web/src/ui/kit/layout/index.ts` exports; `web/kit/kit-manifest.tsx` entries;
   `web/kit/preview/preview-manifest.tsx` entries/tags/composites/type entries;
   regenerate `web/kit/kit-registry.generated.tsx`; remove
   `web/kit/preview/components-canvas.tsx` `SettingsShell` branch; update
   `web/kit/preview/pages-coverage.generated.ts`/`.md`; remove
-  `resizable-pane.fixture.tsx`/`resizable-pane-drag.fixture.tsx`/
-  `resizable-pane.test.tsx` and preview entries if `resizable-pane.tsx`
-  deleted; update `web/kit/ComponentsCanvas.test.tsx` source checks.
-- [ ] S2-B.4 Update `settings.tsx`/`settings-frame.tsx` props and tests
+  `resizable-pane.fixture.tsx`/`resizable-pane-drag.fixture.tsx`/mounted
+  container tests; keep `resizable-pane.tsx`'s pure width policy for the
+  workspace shell/S2-C consumers; update `web/kit/ComponentsCanvas.test.tsx`
+  source checks.
+- [x] S2-B.4 Update `settings.tsx`/`settings-frame.tsx` props and tests
   (`settings-ia.tui`, settings screen tests, harnesses) with §4.3 selectors:
   settings groups via `id:native-secondary-nav >> label:<localized group>` and
   content section IDs preserved where mounted; data/navigation/permission

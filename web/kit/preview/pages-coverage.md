@@ -32,12 +32,12 @@ remaining slices from issue #464.
 | session-status-pane | composite | uncovered | | P-2 · @warbler1 | SessionStatusPane 需要打开的会话与 usage/tool/plugin 读取 fixture；P-2。 |
 | system-bar | composite | uncovered | | P-3 · @warbler1 | SystemBar/Overlays 是 app 根层 UI，需要完整的 notices/overlay 宿主；P-3。 |
 | settings-screen | composite | uncovered | | P-2 · @warbler1 | SettingsScreen 整页（P-2）。 |
-| settings-frame | composite | uncovered | | P-2 · @warbler1 | settings-frame 的导航/内容框架（P-2）。 |
+| settings-frame | composite | uncovered | | P-2 · @warbler1 | settings-frame 的内容框架（分组导航由 NativeShell secondaryNav 承担；P-2）。 |
 | board-queue | composite | uncovered | | P-2 · @warbler1 | Board queue 视图（P-2）。 |
 | board-task | composite | uncovered | | P-2 · @warbler1 | Board task 详情（P-2）。 |
 | board-automation | composite | uncovered | | P-2 · @warbler1 | Board automation 视图（P-2）。 |
 | board-sync | composite | uncovered | | P-2 · @warbler1 | Board sync 视图（P-2）。 |
-| books-chrome | composite | uncovered | | P-2 · @warbler1 | Books 章节的 ResizablePane chrome（P-2）。 |
+| books-chrome | composite | uncovered | | P-2 · @warbler1 | Books 章节的壳层内容（S2-A 起由 NativeShell 包裹；P-2）。 |
 | books-chapters | composite | uncovered | | P-2 · @warbler1 | Books 章节路由内容（P-2）。 |
 | books-bots | composite | uncovered | | P-2 · @warbler1 | Books Bots 章（P-2）。 |
 | books-teams | composite | uncovered | | P-2 · @warbler1 | Books Teams 章（P-2）。 |

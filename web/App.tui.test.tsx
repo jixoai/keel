@@ -26,6 +26,7 @@ import {
   primaryNavLabel,
   sidebarItem,
 } from "./src/screens/shell-test-helpers";
+import { openSettingsSection } from "./src/screens/settings-test-helpers";
 
 setLocale("zh-CN");
 const TITLE = (name: string) => `label:打开会话 ${name}`;
@@ -160,9 +161,7 @@ test("TUI: 从设置·员工进入时强制回到 Bots 名单，即使上次停�
   await app.waitFor("id:work-projects-list");
   await openSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  await app.press("id:settings-group-team");
-  if (app.shows("id:settings-section-team")) await app.press("id:settings-section-team");
+  await openSettingsSection(app, "team");
   await app.waitFor("id:settings-chapters");
   await app.press("id:settings-open-bots");
   await app.waitFor("id:work-bots-list");
@@ -388,10 +387,7 @@ test("TUI: 逐字预览开关", async () => {
   // badge — the workspace shows no switch). One switch, the store's one fact.
   await openPhoneSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
-  await app.press("id:settings-group-appearance");
-  await app.press("id:settings-section-general");
+  await openSettingsSection(app, "general");
   await app.waitFor("text:逐字预览 开");
   await app.press("label:切换逐字预览");
   await app.waitFor("text:逐字预览 关");
@@ -477,20 +473,14 @@ test("TUI: 设置页——模型分区两层结构（默认卡 + provider 卡片
   expect(app.texts()).toContain("部署默认");
   await app.waitFor("text:/第 5 版/");
 
-  // 分区导航：密钥（名字与时间，值不回显）与插件（清单/触发器）。分区入口是
-  // kit 的图标 rail，按 testID 寻址（`settings-section-<id>`）。
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
-  await app.press("id:settings-group-account");
-  await app.press("id:settings-section-secrets");
+  // 分区导航：密钥（名字与时间，值不回显）与插件（清单/触发器）。桌面走
+  // NativeShell 的分组二级列，手机会先回设置首页再用内容分组卡。
+  await openSettingsSection(app, "secrets");
   await app.waitFor("text:写入 / 覆盖");
   expect(app.texts()).toContain("webhook-token");
   expect(app.texts()).toContain("secret:webhook-token");
 
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
-  await app.press("id:settings-group-skills");
-  await app.press("id:settings-section-plugins");
+  await openSettingsSection(app, "plugins");
   await app.waitFor("text:插件清单");
   expect(app.texts()).toContain("3 个工具 · 3 个插件");
   expect(app.texts()).toContain("keel.team");
@@ -799,10 +789,7 @@ test("TUI: 设置页——检查点策略读取、收窄与恢复租户默认", 
   const app = await openApp();
   await openPhoneSettings(app);
   await app.waitFor("id:settings-page");
-  if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
-  else if (app.shows("id:settings-home-button")) await app.press("id:settings-home-button");
-  await app.press("id:settings-group-deployment");
-  await app.press("id:settings-section-checkpoints");
+  await openSettingsSection(app, "checkpoints");
   await app.waitFor("id:settings-checkpoint-section");
   await app.waitFor("id:settings-checkpoint-effective", { timeout: 15_000 });
   const initial = app.texts().join("\n");
