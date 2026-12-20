@@ -77,6 +77,7 @@ export interface SettingsFrameProps {
 
 export function SettingsFrame(props: SettingsFrameProps) {
   const phone = () => settingsPhoneLayout(windowSize().width);
+  const compact = () => !phone() && windowSize().width < 1024;
   const sections = () => settingsSectionsOfGroup(props.activeGroup());
   // A one-section group needs no second tab row on a phone: the breadcrumb
   // already names the page and the content repeats its title. Desktop keeps
@@ -96,7 +97,7 @@ export function SettingsFrame(props: SettingsFrameProps) {
           flexShrink: 0,
           flexDirection: "row",
           alignItems: "center",
-          paddingHorizontal: phone() ? space["2xl"] : space["3xl"],
+          paddingHorizontal: phone() || compact() ? space["2xl"] : space["3xl"],
         }}
       >
         <View
@@ -109,7 +110,7 @@ export function SettingsFrame(props: SettingsFrameProps) {
             gap: space.xs,
           }}
         >
-          <If when={!phone()}>
+          <If when={!phone() && !compact()}>
             <Button
               testID="settings-back-workspace"
               variant="ghost"
@@ -119,6 +120,14 @@ export function SettingsFrame(props: SettingsFrameProps) {
               onPress={props.onBack}
             />
             <View style={{ width: 1, height: space.xl, backgroundColor: color.border, flexShrink: 0 }} />
+          </If>
+          <If when={compact()}>
+            <IconButton
+              testID="settings-back-workspace"
+              icon="chevron-left"
+              label={t("settings.backToWorkspace")}
+              onPress={props.onBack}
+            />
           </If>
           <If when={phone() && props.activeSection() !== null}>
             <IconButton
@@ -131,7 +140,7 @@ export function SettingsFrame(props: SettingsFrameProps) {
           <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.xs }}>
             <Each of={props.breadcrumb()} key={(crumb) => crumb}>
               {(crumb, index) => (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0, flexShrink: 1 }}>
                   <If when={index() > 0}>
                     <Icon name="chevron-right" size={12} tint={color.mutedForeground} />
                   </If>
@@ -144,6 +153,8 @@ export function SettingsFrame(props: SettingsFrameProps) {
                           ? color.foreground
                           : color.mutedForeground,
                       numberOfLines: 1,
+                      flexShrink: 1,
+                      minWidth: 0,
                     }}
                   >
                     {crumb()}
