@@ -28,11 +28,15 @@ boolean`, `visibility?: BoardViewVisibility`, `slots?: BoardViewSlots`.
 #### Scenario: task view and defaults
 - **WHEN** a host renders `<KeelHarnessBoardView taskId="809" />`
 - **THEN** `view` defaults to `task`, the task thread for 809 renders, and
-  `onBack` is emitted when the back control is pressed
+  back emits `onBack` and `onNavigate({ kind: "back" })`
 
 #### Scenario: task view without a taskId
 - **WHEN** `view="task"` is rendered without `taskId`
-- **THEN** a designed missing-task face renders and no thread read is issued
+- **THEN** `board-view-task-missing` renders and no thread read is issued
+
+#### Scenario: queue view ignores a taskId prop
+- **WHEN** `view="queue"` is rendered with a `taskId`
+- **THEN** the queue renders and no thread is opened
 
 ### Requirement: Prop defaults and visibility
 
@@ -40,20 +44,26 @@ boolean`, `visibility?: BoardViewVisibility`, `slots?: BoardViewSlots`.
 `readOnly` MUST default `true`; `layout` `auto`; `density` `comfortable`.
 `visibility.header` and `visibility.filters` MUST default on, while
 `newTask`, `channelAdmin`, `sync` and `automation` MUST default off and MUST
-stay hidden in the embed runtime regardless of the value.
+never render in the embed runtime regardless of the value.
 
 #### Scenario: visibility switches management faces off in the embed
 - **WHEN** the embed runtime renders with any `visibility` value
 - **THEN** new-task, channel-admin/create, sync and automation faces stay
   hidden; the Keel app runtime renders them from the same `BoardSurface`
 
+#### Scenario: header and filters visibility
+- **WHEN** `visibility.header` is false or `visibility.filters` is false
+- **THEN** the header/tabs block or the state tabs/filter entry is omitted
+  respectively while the queue rows and task content remain
+
 ### Requirement: Host-owned transport and whoami bootstrap
 
 The component MUST use `data.transport` for every `/v1/board/*` read, write
 and SSE stream via a dedicated `KeelHttp` attached with
-`boardStore.setTransport`, never through `store.installChatTransport` or
-`store.http`. It MUST read `/v1/auth/whoami` through that same client and
-apply the identity and effective permissions `can("board.read")` gates on.
+`boardStore.setTransport`, never through `store.installChatTransport`,
+`store.http` or `installUnauthorized`. It MUST read `/v1/auth/whoami` through
+that same client and apply the identity and effective permissions
+`can("board.read")` gates on.
 
 #### Scenario: injected origin serves the board
 - **WHEN** the host passes `baseUrl` and a `fetch`
@@ -63,32 +73,61 @@ apply the identity and effective permissions `can("board.read")` gates on.
 
 #### Scenario: whoami lands before the permission gate
 - **WHEN** the view mounts in a fresh NSH engine with no prior identity
-- **THEN** a loading face renders until whoami settles, and a caller holding
-  `board.read` reaches the queue instead of a permission-denied face
+- **THEN** `board-view-loading` renders until whoami settles, and a caller
+  holding `board.read` reaches the queue instead of a permission face
 
-### Requirement: Whoami failure and missing permission faces
+#### Scenario: board 401 stays board-local
+- **WHEN** a board read answers 401
+- **THEN** the board error/auth face renders, `store.auth()` and identity are
+  unchanged, no `installUnauthorized` handler is wired, and a sibling
+  ChatView session is unaffected
 
-A failed whoami MUST show an error face with a retry action and MUST NOT fall
-back to the host origin or `store.boardApi()`. A successful whoami without
-`board.read` MUST render the designed `BoardPermission` face naming
-`board.read`.
+### Requirement: No-transport and whoami-failure faces
+
+With no `data.transport` (phase `"idle"`) or after `uninstallBoardTransport`,
+the component MUST render `board-view-no-transport`, issue no board fetch and
+MUST NOT fall back to `store.boardApi()` or the host origin. A whoami network
+or 5xx failure MUST fail closed on permissions (`resetPermissions()`) and
+render `board-view-error` with a retry.
 
 #### Scenario: whoami failure fails closed
 - **WHEN** whoami rejects with a network or 5xx error
-- **THEN** the error face renders with a retry action, no board read is
-  issued, and no host-origin fallback occurs
+- **THEN** `board-view-error` renders with a retry action, no board read is
+  issued, permissions are cleared, and no host-origin fallback occurs
+
+#### Scenario: no transport installed
+- **WHEN** `data.transport` is omitted or unmounted/removed
+- **THEN** phase returns to `"idle"`, transport and phase/error/generation are
+  cleared, `board-view-no-transport` renders, and no board request is made
+
+### Requirement: Permission faces match the app chain
+
+The component and shared `BoardSurface` MUST keep the app's permission chain
+unchanged. A caller lacking `board.read` MUST see `DeniedGate` (`MigrationPage`
+when holding `task.read`, else `NotFoundPage`); `BoardPermission` naming
+`board.read` MUST render only when `board.read` holds and the server answers
+403 (`boardStore.phase() === "permission"`). All face back actions MUST go
+through `boardViewWorkspace()`.
 
 #### Scenario: caller lacks board.read
 - **WHEN** whoami succeeds without `board.read`
-- **THEN** the designed permission face renders and names `board.read`
+- **THEN** `DeniedGate` renders (`MigrationPage` with `task.read`, otherwise
+  `NotFoundPage`), not a `BoardPermission` card, and back emits the workspace
+  intent
+
+#### Scenario: server 403 after board.read holds
+- **WHEN** whoami holds `board.read` and the board read answers 403
+- **THEN** `BoardPhaseGate` renders `board-permission` naming `board.read`,
+  and its back action calls `boardViewWorkspace()`
 
 ### Requirement: Navigation and query events are pure notifications
 
-The component MUST NOT read or write `store.route*`, `store.openBoard*`,
-`store.closeBoardTask()`, `store.setBoardSearch()`, `store.openChapter()`,
-`window.location` or history. Task open, back, workspace/queue exits, filters
-and view switches MUST emit intents only; `onOpenTask` and `onBack` are
-aliases of `onNavigate` intents `task` and `back`.
+`BoardSurface`, `queue.tsx` and `task.tsx` MUST NOT read or write
+`store.route*`, `store.openBoard*`, `store.closeBoardTask()`,
+`store.setBoardSearch()`, `store.openChapter()`, `store.routeSearch()`,
+`window.location` or history. `GonePage` alone stays in `page.tsx` as the
+app-only retired route. Task open, back, workspace exits, filters and view
+switches MUST emit intents or runtime calls only.
 
 #### Scenario: no sink leaves state unchanged
 - **WHEN** a row press, back control, workspace exit or filter change happens
@@ -97,42 +136,43 @@ aliases of `onNavigate` intents `task` and `back`.
   remain unchanged, and the rendered board stays intact
 
 #### Scenario: custom sink receives one intent
-- **WHEN** the host supplies `onOpenTask` and/or `onNavigate`
-- **THEN** opening row 809 delivers `{ kind: "task", taskId: "809" }`,
-  back delivers `{ kind: "back" }`, and the component does not navigate;
-  both handlers run when both are supplied and throwing handlers are
-  swallowed
+- **WHEN** the host supplies `onOpenTask`, `onBack` and `onNavigate`
+- **THEN** opening row 809 delivers `{ kind: "task", taskId: "809" }`, back
+  delivers `{ kind: "back" }`, both alias and `onNavigate` run when both are
+  supplied, throwing handlers are swallowed, and the component does not
+  navigate
 
 #### Scenario: query change notification
 - **WHEN** the reader changes a queue filter
-- **THEN** `boardStore.setQuery` runs and `onQueryChange(query)` (and the app
-  runtime's guarded URL write) receives the new query; the embed writes no URL
+- **THEN** `boardStore.setQuery` runs and `onQueryChange(query)` fires (the
+  app runtime also writes the URL only when the serialized search differs);
+  the embed writes no URL and no route
 
 ### Requirement: Channel pin and initial query
 
-When `channel` is set, the queue MUST be filtered by it, the channel switcher
-MUST be hidden, and `applyBoardQuery` MUST NOT clear or change the channel.
-`initialQuery` MUST apply once after `boardStore.open()` settles, with
-`channel` winning over `initialQuery.channel`; `project` MUST stay empty and
-`initialQuery.project` MUST be ignored in the embed first slice.
+When `channel` is set, the queue MUST filter by it, the channel switcher MUST
+be hidden, and `applyBoardQuery` MUST force the pinned channel through
+clear-all and reset. `initialQuery` MUST apply once after `boardStore.open()`
+settles, with `channel` winning over `initialQuery.channel`; `project` MUST be
+forced `""` and `initialQuery.project` ignored.
 
 #### Scenario: dedicated board channel
 - **WHEN** the host mounts `<KeelHarnessBoardView channel="tasks/777" />`
-- **THEN** `/v1/board/tasks` is queried with `channel=tasks/777`, the channel
-  switcher is absent, and clearing filters leaves the channel pinned
+- **THEN** `/v1/board/tasks` is queried with `channel=tasks/777`, the switcher
+  is absent, and filter clear-all/reset leave the channel pinned
 
 #### Scenario: initial query applies once
 - **WHEN** `initialQuery` carries `state: "all"` and a filter change later
   sets another state
 - **THEN** the initial query lands after open and the later change wins; a
-  re-render with the same props does not reapply it
+  re-render with the same props does not reapply it; `project` stays `""`
 
 ### Requirement: Read-only canvas and opt-in task writes
 
 With `readOnly: true` (the default), the component MUST hide the reply
 composer, task action controls, new-task entry, channel create/manage and
 management tabs, MUST NOT call any `boardStore` write method, and MUST keep
-queue/task reads, task opening, filters, refresh and navigation usable. With
+reads, task opening, filters, refresh and navigation usable. With
 `readOnly: false`, task writes available under `can("board.write")` post
 through the injected transport.
 
@@ -146,6 +186,17 @@ through the injected transport.
 - **THEN** a reply or claim posts to the injected origin and the returned task
   state updates the visible row and thread
 
+#### Scenario: stale write dialog cannot render
+- **WHEN** `state.ts` holds a write dialog kind and the view mounts with
+  `readOnly: true` or the `readOnly` prop flips to true
+- **THEN** `TaskDialogs` does not render the write dialog and no write call is
+  reachable; `ShortcutHelp` omits write key rows
+
+#### Scenario: UI state resets across mounts
+- **WHEN** the view unmounts and remounts or switches `readOnly`
+- **THEN** `resetBoardUi()` runs on mount and unmount so dialogs, drafts,
+  cursor and filter-sheet state do not leak across instances
+
 #### Scenario: history and errors stay readable
 - **WHEN** `readOnly` is true and the queue read fails
 - **THEN** the designed error face, request id and retry render, and the task
@@ -153,35 +204,52 @@ through the injected transport.
 
 ### Requirement: Reuse, not a second board renderer
 
-The component MUST render `BoardSurface` extracted from `BoardPage`, built on
+`BoardSurface` MUST use the app route vocabulary `view: "queue" | "sync" |
+"automation"` plus `taskId`, so the app adapter passes all three route views
+and the embed maps `view="task"` to `view="queue"` + `taskId`. It MUST render
 the existing `BoardQueue`, `BoardTaskPage`, `BoardTaskCard`, `TaskDialogs`,
-`BoardHeader`, phase gates and state signals. `BoardPage` MUST remain the Keel
-route adapter, install the app runtime (`readOnly: false`, all visibility on,
-`windowSize()` layout) and render the same `BoardSurface`; no second queue or
-task renderer may exist.
+`BoardHeader`, phase gates and state signals; `BoardPage` MUST remain the
+route adapter rendering the same `BoardSurface`.
 
 #### Scenario: app board behavior unchanged
 - **WHEN** the Keel app opens `/board` at 390, 1280 and 1440
 - **THEN** the queue, task, filters, sync, automation and gone faces, route
   effects, key bindings, permission gates and layout match the existing suite
 
-#### Scenario: one implementation
+#### Scenario: one implementation and type mapping
 - **WHEN** the board code is inspected
-- **THEN** `BoardPage` renders `BoardSurface`, `KeelHarnessBoardView` renders
-  the same `BoardSurface`, and no duplicated queue/task component tree exists
+- **THEN** `BoardPage` renders `BoardSurface` with `store.routeBoardView()`,
+  `KeelHarnessBoardView` renders the same `BoardSurface` with `queue`+`taskId`,
+  no `"sync"`/`"automation"` reaches the embed, and no duplicate queue/task
+  tree exists
 
 ### Requirement: Runtime seam
 
-The component MUST drive presentation and navigation through a
-`boardViewRuntime` module seam mirroring `chatViewRuntime`: a per-mount
-runtime from props with call-time getters, a module slot set on mount and
-cleared on unmount, and convenience readers with app defaults when no view is
-mounted.
+The component MUST drive presentation, navigation and layout through a
+`boardViewRuntime` seam mirroring `chatViewRuntime`: per-mount runtime from
+props with call-time getters, a module slot set on mount and cleared on
+unmount, measured-width setter, and readers for `readOnly`, `visibility`,
+`slot`, `density`, `layout`, `channel`, `projectFilter`, `measuresView`,
+geometry and navigation, with app defaults when no runtime is installed.
 
 #### Scenario: runtime seam rules
 - **WHEN** the board runtime is built from props
-- **THEN** readOnly default true, visibility defaults, layout readers and
-  intent aliases follow this capability, and handlers that throw are swallowed
+- **THEN** readOnly default true, visibility defaults, `slot(key)` returns
+  `props.slots`, `channel()` returns the pinned channel, `projectFilter()` is
+  false, `measuresView()` is true, layout readers derive from measured width,
+  and handlers that throw are swallowed
+
+#### Scenario: app defaults without a runtime
+- **WHEN** no runtime is installed (app adapter, tests)
+- **THEN** `boardView*` readers return the app behavior: readOnly false, all
+  visibility true, `projectFilter()` true, `windowSize()` geometry, ambient
+  navigation mapped to the store only by the app runtime
+
+#### Scenario: measured width drives layout
+- **WHEN** a 600px-wide BoardView renders inside a 1440px window
+- **THEN** the surface's `onLayout` sets the measured width, `mobile()` and
+  `compact()` are true, `twoPane()` is false, the compact single-pane task
+  layout renders, and nothing clips
 
 ### Requirement: Same-engine Chat plus Board
 
@@ -203,13 +271,33 @@ MUST be documented.
   is in the chat view, or chat keys while focus is in the board
 - **THEN** the other view's cursor, dialog or navigation state is unchanged
 
+### Requirement: Escape precedence and dialog ownership
+
+`BoardSurface` MUST own the page keymaps (`shift+/`, `escape`, `bindTaskKeys`)
+with runtime callbacks. Escape precedence MUST be: open dialog untouched,
+then new-channel/new-task/filter sheet close, then task view back
+(`boardViewBack()`), then app-only management view to queue; `BoardViewEscape`
+MUST render only in the app runtime so an embed task view Escape always emits
+`back`.
+
+#### Scenario: embed task escape emits back
+- **WHEN** Escape is pressed on the embed task view with a filter sheet closed
+- **THEN** only `onBack`/`{ kind: "back" }` is emitted, never `{ kind: "view",
+  view: "queue" }`, and in the app the same press maps to `closeBoardTask()`
+
+#### Scenario: management escape is app-only
+- **WHEN** Escape is pressed on the app sync or automation view
+- **THEN** `BoardViewEscape` maps to `store.openBoard("queue", null,
+  boardSearchOf(boardStore.query()))`; the embed never mounts it
+
 ### Requirement: Layout, theme, density and slots
 
-In the embed, the component MUST measure its own view width and derive
-compact/mobile (≤767px) and two-pane (≥1180px) from it, with `layout:
-"compact"` forcing compact and `"wide"` forcing wide; the app runtime keeps
-`windowSize()` semantics. `theme` MUST apply through `setColorScheme` only
-when provided; `density` MUST change spacing only, never content.
+The embed MUST measure its own view width and derive compact/mobile (≤767px)
+and two-pane (≥1180px) from it, with `layout: "compact"` forcing compact and
+`"wide"` forcing wide; the app runtime keeps `windowSize()` semantics.
+`theme` MUST apply through `setColorScheme` only when provided; `density`
+MUST change spacing only, never content; board-facing common helpers MUST
+accept a `mobile?` option driven by the runtime.
 
 #### Scenario: narrow pane in a wide window
 - **WHEN** a 600px-wide BoardView renders inside a 1440px window
@@ -225,16 +313,31 @@ when provided; `density` MUST change spacing only, never content.
 - **THEN** chrome spacing narrows while rows, labels, states and task content
   stay semantically identical
 
-### Requirement: Slots
+#### Scenario: common helpers use runtime mobile
+- **WHEN** the embed renders at a measured compact width inside a wide window
+- **THEN** board callsites pass `boardViewMobile()` to `touchStyle`,
+  `fieldHeightProp`, `SheetHead`, `SectionLabel`, `PageEmpty`,
+  `PagePermission` and `PageError`; helpers not yet threaded keep
+  `windowSize()` and are listed as a residual per-helper row
+
+### Requirement: Slots and project gating
 
 `slots.header` and `slots.footer` MUST add host-owned bands inside the view;
-`slots.empty` MUST replace only the zero-row queue empty face while loading,
-error, permission and stale faces keep their designed states.
+`slots.empty` MUST replace only the default zero-row queue empty face.
+Embeds MUST keep `projectFilter()` false: no Project select, chip, note or
+back action renders, `query.project` stays `""`, and `workNavigation` is
+unreachable; the app runtime keeps today's Project filter behavior.
 
 #### Scenario: host slots
 - **WHEN** the host passes `slots.header`, `slots.footer` and `slots.empty`
-- **THEN** host bands render above and below the board content and the
-  zero-row empty face is replaced only for that state
+- **THEN** host bands render above and below the content and the slot replaces
+  only the default `board-queue-empty` branch, not filtered/archived/no-channel
+  /project branches or loading/error/permission faces
+
+#### Scenario: embed has no project filter
+- **WHEN** the embed renders the queue
+- **THEN** no Project control renders, `initialQuery.project` is ignored,
+  `query.project` is `""`, and no `workNavigation` call is reachable
 
 ### Requirement: Slices, tests and script-generated evidence
 
@@ -254,9 +357,13 @@ TUI/headless tests and script-generated before/after evidence at 390/1280/1440
 
 #### Scenario: final slice evidence
 - **WHEN** B4 lands
-- **THEN** the harness matrix passes on TUI, the web-target board clipping
-  suite passes, the existing board/chat suites stay green, and the report
-  shows before/after coverage for every changed file with `UNCOVERED=0`
+- **THEN** the harness matrix (queue, task, task-missing, channel, initial
+  query, read-only, writable, empty, error, board-401, server 403, missing
+  board.read, whoami-error, no-transport, loading, no-nav, nav, visibility,
+  slots, theme, density, layout, chat-board) passes on TUI, the web-target
+  board clipping suite passes, the existing board/chat suites stay green, and
+  the report shows before/after coverage for every changed file with
+  `UNCOVERED=0`
 
 #### Scenario: out of scope stays out
 - **WHEN** the slices are compared with the contract
