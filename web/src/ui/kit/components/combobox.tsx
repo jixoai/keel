@@ -1,3 +1,5 @@
+// solid-glass-lint-ignore standard-select — the UI Kit wrapper owns the field,
+// list, sheet and row styling on the native nsh/base Combobox behavior.
 // C2 · Combobox — shadcn/ui `Combobox` (the cmdk vocabulary: type to filter,
 // arrows to move, Return to choose) on NSH's native `nsh/base` Combobox: the
 // filter field, the list (popup on desktops, sheet on touch), the keys and the

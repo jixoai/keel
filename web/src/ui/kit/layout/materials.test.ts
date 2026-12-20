@@ -164,8 +164,6 @@ test("every resolveShellMaterial call passes the host's version", async () => {
     ["materials.ts", materialsSourceUrl],
     ["sidebar.tsx", sidebarSourceUrl],
     ["workspace-shell.tsx", workspaceShellSourceUrl],
-    ["screens/books/shell.tsx", booksShellSourceUrl],
-    ["screens/system-bar.tsx", systemBarSourceUrl],
   ]);
   for (const [name, url] of sources) {
     const response = await fetch(url);
@@ -174,6 +172,18 @@ test("every resolveShellMaterial call passes the host's version", async () => {
     expect(calls.length).toBeGreaterThan(0);
     const missing = calls.filter((call) => !/\bversion\s*:/.test(call.args)).map((call) => `${name}:${call.line}`);
     expect(missing).toEqual([]);
+  }
+});
+
+test("the deleted product bar/books shell files no longer resolve Keel shell materials", async () => {
+  for (const [name, url] of [
+    ["screens/books/shell.tsx", booksShellSourceUrl],
+    ["screens/system-bar.tsx", systemBarSourceUrl],
+  ] as const) {
+    const response = await fetch(url);
+    const source = await response.text();
+    expect(`${name}:${source.includes("resolveShellMaterial(")}`).toBe(`${name}:false`);
+    expect(`${name}:${source.includes("shellSurfaceStyle(")}`).toBe(`${name}:false`);
   }
 });
 

@@ -1,3 +1,5 @@
+// solid-glass-lint-ignore standard-select — the OpenDesign UI Kit's own wrapper
+// sets the solid-glass faces on nsh/base selection/popup behavior.
 // Menus and searchable selection: Select, Combobox, Autocomplete, Command,
 // Menu, Menubar and TriggerMenu. nsh/base supplies the selection, typeahead,
 // keyboard and popup behavior; the wrappers supply the solid-glass faces.

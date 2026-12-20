@@ -19,6 +19,7 @@
 // fixed by #5115), so both the CI and local gate run without the removed 0.9.0
 // patch.
 import { afterEach, expect, open, test } from "nsh/test";
+import { openPrimaryNav, openSettings } from "../shell-test-helpers";
 import { token } from "nsh";
 import { setLocale } from "nsh/i18n";
 
@@ -51,7 +52,7 @@ async function browserTarget(view: Awaited<ReturnType<typeof open>>) {
 
 async function openBoard(width: number, height = 844) {
   const view = await app(width, height);
-  await view.press(width <= 767 ? "id:books-tab-board" : "id:books-chapter-board");
+  await openPrimaryNav(view, "board");
   await view.waitFor("id:board-page", { timeout: 20_000 });
   return view;
 }

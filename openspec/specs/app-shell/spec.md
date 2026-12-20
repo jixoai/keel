@@ -7,22 +7,25 @@ Keel 网页客户端的应用外壳与信息架构：zcode 同构的三区布局
 
 ### Requirement: 应用外壳与信息架构
 
-应用 MUST 采用 zcode 同构外壳：左侧一级导航（桌面为 208px 的可收起带文字列表，
-用 `paneWidth.leftNav`；Phase 1 #228 的无拖动条款保持不变）+ 二级导航/会话列表栏
-（264px 起、可拖动、可折叠）+ 主区（≥320px）+ 右侧状态栏（≥1280 显示，45% 展开、
-可收起）；窄屏 ≤767px 为单列/抽屉，一级导航移动到底部；标题栏 h-12；全局 Command
-Palette（Cmd/Ctrl+K）承载会话切换/模型切换/设置/插件入口。路由与能力门禁不因本
+应用 MUST 采用 pinned `nsh-solid-glass` `NativeShell`（classic，无样式覆盖）作为全局壳：
+分组侧栏作为一级导航（唯一 `nav-model` 表 + 能力门：工作 / 任务 / 团队 + 最后的设置
+组/项），工具条承载标题/副标题/插件与全局动作/最小关键动作，手机 ≤767px 为单列/抽屉，
+底栏为前三个日常 tab + 「更多」。包裹在 NativeShell 内的全部产品路由 MUST 使用
+`contentMode="fill"`（页面自有有界高度与内部滚动；不使用 sg `scroll` 外壳），并保持
+`WorkspaceShell`/`SettingsFrame` 内容在三区/设置面内挂载；工作区的会话栏、主区与右侧
+状态栏列保持 zcode 的宽度档位。未登录 `AuthGate` MUST 在壳外；`/kit` MUST 绕过
+NativeShell。全局 Command Palette（Cmd/Ctrl+K）仍是根层 overlay。路由与能力门禁不因
 外壳调整改变。
 
 #### Scenario: 宽屏三区
 - **WHEN** 1280 视口打开 Harness
-- **THEN** 一级导航列表、会话列表栏、对话列与右侧状态栏同屏；收起会话列表栏后主区占满
-  且对话列按 zcode 宽度档位重排
+- **THEN** NativeShell 侧栏、会话列表栏、对话列与右侧状态栏同屏；收起会话列表栏后主区占满
+- **AND** `native-shell-fill` 存在而 `native-shell-scroll` 不存在，页面内部滚动有界
 
 #### Scenario: 窄屏单列
 - **WHEN** 视口 ≤767
 - **THEN** 只显示一个主视图（列表/对话/设置），返回路径显式；无横向滚动
-- **AND** 一级导航在底部以最多 4 项 + 「更多」呈现
+- **AND** 一级导航在底部以三个日常 tab + 「更多」呈现，设置位于「更多」sheet
 
 ### Requirement: 会话列表
 
@@ -197,106 +200,98 @@ are.
 - **WHEN** ArrowUp is pressed
 - **THEN** the highlight returns to the previous row
 
-### Requirement: 外壳材质按宿主解析
+### Requirement: NativeShell 外壳材质按宿主解析
 
-一级导航、二级导航与系统栏 MUST NOT 绘制不透明的假玻璃；其表面 MUST 由一个显式的
-材质计划决定，计划 MUST 只使用运行时已暴露的窗口/视图材质 API。
+一级导航、二级导航、工具条与手机底栏的材质 MUST 由 pinned sg `NativeShell` 的视图契约
+提供，Keel MUST NOT 维护第二套材质计划或在产品壳上应用 `resolveShellMaterial`/
+`shellWindowSurface`。`nsh.json` MUST 保持**不透明**窗口并声明
+`titleBar: { style: "hidden", height: 44, controls: "system" }`，MUST NOT 声明
+`transparent: true`：pinned nsh 0.10.1 在 Windows 上把 `transparent: true` 实现为无边框
+（`WS_POPUP`、无 `WS_CAPTION`，`hidden_title_bar()` 为 false），系统标题按钮和
+`titleBar()` 区域都会消失。不透明隐藏标题栏走 `!frameless && hidden_title_bar()` 分支：
+Windows 由 nsh 宿主 chrome 在应用上方绘制 caption buttons 并在 `titleBar().right` 报告；
+macOS 保留交通灯与 `FullSizeContentView`。因此 macOS `behindWindow` vibrancy 与 Windows 11
+系统模糊在此窗口配置下不启用，sg 的视图材质回退到其 token 填充；Keel 使用 sg 的 token
+填充与模糊回退，终端使用主题平色。原生宿主 MUST NOT 由 Keel 在玻璃组件上声明
+`backdropFilter`。原生 macOS/Windows 材质与系统控件尚未以原生宿主截图验证，作为
+UNCOVERED/DOCUMENTED 残余记录。
 
-#### Scenario: macOS 26 以上
-- **WHEN** macOS 26+ 的原生宿主渲染外壳
-- **THEN** 一级导航与系统栏使用 Liquid Glass（`glassEffect` + `glassTintColor`）并带主题 tint
+#### Scenario: macOS 标题栏
+- **WHEN** macOS 原生宿主渲染 NativeShell
+- **THEN** 窗口不透明、隐藏标题栏保留交通灯；`titleBar()` 报告高度与左侧交通灯区域
+- **AND** sg 仍向标题栏/侧栏声明其 view 材质，但在不透明窗口上不声称 `behindWindow` vibrancy 生效；旧 `installWindowMaterial()` 调用不存在
 
-#### Scenario: macOS 26 以下
-- **WHEN** macOS 26 以下的原生宿主渲染外壳
-- **THEN** 一级导航使用 `NSVisualEffectView` 的 `sidebar` 材质、系统栏使用 `headerView`
-  材质，窗口透明以显示桌面材质
+#### Scenario: Windows 11/10 标题栏
+- **WHEN** Windows 原生宿主渲染 NativeShell
+- **THEN** 不透明隐藏标题栏下 nsh chrome 绘制 caption buttons 并报告 `titleBar().right`；旧窗口 Mica `backdrop: "window"` 调用被移除
+- **AND** Windows 11 系统模糊需要 `transparent: true`，本 slice 因失去 caption buttons 而不启用；Windows 10 无等价系统模糊，均记入证据残余而非声称已捕获
 
-#### Scenario: Windows 11
-- **WHEN** Windows 11 的原生宿主渲染外壳
-- **THEN** 窗口以 Mica 为背景（`transparent` + `backdrop: "window"`），外壳表面不再绘制不透明底色
-
-#### Scenario: 原生不声明 backdropFilter
-- **WHEN** 任何原生宿主渲染外壳
-- **THEN** 表面不声明 `backdropFilter`（原生以窗口材质代替背景模糊）
-
-#### Scenario: 原生可调整面板（nsh 0.9.0 的已知缺口）
-- **WHEN** 二级导航是原生 `ResizablePanel` 且宿主为 macOS
-- **THEN** 面板仍绘制自身的不透明表面，因此只承载材质 tint，不采样窗口材质
-- **AND** 该缺口 MUST 在实现文档与证据报告中如实标注，不得声称面板为 vibrancy
-
-### Requirement: 无系统材质时回退为可访问的渐变
-
-系统材质不可达的主机（Web、Linux 及任何未提供材质者）MUST 回退成渐变背景，
-MUST NOT 用不透明颜色或模糊冒充玻璃，MUST 在文档与证据中如实标注该缺口。
-
-#### Scenario: Web 亮色回退
-- **WHEN** 浏览器以亮色外观打开工作区
-- **THEN** 一级导航、二级导航与系统栏显示亮色渐变（很亮但不是全白），与右侧主体可区分
-- **AND** 正文与次要文本对渐变两端的对比度均 ≥ 4.5:1
-
-#### Scenario: Web 暗色回退
-- **WHEN** 浏览器以暗色外观打开工作区
-- **THEN** 同一组表面显示暗色渐变，正文与次要文本对比度均 ≥ 4.5:1
-
-#### Scenario: Linux
-- **WHEN** Linux 主机渲染外壳
-- **THEN** 外壳使用与 Web 相同的渐变回退，不声称 acrylic / vibrancy
-
-#### Scenario: 终端宿主
-- **WHEN** 终端宿主渲染外壳
-- **THEN** 外壳使用主题的平色（终端不绘制渐变，也不声称系统材质）
+#### Scenario: 回退宿主
+- **WHEN** Web、Linux、Android 或终端渲染 NativeShell
+- **THEN** 无系统材质宿主使用 sg 的 token 侧栏填充/模糊回退，终端使用主题平色
+- **AND** 正文与次要文本对比度 ≥ 4.5:1，且不声称 vibrancy/acrylic
 
 ### Requirement: 一级导航的展开与收起
 
-桌面一级导航 MUST 遵循 macOS 侧栏参考：展开时为带分节标题的文字列表（图标 + 文字行、
-单一选中 pill），可滚动且可无限追加条目；收起时一级导航 MUST 完全隐藏，二级导航与
-主区保留，系统栏的切换按钮 MUST 恢复它。
+桌面一级导航 MUST 使用 NativeShell 的分组侧栏：展开时为带分组标题的文字列表（图标 +
+文字行、单一 sg 选中玻璃面），可滚动；collapsed 时侧栏不挂载。启动收起偏好 MUST 在
+NativeShell 首次挂载前从 `Storage` 读取 `keel:shell:primary-nav-collapsed`，通过
+`defaultCollapsed` 恢复，MUST NOT 用自定义切换/侧栏伪造持久化（sg-v1.7.0 尚无
+`onCollapsedChange`；该写回缺口与侧栏 <360 自动折叠丢失作为残余记录）。窄桌面
+（<760 或 compact）使用 NativeShell 自己的 drawer 模式。
 
 #### Scenario: 展开形态
 - **WHEN** ≥1024px 视口打开任一章节
-- **THEN** 一级导航显示分节标题与图标+文字行，当前章节有唯一选中 pill
+- **THEN** NativeShell 侧栏显示分组标题与图标+文字行，当前条目使用 sg 选中态
 
-#### Scenario: 收起与恢复
-- **WHEN** 读者在 ≥1024px 视口按下系统栏的一级导航切换
-- **THEN** 一级导航从布局中消失，二级导航与对话仍在原位
-- **AND** 再按一次切换，一级导航以相同宽度与选中项恢复
-
-#### Scenario: 收起状态持久化
-- **WHEN** 读者收起一级导航后重新打开应用
-- **THEN** 一级导航保持收起，切换按钮可恢复
+#### Scenario: 存储收起恢复
+- **WHEN** 存储的 `keel:shell:primary-nav-collapsed` 为 `"1"` 时启动
+- **THEN** 在 NativeShell 首次挂载前完成读取，挂载后 `native-sidebar` 不出现（默认收起）
+- **AND** 应用不伪造写回切换或自绘收起按钮
 
 #### Scenario: 窄桌面
-- **WHEN** 桌面视口宽度在 768–1023px
-- **THEN** 一级导航仍展开，并使用 `paneWidth.leftNav.min`（168px）下限宽度
-- **AND** 二级导航与主区（≥320px）不被挤压；所有一级条目仍可到达
+- **WHEN** 桌面视口宽度在 600–759px 或 compact
+- **THEN** NativeShell 以 drawer 模式提供完整一级导航，所有一级条目仍可到达
 
-### Requirement: 移动端一级导航的 4 + 更多
+### Requirement: 移动端一级导航的 tab + 更多
 
-移动端（≤767px）一级导航 MUST 位于底部且最多展示 4 个条目；可见条目多于 4 个时
-MUST 在第 4 个之后展示「更多」。「更多」MUST 展开为 BottomSheet，其中 MUST 是完整
-的一级导航长列表（与桌面端同一数据源，可滚动、可无限延伸）。
+移动端（≤767px，`forceMobile={singleColumn() ? true : undefined}`）一级导航 MUST 位于
+NativeShell 底栏。`mobileNavMax` MUST 由可见条目数推导：`mobilePrimaryMax(count) =
+min(3, max(1, count - 1))`，即最多 3 个 tab 且始终为「更多」保留一个槽位。
+NativeShell 只在 `items.length > mobileNavMax` 时渲染「更多」；若条目为最少的 2 个
+（工作 / 设置）仍用固定 3，则底栏没有「更多」，而手机工具条又隐藏 `headerMeta`，通知/审批、
+声音、命令、插件 top-band 与连接提示将失去手机入口。因此 2 个条目显示 1 tab + 更多，
+3 个条目显示 2 tab + 更多，≥4 个条目显示 3 tab + 更多。
+「更多」MUST 展开为 NativeShell 的 bottom sheet，列出完整一级导航长列表（与桌面端同一
+数据源，可滚动）并只额外包含 `headerMeta`，不包含 `headerActions`/`toolbarActions`。
+`forceMobile` 在 >767 时 MUST 为 `undefined`（不得显式 `false`，否则压制 sg 自身非桌面
+移动检测）。
 
 #### Scenario: 四个条目加更多
-- **WHEN** 可见一级条目为 5 个（工作区 / 任务 / 员工 / 团队 / 设置）
-- **THEN** 底栏只显示前 4 个 + 「更多」
+- **WHEN** 可见一级条目为 4 个（工作 / 任务 / 团队 / 设置）
+- **THEN** 底栏显示前 3 个 + 「更多」；设置位于「更多」sheet
+
+#### Scenario: 受限权限仅有二或三个条目
+- **WHEN** 权限只允许 2 个（工作 / 设置）或 3 个（工作 / 团队 / 设置）一级条目
+- **THEN** 底栏分别为 1 或 2 个 tab，且「更多」仍在
+- **AND** 「更多」sheet 内 `headerMeta`（通知、声音、命令、插件 top-band、连接提示）与完整导航可达
+- **AND** 设置从 sheet 进入，测试辅助不得假设固定的第三个 tab
 
 #### Scenario: 更多展开为完整长列表
 - **WHEN** 读者按下「更多」
-- **THEN** BottomSheet 打开并列出全部一级条目（含溢出项），列表可滚动
-- **AND** 每个条目保持原有能力门禁与导航结果，选中项显示选中态
-- **AND** 选择一项后完成导航并关闭 sheet
-
-#### Scenario: 条目不超过四个
-- **WHEN** 可见一级条目 ≤ 4 个
-- **THEN** 底栏不显示「更多」
+- **THEN** `native-more-panel` 打开并列出全部一级条目（含溢出项），列表可滚动
+- **AND** 每个条目保持原有能力门禁与导航结果，选中项显示选中态，选择后完成导航并关闭 sheet
 
 ### Requirement: 工作列与 390 顶栏
 
 工作列 MUST 提供单一主创建入口（新建）；新建项目为次级 ghost 入口。390 列表/欢迎/输入
-MUST 共用 20px gutter，项目 chip 触控高度 MUST ≥44px；390 会话态系统栏面包屑 MUST 只显示
-章节名。右侧状态栏打开、主列收窄时，头部状态/模型 chip MUST 让位，保证收起按钮可达。
-设置首页 MUST 保持基线不变（Owner 2026-12-17 对 #381 裁决）；1280 权限态双工作列是基线
-既有问题，本 slice MUST NOT 声称修复。
+MUST 共用 20px gutter，项目 chip 触控高度 MUST ≥44px。NativeShell 在手机工具条隐藏
+`headerMeta`/`toolbarActions`/`toolbarSearch`；桌面上下文 MUST 以 `!isMobile()` 条件门控，
+不得进入手机「更多」sheet；最小关键 `headerActions` 与内置 31pt 外观圆钮 MUST 在 390 内
+无溢出。右侧状态栏打开、主列收窄时，头部状态/模型 chip MUST 让位，保证收起按钮可达。
+工作区草稿路由在 ≤767 保留 NativeShell 底栏（无 hide-bottom-bar-only prop 的已接受差异），
+内容与操作 MUST 不被底栏遮挡。设置首页 MUST 保持基线不变（Owner 2026-12-17 对 #381 裁决）；
+1280 权限态双工作列是基线既有问题，本 slice MUST NOT 声称修复。
 
 #### Scenario: 工作列创建入口
 - **WHEN** 读者在工作列点击「新建」或「新建项目」
@@ -304,7 +299,19 @@ MUST 共用 20px gutter，项目 chip 触控高度 MUST ≥44px；390 会话态�
 - **AND** 主按钮样式仅出现在「新建」
 - **AND** 390 列表/欢迎/输入共用 20px gutter，项目 chip 触控高度 ≥44px
 
-#### Scenario: 390 会话顶栏
+#### Scenario: 草稿与员工详情不保留上一会话的壳标题
+- **WHEN** 已打开会话后进入工作草稿或员工详情
+- **THEN** NativeShell 标题分别为「新对话 · <员工>」或员工名
+- **AND** 不显示上一会话的副标题或桌面 `工作台 › <会话>` 位置上下文
+- **AND** `headerActions` 不挂载（该面自己的头部/返回入口仍在）
+
+#### Scenario: 390 顶栏与 More
 - **WHEN** 390 打开一个会话
-- **THEN** 顶栏只显示章节名；会话标题与模型信息由工作区头部承担
-- **AND** 返回列表、共享、右侧栏入口仍可达
+- **THEN** 工具条只保留标题/返回等最小关键元素与内置外观圆钮；非关键动作在「更多」
+- **AND** 桌面面包屑上下文不出现在「更多」中，插件 top-band 贡献仍可在桌面头部与手机「更多」到达
+- **AND** 返回列表、共享、右侧栏入口按既有条件可达
+
+#### Scenario: 草稿底栏不遮挡
+- **WHEN** ≤767 打开工作草稿
+- **THEN** NativeShell 底栏保留（已接受 `hideBottomBar` 差异）
+- **AND** 草稿内容/操作保持在底栏上方且可到达

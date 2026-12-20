@@ -6,7 +6,10 @@
 // because a test's module graph is not the app's. The 390 frame proves the
 // panel stays one column with no squeezed row.
 import { expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
+import { openPrimaryNav, openSettings } from "../shell-test-helpers";
 
+setLocale("zh-CN");
 const locale: NonNullable<Parameters<typeof open>[1]> = {
   locale: "zh-CN",
   localeSettings: { languages: ["zh-CN"] },
@@ -21,7 +24,7 @@ const harness = (width: number, scenario: string) =>
 async function openFixtureRun(width: number) {
   const view = await app(width);
   // ≥1024: the chapter rail; ≤767: the same destination is a bottom tab.
-  await view.press(width <= 767 ? "id:books-tab-teams" : "id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-head");
   await view.press("label:打开团队 客服团队");
   await view.waitFor("id:team-roster");

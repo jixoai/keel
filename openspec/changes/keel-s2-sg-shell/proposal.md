@@ -84,13 +84,13 @@ submodule pin, other evidence, or issue #528.
     only for routes other than `kit`. Root overlays remain siblings at the app
     root.
   - `web/nsh.json` adopts sg's window contract: `titleBar: { style: "hidden",
-    height: 44 }` and `transparent: true`, with `controlsOffset` removed;
+    height: 44, controls: "system" }`, without `transparent`, with `controlsOffset` removed;
     Keel's custom window material call and app-drawn window controls are
     removed in S2-A.
 - **Mapping (recorded in `design.md`):** SystemBar → NativeShell
   `brand`/`headerMeta`/`headerActions`/toolbar slots; PrimaryNav →
   `items`/`activeId`/`onNavigate`/groups/labels; phone BottomBar →
-  `mobileNav` with `mobileNavMax={3}` (preserving three daily tabs + More) and
+  `mobileNav` with `mobileNavMax={mobilePrimaryMax(count)}` (at most three daily tabs + More; one slot always reserved for More so headerMeta stays reachable at 2/3 nav items) and
   `forceMobile={singleColumn() ? true : undefined}` (do not pass explicit
   `false`, which would suppress sg's own mobile detection); WorkNavigation and
   SessionStatusPane remain **content columns** inside `contentMode="fill"`

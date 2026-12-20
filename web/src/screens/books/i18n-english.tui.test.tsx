@@ -1,8 +1,9 @@
 // English coverage for the identity surfaces this change delivers: accounts,
 // permission groups, the Bot index/detail and Settings → Appearance. Fixture
 // names (people, Bots, custom groups, key labels), server/audit prose and the
-// global system bar stay as data.
+// global header actions stay as data.
 import { afterEach, expect, open, test } from "nsh/test";
+import { mobileItem, openPrimaryNav, openSettings } from "../shell-test-helpers";
 import { setLocale } from "nsh/i18n";
 
 const en = () => setLocale("en");
@@ -18,12 +19,12 @@ const app = (width = 1440, height = width <= 767 ? 844 : 900) => {
   });
 };
 const openIdentity = async (view: Awaited<ReturnType<typeof app>>) => {
-  await view.press("id:books-settings");
+  await openSettings(view);
   await view.waitFor("id:settings-page");
   await view.press("id:settings-group-team");
   await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
-  await view.press("id:books-chapter-identity");
+  await view.press("id:settings-open-identity");
   await view.waitFor("id:identity-index");
 };
 
@@ -37,12 +38,12 @@ const openBotDetail = async (view: Awaited<ReturnType<typeof app>>) => {
 };
 
 const openRecords = async (view: Awaited<ReturnType<typeof app>>) => {
-  await view.press("id:books-settings");
+  await openSettings(view);
   await view.waitFor("id:settings-page");
   await view.press("id:settings-group-team");
   await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
-  await view.press("id:books-chapter-records");
+  await view.press("id:settings-open-records");
   await view.waitFor("id:records-head");
 };
 
@@ -102,15 +103,14 @@ const FIXTURE_DATA = [
   "失败",
   "订单专家",
 ];
-/** The TUI host abbreviates each global system-bar action to one short label;
+/** The TUI host abbreviates each global header action to one short label;
  * they are shell chrome, not a delivered surface. The exclusion is scoped to
  * that action's own testID and counted, never applied to the string globally:
- * the ChapterRail's translated `shell.settings` (and any other 设置) must still
+ * NativeShell's translated `shell.settings` (and any other 设置) must still
  * fail the guard if it is not translated. */
-const SYSTEM_BAR_CHROME: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "system-bar-sound", label: "声音" },
-  { id: "system-bar-theme", label: "浅色" },
-  { id: "system-bar-command", label: "命令" },
+const HEADER_CHROME: ReadonlyArray<{ id: string; label: string }> = [
+  { id: "app-chrome-sound", label: "声音" },
+  { id: "app-chrome-command", label: "命令" },
 ];
 
 type GuardView = {
@@ -118,11 +118,11 @@ type GuardView = {
   count: (selector: string) => number;
 };
 
-/** How many times each chrome label actually renders inside its own system-bar
+/** How many times each chrome label actually renders inside its own header
  * action; a duplicate elsewhere is not covered by this count. */
-const systemBarChrome = (view: GuardView): Map<string, number> => {
+const headerChrome = (view: GuardView): Map<string, number> => {
   const chrome = new Map<string, number>();
-  for (const { label } of SYSTEM_BAR_CHROME) {
+  for (const { label } of HEADER_CHROME) {
     // The TUI host can draw the bar's short label outside the action's own
     // testID subtree (the icon-only form), so count the label itself; the map
     // is still limited to these three chrome words.
@@ -132,7 +132,7 @@ const systemBarChrome = (view: GuardView): Map<string, number> => {
   return chrome;
 };
 
-const expectNoChineseUi = (view: GuardView, chrome = systemBarChrome(view)) => {
+const expectNoChineseUi = (view: GuardView, chrome = headerChrome(view)) => {
   const remainingChrome = new Map(chrome);
   const remaining: string[] = [];
   for (const text of view.texts()) {
@@ -154,7 +154,7 @@ const expectNoChineseUi = (view: GuardView, chrome = systemBarChrome(view)) => {
   expect(joined).not.toMatch(/[\u3400-\u9fff]/);
 };
 
-test("English: the guard covers only the system-bar action, not a duplicate 设置", () => {
+test("English: the guard covers only the global header action, not a duplicate 设置", () => {
   const view = (texts: string[]) => ({ texts: () => texts, count: () => 0 });
   // No chrome count: a lone 设置 is real UI and fails.
   expect(() => expectNoChineseUi(view(["设置"]))).toThrow();
@@ -164,7 +164,7 @@ test("English: the guard covers only the system-bar action, not a duplicate 设�
   expect(() => expectNoChineseUi(view(["设置"]), new Map([["设置", 1]]))).not.toThrow();
 });
 
-test("English: the system-bar notification action is translated", async () => {
+test("English: the header notification action is translated", async () => {
   const view = await app();
   const labels = view.texts();
   // The terminal carries the pending count in the short label; the count moves
@@ -221,7 +221,7 @@ test("English: compact chapter labels use the product terms", async () => {
 
 test("English: Settings → Appearance is translated", async () => {
   const view = await app();
-  await view.press("id:books-settings");
+  await openSettings(view);
   await view.waitFor("id:settings-page");
   await view.press("id:settings-group-appearance");
   await view.press("id:settings-section-appearance");
@@ -384,19 +384,13 @@ test("English: Records read failure never shows the backend's Chinese sentence",
 
 test("English: 390 Records cards and the detail sheet are translated", async () => {
   const view = await app(390);
-  if (view.shows("id:books-tab-settings")) {
-    await view.press("id:books-tab-settings");
-  } else {
-    await view.press("id:books-more");
-    await view.waitFor("id:books-mobile-settings");
-    await view.press("id:books-mobile-settings");
-  }
+  await openSettings(view);
   await view.waitFor("id:settings-page");
   if (view.shows("id:settings-back-section")) await view.press("id:settings-back-section");
   await view.press("id:settings-group-team");
   if (view.shows("id:settings-section-team")) await view.press("id:settings-section-team");
   await view.waitFor("id:settings-chapters");
-  await view.press("id:books-chapter-records");
+  await view.press("id:settings-open-records");
   await view.waitFor("id:records-head");
   await view.waitFor("text:/Showing/");
   const cards = view.texts().join("\n");

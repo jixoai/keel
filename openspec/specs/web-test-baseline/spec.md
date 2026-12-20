@@ -42,10 +42,10 @@ NOT mix a translated fragment with a hardcoded Chinese sentence.
 - **AND** it resets the locale after the test
 
 #### Scenario: shell chrome exclusion is scoped
-- **WHEN** an English-surface guard ignores a terminal system-bar label
+- **WHEN** an English-surface guard ignores a terminal global header-action label
 - **THEN** it counts that label inside the action's own testID and subtracts only those occurrences
-- **AND** the same string elsewhere (the ChapterRail's `shell.settings`, a plugin panel, a
-  delivered surface) still fails the guard
+- **AND** the same string elsewhere (NativeShell's localized `shell.settings` label, a plugin
+  panel, a delivered surface) still fails the guard
 - **AND** a negative test pins zero chrome counts, one chrome count plus a duplicate, and
   exactly one chrome count
 

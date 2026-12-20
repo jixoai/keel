@@ -14,8 +14,20 @@
 // (`host.params.fixture === true`). Without them the app is offline, which is
 // the product's real face.
 import { expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
 import { fixtureBotId } from "./src/data/fixture-identity";
+import {
+  mobileItem,
+  moreButton,
+  morePanelItem,
+  openMoreSheet,
+  openPrimaryNav,
+  openSettings,
+  primaryNavLabel,
+  sidebarItem,
+} from "./src/screens/shell-test-helpers";
 
+setLocale("zh-CN");
 const TITLE = (name: string) => `label:打开会话 ${name}`;
 
 /** Open the flat Sessions projection so the existing conversation journeys keep
@@ -49,20 +61,10 @@ const ensureSessionList = async (app: Awaited<ReturnType<typeof open>>) => {
   await app.waitFor("id:session-list");
 };
 
-/** The phone's primary navigation keeps four entries plus 更多 (issue #381);
- * Settings is the overflow entry, so this opens 更多 first. */
+/** Open Settings through NativeShell: the sidebar row on desktop, or the
+ * phone More sheet (three daily tabs + More; Settings is in the sheet). */
 const openPhoneSettings = async (app: Awaited<ReturnType<typeof open>>) => {
-  // 工作 / 任务 / 团队 / 设置 are four entries: settings is the fourth tab, not
-  // an overflow item, so 更多 no longer exists on a phone.
-  if (app.shows("id:books-tab-settings")) {
-    await app.press("id:books-tab-settings");
-    return;
-  }
-  if (!app.shows("id:books-mobile-settings")) {
-    await app.press("id:books-more");
-    await app.waitFor("id:books-mobile-settings");
-  }
-  await app.press("id:books-mobile-settings");
+  await openSettings(app);
 };
 
 test("TUI: shared session stays in Sessions; mode bar replaces the source filters", async () => {
@@ -144,10 +146,10 @@ test("TUI: 空闲会话不前置投递模式；建议只预填，外观切换不
   expect(app.value("id:composer-input")).toBe(suggestion);
   expect(app.shows("id:conversation-welcome")).toBe(true);
 
-  await app.press("id:system-bar-theme");
+  await app.press("id:native-sidebar >> label:切换到浅色主题");
   expect(app.value("id:composer-input")).toBe(suggestion);
   expect(app.shows("id:conversation-welcome")).toBe(true);
-  await app.press("id:system-bar-theme");
+  await app.press("id:native-sidebar >> label:切换到深色主题");
   expect(app.value("id:composer-input")).toBe(suggestion);
 });
 
@@ -156,7 +158,7 @@ test("TUI: 从设置·员工进入时强制回到 Bots 名单，即使上次停�
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-projects");
   await app.waitFor("id:work-projects-list");
-  await app.press("id:books-settings");
+  await openSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   await app.press("id:settings-group-team");
@@ -261,9 +263,9 @@ test("TUI: 草稿章节往返后关闭，仍恢复首次打开前的对话输入
   await app.waitFor("text:/管家 的会话/");
   await app.press("label:为 管家 新建会话（草稿）");
   await app.waitFor("id:work-draft-page");
-  await app.press("id:books-chapter-teams");
+  await openPrimaryNav(app, "teams");
   await app.waitFor("id:teams-index");
-  await app.press("id:books-chapter-workspace");
+  await openPrimaryNav(app, "workspace");
   await app.waitFor("id:work-draft-page");
   await app.press("id:work-draft-back");
   await app.waitFor("id:composer-input");
@@ -331,9 +333,9 @@ test("TUI: 普通返回工作保留 Projects，只有名单入口强制 Bots", a
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-projects");
   await app.waitFor("id:work-projects-list");
-  await app.press("id:books-chapter-teams");
+  await openPrimaryNav(app, "teams");
   await app.waitFor("id:teams-index");
-  await app.press("id:books-chapter-workspace");
+  await openPrimaryNav(app, "workspace");
   await app.waitFor("id:work-mode-tabs");
   await app.waitUntil(() => app.shows("id:work-projects-list"));
   expect(app.shows("id:work-bots-list")).toBe(false);
@@ -882,42 +884,49 @@ test("TUI: 导出会话——一页有界消息复制到剪贴板", async () => 
   });
 });
 
-test("TUI: 一级导航按图 2/3 展开与收起，并把选择持久化", async () => {
+test("TUI: NativeShell 一级导航——分组列表、设置末项，无自定义收起按钮", async () => {
   const app = await openWideApp();
-  // Fig 2: a labelled list with a section caption, the four chapters and the
-  // settings door pinned below them.
-  expect(app.shows("id:books-rail")).toBe(true);
-  expect(app.shows("id:books-rail-kicker")).toBe(true);
-  expect(app.shows("id:books-chapter-workspace")).toBe(true);
-  expect(app.shows("id:books-settings")).toBe(true);
-  // Fig 3: the system bar's toggle hides the list entirely; the session
-  // column and the conversation stay.
-  await app.press("id:system-bar-primary-nav");
-  await app.waitUntil(() => !app.shows("id:books-rail"));
-  expect(app.shows("id:session-list")).toBe(true);
+  // NativeShell renders the grouped sidebar: 工作 / 任务 / 团队 under 导航 and
+  // 设置 as the last group/item (railFooter is only a content slot).
+  expect(app.shows("id:native-shell")).toBe(true);
+  expect(app.shows("id:native-toolbar")).toBe(true);
+  expect(app.shows("id:native-sidebar")).toBe(true);
+  expect(app.shows(sidebarItem("workspace"))).toBe(true);
+  expect(app.shows(sidebarItem("board"))).toBe(true);
+  expect(app.shows(sidebarItem("teams"))).toBe(true);
+  expect(app.shows(sidebarItem("settings"))).toBe(true);
+});
+
+test("TUI: 存储的收起偏好在 NativeShell 首帧前恢复", async () => {
+  const app = await open("./App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1440,
+    storage: { "keel:shell:primary-nav-collapsed": "1" },
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:native-shell");
+  // defaultCollapsed was read before NativeShell's first mount: the sidebar
+  // starts collapsed, and S2-A does not fake a write-through toggle.
+  expect(app.shows("id:native-sidebar")).toBe(false);
+  expect(app.shows("id:native-toolbar")).toBe(true);
   expect(app.storage()["keel:shell:primary-nav-collapsed"]).toBe("1");
-  // And back.
-  await app.press("id:system-bar-primary-nav");
-  await app.waitFor("id:books-rail");
-  expect(app.storage()["keel:shell:primary-nav-collapsed"]).toBe("0");
 });
 
 test("TUI: 手机一级导航是三 tab + 更多，设置与员工章节不再占一级", async () => {
   const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 390, host: { params: { fixture: true } } });
-  await app.waitFor("id:books-tabbar");
-  for (const id of ["workspace", "board", "teams"]) {
-    expect(app.shows(`id:books-tab-${id}`)).toBe(true);
+  await app.waitFor("id:native-mobile-nav");
+  for (const id of ["workspace", "board", "teams"] as const) {
+    expect(app.shows(mobileItem(id))).toBe(true);
   }
-  // 工作 / 任务 / 团队 + 更多 (4 cells); the employee chapter is retired.
-  expect(app.shows("id:books-tab-bots")).toBe(false);
-  expect(app.shows("id:books-tab-settings")).toBe(false);
-  expect(app.shows("id:books-more")).toBe(true);
-  await app.press("id:books-more");
-  await app.waitFor("id:books-more-list");
-  expect(app.shows("id:books-mobile-settings")).toBe(true);
-  expect(app.shows("id:books-more-entry-bots")).toBe(false);
-  await app.press("id:books-more-entry-board");
-  await app.waitUntil(() => !app.shows("id:books-more-list"));
-  expect(app.shows("id:books-tab-board")).toBe(true);
+  // 工作 / 任务 / 团队 + 更多 (4 cells); Settings lives in the More sheet.
+  expect(app.shows(`id:native-mobile-nav >> label:${primaryNavLabel("settings")}`)).toBe(false);
+  expect(app.shows(moreButton())).toBe(true);
+  await openMoreSheet(app);
+  expect(app.shows(morePanelItem("settings"))).toBe(true);
+  expect(app.shows(morePanelItem("teams"))).toBe(true);
+  await app.press(morePanelItem("board"));
+  await app.waitUntil(() => !app.shows("id:native-more-panel"));
+  expect(app.shows(mobileItem("board"))).toBe(true);
   await app.waitFor("text:任务队列", { timeout: 15_000 });
 });

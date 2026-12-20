@@ -1,7 +1,10 @@
 // Teams mission tooltip (Slice 5 P2): the cell keeps two lines, but the full
 // sentence is reachable on hover. Browser-only: a terminal has no pointer.
 import { expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
+import { openPrimaryNav, openSettings } from "../shell-test-helpers";
 
+setLocale("zh-CN");
 const MISSION = "在 4 小时内解决客户问题。先查订单与物流；无法解决时升级给人工，并附上订单号、已尝试的步骤和客户原话。";
 
 async function browserTarget(view: Awaited<ReturnType<typeof open>>) {
@@ -23,7 +26,7 @@ test("WEB: Teams mission shows its full text in a tooltip on hover", async () =>
     host: { params: { fixture: true } },
   });
   if (!(await browserTarget(view))) return;
-  await view.press("id:books-chapter-teams");
+  await openPrimaryNav(view, "teams");
   await view.waitFor("id:teams-table-head", { timeout: 20_000 });
   expect(view.texts().join("\n")).toContain(MISSION);
   await view.hover(`text:${MISSION}`);

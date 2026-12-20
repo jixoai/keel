@@ -8,11 +8,8 @@
   "window": {
     "titleBar": {
       "style": "hidden",
-      "height": 48,
-      "controlsOffset": {
-        "x": 8,
-        "y": 16
-      }
+      "height": 44,
+      "controls": "system"
     }
   },
   "capabilities": {

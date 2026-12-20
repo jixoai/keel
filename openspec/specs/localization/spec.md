@@ -67,7 +67,7 @@ later change can finish it without re-discovering the gap.
 
 #### Scenario: 英文环境工作区
 - **WHEN** 以 `locale: "en"`（或英文系统）打开 `/?fixture=1`
-- **THEN** 顶栏、一级导航、工作列头/模式/搜索/空态/欢迎页/输入面占位、右侧状态栏事实与模型思考档均为英文
+- **THEN** NativeShell 工具条/标题/分组、完整 `labels`、一级导航、工作列头/模式/搜索/空态/欢迎页/输入面占位、右侧状态栏事实与模型思考档均为英文
 - **AND** 除 fixture 用户内容外，无中文硬编码标签；错误面不含 `fixture` 内部词
 
 #### Scenario: 中文环境不回归
@@ -77,5 +77,5 @@ later change can finish it without re-discovering the gap.
 
 #### Scenario: 390 顶栏不截断
 - **WHEN** 390 宽度打开会话
-- **THEN** 顶栏面包屑仅显示章节名（当前语言）
-- **AND** 不出现被截断的会话标题单字
+- **THEN** NativeShell 手机工具条隐藏 `headerMeta`；桌面上下文按 `!isMobile()` 不进入「更多」sheet
+- **AND** 标题/返回与最小关键动作按当前语言渲染，不出现被截断的会话标题单字

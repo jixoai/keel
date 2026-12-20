@@ -66,7 +66,7 @@ does not change `third_party/nsh-solid-glass` or issue #528.
 
 ## S2-A. Global NativeShell chrome, primary navigation, window config
 
-- [ ] S2-A.1 Add the product shell structure in `web/App.tsx`: keep `Head` and
+- [x] S2-A.1 Add the product shell structure in `web/App.tsx`: keep `Head` and
   root overlays at root; when `store.auth() !== "ok"` render `<AuthGate />`
   **outside any shell** (no items/sidebar/toolbar/bottom bar/plugin top-band;
   root theme background; verify web login + native local-admin at 390/1280);
@@ -76,14 +76,14 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   `items`/`activeId={store.route()}`/`onNavigate`, route/session
   `title`/`subtitle`, `brand` (KeelMark via `logo`), `labels`, `headerMeta`,
   `headerActions`, `toolbarLeading`, **`contentMode="fill"` for every wrapped
-  route**, `mobileNav`, `mobileNavMax={3}`,
+  route**, `mobileNav`, `mobileNavMax={mobilePrimaryMax(count)}`,
   `forceMobile={singleColumn() ? true : undefined}` (never explicit `false`;
   preserves sg's own non-desktop mobile detection), `defaultCollapsed`
   (pre-mount restore), `appearanceToggle`,
   `onAppearanceChange={applyAppearance}`, `children`. Do NOT pass
   `secondaryNav` in S2-A (S2-B adds settings secondaryNav); do NOT use sg
   `scroll` mode for product routes.
-- [ ] S2-A.2 Delete Keel system-bar chrome in
+- [x] S2-A.2 Delete Keel system-bar chrome in
   `web/src/screens/system-bar.tsx` (`SystemBar`, custom `TitleBar`,
   `SystemBreadcrumb`, `WindowControls`/`WindowButton`,
   `windowControlsAvailable`, material/padding logic) and
@@ -99,7 +99,7 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   never mobile-needed actions (phone More sheet contains only `headerMeta` +
   nav list and mobile toolbar hides `headerMeta`/`toolbarActions`/
   `toolbarSearch`). No Keel style overrides.
-- [ ] S2-A.3 Remove `PrimaryNav`, `PrimaryNavRow`, `BottomBar` and
+- [x] S2-A.3 Remove `PrimaryNav`, `PrimaryNavRow`, `BottomBar` and
   `BooksChrome` chrome from `web/src/screens/books/shell.tsx`; keep `Paper`,
   `IndexColumn`, `SummaryBand`, `BackToIndex` and move
   `identityStream`/`botAccess` sync effects to app root. Accept/document the
@@ -108,26 +108,26 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   page keeps the NativeShell bottom bar at ≤767; verify draft content/actions
   stay above the bar and reachable. Update board/books/embed harnesses that
   mount `BooksChrome`.
-- [ ] S2-A.4 Convert `web/src/screens/books/nav-model.ts` to a `ShellItem`
+- [x] S2-A.4 Convert `web/src/screens/books/nav-model.ts` to a `ShellItem`
   adapter (id/title/icon/group, capability-gated visibility, one source of
   truth); include a group for settings; note `railFooter` is a content slot
   only (not a selectable/active-state footer row) so settings is the last
-  item/group; wire `mobileNavMax={3}` and `forceMobile={singleColumn() ? true :
+  item/group; wire `mobileNavMax={mobilePrimaryMax(count)}` and `forceMobile={singleColumn() ? true :
   undefined}`; retain `nav-state.ts` restore for `defaultCollapsed`, and
   ensure the async restore completes before NativeShell's first mount
   (NativeShell snapshots `defaultCollapsed` once; gate render on a restored
   signal and test a stored `"1"` launch); remove obsolete custom
   partition/toggle/narrow logic; document missing NativeShell
   `onCollapsedChange` write-through as residual/upstream request.
-- [ ] S2-A.5 Change `web/nsh.json` `window` to `titleBar: { style: "hidden",
-  height: 44 }`, `transparent: true`, remove `controlsOffset`; delete
+- [x] S2-A.5 Change `web/nsh.json` `window` to `titleBar: { style: "hidden",
+  height: 44, controls: "system" }` (opaque window; no `transparent`), remove `controlsOffset`; delete
   `installWindowMaterial()` call and Keel root `shellWindowSurface` background;
   verify native two-pane TitleBar insets (macOS traffic lights/Windows caption)
   and no app-drawn window controls.
-- [ ] S2-A.6 Remove product-shell `resolveShellMaterial`/`shellSurfaceStyle`
+- [x] S2-A.6 Remove product-shell `resolveShellMaterial`/`shellSurfaceStyle`
   imports from deleted bar/books files; keep/update `materials.test.ts`
   call-site guard; no sg style override; no palette/theme change.
-- [ ] S2-A.7 Migrate tests/harnesses to sg shell selectors and localized labels
+- [x] S2-A.7 Migrate tests/harnesses to sg shell selectors and localized labels
   (design §4.3): replace Keel per-item testIDs (`books-chapter-*`,
   `books-settings`, `books-tab-*`, `books-more*`, `books-rail*`,
   `keel-system-bar`/`system-bar-*`, etc.) with sg container IDs
@@ -140,7 +140,7 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   harnesses) and base specs (`client-shell` hidden titlebar/system bar;
   `app-shell` primary nav/mobile). Preserve 3 daily tabs + More (Settings in
   More), routes, permission gates, deep links.
-- [ ] S2-A.8 TUI: keep text-bearing shell/content checks (title/subtitle, nav
+- [x] S2-A.8 TUI: keep text-bearing shell/content checks (title/subtitle, nav
   labels, More sheet, Keel content); do NOT claim visible/addressable label
   parity for sg's icon-only built-in collapse/appearance controls (toolbar/
   sidebar `circleButton`, collapsed/mobile appearance circle). Record the gap

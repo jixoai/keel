@@ -3,6 +3,7 @@
 // Chinese keeps its shipped copy. Fixture people/task text stay verbatim in
 // either locale; the helper removes those data strings before the CJK check.
 import { afterEach, expect, open, test } from "nsh/test";
+import { openPrimaryNav, openSettings } from "../shell-test-helpers";
 import { setLocale, t } from "nsh/i18n";
 
 const en = () => setLocale("en");
@@ -22,7 +23,7 @@ const app = (locale: "en" | "zh-CN", width = 1440) => {
 
 async function openBoard(locale: "en" | "zh-CN", width = 1440) {
   const view = await app(locale, width);
-  await view.press(width <= 767 ? "id:books-tab-board" : "id:books-chapter-board");
+  await openPrimaryNav(view, "board");
   await view.waitFor("id:board-page", { timeout: 20_000 });
   return view;
 }

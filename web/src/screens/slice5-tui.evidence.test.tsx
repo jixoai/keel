@@ -9,7 +9,10 @@
 // The files land in /tmp/keel-slice5-tui; the evidence capture script copies
 // them into the change's evidence directory and renders the text view.
 import { expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
+import { openPrimaryNav, openSettings } from "./shell-test-helpers";
 
+setLocale("zh-CN");
 const OUT = "/tmp/keel-slice5-tui";
 const locale = { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } };
 
@@ -54,17 +57,17 @@ async function openApp(width: number) {
 }
 
 async function openBoard(app: Awaited<ReturnType<typeof open>>, width: number) {
-  await app.press(width <= 767 ? "id:books-tab-board" : "id:books-chapter-board");
+  await openPrimaryNav(app, "board");
   await app.waitFor("id:board-queue", { timeout: 30_000 });
 }
 
 async function openRecords(app: Awaited<ReturnType<typeof open>>) {
-  await app.press("id:books-settings");
+  await openSettings(app);
   await app.waitFor("id:settings-page", { timeout: 20_000 });
   await app.press("id:settings-group-team");
   await app.press("id:settings-section-team");
   await app.waitFor("id:settings-chapters", { timeout: 20_000 });
-  await app.press("id:books-chapter-records");
+  await app.press("id:settings-open-records");
   await app.waitFor("id:records-head", { timeout: 20_000 });
   await app.waitFor("id:record-detail", { timeout: 20_000 });
 }

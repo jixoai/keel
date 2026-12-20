@@ -7,6 +7,7 @@
 // key controls plus the five-state vocabulary must be readable as native
 // views.
 import { afterEach, expect, open, test } from "nsh/test";
+import { openPrimaryNav, openSettings } from "./shell-test-helpers";
 import { setLocale } from "nsh/i18n";
 
 afterEach(() => setLocale(null));
@@ -28,21 +29,6 @@ const openAppWithPluginFixtures = () => {
     localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true, plugins: true } },
   });
-};
-
-/** The phone's primary navigation keeps four entries + 更多 (issue #381);
- * Settings is the overflow entry. */
-const openSettings = async (app: Awaited<ReturnType<typeof open>>) => {
-  // Four entries: settings is the fourth tab, not an overflow item.
-  if (app.shows("id:books-tab-settings")) {
-    await app.press("id:books-tab-settings");
-    return;
-  }
-  if (!app.shows("id:books-mobile-settings")) {
-    await app.press("id:books-more");
-    await app.waitFor("id:books-mobile-settings");
-  }
-  await app.press("id:books-mobile-settings");
 };
 
 const openPlugins = async () => {

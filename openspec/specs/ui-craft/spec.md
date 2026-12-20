@@ -109,8 +109,9 @@ MUST 非空。
 
 ### Requirement: Studio 工作区外壳与行操作层级
 
-外壳 MUST 遵循 `design/UI-V3.md` §1：一级导航/手机底栏选中项 MUST 有 3px 玉色竖条 +
-accent 底 + semibold；工作列头 MUST 只有一个实心主动作（新建），新建项目为 ghost。
+外壳 MUST 使用 pinned sg `NativeShell` 原样提供的分组侧栏/手机底栏选中玻璃面，Keel
+MUST NOT 在 sg 导航项上叠加 3px 玉色竖条、accent 底或 semibold 覆盖；工作列头 MUST 只有
+一个实心主动作（新建），新建项目为 ghost。
 桌面行 `...` 仅 hover/聚焦/当前行可见且保持挂载可聚焦；触控（非桌面 idiom 或 ≤767）与
 终端 MUST 常显。会话行 MUST 两行主体，第三行仅在项目/共享事实存在时出现；标题 MUST 保有
 最小宽度，英文长徽标 MUST NOT 挤掉 TUI/窄列标题。
@@ -126,7 +127,8 @@ accent 底 + semibold；工作列头 MUST 只有一个实心主动作（新建�
 
 #### Scenario: 选中态
 - **WHEN** 当前章节为工作、当前会话为某行
-- **THEN** 导航项有 3px 玉色竖条 + accent 底 + semibold；会话行有 3px 玉色竖条 + 选中底
+- **THEN** 一级导航选中态来自 NativeShell（无 Keel 自绘竖条/底色覆盖）
+- **AND** 会话行有 3px 玉色竖条 + 选中底
 
 ### Requirement: 欢迎页与输入面的构图
 

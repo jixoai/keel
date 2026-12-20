@@ -12,8 +12,11 @@
 //   ③ the badge draws at its content width (the P1-5 stretched-pill bug), at
 //      both the 1280 desktop and the 390 single column.
 import { expect, open, test } from "nsh/test";
+import { setLocale } from "nsh/i18n";
+import { openPrimaryNav, openSettings } from "./shell-test-helpers";
 import { bundleVersion } from "../data/build-info";
 
+setLocale("zh-CN");
 const VERSION = bundleVersion();
 // Pinned nsh toolchain (`web/nsh.lock`, CI/release `setup-nsh`); this is the
 // fixture value standing in for the packaged page's injected build fact.
@@ -22,22 +25,14 @@ const NSH = "0.10.1";
 const openAbout = async (width: number, injectNsh = true) => {
   const app = await open("../../App.tsx", {
     width,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
     // The TUI host has no index.html, so the packaged page's injected
     // toolchain version rides the development launch (the fixture transport).
     host: { params: { fixture: true, ...(injectNsh ? { build: { nsh: NSH } } : {}) } },
   });
-  // A phone's settings door is the 更多 sheet's overflow entry (issue #381).
-  if (width <= 767) {
-    if (app.shows("id:books-tab-settings")) {
-      await app.press("id:books-tab-settings");
-    } else {
-      await app.press("id:books-more");
-      await app.waitFor("id:books-mobile-settings");
-      await app.press("id:books-mobile-settings");
-    }
-  } else {
-    await app.press("id:books-settings");
-  }
+  // NativeShell's sidebar (desktop) or phone More sheet owns the door.
+  await openSettings(app);
   await app.waitFor("id:settings-page");
   if (app.shows("id:settings-back-section")) await app.press("id:settings-back-section");
   await app.press("id:settings-group-deployment");

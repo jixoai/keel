@@ -7,6 +7,7 @@
 // visible text/accessibility state or a real transition, never on sample data.
 import { afterEach, expect, open, test } from "nsh/test";
 import { setLocale } from "nsh/i18n";
+import { mobileItem, moreButton, openMoreSheet, openPrimaryNav, sidebarItem } from "../shell-test-helpers";
 
 const zh = () => setLocale("zh-CN");
 afterEach(() => setLocale(null));
@@ -42,7 +43,7 @@ const harnessWith = (width: number, params: Record<string, unknown>) => {
 
 async function openBoard(width = 1440) {
   const view = await app(width);
-  await view.press(width <= 767 ? "id:books-tab-board" : "id:books-chapter-board");
+  await openPrimaryNav(view, "board");
   await view.waitFor("id:board-page", { timeout: 20_000 });
   return view;
 }
@@ -72,7 +73,7 @@ async function openBoardAt(width: number, height: number, storage?: Record<strin
     localeSettings: { languages: ["zh-CN"] },
     host: { params: { fixture: true } },
   });
-  await view.press(width <= 767 ? "id:books-tab-board" : "id:books-chapter-board");
+  await openPrimaryNav(view, "board");
   await view.waitFor("id:board-page", { timeout: 20_000 });
   return view;
 }
@@ -727,17 +728,24 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   // Explicit off hides the entry (issue #146), not just the page.
   const deploymentOff = await harness(1440, "deployment-off");
   await deploymentOff.waitFor("id:board-page", { timeout: 20_000 });
-  expect(deploymentOff.shows("id:books-chapter-board")).toBe(false);
-  expect(deploymentOff.shows("id:books-chapter-workspace")).toBe(true);
+  expect(deploymentOff.shows(sidebarItem("board"))).toBe(false);
+  expect(deploymentOff.shows(sidebarItem("workspace"))).toBe(true);
   const deploymentOffPhone = await harness(390, "deployment-off");
-  await deploymentOffPhone.waitFor("id:books-tabbar", { timeout: 20_000 });
-  expect(deploymentOffPhone.shows("id:books-tab-board")).toBe(false);
+  await deploymentOffPhone.waitFor("id:native-mobile-nav", { timeout: 20_000 });
+  expect(deploymentOffPhone.shows(mobileItem("board"))).toBe(false);
+  // 3 visible primary entries (workspace/teams/settings) still keep More: the
+  // harness derives mobileNavMax from the visible count, so headerMeta stays
+  // phone-reachable when the board is off (A/B P1).
+  expect(deploymentOffPhone.shows(moreButton())).toBe(true);
+  await openMoreSheet(deploymentOffPhone);
+  expect(deploymentOffPhone.shows("id:books-top")).toBe(true);
+  expect(deploymentOffPhone.shows("id:app-chrome-notifications")).toBe(true);
 
   const denied = await harness(1440, "denied");
   await denied.waitFor("id:board-not-found", { timeout: 20_000 });
   expect(denied.texts()).toContain("任务面不存在，或你没有访问权限");
   expect(denied.texts()).not.toContain("board.read");
-  expect(denied.shows("id:books-chapter-board")).toBe(false);
+  expect(denied.shows(sidebarItem("board"))).toBe(false);
 
   const legacy = await harness(1440, "legacy");
   await legacy.waitFor("id:board-migrate", { timeout: 20_000 });
@@ -892,7 +900,10 @@ test("TUI: 假时钟——认领租约到点，卡片按 ready 呈现并说明 l
     host: { params: { fixture: true } },
     clock: {},
   });
-  await view.press("id:books-chapter-board");
+  await openPrimaryNav(view, "board");
+  // The manual clock also drives NativeShell's PageStack enter transition
+  // (32 ms paint + 280 ms page motion); let it settle before pressing a row.
+  await view.clock?.fastForward(500);
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
   await openTask(view, "812");
   await view.waitFor("id:board-task-card");

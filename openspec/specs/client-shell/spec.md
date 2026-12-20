@@ -108,30 +108,54 @@ Composer MAY 使用 `RichEditor`（HTML 导入/导出）；消息渲染 MUST 使
 - **WHEN** 助手流式输出包含代码块/表格
 - **THEN** 渲染不闪烁、不重排整段；代码块用独立等宽字号
 
-### Requirement: 全局系统栏与日常章节
+### Requirement: NativeShell 全局壳与日常导航
 
-客户端 MUST 用一条全局系统栏承载**系统级**入口：品牌/窗口拖动区、插件 top-band 槽位、
-声音开关与设置、通知面板、明暗主题切换、命令面板；窗口控制 MUST 仅在宿主明确暴露
-隐藏标题栏绘制区（`nsh/desktop.titleBar()` 且未保留原生控制宽度）时渲染，MUST NOT
-在 Web/TUI 或系统已绘制控件时画假按钮。宿主保留原生控制宽度时，系统栏左侧 MUST
-为其留出空间，品牌不得压在原生控件下。
+产品路由（native、Web、TUI，`/kit` 除外）MUST 原样消费 pinned `nsh-solid-glass` 的
+`NativeShell`（classic，无样式覆盖）：两条原生 `TitleBar` 带（侧栏带负责 macOS 交通灯、
+工具条带在 Windows 标题按钮前结束）、分组侧栏、工具条与手机底栏/「更多」sheet。Keel
+MUST NOT 保留自定义 `SystemBar`/`TitleBar`/一级导航 rail/手机 `BottomBar`，也 MUST NOT
+给 sg 外壳组件添加 surface、ink、hover 或几何覆盖。`theme.solid-glass.json` MUST 保持
+stock sg 主题。
 
-日常导航 MUST 只包含工作区 / 员工 / 团队三个章节（桌面 rail 与手机底部 tab 同一口径）；
-身份 / 记录 MUST 作为设置页的“管理入口”，保留原路由、权限门与可访问名称，MUST NOT
-作为日常主导航项。手机 390 MUST 保持三个日常 tab + 独立设置入口；390/768/1024/1440
-MUST 无横向溢出。插件 top-band 贡献 MUST 继续渲染在系统栏内，无贡献时不得留下空白假面板。
+`App.tsx` MUST 把 `KeelMark` 品牌、`items`/`activeId`/`onNavigate`（唯一 `nav-model`
+表与能力门）、`title`/`subtitle`、完整本地化 `labels`、`headerMeta`（插件 top-band、
+连接提示、手机可达的非关键全局操作：声音/通知/命令/插件页设置门）与 `headerActions`
+（最小关键工作区操作）映射到 NativeShell 槽位。所有包裹路由 MUST 使用
+`contentMode="fill"`；手机底栏 MUST 传 `mobileNavMax={mobilePrimaryMax(count)}`（见
+`app-shell` 的「移动端一级导航的 tab + 更多」）与
+`forceMobile={singleColumn() ? true : undefined}`（MUST NOT 显式传 `false`）。外观 MUST
+走内置 `appearanceToggle` + `onAppearanceChange` 并持久化 `keel:appearance`。桌面面包屑/
+上下文 MUST 仅在 `!isMobile()` 时进入 `headerMeta`，不得泄漏进手机「更多」sheet。未登录
+`AuthGate` MUST 在 NativeShell 之外作为全表面根面渲染；`/kit` MUST 绕过 NativeShell
+直接渲染 `KitGallery`（S2-D 前为临时裸页），不得出现双壳。插件 top-band 贡献 MUST 继续
+渲染且空态不得留下空白假面板。
 
-#### Scenario: 桌面系统栏
-- **WHEN** 读者打开工作区
-- **THEN** 顶部只有一条系统栏；rail 只有工作区/员工/团队；身份/记录在设置的管理入口
+日常主导航 MUST 只包含工作 / 任务 / 团队与最后的设置分组/项；身份 / 记录 MUST 仍是设置页
+的「管理入口」，保留原路由、权限门与可访问名称。手机 390 MUST 显示前三个日常 tab +
+「更多」，设置位于「更多」sheet；390/768/1024/1440 MUST 无横向溢出。收起偏好 MUST 只在
+NativeShell 首次挂载前异步读取 `keel:shell:primary-nav-collapsed` 并作为
+`defaultCollapsed` 传入；sg 无 `onCollapsedChange` 时 MUST NOT 伪造写回或自绘切换按钮。
 
-#### Scenario: 宿主不支持应用绘制窗口控制
-- **WHEN** 客户端跑在 Web/TUI，或原生宿主使用系统标题栏
-- **THEN** 系统栏不出现最小化/最大化/关闭按钮，也不调用宿主窗口控制 API
+#### Scenario: 桌面 NativeShell 壳
+- **WHEN** 读者在桌面视口打开工作区
+- **THEN** 单一 NativeShell 提供分组侧栏与工具条，品牌为 KeelMark，headerMeta 承载
+  插件槽与非关键全局动作，外观为单位内置切换
+- **AND** `railFooter` 只作内容槽；设置是最后一个分组/条目
 
 #### Scenario: 手机导航
 - **WHEN** 视口宽 390
-- **THEN** 底部只有三个日常 tab 与设置入口；身份/记录仍可从设置进入
+- **THEN** 底栏只显示前三个日常 tab 与「更多」；设置与其余条目位于「更多」sheet
+- **AND** 身份/记录仍可从设置进入，且无横向溢出
+
+#### Scenario: AuthGate 与 /kit 壳边界
+- **WHEN** 会话未认证，或已认证并打开 `/kit`
+- **THEN** 未认证时只渲染 `AuthGate` 全表面根面，NativeShell 不挂载
+- **AND** `/kit` 由 App 直接渲染 `KitGallery`，不被 NativeShell 包裹
+
+#### Scenario: 390 头部动作与 More
+- **WHEN** 390 渲染 NativeShell 工具条与「更多」
+- **THEN** `headerActions` 保持最小关键集合并与内置 31pt 外观圆钮一起适配宽度
+- **AND** 非关键手机动作位于 `headerMeta`（手机「更多」可见），桌面上下文不在「更多」中出现
 
 ### Requirement: 字段高度与控制对齐
 
@@ -216,74 +240,56 @@ remain the shell's own.
 - **THEN** the app's sink maps the intent to the existing store route; the
   component itself performs no route read or write
 
-### Requirement: The desktop window uses a hidden title bar overlay
+### Requirement: 原生隐藏标题栏与 NativeShell 双 TitleBar 契约
 
-The native client MUST launch its main window with
-`titleBar: { style: "hidden", height: 48 }` from `nsh.json`'s `window` options,
-so the app's 48pt system bar starts at the window's top edge. On macOS it MUST
-set `controlsOffset` to `{ x: 8, y: 16 }` so the system's traffic lights are
-vertically centered in the 48pt bar. The window MUST keep the system frame
-(hidden title bar, not frameless); eight-way resize MUST remain the platform's
-native resize, and the app MUST NOT draw edge views that fake resize handles.
+native client MUST 以 `nsh.json` `window` 的
+`{ titleBar: { style: "hidden", height: 44, controls: "system" } }` 启动主窗口（**不透明窗口，
+MUST NOT 设置 `transparent: true`**），并 MUST NOT 设置 `titleBar.controlsOffset`。
+pinned nsh 0.10.1 在 Windows 把 `transparent: true` 实现为无边框（`WS_POPUP`，无
+`WS_CAPTION`，`hidden_title_bar()` false），会同时移除 caption buttons 与 `titleBar()`；
+不透明隐藏标题栏走 `!frameless && hidden` 分支，nsh 宿主 chrome 在应用上方绘制系统
+caption buttons 并报告 `titleBar().right`，macOS 保留交通灯与 `FullSizeContentView`。
+窗口 MUST 保持系统框架（`frame` 默认，隐藏标题栏而非无边框），八向缩放保持平台原生，
+MUST NOT 绘制假缩放边。
 
-The system bar MUST be a `nsh/base` `TitleBar`: pressing and dragging it moves
-the window and double-clicking it does what the system title bar does, while
-the controls inside it keep their presses.
+NativeShell MUST 渲染两条相邻原生 `TitleBar` 窗格：侧栏带拥有 macOS 交通灯
+（`titleBar().left`），工具条带在 Windows 标题按钮（`titleBar().right`）前结束；非桌面
+两侧为 0 并叠加顶部安全区。窗口按钮本身属于平台：pinned nsh 在不透明隐藏标题栏时由
+宿主 chrome 在应用上方绘制 caption buttons，macOS 保留交通灯；NativeShell 不拥有也不绘制
+窗口按钮，只通过两条 `TitleBar` 让出系统区域。`titleBar.controls: "system"` 不是按钮来源，
+它只选择由平台而非应用绘制按钮。
+`AuthGate` 位于 NativeShell 之外，原生未登录面 MUST 自带显式高度（`rowHeight.base`）的
+stock `nsh/base` `TitleBar` 拖动条（Web 登录页不渲染该条），不依赖 `titleBar().top`，
+否则隐藏标题栏的 native 窗口在登录前无法用鼠标拖动。
+Keel MUST NOT 再创建 `SystemBar`/自定义产品 `TitleBar`，也 MUST NOT
+在启动时调用 `installWindowMaterial()` 或绘制根壳材质背景；NativeShell 在所有宿主绘制 token
+背景（不透明窗口下 sg 的 view 材质回退到 token 填充）。
 
-#### Scenario: macOS hidden title bar
+#### Scenario: macOS 隐藏标题栏
+- **WHEN** macOS 客户端打开主窗口
+- **THEN** 不存在额外 32pt 系统标题栏；`titleBar()` 报告高度 44 且左侧非零
+- **AND** NativeShell 侧栏带为交通灯预留左侧空间；交通灯由平台保留
 
-- **WHEN** the macOS client opens its main window
-- **THEN** there is no separate 32pt system title bar above the app bar
-- **AND** `titleBar()` reports height 48 and a non-zero left control width
-- **AND** the traffic lights are centered in the 48pt row
-- **AND** the app's brand starts after `titleBar().left` plus one small gap
+#### Scenario: Windows 隐藏标题栏
+- **WHEN** Windows 客户端在不透明隐藏栏下打开主窗口
+- **THEN** `titleBar().right` 非零，NativeShell 工具条带在标题按钮前结束
+- **AND** nsh 平台 chrome 绘制 caption buttons 且窗口保持系统框架（`titleBar.controls: "system"` 选择平台按钮，不使透明窗口获得框架）
+- **AND** `transparent` 不设置；Windows 11 系统模糊（需 transparent）与 Windows 10 无模糊边界记入残余
 
-#### Scenario: Windows hidden title bar
+#### Scenario: 拖动、双击与原生缩放
+- **WHEN** 读者拖动 NativeShell 标题栏窗格、原生 `AuthGate` 的拖动条，或双击
+- **THEN** 窗口移动 / 执行系统标题栏默认动作
+- **AND** 拖动窗口边角由平台原生缩放，无 app 绘制假缩放柄
 
-- **WHEN** the Windows client opens its main window with the hidden bar
-- **THEN** `titleBar().right` is non-zero and the system caption buttons stay
-  over the right end of the app bar
-- **AND** the app's right-hand actions end before that reserved width
+### Requirement: 窗口控制只来自平台原生控件
 
-#### Scenario: drag and double-click
+应用 MUST NOT 绘制最小化/最大化/关闭按钮，也 MUST NOT 调用 `windowControl` 等应用级窗口
+控制 API：窗口按钮由平台（macOS 交通灯；Windows 由 nsh 宿主 chrome 在隐藏栏下绘制并命中
+测试 caption buttons）拥有，NativeShell 只通过两条 `TitleBar` 窗格让出系统区域；Web 与
+TUI 不绘制任何假按钮。旧全屏无系统控件分支的应用自绘按钮与 `system-bar-metrics` MUST 删除。
 
-- **WHEN** the reader drags the system bar
-- **THEN** the window moves
-- **AND** double-clicking performs the system title bar's default action
-
-#### Scenario: native resize
-
-- **WHEN** the reader drags a window edge or corner
-- **THEN** the window resizes as the platform does
-- **AND** no app-drawn resize handle is present
-
-### Requirement: Window controls are drawn only without system controls
-
-The app MUST draw minimize, maximize and close only when the host exposes a
-hidden title bar and reserves no native control width: `titleBar().height > 0`
-and `titleBar().left === 0` and `titleBar().right === 0`. When the hidden bar
-reserves native control width (macOS traffic lights, Windows/Linux caption
-buttons) it MUST NOT draw duplicate controls. On the web, in a terminal and
-with the system title bar it MUST draw none and MUST NOT call window-control
-APIs.
-
-When it does draw them, each control MUST carry `desktop={{ windowControl }}`
-so the platform performs the press; the app MUST NOT run a second JS handler.
-
-#### Scenario: macOS and Windows hidden bars
-
-- **WHEN** the hidden bar reports a non-zero left or right control width
-- **THEN** `system-bar-window-controls` is absent
-- **AND** the only controls are the system's own
-
-#### Scenario: full screen without system controls
-
-- **WHEN** the hidden bar reports a height and both control widths are zero
-- **THEN** the bar may draw minimize, maximize and close
-- **AND** each press is carried out by the platform through `windowControl`
-
-#### Scenario: web and terminal
-
-- **WHEN** the app runs on the web or in a terminal
-- **THEN** the system bar shows no window buttons
-- **AND** it makes no window-control call
+#### Scenario: 所有宿主
+- **WHEN** macOS、Windows、Web 或 TUI 渲染产品壳
+- **THEN** 不存在 `system-bar-window-controls` 或 Keel 自绘窗口按钮
+- **AND** native 宿主只显示平台自身的窗口按钮，Web/TUI 不显示任何窗口按钮
+- **AND** 不得声称 NativeShell 绘制或拥有 native 窗口按钮

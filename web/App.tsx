@@ -33,11 +33,10 @@ import type { SessionSummary } from "./src/data/contract";
 import { setClientCapabilities } from "./src/data/capabilities";
 import { store, type Notice, type Route } from "./src/data/store";
 import { installDesktopShell } from "./src/desktop/shell";
-import { installWindowMaterial } from "./src/desktop/window-material";
 import { KitGallery } from "./kit/KitGallery";
 import { BooksChapterRoute } from "./src/screens/books/chapters";
-import { BooksChrome } from "./src/screens/books/shell";
 import { identityAccess } from "./src/data/identity-access";
+import { identityStream } from "./src/data/identity-stream";
 import { botAccess } from "./src/data/bots";
 import { BotDialogs, EmployeeDetailPanel, resetBotsUi } from "./src/screens/books/bots";
 import { resetTeamsUi } from "./src/screens/books/teams";
@@ -56,17 +55,25 @@ import { WorkDraftPanel } from "./src/screens/work-draft-panel";
 import { workDraft } from "./src/data/work-draft";
 import { SessionStatusPane } from "./src/screens/session-status-pane";
 import { SettingsScreen } from "./src/screens/settings";
-import { restorePrimaryNavCollapsed } from "./src/screens/books/nav-state";
+import {
+  primaryNavCollapsedNow,
+  primaryNavPreferenceRestored,
+  restorePrimaryNavCollapsed,
+} from "./src/screens/books/nav-state";
+import { mobilePrimaryMax, navigatePrimaryNav, primaryNavItems } from "./src/screens/books/nav-model";
+import { AppHeaderMeta, appRouteTitle, shellLabels } from "./src/screens/app-chrome";
 import { ShareDialog } from "./src/screens/share-dialog";
 import { FreezeDialog } from "./src/screens/session-freeze";
-import { SystemBar, SystemBarOverlays } from "./src/screens/system-bar";
+import { SystemBarOverlays } from "./src/screens/system-bar";
 import { restoreSoundPreferences } from "./src/data/sound";
 import { canShareResource, openSessionShare } from "./src/data/shares";
-import { can } from "./src/data/permissions";
+import { can, canAny } from "./src/data/permissions";
 import { applyPluginInventory, installPluginRuntime } from "./src/plugins";
-import { restoreAppearance } from "./src/ui/appearance";
+import { applyAppearance, restoreAppearance } from "./src/ui/appearance";
 import { documentLang, restoreLocale, syncDocumentLang } from "./src/ui/locale";
 import { type IconName } from "./src/ui/icons";
+import { KeelMark } from "./src/ui/keel-brand";
+import { NativeShell } from "./src/ui/solid-glass";
 import {
   AlertDialog,
   Badge,
@@ -75,10 +82,8 @@ import {
   box,
   color,
   column,
-  currentShellHost,
   radius,
   IconButton,
-  shellWindowSurface,
   space,
   ToastViewport,
   type BadgeVariant,
@@ -216,11 +221,42 @@ const activeRow = (): SessionSummary | undefined => {
 };
 
 /** The header's title: the open session's (one source with the list), or the
- * app's own name while no session is open. */
+ * route's own title while no session is open. */
 const headerTitle = () => {
   const row = activeRow();
-  return row ? sessionTitle(row) : "Keel";
+  return row ? sessionTitle(row) : appRouteTitle();
 };
+
+/** The NativeShell toolbar title: the workspace names the face that owns the
+ * main column (draft, employee detail or the open session); the other routes
+ * name their location. A draft/detail must not keep the previous session title
+ * (B-axis P2): `workspaceHeaderVisible()` already hides that session's own
+ * header, so the shell title has to follow the same face switch.
+ *
+ * The Bot name reads only while `bot.read` holds: a revoked key must not keep
+ * a stale Bot name in the shell. Without the key or an unloaded row the
+ * neutral「Bot」fallback is used (never「未命名会话」for an employee detail). */
+const workspaceBotName = (id: string): string => {
+  if (!can("bot.read")) return "Bot";
+  return botAccess.bots().find((row) => row.botId === id)?.name ??
+    (botAccess.botDetailId() === id ? botAccess.botDetail()?.name : undefined) ??
+    "Bot";
+};
+
+const shellTitle = () => {
+  if (appRoute() !== "workspace") return appRouteTitle();
+  if (draftOpen()) return t("work.draft.title", { name: workspaceBotName(workDraft.botId() ?? "") });
+  if (employeeOpen()) return workspaceBotName(store.routeObjectId() ?? "");
+  return headerTitle();
+};
+
+/** The NativeShell toolbar subtitle: the workspace's location only on the
+ * conversation face; draft/employee own their headers and get no stale second
+ * line. The other routes have no second line in S2-A. */
+const shellSubtitle = () =>
+  appRoute() === "workspace" && conversationFace() && !!store.activeId()
+    ? t("shell.breadcrumb.workspace")
+    : "";
 
 /** The run state's badge family: the shared vocabulary's tone, in the kit's
  * variants. */
@@ -327,30 +363,77 @@ function HeaderAction(props: {
   );
 }
 
-/** What the shell's h-12 row holds: the narrow screen's back entry, the
- * session's title, its state word, the session's model chip and the right
- * pane's toggle. */
+/** The narrow screen's back entry, moved to NativeShell's `toolbarLeading`
+ * slot in single-column mode (S2-A). */
+function WorkspaceBackAction() {
+  return (
+    <HeaderAction
+      testID="workspace-header-back"
+      icon="chevron-left"
+      text={t("workspace.back")}
+      label={t("workspace.backA11y")}
+      onPress={showSessionList}
+    />
+  );
+}
+
+/** The minimal critical workspace actions, moved to NativeShell's
+ * `headerActions` slot (S2-A): the session model chip, owner-only sharing and
+ * the right-pane toggle only when it fits (>1024). NativeShell's built-in 31pt
+ * appearance circle counts against the 390 budget; no global actions live
+ * here (they are in headerMeta so the phone More sheet keeps them). */
+function WorkspaceHeaderActions() {
+  return (
+    <View
+      testID="workspace-header-actions"
+      style={{ flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.xs }}
+    >
+      <If when={!!store.activeId() && !paneOpen()}>
+        <If when={singleColumn() && platform.idiom !== "terminal"} else={<SessionModelChip />}>
+          <SessionModelChip iconOnly />
+        </If>
+      </If>
+      <If when={!!store.activeId() && canShareResource("session", activeRow()?.ownerAccountId)}>
+        <HeaderAction
+          testID="workspace-header-share"
+          icon="users"
+          text={t("workspace.share")}
+          label={t("workspace.shareA11y")}
+          onPress={() => {
+            const row = activeRow();
+            if (row) openSessionShare(row.sessionId, sessionTitle(row));
+          }}
+        />
+      </If>
+      <If when={sidePaneFits()}>
+        <HeaderAction
+          testID="workspace-header-side-pane"
+          icon="panel"
+          text={paneOpen() ? t("workspace.sidePane.hide") : t("workspace.sidePane.show")}
+          label={paneOpen() ? t("workspace.sidePane.hideA11y") : t("workspace.sidePane.showA11y")}
+          selected={paneOpen()}
+          onPress={() => chooseSidePane(!paneOpen())}
+        />
+      </If>
+    </View>
+  );
+}
+
+/** What WorkspaceShell's content header still holds in S2-A: the session's
+ * title, its model facts and its state word. The back entry and the critical
+ * actions live in NativeShell's slots; S2-C removes WorkspaceShell's chrome
+ * and moves the remaining header facts into the shell slots. */
 function WorkspaceHeader() {
   return (
     <View
       testID="workspace-header-content"
       style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.md }}
     >
-      <If when={singleColumn()}>
-        <HeaderAction
-          testID="workspace-header-back"
-          icon="chevron-left"
-          text={t("workspace.back")}
-          label={t("workspace.backA11y")}
-          onPress={showSessionList}
-        />
-      </If>
       {/* The title's own column: a terminal lays a flexible text out at no
           width at all, so the flex belongs to this box, never to the Text.
           `minWidth` is the identity's floor: the title is the screen's name,
           so it keeps at least this much and the row's other occupants give way
-          (the state word drops at the single column, the model chip becomes an
-          icon there) instead of the title collapsing into "…". */}
+          instead of the title collapsing into "…". */}
       <View style={{ flex: 1, minWidth: column.label, flexDirection: "column", gap: space.xxs }}>
         <Text
           testID="workspace-header-title"
@@ -381,41 +464,6 @@ function WorkspaceHeader() {
           testID="workspace-header-state"
           variant={stateBadge[runStateTone[conversationState(store.conversation())]]}
           label={runStateText(conversationState(store.conversation()))}
-        />
-      </If>
-      {/* The model chip: the model this session's next input runs. The single
-          column uses the compact form so back + title + one entry still fit
-          one row: an icon on a drawn platform, short text on a terminal (an
-          icon-only view has no characters there, and the TUI acceptance reads
-          the same labels). */}
-      <If when={!!store.activeId() && !paneOpen()}>
-        <If when={singleColumn() && platform.idiom !== "terminal"} else={<SessionModelChip />}>
-          <SessionModelChip iconOnly />
-        </If>
-      </If>
-      {/* Sharing is owner-only (`session.share` + the owner relation). The
-          header offers it only when the open session is mine (or I am a super
-          admin); the server still refuses a stale decision. */}
-      <If when={!!store.activeId() && canShareResource("session", activeRow()?.ownerAccountId)}>
-        <HeaderAction
-          testID="workspace-header-share"
-          icon="users"
-          text={t("workspace.share")}
-          label={t("workspace.shareA11y")}
-          onPress={() => {
-            const row = activeRow();
-            if (row) openSessionShare(row.sessionId, sessionTitle(row));
-          }}
-        />
-      </If>
-      <If when={sidePaneFits()}>
-        <HeaderAction
-          testID="workspace-header-side-pane"
-          icon="panel"
-          text={paneOpen() ? t("workspace.sidePane.hide") : t("workspace.sidePane.show")}
-          label={paneOpen() ? t("workspace.sidePane.hideA11y") : t("workspace.sidePane.showA11y")}
-          selected={paneOpen()}
-          onPress={() => chooseSidePane(!paneOpen())}
         />
       </If>
     </View>
@@ -457,10 +505,10 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
   }
 };
 
-/** The workspace: the kit's shell with its slots filled. The chapter rail is
- * the `ResizablePane` column around the shell (`BooksChrome`); inside it the
- * shell owns the secondary navigation and the extension rail, with the same
- * grips, keyboard, reset and persistence (issue #147). The shell stays the
+/** The workspace: the kit's shell with its slots filled. S2-A mounts it as
+ * content inside NativeShell's `contentMode="fill"` column; S2-C removes the
+ * WorkspaceShell/Sidebar chrome and moves the remaining header facts into
+ * NativeShell slots. The shell stays the
  * shell: NSH 0.9.0 lays a generic group directly above the conversation
  * viewport an order of magnitude slower, so the container never wraps the
  * conversation itself. On a single column the sidebar slot stays empty on
@@ -471,6 +519,21 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
  * The conversation is the default. */
 const employeeOpen = (): boolean => appRoute() === "workspace" && store.routeObjectId() !== null;
 const draftOpen = (): boolean => appRoute() === "workspace" && workDraft.botId() !== null;
+const listVisible = () => singleColumn() && screen() === "list";
+const conversationFace = () => !draftOpen() && !employeeOpen();
+
+/** Whether the workspace conversation header (and its shell slots) is shown.
+ * Mirrors the condition the old h-12 row used: a list screen heads nothing,
+ * the draft/employee detail bring their own headers, no open session or a
+ * revoked session.read leaves the content permission face alone. */
+const workspaceHeaderVisible = (): boolean =>
+  appRoute() === "workspace" &&
+  !(
+    (listVisible() && conversationFace()) ||
+    !can("session.read") ||
+    !store.activeId() ||
+    !conversationFace()
+  );
 
 function Workspace() {
   // Every employee-detail entry (records, settings, a link, the roster) must
@@ -478,15 +541,13 @@ function Workspace() {
   effect(() => {
     if (employeeOpen() && workDraft.botId() !== null) workDraft.close();
   });
-  const listVisible = () => singleColumn() && screen() === "list";
-  const conversationFace = () => !draftOpen() && !employeeOpen();
   return (
     <WorkspaceShell
       testID="workspace-shell"
       header={
         // A list screen heads nothing; the draft and the employee detail bring
         // their own headers. The conversation keeps the shell's h-12 row.
-        (listVisible() && conversationFace()) || !can("session.read") || !store.activeId() || !conversationFace() ? undefined : <WorkspaceHeader />
+        workspaceHeaderVisible() ? <WorkspaceHeader /> : undefined
       }
       sidebar={
         singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
@@ -553,9 +614,7 @@ function Workspace() {
 function Routed() {
   return (
     <If when={appRoute() === "workspace"} else={<NotWorkspace />}>
-      <BooksChrome hideBottomBar={workDraft.botId() !== null}>
-        <Workspace />
-      </BooksChrome>
+      <Workspace />
     </If>
   );
 }
@@ -570,27 +629,15 @@ function NotWorkspace() {
 
 function NotSettings() {
   return (
-    <If when={appRoute() === "plugins"} else={<NotPlugins />}>
+    <If when={appRoute() === "plugins"} else={<BooksRoute />}>
       <PluginsRoute />
     </If>
   );
 }
 
-function NotPlugins() {
-  return (
-    <If when={appRoute() === "kit"} else={<BooksRoute />}>
-      <KitGallery />
-    </If>
-  );
-}
-
-/** The four books chapters (员工 / 团队 / 身份 / 记录) inside the band. */
+/** The books chapters (员工 / 团队 / 身份 / 记录) as content inside the shell. */
 function BooksRoute() {
-  return (
-    <BooksChrome>
-      <BooksChapterRoute />
-    </BooksChrome>
-  );
+  return <BooksChapterRoute />;
 }
 
 /** The plugin route: the plugin page's own screen (`src/screens/plugins.tsx`),
@@ -664,20 +711,62 @@ function DeleteConfirm() {
   );
 }
 
+/** One authenticated NativeShell around every product route (S2-A).
+ *
+ * `/kit` never reaches this component: `ReadyRoute` renders `KitGallery`
+ * directly, so there is no double shell. The shell mounts only after the async
+ * `keel:shell:primary-nav-collapsed` read settled, because NativeShell
+ * snapshots `defaultCollapsed` once in its body; the stored `"1"` must be in
+ * place before its first render. All wrapped routes use `contentMode="fill"`:
+ * the pages own their bounded height and internal scrolling. `secondaryNav` is
+ * deliberately absent until S2-B; workspace/settings content stays mounted
+ * inside fill until S2-B/C. */
+function ProductShell() {
+  return (
+    <If
+      when={primaryNavPreferenceRestored()}
+      else={<View testID="shell-restoring" style={{ flex: 1, minHeight: 0, backgroundColor: color.background }} />}
+    >
+      <NativeShell
+        items={primaryNavItems()}
+        activeId={store.route()}
+        onNavigate={navigatePrimaryNav}
+        brand={{ name: "Keel", logo: <KeelMark size={24} /> }}
+        title={shellTitle()}
+        subtitle={shellSubtitle()}
+        headerMeta={<AppHeaderMeta />}
+        headerActions={workspaceHeaderVisible() ? <WorkspaceHeaderActions /> : undefined}
+        toolbarLeading={singleColumn() && workspaceHeaderVisible() ? <WorkspaceBackAction /> : undefined}
+        labels={shellLabels()}
+        contentMode="fill"
+        mobileNav={true}
+        mobileNavMax={mobilePrimaryMax(primaryNavItems().length)}
+        forceMobile={singleColumn() ? true : undefined}
+        defaultCollapsed={primaryNavCollapsedNow()}
+        appearanceToggle={true}
+        onAppearanceChange={applyAppearance}
+      >
+        <Routed />
+      </NativeShell>
+    </If>
+  );
+}
+
+/** The authenticated route switch: `/kit` bypasses NativeShell (temporary bare
+ * page until S2-D makes KitGallery own AppShell); everything else is one
+ * NativeShell. */
+function ReadyRoute() {
+  return (
+    <If when={appRoute() === "kit"} else={<ProductShell />}>
+      <KitGallery onExit={() => store.openChapter("workspace")} />
+    </If>
+  );
+}
+
 // The auth gate is an If, not an early return: a component body in NSH runs once
 // and its reactive reads live in the vnode getters, so a body-level `if` would
 // freeze the decision made before the async probe finished.
-let windowMaterialApplied = false;
-
 export function App() {
-  // The window's own material (issue #381): `nsh/desktop` reads the current
-  // window while the app renders, so this runs in the body once, not at module
-  // load (where there is no window) and not in an effect (which is outside the
-  // render). A no-op on the web and in a terminal.
-  if (!windowMaterialApplied) {
-    windowMaterialApplied = true;
-    installWindowMaterial();
-  }
   // A session change drops the identity chapter's reads: the next account must
   // not see the previous one's accounts, groups or records from memory.
   let authWas = store.auth();
@@ -696,6 +785,14 @@ export function App() {
     // The board is tenant-scoped: the next account must not see the previous
     // one's tasks, threads, tokens or sync state.
     boardStore.reset();
+  });
+  // The identity change stream and Bot/team access are shell-level reads: they
+  // used to ride the deleted BooksChrome wrapper, so the app root owns them
+  // now (S2-A).
+  effect(() => {
+    identityStream.sync(store.auth());
+    if (canAny(["bot.read", "bot.manage"])) botAccess.ensureBots();
+    if (canAny(["team_bot.read", "team_bot.manage"])) botAccess.ensureTeams();
   });
   // The Work screen's Project Board section (change
   // keel-project-board-embedding) may open the board read/stream; leaving the
@@ -750,16 +847,15 @@ export function App() {
   effect(() => {
     syncDocumentLang();
   });
-  // … and the primary navigation's collapsed state, so the system bar's toggle
-  // agrees with the shell on the first frame (a settings-only launch never
-  // mounts the books shell).
-  let primaryNavRestored = false;
+  // … and the primary navigation's collapsed state BEFORE NativeShell's first
+  // mount (it snapshots `defaultCollapsed` once; the stored "1" must win).
+  let primaryNavRestoreRequested = false;
   effect(() => {
-    if (primaryNavRestored) return;
-    primaryNavRestored = true;
-    restorePrimaryNavCollapsed();
+    if (primaryNavRestoreRequested) return;
+    primaryNavRestoreRequested = true;
+    void restorePrimaryNavCollapsed();
   });
-  // … the system bar's sound preference (the same one the sound dialog writes)
+  // … the sound preference (the same one the sound dialog writes)
   // and whether this host plays a sound at all.
   effect(() => {
     if (soundRestored) return;
@@ -800,37 +896,23 @@ export function App() {
     applyPluginInventory(view);
   });
   return (
-    <View
-      style={{
-        flex: 1,
-        // On a host with a system material the window itself is the surface:
-        // painting a theme background here would hide it (issue #381 item 1).
-        // The web, Linux and a terminal keep today's opaque theme background,
-        // and the chrome's own gradient fallback sits on top of it.
-        backgroundColor:
-          shellWindowSurface(currentShellHost()) === "theme" ? color.background : "transparent",
-      }}
-    >
+    <View style={{ flex: 1 }}>
       {/* The page's language (issue #506): `nsh/web`'s Head is the web page's
           `<html lang>` (the runtime owns that attribute and rewrites it from
           the mounted head), so the language the app shows reaches screen
           readers and font shaping. Native hosts and a terminal have no page
           and ignore it. */}
       <Head lang={documentLang()} />
-      {/* The global system bar: brand / drag area, the plugin top-band slot and
-          the system controls. It is the app's top-level chrome on every route;
-          the screens below keep their own toolbars. */}
-      <SystemBar />
-      <View style={{ flex: 1, minHeight: 0 }}>
-        {/* The auth gate is the app's outer wall: only an authenticated session
-            renders the product. Web keeps the login gate (`required`,
-            `bootstrap`, `must-change`, `unknown`); the native shell renders its
-            local-administrator entry/retry face instead, never a credential
-            form or logout (issue #189). */}
-        <If when={store.auth() !== "ok"} else={<Routed />}>
-          <AuthGate />
-        </If>
-      </View>
+      {/* The auth gate is the app's outer wall: only an authenticated session
+          renders the product. Web keeps the login gate (`required`,
+          `bootstrap`, `must-change`, `unknown`); the native shell renders its
+          local-administrator entry/retry face instead, never a credential
+          form or logout (issue #189). It renders OUTSIDE NativeShell, as a
+          full-surface root face: no items, sidebar, toolbar, phone nav or
+          plugin top-band until `auth === "ok"` (S2-A). */}
+      <If when={store.auth() !== "ok"} else={<ReadyRoute />}>
+        <AuthGate />
+      </If>
       <NoticeToasts />
       <DeleteConfirm />
       <ShareDialog />
@@ -840,9 +922,9 @@ export function App() {
       <BotDialogs />
       <FreezeDialog />
       <SessionModelPicker />
-      {/* The system bar's two overlays: the notification panel (待审批 + recent
-          in-app notices) and the sound settings dialog. Mounted at the root so
-          they are not clipped by the bar's row. */}
+      {/* The two global overlays: the notification panel (待审批 + recent
+          in-app notices) and the sound settings dialog. Root siblings so they
+          are not clipped by the shell's toolbar row. */}
       <SystemBarOverlays
         onOpenSession={(sessionId) => {
           store.closeSettings();
