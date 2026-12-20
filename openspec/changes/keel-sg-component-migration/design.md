@@ -1,0 +1,578 @@
+# Design — keel-sg-component-migration (S3 planning)
+
+## 1. Baseline and verified inventory (2026-12-20)
+
+- Keel base: `origin/main` `e8ee0d1d` (v0.28.0), which already pins
+  `third_party/nsh-solid-glass` at `66ab97244fd94f1df0b4664a00fb00663d4b9771`
+  (`sg-v1.7.0`, annotated tag `54a343db…`); NSH is `0.10.1`. S1
+  (`keel-ui-sg-as-is`, PR #533) and S2 planning (`keel-s2-sg-shell`, PR #544)
+  are complete. S2-A is in progress in PR #547 (`feat/s2a-native-shell`);
+  S2-B/C/D are not yet merged. This change does not duplicate shell work.
+- **Upstream release update (recorded, not consumed here):** `sg-v1.7.1` is
+  published (PR #80, tag `d1f1645`): #79 reactive Badge/Dot/Button appearance
+  props, #78 Badge `info` tone + `NativeShell` collapseSidebar label +
+  Tabs/CardTitle/CardDescription `testID`s, #76 monitor/arrow-up-right/log-out
+  icons. The current repo pin stays `sg-v1.7.0`; a separate dependency-bump PR
+  after S2-A will consume v1.7.1 (benefits/acceptance in §9.4).
+  `sg-v1.8.0` Batch 1 **component families are in development**; no verified
+  scope/release notes were inspected, so no specific component or retained item
+  is assumed covered. Batch start checks this upstream status (§9.5) and
+  treats components under active upstream family work as wait items: no
+  duplicate local work, no unreleased pin.
+- Upstream source inspected read-only at `/private/tmp/keel-s2a/third_party/
+  nsh-solid-glass` (`66ab972`, `SG_VERSION = "1.7.0"`). The public entry is
+  `src/sg/index.ts`; the exported component surface is:
+  - `src/sg/kit/base.tsx`: `Button`, `IconButton`, `Link`, `Toggle`,
+    `ToggleGroup`, `Badge`, `Card` + `CardHeader`/`CardTitle`/
+    `CardDescription`/`CardContent`/`CardFooter`, `Separator`, `Kbd`, `Avatar`,
+    `AvatarGroup`, `Skeleton`, `Spinner`, `Alert`, `Empty`, `Table` +
+    `TableHeader`/`TableBody`/`TableFooter`/`TableRow`/`TableHead`/`TableCell`/
+    `TableCaption`, `Label`, `FormField`, `Input`, `Textarea`, `Select`,
+    `Combobox`, and aliases `Switch`/`Checkbox`/`Radio`/`RadioGroup`/
+    `NumberInput`/`OtpInput`/`Slider`/`Progress` (drawn by `src/sg/controls.tsx`).
+  - `src/sg/kit/navigation.tsx`: `Tabs`, `Tab`, `NavIcon`, `Segmented`,
+    `PanelTabs`, `Accordion`, `Collapsible`, `Breadcrumb`, `Pagination`,
+    `pageSlots`, `ScrollArea`, `ResizablePanelGroup`, `ResizablePanel`.
+  - `src/sg/kit/overlays.tsx`: `Popover`, `Dialog`, `ConfirmDialog`,
+    `AlertDialog` (= `ConfirmDialog`), `DropdownMenu`, `ContextMenu`, `Sheet`,
+    `HoverCard`, `Tooltip`, `Command`, `ToastCard`/`Toast`, `ToastViewport`/
+    `ToastStack`, `MenuItem`, `MenuSeparator`.
+  - `src/sg/kit/ai.tsx` / `solid-ai.tsx`: AI/chat kit, including an **AI
+    InputGroup** (`InputGroup`, `InputGroupInput`, `InputGroupTextarea`,
+    `InputGroupAddon`, `InputGroupButton`, `InputGroupText`) with composer
+    semantics, not the single-line form InputGroup Keel has.
+  - `src/sg/kit/effects.tsx`, `grid.tsx`, `liquid.tsx`, `motion-extras.tsx`:
+    other exports not used by this migration.
+  - Naming traps: `src/sg/ui.tsx` exports `Field` as a **text input** (same
+    role as `GlassField`); `src/sg/kit/base.tsx` exports `FormField` (the
+    label/hint/error stack that maps from Keel `Field`). `sg.Field` is NOT
+    Keel `Field`. `src/sg/ui.tsx` also has demo components `Pane`, `Panel`,
+    `Btn`, `Chip`, `Row`, `Section`, `Demo`, `Divider`, `Dot`, `Swatch`.
+- **Count check:** `web/src/ui/kit/components/index.ts` exports 48 modules
+  including `styles.tsx`; excluding `styles.tsx`, test/fixture/harness files
+  there are **47 component modules**. The Owner-provided inventory is verified:
+  - **8 already consume sg:** `accordion` (direct re-export), `badge` (thin
+    adapter), `button` (thin adapter), `link` (direct re-export), `pagination`
+    (direct re-export), `popover` (direct re-export), `toast` (`Toast` direct;
+    `ToastViewport` thin adapter), `toggle` (thin adapter).
+    None of these are in this change except as regression gates.
+  - **32 still self-maintain a second visual implementation while sg-v1.7.0
+    exports a counterpart:** `alert`, `alert-dialog`, `avatar`, `breadcrumb`,
+    `card`, `checkbox`, `collapsible`, `combobox`, `command`, `context-menu`,
+    `dialog`, `dropdown-menu`, `empty`, `field`, `input`, `kbd`, `label`,
+    `number-input`, `progress`, `radio-group`, `scroll-area`, `segmented`,
+    `select`, `separator`, `sheet`, `skeleton`, `spinner`, `switch`, `table`,
+    `tabs`, `textarea`, `tooltip`.
+  - **7 retained (no direct sg counterpart):** `input-group`, `item`,
+    `listbox`, `nav-stack`, `password-input`, `status`, `toolbar`.
+    Clarifications from source inspection:
+    - `input-group`: sg has an **AI InputGroup** in `kit/ai.tsx`; its frame is
+      the composer multi-row layout (`padding: 8, gap: 7`), its
+      `InputGroupInput` has no `defaultValue`/`invalid`/`disabled`/`size`, and
+      its `InputGroupButton` requires `icon`+`label` with no `size` variants.
+      It is not a drop-in for Keel's single-line form InputGroup; treat it as
+      an evaluation item, not a replacement.
+    - `item`, `listbox`, `nav-stack`, `password-input`, `status`, `toolbar`:
+      no matching exports exist in `src/sg/index.ts` (`src/sg/ui.tsx`'s `Dot`
+      is a demo atom, not the label+dot `Status`; `PasswordInput` can be built
+      from masked `Input` + trailing addon but is not an upstream component).
+  - `checkbox.tsx`, `item.tsx`, `listbox.tsx`, `number-input.tsx` mention
+    "solid-glass" only in comments, not imports; they are still Keel-rendered.
+    `number-input` was retained in the 2A pilot because sg's earlier
+    `GlassNumberInput` lacked props; this plan records it in the 32 and finds
+    **0 product kit call sites** (only gallery/harness use it), so B2 can
+    direct-re-export sg's `NumberInput` and migrate gallery/harness.
+- **`web/src/open-intelligent/**` is not the old kit.** `web/src/open-intelligent/
+  ui` has 13 component `.tsx` files (`cropper`, `data`, `files`, `forms`,
+  `icons`, `layout`, `media`, `menus`, `navigation`, `overlays`, `preferences`,
+  `primitives`, `selection`) plus 4 helper files (`index.ts`, `file-size.ts`,
+  `styles.ts`, `tokens.ts`). It is the separately vendored
+  `open-intelligent-nsh` UI described by `openspec/specs/open-intelligent-
+  components/spec.md`, not Keel kit components. It is **not** included in this
+  change and is a follow-up (decide separately whether/when to re-vendor
+  against sg or replace with sg; do not fold it into S3's 32/7 accounting).
+- **Product call-site snapshot (kit imports in `web/src`, excluding
+  `web/src/ui/kit`; batch 0 re-audits exact lists):** high density includes
+  Card 25, Input 23, ScrollArea 22, Empty 20, Skeleton 19, Select 17,
+  AlertDialog/Dialog 15, Field 15, Sheet 15, CardContent 14, Spinner 14,
+  Textarea 11, Separator 10, Segmented 9, Tabs/Tab 8, Checkbox 7, Switch 7,
+  Table/table parts 7, Avatar 6, Collapsible/DropdownMenu 5, Alert/Tooltip 5,
+  RadioGroup 3, Breadcrumb 2, ContextMenu 2, Kbd 2, Progress 2, Command 1,
+  Combobox 1, Label 1. `NumberInput` and some retained components have 0
+  product kit call sites or only gallery/harness coverage. These are planning
+  inputs; each batch owns its exact call-site diff.
+
+## 2. Disposition rules and as-is boundary
+
+Owner's 2026-12-19 rule applies to every transferred component:
+
+> 直接用它们提供的 AppShell 去实现项目就好……不建议在组件样式上去做任何改动
+
+### Four dispositions
+
+1. **Direct re-export** — Keel file becomes explicit named re-exports of sg
+   exports from `../../solid-glass` (never `export *` from a private path, never
+   a direct `third_party` import). The old Keel implementation and its style
+   helpers are deleted in the same batch. Call sites migrate to sg's native
+   API. Use when the component's API is compatible or its compound API
+   diverges structurally and call-site migration is the honest path.
+2. **Thin adapter** — Keel file keeps the public Keel names/props needed by
+   existing call sites but renders the sg component directly; it may only
+   translate variants/tones/sizes, convert values/events, map icons through
+   `glassIconName`, forward labels/a11y/testID and translate data lists. It
+   MUST NOT paint Keel surfaces/ink/borders/radii/shadows/typography/motion or
+   inject geometry overrides into sg components. Old rendering code is deleted;
+   the adapter's props/types are documented in the file header. Use only when
+   the old API can be expressed without paint; if not, migrate call sites and
+   use direct re-export.
+3. **Business layout wrapper** — Keel retains a non-visual layout/data/behaviour
+   contract that sg does not express (candidate: Table's column-template
+   layout contract), implemented by composing sg primitives and keeping
+   Keel-only layout logic. It MUST NOT restyle sg components; any Keel surface
+   helpers are removed. If no such contract remains, it collapses to direct
+   re-export + call-site migration.
+4. **Retained** — one of the 7 components with no direct sg counterpart; keep
+   the current implementation frozen (no new styling, no new variants) and
+   document its interface; pursue upstream contribution per §9 if generic.
+
+### Hard rules
+
+- **No Keel style override** on sg components or their internal parts. This
+  includes passing Keel token/surface/style helpers to sg `style`/`popupStyle`
+  props to imitate the old look; `style` is only forwarded when the caller
+  owns layout (e.g., a screen's placement) and must not carry Keel paint.
+- **No dual exports:** after a batch, every migrated component/symbol has one
+  export path through `web/src/ui/kit/components/index.ts` (and `web/src/ui/kit/
+  index.ts`). Old implementations and compound exports not kept by the sg API
+  are deleted in the same PR; no compatibility branch that renders the old
+  visual layer.
+- **Adapters/wrappers are data/behaviour only.** Where sg lacks a prop needed
+  for visual fidelity and only a style override could reproduce it:
+  - move the call site to sg's native API and accept the sg visual baseline;
+    or
+  - record an explicit residual/delta for Owner (do not add a Keel restyle,
+    do not create a new local component, and do not open an upstream PR for
+    the 32 without Owner approval).
+- **Theme and icons:** `web/theme.solid-glass.json` stays stock; no palette
+  override to pass contrast. Icons use sg `IconName`; adapters map Keel names
+  through `glassIconName` (56/56 direct). New sg icons are not backfilled by
+  Keel glyphs.
+- **Single door:** all sg imports go through `web/src/ui/solid-glass.ts`;
+  `scripts/solid-glass-imports.mjs` and `scripts/kit-imports.mjs` stay green.
+- **Touch/a11y:** preserve accessible names/roles, keyboard/TUI behavior and
+  usable press targets. Do not scale/paint sg controls to fake a 44px target;
+  if sg's own touch behavior needs a wrapper, it must be layout-only and
+  recorded; otherwise record an accepted delta and verify phone reachability.
+  Keep test IDs where the sg API has them; where it does not, use layout-only
+  wrapper testID only if it adds no paint, or migrate selectors to
+  localized label/text/role as S2 did for shell rows.
+
+## 3. Component mapping (32 self-maintained components)
+
+Legend: **DR** = direct re-export after call-site migration; **TA** = thin
+adapter; **BW** = business layout wrapper; mapping shows Keel legacy API →
+`sg-v1.7.0` API. Every row deletes the old implementation in the same batch
+and updates `kit-manifest`/`preview-manifest`/registry/pages coverage/tests.
+
+**Pin/dependency note:** this table targets the currently pinned `sg-v1.7.0`.
+After the separate `sg-v1.7.1` bump (§9.4), `Tabs`/`CardTitle`/`CardDescription`
+gain `testID`s, Badge gains `info`, and `NativeShell` gains a collapseSidebar
+label; S3 batches run after that bump can keep those testIDs instead of
+wrapper/selector workarounds. If `sg-v1.8.0` ships a component family before a
+component is migrated, the batch follows the §9.5 wait gate (do not migrate
+against an older API or duplicate upstream work).
+
+### B1 — display/static (10)
+
+| Component | Keel legacy API (summary) | sg-v1.7.0 target | Disposition, mapping and gaps |
+|---|---|---|---|
+| `alert` | `variant: default\|destructive`; `title/description/children/action/icon`; `AlertTitle`, `AlertDescription` | `Alert({tone?: default\|info\|success\|warning\|destructive, title: string, description?, icon?, action?, children?, accessibilityLabel?, style?, testID?})` | **TA**. Map `variant`→`tone`; `title ?? ""`; forward events/content/a11y/testID. Delete `AlertTitle`/`AlertDescription` and migrate callers to props/children (or document if any kept as plain content). sg adds info/success/warning tones; destructive uses toneInk. No paint. |
+| `avatar` | `size: sm\|default\|lg\|number`; `src/name/fallback/children/a11y/testID`; `initialsOf` | `Avatar({name?, src?, size?: sm\|md\|lg\|xl, ring?, accessibilityLabel?, fallback?, children?, style?, testID?})` | **TA**. `default`→`md`; numeric sizes map to nearest token (24→`sm`, 32→`md`, 40→`lg`, other→`md`) or call sites migrate to named sizes; forward `ring`; delete `initialsOf` if its only caller is gone. Numeric-size visual delta recorded. |
+| `card` | `size: default\|sm`; `onPress`, hover/active/focus/focusable, selected; `CardHeader` `leading/title/description/action/headingTestID/titleTestID`; `CardContent/CardFooter` | `Card({children?, selected?, onPress?, accessibilityLabel?, style?, testID?})`; `CardHeader({children?, action?, style?})`; `CardTitle`/`CardDescription`/`CardContent`/`CardFooter` | **TA**. Map `CardHeader` title/description/leading into sg `CardHeader` + `CardTitle`/`CardDescription` (`leading` is content); drop `size="sm"` (no sg size; 8 product call sites remove it; padding delta accepted), unsupported hover/active/focus/focusable props migrate or record. No glassCard paint. |
+| `empty` | Compound `Empty` + `EmptyMedia({icon,tone})` + `EmptyTitle` + `EmptyDescription` + `EmptyContent` | `Empty({icon?, title: string, description?, action?, children?, style?, testID?})` | **DR** (export sg `Empty`; migrate call sites to data props). Delete the 4 compound parts; map `icon`→sg `icon`; `tone="brand"\|"danger"` has no sg Empty prop → accepted sg muted disc or caller content, recorded; custom actions→`action`/children; no Keel disc paint. High-density (20 files) — call-site migration is part of B1. |
+| `separator` | `orientation`, `label`, `decorative`, `accessibilityLabel`, `testID`, `children`, `style` | `Separator({orientation?, label?, style?})` | **DR**. Migrate `orientation`/`label`; drop `decorative`/`accessibilityLabel`/`children` (no current product uses; record a11y delta); sg has no testID on Separator → selector migration/layout-only wrapper if needed; no hairline paint. |
+| `skeleton` | `width`, `height`, `radius`, `lines`, `accessibilityLabel`, `testID`, `style` | `Skeleton({width?, height?, radius?, style?, testID?})` | **TA** for `lines` (compose N sg `Skeleton` in a gap-only layout wrapper when `lines > 1`; no paint) or call-site migration; sg has no `accessibilityLabel` and hides skeletons from AT → drop/record a11y delta; keep testID; delete old pulse paint. |
+| `spinner` | `size?: number`, `tint`, `accessibilityLabel`, `testID` | `Spinner({size?: sm\|md\|lg, tint?, accessibilityLabel?, decorative?, style?, testID?})` | **TA**. Map numeric size to token buckets (≤13 `sm`, ≤17 `md`, else `lg`; default 16→`md`/17); preserve tint/a11y/testID; note product uses 14/16/iconSize (visual delta accepted). No old ring paint. |
+| `progress` | `value?: number` (0–1), `tone: default\|danger`, `label`, `height`, `testID` | `Progress({value?: number, indeterminate?, label: string, height?, trackStyle?, indicatorStyle?, testID?})` | **TA**. Scale `value * 100`; preserve label/height/testID; `tone="danger"` has no sg counterpart → drop/record residual (no product tone usage found; product 2 files use value/label). Never pass Keel track/indicator styles. |
+| `kbd` | `keys?: string[]`, `label?`, `children`, `accessibilityLabel`, `testID`, `style`; `KbdCap` | `Kbd({label: string, style?})` | **TA**/call-site migration. Single label → sg `Kbd`; multi-key `keys` compose individual sg `Kbd`s with a plain `+` text separator (layout/text only) or migrate callers to joined label; delete `KbdCap` after call-site migration (no product KbdCap callers expected; confirm); testID/a11y wrapper or selector migration; record visual delta. |
+| `label` | `label?`, `required`, `disabled`, `invalid`, `children`, `testID`, `style` | `Label({text?, children?, required?, disabled?, error?, style?})` | **TA**. Map `label`→`text`, `invalid`→`error`; sg Label lacks `testID` → layout-only wrapper or selector migration; keep required/disabled; delete old text paint. |
+
+### B2 — forms (9) plus input-group evaluation
+
+| Component | Keel legacy API (summary) | sg-v1.7.0 target | Disposition, mapping and gaps |
+|---|---|---|---|
+| `field` | `Field({label,hint,error,required,disabled,children,orientation,a11y,testID,style})` + `FieldGroup` | `FormField({label?, required?, hint?, error?, disabled?, children?, style?, testID?})` (NOT `sg.Field`/`GlassField`) | **TA**. Map Keel `Field`→sg `FormField`; `orientation="horizontal"` has no sg support → migrate callers or record; `FieldGroup` has no sg counterpart → keep only as a layout-only gap wrapper or migrate to caller `View` gap (no paint). Delete old label/error styling. |
+| `input` | `size: sm\|default\|lg\|field`, `height`, `value/defaultValue`, `masked`, `invalid`, `disabled`, `multiline`, `maxLength`, `readonly`, `autoFocus`, `submitBehavior`, `onChange/onSubmit/onBlur`, `a11y`, `testID`, `focusStyle`, `style` | `Input({value?, defaultValue?, onChange?, onFocus?, onBlur?, placeholder?, icon?, trailing?, error?, invalid?, disabled?, size?: sm\|md, masked?, maxLength?, accessibilityLabel?, onSubmit?, testID?, style?})` | **TA**. Map `default`/`field`/`lg`→`md`, `sm`→`sm`; forward supported props/testID. Unsupported `height` (44px touch floor), `multiline` (use Textarea), `readonly`, `autoFocus`, `submitBehavior`, `focusStyle`, `icon`/`trailing` gaps → call-site migration and/or documented residual; do not pass Keel height/style override. Record sg 30/36 heights replacing Keel 24/28/32/34/44 touch delta; verify phone reachability. |
+| `textarea` | `value/defaultValue`, `placeholder`, `rows`, `autoGrow`, `maxLength`, `invalid`, `disabled`, `onChange`, `a11y`, `testID`, `style` | `Textarea({value?, defaultValue?, onChange?, onFocus?, onBlur?, placeholder?, rows?, height?, autoGrow?, maxHeight?, error?, invalid?, disabled?, maxLength?, accessibilityLabel?, testID?, style?})` | **DR**. Props are compatible; forward the sg props. Delete old kit field frame; migrate tests/harness. |
+| `checkbox` | `checked?`, `indeterminate?`, `onChange?`, `disabled?`, `label?`, `children?`, `a11y`, `testID`, `style` | `Checkbox = GlassCheckbox({label: string, detail?, checked: boolean, indeterminate?, onChange(bool), disabled?, first?})` | **TA**. `checked??false`; map label/detail (Keel has no detail; migrate rich `children` callers); sg has no testID/style/accessibilityLabel → layout-only wrapper for testID or selector migration; accepted sg row layout/34px/divider behavior; no old checkbox box paint. |
+| `switch` | `checked?`, `onChange?`, `disabled?`, `size: sm\|default`, `label?`, `children?`, `a11y`, `testID`, `style` | `Switch = GlassSwitch({label: string, detail?, checked: boolean, onChange(bool), disabled?, first?})` | **TA**. Same gaps as Checkbox; drop `size`/`children` via migration; testID wrapper/selector; accepted sg 34×20 row; no old track/thumb paint. |
+| `radio-group` | `value`, `options[{value,label,disabled}]`, `onChange`, `disabled`, `orientation`, `optionStyle`, `a11y`, `testID`, `style` | `RadioGroup({accessibilityLabel?, axis?: horizontal\|vertical, children?})` + `Radio = GlassRadio({label, detail?, checked, onChange, disabled?, current?})` | **TA** (compose sg `RadioGroup` + sg `Radio` per option). Map orientation→axis; optionStyle unsupported → migrate; testID wrapper; delete old nsh/base radio render; no paint. |
+| `select` | `items`, `value`, `defaultValue`, `open/defaultOpen/onOpenChange(event)`, `onChange`, `placeholder`, `size: sm\|default\|lg\|field`, `variant: default\|ghost`, `height`, `searchable/searchPlaceholder`, `disabled`, `invalid`, `placement/align`, `triggerLeading`, `renderItemLeading`, `a11y`, `testID`, `style` | `Select({items, value, onChange, placeholder?, accessibilityLabel: string, error?, disabled?, size?: sm\|md, width?, open?, onOpenChange(bool), testID?, style?, empty?})` | **TA**. Map `items` (`value/title/detail/icon/disabled`), value/onChange/placeholder/disabled/size/width/open/onOpenChange event→bool; `invalid`→`error` if string available; unsupported `defaultValue/defaultOpen/searchable/ghost/height/triggerLeading/renderItemLeading/placement/align` → call-site migration and explicit residual if needed; sg requires `accessibilityLabel`. No trigger/popup paint. |
+| `combobox` | `items`, `value[]`, `onChange`, `open/defaultOpen/onOpenChange(event)`, `multiple`, `query/onQueryChange`, `placeholder`, `size`, `height`, `disabled`, `invalid`, `cleanable`, `prefix/suffix`, `a11y`, `testID`, `inputTestID`, `empty` | `Combobox({items, value: string[], onChange, placeholder?, accessibilityLabel: string, multiple?, cleanable?, error?, disabled?, size?: sm\|md, width?, emptyLabel?, testID?, inputTestID?, style?})` | **TA**. Forward supported fields and IDs; drop controlled `query/onQueryChange` (sg owns filtering), `defaultOpen`, `height`, `invalid`, `prefix/suffix`, JSX `empty`, and event-shaped `onOpenChange` via call-site migration; record gap. No old field/popup paint. |
+| `number-input` | `value/defaultValue`, `min/max/step`, `steps: pair\|split`, `size`, `height`, `placeholder`, `invalid`, `disabled`, `readOnly`, `prefix/suffix`, `onValueChange/onSubmit/onFocus/onBlur`, `a11y`, `testID`, `style` | `NumberInput = GlassNumberInput({value: number\|null, onChange(number\|null), label: string, decrementLabel?, incrementLabel?, min?, max?, step?, disabled?, width?, style?})` | **DR**. Audit finds **0 product kit call sites** (only gallery/harness); update gallery/harness to sg's API and delete the old implementation. This supersedes the 2A "retained" status; dropped legacy props are accepted for product (none used), recorded in the batch/PR. |
+| `input-group` | Form group: `size: sm\|default\|lg\|field`, `height`, `invalid`, `disabled`, `children`, `a11y`, `testID`, `style`; `InputGroupInput/Textarea/Addon/Text/Button` | sg has only **AI InputGroup** in `kit/ai.tsx` (composer padding/gap; limited inputs/buttons); no single-line form parity | **Evaluation (not migrated in B2).** Do not substitute AI InputGroup. Compare contracts; record decision and draft upstream issue/PR + session brief. Keep current form InputGroup frozen until Owner decision/upstream tag; never pin an unreleased commit or invent a new local replacement. `password-input` stays blocked on this decision. |
+
+### B3 — navigation/layout (6) plus retained interface check
+
+| Component | Keel legacy API (summary) | sg-v1.7.0 target | Disposition, mapping and gaps |
+|---|---|---|---|
+| `breadcrumb` | Compound `Breadcrumb` + `BreadcrumbList/Item/Link/Page/Separator/Ellipsis` | `Breadcrumb({items: {label, icon?, onPress?}[], separatorIcon?, accessibilityLabel?, testID?, style?})` | **DR**. Migrate call sites to `items`; last item is current (non-pressable); delete the 6 compound exports; `materialInk`/size/disabled props on old parts are recorded/migrated; no crumb paint. |
+| `collapsible` | Compound `Collapsible({open,reveal,content,children,a11y,testID,style})` + `CollapsibleTrigger` | `Collapsible({open, onOpenChange(bool), title: string, description?, icon?, disabled?, reveal?, children?, accessibilityLabel?, testID?, style?})` | **DR**. Migrate call sites from child trigger to title/description/icon/children; delete `CollapsibleTrigger` and its 30 call-site refs; content stays mounted per sg; no header/panel paint. |
+| `scroll-area` | `children`, `horizontal`, `scrollbar`, `maxHeight`, `fade`, `contentStyle`, `a11y`, `testID`, `style` | `ScrollArea({children?, height?, maxHeight?, contentStyle?, accessibilityLabel?, testID?, style?})` (vertical; own thumb; fill parent if neither height nor maxHeight) | **DR** after call-site cleanup. Audit found no product `horizontal` usage; `scrollbar`/`fade` unsupported → migrate/record; preserve maxHeight/contentStyle/testID; verify parent-height/fill behavior in tests; no Keel scrollbar paint. |
+| `segmented` | `items{id,label,count?:string,icon?,disabled?,accessibilityLabel?}`, `value`, `disabled`, `onSelect`, `size`, `height`, `fullWidth`, `itemAccessibilityPrefix`, `a11y`, `testID`, `style` | `Segmented({items: NavItem[], value, onChange, accessibilityLabel?, testID?, style?})` | **DR** with call-site migration (`onSelect`→`onChange`, `count` string→number or drop, drop size/height/fullWidth/prefix). Delete old tray/indicator paint. If migration shows many unchanged call sites, a TA may only map names—no paint. |
+| `tabs` | Compound `Tabs` (`variant default\|line`, `wrap`, children), `Tab` (`selected`, `onPress`, `underline`, ...), `TabsContent` | `Tabs({items: NavItem[], value, onChange, variant?: pill\|underline, orientation?, scrollable?, accessibilityLabel?, testID?, style?})` + low-level `Tab` | **DR**. Migrate call sites to data API (`default`→`pill`, `line`→`underline`); delete `TabsContent`; caller renders the active panel conditionally (sg owns no content); keep low-level `Tab` only where sg's contract requires it inside native tabs; delete old indicator/tab paint; update 29-file call-site set and TUI selectors. |
+| `table` | `Table({bare?, columns?, accessibilityLabel?, testID?, style?})` + `TableColumns` context + `TableHeaderRow`, `TableBodyRow`, `Th`, `Td`; `table-layout.ts` template/geometry guards | `Table({children?, accessibilityLabel?, scrollable?, minWidth?, style?, testID?})` + `TableHeader/Body/Footer/Row/Head/Cell/Caption` (panel surface; flex/width cells; no `columns` template/`bare`) | **Spike first, then DR or BW.** Evaluate whether Keel's `columns` grid-template and `bare` can be expressed with sg `Table`/`TableHead`/`TableCell` `width`/`flex` without passing Keel override styles. Prefer migrating call sites to sg's native table API and accepting sg's panel baseline; if the template contract must remain, keep only a documented **business layout wrapper** (`table-layout.ts` guards/translate tracks to sg cell widths, no paint). Do not restore `glassCard` paint. Update `table-columns`, `table-geometry` and TUI tests; record any unresolvable gap for Owner. |
+
+### B4 — overlays (7)
+
+| Component | Keel legacy API (summary) | sg-v1.7.0 target | Disposition, mapping and gaps |
+|---|---|---|---|
+| `dialog` | `open?`, `onOpenChange(event {open,reason})`, `onClose?`, `title?`, `description?`, `children`, `footer`, `nav/navWidth`, `size: sm\|default\|lg`, `showClose`, `closeOnEscape`, `closeOnBackdropPress`, `fill`, `maxHeight`, `a11y`, `testID`, `style` | `Dialog({open, onOpenChange(bool)?, title: string, description?, icon?, children?, footer?, size?: sm\|md\|lg, width?, maxWidth?, maxHeight?, closeLabel?, animation?, role?, popupStyle?, backdropStyle?, testID?})` | **TA**. Map `size default`→`md`, event→boolean; forward title/description/footer/maxHeight/testID. `nav/navWidth`, `fill`, `showClose`, close flags lack sg props → no product `nav`/`fill` usage found; migrate/record. **Spike:** `command-palette` uses a titleless, no-close, zero-padding Dialog; sg Dialog always renders a title header/close. Evaluate using sg Dialog's native look vs recording residual; do not add a Keel modal paint layer. No old modal styling. |
+| `alert-dialog` | `open?`, `title?`, `description?`, `children`, `confirmLabel/cancelLabel`, `destructive?`, `size?` (ButtonSize), `onConfirm/onCancel`, `closeOnEscape/closeOnBackdropPress`, `a11y`, `testID`, `style` | `AlertDialog = ConfirmDialog({open, onOpenChange(bool)?, title: string, description?, icon?, tone?: default\|destructive, confirmLabel?, cancelLabel?, closeLabel?, onConfirm, onCancel?, children?, size?: DialogSize, width?, maxWidth?, maxHeight?, testID?})` | **TA**. `destructive`→`tone="destructive"`; map size to sg DialogSize; preserve confirm/cancel semantics (`onCancel` on dismissal) and `testID-*` parts; close flags unsupported record; delete old dialog/card paint. |
+| `sheet` | `open?`, `side?`, `onOpenChange(event)`, `onClose?`, `title?`, `description?`, `children`, `footer`, `showClose`, `closeOnEscape/closeOnBackdropPress/closeOnSwipe`, `a11y`, `testID`, `style`, `width?`, `fullscreen?` | `Sheet({open?, onOpenChange(bool)?, defaultOpen?, side?, title?, description?, icon?, children?, footer?, grabber?, fullscreen?, width?, closeLabel?, accessibilityLabel?, popupStyle?, backdropStyle?, testID?})` | **TA**. Map side/title/description/footer/width/fullscreen/testID; event→bool; unsupported close flags (sg uses its defaults) migrated/recorded; accepted sg grabber/insets; no old sheet/backdrop paint. |
+| `dropdown-menu` | `trigger?`, `children?`, `open?`, `onOpenChange(event)`, `placement/align/offset/margin`, `a11y`, `testID`, `style`; `DropdownMenuItem`, `DropdownMenuLabel` | `DropdownMenu({trigger, items?: MenuAction[], children?, open?, onOpenChange(bool)?, defaultOpen?, placement?, align?, offset?, popupStyle?, testID?})` + exported `MenuItem`/`MenuSeparator` | **TA** (prefer `items: MenuAction[]` for simple lists; map `DropdownMenuItem`→sg `MenuItem`, label→text/`MenuSeparator`). `danger`→`destructive`, `checked`/`disabled`/`shortcut` forward; event→bool; `menu`/margin gaps migrate; delete old popup/row styling. |
+| `context-menu` | `trigger?`, `menu?: JSX.Element`, `disabled?`, `open?`, `onOpenChange(event)`, `a11y`, `testID`, `style` | `ContextMenu({trigger, items?: MenuAction[], children?, open?, onOpenChange(bool)?, offset?, popupStyle?, testID?})` | **TA**. Map `menu`→children/`items`; event→bool; forward trigger/disabled semantics; delete old popup paint; update 2 call-site files. |
+| `command` | `items?: CommandItem[]`, `query/defaultQuery`, `onQueryChange`, `onSelect(id)`, `onHighlightChange`, `onCancel`, `placeholder`, `searchable/filterable`, `loading`, `autoFocus`, `maxHeight`, `header/footer/empty`, `a11y/searchA11y`, `searchSuffix`, `testID`, `style` | `Command({items: CommandAction[], placeholder?, emptyText?, query?, onQueryChange?, onSelect(item)?, accessibilityLabel?, searchAccessibilityLabel?, footer?, width?, style?, testID?})` | **TA** for supported props: map Keel items→`CommandAction` (`id/label/group/icon/hint/keywords/shortcut/disabled/checked/onSelect`), `onSelect(id)` derive from action, query/onQueryChange/placeholder/a11y/footer/testID. **Gap:** `autoFocus` (sg hardcodes false), `loading`, `searchSuffix`, `maxHeight`, JSX `empty`, `header`, `searchable/filterable`, `onCancel`, `onHighlightChange` are not sg props. `command-palette` uses autofocus/loading/suffix/cancel/empty/maxHeight; spike migrating to sg Command or record an Owner residual. Do not inject styles or fork a local palette visual layer. |
+| `tooltip` | `label?`, `children?`, `placement/align/delay/offset`, `open/defaultOpen`, `disabled`, `a11y`, `testID`, `style`; `TooltipText` | `Tooltip({content: string\|JSX.Element, children?, open?, onOpenChange(bool)?, placement?, align?, offset?, delay?, disabled?, accessibilityLabel?, style?, testID?})` | **TA**. Map `label`→`content`; event→bool; `defaultOpen` unsupported → migrate/record; `TooltipText`→sg `Tooltip` content usage; delete old bubble paint; keep `accessibilityLabel`/testID. |
+
+## 4. Retained components (7) — interface contracts and upstream judgment
+
+These keep their implementation (frozen: no new styling/variants). The table
+is the input for §9 upstream requests; batch B3 verifies the interfaces and
+adds/keeps contract tests without migrating them.
+
+| Component | Current Keel interface / real usage | sg-v1.7.0 status | Judgment | Minimal contract / acceptance if upstreamed |
+|---|---|---|---|---|
+| `input-group` | Form frame with `size`/`height`/`invalid`/`disabled`, `InputGroupInput/Textarea`, `Addon`, `Text`, `Button`; used in settings/accounts/bots forms | Only AI/composer `InputGroup` in `kit/ai.tsx`; different padding/structure/props | **Generic; upstream candidate (P1)**, but evaluate first in B2. Do not reuse AI variant as a forced substitute; keep frozen until decision/tag. | Title proposal: `feat(kit): form InputGroup parity (field frame, addons, buttons)`. Contract: one-line frame with size sm/md, invalid/disabled, focus-within frame, addon align, input/textarea with controlled/uncontrolled values; button size/icon. Acceptance: unit/TUI tests for focus/invalid/disabled/addons; Keel form call sites migrate by pinned tag only. |
+| `password-input` | Masked `InputGroup` + eye toggle state/a11y; used in login/credential flows | No direct component (only masked `Input` + trailing slot) | **Generic; upstream candidate (P1)**, blocked by InputGroup decision; keep frozen, no local restyle. | `feat(kit): add PasswordInput (masked input + reveal toggle)`. Contract: controlled/uncontrolled visibility, `onVisibleChange`, `autoComplete` default current-password, invalid/disabled, accessible toggle label switching show/hide, works with InputGroup/frame. Acceptance: masked/shown typing + focus + AT state tests; TUI label. |
+| `item` | Layout family `ItemGroup/Item/ItemMedia/ItemContent/ItemTitle/ItemDescription/ItemActions/ItemHeader/ItemFooter/ItemSeparator` with variants/sizes | No matching export | **Generic; upstream candidate (P1, highest reuse)**; keep frozen until upstream tag. | `feat(kit): add shadcn Item family`. Contract: layout-only rows, `variant default/outline/muted`, `size default/sm`, media icon/image via `IconName`, list semantics/roles, TUI text output; no selection/press state of its own. Acceptance: role/list/TUI tests + gallery coverage. |
+| `listbox` | Keyboard listbox/selection (`value/multiple/readOnly/activation/typeahead/Shift/Cmd+A`, groups/items/indicator) | No matching export (Select/Combobox are forms, not standalone list) | **Generic; upstream candidate (P1)**; keep frozen. | `feat(kit): add Listbox family`. Contract: single/multiple values, controlled/uncontrolled, arrow/Home/End/Page/typeahead/Shift/Cmd+A, orientation, disabled/readOnly, option roles/selected state, item indicator. Acceptance: keyboard + TUI tests, single/multiple/focus scenarios. |
+| `nav-stack` | `NavStack`/`NavPage`/`PageHeader` over `nsh/base` NavStack; route stack, back handling | No matching wrapper | **Generic; upstream candidate (P2, lower usage)**; keep frozen. | `feat(kit): add NavStack/NavPage/PageHeader wrapper`. Contract: state/initialRoutes/onChange/render pages, title/headerRight/backLabel/onBackPress/popOnBack, desktop/web header, TUI back. Acceptance: push/pop/back/header tests on native/TUI. |
+| `status` | Quiet dot + label with tones neutral/primary/success/warning/destructive/info; `StatusFact`/status rows use it | No matching export (`ui.Dot` is a demo atom; Badge is louder) | **Generic; upstream candidate (P1, high reuse)**; keep frozen. | `feat(kit): add Status (dot + label tone mark)`. Contract: label required, tone set, dot/label style slots only if no paint override, role/status + accessible label, empty-label a11y behavior, TUI text row. Acceptance: tone/contrast + TUI tests. |
+| `toolbar` | `Toolbar/ToolbarGroup/ToolbarSeparator/ToolbarItem/ToolbarOverflow` over `nsh/base`, priority folding/overflow | No matching export | **Generic; upstream candidate (P1)**; keep frozen. | `feat(kit): add Toolbar family with folding/overflow`. Contract: axis/disabled/a11y, groups priority/fold, items foldable/menu, separator, overflow trigger/menu, touch floor on phone, TUI roles. Acceptance: fold/overflow + disabled + TUI tests. |
+
+Keel keeps all seven frozen: no new variants/styles, no migration claim, and
+no parallel new local component. If the Owner decides an item is Keel business
+rather than generic, record that decision in this change's follow-up (and keep
+the existing Business composite contract) before changing code.
+
+## 5. Batch plan and independence
+
+Each batch is an independent PR/OpenSpec update with its own evidence and
+independent A/B/C axes plus fresh-context vision review; no batch merges from
+this planning change. Batch assignments for subagents are in `tasks.md`
+(only batch files, read the plan first, tick tasks and commit with marker +
+trailer after completion).
+
+| Batch | Components | Independent PR scope / key files | Exit criteria (in addition to §7 gates) |
+|---|---|---|---|
+| **B0 prerequisites** | none (shared) | `web/src/ui/kit/components/**` as-is lint/inventory guard; `scripts/` or kit test for no-style-override check; form contract matrix; selector/a11y/testID helpers; batch ownership/merge protocol; evidence/review runbook; retained/upstream register | Docs/guards/contract tests land; all 47 modules classified and guarded; B1–B4 can work without re-deciding; no product component migrated; no S2/S4 files touched. |
+| **B1 display** (10) | `alert`, `avatar`, `card`, `empty`, `separator`, `skeleton`, `spinner`, `progress`, `kbd`, `label` | Those 10 files + their tests/harnesses + their call-site screens + B1 manifest/preview/registry/pages entries (`web/kit/kit-manifest.tsx`, `preview/preview-manifest.tsx`, generated registries) | 10 components consume sg/no old paint; Empty compound deleted & call sites migrated; Card size/header mapping recorded; tests including TUI `basic`/`container`/`p1-*` updated; manifest/registry/pages clean; evidence `UNCOVERED=0`; A/B/C + vision PASS, P0/P1 zero. |
+| **B2 forms** (9 + eval) | `checkbox`, `combobox`, `field`, `input`, `number-input`, `radio-group`, `select`, `switch`, `textarea`; `input-group` evaluation | Those 9 files + tests/harnesses + form call-site screens + B2 manifest/preview/registry/pages entries; evaluation note for input-group/password-input (no implementation change) | 9 components consume sg/no old paint; NumberInput direct re-export via gallery/harness migration; form contract/prop gaps recorded (Input height/touch, Select/Combobox flags, Field orientation, Checkbox/Switch row); input-group evaluation + upstream draft/session brief; tests `form`/TUI/web updated; evidence/review PASS. |
+| **B3 navigation/layout** (6) | `breadcrumb`, `collapsible`, `scroll-area`, `segmented`, `tabs`, `table` | Those 6 files + tests/harnesses + call-site screens (work-navigation/settings/board/books) + B3 manifest/preview/registry/pages entries; retained-7 interface verification | 6 components consume sg or documented layout wrapper; compound parts deleted; Table spike/residual recorded; Tabs/ScrollArea/Collapsible/Breadcrumb/Segmented call sites migrated; retained-7 interfaces verified; tests incl. `p1-batch3`/`table-layout`/`table-geometry`/TUI updated; evidence/review PASS. |
+| **B4 overlays** (7) | `alert-dialog`, `command`, `context-menu`, `dialog`, `dropdown-menu`, `sheet`, `tooltip` | Those 7 files + tests/harnesses + overlay call-site screens (command-palette/settings/board/books/dialogs) + B4 manifest/preview/registry/pages entries | 7 components consume sg/no old paint; event/controlled semantics preserved; Command/Dialog gaps spike + residual recorded; tooltip/menu data migration; tests `overlay`/TUI/web updated; evidence/review PASS. |
+
+**Coverage check:** 10 + 9 + 6 + 7 = **32**; retained 7 are not forced into
+migration; `input-group` is an evaluation item inside B2, not a 33rd migration.
+
+**Parallelism:** all four batches may be developed in parallel after B0's
+guards/contracts are available, but merge is serialized (see §6). B0 should
+land before B1–B4 merge; each batch's PR rebases on latest main, regenerates
+its aggregator outputs, and re-runs its gates before review.
+
+**Per-batch upstream wait gate (`sg-v1.8.0`):** before implementing each batch,
+the assigned subagent checks the current upstream release/tags and the
+`#NSH-Solid-Glass` status for `sg-v1.8.0` Batch 1 component families (B0
+records the check command/contact and a waiting register). If a batch's
+component family is under active upstream development, that component is moved
+to **waiting** — do not start or merge a local migration for it against
+`sg-v1.7.0`, do not duplicate upstream work, and do not pin an unreleased
+commit. The remaining components in the batch may proceed; the waiting item's
+task says “等上游版本/标签后再接，不 pin 未发布 commit”. After a tagged
+release, a separate dependency-bump PR + the waiting batch task consume it.
+No specific overlap is assumed before confirmation.
+
+## 6. Conflict matrix, ownership and migration order
+
+Shared/hot files and protocol:
+
+- **Generated/aggregator files** (`web/kit/kit-manifest.tsx`,
+  `web/kit/preview/preview-manifest.tsx`, `web/kit/kit-registry.generated.tsx`,
+  `web/kit/preview/pages-coverage.generated.ts`/`.md`,
+  `web/kit/preview/preview-registry.generated.tsx`): every batch updates only
+  its own component entries, then regenerates. Because generated files are
+  whole-file outputs, **only one registry-touching PR merges at a time**:
+  recommended merge order **B0 → B1 → B2 → B3 → B4**; the next PR rebases and
+  re-runs `node web/kit/gen-registry.mjs` and `pages-coverage --check`.
+- **Kit barrel/type surfaces**: `web/src/ui/kit/components/index.ts` may be
+  edited by each batch only for its component exports; no cross-batch export
+  renames. `styles.tsx`/`tokens.ts` are S4: a batch may remove a helper only if
+  its own batch deleted the last caller and records it; shared helpers used by
+  other batches stay.
+- **Shared kit tests/harnesses**: `web/src/ui/kit/components/harness-*.tsx` and
+  `*.test.tsx` are mostly per-domain (`basic`, `container`, `form`, `overlay`,
+  `p0`, `p1-batch2`, `p1-batch3`, `p1-coverage`, `toolbar-followup`,
+  `alignment`, `input-group`). Batch owns the domain harness/test it changes
+  and edits only its component blocks; if a shared test must change across
+  batches, B0's ownership table assigns the single owner to avoid concurrent
+  edits. New tests are per batch.
+- **Product screens**: high-density call sites overlap S2-B/C/D
+  (`settings.tsx`, `settings-frame.tsx`, `work-navigation.tsx`,
+  `session-status-pane.tsx`, `App.tsx`, `books/*`, board overlays). B0 records
+  a per-batch file lock list from the actual call-site audit. Component files
+  and kit tests can be developed independently; screens owned by S2 slices wait
+  for that slice or rebase after it.
+- **S2 coordination:** S2-A (PR #547) touches shell files, not these component
+  implementations; B0/B4 may start after S2-A merges. B1/B2 settings screen
+  edits coordinate with S2-B; B1/B3 workspace/work-navigation edits with
+  S2-C; all preview/gallery manifest edits coordinate with S2-D (S2-D changes
+  `KitGallery`/`ComponentsPreview`; S3 re-generates after S2-D or S2-D merges
+  first). Do not edit S2's shell files or `resizable*` in any S3 batch.
+- **No cross-batch fixes:** if a batch discovers a problem in another batch's
+  component, it records a note in its PR/tasks and does not edit that
+  component; the owning batch handles it.
+
+## 7. Verification, tests, evidence and review contract (every batch)
+
+1. **Three-axis independent review** (implementer is not any axis):
+   - **A security/red team:** no permission/route/tenant/auth behavior change;
+     no new host/window/network/secret/dependency surface; event/controlled
+     semantics and a11y state preserved; temporary files/processes cleaned.
+   - **B functional/link red team:** real journeys for every migrated
+     component in its product screens (states: default/loading/empty/error/
+     permission-denied/disabled/success/press where applicable); no dead
+     control; call-site migrations preserve data/events/selection/dismissal;
+     TUI text/behavior checks; gallery links/registries intact.
+   - **C visual/device red team:** 390/768/1024/1440 × light/dark captures;
+     no overflow/clipping; touch targets/keyboard focus/accessible names;
+     no Keel style override on sg; contrast ≥4.5:1 on sg palette; TUI/web
+     parity as applicable; scroll owners and overlays correct.
+2. **Vision:** independent fresh-context vision reviewer compares generated
+   before/after images and reports PASS or P1/P2; P0/P1 must be zero before
+   "done" wording.
+3. **Evidence:** script-generated HTML/JSON report (`capture.mjs` style, not
+   hand-written), one row per changed file with before/after images or an
+   explicit allowed exemption; `UNCOVERED=0` by the project's changed-file
+   definition (not capture-row count); real packaged builds before/after on the
+   same fixtures/data/state; `sourceDirtyAtCapture` recorded; no `/tmp` paths
+   or production writes; evidence path recorded in the batch PR.
+4. **Commands/gates:** `nsh check` in `web` and `web/kit`; affected kit/TUI/web
+   suites (including `basic`, `container`, `form`, `overlay`, `p0`,
+   `p1-*`, `toolbar-followup`, `alignment`, `input-group`, `table-layout`,
+   `table-geometry`, settings/books/board/surfaces suites as applicable);
+   upstream `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs
+   --self-test` and `--root web/src/ui/kit` (full `--root web` keeps known
+   open-intelligent hits until follow-up; B0 records this, never silently
+   reports clean); `node scripts/solid-glass-imports.mjs --self-test --web
+   web`; `node scripts/kit-imports.mjs --web web`; `node web/kit/gen-registry.mjs
+   --check`; `node scripts/pages-coverage.mjs --check`; `kit-size-vocabulary`,
+   `kit-size-lint`, `kit-icon-lint`, `ui-alignment`, `theme-stock-equivalence`,
+   `table-columns`, `preview-boundary`, `web-tests-shards --check`;
+   `git diff --check`.
+5. **No style override check:** B0 adds/activates a guard or test that
+   migrated files do not pass Keel surface/ink/geometry/style helpers to sg
+   components (beyond caller-owned layout); review diff confirms no
+   `glassCard`/`glassPanel`/Keel token styling around sg components.
+6. **Commit/PR:** each batch branch commits with title marker
+   `🤖jixoai/keel@wedge1⌨️` and trailer `🤖 wedge1`; PR body starts with the
+   marker, includes `Refs #528 #485 #519`, states as-is rule, batch component
+   list/deletions/gaps, evidence path, gate results and open review items. No
+   merge by the implementer.
+
+## 8. Theme, icons, touch, a11y, testing and evidence specifics
+
+- **Theme:** `web/theme.solid-glass.json` stays stock; no token/theme edits in
+  S3 (S4 owns cleanup); contrast measured on sg palette and failing pairs
+  reported, not coloured in Keel.
+- **Icons:** sg `IconName` is the target; adapters use `glassIconName` for
+  Keel names (56/56 direct); `kit-icon-lint` stays green; no local glyph
+  fallback paths.
+- **Touch:** do not wrap/resize/paint sg controls to force 44px if that
+  changes sg visual geometry; evaluate sg's own touch behavior and record
+  accepted deltas/phone verification. Layout-only wrappers may carry testID or
+  spacing only if they add no paint.
+- **A11y/selectors:** preserve roles, accessible names, expanded/selected/
+  disabled/invalid states, keyboard/TUI navigation. When sg lacks testID
+  (e.g., Label/Checkbox/Switch/Separator/parts), either wrap with a no-paint
+  View testID or migrate tests to localized label/text/role selectors; update
+  affected TUI/web tests in the same batch. Never add Keel visual styling for a
+  stable selector.
+- **Testing rule:** each migrated component must have a TUI/web test for its
+  default/error/disabled/press states and call-site journey coverage in its
+  product screen; gallery entries reflect the new API; deleted compound
+  symbols are absent from manifests/registries/types/tests.
+- **Evidence size:** per batch, include the component matrix (all states ×
+  390/768/1024/1440 × light/dark as applicable), affected screen journeys, and
+  before/after per changed file; `UNCOVERED=0`.
+
+## 9. 上游贡献/沟通（Owner 追加方向，planning only）
+
+**Rules recorded (not executed in this change):**
+
+- The **32 upstream-existing components** are Keel consumption migrations only;
+  Keel does not open upstream PRs for them. If a legacy gap cannot be consumed
+  as-is, migrate the call site to sg's native contract and record an accepted
+  delta/residual for Owner; do not add a local restyle and do not open an
+  upstream PR without Owner confirmation. Because `sg-v1.8.0` Batch 1 component
+  families are in development, any of the 32 whose sg counterpart is under
+  active upstream family work is a **wait item** (see §9.5): do not migrate it
+  against `sg-v1.7.0` or duplicate upstream work; wait for the tagged release.
+- For the **7 retained components** and **S2 NativeShell gaps**, each item is
+  judged below. Generic components should be offered upstream first; Keel-side
+  tasks wait for an upstream release/tag before integrating and **must not pin
+  an unreleased commit** or hard-build a new local replacement meanwhile.
+- **Do not modify the upstream repository, open issues/PRs, or send session
+  messages now.** After Owner confirms, a subagent may open issues/PRs against
+  `jixoai/nsh-solid-glass` or send the briefing below to the `#NSH-Solid-Glass`
+  session. Each contribution must include Keel's real usage, proposed API,
+  tests and acceptance.
+
+### 9.1 Recommended upstream contribution list
+
+`sg-v1.8.0` Batch 1 component families are in development but their scope is
+**not verified**; the column “v1.8.0 coverage” is deliberately **待向
+#NSH-Solid-Glass 确认，不假设** for every item (see §9.5 and the briefing).
+If upstream confirms coverage, the Keel request becomes a wait/consume item
+(no duplicate PR); if not, the proposal below stays.
+
+| Priority | Item (Keel / sg) | Proposed issue/PR title | Minimal contract | Acceptance / evidence | v1.8.0 coverage |
+|---|---|---|---|---|---|---|
+| P0 | S2 NativeShell: collapse write-through | `feat(NativeShell): add onCollapsedChange and controlled collapsed` | `collapsed?: boolean`, `onCollapsedChange?: (collapsed: boolean) => void`; controlled/uncontrolled parity with `defaultCollapsed`; mount hydration must not fire a spurious change; keep existing behavior when props absent. | Test toggling persists via callback, controlled prop updates sidebar, initial restore no callback; S2-C can replace its residual. Keel usage: `web/App.tsx`/`nav-state.ts` (S2 plan §8 item 1). | 待确认，不假设 |
+| P0 | S2 NativeShell: TUI built-in controls | `feat(NativeShell): terminal-accessible/replaceable/hide built-in collapse & appearance controls` | On terminal, built-in collapse/appearance controls expose readable labels/roles and are focusable/pressable via tests; allow labels override, replaceable slots (or `hideBuiltInControls`/explicit terminal variant) without breaking desktop. | TUI test can address controls by label/role and activate; default labels localized; desktop/web visual unchanged. Keel usage: TUI shell tests (S2 plan §8 item 6). | 待确认，不假设 |
+| P1 | `item` family (retained) | `feat(kit): add shadcn Item family` | `ItemGroup/Item/ItemMedia/ItemContent/ItemTitle/ItemDescription/ItemActions/ItemHeader/ItemFooter/ItemSeparator`; layout-only, variants default/outline/muted, sizes default/sm, roles/list semantics, `IconName` media, no selection/press state. | sg tests for roles/TUI text/gallery coverage; Keel `p1-batch2` Item tests migrate by tag. Usage: `web/src/ui/kit/components/item.tsx` and product rows. | 待确认，不假设 |
+| P1 | `toolbar` family (retained) | `feat(kit): add Toolbar family with priority folding/overflow` | `Toolbar/ToolbarGroup/ToolbarSeparator/ToolbarItem/ToolbarOverflow`; axis/disabled/a11y, group priority/fold unit/none, item menu/foldable, overflow trigger/menu, phone 44px targets, TUI roles. | Tests for fold/overflow/disabled/press, touch floor, TUI; Keel `toolbar-followup`/`p1-batch2` tests migrate by tag. | 待确认，不假设 |
+| P1 | `listbox` family (retained) | `feat(kit): add Listbox family` | `Listbox/ListboxItem/ListboxItemIndicator/ListboxGroup/ListboxGroupLabel/ListboxSeparator`; controlled/uncontrolled single/multiple, readOnly/disabled, orientation, activation, typeahead, Shift range, Cmd/Ctrl+A, roles/selected/indicator. | Keyboard + TUI tests for all interactions; Keel listbox usage/tests by tag. | 待确认，不假设 |
+| P1 | `status` (retained) | `feat(kit): add Status dot+label mark` | `Status({label, tone?: neutral\|primary\|success\|warning\|destructive\|info, accessibilityLabel?, testID?})`; role status, dot+word tint, no label empty a11y behavior, TUI text row. | Contrast + TUI tests; Keel `StatusFact`/status usages migrate by tag. | 待确认，不假设 |
+| P1 | `input-group` form parity (retained; evaluate in B2) | `feat(kit): add form InputGroup parity (field frame/addons/buttons)` | Single-line form frame (size sm/md/touch, invalid/disabled, focus-within), `InputGroupInput/Textarea` with controlled/uncontrolled, addons inline/block, text, button sizes/icons; separate from or a form mode of AI InputGroup with no breaking composer change. | Tests for focus/invalid/disabled/addons/keyboard/TUI; Keel form call sites migrate by tag. Do not break AI InputGroup consumers. | 待确认，不假设 |
+| P1 | `password-input` (retained; after InputGroup) | `feat(kit): add PasswordInput masked field with reveal toggle` | Builds on masked Input/form frame; controlled/uncontrolled visibility, `onVisibleChange`, `autoComplete` default current-password, invalid/disabled, accessible toggle label show/hide, optional custom trailing child. | Typing/masking/focus/toggle AT tests + TUI label; Keel login/credential call sites migrate by tag. | 待确认，不假设 |
+| P2 | `nav-stack` (retained) | `feat(kit): add NavStack/NavPage/PageHeader wrapper` | `NavStack` state/initialRoutes/onChange/render pages; `NavPage` title/headerRight/header/backLabel/onBackPress/popOnBack; `PageHeader` desktop/web header; native/TUI back semantics. | Push/pop/back/header tests on native/TUI; Keel nav-stack usage/tests migrate by tag. | 待确认，不假设 |
+| P2 | S2 NativeShell: draft bottom bar (optional) | `feat(NativeShell): allow hiding the mobile bottom bar per route` | A prop/slot to keep mobile mode/drawer while suppressing the bottom bar (or a documented `mobileNav` shape) so draft pages do not show it; no regression to 3+More. | Test at 390 with hidden bar + drawer intact; Keel draft route uses it after tag. | 待确认，不假设 |
+
+**Why these are upstream vs Keel:** all 7 retained items are generic,
+reusable component/interface contracts with no Keel domain data; keeping them
+long-term in Keel would recreate a second UI library. `input-group`/`password-
+input`/`item`/`listbox`/`status`/`toolbar` have substantial design contracts
+and tests, so propose them as kit additions; `nav-stack` is a thinner wrapper
+over `nsh/base` so it is P2. S2 NativeShell gaps are P0 because S2 already
+has recorded residuals. If upstream declines an item after evaluation, the
+fallback is an explicit Keel business-composite retention decision by Owner,
+not a silent fork.
+
+### 9.2 Scheduling and process (after Owner confirmation only)
+
+1. Owner confirms which items to prioritize and where to communicate
+   (GitHub issues/PRs vs `#NSH-Solid-Glass` session).
+2. A subagent opens the issues/PRs using the titles above (one issue per
+   item; PRs only where a small, well-scoped implementation is ready) and
+   includes the minimal contract, Keel usage/file references, tests and
+   acceptance. For P0, attach the S2 residual context from
+   `keel-s2-sg-shell`.
+3. For each item, the upstream PR must pass sg checks/tests and add TUI/web
+   evidence on the sg side; no Keel-specific styling or domain logic is sent
+   upstream.
+4. After an upstream **version/tag** ships, a Keel follow-up task (outside
+   this planning change) bumps the pin in a separate dependency PR and then
+   migrates/replaces the retained component or clears the S2 residual. Never
+   pin an unreleased commit; never hard-build a parallel local replacement
+   while waiting.
+5. Keel-side task wording for waiting items: “等上游版本/标签后再接，不 pin 未发布
+   commit” — recorded in `tasks.md` for each retained/S2 item.
+
+### 9.3 Ready-to-send `#NSH-Solid-Glass` session briefing
+
+> 我们是 Keel（jixoai/keel），S1 已完成 Button/IconButton/Badge 原样消费，
+> S2 已确认 NativeShell/AppShell 路线，S2-A 在做 shell。现在准备 S3 组件迁移，
+> 想和上游确认这几类通用组件的去向（Keel 暂不自行造新实现，先等你反馈/版本）：
+>
+> 1) NativeShell：希望补 `onCollapsedChange`/controlled collapsed（P0，解
+>    S2 折叠持久化）；以及终端可读/可替换/隐藏 collapse-appearance 内置控件
+>    （P0，解 TUI icon-only 缺口）。
+> 2) 通用组件：`Item` 家族、`Toolbar`（priority/fold/overflow）、`Listbox`
+>    键盘选择、`Status`（dot+label）、表单 `InputGroup`（单行字段 + addon/
+>    button，注意现有 AI InputGroup 语义不同，请不要破坏 composer 消费者）、
+>    `PasswordInput`（masked + reveal），以及较低优先的 `NavStack`/
+>    `NavPage`/`PageHeader`。
+> 3) 每个项的 Keel 真实用法、最小契约、测试与验收已在 Keel 的
+>    `openspec/changes/keel-sg-component-migration/design.md` §9 列出；
+>    需要的话我们可以按项开 issue 或 PR，也可以按你们节奏排期。
+> 4) 已看到 `sg-v1.7.1`（PR #80, tag `d1f1645`）修复 #79/#78/#76，感谢；
+>    我们会在 S2-A 之后走单独的 pin bump 验收。想确认 **`sg-v1.8.0` Batch 1
+>    component families 的范围**：是否覆盖上面 7 个缺项（Item/Toolbar/
+>    Listbox/Status/InputGroup/PasswordInput/NavStack）或 32 个已有组件里的
+>    哪些族？在你们给出发布说明/标签前，Keel 不会假设覆盖，也不会 pin 未发布
+>    commit 或重复造本地实现；若已在做我们会标为 wait 并等 tag。
+> 5) Keel 侧原则：等上游版本/标签后再接，不 pin 未发布 commit；不过度在
+>    Keel 本地重画样式。32 个 sg 已有组件只做消费迁移，不麻烦上游开 PR。
+
+### 9.4 `sg-v1.7.1` released fixes — separate dependency bump after S2-A
+
+`sg-v1.7.1` (PR #80, tag `d1f1645`) is published but **not** pinned by this
+change. After S2-A (#547) merges, a separate dependency-bump PR should pin
+`sg-v1.7.1` and verify the fixes as acceptance items (this also feeds S3):
+
+| Upstream fix | Benefit for Keel / S3 | Bump acceptance |
+|---|---|---|
+| #79 reactive Badge/Dot/Button appearance props | Theme/appearance switches re-render those props without remount; S1/S2 visual baseline stays stable | Light/dark + runtime appearance toggle capture for Badge/Button/Dot; no stale prop snapshot; existing S1 contrast checks stay >=4.5 |
+| #78 Badge `info` tone | Keel can map/consume `info` directly in S1 adapters/gallery | Badge `info` tone renders/contrast in light/dark; no Keel tone override |
+| #78 NativeShell `collapseSidebar` label | TUI/a11y control label available; narrows S2's built-in-control gap | NativeShell sidebar collapse control has localized label in TUI/a11y tests; record what remains of the two P0 gaps |
+| #78 Tabs/CardTitle/CardDescription `testID`s | Reduces S3 selector gaps for B1 Card and B3 Tabs (can keep testIDs instead of wrapper/selector migration) | CardTitle/CardDescription/Tabs testIDs resolve in web/TUI tests after bump; S3 batches may rely on them once pinned |
+| #76 monitor / arrow-up-right / log-out icons | More sg `IconName`s for product/gallery without Keel glyph fallback | `kit-icon-lint`/icon alias tests pass; product uses direct sg names; no fallback |
+
+Bump PR also updates `NOTICE`/smoke `SG_VERSION`, re-runs web/kit gates and
+theme-stock-equivalence; `sg-v1.7.1` tag must be pinned (never an untagged
+main). This planning PR does not touch the pin.
+
+### 9.5 `sg-v1.8.0` Batch 1 component families — waiting policy (no assumptions)
+
+- Upstream is developing `sg-v1.8.0` Batch 1 component families; **no verified
+  release notes/scope** were inspected for this plan. Do not assume which of
+  the 32 components or 7 retained items v1.8.0 covers.
+- **Per-batch gate (B0 establishes the check + register):** before starting or
+  merging any B1–B4 component, check upstream tags/releases and ask the
+  `#NSH-Solid-Glass` session for current v1.8.0 Batch 1 scope. If a component
+  family is under active upstream development, move that component to the
+  **waiting register**: do not migrate it against `sg-v1.7.0`, do not duplicate
+  upstream work, and do not pin an unreleased commit. Its Keel task reads
+  “等上游版本/标签后再接，不 pin 未发布 commit”.
+- For the 7 retained items, the question to upstream is: which of
+  `input-group` (form parity), `item`, `listbox`, `nav-stack`,
+  `password-input`, `status`, `toolbar` are planned in v1.8.0 Batch 1 or later?
+  Until answered, the §9.1 proposals remain drafts and none is assumed covered.
+- **Provisional wait-candidate register (not a coverage claim):** from the
+  structural gaps recorded in §3, the components most likely to be affected if
+  upstream reworks their families are `empty` (compound→data), `tabs`,
+  `breadcrumb`, `collapsible`, `dropdown-menu`, `context-menu` (compound→data),
+  `command`, `dialog`, `card` (header/testIDs), `table` (columns/bare),
+  `input`, `select`, `combobox`, `number-input`, `checkbox`, `switch`,
+  `progress`, `skeleton`, `scroll-area`, `label`, `separator`. B0 records this
+  as a check list, not as proof; only upstream confirmation + a released tag
+  moves an item to waiting/consume. No component is skipped merely because it
+  appears here, and no component is assumed covered by v1.8.0 without evidence.
+- After a tagged release, a separate dependency-bump PR pins it (with
+  NOTICE/SG_VERSION/gates) and the waiting task consumes it; no untagged pin,
+  no parallel local implementation while waiting.
+
+## 10. Explicit non-goals and residuals
+
+- S2 shell (`keel-s2-sg-shell`) and its S2-A PR #547: not duplicated here.
+- `resizable.tsx`/`resizable-pane.tsx`/workspace/sidebar/settings-shell layout
+  files: S2/S4; untouched.
+- S4 deletion of `tokens.ts`/`styles.tsx`/materials/preview old kit: deferred;
+  only helpers proven unused by a batch can be removed there.
+- `web/src/open-intelligent/**` (vendored `open-intelligent-nsh`) follow-up:
+  unresolved; not in the 47-module migration.
+- API gaps recorded for Owner (no silent local workaround): Command palette
+  props (`autoFocus`/`loading`/`searchSuffix`/`maxHeight`/`empty` JSX),
+  titleless/no-close Dialog for command-palette, Table `columns`/`bare` vs sg
+  Table, Card `size="sm"`/hover-style props, Input 44px touch height/
+  multiline/readonly/autoFocus/submitBehavior, Select/Combobox legacy flags,
+  Checkbox/Switch row semantics, ScrollArea horizontal/scrollbar/fade (no
+  current product horizontal usage), Progress tone, Skeleton a11y/lines,
+  Label/Separator testID gaps, NumberInput prop loss (0 product kit callers).
+  Decide per batch: migrate call sites to sg native contract or record accepted
+  delta; do not add Keel restyle.
+- Upstream issue/PR creation and session messaging are not done here; only the
+  plan in §9 is recorded. `sg-v1.7.1` bump is a separate dependency PR after
+  S2-A (not this change); `sg-v1.8.0` Batch 1 coverage/scope is unverified and
+  awaits `#NSH-Solid-Glass` confirmation, with waiting items pinned only after
+  a released tag.
