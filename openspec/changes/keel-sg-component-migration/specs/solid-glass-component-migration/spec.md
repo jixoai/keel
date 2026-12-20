@@ -4,20 +4,19 @@
 
 Define S3 of Keel's Solid Glass adoption: migrate the remaining kit components
 that have a `sg-v1.7.0` counterpart as-is in independent reviewable batches,
-keep the 7 retained interfaces explicit, and record the upstream contribution
-path without changing upstream or the sg pin. Refs #528, #485, #519.
+keep the 6 retained interfaces (plus `toolbar` wait/consume) explicit, and
+record the upstream contribution path without changing upstream or the sg pin.
+Refs #528, #485, #519.
 
 ## ADDED Requirements
 
 ### Requirement: S3 inventory and scope are exact
 
-The change MUST record the verified 47-component kit inventory as 8 already
-consuming sg, 32 to migrate, and 7 retained. The 32 MUST cover every component
-Keel still self-maintains while `sg-v1.7.0` exports a counterpart; the 7
-retained MUST keep their current implementations and MUST NOT be forced into
-migration. Shell work stays in `keel-s2-sg-shell`, `resizable*`/legacy shell
-files stay in S2/S4, and `web/src/open-intelligent/**` is a follow-up outside
-this inventory.
+The change MUST record the 47-component inventory as 8 already consuming sg,
+32 to migrate, 6 retained and `toolbar` wait/consume (upstream PR #81). The 32
+MUST cover every component Keel self-maintains while `sg-v1.7.0` exports a
+counterpart; the 6 retained MUST stay frozen, and `toolbar` MUST wait for the
+upstream tag without a duplicate local family.
 
 #### Scenario: the 47-module split is verified
 
@@ -31,10 +30,24 @@ this inventory.
   `label`, `number-input`, `progress`, `radio-group`, `scroll-area`,
   `segmented`, `select`, `separator`, `sheet`, `skeleton`, `spinner`, `switch`,
   `table`, `tabs`, `textarea`, `tooltip`
-- **AND** the 7 retained modules are `input-group`, `item`, `listbox`,
-  `nav-stack`, `password-input`, `status`, `toolbar`
+- **AND** the 6 retained modules are `input-group`, `item`, `listbox`,
+  `nav-stack`, `password-input`, `status`; `toolbar` is wait/consume because
+  upstream PR #81 (OPEN, no tag) adds `Toolbar`/`ToolbarGroup`/
+  `ToolbarSeparator` in `src/sg/kit/toolbar.tsx`
 - **AND** `styles.tsx`, tests, fixtures and harness files are not counted as
   component modules
+
+#### Scenario: the CI disposition guard is evolvable
+
+- **WHEN** B0 adds its kit inventory/dual-export guard
+- **THEN** it asserts exactly 47 component modules, every module has a
+  disposition (consumed / migrating / retained / waiting), and no dual export
+  or stale compound export exists
+- **AND** it does NOT freeze the current 8/32/6+1 partition as a permanent CI
+  constant; after B1/B2/B3/B4 land, modules move between dispositions while the
+  47 total and the classification requirement stay true
+- **AND** the planning snapshot remains documentation, not a frozen count
+  assertion
 
 #### Scenario: scope boundaries stay out
 
@@ -88,6 +101,39 @@ delete the old facade.
   private path); thin adapters/business wrappers state the exact legacy
   props/behaviour they preserve; retained components are not claimed migrated
 
+### Requirement: A11y and testIDs are preserved without paint
+
+Keel MUST preserve accessible names, roles, state and call-site testIDs for
+migrated components. Where sg v1.7.0 lacks a prop, the batch MUST use a
+no-paint wrapper, migrate selectors to localized label/text/role, or record an
+explicit Owner residual; silent a11y/testID loss is forbidden. `Empty` MUST be
+a thin adapter, not a direct re-export, because sg `Empty` has no
+`accessibilityLabel` and product call sites pass one.
+
+#### Scenario: Empty keeps its accessible labels
+
+- **WHEN** B1 migrates `empty`
+- **THEN** the 46 product `<Empty accessibilityLabel>` call sites keep an
+  accessible label via a no-paint wrapper/thin adapter (or an explicit Owner
+  residual if wrapper semantics are wrong), and `EmptyMedia/Title/Description/
+  Content` testIDs are migrated or explicitly recorded
+- **AND** compound parts are removed from the barrel/manifests/registries; no
+  Keel visual styling is added to reproduce them
+
+#### Scenario: other a11y pressure points are handled per batch
+
+- **WHEN** a batch touches Skeleton, Checkbox, Switch, Dialog, DropdownMenu or
+  ContextMenu
+- **THEN** it records and handles the audit pressure points (Skeleton 57,
+  Checkbox 3, Switch 5, Dialog 2, DropdownMenu 5, ContextMenu 2 custom
+  `accessibilityLabel`/testID call sites) with a no-paint wrapper, selector
+  migration, or explicit Owner residual
+- **AND** the no-paint wrapper carries only layout/a11y attributes/testID; it
+  adds no colour, surface, ink, border, radius, shadow, typography or geometry
+  override on sg
+- **AND** A/B/C + vision review verifies no accessible-name/role/testID
+  regression in its product screens
+
 ### Requirement: No dual exports and old implementations are deleted
 
 Each batch MUST delete the old Keel implementation(s) it replaces in the same
@@ -134,12 +180,15 @@ rewrite, and no batch edits another batch's components or shell files.
   `radio-group`, `select`, `switch`, `textarea` (9) plus the `input-group`
   evaluation
 - **AND** B3 covers `breadcrumb`, `collapsible`, `scroll-area`, `segmented`,
-  `tabs`, `table` (6) plus retained-interface verification
+  `tabs`, `table` (6) plus retained/waiting-interface verification
 - **AND** B4 covers `alert-dialog`, `command`, `context-menu`, `dialog`,
   `dropdown-menu`, `sheet`, `tooltip` (7)
-- **AND** B0 shared prerequisites land first and cover as-is lint/inventory
-  guard, selector/a11y/touch contract, form contract matrix, ownership/merge
-  protocol, evidence/review runbook and retained/upstream register
+- **AND** B0 shared prerequisites land first and cover the advisory as-is lint
+  baseline, evolvable inventory/dual-export guard, selector/a11y/touch
+  contract, form contract matrix, intra-kit/shared-screen ownership and merge
+  protocol, evidence/review runbook and retained/waiting/upstream register
+- **AND** B4 may merge before B3 (B4 does not depend on B3; B3 waits for S2-C),
+  while B4's settings call sites remain gated by S2-B
 
 #### Scenario: a batch is independently reviewable
 
@@ -155,39 +204,59 @@ rewrite, and no batch edits another batch's components or shell files.
   (visual/device) reviews plus fresh-context vision review PASS with P0/P1
   zero before "done" wording
 - **AND** each batch runs `nsh check` web+kit, affected TUI/web/kit suites,
-  sg consumer lint self-test plus `--root web/src/ui/kit` (full `--root web`
-  has known open-intelligent hits recorded, not silently claimed clean),
   import/registry/pages/theme/size/icon/alignment/table/preview/shards gates
   and `git diff --check`
+- **AND** consumer lint is scoped correctly: B0 is advisory with 2 expected kit
+  hits; B2's exit gate makes `--root web/src/ui/kit` clean; `--root web` then
+  shows only the 2 recorded open-intelligent hits until the follow-up. Because
+  `--root` takes one root, the commands run as separate invocations.
+
+#### Scenario: B4 does not break frozen toolbar
+
+- **WHEN** B4 migrates `dropdown-menu` before B3 or before toolbar consumes
+  upstream PR #81
+- **THEN** B4 keeps the legacy `DropdownMenu`/`DropdownMenuLabel`/
+  `DropdownMenuSeparator` parts and event-shaped `onOpenChange`, `margin` and
+  `accessibilityLabel` used by `toolbar`, or grants an explicit toolbar
+  exception
+- **AND** `toolbar-followup` tests stay green; B0 records the intra-kit
+  dependency owner so no later batch can break it silently
 
 #### Scenario: high-density component gaps are recorded per batch
 
 - **WHEN** a component's sg API differs structurally from Keel's API
 - **THEN** the batch records the exact gap and migration choice (call-site
-  migration or accepted delta/residual) for at least: Empty compound→data
-  props; Tabs/Breadcrumb/Collapsible/DropdownMenu/ContextMenu compound→data;
+  migration or accepted delta/residual) for at least: Empty compound→data +
+  missing `accessibilityLabel` (46 call sites → TA/no-paint wrapper);
+  Tabs/Breadcrumb/Collapsible/DropdownMenu/ContextMenu compound→data;
   Command missing `autoFocus`/`loading`/`searchSuffix`/`maxHeight`/`empty`
-  JSX; Dialog required title/always-visible close vs command-palette;
-  Card `size="sm"`/header props; Table `columns`/`bare`; Progress 0–1 vs
-  0–100; Skeleton `lines`/a11y; Checkbox/Switch row semantics; Select/
-  Combobox/Input/NumberInput prop gaps; ScrollArea vertical-only
-- **AND** table is not omitted: B3 includes a Table spike and either migrates
-  call sites to sg Table parts or keeps only a documented no-paint business
-  layout wrapper, with `table-columns`/`table-geometry` tests updated
+  JSX; Dialog required title/always-visible close vs command-palette; Card
+  `size="sm"`/header props; Table `columns`/`bare` vs PR #81 `DataTable`;
+  Progress 0–1 vs 0–100; Skeleton `lines`/a11y; Checkbox/Switch row semantics
+  + a11y; Select/Combobox/Input/NumberInput prop gaps (`icon`/`trailing` are
+  sg additions, not gaps); ScrollArea vertical-only vs PR #81 `Scrollbar`;
+  Sheet vs PR #81 `Drawer`; ContextMenu missing `disabled`/`accessibilityLabel`
+- **AND** table is not omitted: B3 includes a Table/DataTable spike and either
+  migrates call sites to sg Table parts or keeps only a documented no-paint
+  business layout wrapper, with `table-columns`/`table-geometry` tests updated
 
 ### Requirement: Retained components keep explicit interfaces and are not force-migrated
 
-The 7 retained components MUST stay implemented as-is (frozen: no new styles
+The 6 retained components MUST stay implemented as-is (frozen: no new styles
 or variants, no migration claim) and MUST each have a documented interface
-contract, consumer usage and upstream-vs-Keel decision. B3 verifies the
-interfaces and tests without migrating them.
+contract, consumer usage and upstream-vs-Keel decision. `toolbar` MUST be
+wait/consume on upstream PR #81, not a retained/upstream-draft item. B3
+verifies the interfaces and tests without migrating them.
 
 #### Scenario: retained interfaces are documented and guarded
 
-- **WHEN** the retained table or batch B3 evidence is read
+- **WHEN** the retained/waiting table or batch B3 evidence is read
 - **THEN** `input-group`, `item`, `listbox`, `nav-stack`, `password-input`,
-  `status`, `toolbar` each have their current exported interface, real usage,
+  `status` each have their current exported interface, real usage,
   sg-v1.7.0 absence/difference and decision recorded
+- **AND** `toolbar` is recorded as wait/consume (upstream PR #81 adds
+  `Toolbar`/`ToolbarGroup`/`ToolbarSeparator`; no tag yet) with no duplicate
+  family draft and no branch/commit pin
 - **AND** B3 does not delete or restyle them and no batch claims they are
   migrated
 - **AND** existing retained-tests remain green (`p1-batch2`, `input-group`,
@@ -196,25 +265,31 @@ interfaces and tests without migrating them.
 ### Requirement: Upstream contribution is planned, not executed here
 
 The 32 upstream-existing components MUST be consumption-only (no upstream
-PRs). The 7 retained components and S2 NativeShell gaps MUST be evaluated as
-upstream candidates; the planning PR MUST NOT modify upstream, open issues/PRs
-or send session messages. Accepted items wait for a released tag; no
-unreleased pin or parallel local replacement.
+PRs). The 6 retained components, `toolbar` wait/consume and S2 NativeShell gaps
+MUST be evaluated as upstream candidates; the planning PR MUST NOT modify
+upstream, open issues/PRs or send session messages. Accepted items wait for a
+released tag; no unreleased pin or parallel local replacement.
 
 #### Scenario: the upstream list is actionable and correctly scoped
 
 - **WHEN** `design.md` §9 is read
 - **THEN** it states the 32 are consumption-only (no upstream PRs)
-- **AND** it lists all 7 retained items with priority, title, minimal
+- **AND** it lists the 6 retained items with priority, title, minimal
   contract, acceptance and Keel usage/tests, plus the S2 NativeShell P0 gaps
   (`onCollapsedChange`/controlled collapse; TUI-readable/replaceable/hide
   collapse-appearance controls) and the optional draft-bottom-bar request
+- **AND** it records `toolbar` as wait/consume because upstream PR #81 already
+  adds `Toolbar`/`ToolbarGroup`/`ToolbarSeparator`, with no duplicate family
+  draft; only a priority/folding/overflow extension may be proposed if the
+  released family lacks it
+- **AND** it records PR #81's `DataTable`/`Scrollbar`/`Drawer` intersections
+  with `table`/`scroll-area`/`sheet` and the earliest-tag policy
 - **AND** it includes a ready-to-send `#NSH-Solid-Glass` briefing and the
   process "Owner confirms → subagent opens issues/PRs or sends session
   briefing → wait for upstream version/tag → separate pin bump → migrate"
-- **AND** the `sg-v1.8.0` Batch 1 coverage column says 待确认/不假设 for every
-  item; no retained item or 32 component is claimed covered before upstream
-  confirms
+- **AND** coverage columns for the 6 remaining retained items and the 32
+  components say 待确认/不假设; only PR #81's named exports are treated as
+  verified (not yet tagged)
 
 #### Scenario: no upstream action happens in this planning change
 
@@ -230,10 +305,11 @@ unreleased pin or parallel local replacement.
 ### Requirement: Upstream releases are consumed by tagged bumps and waiting items
 
 The plan MUST record `sg-v1.7.1` as a separate tagged dependency bump after
-S2-A with named benefits/acceptance, and treat `sg-v1.8.0` Batch 1 component
-families as unverified. Each batch MUST check upstream status; an active
+S2-A with named benefits/acceptance, and treat `sg-v1.8.0` Batch 1 as upstream
+PR #81 (OPEN, no tag) whose named exports are verified but whose broader
+coverage is not assumed. Each batch MUST check upstream status; an active
 upstream family becomes a waiting item. No duplicate upstream work, no assumed
-v1.8.0 coverage, no unreleased pin.
+coverage beyond verified exports, no unreleased pin.
 
 #### Scenario: sg-v1.7.1 is a separate bump with acceptance
 
@@ -248,18 +324,21 @@ v1.8.0 coverage, no unreleased pin.
   NativeShell label, Tabs/Card title testIDs, icon lint)
 - **AND** this planning change does not bump the pin
 
-#### Scenario: sg-v1.8.0 activates the waiting gate, not assumptions
+#### Scenario: sg-v1.8.0/PR #81 activates the waiting gate, not assumptions
 
 - **WHEN** a B1–B4 batch is about to start or merge
 - **THEN** the batch checks upstream tags/releases and asks the
-  `#NSH-Solid-Glass` session whether its component family (or any of the 7
-  retained items) is in `sg-v1.8.0` Batch 1
-- **AND** a confirmed/active upstream family is moved to the waiting register
-  with “等上游版本/标签后再接，不 pin 未发布 commit”; Keel does not migrate it
-  against the old pin, does not duplicate upstream work and does not pin an
-  unreleased commit
-- **AND** unconfirmed items remain only as drafts; no v1.8.0 coverage is
-  assumed from the “component families in development” note alone
+  `#NSH-Solid-Glass` session whether its component family (or any of the 6
+  remaining retained items) is in PR #81/v1.8.0; `toolbar` is already
+  wait/consume
+- **AND** PR #81 is recorded as OPEN, built on `sg-v1.7.1`, with no
+  `sg-v1.8.0` tag; Keel does not pin `feat/sg-kit-batch1` or any commit
+- **AND** a confirmed/active upstream family (including `DataTable` vs table,
+  `Scrollbar` vs scroll-area, `Drawer` vs sheet) is moved to the waiting
+  register with “等上游版本/标签后再接，不 pin 未发布 commit”; Keel does not
+  migrate it against the old pin and does not duplicate upstream work
+- **AND** unconfirmed items remain drafts; no coverage is assumed beyond
+  PR #81's named exports and no wait item is integrated before its tag
 
 ### Requirement: Planning change validates cleanly
 
@@ -272,5 +351,5 @@ checks, and its PR MUST be open for independent review without merging.
 - **THEN** `openspec validate keel-sg-component-migration --strict` passes and
   `git diff --check` is clean
 - **AND** the PR body starts with `🤖jixoai/keel@wedge1⌨️`, includes
-  `Refs #528 #485 #519`, states planning-only, the 32/7 split, batches,
+  `Refs #528 #485 #519`, states planning-only, the 32/6+1 split, batches,
   acceptance gates and waits for independent review, and is not merged

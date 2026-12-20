@@ -23,11 +23,16 @@ S1 and S2 have moved the boundary:
   monitor/arrow-up-right/log-out icons. This planning change does **not** bump
   the pin; `sg-v1.7.1` is a separate dependency-bump PR after S2-A with its
   own benefits/acceptance in `design.md` §9.4.
-- Upstream is also developing **`sg-v1.8.0` Batch 1 component families** (no
-  verified release notes/scope yet). S3 treats any component family under
-  active upstream development as a wait item: check upstream status before
-  starting a batch, do not duplicate upstream work and do not pin an unreleased
-  commit (`design.md` §9.5).
+- Upstream is also developing **`sg-v1.8.0` Batch 1 component families** in
+  **PR #81** (OPEN, created 2026-12-20T05:08Z, built on `sg-v1.7.1`). Its
+  body/files add `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` +
+  `MenuBar`/`MenuButton`/`Submenu` (`src/sg/kit/toolbar.tsx`),
+  `DataTable`/`Tree`/`Scrollbar`, `Drawer` (a Sheet composition), and other
+  families. No `sg-v1.8.0` tag exists yet. S3 therefore moves `toolbar` from
+  retained to **wait/consume** (no duplicate local proposal; no branch/commit
+  pin), and records PR #81's `DataTable`/`Scrollbar`/`Drawer` intersections
+  with B3 `table`/`scroll-area` and B4 `sheet`. Earliest integration is after
+  PR #81 merges and a tagged release (`design.md` §9.6).
 - S2 planning (`keel-s2-sg-shell`, PR #544) selected `NativeShell`/`AppShell`
   and split implementation into S2-A/B/C/D. S2-A is open in PR #547
   (`feat/s2a-native-shell`) and is working on shell chrome; this change does
@@ -46,9 +51,13 @@ component modules (excluding `styles.tsx` and harness/test files) split as:
   `label`, `number-input`, `progress`, `radio-group`, `scroll-area`,
   `segmented`, `select`, `separator`, `sheet`, `skeleton`, `spinner`, `switch`,
   `table`, `tabs`, `textarea`, `tooltip`.
-- **7 have no direct sg counterpart** and are retained for now:
-  `input-group`, `item`, `listbox`, `nav-stack`, `password-input`, `status`,
-  `toolbar`.
+- **7 have no direct counterpart on the pinned `sg-v1.7.0`**: **6 retained**
+  (`input-group`, `item`, `listbox`, `nav-stack`, `password-input`, `status`)
+  and **`toolbar` wait/consume** — upstream PR #81 (`sg-v1.8.0` Batch 1, OPEN)
+  already adds `Toolbar`/`ToolbarGroup`/`ToolbarSeparator`
+  (`src/sg/kit/toolbar.tsx`), so Keel MUST NOT draft a duplicate Toolbar
+  family; it waits for the tag and may only propose a priority/folding/overflow
+  extension if the released family lacks it. No unreleased pin.
 
 Keeping 32 components (and their tokens, cards, focus rings, sizes and tests)
 in Keel duplicates the design system, drifts from sg releases, and makes every
@@ -59,11 +68,13 @@ reviewable batches without waiting for S4's token/style cleanup.
 ## What Changes
 
 - **Inventory and disposition (recorded in `design.md`):** verify the 47
-  modules and the 8/32/7 split; classify every one of the 32 as a direct
+  modules and the 8/32/6+1 split (6 retained + toolbar wait/consume);
+  classify every one of the 32 as a direct
   re-export, a thin prop/behaviour adapter, or a business layout wrapper, with
   its Keel → sg API mapping, deletions, known gaps and call-site migration.
-  Retained components keep their current implementation and receive an explicit
-  interface contract; they are not force-migrated.
+  Retained/waiting components keep their current implementation (frozen) and
+  receive an explicit interface contract; `toolbar` is wait/consume on upstream
+  PR #81, and neither it nor the 6 retained items are force-migrated.
 - **Four parallel implementation batches + shared batch 0:** every batch is an
   independent PR with its own component scope, tests, script-generated evidence,
   independent three-axis review (security / functional-link / visual-device)
@@ -79,7 +90,8 @@ reviewable batches without waiting for S4's token/style cleanup.
     `number-input`, `radio-group`, `select`, `switch`, `textarea`; plus the
     `input-group` evaluation (and the `password-input` dependency note).
   - **B3 navigation/layout (6):** `breadcrumb`, `collapsible`, `scroll-area`,
-    `segmented`, `tabs`, `table`; plus retained-7 interface verification.
+    `segmented`, `tabs`, `table`; plus 6-retained + `toolbar` wait/consume
+    interface verification.
   - **B4 overlays (7):** `alert-dialog`, `command`, `context-menu`, `dialog`,
     `dropdown-menu`, `sheet`, `tooltip`.
 - **Owner as-is rule for S3:** migrated components render pinned sg components
@@ -96,11 +108,13 @@ reviewable batches without waiting for S4's token/style cleanup.
 - **Upstream contribution/communication plan (new section in `design.md`):**
   - the 32 upstream-existing components are consumption-only: Keel does not
     open upstream PRs for them;
-  - the 7 retained components are each judged generic-upstream vs Keel
-    business composite. All 7 are recommended as generic upstream candidates
-    with a suggested issue/PR title, minimal contract, acceptance and Keel real
-    usage/tests; until an upstream version/tag ships, Keel keeps them frozen
-    and MUST NOT pin an unreleased commit or hard-build a new local replacement;
+  - the **6 retained components + `toolbar` wait/consume** are each judged
+    generic-upstream vs Keel business composite. Toolbar is already in upstream
+    PR #81, so Keel records no duplicate family proposal; only a
+    folding/overflow extension may be proposed after the released tag. The
+    other six remain drafts with suggested titles/contracts/acceptance; until
+    an upstream version/tag ships, Keel keeps them frozen and MUST NOT pin an
+    unreleased commit or hard-build a new local replacement;
   - S2's recorded NativeShell API gaps (`onCollapsedChange`/controlled
     collapse; TUI-readable/replaceable/hide collapse-appearance controls) are
     listed as P0 upstream requests; optional mobile bottom-bar-hide request is
@@ -109,11 +123,14 @@ reviewable batches without waiting for S4's token/style cleanup.
     `NativeShell` collapseSidebar label, Tabs/CardTitle/CardDescription
     `testID`s, new icons) are recorded as acceptance for a separate dependency
     bump after S2-A, not implemented here.
-  - **`sg-v1.8.0` Batch 1 component families**: no verified scope is assumed.
-    Each batch must check upstream status first; components under active
-    upstream family work become wait items (no local duplicate, no unreleased
-    pin). Which of the 7 retained items v1.8.0 might cover is a question for
-    the `#NSH-Solid-Glass` session, not an assumption.
+  - **`sg-v1.8.0` Batch 1 (PR #81, OPEN)** is now partly known: `Toolbar`
+    family is already implemented there (remove toolbar from the “add family”
+    drafts), while `DataTable`/`Tree`/`Scrollbar` and `Drawer` intersect B3
+    `table`/`scroll-area` and B4 `sheet`. No tag exists yet: each batch checks
+    upstream status; toolbar and any confirmed family are wait/consume (no
+    local duplicate, no branch/commit pin). Which of the other 6 retained
+    items v1.8.0 might cover remains a question for the `#NSH-Solid-Glass`
+    session, not an assumption.
   - No upstream issue/PR is opened and no session message is sent by this
     planning change; after Owner confirmation a subagent may open them.
 
@@ -126,8 +143,9 @@ reviewable batches without waiting for S4's token/style cleanup.
   so a subagent can implement one batch without re-deciding design.
 - Keep the Owner's as-is rule testable: no style override, no dual export, no
   unreleased upstream pin, and honest evidence/review per batch.
-- Make the upstream-vs-Keel boundary explicit for the 7 retained items and S2
-  shell gaps instead of defaulting everything to local maintenance.
+- Make the upstream-vs-Keel boundary explicit for the 6 retained items,
+  `toolbar` wait/consume and S2 shell gaps instead of defaulting everything to
+  local maintenance.
 
 ## Non-goals
 
@@ -167,7 +185,7 @@ reviewable batches without waiting for S4's token/style cleanup.
   a Keel style override becomes a documented residual for Owner, not a local
   restyle.
 - **Large batch surface.** B1/B2 touch many screens through high-density kit
-  components (Card 25, Empty 20, Input 23, Select 17, Switch/Checkbox 7 each).
+  components (Card 25, Empty 20, Input 22, Select 17, Switch/Checkbox 7 each).
   Batch 0's audit, file ownership and per-batch gates bound the work.
 - **Shared aggregator conflicts.** `web/kit/kit-manifest.tsx`,
   `web/kit/preview/preview-manifest.tsx`, generated registries and pages
@@ -182,9 +200,10 @@ reviewable batches without waiting for S4's token/style cleanup.
 - **Evidence cost.** Each batch needs before/after packaged builds,
   script-generated HTML/JSON with per-changed-file coverage and independent
   review. This is required per batch, not deferred to S4.
-- **Upstream waits.** For the 7 retained items and S2 NativeShell gaps, the
-  plan may intentionally wait for an upstream tag. Batch tasks must say so and
-  must not pin an unreleased commit or create a parallel local implementation.
+- **Upstream waits.** For the 6 retained items, `toolbar` wait/consume and S2
+  NativeShell gaps, the plan may intentionally wait for an upstream tag. Batch
+  tasks must say so and must not pin an unreleased commit or create a parallel
+  local implementation.
 - **Upstream churn (`sg-v1.7.1` / `sg-v1.8.0`).** `sg-v1.7.1` is already
   published, so its fixes should be consumed via a separate bump PR (after
   S2-A) before/while S3 lands; `sg-v1.8.0` Batch 1 component families are in
@@ -197,10 +216,11 @@ reviewable batches without waiting for S4's token/style cleanup.
 ### New Capabilities
 
 - `solid-glass-component-migration`: S3's component migration contract — the
-  47-module inventory (8 consumed / 32 migrated / 7 retained), as-is
-  consumption rules, disposition/adapter/wrapper limits, no-dual-export rule,
-  batch boundaries/acceptance/evidence, retained-interface rules, upstream
-  contribution process and S2/S4 boundaries.
+  47-module inventory (8 consumed / 32 migrated / 6 retained + 1 upstream
+  wait-consume), as-is consumption rules, disposition/adapter/wrapper limits,
+  no-dual-export rule, batch boundaries/acceptance/evidence,
+  retained-interface rules, upstream contribution process and S2/S4
+  boundaries.
 
 ### Modified Capabilities
 
@@ -241,9 +261,10 @@ where their requirements name migrated kit behavior (`ui-kit`,
 
 - `openspec validate keel-sg-component-migration --strict` passes and
   `git diff --check` is clean.
-- `design.md` contains the verified inventory (8/32/7, including the
+- `design.md` contains the verified inventory (8/32/6+1, including the
   `number-input` and `open-intelligent` reality checks), the full 32-component
-  mapping table, the retained-7 interface table, the B0–B4 batch plan with
+  mapping table, the 6-retained + toolbar wait/consume interface table, the
+  B0–B4 batch plan with
   files/tests/evidence/acceptance, conflict/order rules, and the
   upstream-contribution/communication section with issue/PR titles, minimal
   contracts, acceptance and session briefing, plus the `sg-v1.7.1` bump
@@ -251,6 +272,6 @@ where their requirements name migrated kit behavior (`ui-kit`,
 - `tasks.md` has actionable, assignable tasks per batch (including the
   "由子代理 X 执行 / only batch files / read plan / tick tasks & commit"
   instruction), covering all 32 components, the `input-group` evaluation, the
-  retained-7 documentation and the shared B0 prerequisites.
+  retained/waiting documentation and the shared B0 prerequisites.
 - This PR is planning-only, stays open for independent review and does not
   merge; it does not change production code, the sg pin, issues, or upstream.

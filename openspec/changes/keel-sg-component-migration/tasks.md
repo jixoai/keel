@@ -18,30 +18,46 @@ and does not edit issues or upstream.
 - [x] 0.3 Verified `sg-v1.7.0` public exports read-only
   (`/private/tmp/keel-s2a/third_party/nsh-solid-glass/src/sg/**`) and the
   47-module kit inventory: 8 consumed / 32 self-maintained with sg counterpart
-  / 7 retained. Recorded naming/API facts (`sg.Field`/`GlassField` are text
-  inputs, Keel `Field` maps to sg `FormField`; sg's only InputGroup is the AI
-  composer variant; `number-input` has 0 product kit call sites; sg's post
-  sg-v1.7.0 component names/aliases).
+  / 6 retained + `toolbar` wait-consume on upstream PR #81. Recorded naming/API
+  facts (`sg.Field`/`GlassField` are text inputs, Keel `Field` maps to sg
+  `FormField`; sg's only InputGroup is the AI composer variant and lacks
+  `defaultValue`/`invalid`/`size` (it has `disabled`); `number-input` has 0
+  product kit call sites; sg's pre-v1.8 component names/aliases).
 - [x] 0.4 Wrote `proposal.md`, `design.md`, this `tasks.md` and
   `specs/solid-glass-component-migration/spec.md`, including B0–B4 batch
-  coverage of all 32, the retained-7 interface table, the upstream
-  contribution/communication section (§9 of `design.md`) and the
-  `open-intelligent` follow-up note.
+  coverage of all 32, the 6-retained + toolbar wait/consume interface table,
+  the upstream contribution/communication section (§9 of `design.md`), PR #81
+  wait list/intersections and the `open-intelligent` follow-up note.
 - [x] 0.5 Ran `openspec validate keel-sg-component-migration --strict` and
   `git diff --check`.
 - [x] 0.6 Recorded upstream release update for planning: `sg-v1.7.1` published
   (PR #80, tag `d1f1645`; #79 reactive Badge/Dot/Button appearance props, #78
   Badge `info` tone + NativeShell collapseSidebar label + Tabs/CardTitle/
   CardDescription testIDs, #76 icons) as separate bump benefits/acceptance
-  after S2-A; `sg-v1.8.0` Batch 1 component families in development with
-  unknown scope → per-batch waiting gate, no assumption of coverage, no
-  unreleased pin. Did not bump the pin or open upstream actions.
+  after S2-A; `sg-v1.8.0` Batch 1 is upstream **PR #81** (OPEN, created
+  2026-12-20T05:08Z, built on sg-v1.7.1) adding `Toolbar`/
+  `ToolbarGroup`/`ToolbarSeparator` (+ `MenuBar`/`MenuButton`/`Submenu`),
+  `DataTable`/`Tree`/`Scrollbar` and `Drawer` (Sheet composition); no tag yet.
+  `toolbar` moved from retained to wait/consume; no duplicate family draft;
+  no unreleased pin. Did not bump the pin or open upstream actions.
 - [x] 0.7 Committed only the planning files with title
   `docs(sg): plan S3 component migration (#528) 🤖jixoai/keel@wedge1⌨️` and
   trailer `🤖 wedge1`; pushed `docs/s3-sg-component-plan` and opened the PR with
   body marker `🤖jixoai/keel@wedge1⌨️`, `Refs #528 #485 #519`, planning-only
-  note, 32/7 inventory, batch list, upstream wait/bump notes, acceptance and
+  note, 32/6+1 inventory, batch list, upstream wait/bump notes, acceptance and
   review request; not merged.
+- [x] 0.8 Applied independent NO-MERGE review fixes on the same branch:
+  `toolbar` moved to wait/consume on upstream PR #81 (no duplicate Toolbar
+  family draft; DataTable/Scrollbar/Drawer intersections and earliest-tag
+  policy recorded); B4 keeps legacy DropdownMenu compatibility for frozen
+  toolbar + B0 intra-kit/shared-screen ownership; Empty→TA/no-paint a11y
+  wrapper and Skeleton/Checkbox/Switch/Dialog/menus a11y pressure points
+  recorded with selector/testID migration or residual; B0 lint is advisory
+  (2 expected kit hits) and B2 is the first mandatory clean exit gate; the
+  inventory guard checks 47 total + evolvable dispositions instead of freezing
+  8/32/6+1; P2 counts/API/gate commands corrected. Re-ran
+  `openspec validate --strict` and `git diff --check`; pushed the new head,
+  did not merge.
 
 ## B0. Shared prerequisites (subagent `s3-b0-prereq`)
 
@@ -49,59 +65,87 @@ and does not edit issues or upstream.
   `proposal.md`/`design.md`/`spec.md`/`tasks.md` 与 S2-A 结果；只改 B0 文件清单
   内文件；完成后在本 `tasks.md` tick 对应项并 commit（标题带
   `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
-- [ ] B0.1 As-is consumer lint: run
-  `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --self-test`
-  and record the baseline `--root web` hits (known: Keel `select.tsx`,
-  `combobox.tsx` and `open-intelligent/ui/menus.tsx` `standard-select` hits).
-  Wire the S3 gate to run `--root web/src/ui/kit` plus affected screens; keep
-  the full `--root web` limitation explicitly recorded until the
-  open-intelligent follow-up (do not edit that layer or silently treat it
-  clean).
+- [ ] B0.1 As-is consumer lint baseline and scoping (NOT a green gate in B0):
+  run `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs
+  --self-test`; `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs
+  --root web/src/ui/kit` (expected 2 hits: `select.tsx:30`,
+  `combobox.tsx:31`); `node
+  third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web`
+  (expected 4 hits: the 2 kit hits + 2 open-intelligent `menus.tsx` hits).
+  Record B0 as **advisory/allowlisted** until B2. `--root` accepts one root, so
+  run separate invocations; do not claim full `--root web` clean before the
+  open-intelligent follow-up. **B2 exit gate** is the first mandatory green
+  kit-scoped run after Select/Combobox migrate.
 - [ ] B0.2 Add/activate a no-style-override guard for migrated kit components
   (script or kit test scanning migrated files for Keel surface/ink/geometry/
   style helpers passed to sg components; layout-only wrappers allowed only
   without paint); run `scripts/solid-glass-imports.mjs --self-test --web web`,
-  `scripts/kit-imports.mjs --web web`, and the dual-export/47-module inventory
-  check (8/32/7; no stale compound exports) in CI/kit gate.
+  `scripts/kit-imports.mjs --web web`, and an **evolvable disposition guard**:
+  exactly 47 component modules, every module classified as consumed /
+  migrating / retained / waiting, and no dual export/stale compound export.
+  Do NOT freeze the current 8/32/6+1 partition as a CI constant; it changes as
+  batches land (e.g. after B1 many modules become consumed). The planning
+  snapshot is documentation, not a permanent count assertion.
 - [ ] B0.3 Selector/a11y/touch contract: document and add shared test helpers
-  for sg parts with/without testID (Label/Checkbox/Switch/Separator/etc.):
-  preserve roles/accessible names/expanded/selected/disabled/invalid state,
-  use no-paint layout wrapper testID only if needed or migrate selectors to
-  localized label/text/role; do not paint/scale sg controls for touch; record
-  accepted touch deltas and require phone verification.
+  for sg parts with/without testID (Label/Checkbox/Switch/Separator/Empty
+  parts/menu items/etc.): preserve roles/accessible names/expanded/selected/
+  disabled/invalid state, use no-paint layout wrapper testID/a11y only if
+  needed or migrate selectors to localized label/text/role. Record the review
+  audit counts (`Empty` 46, `Skeleton` 57, `Checkbox` 3, `Switch` 5,
+  `Dialog` 2, `DropdownMenu` 5, `ContextMenu` 2, Empty child-part testIDs) and
+  the per-batch strategy: no-paint wrapper, selector migration, or explicit
+  Owner residual. Do not paint/scale sg controls for touch; record accepted
+  touch deltas and require phone verification.
 - [ ] B0.4 Form contract matrix (for B2): map Keel Field/FieldGroup/Input/
   Textarea/Select/Combobox/Switch/Checkbox/RadioGroup/NumberInput props/events/
   state/error/a11y to sg-v1.7.0, list unsupported props and the call-site
   migration/accepted-delta decision for each (Input height/touch, multiline/
-  readonly/autoFocus/submitBehavior, Select/Combobox flags, Field orientation,
-  NumberInput API, Checkbox/Switch row semantics); add/extend shared form
-  harness fixtures without painting.
-- [ ] B0.5 Per-batch file ownership and merge protocol: produce the call-site
-  file lock list for B1–B4 from the inventory; assign shared kit test/harness
-  owners; record shared aggregator protocol (`kit-manifest.tsx`,
+  readonly/autoFocus/submitBehavior — `icon`/`trailing` are sg additions not
+  gaps; Select/Combobox flags; Field orientation; NumberInput API;
+  Checkbox/Switch row semantics + custom a11y); add/extend shared form harness
+  fixtures without painting.
+- [ ] B0.5 Per-batch file ownership, intra-kit dependencies and merge protocol:
+  produce the call-site file lock list for B1–B4 from the inventory; assign a
+  single owner for shared screens/harnesses (`command-palette.tsx` → B4;
+  `settings.tsx` → B2; `work-navigation.tsx` → B3; `session-status-pane.tsx` →
+  B1; root/system-bar overlay hosts → B4); record intra-kit edges
+  (`toolbar → dropdown-menu` with `DropdownMenu`/`DropdownMenuLabel`/
+  `DropdownMenuSeparator`/event-shaped `onOpenChange`/`margin`/
+  `accessibilityLabel`, `field → label`, `password-input → input-group`,
+  `listbox → item`, `table → table-layout`) and require compatibility or a
+  blocked order. Record shared aggregator protocol (`kit-manifest.tsx`,
   `preview-manifest.tsx`, generated registry/pages coverage: only one
-  registry-touching PR merges at a time, serialized B0→B1→B2→B3→B4, rebase +
-  regenerate after every merge); coordinate with S2-A/B/C/D and forbid
+  registry-touching PR merges at a time; serialized merge, rebase + regenerate
+  after every merge; **B4 may merge before B3**, B3 waits for S2-C and B4's
+  settings edits wait for S2-B); coordinate with S2-A/B/C/D and forbid
   cross-batch edits.
 - [ ] B0.6 Evidence/review runbook: add the script-generated HTML/JSON
   evidence template, changed-file coverage definition (`UNCOVERED=0`),
   390/768/1024/1440 × light/dark (plus TUI) matrix, `sourceDirtyAtCapture`,
   A/B/C axis checklists, fresh-context vision criteria and exact gate commands
-  from `design.md` §7; no `/tmp` paths or production writes.
-- [ ] B0.7 Retained-7 + upstream register: confirm the §9 table against source
-  and land the register (no migrations, no upstream actions). Include the
-  ready-to-send `#NSH-Solid-Glass` briefing and the “wait for upstream
-  version/tag; do not pin unreleased commit” wording; no upstream repo/issue/
-  PR/session changes until Owner confirmation.
+  from `design.md` §7 (including `node scripts/kit-size-vocabulary.mjs
+  --check` and `node scripts/theme-stock-equivalence.test.mjs`); no `/tmp`
+  paths or production writes.
+- [ ] B0.7 Retained/waiting + upstream register: confirm the §9 table against
+  source and land the register (no migrations, no upstream actions). Cover the
+  **6 retained** (`input-group`, `item`, `listbox`, `nav-stack`,
+  `password-input`, `status`) and **`toolbar` wait/consume** (upstream PR #81
+  already adds it; no duplicate family draft). Include the ready-to-send
+  `#NSH-Solid-Glass` briefing and the “wait for upstream version/tag; do not
+  pin unreleased commit” wording; no upstream repo/issue/PR/session changes
+  until Owner confirmation.
 - [ ] B0.8 Upstream release gate and waiting register: record current tags
   (`sg-v1.7.0` pinned; `sg-v1.7.1` published tag `d1f1645` → separate bump
-  after S2-A; `sg-v1.8.0` Batch 1 families in development, scope unverified)
-  and the check to run before each batch (upstream tags/releases +
-  `#NSH-Solid-Glass` confirmation of v1.8.0 coverage of the 32 components and
-  7 retained items). Any component family under active upstream work goes to
-  the waiting list with task wording “等上游版本/标签后再接，不 pin 未发布
-  commit”; do not duplicate upstream work. Do not bump the pin or open
-  upstream actions in B0.
+  after S2-A; `sg-v1.8.0` Batch 1 = upstream PR #81, OPEN, built on v1.7.1,
+  no tag yet). PR #81 adds `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` +
+  `MenuBar`/`MenuButton`/`Submenu`, `DataTable`/`Tree`/`Scrollbar`, `Drawer`
+  (Sheet composition); record intersections with `toolbar`, `table`,
+  `scroll-area`, `sheet`. Before each batch check upstream tags/releases +
+  `#NSH-Solid-Glass` confirmation of coverage for the 32 and the 6 retained
+  items. Any active family goes to the waiting list with task wording
+  “等上游版本/标签后再接，不 pin 未发布 commit”; do not pin
+  `feat/sg-kit-batch1` or any commit, and do not duplicate upstream work. Do
+  not bump the pin or open upstream actions in B0.
 - [ ] B0.9 Verification: `nsh check` web+kit where applicable; new guards/tests
   pass; existing kit/import/theme/alignment gates stay green; `git diff
   --check`; commit/PR with marker + trailer, only B0 files, open for review
@@ -130,18 +174,24 @@ and does not edit issues or upstream.
   hover/active/focus/focusable props via call-site migration (record accepted
   padding/interaction delta); delete `glassCard` paint; update 25-file call
   sites as owned by B0.
-- [ ] B1.4 `empty.tsx`: delete compound `EmptyMedia`/`EmptyTitle`/
-  `EmptyDescription`/`EmptyContent`; export sg `Empty` (DR) and migrate 20-file
-  call sites to `icon`/`title`/`description`/`action`/`children`; record
-  `tone` brand/danger→sg muted delta; update selectors/tests/gallery.
+- [ ] B1.4 `empty.tsx`: **TA, not DR** — sg v1.7.0 `Empty` has no
+  `accessibilityLabel` and 46 product call sites pass one. Keep a Keel `Empty`
+  thin adapter with a **no-paint a11y/testID wrapper** around sg `Empty`, map
+  `icon`/`title`/`description`/`action`/`children`, and migrate the 20-file
+  call sites / 157 compound refs from `EmptyMedia`/`EmptyTitle`/
+  `EmptyDescription`/`EmptyContent` to data props. Preserve/migrate child-part
+  testIDs; record `tone` brand/danger→sg muted delta; if a11y review finds
+  double announcement, record an explicit Owner residual instead of a styled
+  local copy. Update selectors/tests/gallery.
 - [ ] B1.5 `separator.tsx`: DR sg `Separator`; migrate label/orientation;
   drop decorative/accessibilityLabel/children (record a11y delta) and handle
   testID gap (no-paint wrapper or selector migration); delete old hairline
   paint.
 - [ ] B1.6 `skeleton.tsx`: thin adapter for `lines` (stacked sg `Skeleton`s in
-  gap-only layout wrapper) or call-site migration; preserve
-  width/height/radius/testID, record sg's no accessibilityLabel/hidden AT
-  delta; delete old pulse paint.
+  gap-only layout wrapper) and for the **57 product `accessibilityLabel`
+  call sites**: sg has no label prop and hides skeletons from AT, so use a
+  no-paint wrapper carrying the label/testID or migrate selectors, or record
+  an explicit Owner residual; delete old pulse paint.
 - [ ] B1.7 `spinner.tsx`: thin adapter over sg `Spinner`; map numeric size to
   `sm`/`md`/`lg` buckets (record 14/16 delta), preserve tint/a11y/testID; delete
   old ring paint.
@@ -184,21 +234,24 @@ and does not edit issues or upstream.
   no-paint layout wrapper or migrates callers; delete old label/error paint;
   update 15-file call sites/tests.
 - [ ] B2.2 `input.tsx`: thin adapter over sg `Input`; map size
-  `default`/`field`/`lg`→`md` and `sm`→`sm`, forward supported props/testID;
-  migrate/drop `height` (44px touch, record delta), `multiline` (→Textarea),
-  `readonly`, `autoFocus`, `submitBehavior`, `focusStyle`; never pass Keel
-  height/style override; update 23-file call sites and `form` tests.
+  `default`/`field`/`lg`→`md` and `sm`→`sm`, forward supported props/testID
+  (`icon`/`trailing` are sg additions, use them instead of treating them as
+  gaps); migrate/drop `height` (44px touch, record delta), `multiline`
+  (→Textarea), `readonly`, `autoFocus`, `submitBehavior`, `focusStyle`; never
+  pass Keel height/style override; update 22-file call sites and `form` tests.
 - [ ] B2.3 `textarea.tsx`: DR sg `Textarea`; forward compatible props, delete
   old field frame; update tests/harness.
 - [ ] B2.4 `checkbox.tsx`: thin adapter over sg `Checkbox`/`GlassCheckbox`
-  (label/detail/checked/indeterminate/disabled/onChange); map rich
-  `children`/testID gaps via call-site migration/no-paint wrapper; record sg
-  row layout/34px/divider delta; delete old box paint; update 7-file call
-  sites and `form` TUI tests.
+  (label/detail/checked/indeterminate/disabled/onChange); preserve the
+  **3 custom `accessibilityLabel` call sites** and testIDs via no-paint
+  wrapper/selector or explicit Owner residual; map rich `children` via
+  call-site migration; record sg row layout/34px/divider delta; delete old box
+  paint; update 7-file call sites and `form` TUI tests.
 - [ ] B2.5 `switch.tsx`: thin adapter over sg `Switch`/`GlassSwitch`; map
-  label/detail/checked/onChange/disabled; drop size/children via call-site
-  migration; testID wrapper/selector; record 34×20 row delta; delete old
-  track/thumb paint; update tests.
+  label/detail/checked/onChange/disabled; preserve the **5 custom
+  `accessibilityLabel` call sites** and testIDs via no-paint wrapper/selector
+  or explicit Owner residual; drop size/children via call-site migration;
+  record 34×20 row delta; delete old track/thumb paint; update tests.
 - [ ] B2.6 `radio-group.tsx`: thin adapter composing sg `RadioGroup` + sg
   `Radio` per option; map value/options/onChange/disabled/orientation→axis;
   drop optionStyle; testID wrapper; delete old nsh/base render; update 3-file
@@ -220,27 +273,31 @@ and does not edit issues or upstream.
   manifest/preview/tests.
 - [ ] B2.10 `input-group` evaluation (no implementation change yet): compare
   Keel form InputGroup contract with sg AI InputGroup (frame padding/gap,
-  input props, button sizes, addon alignment, focus/invalid/disabled,
-  controlled/uncontrolled); record recommendation (upstream generic form
-  parity vs Owner-approved Keel business composite), draft issue/PR title/
-  contract/acceptance/tests and session brief; keep current implementation
-  frozen; state “等上游版本/标签后再接，不 pin 未发布 commit”.
+  input props: it lacks `defaultValue`/`invalid`/`size` and has `disabled`;
+  button sizes, addon alignment, focus/invalid/disabled, controlled/
+  uncontrolled); record recommendation (upstream generic form parity vs
+  Owner-approved Keel business composite), draft issue/PR title/contract/
+  acceptance/tests and session brief; keep current implementation frozen;
+  state “等上游版本/标签后再接，不 pin 未发布 commit”.
 - [ ] B2.11 `password-input` dependency: confirm it stays retained/frozen
   pending the InputGroup decision; record upstream generic candidate and no
-  local restyle/fork; update B3 retained interface note if needed.
+  local restyle/fork; update B3 retained/waiting interface note if needed.
 - [ ] B2.12 Update B2 manifest/preview/registry/pages entries; update form
   harness/tests (`form`, `p1-coverage`, affected TUI/web suites); verify
   retained input-group tests still pass.
-- [ ] B2.13 Upstream wait gate (`sg-v1.8.0`): before starting/merging, check
-  upstream tags/releases and `#NSH-Solid-Glass` scope for B2's 9 components
-  and the 7 retained items; any component family under active upstream work
-  moves to waiting — no migration against sg-v1.7.0, no duplicate upstream
-  work, no unreleased pin; record “等上游版本/标签后再接，不 pin 未发布 commit”.
+- [ ] B2.13 Upstream wait gate (`sg-v1.8.0` / PR #81): before starting/merging,
+  check upstream tags/releases and `#NSH-Solid-Glass` scope for B2's 9
+  components and the 6 retained items (toolbar is wait/consume); any component
+  family under active upstream work moves to waiting — no migration against
+  sg-v1.7.0, no duplicate upstream work, no unreleased pin; record “等上游版本/
+  标签后再接，不 pin 未发布 commit”.
 - [ ] B2.14 Evidence + review: script-generated before/after per changed file
   at 390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
-  `sourceDirtyAtCapture` recorded; no style overrides; independent A/B/C +
-  fresh vision PASS, P0/P1 zero; all §7 gates; commit/PR open for review (no
-  merge).
+  `sourceDirtyAtCapture` recorded; no style overrides; **lint exit gate:**
+  `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root
+  web/src/ui/kit` is clean after select/combobox migrate, and `--root web`
+  shows only the 2 recorded open-intelligent hits; independent A/B/C + fresh
+  vision PASS, P0/P1 zero; all §7 gates; commit/PR open for review (no merge).
 
 ## B3. Navigation/layout components (subagent `s3-b3-navigation`)
 
@@ -255,39 +312,47 @@ and does not edit issues or upstream.
   tests/TUI.
 - [ ] B3.2 `collapsible.tsx`: DR sg `Collapsible`; migrate `Collapsible` +
   `CollapsibleTrigger` call sites to open/onOpenChange/title/description/icon/
-  children; delete `CollapsibleTrigger` and old header/panel paint; update
-  5-file/30-ref call sites and tests.
+  children; delete `CollapsibleTrigger` and old header/panel paint; update the
+  **26 product trigger refs (37 total including kit/gallery)** and tests.
 - [ ] B3.3 `scroll-area.tsx`: DR sg `ScrollArea` after call-site cleanup;
-  confirm no product horizontal usage (grep/audit); migrate/drop scrollbar/
-  fade/unsupported props; preserve maxHeight/contentStyle/testID; verify
-  height/fill-parent scroll behavior in 22-file call sites and web/TUI tests.
+  **pre-check PR #81's `Scrollbar`** (OPEN, no tag) before locking into
+  v1.7.0's vertical-only API; confirm no product horizontal usage
+  (grep/audit); migrate/drop scrollbar/fade/unsupported props; preserve
+  maxHeight/contentStyle/testID; verify height/fill-parent scroll behavior in
+  22-file call sites and web/TUI tests.
 - [ ] B3.4 `segmented.tsx`: DR sg `Segmented`/data API; migrate `onSelect`→
   `onChange`, item count/accessibility label, drop size/height/fullWidth/
   itemAccessibilityPrefix; delete old tray/indicator paint; update 9-file
   call sites/tests.
 - [ ] B3.5 `tabs.tsx`: DR sg `Tabs`/`Tab` data API; migrate `Tabs`/`Tab`/
-  `TabsContent` (29-file/55-ref call sites) to items + conditional panels;
-  delete `TabsContent` and old indicator/tab paint; update TUI/web tests and
-  gallery entries.
-- [ ] B3.6 `table.tsx`: spike sg Table vs Keel `columns`/`bare`/table parts;
-  prefer DR + call-site migration to sg Table/TableHead/TableCell widths/flex,
-  or retain only a documented no-paint business layout wrapper translating
-  `columns` tracks (no `glassCard` paint, no Keel surface override); update
-  `table-layout.test.tsx`, `table-geometry`, `table-columns`, books/board
-  tables; record any unresolvable `bare`/template residual for Owner.
-- [ ] B3.7 Retained-7 interface verification: re-read
-  `design.md` §4 against `input-group`, `item`, `listbox`, `nav-stack`,
-  `password-input`, `status`, `toolbar`; ensure their interfaces/tests are
-  green, no migration claim, no new styling/variants; record any drift in the
-  batch PR (do not modify those implementations except a note/test if B0
-  assigned one).
+  `TabsContent` (**8 product files / 133 Tabs/Tab symbols**) to items +
+  conditional panels; delete `TabsContent` and old indicator/tab paint; update
+  TUI/web tests and gallery entries; verify after the separate sg-v1.7.1 bump
+  the Tabs item/testID behavior is available.
+- [ ] B3.6 `table.tsx`: **check PR #81 `DataTable`/`Tree` first**; spike sg
+  Table vs Keel `columns`/`bare`/table parts and the released DataTable
+  direction. Prefer DR + call-site migration to sg Table/TableHead/TableCell
+  widths/flex, or retain only a documented no-paint business layout wrapper
+  translating `columns` tracks (no `glassCard` paint, no Keel surface
+  override). If DataTable is the future family, wait for its tag instead of
+  locking into v1.7.0 Table; update `table-layout.test.tsx`, `table-geometry`,
+  `table-columns`, books/board tables; record any unresolvable `bare`/
+  template residual for Owner.
+- [ ] B3.7 Retained/waiting interface verification: re-read `design.md` §4
+  against the **6 retained** (`input-group`, `item`, `listbox`, `nav-stack`,
+  `password-input`, `status`) and **`toolbar` wait/consume**; ensure their
+  interfaces/tests are green, no migration claim, no new styling/variants, no
+  duplicate Toolbar draft; record any drift in the batch PR (do not modify
+  those implementations except a note/test if B0 assigned one).
 - [ ] B3.8 Update B3 manifest/preview/registry/pages entries; update
-  `p1-batch3*`, `table-layout`, `toolbar`-unrelated tests and affected TUI/web
-  suites; ensure no stale compound refs.
-- [ ] B3.9 Upstream wait gate (`sg-v1.8.0`): before starting/merging, check
-  upstream tags/releases and `#NSH-Solid-Glass` scope for B3's 6 components
-  (Tabs/CardTitle/CardDescription testIDs come from the separate sg-v1.7.1
-  bump, not an unreleased pin); any family under active upstream work moves to
+  `p1-batch3*`, `table-layout`, affected TUI/web suites; ensure no stale
+  compound refs; `toolbar-followup` remains green (B3 does not change toolbar
+  or its DropdownMenu dependency).
+- [ ] B3.9 Upstream wait gate (`sg-v1.8.0` / PR #81): before starting/merging,
+  check upstream tags/releases and `#NSH-Solid-Glass` scope for B3's 6
+  components: DataTable/Scrollbar intersection with `table`/`scroll-area`,
+  and Tabs/CardTitle/CardDescription testIDs from the separate sg-v1.7.1 bump
+  (not an unreleased pin). Any family under active upstream work moves to
   waiting — no migration against sg-v1.7.0, no duplicate upstream work, no
   unreleased pin; record “等上游版本/标签后再接，不 pin 未发布 commit”.
 - [ ] B3.10 Evidence + review: script-generated before/after per changed file
@@ -300,12 +365,16 @@ and does not edit issues or upstream.
 
 - [ ] B4.0 由子代理 `s3-b4-overlays` 执行：先读本 change 计划；只改 B4 批内文件
   （下列 7 个组件、它们的测试/harness、对应 call-site 屏幕、B4 manifest/
-  preview/registry/pages 条目）；开始前执行 §9.5 上游等待 gate；完成后 tick
-  本批 tasks 并 commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
+  preview/registry/pages 条目）；B4 **可先于 B3 merge**，但其 settings 调用点
+  受 S2-B 门控；开始前执行 §9.5/§9.6 上游等待 gate；完成后 tick 本批 tasks 并
+  commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
 - [ ] B4.1 `dialog.tsx`: thin adapter over sg `Dialog`; map size default→md,
   onOpenChange event→boolean, title/description/footer/maxHeight/testID; no
   product nav/fill usage found → migrate/drop `nav/navWidth/fill/showClose/
-  closeOnEscape/closeOnBackdropPress` (record gaps); **spike** `command-palette`
+  closeOnEscape/closeOnBackdropPress` (record gaps); **a11y:** sg uses `title`
+  as the accessible name and has no `accessibilityLabel` prop — preserve the
+  **2 custom a11y call sites** via title/description migration, a safe
+  no-paint wrapper, or explicit Owner residual; **spike** `command-palette`
   titleless/no-close/zero-padding Dialog vs sg Dialog header/close (accept sg
   native or record Owner residual; no Keel modal paint); update 15-file call
   sites/tests.
@@ -315,16 +384,24 @@ and does not edit issues or upstream.
   flag gaps; delete old dialog/card paint; update 15-file call sites/tests.
 - [ ] B4.3 `sheet.tsx`: thin adapter over sg `Sheet`; map side/title/
   description/footer/width/fullscreen/testID and event→boolean; migrate/drop
-  close flags/showClose; delete old sheet/backdrop paint; update 15-file call
-  sites/tests.
+  close flags/showClose; **pre-check PR #81 `Drawer` (Sheet composition, OPEN,
+  no tag)** — keep Sheet migration, do not rewrite as Drawer or duplicate it;
+  delete old sheet/backdrop paint; update 15-file call sites/tests.
 - [ ] B4.4 `dropdown-menu.tsx`: thin adapter over sg `DropdownMenu` + exported
   `MenuItem`/`MenuSeparator`; pass `MenuAction[]`/children; map
-  `DropdownMenuItem` (`danger`→`destructive`, checked/shortcut/disabled)/label;
-  event→boolean; delete old popup/menu-row paint; update 5-file call sites/
-  tests.
+  `DropdownMenuItem` (`danger`→`destructive`, checked/shortcut/disabled)/label
+  and preserve item `testID`/a11y; **compatibility requirement:** keep legacy
+  `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator` and event-shaped
+  `onOpenChange`/`margin`/`accessibilityLabel` used by frozen `toolbar` (or an
+  explicit toolbar exception) until toolbar consumes upstream PR #81; event→
+  boolean for migrated callers; delete old popup/menu-row paint; update 5-file
+  call sites, `toolbar-followup` and tests.
 - [ ] B4.5 `context-menu.tsx`: thin adapter over sg `ContextMenu`; map
-  `menu`→children/`items`, trigger/disabled, event→boolean; delete old popup
-  paint; update 2-file call sites/tests.
+  `menu`→children/`items`, event→boolean; sg has **no `disabled`/
+  `accessibilityLabel`**, so handle `disabled` in the adapter or migrate and
+  preserve the **2 custom a11y/testID call sites** via no-paint wrapper/
+  selector or explicit Owner residual; `ContextMenuItem` testID/a11y
+  forwarded; delete old popup paint; update 2-file call sites/tests.
 - [ ] B4.6 `command.tsx`: thin adapter/spike over sg `Command`; map items→
   `CommandAction[]`, query/onQueryChange, `onSelect(id)`→item, placeholder/
   a11y/footer/testID; evaluate/document gaps (`autoFocus`, `loading`,
@@ -337,13 +414,15 @@ and does not edit issues or upstream.
   migrate `TooltipText`; delete old bubble paint; update 5-file call sites/
   tests.
 - [ ] B4.8 Update B4 manifest/preview/registry/pages entries; update overlay
-  harness/tests (`overlay`, `p1-*`, `command-palette`, TUI/web/affected
-  screens); no stale compound refs.
-- [ ] B4.9 Upstream wait gate (`sg-v1.8.0`): before starting/merging, check
-  upstream tags/releases and `#NSH-Solid-Glass` scope for B4's 7 components;
-  any family under active upstream work moves to waiting — no migration
-  against sg-v1.7.0, no duplicate upstream work, no unreleased pin; record
-  “等上游版本/标签后再接，不 pin 未发布 commit”.
+  harness/tests (`overlay`, `p1-*`, `command-palette`, `toolbar-followup`,
+  TUI/web/affected screens); no stale compound refs; toolbar's legacy
+  DropdownMenu API remains green.
+- [ ] B4.9 Upstream wait gate (`sg-v1.8.0` / PR #81): before starting/merging,
+  check upstream tags/releases and `#NSH-Solid-Glass` scope for B4's 7
+  components; PR #81 adds `Drawer` (Sheet composition), not a new Sheet/overlay
+  contract — do not duplicate it. Any family under active upstream work moves
+  to waiting — no migration against sg-v1.7.0, no duplicate upstream work, no
+  unreleased pin; record “等上游版本/标签后再接，不 pin 未发布 commit”.
 - [ ] B4.10 Evidence + review: script-generated before/after per changed file
   at 390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
   `sourceDirtyAtCapture` recorded; no style overrides; independent A/B/C +
@@ -352,23 +431,26 @@ and does not edit issues or upstream.
 
 ## Cross-batch / follow-up (unchecked; future work)
 
-- [ ] X.1 Merge protocol verified: B0 → B1 → B2 → B3 → B4 serialized for
-  registry-touching PRs; each PR rebased and regenerated; no two
-  registry-touching PRs merged concurrently; no cross-batch component edits.
+- [ ] X.1 Merge protocol verified: B0 → B1 → B4 → B2 → B3 recommended (B4 may
+  precede B3; B3 waits for S2-C) and serialized for registry-touching PRs;
+  each PR rebased and regenerated; no two registry-touching PRs merged
+  concurrently; no cross-batch component edits.
 - [ ] X.2 S2 coordination: S2-A PR #547 merged before B1/B4 screen work starts;
-  B1/B2 settings edits after S2-B; B1/B3 workspace/work-navigation edits after
-  S2-C; preview/gallery regenerations after/reconciled with S2-D; no S2/S4
-  shell/resizable files touched in S3 batches.
-- [ ] X.3 Retained-7 and S2 upstream items: after Owner confirmation, subagent
-  may open the §9 issues/PRs or send the `#NSH-Solid-Glass` briefing; Keel
-  waits for upstream version/tag before integrating; **never pin an unreleased
-  commit**; if upstream declines, record Owner decision before changing Keel.
-  For `sg-v1.8.0` Batch 1, ask which of the 32 components and 7 retained items
-  are covered; do not assume coverage, and move confirmed/active upstream
-  families to the waiting register instead of duplicating work.
+  B2 settings edits after S2-B (B4's settings call sites are also gated by
+  S2-B); B3 workspace/work-navigation edits after S2-C; preview/gallery
+  regenerations after/reconciled with S2-D; no S2/S4 shell/resizable files
+  touched in S3 batches.
+- [ ] X.3 Retained/waiting and S2 upstream items: after Owner confirmation,
+  subagent may open the §9 issues/PRs or send the `#NSH-Solid-Glass` briefing;
+  Keel waits for upstream version/tag before integrating; **never pin an
+  unreleased commit**; if upstream declines, record Owner decision before
+  changing Keel. `toolbar` is already in upstream PR #81 and is wait/consume,
+  not a duplicate draft. For PR #81/v1.8.0, ask about the 6 remaining retained
+  items and the DataTable/Scrollbar/Drawer intersections; do not assume
+  coverage or pin `feat/sg-kit-batch1`.
 - [ ] X.4 `web/src/open-intelligent/**` follow-up: decide separately whether
   to re-vendor `open-intelligent-nsh` against sg or replace with sg; not part
-  of S3; do not fold into the 32/7 inventory.
+  of S3; do not fold into the 32/6+1 inventory.
 - [ ] X.5 S4 follow-up: delete remaining unused `tokens.ts`/`styles.tsx`/
   layout preview legacy only after S2/S3; update base specs (`ui-kit`,
   `component-sizing`, `ui-alignment`, `ui-craft`, `localization`,
@@ -381,3 +463,10 @@ and does not edit issues or upstream.
   NativeShell collapseSidebar label + Tabs/CardTitle/CardDescription testIDs,
   #76 monitor/arrow-up-right/log-out icons). S3 batches run after this bump
   may rely on those testIDs; before it, record selector workarounds.
+- [ ] X.7 `sg-v1.8.0` / PR #81 follow-up: wait until upstream PR #81 merges
+  and a real `sg-v1.8.0` tag is cut; then a separate dependency-bump PR pins
+  the tag (never `feat/sg-kit-batch1`/commit), updates NOTICE/SG_VERSION and
+  gates, and only then does `toolbar` wait/consume migrate. Re-evaluate
+  `table` vs `DataTable`, `scroll-area` vs `Scrollbar` and `sheet` vs `Drawer`
+  against the tagged surface; no duplicate local family, no pre-tag
+  integration.
