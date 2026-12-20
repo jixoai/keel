@@ -3,6 +3,8 @@
 // submodule compiles, imports and reads its theme — not just that files exist.
 import { mount, Text, token, View } from "nsh";
 import {
+  AccordionPanel,
+  AccordionTrigger,
   AppShell,
   Badge,
   Btn,
@@ -10,15 +12,25 @@ import {
   Calendar,
   ColorPicker,
   DataTable,
+  DockArea,
   Drawer,
+  Editor,
   EmojiPicker,
+  Menu,
   MenuBar,
   NativeShell,
+  NavPage,
+  NavStack,
   Panel,
+  RichEditor,
   Scrollbar,
   SG_VERSION,
+  SplitView,
+  TextView,
+  TitleBar,
   Toolbar,
   UnifiedShell,
+  createNavStack,
 } from "./solid-glass";
 
 function SolidGlassSmoke() {
@@ -42,6 +54,17 @@ function SolidGlassSmoke() {
         <Text>{`menuBar=${typeof MenuBar}`}</Text>
         <Text>{`drawer=${typeof Drawer}`}</Text>
         <Text>{`scrollbar=${typeof Scrollbar}`}</Text>
+        <Text>{`accordionTrigger=${typeof AccordionTrigger}`}</Text>
+        <Text>{`accordionPanel=${typeof AccordionPanel}`}</Text>
+        <Text>{`editor=${typeof Editor}`}</Text>
+        <Text>{`richEditor=${typeof RichEditor}`}</Text>
+        <Text>{`textView=${typeof TextView}`}</Text>
+        <Text>{`splitView=${typeof SplitView}`}</Text>
+        <Text>{`dockArea=${typeof DockArea}`}</Text>
+        <Text>{`navStack=${typeof NavStack}`}</Text>
+        <Text>{`navPage=${typeof NavPage}`}</Text>
+        <Text>{`titleBar=${typeof TitleBar}`}</Text>
+        <Text>{`menu=${typeof Menu}`}</Text>
         <Text>{`sgVersion=${SG_VERSION}`}</Text>
       </View>
     </Panel>
