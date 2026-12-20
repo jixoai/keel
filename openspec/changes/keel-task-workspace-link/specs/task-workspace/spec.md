@@ -22,7 +22,7 @@ with `replayed:true`. Host content MUST NOT be copied, moved or deleted.
 #### Scenario: one call returns the complete binding
 
 - **WHEN** an authorized caller posts a valid absolute host directory and text with a new `Idempotency-Key`
-- **THEN** the response is `201` with a non-empty `taskId`, `channel`, `sessionId`, `sandboxId`, `workspace.mountPath:"/workspace"` and `state:"ready"`
+- **THEN** the response is `201` with a non-empty `taskId`, `channel`, `sessionId`, `sandboxId`, `workspace.mountPath:"/host"` and `state:"ready"`
 - **AND** the board contains a root task in that channel tied to the returned session and sandbox
 
 #### Scenario: replay returns the original binding
@@ -36,6 +36,12 @@ with `replayed:true`. Host content MUST NOT be copied, moved or deleted.
 - **WHEN** the request has no `Idempotency-Key`
 - **THEN** it fails with `400 task_workspace_idempotency_required`
 - **AND** no session, sandbox, channel or task is created
+
+#### Scenario: cleaned replay is still a replay
+
+- **WHEN** the same key and digest are retried after cleanup
+- **THEN** the response is `200` with `state:"cleaned"` and `replayed:true`
+- **AND** a different key that tries to reuse the cleaned channel/task fails with `409 task_workspace_cleaned`
 
 ### Requirement: Convergence without cross-store transactions
 
@@ -69,10 +75,10 @@ early.
 
 Every successful link MUST store `task_workspaces` with tenant, opaque board
 `task_id`, channel, session, sandbox, canonical host path, mount path, mode,
-state, creator and OwnerBot. The key MUST be `(tenant_id, task_id)`; channel
-MUST be tenant-unique; non-cleaned sandbox and session MUST each be
-tenant-unique. The row MUST survive restart, MUST NOT copy host content, and
-MUST be invisible across tenants.
+selected file, state, creator and OwnerBot. The key MUST be
+`(tenant_id, task_id)`; channel MUST be tenant-unique; non-cleaned sandbox and
+session MUST each be tenant-unique. The row MUST survive restart, MUST NOT copy
+host content, and MUST be invisible across tenants.
 
 #### Scenario: association survives restart
 
@@ -123,11 +129,12 @@ never the absolute path.
 ### Requirement: Task-workspace readback and board augmentation
 
 `GET /v1/task-workspaces/{taskId}` MUST return the authoritative association,
-including `hostPath`, to the creator or a tenant `sandbox.manage` holder after
-the `sandbox.read` gate. Missing or invisible rows MUST return `404
-task_workspace_not_found`. A visible board task MUST gain
-`workspace:{sandboxId,sessionId,channel,mountPath,mode,state}` but never
-`hostPath`, a board schema change or a rewritten SSE frame.
+including `hostPath` and optional `selectedFile`, to the creator or a tenant
+`sandbox.manage` holder after the `sandbox.read` gate. Missing or invisible rows
+MUST return `404 task_workspace_not_found`. A visible board task with a `ready`
+association MUST gain
+`workspace:{sandboxId,sessionId,channel,mountPath,mode,state,selectedFile?}` but
+never `hostPath`, a board schema change or a rewritten SSE frame.
 
 #### Scenario: creator reads the absolute workspace path
 
@@ -135,10 +142,16 @@ task_workspace_not_found`. A visible board task MUST gain
 - **THEN** the response contains the stored absolute `workspace.hostPath`
 - **AND** the state matches the association
 
+#### Scenario: single-file binding exposes the selected file
+
+- **WHEN** the association was created from a regular file
+- **THEN** `workspace.selectedFile` is the bound basename and the mount path is `/host`
+- **AND** a directory binding reports no selected file
+
 #### Scenario: board JSON omits host path
 
 - **WHEN** a board task with a ready workspace is read as JSON by a caller allowed to see the task
-- **THEN** the task includes `workspace.sandboxId`, `sessionId`, `channel`, `mountPath`, `mode` and `state`
+- **THEN** the task includes `workspace.sandboxId`, `sessionId`, `channel`, `mountPath`, `mode`, `state` and optional `selectedFile`
 - **AND** it does not include `hostPath`
 
 #### Scenario: invisible readback is indistinguishable from missing
@@ -149,12 +162,12 @@ task_workspace_not_found`. A visible board task MUST gain
 
 ### Requirement: Lifecycle cleanup preserves host and history
 
-On irreversible `completed` or `canceled`, the cleaner MUST remove only the
-session selection, provisioning grant and workspace sandbox/profile binding,
-retaining a `cleaned` association. It MUST NOT alter the host folder, board
-history, session row or session ledger. `failed` MUST keep its binding while
-reopen is legal. Cleanup MUST be atomic per replica, retryable, and MUST NOT
-report `cleaned` before deletes finish or during an active run.
+On irreversible `completed` or `canceled`, cleanup MUST remove only the workspace
+profile, session selection, provisioning grant and workspace sandbox, then
+retain a `cleaned` association tombstone with audit. It MUST NOT alter the host
+folder, board history, session row or session ledger as part of cleanup.
+`failed` MUST keep its binding while reopen is legal. Cleanup MUST be retryable
+and MUST NOT report `cleaned` before every delete completes.
 
 #### Scenario: completed task cleans runtime only
 
@@ -169,11 +182,31 @@ report `cleaned` before deletes finish or during an active run.
 - **THEN** the session selection, grant, sandbox and workspace remain valid
 - **AND** the association is not marked `cleaned`
 
+#### Scenario: cleanup is not blocked by its own guard
+
+- **WHEN** the dedicated cleanup transaction deletes the sandbox while its own association is `cleaning`
+- **THEN** the delete succeeds without a task-workspace in-use refusal
+- **AND** a generic delete of a sandbox with a live non-cleaned association still fails
+
+### Requirement: Workspace runs hold a durable lease
+
+Every workspace sandbox run MUST acquire a tenant-scoped durable lease before
+opening `/host`, release it when the run ends, and use a TTL covering the maximum
+run timeout. Cleanup MUST defer while an unexpired lease exists and MUST ignore
+an expired or crashed lease. The in-process sandbox limiter and `sandbox_in_use`
+MUST NOT be treated as run-active signals.
+
 #### Scenario: active run defers cleanup
 
-- **WHEN** cleanup starts while a workspace sandbox run is active
-- **THEN** cleanup is retried later and does not interrupt or corrupt the run
-- **AND** the association is not reported cleaned until the runtime rows are gone
+- **WHEN** cleanup reaches a workspace with an unexpired run lease
+- **THEN** cleanup is retried later and does not delete the sandbox
+- **AND** the association is not reported cleaned
+
+#### Scenario: expired lease does not block forever
+
+- **WHEN** a run process crashes and its lease expires
+- **THEN** a later cleanup may delete the sandbox and mark the association cleaned
+- **AND** it does not require an in-process flag
 
 ### Requirement: Typed refusals and no silent success
 
@@ -194,6 +227,12 @@ and a cleanup failure MUST NOT be reported as `cleaned`.
 - **WHEN** `hostPath` is outside all configured host roots or overlaps a forbidden root
 - **THEN** creation fails with `422 sandbox_host_root_denied`
 - **AND** the canonical path is not stored or returned
+
+#### Scenario: disabled board is a 404
+
+- **WHEN** the board module is disabled for the tenant
+- **THEN** creation fails with `404 board_disabled`
+- **AND** it does not create a session, sandbox or association
 
 #### Scenario: cleanup failure is not success
 

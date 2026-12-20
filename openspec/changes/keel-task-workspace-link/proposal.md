@@ -10,8 +10,8 @@ Void's task panel starts a task from a bound host file/folder and opens
 `KeelChatView` + `KeelBoardView` for that task. Issue #551 and the reply in
 `fde2e-void#50` record the Owner semantics:
 
-- the bind is a **read-write workspace** where the Bot works, not a read-only
-  `/host` mount;
+- the bind is a **read-write workspace** where the Bot works, not merely a
+  read-only host mount;
 - one idempotent orchestration call creates/selects the workspace sandbox,
   grants it to the OwnerBot, creates an OwnerBot session, selects the sandbox,
   creates the dedicated channel and its root task, and returns
@@ -60,10 +60,11 @@ Main has no path for that flow today:
 Option A (recommended) adds:
 
 - A `workspace` sandbox profile kind: exactly one canonical host directory
-  under `KEEL_SANDBOX_HOST_ROOTS`, exposed as the sandbox's `/workspace`,
+  under `KEEL_SANDBOX_HOST_ROOTS`, exposed as the sandbox's `/host` mount,
   writable only for this kind, with a deny-over-allow write guard, path/symlink
-  containment and no mapped host executables or file aliases. Read-only default
-  for all other sandbox kinds stays unchanged.
+  containment and no mapped host executables or file aliases. `/workspace`
+  remains the sandbox's ephemeral scratch and is never the bound host folder.
+  Read-only default for all other sandbox kinds stays unchanged.
 - Add an idempotent, tenant-scoped Keel orchestration endpoint and durable
   `task_workspaces` association (PG + SQLite, RLS): one call produces the
   OwnerBot session, workspace sandbox, grant, session selection, dedicated
@@ -112,11 +113,15 @@ No new permission key: the composite gate uses existing `sandbox.manage`,
   `internal/store/rls.go`, `internal/store/sqliteadapter/schema.go` (next tenant
   schema version after 31; currently expected v32).
 - Sandbox runtime/profile: `internal/sandbox/{definition,rules,runner,service,errors}.go`,
-  `internal/bashbridge/{sandbox,runner-host-workspace}.go`, `docs/GBASH-CONTRACT.md`.
+  `internal/bashbridge/{sandbox,runner-host-workspace}.go`,
+  `internal/toolsurface/sandbox.go`, `cmd/keel/sandbox_tool.go`,
+  `docs/GBASH-CONTRACT.md`.
 - Board linkage: `internal/boardintegration/{task_workspaces,augment,surface}.go`.
 - API/service: `internal/taskworkspace/*`, `internal/harnessapi/task_workspaces.go`,
   `internal/harnessapi/api.go`, `internal/accessgate/matrix.go`,
   `internal/harnessapi/identity.go`, `cmd/keel/serve.go`.
+- Device/store: `internal/store/{devices,task_workspaces,workspace_run_leases}.go`,
+  `internal/harnessapi/devices.go`, `cmd/keel/device*.go` (local-kind migration).
 - Docs: `site/docs/core/agentapi.md` + `site/docs/zh/core/agentapi.md`,
   `docs/RUNBOOK.md`, `docs/GBASH-CONTRACT.md` (no OpenAPI artifact exists).
 - Tests/evidence: list in `tasks.md`; evidence collected only when slices land.
@@ -133,11 +138,13 @@ Recommended defaults, detailed in `design.md` §11:
    run surface (recommended first) vs replacing the OwnerBot session's layerfs
    `/workspace` and file tools directly (separate session-workspace carve-out).
 3. **Host device parent**: reserved local host device `device://local`
-   (recommended, auto-provisioned when host roots exist) vs caller-named device.
-4. **Workspace exposure/write posture**: canonical host path only for
-   `sandbox.manage` callers; default allow writes inside the bound root with
-   optional deny/allow guard. Alternative: deny-by-default writes with explicit
-   allow paths, no host path in responses, or a new workspace permission key.
+   (recommended; needs the `devices.kind`/nullable-address migration in D3) vs
+   caller-named existing device.
+4. **Workspace exposure/write posture**: canonical host path visible only to
+   the creator or a `sandbox.manage` caller; default allow writes inside the
+   bound root with optional deny/allow guard. Alternative: deny-by-default
+   writes with explicit allow paths, no host path in responses, or a new
+   workspace permission key.
 5. **Cleanup timing**: clean only on irreversible `completed`/`canceled` while
    `failed` keeps its binding for board reopen; the alternative is immediate
    cleanup of `failed`, which forces a fresh request on reopen.

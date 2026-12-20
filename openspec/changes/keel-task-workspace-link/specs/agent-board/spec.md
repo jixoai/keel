@@ -5,16 +5,16 @@
 ### Requirement: Keel-owned workspace augmentation on board tasks
 
 Keel's board task JSON augmentation MUST add
-`workspace:{sandboxId,sessionId,channel,mountPath,mode,state}` when the caller
-can read a non-cleaned task-workspace association. It MUST NOT include `hostPath`,
-modify the external board module/schema/events, or rewrite SSE. A task without a
-visible association MUST keep its existing shape, including `archived` and
-`moves`.
+`workspace:{sandboxId,sessionId,channel,mountPath,mode,state,selectedFile?}` when
+the caller can read a `ready` task-workspace association. It MUST NOT include
+`hostPath`, modify the external board module/schema/events, or rewrite SSE. A
+task without a visible ready association MUST keep its existing shape, including
+`archived` and `moves`.
 
 #### Scenario: visible bound task gains workspace metadata
 
 - **WHEN** a caller who can read the task workspace fetches a board task with a ready association as JSON
-- **THEN** the task includes `workspace.sandboxId`, `sessionId`, `channel`, `mountPath`, `mode` and `state`
+- **THEN** the task includes `workspace.sandboxId`, `sessionId`, `channel`, `mountPath`, `mode`, `state` and optional `selectedFile`
 - **AND** the response does not include `hostPath`
 
 #### Scenario: unbound task keeps the old shape

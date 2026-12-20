@@ -31,7 +31,8 @@
   `device://<device>` roots and `sandbox://<device>/<name>` children
   (`internal/store/sandboxes.go:324-338`). Grants and selection are
   `POST /v1/bots/{id}/sandboxes` and `POST /v1/sessions/{id}/sandboxes`
-  (`bot_session_sandboxes.go:116,217`; `sandbox_grants.go:294,541`); selection
+  (`internal/harnessapi/bot_session_sandboxes.go:116,217` for the HTTP
+  handlers; `internal/store/sandbox_grants.go:294,541` for the store); selection
   requires the session Bot's effective access. `showDeviceSandbox` emits
   `profile:null` today (`device_sandboxes.go:253`) because the durable
   profile binding is still unchecked in `keel-bash-modules` tasks 4.0a-4.6
@@ -40,7 +41,10 @@
   mount with `readOnly:false` (`internal/sandbox/definition.go:581`);
   `/workspace`, `/`, `/bin`, `/usr/bin`, `/tmp` are reserved
   (`definition.go:206`); writes outside `/workspace` and `/tmp` or into a host
-  mount are denied (`internal/sandbox/rules.go:12,38-46`). Host paths must be
+  mount are denied (`internal/sandbox/rules.go:12,38-46`). The workspace kind MUST
+  use `/host` for the bound host folder; `/workspace` remains the per-run scratch
+  (the model-facing sandbox text already says a sandbox does not mount the Bot
+  workspace: `internal/toolsurface/sandbox.go:25-30`). Host paths must be
   canonical absolute directories inside `KEEL_SANDBOX_HOST_ROOTS`, outside
   forbidden roots (CAS, keel home, ephemeral layerfs), and the root cannot be
   `/` (`definition.go:602-670`; `cmd/keel/sandbox_tool.go:269,317`). The HTTP
@@ -64,8 +68,15 @@
   tenant schema version 31 (`internal/store/sqliteadapter/schema.go:92,125`);
   `sandboxes`, `project_sandboxes`, `bot_sandboxes`, `session_sandboxes` are in
   `rlsTenantTables` (`internal/store/rls.go:161-164`) and `schema.sql:2217-2330`.
-  Device removal plans enumerate child sandboxes and association rows
-  (`device_dependencies.go:175,256`; `sandboxes.go:806`).
+  Device rows currently require `ssh_address NOT NULL`, restrict status to
+  `online|offline|unverified`, and have no `kind` column
+  (`schema.sql:2217-2235`), so a local host anchor is not a drop-in. Device
+  removal plans enumerate child sandboxes and association rows
+  (`device_dependencies.go:175,256`; `sandboxes.go:806`). `DeleteSandbox`
+  refuses while a session selects the sandbox but has no task-workspace guard
+  yet (`sandboxes.go:740-777`); the cleanup method below owns that ordering.
+  Board-disabled responses are HTTP 404 `board_disabled`
+  (`internal/boardintegration/flags.go:220-224`), not 409.
 
 ## 2. Goals and non-goals
 
@@ -97,16 +108,18 @@ Three planes stay distinct:
 | Plane | Owner / truth | Mutability | This change |
 |---|---|---|---|
 | Session layerfs `/workspace` | Keel layerfs + manifest; event-sourced | per-session, captured | unchanged for unbound sessions |
-| Sandbox device `/host` | host mount, read-only | read-only | unchanged |
-| **Workspace sandbox** | bound host folder, Keel profile + association | read-write inside bound root under guard | **new `workspace` kind** |
+| Sandbox device `/host` | host mount; writable only for `workspace` kind | kind-dependent | unchanged for non-workspace kinds |
+| **Workspace sandbox** | bound host folder at `/host`, Keel profile + association | read-write inside bound root under guard | **new `workspace` kind** |
 
-The workspace sandbox's bound host directory is exposed at the sandbox's
-`/workspace` (not `/host`): the carve-out replaces the per-run throwaway `/workspace`
-only for `kind:"workspace"` sessions, while `/bin`, `/usr/bin`, `/tmp` remain
-memory layout mounts and other host content is unreachable. The workspace kind
-allows exactly one writable mount, forbids mapped host executables and file
-aliases, and rejects more than one mount. The session layerfs plane is not
-mounted into a sandbox run.
+The workspace sandbox's bound host directory is exposed at `/host`, not
+`/workspace`. `/workspace` remains the per-run throwaway scratch for every
+sandbox kind, so the model-facing rule "a sandbox does not mount the Bot
+workspace" stays true. Only `kind:"workspace"` may mark its single `/host` mount
+writable; `/bin`, `/usr/bin`, `/tmp` and the scratch `/workspace` remain
+ephemeral layout paths, and other host content is unreachable. The workspace
+kind allows exactly one mount, forbids mapped host executables and file aliases,
+and rejects more than one mount. The session layerfs plane is not mounted into a
+sandbox run.
 
 ## 4. Workspace sandbox policy and security invariants
 
@@ -123,16 +136,32 @@ mounted into a sandbox run.
   catalog's existing `ResolveDeviceRoot`/`checkRootAllowed` path is reused; a
   path swapped for a symlink after create refuses the run before opening the host FS.
 - **Single-file bind**: if the selected path is a regular file, the stored root
-  is its canonical parent directory; the profile is `files.default=deny` with an
-  allow rule for the one sandbox path `/workspace/<basename>`; reads/writes outside
-  that file are denied. Directory bind uses `files.default=allow` unless
-  `allowPaths` is supplied (then default deny).
-- **Write guard**: for a write-class action on the workspace mount, evaluate
-  rules as `deny > guardian > allow`, then `files.default`; paths outside the
-  mount or concatenating `..`/escaped symlinks are denied before the host
-  backend sees them. Optional `denyPaths` and `allowPaths` are stored on the
-  bound profile; deny always wins. A write to a read-only mount keeps
-  `read_only_mount`; a non-workspace kind can never set `readOnly:false`.
+  is its canonical parent directory and the association/readback records the
+  selected basename as `workspace.selectedFile`; the profile is
+  `files.default=deny` with an allow rule for the one sandbox path
+  `/host/<basename>`; reads/writes outside that file are denied. Directory bind
+  uses `files.default=allow` unless `allowPaths` is supplied (then default deny).
+- **Write guard**: for a write-class action on the workspace's `/host` mount,
+  evaluate rules as `deny > guardian > allow`, then `files.default`; paths
+  outside the mount or concatenating `..`/escaped symlinks are denied before the
+  host backend sees them. Optional `denyPaths` and `allowPaths` MUST be prefixes
+  inside `/host`; `/workspace` and `/tmp` are ephemeral scratch, not part of the
+  host-workspace rule tree, and MUST NOT bypass the `/host` guard. Deny always
+  wins. A write to a read-only mount keeps `read_only_mount`; a non-workspace
+  kind can never set `readOnly:false`.
+- **Scratch gating**: the existing `scratchRoots` shortcut for `/workspace` and
+  `/tmp` (`rules.go:12,38-41`) MUST NOT apply to the bound `/host` mount. The
+  rules evaluator MUST keep scratch writes ephemeral and route every `/host`
+  write through deny/guardian/allow plus `files.default`; guard paths outside
+  `/host` are rejected at create time. This is required so `denyPaths` cannot be
+  bypassed through the scratch-root branch.
+- **Run lease**: every run of a workspace sandbox MUST acquire a tenant-scoped
+  durable `workspace_run_leases` row before opening `/host` and MUST release it
+  when the run ends. The TTL MUST cover the maximum workspace run timeout; a
+  crashed process leaves only an expiring lease. Cleanup MUST defer while an
+  unexpired lease exists. The in-process `sandboxGate` limiter
+  (`service.go:376-403`) and `DeleteSandbox`'s `sandbox_in_use` guard are NOT
+  run-active signals; they cannot coordinate replicas.
 - **Confinement**: use gbash's root-confined `fs.ReadWrite` (os.Root) with
   `SymlinkDeny`, backed by a keel policy hook implementing the guard. This is
   **not** an OS syscall sandbox; no host executable mapping is allowed for a
@@ -166,13 +195,13 @@ fields rejected):
   "text": "task root text (1..10000 chars, required)",
   "workspace": {
     "hostPath": "/absolute/host/folder-or-file",
-    "denyPaths": ["/workspace/build/**"],
+    "denyPaths": ["/host/build/**"],
     "allowPaths": []
   }
 }
 ```
 
-`denyPaths`/`allowPaths` are optional sandbox-path prefixes inside `/workspace`;
+`denyPaths`/`allowPaths` are optional sandbox-path prefixes inside `/host`;
 empty `allowPaths` keeps `files.default=allow`. The Bot is the tenant OwnerBot
 (`store.OwnerBotID`), and the session is OwnerBot-owned; the caller is recorded as
 `created_by_account_id`. A channel is optional (`channel`); when omitted the
@@ -189,9 +218,10 @@ Success response (`201` new, `200` replay/resumed; `replayed` boolean):
   "sandboxId": "sandbox://local/taskws-…",
   "workspace": {
     "hostPath": "/absolute/host/folder",
-    "mountPath": "/workspace",
+    "mountPath": "/host",
     "mode": "read-write",
-    "state": "ready"
+    "state": "ready",
+    "selectedFile": null
   },
   "state": "ready",
   "replayed": false
@@ -200,8 +230,12 @@ Success response (`201` new, `200` replay/resumed; `replayed` boolean):
 
 `taskId` is always the board root ref string. `workspace` is the object Void
 receives; `hostPath` is returned to the creating caller (who supplied it) and to
-`GET` only under §5.3. After cleanup the association stays with `state:"cleaned"`;
-a replay returns the original ids with the current state and `replayed:true`.
+`GET` only under §5.3. `selectedFile` is the basename for a single-file bind and
+is absent/null for a directory bind. After cleanup the association stays with
+`state:"cleaned"`; a replay with the same key and digest returns `200` with the
+original ids, `state:"cleaned"` and `replayed:true`. `409
+task_workspace_cleaned` is reserved for a different key that attempts to reuse a
+cleaned channel/task; it is not a replay refusal.
 
 ### 5.2 Idempotency and convergence (no cross-store ACID)
 
@@ -238,18 +272,19 @@ or the reconciler, not hidden.
 
 `GET /v1/task-workspaces/{taskId}` returns the association and current state:
 `{tenant? omitted, taskId, channel, sessionId, sandboxId, workspace:{hostPath,
-mountPath,mode,state}, state, createdAt, updatedAt, cleanedAt?}`. Missing or
-invisible is `404 task_workspace_not_found` (no existence leak). Visibility:
-the creator account, or a caller holding `sandbox.manage` at tenant scope, and
-must still pass the gate (`sandbox.read`). The host path is omitted if only the
-gate key was held.
+mountPath,mode,state,selectedFile?}, state, createdAt, updatedAt, cleanedAt?}`.
+Missing or invisible is `404 task_workspace_not_found` (no existence leak).
+Visibility is limited to the creator account or a caller holding
+`sandbox.manage` at tenant scope, and must still pass the `sandbox.read` gate.
+Those same callers receive `hostPath`; there is no broader path exposure.
 
 Board task JSON gets a `workspace` augmentation (keel-owned, no board schema
-change): `{sandboxId, sessionId, channel, mountPath, mode, state}` for a ready
-task when the caller can read the task workspace; otherwise the field is
-omitted. `GET` is the only response that carries `hostPath`. Augmentation
-queries `task_workspaces` by the page's task ids and never rewrites SSE frames.
-The board authorizer still decides channel visibility and `moves`.
+change): `{sandboxId, sessionId, channel, mountPath, mode, state, selectedFile?}`
+for a `ready` association when the caller can read the task workspace;
+otherwise the field is omitted. `GET` is the only response that carries
+`hostPath`; board augmentation never does. Augmentation queries
+`task_workspaces` by the page's task ids and never rewrites SSE frames. The
+board authorizer still decides channel visibility and `moves`.
 
 ### 5.4 Permission gate and audit
 
@@ -282,12 +317,13 @@ The board authorizer still decides channel visibility and `moves`.
 | `workspace_host_path_denied` | 422 | single-file guard or guard list denies |
 | `owner_bot_unavailable` | 409 | OwnerBot missing/archived/decision model |
 | `forbidden` | 403 | composite permission denial (flat accessgate shape) |
-| `board_disabled` / `task_workspace_board_unavailable` | 409/503 | board module disabled or unreadable |
+| `board_disabled` | 404 | board module disabled; matches `flags.go:220-224` |
+| `task_workspace_board_unavailable` | 503 | board surface unavailable/unreadable during orchestration |
 | `task_workspace_conflict` | 409 | session/sandbox/channel/task already bound differently |
 | `sandbox_not_authorized` | 403 | existing selection/grant refusal during provisioning |
 | `sandbox_unsupported` | 422/501 | platform without host read-write support |
 | `task_workspace_not_found` | 404 | missing/invisible readback |
-| `task_workspace_cleaned` | 409 | create against a cleaned association/request |
+| `task_workspace_cleaned` | 409 | a different key tries to reuse a cleaned channel/task; same-key replay stays 200 |
 | `task_workspace_cleanup_failed` | 500/503 | cleanup refused/retryable (not reported cleaned) |
 
 ## 6. Durable association and lifecycle
@@ -295,29 +331,50 @@ The board authorizer still decides channel visibility and `moves`.
 PostgreSQL `schema.sql` and SQLite `tenantSchemaV32` (next after 31) add:
 
 - `task_workspaces(tenant_id, task_id, channel, session_id, sandbox_id,
-  workspace_host_path, workspace_mount, workspace_mode, state, created_by_account_id,
-  owner_bot_id, created_at, updated_at, cleaned_at, last_error)` with PK
-  `(tenant_id, task_id)`, unique `(tenant_id, channel)`, partial unique
-  `(tenant_id, sandbox_id)` and `(tenant_id, session_id)` for non-cleaned rows,
-  and RLS tenant isolation. `task_id` is text (board refs are opaque).
+  workspace_host_path, workspace_mount, workspace_mode, workspace_selected_file,
+  state, created_by_account_id, owner_bot_id, created_at, updated_at, cleaned_at,
+  last_error)` with PK `(tenant_id, task_id)`, unique `(tenant_id, channel)`,
+  partial unique `(tenant_id, sandbox_id)` and `(tenant_id, session_id)` for
+  non-cleaned rows, and RLS tenant isolation. `task_id` is text (board refs are
+  opaque) and `sandbox_id` is a logical reference without a foreign key, so a
+  cleaned tombstone can outlive the deleted sandbox.
 - `task_workspace_requests(tenant_id, idempotency_key, digest, state, session_id,
   sandbox_id, channel, task_id, response_json, created_at, updated_at,
   last_error)` with PK `(tenant_id, idempotency_key)` and RLS.
+- `workspace_run_leases(tenant_id, sandbox_id, lease_id, expires_at, created_at,
+  updated_at)` with PK `(tenant_id, sandbox_id)`, FK to `sandboxes` with
+  `ON DELETE CASCADE`, and RLS. Only `workspace` kind runs acquire a lease.
 
 Lifecycle states: `reserved`, `provisioning`, `board`, `ready`, `cleaning`,
 `cleaned`, `failed`. Cleanup runs asynchronously in `taskworkspace.Cleaner`
 (startup + periodic, multi-replica safe): it reads ready/failed associations,
 reads the board task state through the board surface's in-process API (never
 raw board SQL), and for `completed` or `canceled` (irreversible terminal states)
-moves `ready -> cleaning` atomically, removes `session_sandboxes` selection and
-the `bot_sandboxes` provisioning grant, then deletes the workspace sandbox row
-via the same store constraints; an active sandbox run (`sandbox_in_use`/active
-gate) is retried later rather than interrupting host writes. It never deletes
-the host folder, board channel/task/history, session ledger, or session row.
-The association remains as a cleaned tombstone. `failed` is retained because
-the board allows `reopen` (`server/tasks.go:1301-1310`); if a task is reopened,
-the binding stays valid. Explicit cleanup of a failed/abandoned task may use the
-same cleaner only after it is terminal (open decision D5).
+moves `ready -> cleaning` atomically. A second store transaction,
+`FinishTaskWorkspaceCleaning`, locks that association and performs exactly:
+delete the workspace profile, delete `session_sandboxes` selection, delete the
+`bot_sandboxes` provisioning grant, delete the sandbox row through a dedicated
+internal delete that is allowed to ignore the task-workspace guard **for this
+same association** while still enforcing child/session constraints, then set
+`state='cleaned'`, `cleaned_at`, clear `last_error`, and commit the
+`task_workspace.cleaned` audit row in the same transaction. If any step fails,
+the transaction rolls back and the association stays `cleaning` with
+`last_error` for retry. The generic `DeleteSandbox` MUST refuse a live
+(non-cleaned) task-workspace association and MUST ignore a `cleaned` one; only
+the dedicated cleanup delete may bypass its own guard. Cleanup MUST check
+`workspace_run_leases` before the delete and defer while an unexpired lease
+exists; `sandbox_in_use`/`sandboxGate` are not active-run signals. It never
+deletes the host folder, board channel/task/history, session ledger, or session
+row. The association remains as a cleaned tombstone; `failed` is retained
+because the board allows `reopen` (`server/tasks.go:1301-1310`); if a task is
+reopened, the binding stays valid. Explicit cleanup of a failed/abandoned task
+may use the same cleaner only after it is terminal (open decision D5).
+
+The same cleaner recovers stale `task_workspace_requests` in `reserved`,
+`provisioning` or `board`: it re-reads board idempotency, finalizes when all
+steps exist, otherwise cleans partial rows or marks the request `failed` with
+`last_error`; it MUST NOT report the request ready without a durable
+association. This is the implementation task behind §5.2's retry promise.
 
 ## 7. Board linkage
 
@@ -330,10 +387,11 @@ same cleaner only after it is terminal (open decision D5).
   `board.write`/`board.manage` rule as channel creation. After commit it writes
   the caller's `board_channel` owner relation (or relies on the existing
   `ChannelOwners` scan to repair a crash window from `channel.created`).
-- `augment.go` adds `workspace` to task/message JSON only for callers who pass
-  the task-workspace read gate; `GET /v1/task-workspaces/{taskId}` remains the
-  authoritative readback including `hostPath`. SSE, error bodies and non-JSON
-  responses stay untouched.
+- `augment.go` adds `workspace` to task JSON only for a `ready` association and
+  a caller who passes the task-workspace read gate; the field includes
+  `selectedFile?` but never `hostPath`. `GET /v1/task-workspaces/{taskId}`
+  remains the authoritative readback including `hostPath`. SSE, error bodies
+  and non-JSON responses stay untouched.
 - Board module `v0.2.1` is not patched; no board schema/event changes.
 
 ## 8. Interaction with `keel-bash-modules` slice 3
@@ -350,7 +408,9 @@ same cleaner only after it is terminal (open decision D5).
   implemented together as one profile schema slice); workspace kind adds a new
   allowed kind/mount exception to the shared validator, not a fork.
 - `session_sandboxes` selection created here is the explicit row slice 3's
-  `Service.Run --session` requires; no implicit selection.
+  `Service.Run --session` requires; no implicit selection. The workspace run
+  lease is acquired by that same `Service.Run` before opening `/host`; it is not
+  a second execution path.
 - Task-workspace creation's internal OwnerBot grant uses `sandbox.manage` as
   noted in §5.4; if slice 3 adds `sandbox.grant`, that key governs standalone
   grant/revoke commands, not this provisioning composite.
@@ -365,6 +425,24 @@ golden request/response transcripts, retry/crash convergence logs, refusal
 transcripts by code, path/symlink/host-root security tests, PG/SQLite scope
 matrix, board augmentation before/after JSON, cleanup before/after row snapshots
 and host folder checksum proving non-destruction.
+
+First-release acceptance is narrower than "the Bot works in the folder" unless
+the caller can actually reach the OwnerBot session:
+
+1. An authorized caller creates the binding; the board task, channel, session
+   and sandbox ids are readable back, and the board task carries the `ready`
+   `workspace` augmentation.
+2. A caller that can run the selected OwnerBot session's sandbox (via
+   `sandbox run`/the model sandbox tool after slice 3) can read and write
+   `/host` inside the guard; a write outside `/host`, scratch `/workspace` or a
+   denied path is refused.
+3. The calling Void user's ability to see and operate the OwnerBot session is
+   governed by the existing session ownership/sharing model. If that user cannot
+   access it, the human flow is **not** complete: record the gap for D2 and do
+   not claim "Bot works in the folder". Full layerfs Bash/file-tool binding is
+   out of scope for this change.
+4. Complete/cancel cleanup removes only runtime binding; the host folder checksum
+   is unchanged and the association replay is `cleaned`.
 
 ## 10. Non-goals and risks
 
@@ -393,15 +471,22 @@ and host folder checksum proving non-destruction.
    and a crash can leave a created channel without a task). Confirm Void accepts
    `tasks/<taskId>` and "no channel reuse".
 2. **Execution binding surface**: recommended first release exposes the bound
-   folder through the workspace sandbox's `/workspace` and `sandbox run`/sandbox
-   tool (with slice 3), not by replacing the OwnerBot session's layerfs Bash/file
-   tools. Full session-tool binding (Bash and read/write/edit directly on the host
-   folder, changing manifest/capture semantics) is a separate higher-risk change
-   for an explicit Owner decision.
+   folder at the workspace sandbox's `/host` mount through `sandbox run`/the
+   sandbox tool (with slice 3), not by replacing the OwnerBot session's layerfs
+   `/workspace` or file tools. The acceptance above names the caller-visible
+   limit; if the calling Void user cannot reach the OwnerBot session, the
+   end-to-end "Bot works in it" flow is an explicit gap for Owner/Void, not a
+   silent success. Full session-tool binding (Bash and read/write/edit directly
+   on the host folder, changing manifest/capture semantics) is a separate
+   higher-risk change for an explicit Owner decision.
 3. **Host device anchor**: recommended reserved local host device `device://local`
-   (auto-provisioned when host roots + workspace opt-in are configured; device
-   `kind:"local"` vs SSH; no probe claim) vs requiring callers to pass an existing
-   device ID. Workspace sandbox rows remain normal device-bound sandboxes.
+   (auto-provisioned when host roots + workspace opt-in are configured) vs
+   requiring callers to pass an existing device ID. This is not a drop-in:
+   `devices` requires `ssh_address NOT NULL`, has a status check and no `kind`
+   column (`schema.sql:2217-2235`), so the recommendation includes a v32
+   migration adding `kind ('ssh'|'local')`, nullable address for local rows, a
+   partial unique index and API/CLI/store updates; local rows carry no probe
+   claim. Workspace sandbox rows remain normal device-bound sandboxes.
 4. **Workspace policy exposure**: recommended tenant-scoped `sandbox.manage`
    for writable workspace creation (high-risk but no new key), guard lists
    optional with `files.default=allow` inside root, and `hostPath` visible only to
