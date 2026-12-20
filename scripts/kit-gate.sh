@@ -390,6 +390,13 @@ step kit-imports-web node "$ROOT/scripts/kit-imports.mjs" --web "$WEB"
 # the tree itself is allowed to pass.
 step solid-glass-imports-self-test node "$ROOT/scripts/solid-glass-imports.mjs" --self-test
 step solid-glass-imports-web node "$ROOT/scripts/solid-glass-imports.mjs" --web "$WEB"
+# S3 B0 (keel-sg-component-migration): the 47-module disposition/dual-export
+# guard and the no-style-override guard. Both are Node-only; the self-tests
+# must prove their negative controls fire before the real tree scans clean.
+step kit-disposition-self-test node "$ROOT/scripts/kit-disposition.mjs" --self-test
+step kit-disposition-web node "$ROOT/scripts/kit-disposition.mjs" --web "$WEB"
+step sg-no-style-override-self-test node "$ROOT/scripts/sg-no-style-override.mjs" --self-test
+step sg-no-style-override-web node "$ROOT/scripts/sg-no-style-override.mjs" --web "$WEB"
 # The consumer theme is the pinned submodule's cssVars plus only the four
 # technical tokens; any Keel color override or missing/changed key fails.
 step theme-stock-equivalence node "$ROOT/scripts/theme-stock-equivalence.test.mjs"

@@ -162,6 +162,13 @@ jobs:
           # import and a drifted barrel fail.
           node scripts/solid-glass-imports.mjs --self-test
           node scripts/solid-glass-imports.mjs --web web
+          # S3 B0: 47-module disposition/dual-export guard and no-style-override
+          # guard. The self-tests must fail their fixtures first; the real tree
+          # then scans clean (Node-only, no browser/nsh needed).
+          node scripts/kit-disposition.mjs --self-test
+          node scripts/kit-disposition.mjs --web web
+          node scripts/sg-no-style-override.mjs --self-test
+          node scripts/sg-no-style-override.mjs --web web
       # The packaging step's version injection is Node-only: a fixture tree
       # covers version drift, idempotency, the external fact file and the
       # index gz/br rewrite without an NSH install. The real web build stays

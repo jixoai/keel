@@ -1,0 +1,69 @@
+# S3 B0.1 — as-is consumer lint baseline and advisory record
+
+Executed in the B0 worktree on `origin/main` `82616bbc` (2026-12-20), with the
+pinned `third_party/nsh-solid-glass` at **`sg-v1.8.1`** (`312ad02`). The
+upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
+(unchanged between `sg-v1.7.0` and `sg-v1.8.1`).
+
+## Commands and observed results
+
+| Command | Observed | Meaning |
+|---|---|---|
+| `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --self-test` | PASS — 7 checks passed (`raw Select flagged`, `raw Combobox flagged`, `raw Select in multi-line import flagged`, Solid Glass Select fine, nsh/base non-select fine, opt-out honoured, commented import ignored) | the rule fires and honours the documented opt-out |
+| `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web/src/ui/kit` | exit 0 — at B0 start (base `82616bbc`): `clean — 79 consumer files`; on the B0 branch head: `clean — 83 consumer files` (the 4 added B0 files counted by the walker: 2 harnesses, 1 test helper, 1 contract data module; test files are skipped) | **not a true clean**: the 2 expected hits are suppressed by S2-A's file-level opt-out comments (see below) |
+| `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web` | exit 0 — base `82616bbc`: `clean — 425 consumer files`; B0 branch head: `clean — 429 consumer files` | **not a true clean**: same 2 kit opt-outs + the open-intelligent `menus.tsx` opt-out |
+
+`--root` takes one root, so the three invocations are separate commands.
+`--root web` includes the kit, `web/src/open-intelligent/**` and the product
+screens.
+
+## Raw hits without the S2-A opt-outs
+
+S2-A (`f41775ca`, `feat(sg): S2-A NativeShell chrome and window`) added a
+whole-file opt-out comment to the three files that import raw `nsh/base`
+`Select` / `Combobox`:
+
+- `web/src/ui/kit/components/select.tsx:1` —
+  `// solid-glass-lint-ignore standard-select — the UI Kit wrapper owns the trigger, ...`
+  → raw import at `select.tsx:32` (`Select as NativeSelect`)
+- `web/src/ui/kit/components/combobox.tsx:1` — same comment shape →
+  raw import at `combobox.tsx:33` (`Combobox as NativeCombobox`)
+- `web/src/open-intelligent/ui/menus.tsx:1` — same comment shape →
+  raw import block starts at `menus.tsx:8` with both `Select` and `Combobox`
+  (2 hits)
+
+`lintSource` skips a whole file when `/solid-glass-lint-ignore\s+standard-select/`
+matches anywhere in the text, so the script has no line-scoped opt-out and the
+three files scan clean as a unit. Removing those comment blocks (mentally) yields
+exactly **4 raw hits**: `select.tsx:32`, `combobox.tsx:33`, `menus.tsx:8` ×2.
+The planning text's `select.tsx:30` / `combobox.tsx:31` were the pre-S2-A lines;
+the two comment lines S2-A added shift the imports by 2.
+
+## B0 disposition: advisory / allowlisted until B2
+
+- **B0 (this PR):** the consumer lint is **advisory** and records the raw
+  baseline above. It is **not** a green gate in B0: the current green output
+  rests on S2-A's file-level opt-outs, not on the hits being gone.
+- **B2 (forms) exit gate:** after `select` and `combobox` migrate to pinned sg
+  exports, **remove the two kit opt-out comments** (`select.tsx`,
+  `combobox.tsx`) and make
+  `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web/src/ui/kit`
+  pass with no file-level opt-out (the first mandatory clean, kit-scoped run).
+  `--root web` then shows only the 2 recorded `open-intelligent/ui/menus.tsx`
+  hits (2 import names in one file).
+- **open-intelligent follow-up (X.4):** `web/src/open-intelligent/**` is the
+  separately vendored `open-intelligent-nsh` layer, not S3 kit scope; its 2
+  raw hits stay recorded until that follow-up decides re-vendor vs replace.
+  Never claim full `--root web` clean before then.
+- **B1/B3/B4** do not add raw Select/Combobox imports; their batches keep the
+  same baseline (kit opt-out comments remain until B2 removes them).
+
+## Gate-command note for `scripts/kit-gate.sh` / CI
+
+The consumer lint is not wired into `scripts/kit-gate.sh` or `ci.yml`; it is a
+documented per-batch command (design §7.4). B0 records this baseline and the
+B2 exit-gate requirement; wiring the kit-scoped clean into CI is a B2/owner
+follow-up (the script lives in the pinned submodule and is invoked at explicit
+batch check time). The two B0 guards (`kit-disposition`, `sg-no-style-override`)
+are wired into `kit-gate.sh` and CI (review fix); this consumer lint remains
+the separately scoped advisory baseline above.

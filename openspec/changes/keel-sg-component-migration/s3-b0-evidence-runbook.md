@@ -1,0 +1,158 @@
+# S3 B0.6 — evidence and review runbook (per batch)
+
+Every B1–B4 batch produces script-generated evidence and passes three
+independent review axes plus a fresh-context vision review. This runbook is the
+single recipe; nothing below is hand-written per batch.
+
+## 1. Baseline facts (record before any capture)
+
+- **Pinned sg:** `sg-v1.8.1` (`312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`).
+  Latest released upstream is `sg-v1.10.0` (see `s3-b0-retained-upstream-register.md`);
+  a separate dependency bump will move the pin — B1–B4 record the pin they were
+  captured on.
+- **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
+  `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
+  brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell
+  visual review `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`.
+  S3 evidence uses this post-bump shell; never the pre-v1.7.2 shell.
+- **Before/after builds:** two real packaged builds (`nsh package --target web`)
+  on the same fixtures/data/state:
+  - before = the batch branch's merge-base with `origin/main` (the pinned code
+    before that batch's component changes; if multiple batches merged, the
+    merge-base that includes the prior batches);
+  - after = the batch head.
+  Record each package's file count and whole-package SHA-256.
+- **Dirty check:** `sourceDirtyAtCapture` = `git status --porcelain` tracked
+  changes at capture time (must be `[]` for a clean capture; if non-empty,
+  record the list and do not claim clean). `scripts/s3-evidence-template.mjs`
+  writes the report with the FAIL row and **exits 1** on a dirty capture; it
+  covers this in `--self-test`.
+
+## 2. Changed-file coverage definition (`UNCOVERED=0`)
+
+Following the project visual-audit rule (as used by S2-A/S2-B evidence):
+
+- The changed-file set = `git diff --name-only <base>..<code>` for the batch
+  PR, **excluding** generated evidence outputs under the batch's
+  `evidence/<date>/`.
+- Every changed file has either:
+  1. a **before/after screenshot pair** for its affected screen/state
+     (`shots/before/...` + `shots/after/...`), or
+  2. an explicit **exemption** with proof:
+     - type 1: test / harness / tool / config / documentation / comment-only
+       change;
+     - type 2: deleted or unreachable file (a removed component implementation
+       with its old screenshot if it was reachable);
+     - submodule/dependency pin (only a dedicated bump PR);
+     - generated registry/pages output regenerated beside its input (list the
+       `--check` output as proof).
+- `UNCOVERED=0` is asserted by the capture script from this list; a row with no
+  pair and no exemption is `uncovered` and fails the run.
+  `UNCOVERED` is **not** capture-row count: it is every changed file.
+
+## 3. Capture matrix
+
+| Axis | Values |
+|---|---|
+| Viewports | **390×844, 768×1024, 1024×768, 1440×900** |
+| Themes | **light, dark** (appearance toggle; sg stock palette, no Keel theme edit) |
+| TUI | where the component is reachable: the batch's TUI test(s) in `nsh test`; record pass/fail per component state |
+| Component states | default / loading / empty / error / permission-denied / disabled / success / press where applicable (the batch's component matrix; B0 lists the required per-batch state faces in `design.md` §8) |
+| Screen journeys | the batch's real product screens from the lock list (`s3-b0-ownership.md`); existing fixtures + same data |
+| Locales | zh-CN at minimum (en where the batch changes copy); shell locales already covered by S2-A/S2-B evidence |
+
+For every changed component file, capture at least the states it changes; for
+every changed screen block, capture the screen journey at 390/768/1024/1440 ×
+light/dark. `capture.mjs` writes:
+`report.html` (script-rendered), `report.json` (codeCommit, baseCommit,
+diffBaseCommit, sourceDirtyAtCapture, builds, matrix, assertions,
+changedFiles with kind/proof/registrant/date, shots with sha256/luma/facts,
+residuals), and `shots/**`.
+
+## 4. A/B/C review axes (implementer is none of them)
+
+Each axis is a separate reviewer with fresh context; it reads the PR diff,
+evidence `report.html`/`report.json` and runs the gate commands below.
+
+- **A — security / red team:** no permission/route/tenant/auth behaviour
+  change; no new host/window/network/secret/dependency surface; event and
+  controlled semantics preserved (open/close, value/onChange, selection,
+  dismissal); a11y state preserved; temp files/processes cleaned (no orphan
+  server/browser). P0 = core task impossible or data lost/silently broken;
+  P1 = consistency break visible to users.
+- **B — functional / link red team:** real journeys for every migrated
+  component in its product screens across the required states; no dead
+  control; call-site migration preserves data/events/selection/dismissal; TUI
+  text/behaviour checks; gallery entries/registries intact; no
+  `export *`/dual export; old compound symbols gone.
+- **C — visual / device red team:** captures at 390/768/1024/1440 ×
+  light/dark; no overflow/clipping; touch targets and keyboard focus;
+  accessible names; no Keel style override on sg; contrast ≥ 4.5:1 measured on
+  sg's palette; TUI/web parity; scroll owners and overlays correct.
+
+## 5. Vision review (fresh context)
+
+An independent vision reviewer who has not seen the implementation compares
+the generated before/after images per changed component/screen and reports
+**PASS** or lists P1/P2 findings. P0/P1 must be zero before the batch may use
+"done" wording; a P2 is recorded as accepted or fixed. The vision reviewer
+does not edit code.
+
+## 6. Gate commands (exact, copyable, from `design.md` §7)
+
+Run from the repo root in the batch worktree with the submodule checked out at
+the pinned tag:
+
+```bash
+# type checks
+( cd web && nsh check )
+( cd web/kit && nsh check )
+
+# consumer lint (scoped; --root takes one root)
+node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --self-test
+node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web/src/ui/kit   # B0 advisory; B2 exit gate clean
+node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root web              # baseline 2 kit + 2 open-intelligent opt-outs; B2: only 2 open-intelligent
+
+# import/theme/registry/size/icon/alignment/table/preview/shards gates
+node scripts/solid-glass-imports.mjs --self-test --web web
+node scripts/kit-imports.mjs --web web
+node scripts/kit-disposition.mjs --self-test
+node scripts/kit-disposition.mjs --web web
+node scripts/sg-no-style-override.mjs --self-test
+node scripts/sg-no-style-override.mjs --web web
+node web/kit/gen-registry.mjs --check
+node scripts/pages-coverage.mjs --check
+node scripts/kit-size-vocabulary.mjs --check
+node scripts/kit-size-lint.mjs --web web
+node scripts/kit-icon-lint.mjs --web web
+node scripts/ui-alignment.mjs --web web
+node scripts/theme-stock-equivalence.test.mjs
+node scripts/table-columns.mjs --web web
+node scripts/preview-boundary.mjs --web web --kit web/kit
+node scripts/web-tests-shards.mjs --check
+git diff --check
+```
+
+`gen-registry.mjs` / `pages-coverage.mjs` need the workspace TypeScript parser:
+on a machine without `node_modules` set `NODE_PATH` to the workspace
+`typescript` install (or run where TypeScript is installed). CI's Node 26 LTS
++ OpenSpec toolchain covers it; the batch PR records the exact command output.
+
+Also run the affected kit/TUI/web suites:
+`basic`, `container`, `form`, `overlay`, `p0`, `p1-*`, `toolbar-followup`,
+`alignment`, `input-group`, `table-layout`, `table-geometry`, plus the batch's
+call-site screens (settings/books/board/surfaces). The B0 new tests:
+`cd web && nsh test src/ui/kit/components/s3-b0-prereq.test.tsx` and
+`cd web && nsh test src/ui/kit/components/s3-b0-forms.test.tsx`.
+
+## 7. Evidence path and PR contents
+
+- Evidence directory: `openspec/changes/keel-sg-component-migration/evidence/<YYYY-MM-DD>-<batch>/`
+  (or the batch change's own evidence dir if a follow-up change is opened);
+  generated only by `capture.mjs` (copy/adapt the S2 generator for the batch's
+  screens). No `/tmp` paths in the report; no production writes.
+- The batch PR body starts with `🤖jixoai/keel@wedge1⌨️`, includes
+  `Refs #528 #485 #519`, states the as-is rule, component list/deletions/gaps,
+  evidence path, gate results, P0/P1/P2 review results, `UNCOVERED=0`,
+  `sourceDirtyAtCapture`, and opens for review without merging.
+- Commit title carries `🤖jixoai/keel@wedge1⌨️`, trailer `🤖 wedge1`.
