@@ -5,7 +5,7 @@
 Define S3 of Keel's Solid Glass adoption: migrate the remaining kit components
 that have a pinned-sg counterpart as-is in independent reviewable batches,
 keep the retained interfaces explicit (**5 retained** on the pinned
-`sg-v1.10.0`; B0's `sg-v1.8.1` snapshot had 6, `nav-stack` moved out with the
+`sg-v1.10.1`; B0's `sg-v1.8.1` snapshot had 6, `nav-stack` moved out with the
 pin bump, plus published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
 `sg-v1.7.0` and B0 snapshots on `sg-v1.8.1` are the historical decision record;
@@ -17,18 +17,18 @@ Refs #528, #485, #519.
 ### Requirement: S3 inventory and scope are exact
 
 The change MUST record the 47-component inventory as 8 already consuming sg,
-32 to migrate, 5 retained on the pinned `sg-v1.10.0`, and `toolbar`
+32 to migrate, 5 retained on the pinned `sg-v1.10.1`, and `toolbar`
 published/consumable (wait/consume-later; no duplicate local family). The 32
 MUST cover every component Keel self-maintains while the pinned sg exports a
 counterpart; the 5 retained MUST stay frozen on the pinned surface. The
-`sg-v1.10.0` pin bump moved `nav-stack` out of retained (see the scenarios;
+`sg-v1.10.1` pin bump moved `nav-stack` out of retained (see the scenarios;
 B0's `sg-v1.8.1` snapshot had 6), leaving 5 retained.
 
 #### Scenario: the 47-module split is verified
 
-- **WHEN** the S3 plan is reviewed against the pinned `sg-v1.10.0` source
+- **WHEN** the S3 plan is reviewed against the pinned `sg-v1.10.1` source
   (the B0 snapshot was `origin/main` `82616bbc` on `sg-v1.8.1`; the
-  `sg-v1.10.0` pin bump is a separate PR)
+  `sg-v1.10.1` pin bump is a separate PR)
 - **THEN** the 8 already-consuming modules are `accordion`, `badge`, `button`,
   `link`, `pagination`, `popover`, `toast`, `toggle`
 - **AND** the 32 migration modules are `alert`, `alert-dialog`, `avatar`,
@@ -37,16 +37,16 @@ B0's `sg-v1.8.1` snapshot had 6), leaving 5 retained.
   `label`, `number-input`, `progress`, `radio-group`, `scroll-area`,
   `segmented`, `select`, `separator`, `sheet`, `skeleton`, `spinner`, `switch`,
   `table`, `tabs`, `textarea`, `tooltip`
-- **AND** the 5 retained modules on the pinned `sg-v1.10.0` are `input-group`,
+- **AND** the 5 retained modules on the pinned `sg-v1.10.1` are `input-group`,
   `item`, `listbox`, `password-input`, `status`; `toolbar` is
   published/consumable (`Toolbar`/`ToolbarGroup`/`ToolbarSeparator` +
   `MenuBar`/`MenuButton`/`Submenu` in `src/sg/kit/toolbar.tsx`, released in
-  `sg-v1.8.0` and pinned in `sg-v1.10.0`; no duplicate local family)
-- **AND** with the `sg-v1.10.0` pin bump `nav-stack` is NOT retained
-  (`NavStack`/`NavPage`/`createNavStack` exported in `sg-v1.10.0`; `PageHeader`
+  `sg-v1.8.0` and pinned in `sg-v1.10.1`; no duplicate local family)
+- **AND** with the `sg-v1.10.1` pin bump `nav-stack` is NOT retained
+  (`NavStack`/`NavPage`/`createNavStack` exported in `sg-v1.10.1`; `PageHeader`
   still absent; B0's `sg-v1.8.1` snapshot had 6 retained) and the retained set
   is the 5 `input-group`, `item`, `listbox`, `password-input`, `status`;
-  `sg-v1.8.1` vs `sg-v1.10.0` facts are recorded with the pin they belong to
+  `sg-v1.8.1` vs `sg-v1.10.1` facts are recorded with the pin they belong to
   (never a timeless "latest = v1.8.1")
 - **AND** `styles.tsx`, tests, fixtures and harness files are not counted as
   component modules
@@ -67,7 +67,7 @@ B0's `sg-v1.8.1` snapshot had 6), leaving 5 retained.
 - **AND** the planning snapshot remains documentation, not a frozen count
   assertion; the retained/waiting registries are keyed by module slug and
   documented against the pinned sg surface (so removing `nav-stack` after the
-  `sg-v1.10.0` pin bump is a registry edit, not a count change)
+  `sg-v1.10.1` pin bump is a registry edit, not a count change)
 
 #### Scenario: scope boundaries stay out
 
@@ -266,7 +266,7 @@ rewrite, and no batch edits another batch's components or shell files.
 #### Scenario: B4 migrates toolbar's overflow dependency, not a legacy export
 
 - **WHEN** B4 migrates `dropdown-menu` (toolbar's family is published on the
-  pinned `sg-v1.10.0`, not yet consumed as a family)
+  pinned `sg-v1.10.1`, not yet consumed as a family)
 - **THEN** B4 edits only `toolbar.tsx`'s overflow-menu block and migrates its
   usage from the legacy `DropdownMenu`/`DropdownMenuLabel`/
   `DropdownMenuSeparator` + event-shaped `onOpenChange`/`margin`/
@@ -292,11 +292,11 @@ rewrite, and no batch edits another batch's components or shell files.
   sg's boolean can only approximate `"trigger"`/`"dismiss"` and cannot recover
   escape/outside/selection; B4's single adapter maps it or the call site drops
   `reason`, and the adapter is deleted when callers use boolean or toolbar
-  consumes the published `Toolbar` family (pinned `sg-v1.10.0`)
+  consumes the published `Toolbar` family (pinned `sg-v1.10.1`)
 - **AND** the old `DropdownMenuLabel` visual implementation and the legacy
   exports are deleted; no dual export/compatibility branch remains
 - **AND** the Toolbar family itself stays frozen/migrated later (published in
-  `sg-v1.8.0` onward, pinned in `sg-v1.10.0`; no duplicate local family); only its overflow
+  `sg-v1.8.0` onward, pinned in `sg-v1.10.1`; no duplicate local family); only its overflow
   dependency is changed, and `toolbar-followup` tests are updated and green;
   B0 records the intra-kit dependency owner (`s3-b0-ownership.md` §3) so no
   later batch can break it silently
@@ -311,11 +311,11 @@ rewrite, and no batch edits another batch's components or shell files.
   ContextMenu compound→data; Command missing `autoFocus`/`loading`/
   `searchSuffix`/`maxHeight`/`empty` JSX; Dialog required title/always-visible
   close vs command-palette; Card `size="sm"`/header props; Table
-  `columns`/`bare` vs the released `DataTable` on pinned `sg-v1.10.0`;
+  `columns`/`bare` vs the released `DataTable` on pinned `sg-v1.10.1`;
   Progress 0–1 vs 0–100; Skeleton `lines`/a11y; Checkbox/Switch row semantics
   + a11y; Select/Combobox/Input/NumberInput prop gaps (`icon`/`trailing` are
   sg additions, not gaps); ScrollArea vertical-only vs the released `Scrollbar`
-  on pinned `sg-v1.10.0`; Sheet vs the released `Drawer` on pinned `sg-v1.10.0`;
+  on pinned `sg-v1.10.1`; Sheet vs the released `Drawer` on pinned `sg-v1.10.1`;
   ContextMenu missing `disabled`/`accessibilityLabel`; the B2 form matrix
   (`s3-b0-form-contract.ts`) already classifies every differing form prop as
   map/forward/migrate/delta/residual
@@ -325,11 +325,11 @@ rewrite, and no batch edits another batch's components or shell files.
 
 ### Requirement: Retained components keep explicit interfaces and are not force-migrated
 
-The 5 retained components on pinned `sg-v1.10.0` MUST stay frozen (no new
+The 5 retained components on pinned `sg-v1.10.1` MUST stay frozen (no new
 styles/variants, no migration claim) with a documented interface contract,
 usage and upstream-vs-Keel decision. `toolbar` is published/consumable
-(wait/consume-later), not a retained draft. With the `sg-v1.10.0` pin bump
-`nav-stack` left retained (a frozen migration candidate, not migrated by
+(wait/consume-later), not a retained draft. With the `sg-v1.10.1` pin bump
+`nav-stack` left the retained list (a frozen migration candidate, not migrated by
 B1–B4). B3 verifies interfaces without migrating; B4 only edits toolbar's
 bounded overflow dependency.
 
@@ -340,10 +340,10 @@ bounded overflow dependency.
   `status` each have their current exported interface, real usage,
   pinned-surface absence/difference and decision recorded
   (`s3-b0-retained-upstream-register.md` §2); `nav-stack` is recorded as moved
-  out of retained with the `sg-v1.10.0` pin (`NavStack`/`NavPage`/
+  out of retained with the `sg-v1.10.1` pin (`NavStack`/`NavPage`/
   `createNavStack` exported without `PageHeader`; 5 retained)
 - **AND** `toolbar` is recorded as published/consumable on the pinned
-  `sg-v1.10.0` (`Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/
+  `sg-v1.10.1` (`Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/
   `MenuButton`/`Submenu` from `sg-v1.8.0`) with no duplicate family draft and
   no branch/commit pin
 - **AND** B3 does not delete or restyle them and no batch claims they are
@@ -355,7 +355,7 @@ bounded overflow dependency.
 ### Requirement: Upstream contribution is planned, not executed here
 
 The 32 upstream-existing components MUST be consumption-only (no upstream
-PRs). The 5 retained components on pinned `sg-v1.10.0` (6 in the B0
+PRs). The 5 retained components on pinned `sg-v1.10.1` (6 in the B0
 `sg-v1.8.1` snapshot; `nav-stack` moved out with the pin bump), published
 `toolbar` (no duplicate family) and S2 NativeShell gaps MUST be evaluated as
 upstream candidates. Planning/B0 MUST NOT modify upstream, open issues/PRs or
@@ -372,12 +372,12 @@ pin or parallel local replacement.
   (`onCollapsedChange`/controlled collapse; TUI-readable/replaceable/hide
   collapse-appearance controls) and the optional draft-bottom-bar request
 - **AND** it records `toolbar` as published/consumable on the pinned
-  `sg-v1.10.0` (`Toolbar`/`ToolbarGroup`/`ToolbarSeparator` from `sg-v1.8.0`),
+  `sg-v1.10.1` (`Toolbar`/`ToolbarGroup`/`ToolbarSeparator` from `sg-v1.8.0`),
   with no duplicate family draft; only a priority/folding/overflow extension
   may be proposed if the released family lacks it
 - **AND** it records the released `DataTable`/`Scrollbar`/`Drawer`
   intersections with `table`/`scroll-area`/`sheet` (available on pinned
-  `sg-v1.10.0`) and the earliest-tag policy
+  `sg-v1.10.1`) and the earliest-tag policy
 - **AND** it includes a ready-to-send `#NSH-Solid-Glass` briefing (historical
   planning snapshot in §9.3, **current briefing in
   `s3-b0-retained-upstream-register.md` §3**) and the process "Owner confirms →
@@ -385,8 +385,8 @@ pin or parallel local replacement.
   version/tag → separate pin bump → migrate"
 - **AND** coverage columns for the remaining retained items and the 32
   components say 待确认/不假设 except the verified released exports
-  (`sg-v1.8.1`/`sg-v1.10.0`: `Toolbar`/`DataTable`/`Scrollbar`/`Drawer`;
-  `sg-v1.10.0`: `NavStack`/`NavPage`/`createNavStack` — pinned)
+  (`sg-v1.8.1`/`sg-v1.10.1`: `Toolbar`/`DataTable`/`Scrollbar`/`Drawer`;
+  `sg-v1.10.1`: `NavStack`/`NavPage`/`createNavStack` — pinned)
 
 #### Scenario: no upstream action happens in this change
 
@@ -411,7 +411,7 @@ and keep waiting items tagged-only. Each batch MUST check upstream status; an
 active family becomes a waiting item. No duplicate work, no assumed coverage
 beyond verified exports, no untagged pin.
 
-#### Scenario: sg-v1.7.2 -> pinned sg-v1.8.1 with acceptance; sg-v1.10.0 now pinned
+#### Scenario: sg-v1.7.2 -> pinned sg-v1.8.1 with acceptance; sg-v1.10.1 now pinned
 
 - **WHEN** the plan and a future dependency PR are reviewed
 - **THEN** the plan records `sg-v1.7.2` (PR #82, merged; tag `sg-v1.7.2`,
@@ -433,18 +433,21 @@ beyond verified exports, no untagged pin.
   pre-v1.7.2 shell is not the S3 baseline
 - **AND** the plan records that latest *released* upstream is now
   **`sg-v1.10.0`** (annotated tag `c22f7d11…` → commit `5b017d8d…`, GitHub
-  release published 2026-12-20; `sg-v1.9.0` `fb2e2dad…` → `f5f47d0c…` exists as
-  a tag without its own release object at B0 check time), additive: Editors
+  release published 2026-12-20T16:26:42Z) and its patch **`sg-v1.10.1`**
+  (annotated tag `a2c4f8e8…` → commit `825d6e92…`, published
+  2026-12-20T20:32:55Z; `sg-v1.9.0` `fb2e2dad…` → `f5f47d0c…` exists as a tag
+  without its own release object at B0 check time): v1.10.0 additive: Editors
   (`Editor`/`RichEditor`/`TextView`), `SplitView`/`DockArea`/`NavStack`/
   `NavPage`/`createNavStack`/`TitleBar`, Accordion parts, `Menu`,
-  Input/Textarea host-prop fixes; the B0 PR kept the pin at `sg-v1.8.1` and
-  the separate `sg-v1.10.0` pin-bump PR (`feat/sg-v1.10.0-bump`) pinned it,
-  recording the new surface, NOTICE/SG_VERSION/gates, the visual smoke and the
-  `nav-stack` retained→candidate change (`design.md` §9.7)
+  Input/Textarea host-prop fixes; v1.10.1 contrast + platform/layout
+  follow-ups; the B0 PR kept the pin at `sg-v1.8.1` and the separate
+  `sg-v1.10.0-bump` PR pinned `sg-v1.10.1`, recording the new surface,
+  NOTICE/SG_VERSION/gates, the visual smoke and the `nav-stack`
+  retained→candidate change (`design.md` §9.7)
 - **AND** the plan never says "latest published sg-v1.8.1" as timeless text:
   every release fact carries its pin/release status
   (`s3-b0-retained-upstream-register.md` §1)
-- **AND** the planning/B0 changes did not bump the pin; the `sg-v1.10.0` bump
+- **AND** the planning/B0 changes did not bump the pin; the `sg-v1.10.1` bump
   is its own PR (`feat/sg-v1.10.0-bump`)
 
 #### Scenario: sg-v1.8.0/PR #81 activates the waiting gate, not assumptions
@@ -457,20 +460,20 @@ beyond verified exports, no untagged pin.
   `toolbar` was wait/consume on PR #81, and **post-planning PR #81 merged and
   was tagged `sg-v1.8.0` (`3d9a8ee0`) / included in pinned `sg-v1.8.1`**
 - **AND** `toolbar`, `DataTable`, `Tree`, `Scrollbar`, `Drawer` and the other
-  Batch 1 families are **available on the pinned `sg-v1.10.0`** (no pre-tag wait
+  Batch 1 families are **available on the pinned `sg-v1.10.1`** (no pre-tag wait
   wording remains; Keel never pinned `feat/sg-kit-batch1` or an untagged
   commit); B3/B4 evaluate the released `DataTable`/`Scrollbar`/`Drawer`
   surfaces rather than old-pin APIs; `toolbar` is wait/consume-later (no
   duplicate local family)
 - **AND** the 5 retained items (`input-group`, `item`, `listbox`,
-  `password-input`, `status`) are **not** covered by the pinned `sg-v1.10.0`
+  `password-input`, `status`) are **not** covered by the pinned `sg-v1.10.1`
   (no matching exports in `src/sg/index.ts`); they remain drafts/retained, and
   `nav-stack` is upstream-covered (`NavStack`/`NavPage`/`createNavStack`;
   `PageHeader` still absent) and left the retained set with the pin bump (5
   retained); any *other* active upstream family still moves
   to the waiting register with “等上游版本/标签后再接，不 pin 未发布 commit”
 - **AND** no coverage is assumed beyond the verified exports of the pinned
-  `sg-v1.10.0` and no waiting item is
+  `sg-v1.10.1` and no waiting item is
   integrated before its tag
 
 ### Requirement: Planning/B0 changes validate cleanly
@@ -485,6 +488,6 @@ diff checks, and their PRs MUST be open for independent review without merging.
   `git diff --check` is clean
 - **AND** the PR body starts with `🤖jixoai/keel@wedge1⌨️`, includes
   `Refs #528 #485 #519`, states its scope (planning-only / B0 shared
-  prerequisites not merged; the 32/6+1 on pinned `sg-v1.8.1` and the
-  `sg-v1.10.0` released register), batches, acceptance gates and waits for
+  prerequisites not merged; the 32/5+1 on pinned `sg-v1.10.1` and the
+  `sg-v1.8.1` historical register), batches, acceptance gates and waits for
   independent review, and is not merged

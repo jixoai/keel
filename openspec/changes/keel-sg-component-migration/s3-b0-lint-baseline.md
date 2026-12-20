@@ -4,7 +4,8 @@ Executed in the B0 worktree on `origin/main` `82616bbc` (2026-12-20), with the
 then-pinned `third_party/nsh-solid-glass` at **`sg-v1.8.1`** (`312ad02`). The
 upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 (unchanged between `sg-v1.7.0` and `sg-v1.8.1`; also unchanged through pinned
-`sg-v1.10.0`). The current pin is `sg-v1.10.0` (`5b017d8d…`); the baseline
+`sg-v1.10.0`). The current pin is `sg-v1.10.1` (`825d6e92…`, patch on
+`sg-v1.10.0`); the baseline
 numbers below remain the B0 snapshot.
 
 ## Commands and observed results

@@ -3,9 +3,10 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v1.10.0`** (`5b017d8d…`); its additive `Editor`/`RichEditor`/`TextView`,
-`SplitView`/`DockArea`/`NavStack`/`NavPage`/`TitleBar`, Accordion parts and
-`Menu` plus the Input/Textarea host-prop follow-ups do not change these
+**`sg-v1.10.1`** (`825d6e92…`, patch on v1.10.0 `5b017d8d…`); its v1.10.0 additive
+`Editor`/`RichEditor`/`TextView`, `SplitView`/`DockArea`/`NavStack`/`NavPage`/
+`TitleBar`, Accordion parts and `Menu` + Input/Textarea host-prop follow-ups,
+and its v1.10.1 contrast/platform-layout follow-ups do not change these
 selector rules for the B1–B4 set (NavStack/NavPage are newly exported there —
 see the retained register; they are still not migrated).
 
@@ -39,7 +40,7 @@ see the retained register; they are still not migrated).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v1.10.0)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v1.10.1)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

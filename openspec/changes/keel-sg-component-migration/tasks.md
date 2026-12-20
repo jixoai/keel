@@ -3,7 +3,7 @@
 Refs #528, #485, #519. The planning PR was **planning only**: it records the
 S3 component migration batches, mappings, retained interfaces and upstream
 contribution plan. **B0 (PR `feat/s3-b0-prereq`, 2026-12-20) landed the shared
-prerequisites** listed under B0 below; **the separate `sg-v1.10.0` pin bump
+prerequisites** listed under B0 below; **the separate `sg-v1.10.1` pin bump
 (PR `feat/sg-v1.10.0-bump`, 2026-12-21) pinned the released tag** and moved
 `nav-stack` out of retained (5 retained: `input-group`, `item`, `listbox`,
 `password-input`, `status`; `nav-stack` is a migration candidate, still frozen,
@@ -119,17 +119,20 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`; B0–B4
   code is not implemented by the bump. The historical 0.6–0.11 entries keep
   their then-current wording. **0.13 (B0 check, 2026-12-20):** upstream's
-  latest *released* tag is **`sg-v1.10.0`** (annotated tag `c22f7d11…` →
+  latest *released* tag was **`sg-v1.10.0`** (annotated tag `c22f7d11…` →
   commit `5b017d8d108476f764db5d58203d48ac4062392c`, GitHub release published;
   additive Editors, SplitView/DockArea/NavStack/NavPage/createNavStack/
   TitleBar, Accordion parts, Menu, Input/Textarea host-prop fixes; nsh 0.10.1
   and theme unchanged). `sg-v1.9.0` (`fb2e2dad…` → `f5f47d0c…`) exists as a tag;
   B0 checked and found no separate GitHub release object for it at that time
-  (the v1.10.0 notes record v1.9.0's PRs #93–#95 merged on it). **Pin stays
-  `sg-v1.8.1`**; the bump to `sg-v1.10.0` is a separate PR. On the pinned
-  surface 0.12 remains true (6 retained, toolbar published/consumable); after
-  the v1.10.0 bump `nav-stack` leaves retained (`NavStack`/`NavPage`/
-  `createNavStack` exported, `PageHeader` not) → 5 retained. Register:
+  (the v1.10.0 notes record v1.9.0's PRs #93–#95 merged on it). **Pin stayed
+  `sg-v1.8.1` in B0**; the separate `feat/sg-v1.10.0-bump` PR pinned
+  `sg-v1.10.0` and then retargeted to its patch **`sg-v1.10.1`** (annotated
+  tag `a2c4f8e8…` → commit `825d6e92…`, published 2026-12-20T20:32:55Z). On
+  the pinned `sg-v1.10.1` surface **5 retained** (`input-group`, `item`,
+  `listbox`, `password-input`, `status`), `toolbar` published/consumable;
+  `nav-stack` left the retained list (`NavStack`/`NavPage`/`createNavStack`
+  exported, `PageHeader` not). Register:
   `s3-b0-retained-upstream-register.md`.
 
 ## B0. Shared prerequisites (subagent `s3-b0-prereq`)
@@ -143,9 +146,10 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   （annotated tag `c22f7d11…` → commit `5b017d8d…`，release 已发布，additive：
   Editors、SplitView/DockArea/NavStack/NavPage/createNavStack/TitleBar、
   Accordion parts、Menu、Input/Textarea host-prop 修复）；`sg-v1.9.0`
-  （`fb2e2dad…` → `f5f47d0c…`）有 tag、B0 检查时无独立 release object。**pin 仍为
-  `sg-v1.8.1`，不在此 PR bump**；`nav-stack` 因此在当前 pin 仍 retained，待单独
-  bump 后移出。未 merge；未打开 upstream 动作。
+  （`fb2e2dad…` → `f5f47d0c…`）有 tag、B0 检查时无独立 release object。**B0 pin 仍为
+  `sg-v1.8.1`，不在此 PR bump**；`nav-stack` 因此在 B0 pin 仍 retained，待单独
+  bump 后移出（后续 `feat/sg-v1.10.0-bump` 已 pin `sg-v1.10.1` 并移出 retained）。
+  未 merge；未打开 upstream 动作。
 - [x] B0.1 As-is consumer lint baseline and scoping (NOT a green gate in B0):
   ran `--self-test` (7 checks PASS), `--root web/src/ui/kit` (exit 0; base
   `82616bbc`: 79 consumer files; B0 head: 83) and `--root web` (exit 0; base:
@@ -173,7 +177,7 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   consumed module. Ran `solid-glass-imports --self-test --web web` and
   `kit-imports --web web` (both clean). Live partition on `82616bbc`:
   consumed=8, migrating=32, retained=6, waiting=1 (`toolbar`). (*Historical
-  B0 snapshot; on pinned `sg-v1.10.0` the live partition is consumed=8,
+  B0 snapshot; on pinned `sg-v1.10.1` the live partition is consumed=8,
   migrating=33, retained=5, waiting=1 — `nav-stack` left `RETAINED` with the
   pin bump.*) Both guards are
   wired into `scripts/kit-gate.sh` and the CI `kit hygiene lint` step (review
@@ -227,23 +231,24 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   images fail; a dirty `sourceDirtyAtCapture` exits 1; renders
   report.json/report.html; no `/tmp` paths in reports).
 - [x] B0.7 Wrote `s3-b0-retained-upstream-register.md` (source-confirmed on
-  `sg-v1.8.1` and `sg-v1.10.0`): the **6 retained** (`input-group`, `item`,
+  `sg-v1.8.1` and `sg-v1.10.0`/`sg-v1.10.1`): the **6 retained** (`input-group`, `item`,
   `listbox`, `nav-stack`, `password-input`, `status`) confirmed absent from the
   pinned `src/sg/index.ts` (only AI composer InputGroup), **`toolbar` published
   in `sg-v1.8.0`/`sg-v1.8.1` and consumable** (no duplicate family draft; B4
   only migrates overflow dependency), updated ready-to-send `#NSH-Solid-Glass`
   briefing with current facts and the “wait for upstream version/tag; do not
-  pin unreleased commit” wording. **`sg-v1.10.0` update:** `NavStack`/`NavPage`/
+  pin unreleased commit” wording. **`sg-v1.10.0`/`sg-v1.10.1` update:** `NavStack`/`NavPage`/
   `createNavStack` are now exported (no `PageHeader`), so `nav-stack` moves out
   of retained on the pin bump (5 retained: `input-group`, `item`, `listbox`,
   `password-input`, `status`); recorded conditionally ("on pinned v1.8.1" vs
-  "after sg-v1.10.0 pin bump"), no claim that `nav-stack` is still missing in
+  "after sg-v1.10.0/v1.10.1 pin bump"), no claim that `nav-stack` is still missing in
   the latest release. No upstream repo/issue/PR/session change.
 - [x] B0.8 Upstream release gate and waiting register recorded in
   `s3-b0-retained-upstream-register.md` §1/§4: **pinned `sg-v1.8.1`** (`5ff83383…`
-  → `312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`); **latest released `sg-v1.10.0`**
-  (`c22f7d11…` → `5b017d8d108476f764db5d58203d48ac4062392c`, release published
-  2026-12-20, 3 assets); `sg-v1.8.0` (`857d4e4c…` → `3d9a8ee0`) with Batch 1
+  → `312ad02599cc486fdbc4d2ead32b1a26c0c2de0b` at B0); **latest released
+  `sg-v1.10.0`** (`c22f7d11…` → `5b017d8d108476f764db5d58203d48ac4062392c`,
+  release published 2026-12-20T16:26:42Z, 3 assets; later retargeted by the
+  bump PR to `sg-v1.10.1` `a2c4f8e8…` → `825d6e92…`); `sg-v1.8.0` (`857d4e4c…` → `3d9a8ee0`) with Batch 1
   families; `sg-v1.9.0` (`fb2e2dad…` → `f5f47d0c…`) tag-only/no release object
   at check; `sg-v1.7.2`/`v1.7.1`/`v1.7.0` historical. Intersections `toolbar`,
   `table`, `scroll-area`, `sheet` recorded as available on the pinned surface
@@ -319,11 +324,11 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   `web/kit/preview/preview-manifest.tsx` variants/tags/composites, regenerate
   `kit-registry.generated.tsx` and preview registries/pages coverage; update
   B1 harnesses/tests (`basic`, `container`, `p1-*`, `alignment` as affected).
-- [ ] B1.12 Upstream wait gate (`sg-v1.10.0` pinned and latest released):
+- [ ] B1.12 Upstream wait gate (`sg-v1.10.1` pinned and latest released):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 (tags/releases + `#NSH-Solid-Glass`
-  scope) for B1's 10 components. `sg-v1.7.2`/`sg-v1.8.0`/`sg-v1.8.1`/`sg-v1.10.0`
-  are published, and `sg-v1.10.0` is pinned (Tabs/CardTitle/CardDescription
+  scope) for B1's 10 components. `sg-v1.7.2`/`sg-v1.8.0`/`sg-v1.8.1`/`sg-v1.10.1`
+  are published, and `sg-v1.10.1` is pinned (Tabs/CardTitle/CardDescription
   testIDs available; B1's 10 components are not in the v1.8.0 Batch 1 families
   or `sg-v1.10.0`'s new families). Any component family under active upstream
   development moves to waiting — do not migrate it against an older pin, do not
@@ -403,12 +408,12 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
 - [ ] B2.12 Update B2 manifest/preview/registry/pages entries; update form
   harness/tests (`form`, `p1-coverage`, affected TUI/web suites); verify
   retained input-group tests still pass.
-- [ ] B2.13 Upstream wait gate (`sg-v1.10.0` pinned and latest released):
+- [ ] B2.13 Upstream wait gate (`sg-v1.10.1` pinned and latest released):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B2's 9 components and the 5
   retained items on the pinned surface (none of the 5 is covered; `toolbar` is
-  published and consumable since v1.8.0; `nav-stack` left retained with the
-  `sg-v1.10.0` pin); any component
+  published and consumable since v1.8.0; `nav-stack` left the retained list with the
+  `sg-v1.10.1` pin); any component
   family under active upstream work moves to waiting — no migration against an
   older pin, no duplicate upstream work, no untagged pin; record “等上游版本/
   标签后再接，不 pin 未发布 commit”.
@@ -436,7 +441,7 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   children; delete `CollapsibleTrigger` and old header/panel paint; update the
   **26 product trigger refs (37 total including kit/gallery)** and tests.
 - [ ] B3.3 `scroll-area.tsx`: DR sg `ScrollArea` after call-site cleanup;
-  **use the released `Scrollbar`** (pinned `sg-v1.8.1`, `src/sg/kit/layout-parts.tsx`)
+  **use the released `Scrollbar`** (pinned `sg-v1.10.1`, `src/sg/kit/layout-parts.tsx`)
   when evaluating the v1.7.0 vertical-only API; confirm no product horizontal
   usage (grep/audit); migrate/drop scrollbar/fade/unsupported props; preserve
   maxHeight/contentStyle/testID; verify height/fill-parent scroll behavior in
@@ -448,10 +453,10 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
 - [ ] B3.5 `tabs.tsx`: DR sg `Tabs`/`Tab` data API; migrate `Tabs`/`Tab`/
   `TabsContent` (**8 product files / 133 Tabs/Tab symbols**) to items +
   conditional panels; delete `TabsContent` and old indicator/tab paint; update
-  TUI/web tests and gallery entries; the pinned `sg-v1.8.1` (includes v1.7.2)
+  TUI/web tests and gallery entries; the pinned `sg-v1.10.1` (includes v1.7.2)
   carries the Tabs item/testID behavior; the testIDs are available now.
 - [ ] B3.6 `table.tsx`: **evaluate the released `DataTable`/`Tree`** (pinned
-  `sg-v1.8.1`, `src/sg/kit/data.tsx`); spike sg Table vs Keel `columns`/`bare`/
+  `sg-v1.10.1`, `src/sg/kit/data.tsx`); spike sg Table vs Keel `columns`/`bare`/
   table parts and the released DataTable direction. Prefer DR + call-site
   migration to sg Table/TableHead/TableCell widths/flex, or retain only a
   documented no-paint business layout wrapper translating `columns` tracks
@@ -462,8 +467,8 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
 - [ ] B3.7 Retained/waiting interface verification: re-read `design.md` §4
   against the **5 retained** (`input-group`, `item`, `listbox`,
   `password-input`, `status`) and **`toolbar` (published/consumable since
-  `sg-v1.8.0`, pinned in `sg-v1.10.0`)**; `nav-stack` left retained with the
-  `sg-v1.10.0` pin (candidate, still frozen, not migrated by B3); ensure their
+  `sg-v1.8.0`, pinned in `sg-v1.10.1`)**; `nav-stack` left the retained list with the
+  `sg-v1.10.1` pin (candidate, still frozen, not migrated by B3); ensure their
   interfaces/tests are green, no
   migration claim, no new styling/variants, no duplicate Toolbar draft; record
   any drift in the batch PR (do not modify those implementations except a
@@ -472,12 +477,12 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   `p1-batch3*`, `table-layout`, affected TUI/web suites; ensure no stale
   compound refs; `toolbar-followup` remains green — toolbar's overflow
   dependency is migrated by B4, and B3 does not change that implementation.
-- [ ] B3.9 Upstream wait gate (`sg-v1.10.0` pinned and latest released):
+- [ ] B3.9 Upstream wait gate (`sg-v1.10.1` pinned and latest released):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B3's 6 components.
   DataTable/Scrollbar intersections with `table`/`scroll-area` and
   Tabs/CardTitle/CardDescription testIDs are **released on the pinned
-  `sg-v1.10.0`** (v1.8.0/v1.7.2); B3 evaluates the tagged surface. Any family
+  `sg-v1.10.1`** (v1.8.0/v1.7.2); B3 evaluates the tagged surface. Any family
   under active upstream work moves to waiting — no migration against an older
   pin, no duplicate upstream work, no untagged pin; record “等上游版本/标签后
   再接，不 pin 未发布 commit”.
@@ -514,7 +519,7 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
 - [ ] B4.3 `sheet.tsx`: thin adapter over sg `Sheet`; map side/title/
   description/footer/width/fullscreen/testID and event→boolean; migrate/drop
   close flags/showClose; **use the released `Drawer` (Sheet right-edge
-  composition, pinned `sg-v1.8.1`, `src/sg/kit/layout-parts.tsx`)** — keep
+  composition, pinned `sg-v1.10.1`, `src/sg/kit/layout-parts.tsx`)** — keep
   Sheet migration, evaluate `Drawer` only where it replaces a Keel use case,
   do not duplicate it; delete old sheet/backdrop paint; update 15-file call
   sites/tests.
@@ -543,7 +548,7 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
     adapter maps boolean→old signature or the call site drops `reason`;
     compatibility layer lives only in B4's adapter/toolbar block, deleted when
     callers use the boolean API or toolbar consumes the published Toolbar
-    family (pinned `sg-v1.8.1`).
+    family (pinned `sg-v1.10.1`).
   Delete the legacy `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator`
   exports (no dual export/compatibility exception). Update 5-file call sites,
   `toolbar-followup` and tests.
@@ -569,11 +574,11 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   harness/tests (`overlay`, `p1-*`, `command-palette`, `toolbar-followup`,
   TUI/web/affected screens); no stale compound refs; toolbar's overflow menu
   uses the new API and no legacy DropdownMenu export remains.
-- [ ] B4.9 Upstream wait gate (`sg-v1.10.0` pinned and latest released):
+- [ ] B4.9 Upstream wait gate (`sg-v1.10.1` pinned and latest released):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B4's 7 components; the
   released `Drawer` (Sheet composition, `sg-v1.8.0` onward, pinned in
-  `sg-v1.10.0`)
+  `sg-v1.10.1`)
   is not a new Sheet/overlay contract — do not duplicate it. Any family under
   active upstream work moves to waiting — no migration against an older pin,
   no duplicate upstream work, no untagged pin; record “等上游版本/标签后再接，
@@ -602,11 +607,11 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   (current briefing in `s3-b0-retained-upstream-register.md` §3); Keel waits
   for upstream version/tag before integrating; **never pin an untagged
   commit**; if upstream declines, record Owner decision before changing Keel.
-  `toolbar` was published in `sg-v1.8.0` and is **pinned in `sg-v1.10.0`**
+  `toolbar` was published in `sg-v1.8.0` and is **pinned in `sg-v1.10.1`**
   (consumable; no duplicate draft); the **5 retained items** (`input-group`,
   `item`, `listbox`, `password-input`, `status`) remain retained on the pinned
-  `sg-v1.10.0` (no matching exports); `nav-stack` left retained with the
-  `sg-v1.10.0` pin bump (`NavStack`/`NavPage`/`createNavStack` exported, no
+  `sg-v1.10.1` (no matching exports); `nav-stack` left the retained list with the
+  `sg-v1.10.1` pin bump (`NavStack`/`NavPage`/`createNavStack` exported, no
   `PageHeader`); DataTable/Scrollbar/Drawer are available on the pinned
   surface. Ask upstream about the 5 remaining retained items; do not
   assume coverage or pin an untagged commit.
@@ -643,19 +648,24 @@ snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep their then-current wording.
   retained items remain retained on the pinned surface (no matching exports in
   v1.8.1). No duplicate local family; any further upstream family still waits
   for a tag before pin.
-- [x] X.8 `sg-v1.10.0` dependency bump (separate PR `feat/sg-v1.10.0-bump`,
-  NOT in B0): pinned the released tag `sg-v1.10.0` (annotated tag
-  `c22f7d11…` → commit `5b017d8d108476f764db5d58203d48ac4062392c`, published
-  2026-12-20, 3 assets; additive: `Editor`/`RichEditor`/`TextView`,
-  `SplitView`/`DockArea`/`NavStack`/`NavPage`/`createNavStack`/`TitleBar`,
-  Accordion parts, `Menu`, Input/Textarea host-prop fixes, `DataTable` sort
-  opacity fix, plus the v1.9.0 Windows 11 Mica NativeShell path; theme/nsh
-  unchanged). NOTICE/README/design/smoke `SG_VERSION=1.10.0` + Batch 2 family
-  assertions; no product component migrated; compatibility/visual-risk
-  inventory in `design.md` §9.7; the post-bump visual smoke is
-  `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.0/`
-  (390/768/1024/1440 × light/dark; Windows Mica unverified). With the bump
-  `nav-stack` left the `scripts/kit-disposition.mjs` `RETAINED` registry (now
-  `migrating`; `PageHeader` stays Keel-owned no-paint wrapper or residual),
-  leaving **5 retained** (`input-group`, `item`, `listbox`, `password-input`,
-  `status`). Not part of B1–B4.
+- [x] X.8 `sg-v1.10.0`/`sg-v1.10.1` dependency bump (separate PR
+  `feat/sg-v1.10.0-bump`, NOT in B0): pinned the released tag `sg-v1.10.1`
+  (annotated tag `a2c4f8e8…` → commit
+  `825d6e928934f9496af0bc0b786034c8a40939cf`, patch on `sg-v1.10.0`
+  `c22f7d11…` → `5b017d8d…`, published 2026-12-20T20:32:55Z, 3 assets) — v1.10.0
+  additive (`Editor`/`RichEditor`/`TextView`, `SplitView`/`DockArea`/`NavStack`/
+  `NavPage`/`createNavStack`/`TitleBar`, Accordion parts, `Menu`, Input/Textarea
+  host-prop fixes, `DataTable` sort opacity fix, v1.9.0 Windows 11 Mica
+  NativeShell path) + v1.10.1 contrast/platform-layout follow-ups (Link opacity,
+  selected/checked accents, focus-line edges, DataTable/Editor brand marks,
+  AppShell defaultCollapsed/onCollapsedChange, sidebarBlurMode dock/phone ramps,
+  side safe areas, demo Layout 840pt threshold); theme/nsh unchanged.
+  NOTICE/README/design/smoke `SG_VERSION=1.10.1` + Batch 2 family assertions;
+  no product component migrated; compatibility/visual-risk inventory in
+  `design.md` §9.7; the post-bump visual smoke is
+  `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/`
+  (390/768/1024/1440 × light/dark; Windows Mica unverified; parity asserted per
+  pair). With the bump `nav-stack` left the `scripts/kit-disposition.mjs`
+  `RETAINED` registry (now `migrating`; `PageHeader` stays Keel-owned no-paint
+  wrapper or residual), leaving **5 retained** (`input-group`, `item`,
+  `listbox`, `password-input`, `status`). Not part of B1–B4.
