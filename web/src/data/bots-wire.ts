@@ -94,8 +94,9 @@ export interface SessionCancelView {
   runStatus?: string;
   cancelled: boolean;
   detail?: string;
-  /** The subtree ids a CancelSubtree call actually stopped, found terminal, or
-   * failed to stop. A single-session cancel leaves them empty. */
+  /** Target Run ids the durable stop terminalized (`cancelledIds`) or left
+   * canceling (`settledIds`). The legacy subtree fields remain populated by the
+   * fixture transport. */
   cancelledIds?: string[];
   settledIds?: string[];
   failedIds?: string[];
@@ -229,6 +230,29 @@ const stringMap = (value: unknown): Record<string, string> | undefined => {
 
 export function parseSessionCancel(value: unknown): SessionCancelView {
   const row = asRecord(value);
+  // The durable stop response names its batch and target rows. Terminal
+  // targets are the ids this stop actually stopped; canceling ones remain
+  // outstanding for the local wait/worker to settle.
+  if (typeof row.stopId === "string") {
+    const targets = Array.isArray(row.targets) ? row.targets.map(asRecord) : [];
+    const stopped = targets
+      .filter((target) => target.terminal === true)
+      .map((target) => text(target.runId))
+      .filter((id): id is string => Boolean(id));
+    const pending = targets
+      .filter((target) => target.terminal !== true)
+      .map((target) => text(target.runId))
+      .filter((id): id is string => Boolean(id));
+    const status = text(row.status) || "unknown";
+    return {
+      status,
+      runStatus: status,
+      cancelled: row.allTerminal === true,
+      detail: textOrUndefined(row.detail),
+      cancelledIds: stopped,
+      settledIds: pending,
+    };
+  }
   return {
     status: text(row.status) || "unknown",
     runStatus: textOrUndefined(row.runStatus),

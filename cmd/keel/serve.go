@@ -2892,6 +2892,10 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 			return harnessext.ArchiveSessionState(ctx, log, cancelFn, st.ArchiveSession, partials, tenantID, sessionID)
 		},
 		Cancel: cancelFn,
+		// Durable stop routes: the store owns the epoch/target transaction; the
+		// RunControl is the exact local-attempt cancel/wait seam.
+		Stops:     st,
+		StopLocal: runControl,
 		// A product write must land on a session this tenant owns: a decision
 		// opened on a missing session would be an orphan row.
 		SessionExists: func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {

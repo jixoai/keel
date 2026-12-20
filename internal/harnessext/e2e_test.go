@@ -403,6 +403,8 @@ func TestExtensionSurfaceE2E(t *testing.T) {
 		// synthetic actor visible to everything it owns.
 		Access:    e2eAccess{},
 		Cancel:    cancelRun,
+		Stops:     st,
+		StopLocal: runControl,
 		Decisions: decisions,
 		Partials:  partials,
 		Plugins:   plugins,
@@ -606,9 +608,9 @@ func TestExtensionSurfaceE2E(t *testing.T) {
 		t.Fatalf("sessions page missing rows: %+v", sessionsBody.Sessions)
 	}
 
-	// --- 6. cancel: a live attempt is stopped through the run-control seam and
-	// the attempt summary records the deliberate stop. The echo tool sleeps so
-	// the attempt is reliably in flight. ---
+	// --- 6. stop: the durable stop batch fences the run; the worker settles it
+	// through Finish and records the deliberate cancellation. The echo tool
+	// sleeps so the attempt is reliably in flight. ---
 	if err := os.Setenv("KEEL_TOOL_DELAY_MS", "1500"); err != nil {
 		t.Fatal(err)
 	}
@@ -624,11 +626,12 @@ func TestExtensionSurfaceE2E(t *testing.T) {
 	}
 	waitForRunStatus(t, sessions, tenantID, cancelSession, "running", 10*time.Second)
 	var cancelBody map[string]any
-	if code := doJSON(t, client, http.MethodPost, server.URL+"/v1/sessions/"+cancelSession.String()+"/cancel", tenantID, nil, &cancelBody); code != 200 {
-		t.Fatalf("cancel live session: %d %v", code, cancelBody)
+	if code := doJSON(t, client, http.MethodPost, server.URL+"/v1/sessions/"+cancelSession.String()+"/stop", tenantID,
+		map[string]any{"requestId": "e2e-stop", "scope": "session", "cancelWaitMs": 50}, &cancelBody); code != http.StatusOK && code != http.StatusAccepted {
+		t.Fatalf("stop live session: %d %v", code, cancelBody)
 	}
-	if cancelBody["status"] != "cancelled" || cancelBody["cancelled"] != true {
-		t.Fatalf("cancel live session body = %v", cancelBody)
+	if cancelBody["stopId"] == nil || cancelBody["epoch"] == nil {
+		t.Fatalf("stop live session body = %v", cancelBody)
 	}
 	waitForEvents(t, kern, tenantID, cancelSession, func(events []kernel.Event) bool {
 		for _, event := range events {
@@ -638,12 +641,12 @@ func TestExtensionSurfaceE2E(t *testing.T) {
 			var summary struct {
 				Status string `json:"status"`
 			}
-			if json.Unmarshal(event.Payload, &summary) == nil && summary.Status == "cancelled" {
+			if json.Unmarshal(event.Payload, &summary) == nil && summary.Status == "canceled" {
 				return true
 			}
 		}
 		return false
-	}, "run.finished with a cancelled status")
+	}, "run.finished with a canceled status")
 	os.Unsetenv("KEEL_TOOL_DELAY_MS")
 
 	// The session stays usable: the next input starts a fresh attempt.
@@ -665,17 +668,19 @@ func TestExtensionSurfaceE2E(t *testing.T) {
 		return users >= 2 && assistants >= 1
 	}, "the session to keep working after a cancel")
 
-	// A run that already settled is idempotently reported as settled, and an
-	// unknown session is 404.
+	// A settled session has no live target and is idempotent; an unknown session
+	// is still 404.
 	var settledBody map[string]any
-	if code := doJSON(t, client, http.MethodPost, server.URL+"/v1/sessions/"+triggerSession.String()+"/cancel", tenantID, nil, &settledBody); code != 200 {
-		t.Fatalf("cancel settled session: %d %v", code, settledBody)
+	if code := doJSON(t, client, http.MethodPost, server.URL+"/v1/sessions/"+triggerSession.String()+"/stop", tenantID,
+		map[string]any{"requestId": "e2e-stop-settled", "scope": "session"}, &settledBody); code != http.StatusOK {
+		t.Fatalf("stop settled session: %d %v", code, settledBody)
 	}
-	if settledBody["status"] != "settled" {
-		t.Fatalf("cancel settled session body = %v", settledBody)
+	if settledBody["allTerminal"] != true || settledBody["stopId"] == nil {
+		t.Fatalf("stop settled session body = %v", settledBody)
 	}
-	if code := doJSON(t, client, http.MethodPost, server.URL+"/v1/sessions/"+uuid.NewString()+"/cancel", tenantID, nil, nil); code != 404 {
-		t.Fatalf("cancel unknown session: %d", code)
+	if code := doJSON(t, client, http.MethodPost, server.URL+"/v1/sessions/"+uuid.NewString()+"/stop", tenantID,
+		map[string]any{"requestId": "e2e-stop-missing"}, nil); code != 404 {
+		t.Fatalf("stop unknown session: %d", code)
 	}
 	if code := doJSON(t, client, http.MethodGet, server.URL+"/v1/sessions", uuid.New(), nil, nil); code != 200 {
 		t.Fatalf("foreign tenant list: %d", code)

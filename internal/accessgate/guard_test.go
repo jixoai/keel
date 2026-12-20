@@ -234,7 +234,7 @@ func TestGateResourceDeniedForForeignSession(t *testing.T) {
 		{http.MethodGet, "/v1/sessions/" + sessionID.String() + "/events"},
 		{http.MethodGet, "/v1/sessions/" + sessionID.String() + "/events/stream"},
 		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/input"},
-		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/cancel"},
+		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/stop"},
 		{http.MethodDelete, "/v1/sessions/" + sessionID.String()},
 		{http.MethodPost, "/v1/sessions/" + sessionID.String() + "/fork"},
 	} {

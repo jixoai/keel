@@ -20,7 +20,11 @@ const decisionTaskKind = "keel.decision"
 
 // decisionDoc is the Input document of a decision task row.
 type decisionDoc struct {
-	RequestID     string             `json:"requestId"`
+	RequestID string `json:"requestId"`
+	// RunID/AttemptID keep the durable execution attribution with the question
+	// (the tasks row needs no schema change).
+	RunID         string             `json:"runId,omitempty"`
+	AttemptID     string             `json:"attemptId,omitempty"`
 	Kind          string             `json:"kind"`
 	Prompt        string             `json:"prompt"`
 	Options       []DecisionOption   `json:"options,omitempty"`
@@ -250,6 +254,8 @@ func (s *TasksDecisionStore) List(ctx context.Context, tenantID, sessionID uuid.
 func encodeDecisionDoc(row DecisionRow) (json.RawMessage, error) {
 	raw, err := json.Marshal(decisionDoc{
 		RequestID:     row.RequestID,
+		RunID:         row.RunID,
+		AttemptID:     row.AttemptID,
 		Kind:          row.Kind,
 		Prompt:        row.Prompt,
 		Options:       row.Options,
@@ -297,6 +303,8 @@ func decodeDecisionTask(task store.TaskRow) (DecisionRow, error) {
 		SessionID:     task.SessionID,
 		DecisionID:    task.TaskID,
 		RequestID:     doc.RequestID,
+		RunID:         doc.RunID,
+		AttemptID:     doc.AttemptID,
 		Kind:          doc.Kind,
 		Prompt:        doc.Prompt,
 		Options:       doc.Options,

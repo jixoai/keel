@@ -76,6 +76,14 @@ var ErrSessionConflict = errors.New("harnessapi: session state does not allow th
 // process (cmd/keel) because it needs the run seam and the session check.
 type CancelFunc func(ctx context.Context, tenantID, sessionID uuid.UUID) (harnessext.CancelResult, error)
 
+// RunStopService is the durable stop-batch seam behind the stop routes.
+// *store.Store implements it. GetRunRecord resolves a run route's session
+// before authorization; BeginStop is the one transactional target mutation.
+type RunStopService interface {
+	BeginStop(ctx context.Context, req store.BeginStopRequest) (store.StopResult, error)
+	GetRunRecord(ctx context.Context, tenantID, runID uuid.UUID) (store.RunRecord, error)
+}
+
 // ParentResolver supplies the parent session of a sub-agent session (the
 // in-process registry of the sub-agent runner).
 type ParentResolver interface {
@@ -106,9 +114,16 @@ type Config struct {
 	// "disabled" (issue #146). This is a deployment fact, not a grant:
 	// board.read still gates the content.
 	BoardAvailable func(context.Context) bool
-	// Cancel stops a session's active run. Nil answers 501 (the endpoint exists
-	// but the deployment has no cancel seam).
+	// Cancel stops a session's active run. Nil answers 501 on the internal
+	// archive seam; the product stop routes use Stops instead.
 	Cancel CancelFunc
+	// Stops is the durable stop-batch engine behind /v1/{sessions,runs,tenants}
+	// /stop. Nil answers 503 on those routes (the deployment has no lifecycle
+	// stop store).
+	Stops RunStopService
+	// StopLocal optionally cancels/waits the exact local attempt a stop target
+	// names. Nil means every target is treated as remote: 202 without waiting.
+	StopLocal harnessext.LocalAttemptStopper
 	// CompactSession runs one manual checkpoint compaction
 	// (POST /v1/sessions/{id}/compact). The adapter lives in the hosting process
 	// because it needs the live runner, the provider stream and the kernel
@@ -620,7 +635,12 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /v1/sessions/{id}", s.archiveSession)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/freeze", s.freezeSession)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/unfreeze", s.unfreezeSession)
-	s.mux.HandleFunc("POST /v1/sessions/{id}/cancel", s.cancelSession)
+	// Durable stop surface (change keel-durable-run-lifecycle): the old
+	// POST /v1/sessions/{id}/cancel is gone. The session route defaults to the
+	// subtree; run and tenant routes complete the scope table.
+	s.mux.HandleFunc("POST /v1/sessions/{id}/stop", s.stopSession)
+	s.mux.HandleFunc("POST /v1/runs/{id}/stop", s.stopRun)
+	s.mux.HandleFunc("POST /v1/tenants/{id}/stop", s.stopTenant)
 	s.mux.HandleFunc("POST /v1/sessions/{id}/compact", s.compactSession)
 	s.commandRoutes()
 	s.mux.HandleFunc("GET /v1/sessions/{id}/checkpoint-policy", s.getCheckpointPolicy)
@@ -847,9 +867,9 @@ func (s *Server) capabilities(w http.ResponseWriter, r *http.Request) {
 	principal, authenticated := auth.PrincipalFromContext(r.Context())
 	superAdmin := authenticated && principal.IsSuperAdmin
 	features := map[string]bool{
-		"sessions.list":   s.cfg.Sessions != nil && s.cfg.Access != nil,
-		"sessions.cancel": s.cfg.Cancel != nil,
-		"decisions":       s.cfg.Decisions != nil,
+		"sessions.list": s.cfg.Sessions != nil && s.cfg.Access != nil,
+		"sessions.stop": s.cfg.Stops != nil,
+		"decisions":     s.cfg.Decisions != nil,
 		// The decision stream and countdown control are additive capabilities:
 		// a client can detect the push surface before subscribing and keep the
 		// journal read as its fallback.

@@ -264,6 +264,7 @@ type BeginStopRequest struct {
 // from run_cancels) plus its current Run status read in the same transaction.
 type StopTarget struct {
 	RunID        uuid.UUID
+	SessionID    uuid.UUID
 	AttemptID    *uuid.UUID
 	TaskID       uuid.UUID
 	StatusBefore string

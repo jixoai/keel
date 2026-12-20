@@ -145,13 +145,7 @@ func newDecisionStreamAPI(t *testing.T, tenant, session uuid.UUID, a *fakeAccess
 	server := httptest.NewServer(New(Config{
 		Decisions: broker,
 		Access:    a,
-		// The real session cancel endpoint calls Decisions.CancelSession only
-		// when the run seam reports a real cancellation; this stub is that seam,
-		// so the test exercises the product path end to end.
-		Cancel: func(context.Context, uuid.UUID, uuid.UUID) (harnessext.CancelResult, error) {
-			return harnessext.CancelResult{Status: "cancelled", Cancelled: true}, nil
-		},
-		Logger: testLogger(),
+		Logger:    testLogger(),
 	}))
 	t.Cleanup(server.Close)
 	return server, broker
@@ -397,10 +391,12 @@ func TestDecisionStreamHTTPSnapshotAndAllFrames(t *testing.T) {
 		t.Fatalf("answered frame data = %+v", answeredData)
 	}
 
-	// cancelled: the session cancel endpoint calls CancelSession, which is the
-	// real server path.
+	// cancelled: target-scoped cancellation emits the same frame the stop path
+	// uses. The HTTP stop route and its decision matcher are covered in
+	// stops_test; here the broker call keeps the stream test focused.
 	cancelledDecision, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
 		TenantID: tenant, SessionID: session, RequestID: "http-cancel", Prompt: "Cancel me?",
+		RunID: "run-cancel",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -408,17 +404,9 @@ func TestDecisionStreamHTTPSnapshotAndAllFrames(t *testing.T) {
 	if frame := readDecisionSSEFrame(t, stream.reader); frame.event != "decision.opened" {
 		t.Fatalf("opened frame = %+v", frame)
 	}
-	// cancelled: the session cancel endpoint calls Decisions.CancelSession, which
-	// is the real server path (another client/backend trigger).
-	var cancelBody struct {
-		DecisionsCancelled int `json:"decisionsCancelled"`
-	}
-	if code := doJSON(t, server.Client(), http.MethodPost,
-		server.URL+"/v1/sessions/"+session.String()+"/cancel", tenant, nil, &cancelBody); code != http.StatusOK {
-		t.Fatalf("cancel session: %d", code)
-	}
-	if cancelBody.DecisionsCancelled != 1 {
-		t.Fatalf("decisionsCancelled = %d", cancelBody.DecisionsCancelled)
+	if changed := broker.CancelTargets(context.Background(), tenant, session,
+		[]harnessext.DecisionCancelTarget{{RunID: "run-cancel", Terminal: true}}, "run stop"); changed != 1 {
+		t.Fatalf("target cancellation changed %d decisions, want 1", changed)
 	}
 	cancelledFrame := readDecisionSSEFrame(t, stream.reader)
 	if cancelledFrame.event != "decision.cancelled" {

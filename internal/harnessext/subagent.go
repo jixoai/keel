@@ -2094,6 +2094,9 @@ type RunScope struct {
 	TenantID  uuid.UUID
 	SessionID uuid.UUID
 	RunID     string
+	// AttemptID is the durable run_attempts identity when the worker registered
+	// through BeginAttemptRun. Empty for legacy callers/tests.
+	AttemptID string
 }
 
 // WithRunScope attaches the run identity to a tool execution context.

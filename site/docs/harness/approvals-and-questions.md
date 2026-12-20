@@ -57,7 +57,7 @@ Two keys, both durable, both at different levels:
 
 | Key | Scope | Meaning |
 | --- | --- | --- |
-| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:610`) |
+| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:622`) |
 | `decisionId` (deterministic UUID) | the answer | an answer is idempotent: the same answer replays as a no-op; a *different* answer is a conflict, never an overwrite |
 
 Answer semantics, exactly as implemented

@@ -360,7 +360,7 @@ func TestSessionSingleResourceNegativeControls(t *testing.T) {
 		{http.MethodPost, "/v1/sessions/" + id + "/run"},
 		{http.MethodGet, "/v1/sessions/" + id + "/run"},
 		{http.MethodGet, "/v1/sessions/" + id + "/run/loadout"},
-		{http.MethodPost, "/v1/sessions/" + id + "/cancel"},
+		{http.MethodPost, "/v1/sessions/" + id + "/stop"},
 		{http.MethodDelete, "/v1/sessions/" + id},
 		{http.MethodGet, "/v1/sessions/" + id + "/decisions"},
 		{http.MethodPost, "/v1/sessions/" + id + "/decisions"},

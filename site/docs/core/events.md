@@ -22,6 +22,9 @@ edge-scoped entries.
 | `run.started` | owner-scoped | — (none) | **no — reserved vocabulary** | implemented fences, no runtime emits it (the run row already records start/attempts) |
 | `run.failed` | owner-scoped | — (none) | **no — reserved vocabulary** | same as above |
 | `run.finished` | owner-scoped | `run` (`KeyRun`) | yes (worker, once per settled attempt) | the attempt summary: status/turns/tokens/toolTimings/context/stopReason/error/durationMs, plus the resolved execution identity (`provider`/`model`/`reasoningLevel`) |
+| `run.cancel_requested` | system-scoped | `stop-run:<stop_id>:<run_id>` | yes (durable stop) | a live target was fenced: `stopId`/`epoch`/`scopeKind`/`scopeId`/`runId`/`attemptId`/`taskId`/`statusBefore`/`statusAfter`/`reason` |
+| `run.canceled` | system-scoped | `run-canceled:<run_id>` | yes (stop, recovery, spawn timeout/attach failure, migration) | one terminal cancellation: `runId`/`taskId`/`status: canceled`/`statusBefore`/`statusAfter`/`outcome`, with `attemptId` only when a real attempt existed; stop rows add `stopId`/`epoch`/`scopeKind`/`scopeId` |
+| `run.admission_failed` | system-scoped | `run-admission-failed:<run_id>` | yes (claim-time admission) | an unschedulable claim: `runId`/`taskId`/`status: failed`/`outcome: admission_unschedulable`/`reason`, never an `attemptId` and never `run.finished` |
 | `external.event` | external-scoped | `requestId` | yes (external gateway) | Keel's compatibility log of an external backend fact; only valid in a session with `state_owner=external` |
 | `team.started` | system-scoped | `team-start` | yes (team start seam) | the parent-side team identity: `teamId`/`teamRevision`/`teamHash`/`captainSessionId`/`captainBotId`/`missionSha256` |
 | `agent.dispatch` | system-scoped | `agent-dispatch` | yes (sub-agent runner) | the parent-side dispatch edge: child/depth/mode/`toolCallId`/`taskSha256`; written only after the child input commits |
@@ -95,7 +98,7 @@ A commit carries exactly one idempotency key, and the kind decides which space i
 - `task` — the six `task.*` kinds; `fs` — `fs.write`; `capture` / `capture-failed` — `fs.capture` /
   `fs.capture_failed`; `config` / `placement` / `supervision` / `guardrail` / `resume` /
   `notif-ack` / `notif-push` — the matching system-scoped kind
-  (`internal/kernel/kernel.go:261`)
+  (`internal/kernel/kernel.go:264`)
 - `compaction`, `run.started` and `run.failed` declare no key and must carry **none**; passing one
   is an error, not a silent ignore
 
@@ -250,7 +253,7 @@ seam it actually needs:
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
  "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"file.fetch":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
-             "sessions.cancel":true,"sessions.list":true,
+             "sessions.stop":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
              "session.filePreview":true,"task.panel":true,"team.tasks":true,
              "settings.models":true,"settings.secrets":false,"settings.skills":true,

@@ -181,6 +181,8 @@ func (p *approvalPlugin) run(ctx context.Context, mode string, raw json.RawMessa
 	decision, _, err := p.opts.Decisions.Open(ctx, OpenDecisionRequest{
 		TenantID:      scope.TenantID,
 		SessionID:     scope.SessionID,
+		RunID:         scope.RunID,
+		AttemptID:     scope.AttemptID,
 		RequestID:     requestID,
 		Kind:          kind,
 		Prompt:        prompt,
@@ -197,6 +199,7 @@ func (p *approvalPlugin) run(ctx context.Context, mode string, raw json.RawMessa
 	}
 	contextInfo := map[string]string{
 		"runId":        scope.RunID,
+		"attemptId":    scope.AttemptID,
 		"requestId":    requestID,
 		"decisionKind": kind,
 	}
@@ -204,6 +207,8 @@ func (p *approvalPlugin) run(ctx context.Context, mode string, raw json.RawMessa
 		TenantID:   scope.TenantID.String(),
 		SessionID:  scope.SessionID.String(),
 		DecisionID: decision.DecisionID,
+		RunID:      scope.RunID,
+		AttemptID:  scope.AttemptID,
 		Kind:       kind,
 		Mode:       mode,
 		Actor:      "agent",
@@ -229,15 +234,20 @@ func (p *approvalPlugin) run(ctx context.Context, mode string, raw json.RawMessa
 func (p *approvalPlugin) cancelQuestion(ctx context.Context, scope RunScope, decisionID, kind, mode string) approval.Record {
 	cancelCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	p.opts.Decisions.CancelSession(cancelCtx, scope.TenantID, scope.SessionID, "run cancelled while waiting for approval")
+	p.opts.Decisions.CancelDecision(cancelCtx, scope.TenantID, scope.SessionID,
+		uuid.MustParse(decisionID), "run cancelled while waiting for approval")
 	record := approval.Record{
-		TenantID:   scope.TenantID.String(),
-		SessionID:  scope.SessionID.String(),
-		DecisionID: decisionID,
-		Kind:       kind,
-		Mode:       mode,
-		Status:     approval.StatusCancelled,
-		Context:    map[string]string{"reason": "run cancelled while waiting for approval"},
+		TenantID:     scope.TenantID.String(),
+		SessionID:    scope.SessionID.String(),
+		DecisionID:   decisionID,
+		RunID:        scope.RunID,
+		AttemptID:    scope.AttemptID,
+		Kind:         kind,
+		Mode:         mode,
+		Status:       approval.StatusCancelled,
+		Channel:      approval.ChannelCancel,
+		ClosedReason: "run cancelled while waiting for approval",
+		Context:      map[string]string{"reason": "run cancelled while waiting for approval"},
 	}
 	stored, _, err := p.opts.Provenance.RecordOutcome(cancelCtx, record)
 	if err != nil {

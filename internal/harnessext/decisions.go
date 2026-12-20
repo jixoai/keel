@@ -202,6 +202,11 @@ type Decision struct {
 	DecisionID string `json:"decisionId"`
 	TenantID   string `json:"tenantId,omitempty"`
 	SessionID  string `json:"sessionId,omitempty"`
+	// RunID/AttemptID are the durable execution identities the opener attributed
+	// the question to. A stop uses them to cancel only the target Run's open
+	// questions; legacy rows may leave them empty.
+	RunID     string `json:"runId,omitempty"`
+	AttemptID string `json:"attemptId,omitempty"`
 	// RequestID is the opener's idempotency key: opening twice with the same
 	// key returns the same decision.
 	RequestID     string             `json:"requestId,omitempty"`
@@ -290,6 +295,11 @@ func (d Decision) WireView() Decision {
 type OpenDecisionRequest struct {
 	TenantID  uuid.UUID
 	SessionID uuid.UUID
+	// RunID/AttemptID are the durable execution identities the opener wants the
+	// decision/journal to carry. Empty is allowed for non-run questions and
+	// legacy callers.
+	RunID     string
+	AttemptID string
 	RequestID string
 	Kind      string
 	Prompt    string
@@ -358,6 +368,8 @@ type DecisionRow struct {
 	SessionID     uuid.UUID
 	DecisionID    uuid.UUID
 	RequestID     string
+	RunID         string
+	AttemptID     string
 	Kind          string
 	Prompt        string
 	Options       []DecisionOption
@@ -753,6 +765,8 @@ func (b *DecisionBroker) Open(ctx context.Context, req OpenDecisionRequest) (Dec
 		SessionID:     req.SessionID,
 		DecisionID:    decisionID,
 		RequestID:     requestID,
+		RunID:         strings.TrimSpace(req.RunID),
+		AttemptID:     strings.TrimSpace(req.AttemptID),
 		Kind:          req.Kind,
 		Prompt:        req.Prompt,
 		Options:       append([]DecisionOption(nil), req.Options...),
@@ -1035,9 +1049,57 @@ func (b *DecisionBroker) List(ctx context.Context, tenantID, sessionID uuid.UUID
 	return out, nil
 }
 
-// CancelSession cancels every open decision of a session (called by the session
-// cancel endpoint). It returns how many decisions changed state.
+// DecisionCancelTarget is one stop target's decision-cancellation identity.
+// Terminal is the Run's current terminal state: a terminal target cancels an
+// open decision even when its recorded attempt no longer matches.
+type DecisionCancelTarget struct {
+	RunID     string
+	AttemptID string
+	Terminal  bool
+}
+
+// CancelSession cancels every open decision of a session. It is kept for
+// explicit session-wide operations (the approve tool's own timeout/cancel
+// fallback uses CancelDecision instead, and stop uses CancelTargets).
 func (b *DecisionBroker) CancelSession(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) int {
+	return b.cancelOpenDecisions(ctx, tenantID, sessionID, nil, reason)
+}
+
+// CancelTargets cancels open decisions attributable to one stop batch's
+// targets. A decision matches only when its run_id equals the target Run (a
+// legacy row with no run_id never matches), and when the decision carries an
+// attempt it must either equal the target attempt or the target Run must be
+// terminal. Newer same-session Runs therefore keep their open approvals.
+func (b *DecisionBroker) CancelTargets(ctx context.Context, tenantID, sessionID uuid.UUID, targets []DecisionCancelTarget, reason string) int {
+	if len(targets) == 0 {
+		return 0
+	}
+	return b.cancelOpenDecisions(ctx, tenantID, sessionID, func(row DecisionRow) bool {
+		for _, target := range targets {
+			if target.RunID == "" || row.RunID != target.RunID {
+				continue
+			}
+			if row.AttemptID == "" || target.Terminal {
+				return true
+			}
+			if target.AttemptID != "" && row.AttemptID == target.AttemptID {
+				return true
+			}
+		}
+		return false
+	}, reason)
+}
+
+// CancelDecision cancels exactly one open decision. It is the run-local
+// fallback the approve tool uses when its wait context is cancelled, so it
+// never touches a newer Run's question in the same session.
+func (b *DecisionBroker) CancelDecision(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID, reason string) bool {
+	return b.cancelOpenDecisions(ctx, tenantID, sessionID, func(row DecisionRow) bool {
+		return row.DecisionID == decisionID
+	}, reason) > 0
+}
+
+func (b *DecisionBroker) cancelOpenDecisions(ctx context.Context, tenantID, sessionID uuid.UUID, match func(DecisionRow) bool, reason string) int {
 	rows, err := b.store.List(ctx, tenantID, sessionID)
 	if err != nil {
 		b.log.Warn("cancel session decisions", "session_id", sessionID, "err", err)
@@ -1048,10 +1110,13 @@ func (b *DecisionBroker) CancelSession(ctx context.Context, tenantID, sessionID 
 		if candidate.Status != DecisionOpen {
 			continue
 		}
+		if match != nil && !match(candidate) {
+			continue
+		}
 		key := decisionKey(tenantID, sessionID, candidate.DecisionID)
 		unlock := b.locks.Lock(key)
 		row, err := b.store.Get(ctx, tenantID, sessionID, candidate.DecisionID)
-		if err != nil || row.Status != DecisionOpen {
+		if err != nil || row.Status != DecisionOpen || (match != nil && !match(row)) {
 			unlock()
 			continue
 		}
@@ -1822,6 +1887,8 @@ func rowToDecision(row DecisionRow) Decision {
 		TenantID:      row.TenantID.String(),
 		SessionID:     row.SessionID.String(),
 		RequestID:     row.RequestID,
+		RunID:         row.RunID,
+		AttemptID:     row.AttemptID,
 		Kind:          row.Kind,
 		Prompt:        row.Prompt,
 		Options:       append([]DecisionOption(nil), row.Options...),

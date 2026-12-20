@@ -1220,6 +1220,14 @@ function freezeFieldsOf(row: Record<string, unknown>): SessionFreezeState {
   return state;
 }
 
+/** A durable stop request id. A retry of the same click must reuse this id so
+ * the server returns the same stop batch instead of allocating a second epoch. */
+function newStopRequestId(): string {
+  const cryptoAny = globalThis.crypto as { randomUUID?: () => string } | undefined;
+  if (cryptoAny?.randomUUID) return cryptoAny.randomUUID();
+  return `stop_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export class KeelHttp implements SettingsApi, BoardApi {
   readonly base: string;
   private readonly fetchImpl: FetchLike;
@@ -4455,32 +4463,28 @@ export class KeelHttp implements SettingsApi, BoardApi {
     });
   }
 
-  /** `POST /v1/sessions/{id}/cancel` — the run page's stop. A deployment whose
-   * cancel seam is not wired answers 501; the page prints that instead of
-   * pretending the run stopped. */
+  /** `POST /v1/sessions/{id}/stop` — the run page's durable stop. The request
+   * carries its own id; a deployment without the stop engine answers 503 and the
+   * page prints that instead of pretending the run stopped. */
   async cancelSession(sessionId: string): Promise<SessionCancelView> {
-    const response = await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}/cancel`, {
+    const response = await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}/stop`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: "{}",
+      body: JSON.stringify({ requestId: newStopRequestId(), scope: "session", reason: "run page: stop" }),
     });
     return parseSessionCancel(await response.json());
   }
 
-  /** `POST /v1/subagents/{id}/cancel` — one child's subtree. The parent session
-   * is the authorizing query parameter; the child id alone cannot authorize the
-   * write. The body carries only the operator's reason. */
-  async cancelSubagent(sessionId: string, parentSessionId: string, reason = ""): Promise<SessionCancelView> {
-    const query = new URLSearchParams({ parentSessionId });
-    const response = await this.request(
-      `/v1/subagents/${encodeURIComponent(sessionId)}/cancel?${query.toString()}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
-      },
-    );
-    return parseSessionCancel(asRecord(await response.json()).cancel);
+  /** `POST /v1/subagents/{id}/cancel` — one child's session_subtree. The path
+   * child is the authorizing resource; the parent session is no longer a query
+   * parameter. A repeat of the same request id returns the same stop. */
+  async cancelSubagent(sessionId: string, _parentSessionId: string, reason = ""): Promise<SessionCancelView> {
+    const response = await this.request(`/v1/subagents/${encodeURIComponent(sessionId)}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: newStopRequestId(), reason }),
+    });
+    return parseSessionCancel(await response.json());
   }
 
   /** `POST /v1/sessions/{id}/resume` — requeue the same child session. A
@@ -4801,8 +4805,10 @@ export class HttpCommands implements UiCommands {
   }
 
   async stop(): Promise<void> {
-    await this.http.request(`/v1/sessions/${encodeURIComponent(this.sessionId)}/cancel`, {
+    await this.http.request(`/v1/sessions/${encodeURIComponent(this.sessionId)}/stop`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: newStopRequestId(), scope: "session", reason: "surface: stop" }),
     });
   }
 

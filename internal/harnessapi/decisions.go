@@ -72,7 +72,11 @@ func (s *Server) decisionFeatureEnabled(feature string) bool {
 
 // openDecisionRequest is the HTTP form of harnessext.OpenDecisionRequest.
 type openDecisionRequest struct {
-	RequestID     string                        `json:"requestId"`
+	RequestID string `json:"requestId"`
+	// RunID/AttemptID optionally attribute the question to durable execution
+	// identities (the approve tool supplies them from the ambient RunScope).
+	RunID         string                        `json:"runId,omitempty"`
+	AttemptID     string                        `json:"attemptId,omitempty"`
 	Kind          string                        `json:"kind"`
 	Prompt        string                        `json:"prompt"`
 	Options       []harnessext.DecisionOption   `json:"options"`
@@ -127,6 +131,8 @@ func (s *Server) openDecision(w http.ResponseWriter, r *http.Request) {
 	decision, created, err := s.cfg.Decisions.Open(r.Context(), harnessext.OpenDecisionRequest{
 		TenantID:      tenantID,
 		SessionID:     sessionID,
+		RunID:         body.RunID,
+		AttemptID:     body.AttemptID,
 		RequestID:     body.RequestID,
 		Kind:          body.Kind,
 		Prompt:        body.Prompt,

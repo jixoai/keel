@@ -69,9 +69,13 @@ func newFrozenHarnessAPI(t *testing.T) (*Server, *store.Store, uuid.UUID, uuid.U
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.EnqueueRun(ctx, tenant, session); err != nil {
+		t.Fatalf("enqueue run: %v", err)
+	}
 	accessFake := &fakeAccess{principal: access.Principal{TenantID: tenant, AccountID: actor}}
 	api := New(Config{
 		SessionStore: st,
+		Stops:        st,
 		Access:       accessFake,
 		Cancel: func(context.Context, uuid.UUID, uuid.UUID) (harnessext.CancelResult, error) {
 			return harnessext.CancelResult{}, nil
@@ -100,9 +104,10 @@ type frozenRouteCase struct {
 	body    string
 }
 
-func frozenHarnessWriteCases(id, decisionID, childID string) []frozenRouteCase {
+func frozenHarnessWriteCases(id, decisionID, childID, runID string) []frozenRouteCase {
 	return []frozenRouteCase{
-		{"cancel", http.MethodPost, "/v1/sessions/{id}/cancel", "/v1/sessions/" + id + "/cancel", `{}`},
+		{"session-stop", http.MethodPost, "/v1/sessions/{id}/stop", "/v1/sessions/" + id + "/stop", `{"requestId":"frozen-stop"}`},
+		{"run-stop", http.MethodPost, "/v1/runs/{id}/stop", "/v1/runs/" + runID + "/stop", `{"requestId":"frozen-run-stop"}`},
 		{"compact", http.MethodPost, "/v1/sessions/{id}/compact", "/v1/sessions/" + id + "/compact", `{}`},
 		{"checkpoint-policy", http.MethodPut, "/v1/sessions/{id}/checkpoint-policy", "/v1/sessions/" + id + "/checkpoint-policy", `{}`},
 		{"open-decision", http.MethodPost, "/v1/sessions/{id}/decisions", "/v1/sessions/" + id + "/decisions", `{}`},
@@ -116,14 +121,20 @@ func frozenHarnessWriteCases(id, decisionID, childID string) []frozenRouteCase {
 		{"subagent-spawn", http.MethodPost, "/v1/sessions/{id}/subagents", "/v1/sessions/" + id + "/subagents", `{}`},
 		{"subagent-fork", http.MethodPost, "/v1/sessions/{id}/fork", "/v1/sessions/" + id + "/fork", `{}`},
 		{"subagent-resume", http.MethodPost, "/v1/sessions/{id}/resume", "/v1/sessions/" + id + "/resume", `{"sessionId":"` + childID + `"}`},
-		{"subagent-cancel", http.MethodPost, "/v1/subagents/{id}/cancel", "/v1/subagents/" + uuid.NewString() + "/cancel?parentSessionId=" + id, `{}`},
+		// The child path id is the frozen session itself: the write guard runs
+		// before the subagent relation lookup, so the route is still refused 409.
+		{"subagent-cancel", http.MethodPost, "/v1/subagents/{id}/cancel", "/v1/subagents/" + id + "/cancel", `{"requestId":"frozen-child-stop"}`},
 	}
 }
 
 func TestFrozenSessionRefusesEveryHarnessWriteRoute(t *testing.T) {
-	api, _, tenant, session := newFrozenHarnessAPI(t)
+	api, st, tenant, session := newFrozenHarnessAPI(t)
+	state, err := st.GetSessionRunState(context.Background(), tenant, session)
+	if err != nil || state.HeadRunID == nil {
+		t.Fatalf("frozen session run state = %+v err=%v", state, err)
+	}
 	id := session.String()
-	cases := frozenHarnessWriteCases(id, uuid.NewString(), uuid.NewString())
+	cases := frozenHarnessWriteCases(id, uuid.NewString(), uuid.NewString(), state.HeadRunID.String())
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
@@ -148,9 +159,9 @@ func TestFrozenSessionRefusesEveryHarnessWriteRoute(t *testing.T) {
 // FreezeGuarded in the shared matrix is registered by this server but has no
 // negative-control case above. It also rejects stale table entries.
 func TestHarnessFreezeCoverageTableRejectsNewRoute(t *testing.T) {
-	id, decisionID, childID := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	id, decisionID, childID, runID := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	covered := map[string]bool{}
-	for _, tc := range frozenHarnessWriteCases(id, decisionID, childID) {
+	for _, tc := range frozenHarnessWriteCases(id, decisionID, childID, runID) {
 		covered[tc.method+" "+tc.pattern] = true
 	}
 	registered := map[string]bool{}
@@ -181,7 +192,7 @@ func TestFrozenSessionArchivedPrecedenceOnHarnessRoute(t *testing.T) {
 	if found, err := st.ArchiveSession(context.Background(), tenant, session); err != nil || !found {
 		t.Fatalf("archive: found=%v err=%v", found, err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/v1/sessions/"+session.String()+"/cancel", strings.NewReader(`{}`))
+	req := httptest.NewRequest(http.MethodPost, "/v1/sessions/"+session.String()+"/stop", strings.NewReader(`{"requestId":"archived-stop"}`))
 	req.Header.Set("X-Tenant-ID", tenant.String())
 	rec := httptest.NewRecorder()
 	api.ServeHTTP(rec, req)

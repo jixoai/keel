@@ -44,7 +44,7 @@ open ──▶ （等待中）──┬─▶ answered     （选项和/或自�
 
 | 键 | 作用域 | 含义 |
 | --- | --- | --- |
-| `requestId`（开题者的键） | 问题 | 同一键开两次返回同一条 decision（`DecisionIDFor`，`internal/harnessext/decisions.go:610`） |
+| `requestId`（开题者的键） | 问题 | 同一键开两次返回同一条 decision（`DecisionIDFor`，`internal/harnessext/decisions.go:622`） |
 | `decisionId`（确定性 UUID） | 答案 | 作答幂等：同一答案重放为 no-op；*不同*答案是冲突，绝不覆盖 |
 
 答案语义，与实现逐字一致（`internal/harnessext/decisions.go:827`）：

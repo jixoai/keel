@@ -110,6 +110,15 @@ type RunController interface {
 	BeginRun(parent context.Context, scope kernel.Scope, runID string) (context.Context, func(outcome string))
 }
 
+// AttemptRunController is the durable-identity registration extension. A
+// controller that implements it receives both the immutable Run id and the
+// durable run_attempts id, so a stop can cancel exactly the target attempt (and
+// approvals can attribute themselves to the Run, not a random per-attempt
+// bookkeeping id). Controllers without it keep the old BeginRun path.
+type AttemptRunController interface {
+	BeginAttemptRun(parent context.Context, scope kernel.Scope, runID, attemptID string) (context.Context, func(outcome string))
+}
+
 // Worker claims runs through the contract kernel and executes them with a
 // bounded concurrency. The bound is what keeps 1000 online sessions from
 // turning into 1000 simultaneous model streams.
@@ -242,7 +251,17 @@ func isFenceError(err error) bool {
 
 func (w *Worker) execute(ctx context.Context, sem chan struct{}, lease kernel.Lease) {
 	defer func() { <-sem }()
+	// runID remains the per-attempt bookkeeping id used by the existing
+	// run.finished summary (attempt-scoped ownership is a later task). The
+	// durable Run/Attempt identities ride the local control seam separately.
 	runID := uuid.NewString()
+	durableRunID, durableAttemptID := "", ""
+	if lease.RunID != uuid.Nil {
+		durableRunID = lease.RunID.String()
+	}
+	if lease.AttemptID != uuid.Nil {
+		durableAttemptID = lease.AttemptID.String()
+	}
 	started := time.Now()
 	attempts := w.attemptOf(ctx, lease.Scope)
 	if w.Metrics != nil {
@@ -363,7 +382,13 @@ func (w *Worker) execute(ctx context.Context, sem chan struct{}, lease kernel.Le
 	// session — settle, abandon or supersede.
 	outcome := "abandoned"
 	if w.Control != nil {
-		controlled, finishControl := w.Control.BeginRun(runCtx, lease.Scope, runID)
+		var controlled context.Context
+		var finishControl func(string)
+		if attemptControl, ok := w.Control.(AttemptRunController); ok && durableAttemptID != "" {
+			controlled, finishControl = attemptControl.BeginAttemptRun(runCtx, lease.Scope, durableRunID, durableAttemptID)
+		} else {
+			controlled, finishControl = w.Control.BeginRun(runCtx, lease.Scope, runID)
+		}
 		if controlled != nil {
 			runCtx = controlled
 		}
@@ -373,7 +398,11 @@ func (w *Worker) execute(ctx context.Context, sem chan struct{}, lease kernel.Le
 	}
 	// The durable attempt id rides the run context into every tool execution so
 	// tool.started can name the run that produced it (jixoai/keel#524).
-	runCtx = agentcore.WithRunAttempt(runCtx, runID)
+	attemptContextID := durableAttemptID
+	if attemptContextID == "" {
+		attemptContextID = runID
+	}
+	runCtx = agentcore.WithRunAttempt(runCtx, attemptContextID)
 	// The pinned mode travels with the run context into every tool call. The
 	// bash backend copies it into the session identity; the workspace provider
 	// resolves it at mount time and never re-reads configuration at close time.

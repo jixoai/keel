@@ -19,6 +19,9 @@ edge-scoped 条目。
 | `run.started` | owner-scoped | —（无） | **否——保留词汇** | fence 已实现，但当前无运行时发射（run 行本身已记录开始/尝试次数） |
 | `run.failed` | owner-scoped | —（无） | **否——保留词汇** | 同上 |
 | `run.finished` | owner-scoped | `run`（`KeyRun`） | 是（worker，每个 settle 的 attempt 一条） | attempt 摘要：status/turns/tokens/toolTimings/context/stopReason/error/durationMs，以及解析出的执行身份（`provider`/`model`/`reasoningLevel`） |
+| `run.cancel_requested` | system-scoped | `stop-run:<stop_id>:<run_id>` | 是（durable stop） | 有活 attempt 的目标被 fence：`stopId`/`epoch`/`scopeKind`/`scopeId`/`runId`/`attemptId`/`taskId`/`statusBefore`/`statusAfter`/`reason` |
+| `run.canceled` | system-scoped | `run-canceled:<run_id>` | 是（stop、recovery、spawn timeout/attach 失败、迁移） | 一次终态取消：`runId`/`taskId`/`status: canceled`/`statusBefore`/`statusAfter`/`outcome`；只有真实存在过 attempt 才带 `attemptId`，stop 触发时另带 `stopId`/`epoch`/`scopeKind`/`scopeId` |
+| `run.admission_failed` | system-scoped | `run-admission-failed:<run_id>` | 是（claim 时准入） | 不可调度的 claim：`runId`/`taskId`/`status: failed`/`outcome: admission_unschedulable`/`reason`，绝不带 `attemptId`，也不写 `run.finished` |
 | `external.event` | external-scoped | `requestId` | 是（外部网关） | Keel 对外部 backend 事实的兼容日志；只在 `state_owner=external` 的会话里合法 |
 | `team.started` | system-scoped | `team-start` | 是（团队启动 seam） | 父侧团队身份：`teamId`/`teamRevision`/`teamHash`/`captainSessionId`/`captainBotId`/`missionSha256` |
 | `agent.dispatch` | system-scoped | `agent-dispatch` | 是（subagent runner） | 父侧派发边：child/depth/mode/`toolCallId`/`taskSha256`；只在子输入提交后写入 |
@@ -81,7 +84,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
   仍去重（`internal/kernel/validate.go:54`）
 - `task` — 六个 `task.*`；`fs` — `fs.write`；`capture` / `capture-failed` — `fs.capture` /
   `fs.capture_failed`；`config` / `placement` / `supervision` / `guardrail` / `resume` / `notif-ack` /
-  `notif-push` — 对应的 system-scoped kind（`internal/kernel/kernel.go:261`）
+  `notif-push` — 对应的 system-scoped kind（`internal/kernel/kernel.go:264`）
 - `compaction`、`run.started`、`run.failed` 不声明键，**必须不带**；传了就是错误，而不是被静默忽略。
 
 唯一性作用域是 `(tenant_id, session_id, dedupe_key)`——一个部分唯一索引
@@ -212,7 +215,7 @@ data: {"retry_after_ms":3000}
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
  "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"file.fetch":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
-             "sessions.cancel":true,"sessions.list":true,
+             "sessions.stop":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
              "session.filePreview":true,"task.panel":true,"team.tasks":true,
              "settings.models":true,"settings.secrets":false,"settings.skills":true,

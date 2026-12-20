@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/google/uuid"
@@ -100,7 +101,9 @@ func (s *PostgresStore) Create(ctx context.Context, row Record) (Record, bool, e
 		TenantID: tenantID, SessionID: sessionID, DecisionID: decisionID,
 		Kind: row.Kind, Mode: row.Mode, Status: row.Status, OptionID: row.OptionID,
 		Text: row.Text, Validated: row.Validated, Escape: row.Escape, Actor: row.Actor,
-		Channel: row.Channel, Context: ctxJSON, OpenedAt: row.OpenedAt,
+		Channel: row.Channel, Context: ctxJSON,
+		RunID: optionalUUID(row.RunID), AttemptID: optionalUUID(row.AttemptID),
+		ClosedReason: row.ClosedReason, OpenedAt: row.OpenedAt,
 		DeliveredAt: row.DeliveredAt, AnsweredAt: row.AnsweredAt, UpdatedAt: row.UpdatedAt,
 	})
 	if err != nil {
@@ -151,7 +154,9 @@ func (s *PostgresStore) Save(ctx context.Context, row Record) error {
 		TenantID: tenantID, SessionID: sessionID, DecisionID: decisionID,
 		Kind: row.Kind, Mode: row.Mode, Status: row.Status, OptionID: row.OptionID,
 		Text: row.Text, Validated: row.Validated, Escape: row.Escape, Actor: row.Actor,
-		Channel: row.Channel, Context: ctxJSON, OpenedAt: row.OpenedAt,
+		Channel: row.Channel, Context: ctxJSON,
+		RunID: optionalUUID(row.RunID), AttemptID: optionalUUID(row.AttemptID),
+		ClosedReason: row.ClosedReason, OpenedAt: row.OpenedAt,
 		DeliveredAt: row.DeliveredAt, AnsweredAt: row.AnsweredAt, UpdatedAt: row.UpdatedAt,
 	}); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -164,25 +169,44 @@ func (s *PostgresStore) Save(ctx context.Context, row Record) error {
 
 // recordFromStore translates a store row into the package record.
 func recordFromStore(row store.ApprovalProvenanceRow) Record {
-	return Record{
-		TenantID:    row.TenantID.String(),
-		SessionID:   row.SessionID.String(),
-		DecisionID:  row.DecisionID.String(),
-		Kind:        row.Kind,
-		Mode:        row.Mode,
-		Status:      row.Status,
-		OptionID:    row.OptionID,
-		Text:        row.Text,
-		Validated:   row.Validated,
-		Escape:      row.Escape,
-		Actor:       row.Actor,
-		Channel:     row.Channel,
-		Context:     DecodeContext(row.Context),
-		OpenedAt:    row.OpenedAt,
-		DeliveredAt: row.DeliveredAt,
-		AnsweredAt:  row.AnsweredAt,
-		UpdatedAt:   row.UpdatedAt,
+	record := Record{
+		TenantID:     row.TenantID.String(),
+		SessionID:    row.SessionID.String(),
+		DecisionID:   row.DecisionID.String(),
+		Kind:         row.Kind,
+		Mode:         row.Mode,
+		Status:       row.Status,
+		OptionID:     row.OptionID,
+		Text:         row.Text,
+		Validated:    row.Validated,
+		Escape:       row.Escape,
+		Actor:        row.Actor,
+		Channel:      row.Channel,
+		ClosedReason: row.ClosedReason,
+		Context:      DecodeContext(row.Context),
+		OpenedAt:     row.OpenedAt,
+		DeliveredAt:  row.DeliveredAt,
+		AnsweredAt:   row.AnsweredAt,
+		UpdatedAt:    row.UpdatedAt,
 	}
+	if row.RunID != nil {
+		record.RunID = row.RunID.String()
+	}
+	if row.AttemptID != nil {
+		record.AttemptID = row.AttemptID.String()
+	}
+	return record
+}
+
+// optionalUUID turns a Record's string identity into the nullable store column.
+// An invalid string is treated as absent rather than failing the audit write;
+// validateIDs already owns the required tenant/session/decision identities.
+func optionalUUID(raw string) *uuid.UUID {
+	parsed, err := uuid.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed == uuid.Nil {
+		return nil
+	}
+	return &parsed
 }
 
 func parseIDs(row Record) (uuid.UUID, uuid.UUID, uuid.UUID, error) {

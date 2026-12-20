@@ -1934,8 +1934,8 @@ class BotAccessStore {
     return denialsOf(this.nodeTools(node));
   }
 
-  /** The stop action: cancel the captain session. The server's 501 is a real
-   * answer (the cancel seam is not wired) and is shown as such. */
+  /** The stop action: stop the captain session's durable target set. A 503 is
+   * a real answer (no stop engine wired) and is shown as such. */
   async stopRun(runId: string): Promise<SessionCancelView | null> {
     const api = this.api();
     if (!api?.cancelSession) {
@@ -1956,10 +1956,10 @@ class BotAccessStore {
     } catch (error) {
       const failure = failureOf(error);
       this.runStopError.set(
-        failure.status === 501
-          ? "这个部署还没有接上停止接口（服务端 501）。运行不会被假装停止。"
+        failure.status === 503
+          ? "这个部署还没有接上停止接口（服务端 503）。运行不会被假装停止。"
           : failure.status === 409
-            ? "这个会话由外部后端运行，没有可停止的原生运行。"
+            ? "停止请求与同一 requestId 的另一作用域冲突，请刷新后重试。"
             : `停止没有成功：${failure.message}`,
       );
       return null;

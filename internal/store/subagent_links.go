@@ -76,8 +76,11 @@ func (s *Store) RecordSubagentLink(ctx context.Context, link SubagentLinkRow) er
 	}
 	tag, err := s.pool.Exec(ctx, `
 		INSERT INTO sessions (tenant_id, session_id, subagent_parent_session_id, subagent_depth,
-		                      subagent_mode, subagent_max_depth, subagent_max_children, subagent_budget)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		                      subagent_mode, subagent_max_depth, subagent_max_children, subagent_budget,
+		                      spawn_parent_session_id, lineage_root_run_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $3,
+		        (SELECT lineage_root_run_id FROM sessions p
+		          WHERE p.tenant_id = $1 AND p.session_id = $3))
 		ON CONFLICT (tenant_id, session_id) DO UPDATE
 		   SET subagent_parent_session_id = EXCLUDED.subagent_parent_session_id,
 		       subagent_depth = EXCLUDED.subagent_depth,
@@ -85,6 +88,10 @@ func (s *Store) RecordSubagentLink(ctx context.Context, link SubagentLinkRow) er
 		       subagent_max_depth = EXCLUDED.subagent_max_depth,
 		       subagent_max_children = EXCLUDED.subagent_max_children,
 		       subagent_budget = EXCLUDED.subagent_budget,
+		       spawn_parent_session_id = COALESCE(sessions.spawn_parent_session_id,
+		                                          EXCLUDED.spawn_parent_session_id),
+		       lineage_root_run_id = COALESCE(sessions.lineage_root_run_id,
+		                                      EXCLUDED.lineage_root_run_id),
 		       updated_at = now()
 		 WHERE sessions.subagent_parent_session_id IS NULL
 		    OR sessions.subagent_parent_session_id = EXCLUDED.subagent_parent_session_id`,
