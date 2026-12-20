@@ -122,11 +122,14 @@ const SCREENS = [
   {
     // The selected session's header (model chip `selected`) and the composer
     // in one frame: the plain Composer crop is only the input surface.
+    // #535: opening a session leaves `sessionSelection()` null (the chip shows
+    // the tenant default, unselected), so this action first picks an explicit
+    // session model and asserts the chip actually renders its selected glass.
     id: "ComposerSelected",
     path: "/",
     wait: '[data-testid="work-navigation"]',
     crop: '[data-testid="workspace-shell"]',
-    action: openFirstSession,
+    action: selectSessionModel,
   },
   {
     id: "ModelPicker",
@@ -182,12 +185,92 @@ async function clickFirstTestIDPrefix(chrome, prefix) {
   await clickTestID(chrome, id);
 }
 
-/** Open the first session row so the conversation composer and the header
- * model chip (with its `selected` state) both mount. */
+/** Press any element matching a CSS selector through a real CDP pointer event. */
+async function clickSelector(chrome, selector) {
+  const point = await chrome.evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return null;
+    el.scrollIntoView({ block: "center", inline: "nearest" });
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`);
+  if (!point) throw new Error(`press target missing: ${selector}`);
+  await chrome.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
+  await chrome.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
+  await pause(250);
+}
+
+async function pressEscape(chrome) {
+  await chrome.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await chrome.cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await pause(250);
+}
+
+/** Open a session from the Work navigation's Sessions mode. #540 made Bots
+ * (the roster) the default mode; if the session rows are already in the DOM
+ * (pre-#540 builds), do not press a mode tab that is not there. */
 async function openFirstSession(chrome) {
+  const hasRows = await chrome.evaluate('!!document.querySelector(\'[data-testid^="session-row-"]\')');
+  if (!hasRows) {
+    await clickTestID(chrome, "work-mode-sessions");
+    await chrome.wait('document.querySelector(\'[data-testid^="session-row-"]\')', 15000);
+  }
   await clickFirstTestIDPrefix(chrome, "session-row-");
   await chrome.wait('document.querySelector(\'[data-testid="composer-surface"]\')', 20000);
   await chrome.wait('document.querySelector(\'[data-testid="session-model-chip"]\')', 15000);
+}
+
+const CHIP_PROBE = `(() => {
+  const el = document.querySelector('[data-testid="session-model-chip"]');
+  if (!el) return null;
+  const style = getComputedStyle(el);
+  const label = [...el.querySelectorAll("*")].find((n) => n.children.length === 0 && (n.textContent || "").trim());
+  return {
+    label: (label?.textContent ?? el.textContent ?? "").trim(),
+    accessibilityLabel: el.getAttribute("aria-label"),
+    backgroundColor: style.backgroundColor,
+    boxShadow: style.boxShadow,
+    opacity: style.opacity,
+  };
+})()`;
+
+/** Open a session and make the header chip genuinely selected (#535 item 1):
+ * pick an explicit session model (a different one, Magpie's `group/free`, so
+ * the label and surface both move off the tenant default), close the picker,
+ * and assert the chip's selected glass is visible. */
+async function selectSessionModel(chrome, phase = "after") {
+  await openFirstSession(chrome);
+  const before = await chrome.evaluate(CHIP_PROBE);
+  if (!before) throw new Error("ComposerSelected: model chip missing before selection");
+  await clickTestID(chrome, "session-model-chip");
+  await chrome.wait('document.querySelector(\'[data-testid="session-model-picker"]\')', 15000);
+  await chrome.wait('document.querySelector(\'[data-testid="picker-model-row-magpie-group/free"]\')', 15000);
+  await pause(300);
+  await clickSelector(chrome, '[data-testid="picker-model-row-magpie-group/free"] [role="button"]');
+  await pause(400);
+  const pickerText = await chrome.evaluate("document.body.innerText");
+  if (!pickerText.includes("本会话使用中") && !pickerText.includes("In use in this session")) {
+    throw new Error("ComposerSelected: picker did not mark the picked model as the session choice");
+  }
+  await pressEscape(chrome);
+  await chrome.wait('!document.querySelector(\'[data-testid="session-model-picker"]\')', 10000);
+  await pause(300);
+  const after = await chrome.evaluate(CHIP_PROBE);
+  if (!after) throw new Error("ComposerSelected: model chip missing after selection");
+  const failures = [];
+  // At 390 the chip is icon-only: its model name rides the accessibility
+  // label, while 1280 shows both. The selection must move at least one.
+  if (after.label === before.label && after.accessibilityLabel === before.accessibilityLabel) {
+    failures.push(`label unchanged (${after.label} / ${after.accessibilityLabel})`);
+  }
+  // S1 makes `selected` paint sg's glass face on the after build; the old 2B-1
+  // "before" facade intentionally kept selected as accessibility state only.
+  if (phase === "after") {
+    if (after.backgroundColor === before.backgroundColor) failures.push(`selected background unchanged (${after.backgroundColor})`);
+    if (after.backgroundColor === "rgba(0, 0, 0, 0)" || after.backgroundColor === "transparent") failures.push(`selected background is transparent (${after.backgroundColor})`);
+  }
+  if (failures.length) throw new Error(`ComposerSelected (${phase}): chip is not visibly selected: ${failures.join("; ")}`);
+  return { selected: true, phase, before, after };
 }
 
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
@@ -515,13 +598,13 @@ async function captureKit(chrome, base, item, state, viewport, theme) {
   })()`);
 }
 
-async function captureScreen(chrome, base, screen, viewport, theme, storageKey) {
+async function captureScreen(chrome, base, screen, viewport, theme, storageKey, phase) {
   await chrome.viewport(viewport.width, viewport.height);
   await chrome.navigateWithAppearance(`${base}${screen.path}?fixture=1`, theme, storageKey);
   await chrome.wait(`document.querySelector(${JSON.stringify(screen.wait)})`, 30000);
-  if (screen.action) await screen.action(chrome);
+  const action = screen.action ? await screen.action(chrome, phase) : null;
   await pause(1800);
-  return chrome.evaluate(`(() => {
+  const info = await chrome.evaluate(`(() => {
     const el = document.querySelector(${JSON.stringify(screen.crop)});
     let clip = null;
     if (el) {
@@ -535,6 +618,7 @@ async function captureScreen(chrome, base, screen, viewport, theme, storageKey) 
     }
     return { bodyLength: document.body.innerText.length, title: document.title, clip };
   })()`);
+  return action ? { ...info, action } : info;
 }
 
 async function captureLogin(chrome, base, viewport, theme) {
@@ -698,6 +782,33 @@ const FACADE_PROBE = `(() => {
       centered: !!(br && ir && Math.abs(center(br).x - center(ir).x) <= 1.5 && Math.abs(center(br).y - center(ir).y) <= 1.5),
     };
   }
+  // #535 Badge disabled regression: sg has no disabled paint and Keel must not
+  // put an opacity/dim back. Capture the wrapper, pill and label computed faces
+  // so a future opacity/tone override fails the run.
+  const badgeFace = (id) => {
+    const root = document.querySelector('[data-testid="' + id + '"]');
+    if (!root) return null;
+    const pill = root.firstElementChild ?? root;
+    const label = [...root.querySelectorAll("*")].find((n) => n.children.length === 0 && (n.textContent || "").trim() === "Aa") ?? root;
+    const ps = getComputedStyle(pill);
+    const ls = getComputedStyle(label);
+    const rs = getComputedStyle(root);
+    return {
+      opacity: rs.opacity,
+      pillOpacity: ps.opacity,
+      labelOpacity: ls.opacity,
+      backgroundColor: ps.backgroundColor,
+      boxShadow: ps.boxShadow,
+      color: ls.color,
+      ariaDisabled: root.getAttribute("aria-disabled"),
+      role: root.getAttribute("role"),
+    };
+  };
+  out.badgeDisabled = {
+    default: badgeFace("facade-state-badge-default"),
+    disabled: badgeFace("facade-state-badge-disabled"),
+    interactive: badgeFace("facade-state-badge-disabled-interactive"),
+  };
   return out;
 })()`;
 
@@ -739,7 +850,7 @@ const clipOfTooltip = async (chrome, testID, text, pad = 12) => chrome.evaluate(
   return right - left > 1 && bottom - top > 1 ? { x: left, y: top, width: right - left, height: bottom - top } : null;
 })()`);
 
-const contrastOf = async (chrome, testID) => chrome.evaluate(`(() => {
+const contrastOf = async (chrome, testID, text = "Aa") => chrome.evaluate(`(() => {
   const parsed = (s) => { const m = String(s).match(/rgba?\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)(?:,\\s*([\\d.]+))?\\)/); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
   const resolveColor = (value) => {
     if (!value || value === "transparent") return [0, 0, 0, 0];
@@ -760,15 +871,16 @@ const contrastOf = async (chrome, testID) => chrome.evaluate(`(() => {
   const composite = (fg, bg) => [0,1,2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
   const el = document.querySelector('[data-testid=' + JSON.stringify(${JSON.stringify(testID)}) + ']');
   if (!el) return null;
-  const label = [...el.querySelectorAll("*")].find((n) => n.children.length === 0 && (n.textContent || "").trim() === "Aa") ?? el;
+  const label = [...el.querySelectorAll("*")].find((n) => n.children.length === 0 && (n.textContent || "").trim() === ${JSON.stringify(text)}) ?? el;
   const fg = resolveColor(getComputedStyle(label).color);
+  const face = resolveColor(getComputedStyle(el).backgroundColor)[3] === 0 && el.firstElementChild ? el.firstElementChild : el;
   const layers = [];
-  let n = el;
+  let n = face;
   while (n) { const p = resolveColor(getComputedStyle(n).backgroundColor); if (p[3] > 0) { layers.push(p); if (p[3] >= 0.999) break; } n = n.parentElement; }
   let acc = [255,255,255];
   for (let i = layers.length - 1; i >= 0; i--) acc = composite(layers[i], acc);
   const l1 = lum(fg), l2 = lum(acc);
-  return { foreground: getComputedStyle(label).color, background: getComputedStyle(el).backgroundColor, compositedBackground: acc.map((v) => Math.round(v)), ratio: +(((Math.max(l1,l2) + 0.05) / (Math.min(l1,l2) + 0.05)).toFixed(2)) };
+  return { foreground: getComputedStyle(label).color, background: getComputedStyle(face).backgroundColor, compositedBackground: acc.map((v) => Math.round(v)), ratio: +(((Math.max(l1,l2) + 0.05) / (Math.min(l1,l2) + 0.05)).toFixed(2)) };
 })()`);
 
 /** The keyboard focus ring must keep the call-site inset (-2px), not sg's
@@ -805,7 +917,8 @@ async function captureFacadeStates(chrome, base, viewport, theme, errors) {
     if (after) await after();
   };
   for (const [state, id] of [["selected", "facade-state-selected"], ["selected-primary", "facade-state-selected-primary"], ["loading", "facade-state-loading"], ["disabled", "facade-state-disabled"], ["disabled-iconlabel", "facade-state-disabled-iconlabel"], ["disabled-iconbutton", "facade-state-disabled-iconbutton"], ["model-picker-warning", "facade-model-picker-warning"]]) {
-    await shoot(state, id);
+    const measure = state === "model-picker-warning" ? () => contrastOf(chrome, "facade-state-badge-warning", "未设置") : undefined;
+    await shoot(state, id, undefined, undefined, undefined, measure);
   }
   const interactive = "facade-state-interactive";
   await shoot("hover", interactive, async () => {
@@ -896,17 +1009,33 @@ function changedFiles() {
     .sort();
 }
 
-/** A packaged app's identity: the largest JavaScript chunk's sha256. Two
- * captures are only comparable when these differ (the facade is really in the
- * after build) and equal inputs reproduce them (the fixed clock keeps the
- * before shots stable). */
+/** A packaged app's identity: the sha256 over every JavaScript chunk plus the
+ * entry/manifest files (#535). The largest chunk is the app entry and can stay
+ * byte-identical when only the `kit.<hash>.js` chunk changed; hashing all
+ * chunks and the manifest catches that stale-capture case. Two captures are
+ * only comparable when these differ (the facade is really in the after build)
+ * and equal inputs reproduce them (the fixed clock keeps the before shots
+ * stable). */
 function bundleHash(dir) {
   const walk = (current) => readdirSync(current, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(current, entry.name);
-    return entry.isDirectory() ? walk(file) : entry.name.endsWith(".js") ? [file] : [];
+    if (entry.isDirectory()) return walk(file);
+    return entry.name.endsWith(".js") || entry.name === "manifest.webmanifest" || entry.name === "index.html" ? [file] : [];
   });
-  const largest = walk(dir).sort((a, b) => statSync(b).size - statSync(a).size)[0];
-  return largest ? { file: rel(largest), sha256: sha256(readFileSync(largest)) } : null;
+  const entries = walk(dir)
+    .sort()
+    .map((file) => ({
+      file: path.relative(dir, file).split(path.sep).join("/"),
+      sha256: sha256(readFileSync(file)),
+    }));
+  if (!entries.length) return null;
+  const total = sha256(Buffer.from(entries.map((entry) => `${entry.file}\t${entry.sha256}\n`).join("")));
+  return {
+    chunkCount: entries.filter((entry) => entry.file.endsWith(".js")).length,
+    fileCount: entries.length,
+    sha256: total,
+    chunks: Object.fromEntries(entries.map((entry) => [entry.file, entry.sha256])),
+  };
 }
 
 const ALL_KIT = [...new Set(KIT_ENTRIES.map((entry) => entry.id))];
@@ -918,6 +1047,8 @@ const COVERAGE = [
   { pattern: /^web\/src\/ui\/kit\/components\/icon-alias\.ts$/, entries: [...ALL_KIT, "IconMatrix"], screens: ALL_SCREENS, note: "icon mapping/fallback" },
   { pattern: /^web\/src\/ui\/kit\/components\/icon-alias\.test\.ts$/, entries: [], screens: [], note: "icon mapping unit test" },
   { pattern: /^web\/src\/ui\/kit\/components\/harness-overlay\.tsx$/, entries: ["Button", "IconButton"], screens: [], note: "tooltip-string harness" },
+  { pattern: /^web\/src\/ui\/kit\/components\/harness-basic\.tsx$/, entries: [], screens: [], note: "Badge disabled TUI assertion harness" },
+  { pattern: /^web\/src\/ui\/kit\/components\/basic\.test\.tsx$/, entries: [], screens: [], note: "Badge disabled opacity/face assertion" },
   { pattern: /^web\/src\/screens\/session-list\.tsx$/, entries: [], screens: ["WorkNavigation"], note: "native tooltip string" },
   { pattern: /^web\/src\/screens\/model-picker\.tsx$/, entries: [], screens: ["ModelPicker", "WorkNavigation"], note: "native tooltip string" },
   { pattern: /^web\/theme\.solid-glass\.json$/, entries: [], screens: [], note: "stock sg-v1.4.0 token (bump-owned)" },
@@ -928,6 +1059,8 @@ const COVERAGE = [
   { pattern: /^web\/evidence\/dialog\/App\.tsx$/, entries: [], screens: [], states: ["destructive-dialog"], note: "dialog evidence app root" },
   { pattern: /^web\/evidence\/dialog\/nsh\.json$/, entries: [], screens: [], states: ["destructive-dialog"], note: "dialog evidence app manifest" },
   { pattern: /^web\/src\/screens\/board\/board\.web\.test\.tsx$/, entries: [], screens: [], note: "Board geometry expectation (sg md 34)" },
+  { pattern: /^web\/kit\/preview\/pages-coverage\.(md|generated\.ts)$/, entries: [], screens: [], note: "preview route inventory sync after #540 retired /bots route" },
+  { pattern: /^web\/kit\/preview\/preview-pages\.test\.ts$/, entries: [], screens: [], note: "preview route inventory test (9 routes)" },
   { pattern: /^openspec\/changes\/keel-ui-sg-as-is\/(proposal|tasks)\.md$/, entries: [], screens: [], note: "change documentation" },
   { pattern: /^openspec\/changes\/keel-ui-sg-as-is\/specs\//, entries: [], screens: [], note: "spec delta" },
 ];
@@ -1048,6 +1181,7 @@ function htmlReport(report) {
   <dt>diff base</dt><dd>${esc(report.diffBase)}</dd>
   <dt>sourceDirtyAtCapture</dt><dd>${report.sourceDirtyAtCapture.length === 0 ? "[]" : esc(report.sourceDirtyAtCapture.join("\n"))}</dd>
   <dt>gitStatusAtCapture</dt><dd>${report.gitStatusAtCapture.length === 0 ? "[]" : esc(report.gitStatusAtCapture.join("\n"))}</dd>
+  <dt>evidenceRegeneratedAtCapture</dt><dd>${report.evidenceRegeneratedAtCapture === true ? "yes" : "no"}</dd>
   <dt>changedFilesAtCapture</dt><dd>${report.changedFilesAtCapture.length}</dd>
   <dt>generated at</dt><dd>${esc(report.generatedAt)}</dd>
   <dt>before / after</dt><dd>${esc(report.beforeDir)} / ${esc(report.afterDir)}</dd>
@@ -1078,11 +1212,13 @@ function htmlReport(report) {
 <table><thead><tr><th>Command</th><th>Status</th><th>Tail</th></tr></thead><tbody>${tuiRows}</tbody></table>
 <h2>Notes</h2>
 <ul>
-  <li><strong>Contrast</strong>: sg's own palette is measured, never overridden. sg-v1.4.0's <code>toneInk</code> and button ink are asserted at ≥4.5:1 in light and dark; a below-threshold pair fails the run and is reported upstream rather than coloured in Keel. The probe asserts the exact 8 Badge tone / 6 Button variant key set, so a renamed testID fails instead of silently dropping a pair.</li>
+  <li><strong>Contrast</strong>: sg's own palette is measured, never overridden. sg's <code>toneInk</code> and button ink are asserted at ≥4.5:1 in light and dark; a below-threshold pair fails the run and is reported upstream rather than coloured in Keel. The probe asserts the exact 8 Badge tone / 6 Button variant key set, so a renamed testID fails instead of silently dropping a pair.</li>
   <li><strong>focusStyle</strong>: the call-site inset ring is no longer painted; sg's own focus ring is measured at outline-offset 1px. Eight Button/IconButton call sites pass <code>focusStyle</code> today (of 46 <code>focusStyle=</code> occurrences in web/src; the other 38 are controls that still honor it; messages ×4, attachment-row ×2, command-invocation ×2); the prop is accepted but ignored, recorded as an S1 visual change.</li>
-  <li><strong>model-picker</strong>: the call site's <code>borderColor</code> no longer paints over sg's badge surface (sg draws its edge as a shadow); the after-only <em>model-picker-warning</em> state shot records that face. The migration recommendation is to use a tone, not a border shim.</li>
-  <li><strong>Badge disabled</strong>: sg has no disabled paint, so <code>disabled</code> only rejects presses and reports the a11y state; the pill is not dimmed. <strong>Badge truncate</strong> is API-only today (no product call site).</li>
-  <li><strong>codeCommit</strong>: ${report.codeCommit} is the last source commit at capture. Later commits in this PR are evidence-only stamps (report.html/json); the captured bundles are built from the source tree at that code commit.</li>
+  <li><strong>model-picker</strong>: the tenantNotSet warning is now the call-site <code>Badge variant="warning"</code> (#535) — sg's own warning tone and <code>toneInk</code>, no outline border shim; the after-only <em>model-picker-warning</em> state shot records that face and asserts its contrast ≥4.5:1.</li>
+  <li><strong>Badge disabled</strong>: sg has no disabled paint, so <code>disabled</code> only rejects presses and reports the a11y state; the pill is not dimmed. The run asserts wrapper/pill/label opacity stay 1 and the computed face equals the default Badge at every viewport/theme (#535 item 4); the TUI basic test also pins it. <strong>Badge truncate</strong> is API-only today (no product call site).</li>
+  <li><strong>ComposerSelected</strong>: opens a session, picks an explicit session model (Magpie <code>group/free</code>, distinct from the tenant default), closes the picker, and asserts the chip's label and selected glass background changed before the shot (#535 item 1).</li>
+  <li><strong>codeCommit</strong>: ${report.codeCommit} is the last source commit at capture. Later commits in this PR are evidence/docs-only, no source change; the captured bundles are built from the source tree at that code commit.</li>
+  ${report.evidenceRegeneratedAtCapture === true ? '<li><strong>gitStatusAtCapture</strong>: the <code>D</code> records under <code>openspec/changes/keel-ui-sg-as-is/evidence/</code> mean the old evidence files were removed for this regeneration (evidence regenerated), not unrelated dirty source changes; see <code>sourceDirtyAtCapture</code>.</li>' : ""}
   <li><strong>Login</strong> is the product <code>LoginScreen</code> mounted through its committed auth-gate harness: the fixture transport authenticates at boot, so the packaged product never shows the gate.</li>
   <li>The <strong>icon matrix</strong> harness is packaged without the app theme file; it is captured in both appearances and asserts all 56 names in Button, Badge and IconButton.</li>
   <li><strong>Provider status</strong> still remounts the sg control when <code>variant</code>/<code>icon</code> changes, so the resolved pill is green.</li>
@@ -1097,7 +1233,11 @@ async function main() {
   }
   const names = iconNames();
   const gitStatusAtCapture = git(["status", "--porcelain"]).split("\n").filter(Boolean);
-  const sourceDirtyAtCapture = gitStatusAtCapture.filter((line) => !line.includes("openspec/changes/keel-ui-sg-as-is/"));
+  // Only the evidence directory is excluded from the dirty-source proof:
+  // proposal/spec/tasks edits must stay visible (#535 item 5).
+  const EVIDENCE_PATH = "openspec/changes/keel-ui-sg-as-is/evidence/";
+  const sourceDirtyAtCapture = gitStatusAtCapture.filter((line) => !line.includes(EVIDENCE_PATH));
+  const evidenceRegeneratedAtCapture = gitStatusAtCapture.some((line) => /^ ?D /.test(line) && line.includes(EVIDENCE_PATH));
   const changedFilesAtCapture = changedFiles();
   const beforeKit = await startStatic(dirs.beforeKit);
   const afterKit = await startStatic(dirs.afterKit);
@@ -1170,7 +1310,7 @@ async function main() {
         }
         if (only !== "kit" && only !== "states") {
         for (const screen of SCREENS) {
-          const before = await captureScreen(chrome, url(beforeApp), screen, viewport, theme, APP_APPEARANCE_KEY);
+          const before = await captureScreen(chrome, url(beforeApp), screen, viewport, theme, APP_APPEARANCE_KEY, "before");
           const beforeFile = path.join(outDir, "shots", "before", `${screen.id}-${viewport.name}-${theme}.png`);
           const beforeBuffer = await chrome.screenshot(beforeFile);
           const beforeCropFile = path.join(outDir, "shots", "before", `${screen.id}-${viewport.name}-${theme}-component.png`);
@@ -1182,7 +1322,7 @@ async function main() {
             componentFile: beforeCrop ? rel(beforeCropFile) : null,
             componentSha256: beforeCrop ? sha256(beforeCrop) : null,
           };
-          const after = await captureScreen(chrome, url(afterApp), screen, viewport, theme, APP_APPEARANCE_KEY);
+          const after = await captureScreen(chrome, url(afterApp), screen, viewport, theme, APP_APPEARANCE_KEY, "after");
           const afterFile = path.join(outDir, "shots", "after", `${screen.id}-${viewport.name}-${theme}.png`);
           const afterBuffer = await chrome.screenshot(afterFile);
           const afterCropFile = path.join(outDir, "shots", "after", `${screen.id}-${viewport.name}-${theme}-component.png`);
@@ -1205,6 +1345,8 @@ async function main() {
             after: afterInfo,
             changed: beforeInfo.sha256 !== afterInfo.sha256,
             componentIdentical,
+            ...(before.action ? { beforeAction: before.action } : {}),
+            ...(after.action ? { afterAction: after.action } : {}),
             ok: true,
           });
         }
@@ -1317,7 +1459,21 @@ async function main() {
           layout.disabledIconButton.centered === true &&
           layout.disabledIconButton.glyph?.width === 16;
         if (!layoutOk) errors.push(`disabled layout ${viewport.name} ${theme}: ${JSON.stringify(layout)}`);
-        contrastShots.push({ viewport: viewport.name, height: viewport.height, theme, ...probe, ok: sizeOk && layoutOk });
+        const bd = probe.badgeDisabled ?? {};
+        const sameBadgeFace = (a, b) =>
+          !!a && !!b &&
+          a.backgroundColor === b.backgroundColor &&
+          a.boxShadow === b.boxShadow &&
+          a.color === b.color;
+        const badgeDisabledOk =
+          !!bd.default && !!bd.disabled && !!bd.interactive &&
+          bd.default.opacity === "1" && bd.default.pillOpacity === "1" && bd.default.labelOpacity === "1" &&
+          bd.disabled.opacity === "1" && bd.disabled.pillOpacity === "1" && bd.disabled.labelOpacity === "1" &&
+          bd.interactive.opacity === "1" && bd.interactive.pillOpacity === "1" && bd.interactive.labelOpacity === "1" &&
+          sameBadgeFace(bd.default, bd.disabled) && sameBadgeFace(bd.default, bd.interactive) &&
+          bd.interactive.ariaDisabled === "true" && bd.interactive.role === "button";
+        if (!badgeDisabledOk) errors.push(`Badge disabled face ${viewport.name} ${theme}: ${JSON.stringify(bd)}`);
+        contrastShots.push({ viewport: viewport.name, height: viewport.height, theme, ...probe, ok: sizeOk && layoutOk && badgeDisabledOk });
         const states = await captureFacadeStates(chrome, url(afterIcons), viewport, theme, errors);
         stateShots.push(...states);
         stateShots.push(await captureDestructiveDialog(chrome, url(afterDialog), viewport, theme));
@@ -1423,6 +1579,7 @@ async function main() {
     diffBase,
     sourceDirtyAtCapture,
     gitStatusAtCapture,
+    evidenceRegeneratedAtCapture,
     changedFilesAtCapture,
     beforeDir: rel(dirs.beforeKit),
     afterDir: rel(dirs.afterKit),

@@ -40,3 +40,15 @@ test("TUI: C1 状态切换（Button onPress 驱动应用状态）", async () => 
   await app.press("id:btn-default");
   await app.waitFor("text:/计数 2/");
 });
+
+test("TUI: Badge disabled 不降透明度，外观状态与 default 一致", async () => {
+  const app = await open("./harness-basic.tsx");
+  const normal = app.viewStyle("id:badge-default");
+  const disabled = app.viewStyle("id:badge-disabled");
+  const interactive = app.viewStyle("id:badge-disabled-interactive");
+  expect(normal?.effectiveOpacity).toBe(1);
+  expect(disabled?.effectiveOpacity).toBe(1);
+  expect(interactive?.effectiveOpacity).toBe(1);
+  expect(app.accessibility("id:badge-disabled-interactive")?.disabled).toBe(true);
+  await expect(app.press("id:badge-disabled-interactive")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+});

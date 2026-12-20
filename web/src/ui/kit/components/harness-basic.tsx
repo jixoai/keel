@@ -26,7 +26,9 @@ function Harness() {
         {`计数 ${count()}`}
       </Text>
       <View style={{ flexDirection: "row", gap: 6 }}>
-        <Badge label="默认" />
+        <Badge testID="badge-default" label="默认" />
+        <Badge testID="badge-disabled" label="默认" disabled />
+        <Badge testID="badge-disabled-interactive" label="默认" onPress={() => {}} disabled />
         <Badge variant="secondary" label="次" />
         <Badge variant="destructive" label="危险" />
         <Badge variant="outline" label="描边" />

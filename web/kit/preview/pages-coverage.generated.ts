@@ -17,7 +17,6 @@ export const PAGES_COVERAGE_ROWS: readonly PagesCoverageRow[] = [
   { id: "kit", kind: "route", status: "uncovered", entry: "", owner: "@warbler1", note: "开发专用 /kit 路由：ComponentsPreview 自身就是预览宿主，不再嵌套预览。" },
   { id: "board", kind: "route", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "Board queue/task/automation/sync 四个视图的页面切片（P-2）。" },
   { id: "gone", kind: "route", status: "uncovered", entry: "", owner: "P-3 · @warbler1", note: "已退役 /superagent 地址的 404 占位页；没有独立产品内容可预览。" },
-  { id: "bots", kind: "route", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "Books 第四章 Bots 页面切片（P-2）。" },
   { id: "teams", kind: "route", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "Books Teams / Runs 页面切片（P-2）。" },
   { id: "identity", kind: "route", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "Identity accounts/groups 页面切片（P-2）。" },
   { id: "records", kind: "route", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "Records 章节页面切片（P-2）。" },
@@ -56,12 +55,12 @@ export const PAGES_COVERAGE_ROWS: readonly PagesCoverageRow[] = [
 ];
 export const PAGES_COVERAGE_SUMMARY = {
   source: "web/kit/preview/pages-coverage.md",
-  total: 42,
+  total: 41,
   preview: 9,
-  uncovered: 33,
-  routes: 10,
-  routeRows: 10,
+  uncovered: 32,
+  routes: 9,
+  routeRows: 9,
   pageEntries: 3,
   previewEntries: ["WorkNavigation","SessionList","Conversation","Conversation","Conversation","Conversation","ComposerDock","Conversation","Conversation"],
-  uncoveredIds: ["workspace","settings","plugins","kit","board","gone","bots","teams","identity","records","auth-gate","session-status-pane","system-bar","settings-screen","settings-frame","board-queue","board-task","board-automation","board-sync","books-chrome","books-chapters","books-bots","books-teams","books-runs","plugins-screen","command-palette","model-picker","share-dialog","freeze-dialog","delete-dialog","sandbox-tree","attachment-row","chat-view-embed"],
+  uncoveredIds: ["workspace","settings","plugins","kit","board","gone","teams","identity","records","auth-gate","session-status-pane","system-bar","settings-screen","settings-frame","board-queue","board-task","board-automation","board-sync","books-chrome","books-chapters","books-bots","books-teams","books-runs","plugins-screen","command-palette","model-picker","share-dialog","freeze-dialog","delete-dialog","sandbox-tree","attachment-row","chat-view-embed"],
 } as const;
