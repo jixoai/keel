@@ -1,29 +1,51 @@
 #!/usr/bin/env node
-// Script-generated visual smoke for the sg-v1.8.1 -> sg-v1.10.0 dependency
-// bump (chore branch feat/sg-v1.10.0-bump).
+// Script-generated visual smoke for the sg-v1.8.1 -> sg-v1.10.1 dependency
+// bump (branch feat/sg-v1.10.0-bump; retargeted to sg-v1.10.1).
 //
 // Two real packaged web builds are driven through headless Chrome over CDP:
 //   before = origin/main 59b290fd on pinned sg-v1.8.1 (312ad02)
-//   after  = the sg-v1.10.0 pin commit (5b017d8d) on the same source
+//   after  = the sg-v1.10.1 pin commit (825d6e92) on the same source
 //
 // Scope: dependency-bump visual smoke only (not a full E2E). Matrix:
 // 390/768/1024/1440 x light/dark x zh-CN x the workspace app shell
 // (NativeShell); no product screen/component pixels changed in the bump.
-// The upstream diff v1.8.1..v1.10.0 is additive + Input/Textarea typing fixes
-// + DataTable sort opacity; theme/runtime pins unchanged (v1.9.0 Windows 11
-// Mica NativeShell path is not reached because Keel passes nativeGlass={false}
-// and no floatingCanvas/windowBackdrop).
+// The upstream diff v1.8.1..v1.10.1 is additive (Batch 2 editors/layout/nav,
+// Accordion parts, Menu) + Input/Textarea typing fixes + DataTable sort
+// opacity (v1.10.0), plus v1.10.1 contrast follow-ups (Link hover/active
+// opacity, selected/checked class accents, focus-line edges, RichEditor/
+// TextView task marks, DataTable/Editor brand marks) and platform/layout
+// follow-ups (AppShell defaultCollapsed/onCollapsedChange, sidebarBlurMode
+// dock/mobile ramp, landscape safe areas, Layout demo 840pt threshold).
+// Theme/runtime pins unchanged (v1.9.0 Windows 11 Mica NativeShell path is not
+// reached because Keel passes nativeGlass={false} and no floatingCanvas/
+// windowBackdrop). Keel's product shell does not render sg Link, selected
+// tiles, DataTable, Editor, AppShell, or the Layout demo page, and passes no
+// sidebarBlurMode, so the captured shell path is expected to stay identical.
 //
 // Every screenshot, hash, luminance, geometry number, assertion and coverage
 // row is produced here; nothing is hand-written.
 //
+// Reproducible builds (packaged web, same fixtures; nsh 0.10.1 on PATH):
+//   git worktree add --detach /private/tmp/keel-sg-before 59b290fd
+//   (cd /private/tmp/keel-sg-before && git submodule update --init third_party/nsh-solid-glass)
+//   (cd /private/tmp/keel-sg-before/web && nsh package --target web -o /private/tmp/keel-sg-v110-builds/before)
+//   (cd <bump worktree>/web && nsh package --target web -o /private/tmp/keel-sg-v110-builds/after)
+// Inputs can also come from KEEL_SG_BEFORE_BUILD / KEEL_SG_AFTER_BUILD (packaged
+// Keel dir containing index.html). The packaged app never reads SG_VERSION
+// (only the smoke harness does), so the literal "1.10.1" is tree-shaken out of
+// the app bundle; the script instead verifies sg-v1.10.1-only / sg-v1.10.0-only
+// code markers (`native-mobile-ramp`, `windowBackdrop`, 40% Mica wash) are
+// present in the after bundle and absent in the before bundle, and fails if
+// not.
+//
 // Usage:
-//   node openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.0/capture.mjs \
-//     --before /path/to/prebump/Keel \
-//     --after  /path/to/postbump/Keel \
+//   node openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/capture.mjs \
+//     --before /private/tmp/keel-sg-v110-builds/before/Keel \
+//     --after  /private/tmp/keel-sg-v110-builds/after/Keel \
 //     --base-commit 59b290fd \
-//     --code-commit <HEAD> \
-//     --out openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.0
+//     --code-commit <FULL OR SHORT HEAD> \
+//     --diff-base 59b290fd \
+//     --out openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -51,8 +73,8 @@ const arg = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 const outDir = path.resolve(REPO, arg("out", path.relative(REPO, HERE)));
-const beforeDir = path.resolve(arg("before", "/private/tmp/keel-sg-v110-builds/before/Keel"));
-const afterDir = path.resolve(arg("after", "/private/tmp/keel-sg-v110-builds/after/Keel"));
+const beforeDir = path.resolve(arg("before", process.env.KEEL_SG_BEFORE_BUILD || "/private/tmp/keel-sg-v110-builds/before/Keel"));
+const afterDir = path.resolve(arg("after", process.env.KEEL_SG_AFTER_BUILD || "/private/tmp/keel-sg-v110-builds/after/Keel"));
 const baseCommitInput = arg("base-commit", "59b290fd");
 const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${baseCommitInput}^{commit}`], { encoding: "utf8" }).trim(); } catch { return baseCommitInput; } })();
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
@@ -80,8 +102,17 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
 function gitTrackedDirty() {
+  // Generated evidence outputs for this capture (report.json/report.html,
+  // shots/, and the capture script itself while it is being regenerated) are
+  // excluded: they are the outputs of this run, not source changes. Every
+  // other tracked change is reported.
+  const evidencePrefix = "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/";
   const out = execFileSync("git", ["-C", REPO, "status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" });
-  return out.split("\n").map((line) => line.slice(3).trim()).filter(Boolean);
+  return out
+    .split("\n")
+    .map((line) => line.slice(3).trim())
+    .filter(Boolean)
+    .filter((file) => !file.startsWith(evidencePrefix));
 }
 
 // ---- minimal PNG reader (8-bit RGB/RGBA, no interlace) ----
@@ -537,6 +568,7 @@ const MATRIX_FACTS = `(() => {
 const captures = [];
 const specials = [];
 const assertions = [];
+let reportBundleCheck = null;
 const note = (name, pass, detail) => assertions.push({ name, pass: Boolean(pass), detail });
 const recordShot = (entry, buffer, png) => ({
   ...entry,
@@ -716,6 +748,24 @@ async function captureDraft(chrome, phase, baseUrl) {
   console.log(`${phase.id} draft 390 light title=${JSON.stringify(facts.nativeTitle)} overlap=${facts.overlap}`);
 }
 
+function bundleVersionMarker(dir) {
+  const markers = ["native-mobile-ramp", "windowBackdrop", "40%, transparent"];
+  const found = {};
+  const walk = (current, prefix = "") => {
+    for (const entry of readdirSync(current).sort()) {
+      const full = path.join(current, entry);
+      const rel = prefix ? `${prefix}/${entry}` : entry;
+      if (statSync(full).isDirectory()) walk(full, rel);
+      else if (entry.endsWith(".js") && !entry.endsWith(".br") && !entry.endsWith(".gz") && !rel.includes("assets/")) {
+        const text = readFileSync(full, "utf8");
+        for (const marker of markers) if (text.includes(marker)) found[marker] = (found[marker] ?? 0) + text.split(marker).length - 1;
+      }
+    }
+  };
+  walk(dir);
+  return { markers: found, hasV110Marker: Object.keys(found).length === markers.length };
+}
+
 function staticAudit() {
   const read = (rel) => readFileSync(path.join(REPO, rel), "utf8");
   const stripComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
@@ -756,19 +806,22 @@ function coverageFor(file) {
   const exempt = (type, proof, note) => ({ kind: "exempt", screens: [], exemptionType: type, proof, registrant, date, note });
   const visual = (screens, note) => ({ kind: "visual", screens, exemptionType: null, proof: "before/after screenshot pairs under shots/{before,after}/matrix/workspace-<viewport>-<theme>-zh.png", registrant, date, note });
   if (file === "third_party/nsh-solid-glass") {
-    return visual(["workspace shell 390/768/1024/1440 x light/dark"], "Submodule pin sg-v1.8.1 (312ad02) -> sg-v1.10.0 (5b017d8d); additive upstream diff, theme sha256 3b0eb72b... unchanged, nsh 0.10.1 unchanged; the app-shell matrix proves no visual delta on the product path.");
+    return visual(["workspace shell 390/768/1024/1440 x light/dark"], "Submodule pin sg-v1.8.1 (312ad02) -> sg-v1.10.1 (825d6e92); additive/contrast/platform follow-ups upstream, theme sha256 3b0eb72b... unchanged, nsh 0.10.1 unchanged; the app-shell matrix asserts before/after parity on the product path.");
   }
   if (/\.(test|spec)\.(ts|tsx)$/.test(file) || /\/test\//.test(file) || /harness-.*\.tsx$/.test(file) || file === "web/src/ui/solid-glass.smoke.harness.tsx") {
     return exempt(1, `test/harness path: ${file}; executed by the TUI suite/smoke on the new pin`, "Test/harness-only change; no product pixel surface.");
   }
   if (file.startsWith("openspec/")) {
-    return exempt(1, "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.0 pin", "Documentation/spec/evidence change; no product pixels.");
+    return exempt(1, "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin", "Documentation/spec/evidence change; no product pixels.");
   }
   if (file === "scripts/kit-disposition.mjs") {
     return exempt(1, "kit-disposition --self-test + --web web: retained=5, migrating=33, waiting=1, clean", "Tooling/guard registry edit; no product pixel surface.");
   }
   if (file === "NOTICE" || file === "design/PRODUCT-DESIGN.md" || file === "web/README.md") {
-    return exempt(1, `documentation/tool: ${file}; pin text updated to sg-v1.10.0`, "Documentation; no product pixel surface.");
+    return exempt(1, `documentation/tool: ${file}; pin text updated to sg-v1.10.1`, "Documentation; no product pixel surface.");
+  }
+  if (file.endsWith("/evidence/2026-12-21-sg-v1.10.1/capture.mjs")) {
+    return exempt(1, `evidence generator: ${file}; regenerates report.json/report.html/shots and asserts parity`, "One-off evidence tooling; no product pixel surface.");
   }
   return { kind: "uncovered", screens: [], exemptionType: null, proof: "", registrant, date, note: "UNCOVERED" };
 }
@@ -788,7 +841,7 @@ function renderHtml(report) {
   };
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keel sg-v1.10.0 bump visual smoke</title>
+<title>Keel sg-v1.10.1 bump visual smoke</title>
 <style>
   :root { color-scheme: dark; --bg:#111; --panel:#1a1a1a; --ink:#eee; --muted:#999; --line:#333; --ok:#6cc48f; --bad:#e8837a; }
   body { margin:0; padding:28px; background:var(--bg); color:var(--ink); font:14px/1.5 ui-sans-serif,system-ui,sans-serif; }
@@ -803,8 +856,8 @@ function renderHtml(report) {
   td:first-child { width:24%; } td:nth-child(2), td:nth-child(3) { width:38%; }
 </style></head>
 <body>
-<h1>Keel bump visual smoke — sg-v1.8.1 → sg-v1.10.0 app shell</h1>
-<p class="muted">Change <code>keel-sg-component-migration</code> dependency bump (<code>feat/sg-v1.10.0-bump</code>, #528 #519), pinned Solid Glass <code>sg-v1.10.0</code> (additive Batch 2 editors/layout/navigation + Accordion parts + Menu + Input/Textarea typing fixes; v1.9.0 Mica path not reached on Keel's opaque shell). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web on <code>sg-v1.8.1</code>, after = <code>${escapeHtml(report.codeCommit)}</code> packaged web on <code>sg-v1.10.0</code>; generated ${escapeHtml(report.generatedAt)}.</p>
+<h1>Keel bump visual smoke — sg-v1.8.1 → sg-v1.10.1 app shell</h1>
+<p class="muted">Change <code>keel-sg-component-migration</code> dependency bump (<code>feat/sg-v1.10.0-bump</code>, #528 #519), pinned Solid Glass <code>sg-v1.10.1</code> (patch on v1.10.0: Batch 2 editors/layout/navigation + Accordion parts + Menu + Input/Textarea typing fixes; contrast + platform/layout follow-ups; v1.9.0 Mica path not reached on Keel's opaque shell). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web on <code>sg-v1.8.1</code>, after = <code>${escapeHtml(report.codeCommit)}</code> packaged web on <code>sg-v1.10.1</code>; generated ${escapeHtml(report.generatedAt)}.</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length}</b></div>
   <div class="card"><span class="muted">special captures</span><b>${report.specials.length}</b></div>
@@ -819,6 +872,8 @@ ${table(report.captures, "Matrix (workspace app shell x 390/768/1024/1440 x ligh
 
 <h2>Static as-is / pin audit</h2>
 <pre><code>${escapeHtml(JSON.stringify(report.staticAudit, null, 2))}</code></pre>
+<h2>Packaged bundle version marker</h2>
+<pre><code>${escapeHtml(JSON.stringify(report.bundleCheck, null, 2))}</code></pre>
 <h2>Changed-file coverage</h2>
 <table><thead><tr><th>file</th><th>kind</th><th>screens/states</th><th>proof</th><th>registrant · date</th><th>note</th></tr></thead><tbody>${changedRows}</tbody></table>
 <p class="muted">Generated by <code>capture.mjs</code>; screenshots and numbers are not hand-written. Scope is the dependency-bump app-shell visual smoke (390/768/1024/1440 x light/dark); Windows Mica and native hosts are unverified and documented in residuals.</p>
@@ -835,7 +890,7 @@ async function main() {
   mkdirSync(path.join(outDir, "shots"), { recursive: true });
   const phases = [
     { id: "before", dir: beforeDir, port: 13790, commit: baseCommit },
-    { id: "after", dir: afterDir, port: 13791, commit: codeCommit },
+    { id: "after", dir: afterDir, port: 13791, commit: codeCommitFull },
   ];
   for (const phase of phases) {
     phase.package = packageHash(phase.dir);
@@ -900,15 +955,23 @@ async function main() {
     note(`${key}: light is brighter than dark`, light.averageLuminance > dark.averageLuminance + 0.12, `light=${light.averageLuminance} dark=${dark.averageLuminance}`);
     note(`${key}: light luminance is bright`, light.averageLuminance > 0.45, `light=${light.averageLuminance}`);
     note(`${key}: dark luminance is dark`, dark.averageLuminance > 0.001 && dark.averageLuminance < 0.25, `dark=${dark.averageLuminance}`);
-    // Theme/runtime unchanged and no product source changed: the app-shell
-    // screenshots must be identical before and after the bump.
-    const before = byKey.get(`${"before"}/${key.split("/")[1]}/${key.split("/")[2]}/${key.split("/")[3]}/${key.split("/")[4]}`);
-    if (before) {
-      const after = byKey.get(`${"after"}/${key.split("/")[1]}/${key.split("/")[2]}/${key.split("/")[3]}/${key.split("/")[4]}`);
-      if (after) {
-        note(`${key}: pre-bump and post-bump screenshots are identical`, before.sha256 === after.sha256, `${before.sha256.slice(0, 10)} ${before.sha256 === after.sha256 ? "==" : "!="} ${after.sha256.slice(0, 10)}`);
-      }
-    }
+  }
+
+  // Theme/runtime unchanged and no product source changed: every before
+  // app-shell capture must have a matching after capture (same screen,
+  // viewport, theme, locale) and the two screenshots must be byte-identical.
+  // This asserts the match exists too, so a missing after capture fails.
+  for (const capture of captures) {
+    if (capture.phase !== "before") continue;
+    const label = `parity/${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}`;
+    const before = byKey.get(`before/${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}`);
+    const after = byKey.get(`after/${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}`);
+    const detail = !before
+      ? "missing before capture"
+      : !after
+        ? "missing matching after capture"
+        : `${before.sha256.slice(0, 10)} ${before.sha256 === after.sha256 ? "==" : "!="} ${after.sha256.slice(0, 10)}; luma ${before.averageLuminance} ${before.averageLuminance === after.averageLuminance ? "==" : "!="} ${after.averageLuminance}`;
+    note(`${label}: pre-bump and post-bump screenshots are identical (before and after both present)`, Boolean(before && after && before.sha256 === after.sha256 && before.averageLuminance === after.averageLuminance), detail);
   }
 
   // Language differences are real for the same screen/config.
@@ -968,7 +1031,12 @@ async function main() {
   note("sg as-is: overlay header present in pinned NativeShell", staticChecks.sgAsIs.overlayHeaderPresent, String(staticChecks.sgAsIs.overlayHeaderPresent));
   note("sg as-is: scroll content has top clearance", staticChecks.sgAsIs.scrollTopClearance, String(staticChecks.sgAsIs.scrollTopClearance));
   note("sg as-is: top ramp covers the header height", staticChecks.sgAsIs.topRampCoversHeader, String(staticChecks.sgAsIs.topRampCoversHeader));
-  note("sg as-is: pinned SG_VERSION is 1.10.0", staticChecks.sgAsIs.version === "1.10.0", staticChecks.sgAsIs.version);
+  note("sg as-is: pinned SG_VERSION is 1.10.1", staticChecks.sgAsIs.version === "1.10.1", staticChecks.sgAsIs.version);
+  const beforeBundle = bundleVersionMarker(beforeDir);
+  const afterBundle = bundleVersionMarker(afterDir);
+  reportBundleCheck = { before: beforeBundle, after: afterBundle };
+  note("after packaged bundle carries the sg-v1.10.1-only code marker (native-mobile-ramp + windowBackdrop + 40% Mica wash)", afterBundle.hasV110Marker, JSON.stringify(afterBundle.markers));
+  note("before packaged bundle lacks the sg-v1.10.1-only code markers", !beforeBundle.hasV110Marker, JSON.stringify(beforeBundle.markers));
 
   const generatedEvidence = /^openspec\/changes\/keel-sg-component-migration\/evidence\/2026-12-21-sg-v1\.10\.0\/(report\.(html|json)|shots\/)/;
   const changedAll = execFileSync("git", ["-C", REPO, "diff", "--name-only", `${diffBaseCommit}..${codeCommit}`], { encoding: "utf8" })
@@ -982,7 +1050,7 @@ async function main() {
   note("source tree clean at capture", dirtyAtCapture.length === 0, dirtyAtCapture.join(", ") || "no tracked changes");
 
   const residuals = {
-    capturedHosts: ["headless Chrome web package (before: main 59b290fd on sg-v1.8.1; after: bump head on sg-v1.10.0)"],
+    capturedHosts: ["headless Chrome web package (before: main 59b290fd on sg-v1.8.1; after: bump head on sg-v1.10.1)"],
     scope: "Dependency-bump visual smoke only: app-shell matrix 390/768/1024/1440 x light/dark (zh-CN, workspace). No product screen/component pixels changed in the bump; a full S2/S3 E2E is out of scope for a dependency bump.",
     windowsMica: {
       status: "UNVERIFIED",
@@ -992,17 +1060,24 @@ async function main() {
       status: "DOCUMENTED_NOT_CAPTURED",
       reason: "macOS/Windows/iOS native AppKit/Win32/UIKit hosts are outside headless Chrome; the web package captures the same token-fallback shell branch (nativeGlass={false}).",
     },
+    buildCommands: [
+      "(cd /private/tmp/keel-sg-before/web && nsh package --target web -o /private/tmp/keel-sg-v110-builds/before)  # before = origin/main 59b290fd on sg-v1.8.1",
+      "(cd <bump-worktree>/web && nsh package --target web -o /private/tmp/keel-sg-v110-builds/after)  # after = bump head on sg-v1.10.1",
+    ],
+    bundleMarker: {
+      note: "The packaged app never reads SG_VERSION (only the smoke harness does), so the literal '1.10.1' is tree-shaken out of the app bundle. The script verifies sg-v1.10.1-only / sg-v1.10.0-only code markers (`native-mobile-ramp`, `windowBackdrop`, the 40% Mica `floatingWindowChrome` wash) are present in after and absent in before; report.bundleCheck records the scan.",
+    },
     knownLimitations: [
-      "Theme and nsh runtime pins are unchanged (theme sha256 3b0eb72b...; nsh 0.10.1 b799cb0); before/after shell screenshots are expected to be identical and the report asserts it.",
-      "Input/Textarea host-prop typing fixes in sg-v1.10.0 were exercised by B0 harnesses (TUI on this machine), not by a new visual component capture; no product screen uses sg Input/Textarea directly yet (S3 B2 migrates them).",
-      "DataTable sort-chevron opacity fix affects sg DataTable only; no Keel product screen renders sg DataTable (smoke asserts the export).",
-      "All changed files in the bump are dependency/docs/tests/tooling; the submodule pin itself is visual-covered by the app-shell pairs and the rest carry explicit type-1 exemptions.",
+      "Theme and nsh runtime pins are unchanged (theme sha256 3b0eb72b...; nsh 0.10.1 b799cb0); the captured workspace shell path is expected to be identical before/after (no product source change; v1.10.1 contrast changes touch sg Link / selected class accents / DataTable / Editor / RichEditor / TextView / Layout demo, none rendered by the captured shell; AppShell defaultCollapsed/onCollapsedChange not used; NativeShell phone ramp mode is unchanged on web because buildRows defaulted to nativeMode() and callback did not pass sidebarBlurMode). The report asserts it with one parity assertion per before capture (8 pairs; both images must be present and byte-identical; a pair that differs fails the run).",
+      "Input/Textarea host-prop typing fixes in sg-v1.10.0/sg-v1.10.1: Keel's B0 harnesses compile against the narrowed surface (testID/accessibilityLabel/placeholder/invalid/error/rows/value/onChange; none passes readonly/autoFocus/accessibilityState/multiline). The host-prop forwarding fix itself is exercised upstream in sg's base.test.tsx, not by Keel fixtures; no product screen uses sg Input/Textarea directly yet (S3 B2 migrates them).",
+      "DataTable sort-chevron opacity fix and v1.10.1 DataTable/Editor/TextView/RichEditor contrast fixes affect sg components only; no Keel product screen renders them (smoke asserts the exports).",
+      "All changed files in the bump are dependency/docs/tests/tooling; the submodule pin itself is visual-covered by the app-shell pairs and the rest carry explicit type-1 exemptions. v1.10.1 Layout demo narrow threshold 840pt is demo-page-only (Keel does not render sg AppShell/Layout demo); Keel's own 767px singleColumn rule is unchanged.",
     ],
   };
   const report = {
     change: "keel-sg-component-migration",
-    slice: "dependency bump visual smoke — sg-v1.8.1 -> sg-v1.10.0 app shell (#528 #519)",
-    ownerRule: "sg-v1.10.0 consumed as-is (Owner 2026-12-19); no product component migrated in the bump.",
+    slice: "dependency bump visual smoke — sg-v1.8.1 -> sg-v1.10.1 app shell (#528 #519)",
+    ownerRule: "sg-v1.10.1 consumed as-is (Owner 2026-12-19); no product component migrated in the bump.",
     generatedAt: new Date().toISOString(),
     codeCommit: codeCommitFull,
     baseCommit,
@@ -1010,7 +1085,7 @@ async function main() {
     sourceDirtyAtCapture: dirtyAtCapture,
     builds: {
       before: { commit: baseCommit, label: "pre-bump packaged web (main 59b290fd, sg-v1.8.1)", package: phases[0].package },
-      after: { commit: codeCommit, label: "post-bump packaged web (sg-v1.10.0)", package: phases[1].package },
+      after: { commit: codeCommitFull, label: "post-bump packaged web (sg-v1.10.1)", package: phases[1].package },
     },
     matrix: {
       viewports: VIEWPORTS.map((v) => `${v.width}x${v.height}`),
@@ -1021,6 +1096,7 @@ async function main() {
     visualAuditDefinition: "UNCOVERED follows visual-audit.md: every changed file has a before/after pair or an explicit exemption (test/tool/config/documentation, comment-only, deleted/unreachable); evidence outputs are excluded.",
     residuals,
     staticAudit: staticChecks,
+    bundleCheck: reportBundleCheck,
     assertions,
     summary: {
       captures: captures.length,
