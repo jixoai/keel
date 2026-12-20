@@ -800,6 +800,22 @@ Non-terminal Runs and Attempts MUST NOT be pruned. Terminal Runs/Attempts/`run_c
 - **THEN** it is retained
 - **AND** its task card and ledger remain readable
 
+### Requirement: Retention cleanup is bounded and drains in production
+
+Each cleanup transaction MUST process at most its `BatchSize` Runs, including any old stop-batch target/scope cluster it expands, and MUST return a continuation (`HasMore`/cursor). The production sweep MUST repeat pages per tenant until drained or its per-sweep page cap is reached, and a guarded or deferred seed page MUST NOT starve later expired Runs.
+
+#### Scenario: guarded oldest page does not starve later history
+- **GIVEN** an oldest page of expired terminal Runs is guarded and later expired terminal Runs exist beyond it
+- **WHEN** the production retention sweep runs with a `BatchSize` smaller than the backlog
+- **THEN** the transaction still processes at most `BatchSize` Runs and returns a continuation
+- **AND** the sweep advances past the guarded page and prunes the later expired Runs
+
+#### Scenario: oversized old stop batch is deferred not expanded
+- **GIVEN** an old stop batch whose target+scope cluster exceeds the transaction `BatchSize` budget
+- **WHEN** retention reaches the batch
+- **THEN** the batch and its Runs are left untouched and the batch is reported deferred
+- **AND** no transaction locks or prunes more than `BatchSize` Runs
+
 ### Requirement: Retention preserves queue and reference integrity
 
 Pruning MUST delete `session_run_queue` rows before the Run (FK has no cascade) and test that order. A Run referenced by another surviving Run (`run_id <> R`, including terminal Runs in the audit window) via `parent_run_id`/`root_run_id`, or by a retained batch through `run_cancels` or its `scope_run_id`, MUST be retained; pointers MUST NOT be cleared/remapped. Every batch, even empty or with `scope_run_id` NULL, MUST keep idempotency for `max(stopReplayWindow,24h)`.

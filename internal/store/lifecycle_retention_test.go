@@ -286,38 +286,47 @@ func TestLifecycleRetentionGuardsAndFKOrder(t *testing.T) {
 
 // TestLifecycleRetentionKeepsRecentRunReachedByOldBatch is the P1 timestamp
 // regression: a Run reached only through an old stop batch must still be
-// protected by its real updated_at. A zero RunRecord timestamp used to make the
-// lock-set scan treat every batch target/scope as expired and delete a recent
-// terminal Run.
+// protected by its real updated_at. Each case starts from an old terminal seed
+// Run selected by the seed query, so loadBatch/lockRunsForRetention really see
+// the recent Run in the same old batch (a zero timestamp used to treat it as
+// expired and delete it with the batch).
 func TestLifecycleRetentionKeepsRecentRunReachedByOldBatch(t *testing.T) {
 	for name, st := range lifecycleBackends(t) {
 		t.Run(name+"/recent-target", func(t *testing.T) {
 			ctx := context.Background()
 			tenant := lcTenant(t, st)
 			session, card := lcSessionWithCard(t, st, tenant)
-			run, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
+			seed, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			recentRun, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
 			if err != nil {
 				t.Fatal(err)
 			}
 			stopRes, err := st.BeginStop(ctx, BeginStopRequest{
 				TenantID: tenant, RequestID: "retention-old-batch-recent-target",
-				Scope: StopScope{Kind: StopScopeRun, RunID: &run.Run.RunID},
+				Scope: StopScope{Kind: StopScopeSession, SessionID: &session},
 			})
-			if err != nil || len(stopRes.Targets) != 1 {
-				t.Fatalf("stop target = %+v err=%v, want one target", stopRes, err)
+			if err != nil || len(stopRes.Targets) != 2 {
+				t.Fatalf("stop targets = %+v err=%v, want old seed + recent target", stopRes, err)
 			}
 			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
 			recent := time.Now().UTC().Add(-time.Minute)
+			lcSetRun(t, st, tenant, seed.Run.RunID, RunStatusDone, 0, &old)
+			lcSetRun(t, st, tenant, recentRun.Run.RunID, RunStatusDone, 0, &recent)
 			lcTouchBatch(t, st, tenant, stopRes.StopID, old)
-			lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 0, &recent)
 			res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
 			if err != nil {
 				t.Fatalf("prune recent target through old batch: %v", err)
 			}
-			if res.Runs != 0 || res.StopBatches != 0 || res.Cancels != 0 {
-				t.Fatalf("recent target prune = %+v, want batch/tombstone/run kept", res)
+			if res.Runs != 0 || res.StopBatches != 0 || res.Cancels != 0 || res.Skipped == 0 {
+				t.Fatalf("recent target prune = %+v, want old seed skipped and batch/tombstone/recent target kept", res)
 			}
-			if _, err := st.GetRunRecord(ctx, tenant, run.Run.RunID); err != nil {
+			if _, err := st.GetRunRecord(ctx, tenant, seed.Run.RunID); err != nil {
+				t.Fatalf("old seed Run deleted while batch retained: %v", err)
+			}
+			if _, err := st.GetRunRecord(ctx, tenant, recentRun.Run.RunID); err != nil {
 				t.Fatalf("recent target Run deleted: %v", err)
 			}
 			if _, found, _ := st.GetStopBatch(ctx, tenant, "retention-old-batch-recent-target"); !found {
@@ -328,30 +337,47 @@ func TestLifecycleRetentionKeepsRecentRunReachedByOldBatch(t *testing.T) {
 		t.Run(name+"/recent-scope", func(t *testing.T) {
 			ctx := context.Background()
 			tenant := lcTenant(t, st)
-			session, card := lcSessionWithCard(t, st, tenant)
-			run, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
+			parentSession, parentCard := lcSessionWithCard(t, st, tenant)
+			parent, err := st.CreateRun(ctx, CreateRunRequest{
+				TenantID: tenant, SessionID: parentSession, TaskID: parentCard.TaskID,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
+			childSession, childCard := lcSessionWithCard(t, st, tenant)
+			child, err := st.CreateRun(ctx, CreateRunRequest{
+				TenantID: tenant, SessionID: childSession, TaskID: childCard.TaskID,
+				ParentRunID: &parent.Run.RunID, RootRunID: &parent.Run.RunID,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
 			recent := time.Now().UTC().Add(-time.Minute)
-			lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 0, &recent)
+			// The scope Run (parent) is terminal and recent; the old batch's
+			// only target is the old terminal child seed.
+			lcSetRun(t, st, tenant, parent.Run.RunID, RunStatusDone, 0, &recent)
 			stopRes, err := st.BeginStop(ctx, BeginStopRequest{
 				TenantID: tenant, RequestID: "retention-old-batch-recent-scope",
-				Scope: StopScope{Kind: StopScopeRun, RunID: &run.Run.RunID},
+				Scope: StopScope{Kind: StopScopeRootRun, RunID: &parent.Run.RunID},
 			})
-			if err != nil || len(stopRes.Targets) != 0 {
-				t.Fatalf("terminal scope stop = %+v err=%v, want no targets", stopRes, err)
+			if err != nil || len(stopRes.Targets) != 1 || stopRes.Targets[0].RunID != child.Run.RunID {
+				t.Fatalf("root_run stop targets = %+v err=%v, want old child target only", stopRes, err)
 			}
-			lcTouchBatch(t, st, tenant, stopRes.StopID, time.Now().UTC().Add(-100*24*time.Hour))
+			lcSetRun(t, st, tenant, child.Run.RunID, RunStatusDone, 0, &old)
+			lcTouchBatch(t, st, tenant, stopRes.StopID, old)
 			res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
 			if err != nil {
 				t.Fatalf("prune recent scope through old batch: %v", err)
 			}
-			if res.Runs != 0 || res.StopBatches != 0 {
-				t.Fatalf("recent scope prune = %+v, want batch/run kept", res)
+			if res.Runs != 0 || res.StopBatches != 0 || res.Cancels != 0 || res.Skipped == 0 {
+				t.Fatalf("recent scope prune = %+v, want old child skipped and batch/recent scope kept", res)
 			}
-			if _, err := st.GetRunRecord(ctx, tenant, run.Run.RunID); err != nil {
+			if _, err := st.GetRunRecord(ctx, tenant, parent.Run.RunID); err != nil {
 				t.Fatalf("recent scope Run deleted: %v", err)
+			}
+			if _, err := st.GetRunRecord(ctx, tenant, child.Run.RunID); err != nil {
+				t.Fatalf("old child target deleted while scope batch retained: %v", err)
 			}
 			if _, found, _ := st.GetStopBatch(ctx, tenant, "retention-old-batch-recent-scope"); !found {
 				t.Fatal("old scope batch deleted while its recent Run survived")
@@ -372,9 +398,9 @@ func TestLifecycleRetentionPaginationAndQueueStates(t *testing.T) {
 			ctx := context.Background()
 			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
 
-			// Five old terminal runs with BatchSize=2 must drain in bounded passes:
-			// each transaction may prune at most two, but repeated sweeps must not
-			// starve the later pages.
+			// Five old terminal runs with BatchSize=2: one explicit page prunes at
+			// most two and returns a cursor/HasMore; the production AllTenants
+			// sweep then drains every remaining page without a manual loop.
 			tenant := lcTenant(t, st)
 			for i := 0; i < 5; i++ {
 				session, card := lcSessionWithCard(t, st, tenant)
@@ -388,25 +414,32 @@ func TestLifecycleRetentionPaginationAndQueueStates(t *testing.T) {
 					Status: AttemptStatusSettled, Outcome: "done",
 				})
 			}
-			var totalRuns, totalAttempts int64
-			for pass := 0; pass < 10; pass++ {
-				res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{
-					Retention: RunRetentionMinimum, BatchSize: 2,
-				})
-				if err != nil {
-					t.Fatalf("pagination prune pass %d: %v", pass, err)
-				}
-				if res.Runs > 2 || res.Attempts > 2 {
-					t.Fatalf("pagination pass %d = %+v, want at most 2 runs/attempts", pass, res)
-				}
-				totalRuns += res.Runs
-				totalAttempts += res.Attempts
-				if res.Runs == 0 {
-					break
-				}
+			page, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{
+				Retention: RunRetentionMinimum, BatchSize: 2,
+			})
+			if err != nil {
+				t.Fatalf("pagination first page: %v", err)
 			}
-			if totalRuns != 5 || totalAttempts != 5 {
-				t.Fatalf("pagination totals = %d runs / %d attempts, want all 5", totalRuns, totalAttempts)
+			if page.Runs > 2 || page.Attempts > 2 {
+				t.Fatalf("pagination first page = %+v, want at most 2 runs/attempts", page)
+			}
+			if !page.HasMore || page.NextCursor == nil {
+				t.Fatalf("pagination first page = %+v, want HasMore and NextCursor", page)
+			}
+			total, err := st.PruneRunHistoryAllTenants(ctx, PruneRunHistoryOptions{
+				Retention: RunRetentionMinimum, BatchSize: 2,
+			})
+			if err != nil {
+				t.Fatalf("pagination production drain: %v", err)
+			}
+			if total.Runs < 3 || total.Attempts < 3 {
+				t.Fatalf("pagination production drain = %+v, want all remaining runs drained", total)
+			}
+			if total.HasMore || total.Capped {
+				t.Fatalf("pagination production drain = %+v, want no residual backlog", total)
+			}
+			if n := lcCount(t, st, tenant, `SELECT count(*) FROM runs WHERE tenant_id = $1`); n != 0 {
+				t.Fatalf("pagination runs after drain = %d, want 0", n)
 			}
 
 			// A terminal Run referenced by queued/promoted/canceled queue rows
@@ -469,6 +502,184 @@ func TestLifecycleRetentionPaginationAndQueueStates(t *testing.T) {
 			}
 			if res.Runs != 1 || res.StopBatches != 1 || res.Cancels != 1 {
 				t.Fatalf("terminalized prune = %+v, want run/batch/cancel removed", res)
+			}
+		})
+	}
+}
+
+// TestLifecycleRetentionGuardedOldestPageDoesNotStarve is the P1-1 production
+// drain regression: an oldest page full of guarded Runs must not pin the sweep
+// to the same page. The guarded parents share one updated_at so the keyset
+// cursor's run_id tie-break is exercised. A first explicit page with BatchSize=1
+// selects only a guarded Run (zero progress), yet returns HasMore and a
+// NextCursor; the production AllTenants drain then advances past both guards and
+// prunes every later expired Run in the same sweep.
+func TestLifecycleRetentionGuardedOldestPageDoesNotStarve(t *testing.T) {
+	for name, st := range lifecycleBackends(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			tenant := lcTenant(t, st)
+			base := time.Now().UTC().Add(-100 * 24 * time.Hour)
+
+			// Two oldest guarded parents (old terminal Runs with recent
+			// terminal children) share updated_at=base and fill the oldest page.
+			guarded := make([]uuid.UUID, 0, 2)
+			recentChildren := make([]uuid.UUID, 0, 2)
+			for i := 0; i < 2; i++ {
+				parentSession, parentCard := lcSessionWithCard(t, st, tenant)
+				parent, err := st.CreateRun(ctx, CreateRunRequest{
+					TenantID: tenant, SessionID: parentSession, TaskID: parentCard.TaskID,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				childSession, childCard := lcSessionWithCard(t, st, tenant)
+				child, err := st.CreateRun(ctx, CreateRunRequest{
+					TenantID: tenant, SessionID: childSession, TaskID: childCard.TaskID,
+					ParentRunID: &parent.Run.RunID, RootRunID: &parent.Run.RunID,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				lcSetRun(t, st, tenant, parent.Run.RunID, RunStatusDone, 0, &base)
+				recent := time.Now().UTC().Add(-time.Minute)
+				lcSetRun(t, st, tenant, child.Run.RunID, RunStatusDone, 0, &recent)
+				guarded = append(guarded, parent.Run.RunID)
+				recentChildren = append(recentChildren, child.Run.RunID)
+			}
+
+			// Five later expired terminal Runs behind the guarded oldest page.
+			later := make([]uuid.UUID, 0, 5)
+			for i := 0; i < 5; i++ {
+				session, card := lcSessionWithCard(t, st, tenant)
+				run, err := st.CreateRun(ctx, CreateRunRequest{
+					TenantID: tenant, SessionID: session, TaskID: card.TaskID,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				at := base.Add(time.Duration(i+1) * time.Hour)
+				lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 0, &at)
+				later = append(later, run.Run.RunID)
+			}
+
+			first, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{
+				Retention: RunRetentionMinimum, BatchSize: 1,
+			})
+			if err != nil {
+				t.Fatalf("guarded oldest page: %v", err)
+			}
+			if first.Runs != 0 || first.Skipped != 1 {
+				t.Fatalf("guarded oldest page = %+v, want 0 pruned / 1 skipped", first)
+			}
+			if !first.HasMore || first.NextCursor == nil {
+				t.Fatalf("guarded oldest page = %+v, want HasMore + NextCursor advancing past guards", first)
+			}
+
+			res, err := st.PruneRunHistoryAllTenants(ctx, PruneRunHistoryOptions{
+				Retention: RunRetentionMinimum, BatchSize: 1,
+			})
+			if err != nil {
+				t.Fatalf("production retention drain: %v", err)
+			}
+			if res.Runs < 5 {
+				t.Fatalf("production drain result = %+v, want at least the 5 later Runs pruned", res)
+			}
+			if res.Capped || res.HasMore {
+				t.Fatalf("production drain result = %+v, want complete sweep", res)
+			}
+			for _, id := range later {
+				if _, err := st.GetRunRecord(ctx, tenant, id); err == nil {
+					t.Fatalf("later expired Run %s was starved by guarded oldest page", id)
+				}
+			}
+			for _, id := range guarded {
+				if _, err := st.GetRunRecord(ctx, tenant, id); err != nil {
+					t.Fatalf("guarded parent was deleted by production drain: %v", err)
+				}
+			}
+			for _, id := range recentChildren {
+				if _, err := st.GetRunRecord(ctx, tenant, id); err != nil {
+					t.Fatalf("recent child was deleted by production drain: %v", err)
+				}
+			}
+		})
+	}
+}
+
+// TestLifecycleRetentionDefersOversizedOldBatch pins P2-1: an old stop batch
+// whose target+scope cluster does not fit BatchSize must not expand the
+// transaction past BatchSize. It is deferred (DeferredBatches), nothing in its
+// cluster is pruned or partially locked, and a later pass with enough budget
+// retires the whole batch atomically.
+func TestLifecycleRetentionDefersOversizedOldBatch(t *testing.T) {
+	for name, st := range lifecycleBackends(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+			tenant := lcTenant(t, st)
+			session, card := lcSessionWithCard(t, st, tenant)
+			runIDs := make([]uuid.UUID, 0, 5)
+			for i := 0; i < 5; i++ {
+				run, err := st.CreateRun(ctx, CreateRunRequest{
+					TenantID: tenant, SessionID: session, TaskID: card.TaskID,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				runIDs = append(runIDs, run.Run.RunID)
+			}
+			stopRes, err := st.BeginStop(ctx, BeginStopRequest{
+				TenantID: tenant, RequestID: "retention-oversized-batch",
+				Scope: StopScope{Kind: StopScopeSession, SessionID: &session},
+			})
+			if err != nil || len(stopRes.Targets) != 5 {
+				t.Fatalf("oversized stop = %+v err=%v, want 5 targets", stopRes, err)
+			}
+			for i, runID := range runIDs {
+				at := old.Add(time.Duration(i) * time.Hour)
+				lcSetRun(t, st, tenant, runID, RunStatusCanceled, 0, &at)
+			}
+			lcTouchBatch(t, st, tenant, stopRes.StopID, old)
+
+			res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{
+				Retention: RunRetentionMinimum, BatchSize: 2,
+			})
+			if err != nil {
+				t.Fatalf("prune oversized old batch: %v", err)
+			}
+			if res.Runs != 0 || res.StopBatches != 0 || res.Cancels != 0 {
+				t.Fatalf("oversized batch prune = %+v, want nothing pruned with BatchSize=2", res)
+			}
+			if res.DeferredBatches == 0 {
+				t.Fatalf("oversized batch prune = %+v, want DeferredBatches reported", res)
+			}
+			if res.Runs > 2 || res.Skipped > 2 {
+				t.Fatalf("oversized batch prune touched more than BatchSize runs: %+v", res)
+			}
+			if _, found, err := st.GetStopBatch(ctx, tenant, "retention-oversized-batch"); err != nil || !found {
+				t.Fatalf("deferred oversized batch found=%v err=%v, want retained", found, err)
+			}
+			if n := lcCount(t, st, tenant, `SELECT count(*) FROM runs WHERE tenant_id = $1`); n != 5 {
+				t.Fatalf("runs after deferred prune = %d, want all 5", n)
+			}
+
+			drained, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{
+				Retention: RunRetentionMinimum, BatchSize: 8,
+			})
+			if err != nil {
+				t.Fatalf("prune oversized batch with larger BatchSize: %v", err)
+			}
+			if drained.Runs != 5 || drained.StopBatches != 1 || drained.Cancels != 5 {
+				t.Fatalf("oversized batch larger-budget prune = %+v, want 5 runs / 1 batch / 5 cancels", drained)
+			}
+			if drained.DeferredBatches != 0 {
+				t.Fatalf("oversized batch larger-budget prune = %+v, want no deferral", drained)
+			}
+			for _, table := range []string{"runs", "run_cancels", "stop_batches"} {
+				if n := lcCount(t, st, tenant, `SELECT count(*) FROM `+table+` WHERE tenant_id = $1`); n != 0 {
+					t.Fatalf("%s after larger-budget prune = %d, want 0", table, n)
+				}
 			}
 		})
 	}

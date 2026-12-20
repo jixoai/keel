@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -396,5 +398,129 @@ func TestPGBeginStopTakesEpochBeforeStopBatchFK(t *testing.T) {
 	}
 	if _, found, err := st.GetStopBatch(ctx, tenant, "epoch-before-stop-batch-fk"); err != nil || !found {
 		t.Fatalf("BeginStop batch found=%v err=%v, want durable replay row", found, err)
+	}
+}
+
+// TestPGBeginStopRunScopeValidatesUnderEpoch pins P2-2: a run-scoped BeginStop
+// racing retention deletion of its old terminal Run must validate the scope
+// under the exclusive stop epoch, so it returns typed ErrStopScopeNotFound
+// instead of failing on a stop_batches scope_run_id FK (SQLSTATE 23503) after
+// retention commits the delete.
+func TestPGBeginStopRunScopeValidatesUnderEpoch(t *testing.T) {
+	dsn := os.Getenv("KEEL_TEST_DSN")
+	if dsn == "" {
+		t.Skip("KEEL_TEST_DSN not set")
+	}
+	ctx := context.Background()
+	st, err := Open(ctx, Config{DSN: dsn})
+	if err != nil {
+		t.Fatalf("open PG store: %v", err)
+	}
+	t.Cleanup(st.Close)
+
+	tenant := lcTenant(t, st)
+	if err := st.EnsureTenantStopEpoch(ctx, tenant); err != nil {
+		t.Fatalf("ensure tenant stop epoch: %v", err)
+	}
+	session, card := lcSessionWithCard(t, st, tenant)
+	run, err := st.CreateRun(ctx, CreateRunRequest{
+		TenantID: tenant, SessionID: session, TaskID: card.TaskID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+	lcSetRun(t, st, tenant, run.Run.RunID, RunStatusDone, 1, &old)
+
+	// Session gate blocks retention's FOR UPDATE after it holds the shared
+	// epoch; BeginStop blocks on the exclusive epoch before touching any FK.
+	gate, err := st.ControlDB().Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin session gate: %v", err)
+	}
+	defer gate.Rollback(ctx)
+	var gated uuid.UUID
+	if err := gate.QueryRow(ctx,
+		`SELECT session_id FROM sessions WHERE tenant_id = $1 AND session_id = $2 FOR NO KEY UPDATE`,
+		tenant, session).Scan(&gated); err != nil {
+		t.Fatalf("take session key-share-compatible gate: %v", err)
+	}
+
+	pruneCh := make(chan struct {
+		res PruneRunHistoryResult
+		err error
+	}, 1)
+	go func() {
+		res, err := st.PruneRunHistory(ctx, tenant, PruneRunHistoryOptions{Retention: RunRetentionMinimum})
+		pruneCh <- struct {
+			res PruneRunHistoryResult
+			err error
+		}{res, err}
+	}()
+	waitPGBlockedQuery(t, st, "FROM sessions")
+
+	stopCh := make(chan struct {
+		res StopResult
+		err error
+	}, 1)
+	go func() {
+		res, err := st.BeginStop(ctx, BeginStopRequest{
+			TenantID: tenant, RequestID: "run-scope-race-retention",
+			Scope: StopScope{Kind: StopScopeRun, RunID: &run.Run.RunID},
+		})
+		stopCh <- struct {
+			res StopResult
+			err error
+		}{res, err}
+	}()
+	waitPGBlockedQuery(t, st, "FROM tenant_stop_epochs")
+
+	if err := gate.Rollback(ctx); err != nil {
+		t.Fatalf("release session gate: %v", err)
+	}
+
+	var pruned struct {
+		res PruneRunHistoryResult
+		err error
+	}
+	select {
+	case pruned = <-pruneCh:
+	case <-time.After(10 * time.Second):
+		t.Fatal("retention did not finish after the gate released")
+	}
+	if pruned.err != nil {
+		t.Fatalf("retention under concurrent run-scoped BeginStop: %v", pruned.err)
+	}
+	if pruned.res.Runs != 1 {
+		t.Fatalf("retention result = %+v, want the old scope Run pruned", pruned.res)
+	}
+	if _, err := st.GetRunRecord(ctx, tenant, run.Run.RunID); err == nil {
+		t.Fatal("old scope Run survived retention")
+	}
+
+	var stopped struct {
+		res StopResult
+		err error
+	}
+	select {
+	case stopped = <-stopCh:
+	case <-time.After(10 * time.Second):
+		t.Fatal("BeginStop did not finish after retention released the epoch")
+	}
+	if !errors.Is(stopped.err, ErrStopScopeNotFound) {
+		t.Fatalf("run-scoped BeginStop after retention deleted scope = %v, want ErrStopScopeNotFound (no FK 23503)", stopped.err)
+	}
+	if stopped.err != nil && (strings.Contains(stopped.err.Error(), "insert stop batch") ||
+		strings.Contains(stopped.err.Error(), "23503")) {
+		t.Fatalf("run-scoped BeginStop surfaced an internal FK error: %v", stopped.err)
+	}
+	if stopped.res.StopID != uuid.Nil {
+		t.Fatalf("failed BeginStop returned stop result %+v, want zero", stopped.res)
+	}
+	if _, found, err := st.GetStopBatch(ctx, tenant, "run-scope-race-retention"); err != nil || found {
+		t.Fatalf("failed run-scoped BeginStop batch found=%v err=%v, want absent", found, err)
+	}
+	if epoch, err := st.GetTenantStopEpoch(ctx, tenant); err != nil || epoch != 0 {
+		t.Fatalf("failed run-scoped BeginStop epoch = %d err=%v, want unchanged 0", epoch, err)
 	}
 }

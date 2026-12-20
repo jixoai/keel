@@ -277,7 +277,8 @@ Run 创建路径 MUST 使用新的 `BeginSessionCreatingRun`（或等价 seam）
 
 **PostgreSQL BeginStop 协议**（与目标选择/更新/事件同一事务）：
 
-1. `INSERT INTO tenant_stop_epochs (tenant_id, epoch) VALUES ($1, 1) ON CONFLICT (tenant_id) DO UPDATE SET epoch = tenant_stop_epochs.epoch + 1 RETURNING epoch;` — 单条语句取得排他行锁并得到 `E`，锁保持到提交。
+0. 先按 `(tenant_id, request_id)` 查重放：存在且 `scope_hash` 相同直接返回历史结果（不递增 epoch），不同返回 `ErrStopRequestConflict`。
+1. `SELECT epoch FROM tenant_stop_epochs WHERE tenant_id = $1 FOR UPDATE;` — 不递增地先取排他行锁作为事务第一个行锁（`ensureEpoch` 先幂等 materialize 行）；随后复查 replay，并在排他锁内校验 scope 的 run/session 存在（缺失返回 typed `ErrStopScopeNotFound`，不插 row）。接著 `INSERT INTO stop_batches (..., request_id, scope_hash, epoch NULL) ON CONFLICT (tenant_id, request_id) DO NOTHING`（并发同 request id 返回 0 行时重读并比较 `scope_hash`，同 scope 返回历史结果，不同返回 conflict），再 `INSERT INTO tenant_stop_epochs (tenant_id, epoch) VALUES ($1, 1) ON CONFLICT (tenant_id) DO UPDATE SET epoch = tenant_stop_epochs.epoch + 1 RETURNING epoch;` 得到 `E`，`UPDATE stop_batches SET epoch=$E`。先取 epoch 排他锁再插 `stop_batches`（其 `scope_run_id`/`scope_session_id` FK 会取 KEY SHARE 锁）保证 retention（shared epoch → session/Run）与 BeginStop（exclusive epoch → session/Run）同一全局锁顺序，且 scope 校验与 insert 之间并发 retention 无法删掉 scope Run。
 2. 解析 scope 的目标 session 集合，按 `(tenant_id, session_id)` 升序 `FOR UPDATE` 锁 `sessions`。
 3. 在会话锁内用条件 `UPDATE ... RETURNING` 选中并改目标 Run / Attempt（见 3.2）。
 4. 写 `run_cancels`、停止事件，提交。
@@ -347,10 +348,10 @@ CREATE INDEX run_cancels_run ON run_cancels (tenant_id, run_id);
 
 算法（一个事务）：
 
-1. **幂等插入**：先校验 scope 的 run/session 存在（缺失 404，不插 row）；`INSERT INTO stop_batches (..., request_id, scope_hash, epoch NULL) ON CONFLICT (tenant_id, request_id) DO NOTHING RETURNING stop_id`。
-   - 返回 0 行：已有批次。比较 `scope_hash`；相同则按已有 `stop_id` 读 `run_cancels`/`epoch` 返回（不递增 epoch、不改目标），不同则返回 `ErrStopRequestConflict`（409）。
+1. **幂等插入**：先按 `(tenant_id, request_id)` 查重放（同 scope_hash 返回已有 batch，不改状态/不递增 epoch，scope_hash 不同返回 409）；否则先取 `tenant_stop_epochs` 的排他行锁（`SELECT ... FOR UPDATE`，不递增）作为本事务第一个行锁，再复查重放，然后在排他锁内校验 scope 的 run/session 存在（缺失 typed `ErrStopScopeNotFound`，不插 row；并发的 retention 需要共享 epoch 才能删旧 Run，因此不可能在校验与 insert 之间删掉 scope），再 `INSERT INTO stop_batches (..., request_id, scope_hash, epoch NULL) ON CONFLICT (tenant_id, request_id) DO NOTHING RETURNING stop_id`。
+   - 返回 0 行（并发同 request_id 已提交）：重新读 batch。比较 `scope_hash`；相同则按已有 `stop_id` 读 `run_cancels`/`epoch` 返回（不递增 epoch、不改目标），不同则返回 `ErrStopRequestConflict`（409）。
    - 返回新行：继续。
-2. **递增 epoch**：按 3.1 的 upsert 得到 `E`；`UPDATE stop_batches SET epoch=$E WHERE tenant_id=$1 AND stop_id=$2`。
+2. **递增 epoch**：按 3.1 的 upsert 得到 `E`（epoch 行锁已持有），`UPDATE stop_batches SET epoch=$E WHERE tenant_id=$1 AND stop_id=$2`。
 3. **锁目标 session**：按 scope 只读解析目标 session 集合（`run/root_run` 从 `runs`；`session` 一个；`session_subtree` 按 2.5 的 session-set 规则从 scope session 扩展到后代 session，目标为这些 session 的全部 Run；`tenant` 为非终态 Run 的 distinct session）。按 `(tenant_id, session_id)` 升序 `SELECT ... FOR UPDATE`。锁住后重新用条件更新解析目标 Run；epoch 排他锁保证没有新 Run 能在这些 session 创建。
 4. **锁定目标 Run（显式包含已 `canceling`）**：
    - 在已锁 session 下 `SELECT ... FOR UPDATE` scope 内 `created_epoch < E` 且 `status IN ('queued','pending','running','canceling')` 的 Run，记录 `status_before`；这些被锁定的候选全部成为 target，即使后续状态不变。
@@ -690,6 +691,7 @@ Alpha 零兼容，不做双写/旧字段别名：
 
 - 非终态 Run/Attempt 永不清理；非终态 Run 的 `session_run_queue` 行永不清理。
 - 终态 Run/Attempt/`run_cancels` 默认保留 90 天（配置，最小 30 天），按 tenant 分批清理。清理按 lineage 叶子优先：仍有未清理后代或非终态后代的 Run MUST NOT 被清理。**引用保护**：删除 Run R 前 MUST 检查不存在**其它**存活 Run（`run_id <> R`）的 `parent_run_id=R` 或 `root_run_id=R`；“存活”指任何尚未清理的其它 Run，包括仍在审计窗口内的终态 Run。MUST 排除候选自身，否则 top-level Run 的 `root_run_id=self` 会永久自锁；child later turn 的 `root_run_id` 指向 spawn root 时仍会保留该 root。仍有引用时保留 R；不采用“清理时改写/置空指针”，避免隐藏历史。
+- **有界分页与生产排空**：单事务按 `(updated_at, run_id)` keyset 游标最多选/锁/清理 `BatchSize` 个终态 Run（含由旧 stop batch 展开的 target+scope 闭包），返回 `HasMore`/`NextCursor`；被守卫跳过或被延期的 seed 也推进游标，因此最老的一页全是受保护 Run 时不会把后续过期 Run 饿死。生产入口（`RunRunHistoryRetention` → `PruneRunHistoryAllTenants`）每 tenant 在同一轮 sweep 内沿游标连续翻页直到 `HasMore=false` 或达到 `PruneRunHistoryMaxPages` 上限（命中上限记录 `Capped` 并留待下一轮从最老过期 Run 继续），不得只处理单页后等待下个 interval。**簇大小上限**：一个旧 stop batch（或经由共享 Run 相连的旧 batch 闭包）的全部 target+scope Run 必须装进同一事务的 `BatchSize` 预算；装不下时整批延期（`DeferredBatches` 计数并由 scheduler 记录日志），不部分加锁/部分清理、不移除 batch 或 `run_cancels`，对应 seed 仅受数据库引用守卫保护；运维可用更大的 `BatchSize` 做专用有界批次以清理该超大簇（单事务仍受该值约束）。
 - **删除守卫与 FK 顺序**（PG 与 SQLite 一致，`session_run_queue` 的 FK 无 ON DELETE）：删除任何子行之前，先对候选 Run 计算全部守卫：非终态/未清理后代、其它存活 Run 的 `parent_run_id/root_run_id` 引用、仍保留的 stop batch（`run_cancels` 或 `stop_batches.scope_run_id = R` 的直接 FK，两者任一命中即算）。任一守卫命中就 **整簇跳过**（Run、queue、attempts、run_cancels 全部不动），MUST NOT 先删 queue/attempts 再发现 Run 保留。只有全部守卫通过，才在同一事务删除该批全部 `run_cancels` 和 `stop_batches`（batch 的全部目标含 scope_run_id 都过保留期）、该 Run 的 `session_run_queue` 行（queued/promoted/canceled 全状态）、不再被任何 batch 引用的 `run_attempts`，最后删 `runs`。`session_run_queue` 行 MUST 在 Run 删除前显式删除或随 Run 级联删除；不得让 FK 阻止清理，也不得留下指向已删 Run 的队列行。保留期测试 MUST 覆盖：先删 runs 失败、三种 queue 行、batch 未过期时整簇保留、root 被引用时其 attempts/queue 不被先删、空 batch 的 scope_run_id 直接引用。
 - 按 stop batch 处理：仅当该批全部目标 Run **且 scope_run_id 指向的 Run** 都过保留期时，才在同一事务删除该批 `run_cancels` 和 `stop_batches`；否则保留 batch（不设 ON DELETE SET NULL，避免 composite FK 把 tenant_id 置空）。
 - **空批次/无 scope Run 的幂等窗口**：`stop_batches` 即使没有任何 `run_cancels`（scope 内无目标）或 `scope_run_id IS NULL`（session/tenant scope），也 MUST 至少保留 `max(stopReplayWindow, 24h)`；该窗口内同 requestId 重放仍返回原 stop_id/epoch。窗口结束后才可删除；不得因为“无目标 Run 可保留”而立即清掉批次。清理后重放按新 stop 处理（见下）。

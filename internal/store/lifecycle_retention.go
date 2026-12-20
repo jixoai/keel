@@ -26,28 +26,59 @@ const (
 	PruneRunBatchDefault = 500
 )
 
+// PruneRunHistoryCursor resumes a tenant sweep after the last seed Run a
+// previous page inspected. A guarded or deferred seed still advances the cursor,
+// so a guarded oldest page can never pin a sweep to the same page forever.
+type PruneRunHistoryCursor struct {
+	UpdatedAt time.Time
+	RunID     uuid.UUID
+}
+
 // PruneRunHistoryOptions tunes retention. Retention=0 uses 90d (values below
 // 30d are clamped to the minimum); StopReplayWindow=0 uses 24h (the effective
-// window is always max(configured, 24h)). BatchSize caps the terminal Runs
-// selected and locked by one PruneRunHistory transaction; a stop-batch cluster
-// reached from a selected Run is processed atomically with it so a batch/lineage
-// cycle is never split across pages. Callers repeat the sweep until a pass
-// reports no progress.
+// window is always max(configured, 24h)). BatchSize bounds the terminal Runs a
+// single PruneRunHistory transaction locks and prunes, including stop batch
+// cluster expansion (one lookahead seed row and BatchSize+1 target ids are read
+// only to compute HasMore / detect an oversized batch; they are never locked or
+// pruned). An old stop batch (or connected old-batch cluster) whose full
+// target+scope set does not fit the remaining page budget is deferred (reported
+// in DeferredBatches and logged by the scheduler) instead of expanding the
+// transaction past BatchSize; raising BatchSize gives such a dedicated bounded
+// pass enough room to retire it. Production callers repeat pages using
+// NextCursor until HasMore is false (PruneRunHistoryAllTenants does this
+// automatically with a per-sweep page cap).
 type PruneRunHistoryOptions struct {
 	Retention        time.Duration
 	StopReplayWindow time.Duration
 	BatchSize        int
+	// Cursor resumes after a previous page; nil starts at the oldest expired Run.
+	Cursor *PruneRunHistoryCursor
 }
 
-// PruneRunHistoryResult counts what one retention transaction removed.
+// PruneRunHistoryResult counts what one retention transaction removed and tells
+// a caller how to continue the bounded sweep. HasMore/NextCursor advance past
+// guarded or deferred seeds as well, so one guarded oldest page cannot pin a
+// sweep; Capped is set by PruneRunHistoryAllTenants when a tenant hit the
+// per-sweep page cap and still reported HasMore.
 type PruneRunHistoryResult struct {
-	Runs        int64
-	Attempts    int64
-	Cancels     int64
-	StopBatches int64
-	QueueRows   int64
-	Skipped     int64
+	Runs            int64
+	Attempts        int64
+	Cancels         int64
+	StopBatches     int64
+	QueueRows       int64
+	Skipped         int64
+	DeferredBatches int64
+	HasMore         bool
+	NextCursor      *PruneRunHistoryCursor
+	Capped          bool
 }
+
+// PruneRunHistoryMaxPages bounds one tenant drain in
+// PruneRunHistoryAllTenants so a huge backlog cannot occupy the scheduler
+// indefinitely; hitting the cap is surfaced as Capped and logged, the affected
+// tenant keeps HasMore=true, and the next sweep resumes from the oldest
+// remaining expired Run.
+const PruneRunHistoryMaxPages = 1024
 
 func normalizePruneOptions(opts PruneRunHistoryOptions) PruneRunHistoryOptions {
 	if opts.Retention == 0 {
@@ -66,9 +97,11 @@ func normalizePruneOptions(opts PruneRunHistoryOptions) PruneRunHistoryOptions {
 }
 
 // PruneRunHistory removes one bounded page of expired terminal history for one
-// tenant in FK-safe order; callers repeat it until a pass reports no progress.
-// Every guard is evaluated before any child row of a candidate Run is deleted;
-// a guarded Run keeps its whole cluster (queue/attempts/cancels).
+// tenant in FK-safe order. Pass the previous page's NextCursor while HasMore is
+// true to walk past guarded/deferred seeds and drain the backlog without
+// starving later Runs. Every guard is evaluated before any child row of a
+// candidate Run is deleted; a guarded Run keeps its whole cluster
+// (queue/attempts/cancels).
 func (s *Store) PruneRunHistory(ctx context.Context, tenantID uuid.UUID, opts PruneRunHistoryOptions) (PruneRunHistoryResult, error) {
 	opts = normalizePruneOptions(opts)
 	var out PruneRunHistoryResult
@@ -352,9 +385,12 @@ func (e *lcEngine) scanNullTime(v any) *time.Time {
 	return nil
 }
 
-// PruneRunHistoryAllTenants runs one retention pass over every tenant the
-// store knows (tenant catalog on PostgreSQL, initialized tenant files on
-// SQLite). It is the production scheduler's entry point; a failure on one
+// PruneRunHistoryAllTenants runs one bounded retention sweep over every tenant
+// the store knows (tenant catalog on PostgreSQL, initialized tenant files on
+// SQLite). It is the production scheduler's entry point: for each tenant it
+// repeats PruneRunHistory pages with an advancing cursor until HasMore is false
+// or PruneRunHistoryMaxPages pages were processed, so a backlog drains in one
+// sweep while a huge or guarded-heavy history stays bounded. A failure on one
 // tenant does not stop the others, and the returned error joins them.
 func (s *Store) PruneRunHistoryAllTenants(ctx context.Context, opts PruneRunHistoryOptions) (PruneRunHistoryResult, error) {
 	var tenants []uuid.UUID
@@ -373,29 +409,61 @@ func (s *Store) PruneRunHistoryAllTenants(ctx context.Context, opts PruneRunHist
 			tenants = append(tenants, record.TenantID)
 		}
 	}
+	base := normalizePruneOptions(opts)
 	var (
 		total PruneRunHistoryResult
 		errs  []error
 	)
 	for _, tenantID := range tenants {
-		res, err := s.PruneRunHistory(ctx, tenantID, opts)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("tenant %s: %w", tenantID, err))
-			continue
+		pageOpts := base
+		pageOpts.Cursor = nil
+		for page := 0; page < PruneRunHistoryMaxPages; page++ {
+			res, err := s.PruneRunHistory(ctx, tenantID, pageOpts)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("tenant %s: %w", tenantID, err))
+				break
+			}
+			total.Runs += res.Runs
+			total.Attempts += res.Attempts
+			total.Cancels += res.Cancels
+			total.StopBatches += res.StopBatches
+			total.QueueRows += res.QueueRows
+			total.Skipped += res.Skipped
+			total.DeferredBatches += res.DeferredBatches
+			if !res.HasMore {
+				break
+			}
+			if res.NextCursor != nil {
+				pageOpts.Cursor = res.NextCursor
+				if page == PruneRunHistoryMaxPages-1 {
+					total.Capped = true
+					total.HasMore = true
+				}
+				continue
+			}
+			// HasMore without a seed cursor is the bounded empty-batch page
+			// continuing: only keep looping when this page actually made
+			// progress, otherwise fail closed instead of spinning.
+			if res.Runs > 0 || res.StopBatches > 0 {
+				if page == PruneRunHistoryMaxPages-1 {
+					total.Capped = true
+					total.HasMore = true
+				}
+				continue
+			}
+			total.Capped = true
+			total.HasMore = true
+			break
 		}
-		total.Runs += res.Runs
-		total.Attempts += res.Attempts
-		total.Cancels += res.Cancels
-		total.StopBatches += res.StopBatches
-		total.QueueRows += res.QueueRows
-		total.Skipped += res.Skipped
 	}
 	return total, errors.Join(errs...)
 }
 
 // RunRunHistoryRetention is the production retention loop: one sweep at boot,
-// then every interval until ctx is cancelled. Housekeeping failures are logged
-// and retried on the next tick; they never take the process down.
+// then every interval until ctx is cancelled. Each sweep drains bounded pages
+// per tenant until no more expired seeds remain or the page cap is reached.
+// Housekeeping failures are logged and retried on the next tick; they never
+// take the process down.
 func (s *Store) RunRunHistoryRetention(ctx context.Context, interval time.Duration, log *slog.Logger) {
 	if s == nil || interval <= 0 {
 		interval = time.Hour
@@ -409,11 +477,12 @@ func (s *Store) RunRunHistoryRetention(ctx context.Context, interval time.Durati
 			log.Warn("run history retention", "err", err)
 			return
 		}
-		if res.Runs > 0 || res.StopBatches > 0 {
+		if res.Runs > 0 || res.StopBatches > 0 || res.DeferredBatches > 0 || res.Capped {
 			log.Info("run history retention pruned",
 				"runs", res.Runs, "attempts", res.Attempts,
 				"cancels", res.Cancels, "stop_batches", res.StopBatches,
-				"queue_rows", res.QueueRows, "skipped", res.Skipped)
+				"queue_rows", res.QueueRows, "skipped", res.Skipped,
+				"deferred_batches", res.DeferredBatches, "capped", res.Capped)
 		}
 	}
 	sweep()

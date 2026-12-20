@@ -104,10 +104,6 @@ func (e *lcEngine) beginStop(ctx context.Context, req BeginStopRequest) (StopRes
 		}
 		return e.stopResultForBatch(ctx, existing)
 	}
-	// Validate the scope resource exists before inserting (FK + 404 contract).
-	if err := e.validateStopScopeResource(ctx, req.Scope); err != nil {
-		return StopResult{}, err
-	}
 	// The epoch is the first row lock of a stop. The stop_batches insert below
 	// takes FK KEY SHARE locks on scope_run_id/scope_session_id; taking it first
 	// keeps retention (shared epoch -> session/Run locks) and BeginStop
@@ -124,6 +120,12 @@ func (e *lcEngine) beginStop(ctx context.Context, req BeginStopRequest) (StopRes
 			return StopResult{}, ErrStopRequestConflict
 		}
 		return e.stopResultForBatch(ctx, existing)
+	}
+	// Validate the scope resource exists while holding the exclusive epoch: a
+	// concurrent retention sweep needs the shared epoch to delete an old Run, so
+	// it cannot remove the scope between this check and the stop_batches insert.
+	if err := e.validateStopScopeResource(ctx, req.Scope); err != nil {
+		return StopResult{}, err
 	}
 	stopID := uuid.New()
 	now := e.now()
@@ -483,9 +485,11 @@ func (e *lcEngine) latestHistoricalAttempt(ctx context.Context, runID uuid.UUID)
 	return historicalAttempt{AttemptID: aid, Status: status}, true, nil
 }
 
-// validateStopScopeResource enforces the existence checks before inserting the
-// stop_batches row (missing scope -> typed 404; root_run route requires the
-// named run to be its own root).
+// validateStopScopeResource enforces the existence checks (missing scope ->
+// typed 404; root_run route requires the named run to be its own root) while
+// the caller holds the exclusive stop epoch lock, before inserting the
+// stop_batches row. Retention cannot delete an old scope Run without the shared
+// epoch lock, so the scope cannot vanish between this check and the insert.
 func (e *lcEngine) validateStopScopeResource(ctx context.Context, scope StopScope) error {
 	switch scope.Kind {
 	case StopScopeRun:
