@@ -811,17 +811,17 @@ function coverageFor(file) {
   if (/\.(test|spec)\.(ts|tsx)$/.test(file) || /\/test\//.test(file) || /harness-.*\.tsx$/.test(file) || file === "web/src/ui/solid-glass.smoke.harness.tsx") {
     return exempt(1, `test/harness path: ${file}; executed by the TUI suite/smoke on the new pin`, "Test/harness-only change; no product pixel surface.");
   }
+  if (file.endsWith("/evidence/2026-12-21-sg-v1.10.1/capture.mjs")) {
+    return exempt(1, `evidence generator: ${file}; regenerates report.json/report.html/shots and asserts parity`, "One-off evidence tooling; no product pixel surface.");
+  }
   if (file.startsWith("openspec/")) {
-    return exempt(1, "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin", "Documentation/spec/evidence change; no product pixels.");
+    return exempt(1, "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.10.1 pin", "Configuration/docs/spec change; no product pixels.");
   }
   if (file === "scripts/kit-disposition.mjs") {
     return exempt(1, "kit-disposition --self-test + --web web: retained=5, migrating=33, waiting=1, clean", "Tooling/guard registry edit; no product pixel surface.");
   }
   if (file === "NOTICE" || file === "design/PRODUCT-DESIGN.md" || file === "web/README.md") {
     return exempt(1, `documentation/tool: ${file}; pin text updated to sg-v1.10.1`, "Documentation; no product pixel surface.");
-  }
-  if (file.endsWith("/evidence/2026-12-21-sg-v1.10.1/capture.mjs")) {
-    return exempt(1, `evidence generator: ${file}; regenerates report.json/report.html/shots and asserts parity`, "One-off evidence tooling; no product pixel surface.");
   }
   return { kind: "uncovered", screens: [], exemptionType: null, proof: "", registrant, date, note: "UNCOVERED" };
 }
@@ -1035,10 +1035,13 @@ async function main() {
   const beforeBundle = bundleVersionMarker(beforeDir);
   const afterBundle = bundleVersionMarker(afterDir);
   reportBundleCheck = { before: beforeBundle, after: afterBundle };
-  note("after packaged bundle carries the sg-v1.10.1-only code marker (native-mobile-ramp + windowBackdrop + 40% Mica wash)", afterBundle.hasV110Marker, JSON.stringify(afterBundle.markers));
-  note("before packaged bundle lacks the sg-v1.10.1-only code markers", !beforeBundle.hasV110Marker, JSON.stringify(beforeBundle.markers));
+  note("after packaged bundle carries post-v1.8.1 sg code markers (sg-v1.10.1 bundle: native-mobile-ramp new in v1.10.1; windowBackdrop + 40% Mica wash since v1.10.0/v1.9.0)", afterBundle.hasV110Marker, JSON.stringify(afterBundle.markers));
+  note("before packaged bundle lacks post-v1.8.1 sg code markers (sg-v1.8.1 bundle)", !beforeBundle.hasV110Marker, JSON.stringify(beforeBundle.markers));
 
-  const generatedEvidence = /^openspec\/changes\/keel-sg-component-migration\/evidence\/2026-12-21-sg-v1\.10\.0\/(report\.(html|json)|shots\/)/;
+  // Generated evidence outputs of this capture (the runbook definition): the
+  // generator, its report.json/report.html and shots/ are excluded from the
+  // changed-file accounting; only product/docs/tests/tooling remain.
+  const generatedEvidence = /^openspec\/changes\/keel-sg-component-migration\/evidence\/2026-12-21-sg-v1\.10\.1\/(capture\.mjs|report\.(html|json)|shots\/)/;
   const changedAll = execFileSync("git", ["-C", REPO, "diff", "--name-only", `${diffBaseCommit}..${codeCommit}`], { encoding: "utf8" })
     .split("\n").map((line) => line.trim()).filter(Boolean);
   const changed = changedAll.filter((file) => !generatedEvidence.test(file));
@@ -1065,7 +1068,7 @@ async function main() {
       "(cd <bump-worktree>/web && nsh package --target web -o /private/tmp/keel-sg-v110-builds/after)  # after = bump head on sg-v1.10.1",
     ],
     bundleMarker: {
-      note: "The packaged app never reads SG_VERSION (only the smoke harness does), so the literal '1.10.1' is tree-shaken out of the app bundle. The script verifies sg-v1.10.1-only / sg-v1.10.0-only code markers (`native-mobile-ramp`, `windowBackdrop`, the 40% Mica `floatingWindowChrome` wash) are present in after and absent in before; report.bundleCheck records the scan.",
+      note: "The packaged app never reads SG_VERSION (only the smoke harness does), so the literal '1.10.1' is tree-shaken out of the app bundle. The script verifies post-v1.8.1 sg code markers are present in the sg-v1.10.1 after bundle and absent in the sg-v1.8.1 before bundle: `native-mobile-ramp` (new in v1.10.1), `windowBackdrop` + the 40% Mica `floatingWindowChrome` wash (present since v1.10.0/v1.9.0). report.bundleCheck records the scan.",
     },
     knownLimitations: [
       "Theme and nsh runtime pins are unchanged (theme sha256 3b0eb72b...; nsh 0.10.1 b799cb0); the captured workspace shell path is expected to be identical before/after (no product source change; v1.10.1 contrast changes touch sg Link / selected class accents / DataTable / Editor / RichEditor / TextView / Layout demo, none rendered by the captured shell; AppShell defaultCollapsed/onCollapsedChange not used; NativeShell phone ramp mode is unchanged on web because buildRows defaulted to nativeMode() and callback did not pass sidebarBlurMode). The report asserts it with one parity assertion per before capture (8 pairs; both images must be present and byte-identical; a pair that differs fails the run).",

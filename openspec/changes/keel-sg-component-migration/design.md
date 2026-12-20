@@ -440,7 +440,7 @@ regenerates its aggregator outputs, and re-runs its gates before review.
 merging each batch, the assigned subagent checks the current upstream
 release/tags and the `#NSH-Solid-Glass` status for its component families
 (commands + register in `s3-b0-retained-upstream-register.md` §4). **Current
-facts:** pinned **`sg-v1.10.1`** (`5b017d8d…`; latest released too, pinned by
+facts:** pinned **`sg-v1.10.1`** (`825d6e92…`; latest released too, pinned by
 `feat/sg-v1.10.0-bump`); `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (v1.8.0)
 and `NavStack`/`NavPage`/`Editor`/`RichEditor`/`TextView`/`SplitView`/`DockArea`/
 `TitleBar`/Accordion parts/`Menu` (v1.10.0) are published and consumable on the
@@ -773,8 +773,8 @@ decision by Owner, not a silent fork.
 
 **Status: superseded by the pinned post-S2-A bump `sg-v1.8.1`** (branch
 `chore/sg-v1.8.1`, annotated tag `5ff83383…` → commit
-`312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`; then pinned `sg-v1.10.1`,
-`5b017d8d…`, see §9.7). That release contains everything
+`312ad02599cc486fdbc4d2ead32b1a26c0c2de0b`; then pinned `sg-v1.10.0`
+`5b017d8d…` and its patch `sg-v1.10.1` `825d6e92…`, see §9.7). That release contains everything
 listed below **plus** `sg-v1.8.0` Batch 1 (PR #81 merged, tag `3d9a8ee0`:
 `Toolbar`/`ToolbarGroup`/`ToolbarSeparator`/`MenuBar`/`MenuButton`/`Submenu`,
 `DataTable`/`Tree`/`Scrollbar`, `Drawer`, date/time/color/emoji/carousel/
@@ -1031,8 +1031,9 @@ macOS/Windows hosts remain unverified (documented residual).
   `Drawer` are consumable; upstream coverage of the remaining items is still to
   be confirmed via `#NSH-Solid-Glass`; any future wait item is pinned only
   after its released tag.
-  **Pin bump (`feat/sg-v1.10.0-bump`, separate PR):** pinned **`sg-v1.10.1`**
-  (`c22f7d11…` → `5b017d8d…`, published; additive Editors, SplitView/DockArea/
+  **Pin bump (`feat/sg-v1.10.0-bump`, separate PR):** pinned `sg-v1.10.0`
+  (`c22f7d11…` → `5b017d8d…`), retargeted to its patch **`sg-v1.10.1`**
+  (`a2c4f8e8…` → `825d6e92…`; published; additive Editors, SplitView/DockArea/
   NavStack/NavPage/createNavStack/TitleBar, Accordion parts, Menu, Input/
   Textarea host-prop fixes, plus v1.9.0 Windows 11 Mica NativeShell path; see
   §9.7). With that bump `nav-stack` left the retained list (`NavStack`/
