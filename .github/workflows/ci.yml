@@ -737,8 +737,9 @@ jobs:
     #
     # 30, not 20: a new `web/nsh.lock` identity (0.10.1) means the first PR
     # builds the nsh-extra web runtime cold; with no main cache to restore, the
-    # package step alone can pass 20 minutes. 30 matches `web-extras`, which
-    # pays the same cold build alongside its tests.
+    # cold kit job reached ~19m across suite + package (package alone 5m41s in
+    # run 50477213080), so 30m leaves headroom. `web-extras`/`web-tests` are
+    # 40m, not 30.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

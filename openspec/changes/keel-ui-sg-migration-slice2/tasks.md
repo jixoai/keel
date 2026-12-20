@@ -3,6 +3,10 @@
 Issue #519 under #485. Slice 2A only: seven zero-consumer kit files move onto
 Solid Glass through the barrel. 2B–2D are direction-only here.
 
+> **State update (2026-12-20, issue #531):** setup/baseline lines below quote the
+> Slice 2A `sg-v1.2.0` (`30b40c0`) baseline; the current pin is `sg-v1.5.3`
+> (`7f7ddfb`, PR #537).
+
 ## 0. Setup
 
 - [x] 0.1 Worktree `keel-slice2a`, branch `feat/sg-slice2a` from `origin/main`

@@ -2,6 +2,11 @@
 
 > 立项：2026-12-17，对应 issue #423。
 > 基线：`origin/main` @ `f2409a57`。消费方：keel 自身的 web / native / TUI 客户端、发布流水线与插件体系。
+>
+> **状态更新（2026-12-20，issue #531）：** 下方 T0 记录的是 0.10.0 升级基线；当前 pin 已由
+> PR #527 升到 nsh 0.10.1（`web/nsh.json` `^0.10.1`、`web/nsh.lock`、CI/release 的
+> `setup-nsh` 与缓存键、`web/README.md` / `docs/WEBUI.md`）。下文 0.10.0 数值保留作 T0
+> 历史基线；T1–T4 计划不变。
 
 ## Why
 

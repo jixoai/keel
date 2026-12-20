@@ -4,16 +4,20 @@
 // The product version is the bundle's own `appInfo().version` (`web/nsh.json`);
 // the build label is the nsh toolchain version the packaging step injects
 // (`scripts/inject-web-version.mjs`). The TUI host has no index.html, so this
-// test carries the toolchain fact in the fixture launch parameters. It pins:
+// test supplies the injected toolchain fact through the fixture launch
+// parameters (`NSH` below mirrors the pinned nsh toolchain, not the host's
+// runtime `nsh --version`). It pins:
 //   ① the version row is the packaged build version, never 0.1.0;
-//   ② the build badge names the actual nsh toolchain, never "nightly";
+//   ② the build badge renders the injected nsh toolchain value, never "nightly";
 //   ③ the badge draws at its content width (the P1-5 stretched-pill bug), at
 //      both the 1280 desktop and the 390 single column.
 import { expect, open, test } from "nsh/test";
 import { bundleVersion } from "../data/build-info";
 
 const VERSION = bundleVersion();
-const NSH = "0.10.0";
+// Pinned nsh toolchain (`web/nsh.lock`, CI/release `setup-nsh`); this is the
+// fixture value standing in for the packaged page's injected build fact.
+const NSH = "0.10.1";
 
 const openAbout = async (width: number, injectNsh = true) => {
   const app = await open("../../App.tsx", {
