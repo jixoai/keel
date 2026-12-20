@@ -156,6 +156,7 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
           testID="session-model-chip"
           variant="outline"
           icon="brain"
+          selected={!!session()}
           label={t("modelPicker.chip.a11y", { name: label() })}
           style={touchTargetStyle(true)}
           onPress={() => openModelPicker()}
@@ -579,17 +580,14 @@ export function SessionModelPicker() {
               <If
                 when={!!store.tenantSelection()}
                 else={
-                  // The warning state as an outline pill (warning ink, no
-                  // fill): distinct from the filled marks, still legible.
+                  // The warning state is sg's own warning tone (#535): the
+                  // same `Badge variant="warning"` ink the rest of the product
+                  // uses, never an outline pill with a call-site border.
                   <Badge
-                    variant="outline"
+                    variant="warning"
                     accessibilityLabel={t("modelPicker.tenantNotSet")}
-                    style={{ borderColor: alpha(color.warning, 0.35), backgroundColor: "transparent" }}
-                  >
-                    <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.warning }}>
-                      {t("modelPicker.tenantNotSet")}
-                    </Text>
-                  </Badge>
+                    label={t("modelPicker.tenantNotSet")}
+                  />
                 }
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>

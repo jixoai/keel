@@ -18,7 +18,6 @@ remaining slices from issue #464.
 | kit | route | uncovered | | @warbler1 | 开发专用 /kit 路由：ComponentsPreview 自身就是预览宿主，不再嵌套预览。 |
 | board | route | uncovered | | P-2 · @warbler1 | Board queue/task/automation/sync 四个视图的页面切片（P-2）。 |
 | gone | route | uncovered | | P-3 · @warbler1 | 已退役 /superagent 地址的 404 占位页；没有独立产品内容可预览。 |
-| bots | route | uncovered | | P-2 · @warbler1 | Books 第四章 Bots 页面切片（P-2）。 |
 | teams | route | uncovered | | P-2 · @warbler1 | Books Teams / Runs 页面切片（P-2）。 |
 | identity | route | uncovered | | P-2 · @warbler1 | Identity accounts/groups 页面切片（P-2）。 |
 | records | route | uncovered | | P-2 · @warbler1 | Records 章节页面切片（P-2）。 |

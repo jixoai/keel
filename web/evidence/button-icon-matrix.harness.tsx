@@ -9,7 +9,7 @@
 import { mount, Text, View } from "nsh";
 import { restoreAppearance } from "../src/ui/appearance";
 import { Badge, Button, focusRingInset, IconButton, type BadgeVariant, type ButtonVariant } from "../src/ui/kit";
-import { alpha, color, space, typeScale } from "../src/ui/kit/tokens";
+import { color, space, typeScale } from "../src/ui/kit/tokens";
 import type { IconName } from "../src/ui/icons";
 
 const NAMES: IconName[] = [
@@ -54,16 +54,15 @@ function Harness() {
         <IconButton testID="facade-state-iconbutton-selected" icon="volume" label="Selected icon" selected />
         <Button testID="facade-tooltip-button" label="Tooltip button" tooltip="Tooltip body" />
         <IconButton testID="facade-tooltip-iconbutton" icon="dots" label="Tooltip icon" tooltip="Tooltip body" />
+        <Badge testID="facade-state-badge-default" variant="default" label="Aa" />
+        <Badge testID="facade-state-badge-disabled" variant="default" label="Aa" disabled />
+        <Badge testID="facade-state-badge-disabled-interactive" variant="default" label="Aa" onPress={() => {}} disabled />
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>Model picker warning</Text>
       <View testID="facade-model-picker-warning" style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
         {/* The exact call-site shape from model-picker's tenantNotSet badge:
-            an outline tone plus a call-site borderColor. sg draws its edge as a
-            shadow, so the borderColor no longer paints; the state shot records
-            that known S1 change. */}
-        <Badge variant="outline" style={{ borderColor: alpha(color.warning, 0.35), backgroundColor: "transparent" }}>
-          <Text style={{ fontSize: typeScale.sm, fontWeight: "500", color: color.warning }}>未设置</Text>
-        </Badge>
+            sg's own warning Badge tone (no outline/color override). */}
+        <Badge testID="facade-state-badge-warning" variant="warning" accessibilityLabel="未设置" label="未设置" />
       </View>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>Size ladder</Text>
       <View testID="facade-sizes" style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs, alignItems: "center" }}>

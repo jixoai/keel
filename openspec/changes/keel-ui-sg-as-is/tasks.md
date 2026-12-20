@@ -126,3 +126,39 @@ in this change.
   capture-row count); report + `capture.mjs` + `BUILD.md` persisted under
   `evidence/2026-12-19-sg-v1.5.3/`.
 - [x] 7.4 `openspec validate keel-ui-sg-as-is --strict` is valid.
+
+## 8. P2 follow-ups (#535)
+
+- [x] 8.1 `ComposerSelected` now opens a session, selects an explicit session
+  model (Magpie `group/free`) and closes the picker before the shot; the script
+  asserts the chip's label/accessibility name and selected glass background
+  changed on 1280 and 390 (the 390 icon-only chip forwards `selected` too).
+- [x] 8.2 `model-picker`'s `tenantNotSet` warning uses the call-site
+  `Badge variant="warning"` (sg warning tone + `toneInk`, no outline/border
+  override); the warning state shot asserts contrast ≥4.5:1.
+- [x] 8.3 `capture.mjs` `bundleHash` hashes every JavaScript chunk plus
+  `index.html`/`manifest.webmanifest` instead of only the largest app chunk,
+  so a changed `kit.<hash>.js` is detectable.
+- [x] 8.4 Badge disabled regression: the TUI basic test asserts effective
+  opacity 1 for default/disabled/interactive-disabled; the evidence probe
+  asserts wrapper/pill/label opacity 1 and computed face equality with the
+  default Badge in every viewport/theme.
+- [x] 8.5 `sourceDirtyAtCapture` filters only
+  `openspec/changes/keel-ui-sg-as-is/evidence/`; proposal/spec/tasks edits
+  stay visible.
+- [x] 8.6 Report Notes state `codeCommit` is the last source commit and later
+  commits are evidence/docs-only, no source change.
+- [x] 8.7 Report Notes explain that old evidence `D` entries in
+  `gitStatusAtCapture` are the evidence regenerated, not dirty source.
+- [x] 8.8 Verification: `web nsh check`, `web/kit nsh check`, kit 61/61,
+  affected TUI suites (basic 4/4, p0 3/3, container 3/3, overlay 10/10,
+  p1-coverage 3/3, p1-batch2 3/3, p1-batch3 8/8, toolbar-followup 3/3,
+  alignment 4/4, icon-alias 1/1, settings-about 3/3, settings-storage 15/15,
+  table-geometry 3/3), all static gates (including `gen-registry --check`,
+  `pages-coverage --check` after syncing #540's retired `bots` route
+  inventory, `theme-stock-equivalence`) and `git diff --check` — clean.
+- [x] 8.9 Evidence regenerated from clean source head: 216 kit pairs, 52
+  screen pairs, 4 icon captures, 60 interaction states; `errors=0`,
+  `UNCOVERED=0`, `sourceDirtyAtCapture=[]`; contrast min 7.82 light / 11.08
+  dark; `model-picker-warning` 7.82–11.72; ComposerSelected selected-state
+  probe recorded on 1280/390 light/dark; bundle hashes cover all chunks.

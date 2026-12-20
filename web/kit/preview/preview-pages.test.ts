@@ -126,8 +126,8 @@ test("pages: coverage rows resolve to real entries and the summary is computed f
 
 test("pages: coverage rows include every real route and the auth gate", () => {
   const routes = PAGES_COVERAGE_ROWS.filter((row) => row.kind === "route").map((row) => row.id).sort();
-  expect(routes.join(",")).toBe("board,bots,gone,identity,kit,plugins,records,settings,teams,workspace");
-  expect(PAGES_COVERAGE_SUMMARY.routes).toBe(10);
+  expect(routes.join(",")).toBe("board,gone,identity,kit,plugins,records,settings,teams,workspace");
+  expect(PAGES_COVERAGE_SUMMARY.routes).toBe(9);
   expect(PAGES_COVERAGE_ROWS.some((row) => row.id === "auth-gate" && row.kind === "gate")).toBe(true);
   // Duplicates would make a route look covered twice.
   const ids = PAGES_COVERAGE_ROWS.map((row) => row.id);
