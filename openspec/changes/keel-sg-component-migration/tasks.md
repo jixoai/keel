@@ -586,11 +586,11 @@ their then-current wording.
   harness/tests (`overlay`, `p1-*`, `command-palette`, `toolbar-followup`,
   TUI/web/affected screens); no stale compound refs; toolbar's overflow menu
   uses the new API and no legacy DropdownMenu export remains.
-- [ ] B4.9 Upstream wait gate (`sg-v1.10.1` pinned and latest released):
+- [ ] B4.9 Upstream wait gate (`sg-v1.11.1` pinned and latest released):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B4's 7 components; the
   released `Drawer` (Sheet composition, `sg-v1.8.0` onward, pinned in
-  `sg-v1.10.1`)
+  `sg-v1.11.1`)
   is not a new Sheet/overlay contract — do not duplicate it. Any family under
   active upstream work moves to waiting — no migration against an older pin,
   no duplicate upstream work, no untagged pin; record “等上游版本/标签后再接，

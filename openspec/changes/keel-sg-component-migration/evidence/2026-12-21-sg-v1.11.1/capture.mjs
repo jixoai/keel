@@ -1059,7 +1059,7 @@ async function main() {
   // Generated evidence outputs of this capture (the runbook definition): the
   // generator, its report.json/report.html and shots/ are excluded from the
   // changed-file accounting; only product/docs/tests/tooling remain.
-  const generatedEvidence = /^openspec\/changes\/keel-sg-component-migration\/evidence\/2026-12-21-sg-v1\.11\.0\/(capture\.mjs|report\.(html|json)|shots\/)/;
+  const generatedEvidence = /^openspec\/changes\/keel-sg-component-migration\/evidence\/2026-12-21-sg-v1\.11\.1\/(capture\.mjs|report\.(html|json)|shots\/)/;
   const changedAll = execFileSync("git", ["-C", REPO, "diff", "--name-only", `${diffBaseCommit}..${codeCommit}`], { encoding: "utf8" })
     .split("\n").map((line) => line.trim()).filter(Boolean);
   const changed = changedAll.filter((file) => !generatedEvidence.test(file));
