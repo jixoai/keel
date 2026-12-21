@@ -925,6 +925,11 @@ func (s *Server) writeCommandRow(w http.ResponseWriter, r *http.Request, invocat
 // openCommandDecision opens the durable question of a destructive command. The
 // decision's requestId is derived from the command requestId, so a repeated
 // open returns the same row (no second question).
+//
+// Command execution is idle-only (commands.go refuses a live turn), so this
+// decision is deliberately session-scoped and carries no RunID/AttemptID: there
+// is no Run whose stop could own it. The run-canceled recovery sweep therefore
+// leaves it alone; its own timeout/answer is the only terminal path.
 func (s *Server) openCommandDecision(w http.ResponseWriter, r *http.Request, invocation store.CommandInvocation, resolved resolvedCommand, args json.RawMessage, started time.Time) {
 	if s.cfg.Decisions == nil {
 		// Fail closed: a deployment without the decision primitive must not run a

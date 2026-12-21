@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -108,6 +109,37 @@ func (s *MemoryDecisionStore) List(_ context.Context, tenantID, sessionID uuid.U
 		}
 	}
 	return out, nil
+}
+
+// ListOpenDecisions returns the tenant's open decision rows after the keyset
+// cursor, in creation order. It is the bounded recovery-sweep page.
+func (s *MemoryDecisionStore) ListOpenDecisions(_ context.Context, tenantID uuid.UUID, afterCreated time.Time, afterID uuid.UUID, limit int) ([]DecisionRow, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows := make([]DecisionRow, 0)
+	for _, row := range s.rows {
+		if row.TenantID != tenantID || row.Status != DecisionOpen {
+			continue
+		}
+		if row.CreatedAt.Before(afterCreated) ||
+			(row.CreatedAt.Equal(afterCreated) && row.DecisionID.String() <= afterID.String()) {
+			continue
+		}
+		rows = append(rows, copyDecisionRow(row))
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].CreatedAt.Equal(rows[j].CreatedAt) {
+			return rows[i].DecisionID.String() < rows[j].DecisionID.String()
+		}
+		return rows[i].CreatedAt.Before(rows[j].CreatedAt)
+	})
+	if len(rows) > limit {
+		rows = rows[:limit]
+	}
+	return rows, nil
 }
 
 func copyDecisionRow(row DecisionRow) DecisionRow {
@@ -240,6 +272,26 @@ func (s *TasksDecisionStore) List(ctx context.Context, tenantID, sessionID uuid.
 		if task.Kind != decisionTaskKind {
 			continue
 		}
+		row, err := decodeDecisionTask(task)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+// ListOpenDecisions returns one tenant's open decision rows after the keyset
+// cursor, oldest first. The run-canceled recovery sweep pages through it to
+// find questions whose owning Run was stopped while the process was down;
+// ordinary reads stay session-scoped.
+func (s *TasksDecisionStore) ListOpenDecisions(ctx context.Context, tenantID uuid.UUID, afterCreated time.Time, afterID uuid.UUID, limit int) ([]DecisionRow, error) {
+	tasks, err := s.store.ListTasksByKindStatusAfter(ctx, tenantID, decisionTaskKind, string(DecisionOpen), afterCreated, afterID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DecisionRow, 0, len(tasks))
+	for _, task := range tasks {
 		row, err := decodeDecisionTask(task)
 		if err != nil {
 			return nil, err

@@ -133,10 +133,13 @@ func TestApprovalAnswerKeepsOpenContext(t *testing.T) {
 func TestApprovalAnswerRecordsValidatedProvenance(t *testing.T) {
 	server, st, _, _ := newApprovalAPI(t)
 	tenant, session := uuid.New(), uuid.New()
+	runID, attemptID := uuid.NewString(), uuid.NewString()
 	decision := openApproval(t, server, st, tenant, session, map[string]any{
-		"kind":    "approval.confirm",
-		"prompt":  "Deploy?",
-		"options": []map[string]string{{"id": "yes", "label": "Yes"}, {"id": "no", "label": "No"}},
+		"kind":      "approval.confirm",
+		"prompt":    "Deploy?",
+		"runId":     runID,
+		"attemptId": attemptID,
+		"options":   []map[string]string{{"id": "yes", "label": "Yes"}, {"id": "no", "label": "No"}},
 	})
 
 	var answered struct {
@@ -166,6 +169,10 @@ func TestApprovalAnswerRecordsValidatedProvenance(t *testing.T) {
 	}
 	if answered.Provenance.Actor != "owner@example.test" || answered.Provenance.Channel != approval.ChannelHTTP {
 		t.Fatalf("provenance context = %+v", answered.Provenance)
+	}
+	if answered.Provenance.RunID != runID || answered.Provenance.AttemptID != attemptID {
+		t.Fatalf("provenance attribution = run %q attempt %q, want %q/%q",
+			answered.Provenance.RunID, answered.Provenance.AttemptID, runID, attemptID)
 	}
 
 	// The audit is readable next to the decision.

@@ -623,10 +623,21 @@ Stop endpoints MUST require a durable request id and a route-allowed scope: sess
 - **THEN** `statusBefore/statusAfter` still show the historical stop-time values
 - **AND** `status` is `canceled` and `terminal` is true in the replay response
 
+#### Scenario: request id is bound to the route scope
+- **WHEN** one request id is replayed on another route, scope or resource id
+- **THEN** the call fails with 409 and the original stop is unchanged
+- **AND** the idempotency hash includes tenant, route kind, scope kind and resource id
+
 #### Scenario: route and scope mismatch is rejected
 - **WHEN** a session route receives `tenant`, a run route receives `session`, or `root_run` names a Run whose `root_run_id` differs
 - **THEN** the call fails with 400 `scope_route_mismatch`
 - **AND** no stop batch or epoch is created
+
+#### Scenario: external session stop is refused
+- **GIVEN** a session is owned by an external backend
+- **WHEN** a session or subagent stop targets that session or its subtree
+- **THEN** the call fails with 409 `external_session`
+- **AND** no stop batch, epoch or run cancel row is created
 
 #### Scenario: subagent cancel maps to child subtree
 - **GIVEN** child session C has its own Runs and parent session P also has Runs

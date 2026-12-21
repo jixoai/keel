@@ -114,6 +114,7 @@ type sqliteSubset interface {
 	getTask(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (TaskRow, error)
 	saveTask(context.Context, TaskRow) error
 	listTasks(context.Context, uuid.UUID, uuid.UUID, bool) ([]TaskRow, error)
+	listTasksByKindStatusAfter(context.Context, uuid.UUID, string, string, time.Time, uuid.UUID, int) ([]TaskRow, error)
 	insertTaskEventRow(context.Context, TaskEventRow) error
 	listSessionTaskEventRows(context.Context, uuid.UUID, uuid.UUID, string, int) ([]TaskEventRow, error)
 	listTaskEventRows(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) ([]TaskEventRow, error)
@@ -210,6 +211,7 @@ type sqliteSubset interface {
 	countActiveSubagent(context.Context, uuid.UUID, string, any) (int, error)
 	subagentTree(context.Context, uuid.UUID, uuid.UUID) ([]SubagentTreeRow, error)
 	getSessionInfo(context.Context, uuid.UUID, uuid.UUID) (SessionInfo, error)
+	setSessionState(context.Context, uuid.UUID, uuid.UUID, string) error
 
 	// External-session projection (sqlite_subagent_links.go, tenant schema v17):
 	// the marks that gate the native queue and the OAR projection route.

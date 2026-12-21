@@ -138,6 +138,8 @@ func (g *mcpApprovalGate) Approve(ctx context.Context, request toolsurface.MCPAp
 			TenantID:   tenantID.String(),
 			SessionID:  sessionID.String(),
 			DecisionID: decision.DecisionID,
+			RunID:      scope.RunID,
+			AttemptID:  scope.AttemptID,
 			Kind:       kind,
 			Mode:       approval.ModeConfirm,
 			Actor:      "agent",

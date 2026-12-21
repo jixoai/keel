@@ -310,6 +310,38 @@ func TestLifecycleStopAlreadyCancelingEveryScope(t *testing.T) {
 	}
 }
 
+// TestLifecycleFinalizeCanceledDoesNotWriteLastError pins the separation between
+// a stop reason and a failure: FinalizeCanceledRunTx terminalizes the Run but
+// leaves last_error alone (the reason lives in run.canceled), on both backends.
+func TestLifecycleFinalizeCanceledDoesNotWriteLastError(t *testing.T) {
+	for name, st := range lifecycleBackends(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			tenant := lcTenant(t, st)
+			session, card := lcSessionWithCard(t, st, tenant)
+			run, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = st.runLifecycleTx(ctx, tenant, func(e *lcEngine) error {
+				return FinalizeCanceledRunTx(ctx, e.tx, st.sqlite != nil, tenant, session,
+					CanceledRunFinalizeRequest{RunID: run.Run.RunID, Reason: "context canceled"},
+					time.Now().UTC())
+			})
+			if err != nil {
+				t.Fatalf("finalize canceled: %v", err)
+			}
+			record, err := st.GetRunRecord(ctx, tenant, run.Run.RunID)
+			if err != nil || record.Status != RunStatusCanceled {
+				t.Fatalf("run = %+v err=%v, want canceled", record, err)
+			}
+			if record.LastError != "" {
+				t.Fatalf("last_error = %q, want empty; a stop reason is not a failure", record.LastError)
+			}
+		})
+	}
+}
+
 func TestLifecycleStopSubtreeOverflowAndHTTPChild(t *testing.T) {
 	for name, st := range lifecycleBackends(t) {
 		t.Run(name, func(t *testing.T) {

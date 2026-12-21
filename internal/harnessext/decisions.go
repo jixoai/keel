@@ -1099,6 +1099,80 @@ func (b *DecisionBroker) CancelDecision(ctx context.Context, tenantID, sessionID
 	}, reason) > 0
 }
 
+// openDecisionLister is implemented by decision stores that can enumerate a
+// tenant's open rows after a keyset cursor. It is optional: a store without
+// tenant-wide reads simply has no recovery sweep (the normal stop path already
+// cancels by target).
+type openDecisionLister interface {
+	ListOpenDecisions(ctx context.Context, tenantID uuid.UUID, afterCreated time.Time, afterID uuid.UUID, limit int) ([]DecisionRow, error)
+}
+
+// maxDecisionReconcilePages bounds one tenant's recovery sweep. The page loop
+// makes progress past long-lived open decisions instead of starving on the first
+// page; 64 pages is a hard cap per tick, and the next tick resumes from the
+// beginning after its own cancellations have shrunk the set.
+const maxDecisionReconcilePages = 64
+
+// ReconcileCanceledRunDecisions is the bounded crash-recovery backstop for stop
+// requests that committed run.canceled after their process had already opened a
+// decision but before the target-scoped cancellation ran. It pages through
+// tenant's open rows, asks runCanceled about each row's Run (rows with no RunID
+// are left alone: they belong to a session, not to a Run), and cancels only
+// rows whose Run is already terminal-canceled. A newer Run's decision is never
+// touched because the callback is evaluated per Run id.
+//
+// It returns the number of decisions cancelled. Lookup failures are logged and
+// skipped so one transient read cannot abort the rest of the sweep.
+func (b *DecisionBroker) ReconcileCanceledRunDecisions(ctx context.Context, tenantID uuid.UUID, limit int, runCanceled func(context.Context, uuid.UUID) (bool, error)) (int, error) {
+	if b == nil || tenantID == uuid.Nil || limit <= 0 || runCanceled == nil {
+		return 0, nil
+	}
+	lister, ok := b.store.(openDecisionLister)
+	if !ok {
+		return 0, nil
+	}
+	cancelled := 0
+	var cursorCreated time.Time
+	var cursorID uuid.UUID
+	for page := 0; page < maxDecisionReconcilePages; page++ {
+		rows, err := lister.ListOpenDecisions(ctx, tenantID, cursorCreated, cursorID, limit)
+		if err != nil {
+			return cancelled, err
+		}
+		if len(rows) == 0 {
+			break
+		}
+		for _, row := range rows {
+			if row.Status != DecisionOpen || row.RunID == "" {
+				continue
+			}
+			runID, err := uuid.Parse(row.RunID)
+			if err != nil {
+				continue
+			}
+			stop, err := runCanceled(ctx, runID)
+			if err != nil {
+				b.log.Warn("reconcile canceled run decisions: read run",
+					"run_id", row.RunID, "decision_id", row.DecisionID, "err", err)
+				continue
+			}
+			if !stop {
+				continue
+			}
+			if b.CancelDecision(ctx, tenantID, row.SessionID, row.DecisionID,
+				"the run was canceled while this decision was open") {
+				cancelled++
+			}
+		}
+		last := rows[len(rows)-1]
+		cursorCreated, cursorID = last.CreatedAt, last.DecisionID
+		if len(rows) < limit {
+			break
+		}
+	}
+	return cancelled, nil
+}
+
 func (b *DecisionBroker) cancelOpenDecisions(ctx context.Context, tenantID, sessionID uuid.UUID, match func(DecisionRow) bool, reason string) int {
 	rows, err := b.store.List(ctx, tenantID, sessionID)
 	if err != nil {

@@ -650,6 +650,34 @@ func (b *sqliteBackend) markBackendUnavailable(ctx context.Context, tenantID uui
 
 // --- session info projection ---------------------------------------------
 
+// setSessionState records the collaboration lifecycle on the tenant session row.
+// It mirrors the PostgreSQL UPDATE exactly: an unknown session is ErrNoSession,
+// not a silently successful no-op.
+func (b *sqliteBackend) setSessionState(ctx context.Context, tenantID, sessionID uuid.UUID, state string) error {
+	if tenantID == uuid.Nil || sessionID == uuid.Nil {
+		return ErrNoSession
+	}
+	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`UPDATE sessions SET state = ?3, updated_at = ?4
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
+			tenantID.String(), sessionID.String(), state, microsNow())
+		if err != nil {
+			return fmt.Errorf("store: set session state: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNoSession
+		}
+		return nil
+	})
+	if errors.Is(err, ErrNoTenant) {
+		// PostgreSQL's UPDATE cannot see a foreign/missing tenant either; both
+		// backends answer the session-shaped not-found error.
+		return ErrNoSession
+	}
+	return err
+}
+
 func (b *sqliteBackend) getSessionInfo(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionInfo, error) {
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return SessionInfo{}, ErrNoSession

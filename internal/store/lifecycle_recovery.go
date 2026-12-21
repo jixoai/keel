@@ -253,8 +253,10 @@ func (s *Store) RecoverSpawnTimeouts(ctx context.Context, tenantID uuid.UUID, be
 		out := make([]StopTarget, 0)
 		// The placeholder Run's creation is the timeout clock, not
 		// sessions.updated_at (an unrelated session touch must not postpone it).
-		// A missing head falls back to the session row so corruption still ages
-		// out instead of leaking forever.
+		// The COALESCE fallback is only for a corrupt pending spawn with no
+		// head; that branch below is cleanup (spawn_state canceled, pointer
+		// cleared) and emits no run.canceled because there is no Run to
+		// terminalize. It is not a second timeout clock for healthy rows.
 		q := fmt.Sprintf(`SELECT s.session_id FROM sessions s
 			LEFT JOIN runs r ON r.tenant_id = s.tenant_id AND r.run_id = s.head_run_id
 			WHERE s.tenant_id = %s AND s.spawn_state = 'pending'

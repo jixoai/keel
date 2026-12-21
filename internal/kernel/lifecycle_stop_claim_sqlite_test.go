@@ -147,8 +147,39 @@ func TestSQLiteClaimPredicateExcludesStopAndQueuedHead(t *testing.T) {
 		if err := f.log.FinishLease(f.ctx, FinishRequest{Lease: lease}); err != nil {
 			t.Fatalf("finish canceled: %v", err)
 		}
+		run, err := f.st.GetRunRecord(f.ctx, f.tenant, lease.RunID)
+		if err != nil || run.Status != store.RunStatusCanceled {
+			t.Fatalf("run after finish = %+v err=%v, want canceled", run, err)
+		}
+		if run.LastError != "" {
+			t.Fatalf("canceled run last_error = %q, want empty (stop is not a failure)", run.LastError)
+		}
 		if _, err := f.log.ClaimScope(f.ctx, f.scope(), "w3", time.Minute); !errors.Is(err, ErrNoRunnable) {
 			t.Fatalf("claim canceled head = %v, want ErrNoRunnable", err)
+		}
+	})
+
+	t.Run("release of a canceling head leaves last_error empty", func(t *testing.T) {
+		f := newSQLiteLeaseFixture(t)
+		lease, err := f.log.ClaimScope(f.ctx, f.scope(), "w1", time.Minute)
+		if err != nil {
+			t.Fatalf("claim: %v", err)
+		}
+		if _, err := f.st.BeginStop(f.ctx, store.BeginStopRequest{
+			TenantID: f.tenant, RequestID: "release-canceling",
+			Scope: store.StopScope{Kind: store.StopScopeRun, RunID: &lease.RunID},
+		}); err != nil {
+			t.Fatalf("stop running: %v", err)
+		}
+		if err := f.log.ReleaseLease(f.ctx, f.scope(), lease.Token); err != nil {
+			t.Fatalf("release canceling: %v", err)
+		}
+		run, err := f.st.GetRunRecord(f.ctx, f.tenant, lease.RunID)
+		if err != nil || run.Status != store.RunStatusCanceled {
+			t.Fatalf("run after release = %+v err=%v, want canceled", run, err)
+		}
+		if run.LastError != "" {
+			t.Fatalf("released canceled run last_error = %q, want empty", run.LastError)
 		}
 	})
 }

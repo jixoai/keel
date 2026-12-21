@@ -891,7 +891,9 @@ func (s *Server) confirmMCPApp(w http.ResponseWriter, r *http.Request, tenantID,
 		wait = mcpAppConfirmMaxTimeout
 	}
 	// A fresh decision per call: "破坏性工具逐次确认" must not be bypassed by an
-	// app reusing its own request id.
+	// app reusing its own request id. The request is an app-UI action, not a
+	// model call inside a Run, so it has no RunID/AttemptID; stop leaves it
+	// alone and its own answer/timeout is the terminal path.
 	decision, _, err := s.cfg.Decisions.Open(r.Context(), harnessext.OpenDecisionRequest{
 		TenantID:  tenantID,
 		SessionID: sessionID,

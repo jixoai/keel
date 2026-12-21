@@ -106,9 +106,14 @@ func TestMCPApprovalAllowsOnlyAfterHumanAllow(t *testing.T) {
 	if !strings.Contains(decisions[0].Prompt, "filesystem/delete_file") {
 		t.Fatalf("prompt = %q, want the server/tool named", decisions[0].Prompt)
 	}
-	if _, found, err := provenance.Get(context.Background(),
-		mustUUID(t, scope.TenantID), mustUUID(t, scope.SessionID), mustUUID(t, decisions[0].DecisionID)); err != nil || !found {
+	record, found, err := provenance.Get(context.Background(),
+		mustUUID(t, scope.TenantID), mustUUID(t, scope.SessionID), mustUUID(t, decisions[0].DecisionID))
+	if err != nil || !found {
 		t.Fatalf("provenance row = (found=%v, err=%v), want an open audit row", found, err)
+	}
+	if record.RunID != scope.RunID || record.AttemptID != scope.AttemptID {
+		t.Fatalf("provenance attribution = run %q attempt %q, want %q/%q",
+			record.RunID, record.AttemptID, scope.RunID, scope.AttemptID)
 	}
 }
 

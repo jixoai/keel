@@ -319,6 +319,9 @@ func (s *Store) SetSessionState(ctx context.Context, tenantID, sessionID uuid.UU
 	default:
 		return fmt.Errorf("store: session state %q is not in the closed vocabulary", state)
 	}
+	if s.sqlite != nil {
+		return s.sqlite.setSessionState(ctx, tenantID, sessionID, state)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE sessions SET state = $3, updated_at = now()
 		  WHERE tenant_id = $1 AND session_id = $2`,

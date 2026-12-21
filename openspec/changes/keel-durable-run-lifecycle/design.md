@@ -301,7 +301,7 @@ CREATE TABLE stop_batches (
     tenant_id        uuid NOT NULL,
     stop_id          uuid NOT NULL,
     request_id       text NOT NULL,
-    scope_hash       text NOT NULL,       -- SHA-256(canonical JSON{scope_kind, resource_id, tenant_id})
+    scope_hash       text NOT NULL,       -- SHA-256(canonical JSON{route, scope_kind, resource_id, tenant_id})
     scope_kind       text NOT NULL,
     scope_run_id     uuid,
     scope_session_id uuid,
@@ -535,7 +535,7 @@ claim 在一个事务内按以下顺序执行；锁顺序为 tenant placement ad
 | `POST /v1/tenants/{id}/stop` | `tenant` | `tenant` |
 | `POST /v1/subagents/{id}/cancel` | 固定映射 `session_subtree`（child session） | 无 |
 
-路由路径 id 即该 scope 的资源：session 路由只能以路径 session 为 `scope_session_id`；run 路由以路径 run 为 `scope_run_id`（`root_run` 还要求路径 Run 的 `root_run_id = run_id`，否则 400，child later turn 应改用 `session_subtree` 或 spawn root 的 id）；tenant 路由以路径 tenant 为租户。`scope_hash = SHA-256(canonical JSON{scope_kind, resource_id, tenant_id})`，包含路由资源 id，因此同一 `requestId` 换路由/换 scope 都得到 409，不会错误复用。
+路由路径 id 即该 scope 的资源：session 路由只能以路径 session 为 `scope_session_id`；run 路由以路径 run 为 `scope_run_id`（`root_run` 还要求路径 Run 的 `root_run_id = run_id`，否则 400，child later turn 应改用 `session_subtree` 或 spawn root 的 id）；tenant 路由以路径 tenant 为租户。`scope_hash = SHA-256(canonical JSON{route, scope_kind, resource_id, tenant_id})`，route 是 `session|run|tenant|subagent`，因此同一 `requestId` 换路由、换 scope 或换资源都得到 409，不会错误复用。
 
 `/v1/subagents/{id}/cancel` 与 stop 路由同一语义与幂等：body MUST 带 `requestId`，路径 id 是 child session，映射固定 `session_subtree`（`scope_session_id=child`，不是 parent）；缺少 requestId 返回 400，未知 subagent 返回 404，同一 requestId 重放返回同一 `stop_id/epoch/targets`，同一 requestId 指向另一个 child/scope 返回 409。该路由同样进入 access matrix，并有“child 停止不误杀 parent/兄弟、重复调用不重复 epoch”的测试。
 
@@ -543,12 +543,12 @@ claim 在一个事务内按以下顺序执行；锁顺序为 tenant placement ad
 
 - `200 {stopId, epoch, status:"canceled", allTerminal:true, targets:[{runId, attemptId?, statusBefore, statusAfter, status, terminal}]}`：全部目标已终态；
 - `202 {stopId, epoch, status:"canceling", allTerminal:false, cancelWaitMs, targets:[...]}`：至少一个 running 目标已收到 canceling，但未在等待窗口内终态；
-- `409`: 相同 `requestId` 不同 `scope_hash`；
+- `409`: 相同 `requestId` 不同 `scope_hash`；session/subtree 的 session 属于 external backend 时为 `409 external_session`（不产生 stop batch；external session 没有 native Run，run 路由会 404）；
 - `404`: scope 的 session/run 不存在；`400`: 缺 requestId 或 `scope_route_mismatch`。
 
 `statusBefore/statusAfter` 是 `run_cancels` 里的历史事实（stop 提交时）；`status/terminal` 是响应时刻从 `runs` 重读的当前真值。重放同一 requestId 时历史字段不变，当前字段刷新；两者不得混用。服务端只对**本进程**注册的 attempt 等待 `cancelWait`（默认 5s，最大 30s）；远程目标不等待，直接 202。重复相同 requestId 返回同一 `stop_id/epoch` 与 target 身份。MUST NOT 在仍有非终态目标时返回 200 或声称全部已停止。
 
-**决策/审批**：approval/decision 记录打开时 MUST 持久化 `run_id`（及 `attempt_id`，若有）。Stop API MUST 按本次返回的 targets 调用 `CancelDecisions(targets)`：只取消 `run_id` 命中 target 且（若记录带 attempt）attempt 命中或 Run 终态的出入口；MUST NOT 再调用 session-wide `Decisions.CancelSession` 把同 session 的更新 Run 的问题一起取消。`run.canceled` 是 durable fallback：decision broker 重启/扫描时取消已 canceled Run 的 open decision。`decisionsCancelled` 返回 target-scoped 计数；run-scoped stop 与同 session 新 Run 的 open approval 有测试断言新 approval 保留。
+**决策/审批**：approval/decision 记录打开时 MUST 持久化 `run_id`（及 `attempt_id`，若有）。HTTP 的 app UI 确认、plugin action、plugin bridge 与 idle-only command 不属于某个 Run 的模型执行，按设计只带 session、不带 run_id，stop 不接管，它们由自身 answer/timeout 终结。Stop API MUST 按本次返回的 targets 调用 `CancelDecisions(targets)`：只取消 `run_id` 命中 target 且（若记录带 attempt）attempt 命中或 Run 终态的出入口；MUST NOT 再调用 session-wide `Decisions.CancelSession` 把同 session 的更新 Run 的问题一起取消。`run.canceled` 是 durable fallback：`keel serve` 在 recovery supervisor 启动扫描后运行一个有界 reconcile（启动一次 + 周期，`KEEL_DECISION_RECONCILE_INTERVAL`，默认 30s），按租户列举 open decision，逐条查其 `run_id` 的当前 Run 行；仅当 Run 已是 `canceled` 时调用 `CancelDecision`，无 `run_id` 的 session 问题不碰。这样崩溃窗口（Run 已 canceled、targeted 取消失败）也收敛，且不会误杀同 session 新 Run 的 approval。`decisionsCancelled` 返回 target-scoped 计数；run-scoped stop 与同 session 新 Run 的 open approval 有测试断言新 approval 保留。
 
 ### 5.2 事件注册与 payload
 
