@@ -27,7 +27,7 @@ import { Button, Card, CardContent, CardHeader, Empty, Field, Input, Spinner, co
   corners,
   overlay,} from "../ui/kit";
 import { store } from "../data/store";
-import { fieldHeightProp, touchStyle } from "./books/common";
+import { touchStyle } from "./books/common";
 
 /** One quiet strip above the form: a success/notice or a refusal that belongs
  * to the whole gate rather than one field. */
@@ -253,7 +253,6 @@ export function LoginScreen() {
                 <Input
                   testID="login-username"
                   size="field"
-                  height={fieldHeightProp()}
                   value={username()}
                   onChange={(value) => username.set(value)}
                   invalid={fieldError() !== null}
@@ -265,7 +264,6 @@ export function LoginScreen() {
                 <Input
                   testID="login-password"
                   size="field"
-                  height={fieldHeightProp()}
                   value={password()}
                   onChange={(value) => password.set(value)}
                   masked
@@ -299,7 +297,6 @@ export function LoginScreen() {
                 <Input
                   testID="bootstrap-token"
                   size="field"
-                  height={fieldHeightProp()}
                   value={setupToken()}
                   onChange={(value) => setupToken.set(value)}
                   invalid={fieldError() !== null}
@@ -311,7 +308,6 @@ export function LoginScreen() {
                 <Input
                   testID="bootstrap-username"
                   size="field"
-                  height={fieldHeightProp()}
                   value={setupUsername()}
                   onChange={(value) => setupUsername.set(value)}
                   placeholder={t("login.bootstrap.usernamePlaceholder")}
@@ -322,7 +318,6 @@ export function LoginScreen() {
                 <Input
                   testID="bootstrap-password"
                   size="field"
-                  height={fieldHeightProp()}
                   value={setupPassword()}
                   onChange={(value) => setupPassword.set(value)}
                   masked
@@ -334,7 +329,6 @@ export function LoginScreen() {
                 <Input
                   testID="bootstrap-confirm"
                   size="field"
-                  height={fieldHeightProp()}
                   value={setupConfirm()}
                   onChange={(value) => setupConfirm.set(value)}
                   masked
@@ -367,7 +361,6 @@ export function LoginScreen() {
                 <Input
                   testID="change-current"
                   size="field"
-                  height={fieldHeightProp()}
                   value={currentPassword()}
                   onChange={(value) => currentPassword.set(value)}
                   masked
@@ -380,7 +373,6 @@ export function LoginScreen() {
                 <Input
                   testID="change-new"
                   size="field"
-                  height={fieldHeightProp()}
                   value={newPassword()}
                   onChange={(value) => newPassword.set(value)}
                   masked
@@ -392,7 +384,6 @@ export function LoginScreen() {
                 <Input
                   testID="change-confirm"
                   size="field"
-                  height={fieldHeightProp()}
                   value={confirmPassword()}
                   onChange={(value) => confirmPassword.set(value)}
                   masked

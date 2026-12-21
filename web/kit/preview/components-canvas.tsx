@@ -200,15 +200,13 @@ type OverlayOpenGetter = () => boolean | undefined;
 /** Preview-local controlled state for the Select demo: choosing an option updates the trigger title. In the transformed canvas an anchored popup is requested in the untransformed bay instead of opening at the wrong coordinates. */
 function PreviewSelect(props: { entryId: string; Component: PreviewComponent; scenarioProps: Record<string, unknown>; overlayOpen?: OverlayOpenGetter; anchoredRequest?: (entryId: string) => void }) {
   const Component = props.Component;
-  const initial = typeof props.scenarioProps.value === "string" ? props.scenarioProps.value : typeof props.scenarioProps.defaultValue === "string" ? props.scenarioProps.defaultValue : null;
+  const initial = typeof props.scenarioProps.value === "string" ? props.scenarioProps.value : null;
   const selected = signal<string | null>(initial);
-  const scenarioProps = { ...props.scenarioProps };
-  delete scenarioProps.defaultValue;
   return <View style={{ alignItems: "stretch" }}>
     <Component
-      {...scenarioProps}
+      {...props.scenarioProps}
       open={props.anchoredRequest ? false : props.overlayOpen?.()}
-      onOpenChange={(event: { open: boolean }) => { if (props.anchoredRequest && event.open) props.anchoredRequest(props.entryId); }}
+      onOpenChange={(open: boolean) => { if (props.anchoredRequest && open) props.anchoredRequest(props.entryId); }}
       testID="canvas-select-demo"
       value={selected()}
       onChange={(value: string | null) => selected.set(value)}

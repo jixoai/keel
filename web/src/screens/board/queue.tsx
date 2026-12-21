@@ -65,7 +65,7 @@ import {
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import { workNavigation } from "../../data/work-navigation";
-import { copyText, fieldHeightProp, isMobile, PageEmpty, PressRow, StateNote, touchStyle } from "../books/common";
+import { copyText, isMobile, PageEmpty, PressRow, StateNote, touchStyle } from "../books/common";
 import {
   boardDialog,
   channelManageOpen,
@@ -284,7 +284,6 @@ function ChannelSwitcher() {
           value={active()}
           placeholder={t("board.channel.all")}
           size="field"
-          height={fieldHeightProp()}
           accessibilityLabel={t("board.channel.switchA11y")}
           onChange={(value) => applyBoardQuery({ channel: value ?? "" })}
         />
@@ -365,7 +364,6 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
             placeholder={t("board.filter.allProjects")}
             disabled={props.disabled}
             size="field"
-            height={fieldHeightProp()}
             accessibilityLabel={t("board.filter.projectA11y")}
             onChange={(value) => applyBoardQuery({ project: value ?? "" })}
           />
@@ -379,7 +377,6 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           placeholder={t("board.filter.allLabels")}
           disabled={props.disabled}
           size="field"
-          height={fieldHeightProp()}
           accessibilityLabel={t("board.filter.labelA11y")}
           onChange={(value) => {
             const raw = value ?? "";
@@ -400,7 +397,6 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           placeholder={t("board.filter.allCreators")}
           disabled={props.disabled}
           size="field"
-          height={fieldHeightProp()}
           accessibilityLabel={t("board.filter.ownerA11y")}
           onChange={(value) => applyBoardQuery({ owner: value ?? "" })}
         />
@@ -413,7 +409,6 @@ function FilterBar(props: { query: BoardQuery; disabled?: boolean }) {
           placeholder={t("board.filter.allAssignees")}
           disabled={props.disabled}
           size="field"
-          height={fieldHeightProp()}
           accessibilityLabel={t("board.filter.forA11y")}
           onChange={(value) => applyBoardQuery({ for: value ?? "all" })}
         />

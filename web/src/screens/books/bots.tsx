@@ -29,6 +29,7 @@ import {
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
+  Combobox,
   IconButton,
   ScrollArea,
   Segmented,
@@ -54,7 +55,6 @@ import {
   tracking,} from "../../ui/kit";
 import { Icon } from "../../ui/icons";
 import { runStateText, sessionState } from "../../ui/run-state";
-import { ProviderLogo } from "../../ui/provider-logo";
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import { canCreateBotIdentity, identityAccess } from "../../data/identity-access";
@@ -792,7 +792,6 @@ function BotWorkSection() {
             if (value) botAccess.setBotField("modelKind", value);
           }}
           accessibilityLabel={t("identity.bots.column.kind")}
-          height={fieldHeightProp()}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {t("identity.bots.work.kindHint")}
@@ -800,34 +799,23 @@ function BotWorkSection() {
       </View>
       <View style={{ flexDirection: "column", gap: space.xs }}>
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>{t("identity.bots.column.model")}</Text>
-        <Select
+        {/* S3 B2 residual: sg Select has no triggerLeading/renderItemLeading slots;
+            the provider logo marks moved out of the field (recorded in the B2 PR
+            as an upstream request for #115/generic leading slots). */}
+        <Combobox
           testID="bot-default-model"
+          inputTestID="bot-default-model-input"
           size="field"
           items={modelItems()}
-          value={modelKeyOf(draft()?.defaultModel)}
+          value={modelKeyOf(draft()?.defaultModel) ? [modelKeyOf(draft()?.defaultModel)] : []}
           disabled={!canManage() || modelItems().length === 0}
-          searchable
-          searchPlaceholder={t("identity.bots.work.searchModel")}
-          triggerLeading={
-            <ProviderLogo
-              providerId={draft()?.defaultModel?.providerId || bot()?.defaultModel.providerId}
-              size="sm"
-              testID="bot-default-model-logo"
-            />
-          }
-          renderItemLeading={(entry) => (
-            <ProviderLogo
-              providerId={modelOfKey(entry.value)?.providerId}
-              size="sm"
-              testID={`bot-default-model-option-logo-${entry.value}`}
-            />
-          )}
-          onChange={(value) => {
-            const model = value ? modelOfKey(value) : undefined;
+          placeholder={t("identity.bots.work.searchModel")}
+          onChange={(values) => {
+            const model = values[0] ? modelOfKey(values[0]) : undefined;
             if (model) botAccess.setBotDefaultModel(model);
           }}
           accessibilityLabel={t("identity.bots.column.model")}
-          height={fieldHeightProp()}
+          cleanable={false}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {t("identity.bots.work.modelHint")}{" "}
@@ -853,7 +841,6 @@ function BotWorkSection() {
           disabled={!canManage()}
           onChange={(value) => botAccess.setBotReasoning(value ?? "")}
           accessibilityLabel={t("identity.bots.work.reasoning")}
-          height={fieldHeightProp()}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {t("identity.bots.work.reasoningHint")}
@@ -919,7 +906,6 @@ function BotCapabilitiesSection() {
             placeholder={t("identity.bots.capabilities.searchPlaceholder")}
             accessibilityLabel={t("identity.bots.capabilities.searchLabel")}
             size="field"
-            height={fieldHeightProp()}
             style={{ width: "100%" }}
           />
         </View>
@@ -1127,7 +1113,6 @@ function BotCapabilityRowsPhone(props: { rows: BotOption[]; canManage: boolean }
                     value={row().allowed ? "allow" : "narrow"}
                     onChange={(value) => botAccess.setHarnessAllowed(row().key, value === "allow")}
                     accessibilityLabel={t("identity.bots.grant.controlLabel", { label: row().label })}
-                    height={fieldHeightProp()}
                   />
                 </If>
               </View>
@@ -1654,7 +1639,6 @@ function BotLedgerSheet() {
                 checked={botConfirmHigh()[change().key ?? ""] === true}
                 onChange={(checked) => botConfirmHigh.update((map) => ({ ...map, [change().key ?? ""]: checked }))}
                 label={`我确认「${change().label}」的「${change().to}」（高危）`}
-                style={touchStyle()}
               />
             )}
           </Each>
@@ -1707,7 +1691,6 @@ function BotIssueDialog() {
           placeholder={t("identity.bots.keys.issueLabelPlaceholder")}
           accessibilityLabel={t("identity.bots.keys.issueLabelA11y")}
           size="field"
-          height={fieldHeightProp()}
         />
         <If when={botAccess.botActionError() !== null}>
           <StateNote tone="danger" icon="alert" text={botAccess.botActionError() ?? ""} />
@@ -1869,21 +1852,21 @@ function BotRebindDialog() {
     >
       <View style={{ flexDirection: "column", gap: space.md }}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>归属账号</Text>
-        <Select
+        <Combobox
           testID="bot-rebind-account"
+          inputTestID="bot-rebind-account-input"
           size="field"
           items={accounts().map((entry) => ({
             value: entry.accountId,
             title: `${entry.displayName || entry.username} · ${entry.kind === "bot" ? "Bot" : "人"}`,
           }))}
-          value={account()}
-          searchable
-          onChange={(value) => {
-            botRebindAccount.set(value ?? "");
+          value={account() ? [account()] : []}
+          onChange={(values) => {
+            botRebindAccount.set(values[0] ?? "");
             botRebindProfile.set("");
           }}
           accessibilityLabel="归属账号"
-          height={fieldHeightProp()}
+          cleanable={false}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>身份档案（账号 + 人设）</Text>
         <Select
@@ -1894,7 +1877,6 @@ function BotRebindDialog() {
           disabled={accountProfiles().length === 0}
           onChange={(value) => botRebindProfile.set(value ?? "")}
           accessibilityLabel="身份档案"
-          height={fieldHeightProp()}
         />
         <If when={accountProfiles().length === 0}>
           <StateNote
@@ -2100,7 +2082,6 @@ function BotCreateDialog() {
             accessibilityLabel={t("identity.bot.create.name")}
             disabled={botCreateBusy()}
             size="field"
-            height={fieldHeightProp()}
           />
         </Field>
         <Field label={t("identity.bot.create.username")} hint={t("identity.bot.create.usernameHint")}>
@@ -2112,7 +2093,6 @@ function BotCreateDialog() {
             accessibilityLabel={t("identity.bot.create.username")}
             disabled={botCreateBusy()}
             size="field"
-            height={fieldHeightProp()}
           />
         </Field>
         <Field label={t("identity.bot.create.persona")} hint={t("identity.bot.create.personaHint")}>
@@ -2133,37 +2113,22 @@ function BotCreateDialog() {
             disabled={botCreateBusy()}
             onChange={(value) => botCreateKind.set(value ?? "text")}
             accessibilityLabel={t("identity.bot.create.modelKind")}
-            height={fieldHeightProp()}
           />
         </Field>
         <Field
           label={t("identity.bot.create.defaultModel")}
           hint={modelItems().length === 0 ? t("identity.bot.create.defaultModelHint") : undefined}
         >
-          <Select
+          <Combobox
             testID="bot-create-model"
+            inputTestID="bot-create-model-input"
             size="field"
             items={modelItems()}
-            value={botCreateModel()}
-            searchable
+            value={botCreateModel() ? [botCreateModel()] : []}
             disabled={modelItems().length === 0 || botCreateBusy()}
-            triggerLeading={
-              <ProviderLogo
-                providerId={modelOfKey(botCreateModel())?.providerId}
-                size="sm"
-                testID="bot-create-model-logo"
-              />
-            }
-            renderItemLeading={(entry) => (
-              <ProviderLogo
-                providerId={modelOfKey(entry.value)?.providerId}
-                size="sm"
-                testID={`bot-create-model-option-logo-${entry.value}`}
-              />
-            )}
-            onChange={(value) => botCreateModel.set(value ?? "")}
+            onChange={(values) => botCreateModel.set(values[0] ?? "")}
             accessibilityLabel={t("identity.bot.create.defaultModel")}
-            height={fieldHeightProp()}
+            cleanable={false}
           />
         </Field>
         <StateNote tone="info" icon="info" text={t("identity.bot.create.emptyListNote")} />

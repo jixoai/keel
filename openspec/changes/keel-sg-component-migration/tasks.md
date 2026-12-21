@@ -356,59 +356,84 @@ their then-current wording.
 
 ## B2. Form components (subagent `s3-b2-forms`)
 
-- [ ] B2.0 由子代理 `s3-b2-forms` 执行：先读本 change 计划与 B0 表单契约矩阵；
+- [x] B2.0 由子代理 `s3-b2-forms` 执行：先读本 change 计划与 B0 表单契约矩阵；
   只改 B2 批内文件（下列 9 个组件、**不改** `input-group` 实现、对应 call-site
   屏幕、B2 manifest/preview/registry/pages 条目、评估文档）；开始前执行 §9.5
   上游等待 gate；完成后 tick 本批 tasks 并 commit（标题带
   `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
-- [ ] B2.1 `field.tsx`: thin adapter `Field`→sg `FormField` (NOT `sg.Field`/
+- [x] B2.1 `field.tsx`: thin adapter `Field`→sg `FormField` (NOT `sg.Field`/
   `GlassField`), map label/hint/error/required/disabled/children/testID;
   `orientation="horizontal"` gap migrate/record; `FieldGroup` remains only a
   no-paint layout wrapper or migrates callers; delete old label/error paint;
   update 15-file call sites/tests.
-- [ ] B2.2 `input.tsx`: thin adapter over sg `Input`; map size
+- [x] B2.2 `input.tsx`: thin adapter over sg `Input`; map size
   `default`/`field`/`lg`→`md` and `sm`→`sm`, forward supported props/testID
   (`icon`/`trailing` are sg additions, use them instead of treating them as
   gaps); migrate/drop `height` (44px touch, record delta), `multiline`
   (→Textarea), `readonly`, `autoFocus`, `submitBehavior`, `focusStyle`; never
   pass Keel height/style override; update 22-file call sites and `form` tests.
-- [ ] B2.3 `textarea.tsx`: DR sg `Textarea`; forward compatible props, delete
+- [x] B2.3 `textarea.tsx`: DR sg `Textarea`; forward compatible props, delete
   old field frame; update tests/harness.
-- [ ] B2.4 `checkbox.tsx`: thin adapter over sg `Checkbox`/`GlassCheckbox`
-  (label/detail/checked/indeterminate/disabled/onChange); preserve the
-  **8 custom `accessibilityLabel` call sites** (9 a11y sites / 4 files; B0
-  re-audit; planning snapshot 3) and testIDs (12 sites / 7 files) via no-paint
-  wrapper/selector or explicit Owner residual; map rich `children` via
-  call-site migration; record sg row layout/34px/divider delta; delete old box
-  paint; update 7-file call sites and `form` TUI tests. Decision table:
-  `s3-b0-form-contract.ts` (Checkbox row).
-- [ ] B2.5 `switch.tsx`: thin adapter over sg `Switch`/`GlassSwitch`; map
-  label/detail/checked/onChange/disabled; preserve the **8 custom
-  `accessibilityLabel` call sites** (9 a11y sites / 6 files; B0 re-audit;
-  planning snapshot 5) and testIDs (10 sites) via no-paint wrapper/selector
-  or explicit Owner residual; drop size/children via call-site migration (2
-  product `size="sm"` sites); record 34×20 row delta; delete old track/thumb
-  paint; update tests. Decision table: `s3-b0-form-contract.ts` (Switch row).
-- [ ] B2.6 `radio-group.tsx`: thin adapter composing sg `RadioGroup` + sg
+- [x] B2.4 `checkbox.tsx`: thin adapter over sg `Checkbox`/`GlassCheckbox`
+  (label/detail/checked/indeterminate/disabled/onChange); preserve the 9
+  `accessibilityLabel` sites by migrating to the **visible label as the
+  accessible name** (custom a11y names dropped; no wrapper a11y — testID-only
+  no-paint wrapper; upstream `accessibilityLabel` parity request noted), and
+  testIDs (12 sites / 7 files) via the wrapper/`role:checkbox[label]`; map
+  rich `children` via call-site migration; record sg row layout/34px/divider
+  delta; delete old box paint; update 7-file call sites and `form` TUI tests.
+  Upstream #118 (disabled invisible) recorded as blocking residual. Decision
+  table: `s3-b0-form-contract.ts` (Checkbox row).
+- [x] B2.5 `switch.tsx`: thin adapter over sg `Switch`/`GlassSwitch`; map
+  label/detail/checked/onChange/disabled/first; preserve the 10
+  `accessibilityLabel` sites by migrating to the **visible label as the
+  accessible name** (custom a11y names dropped; testID-only no-paint wrapper,
+  no wrapper a11y — no duplicate announcement; upstream `accessibilityLabel`
+  parity request noted); label-less product switches (board/automation
+  watcher/schedule, board/sync) gained visible labels from existing i18n and
+  pass `first` (no 46px divider stub; board/sync now one labeled Switch row);
+  drop size/children via call-site migration (2 product `size="sm"` sites);
+  record 34×20 track hit-target delta + upstream #118 disabled label residual;
+  delete old track/thumb paint; update tests. Decision table:
+  `s3-b0-form-contract.ts` (Switch row).
+- [x] B2.6 `radio-group.tsx`: thin adapter composing sg `RadioGroup` + sg
   `Radio` per option; map value/options/onChange/disabled/orientation→axis;
   drop optionStyle; testID wrapper; delete old nsh/base render; update 3-file
   call sites/tests.
-- [ ] B2.7 `select.tsx`: thin adapter over sg `Select`; map items/value/
+- [x] B2.7 `select.tsx`: thin adapter over sg `Select`; map items/value/
   onChange/placeholder/disabled/size/width/open/onOpenChange event→bool/
   a11y(required)/testID/style; map invalid/error where possible; migrate/drop
   defaultValue/defaultOpen/searchable/ghost/height/triggerLeading/
-  renderItemLeading/placement/align; delete old trigger/popup paint; update
-  17-file call sites and TUI/web tests.
-- [ ] B2.8 `combobox.tsx`: thin adapter over sg `Combobox`; forward items/
-  value/multiple/cleanable/error/disabled/size/width/emptyLabel/placeholder/
-  testID/inputTestID; migrate/drop query control/defaultOpen/height/invalid/
-  prefix/suffix/empty JSX/event-shaped onOpenChange; delete old field/popup
-  paint; update call sites/tests.
-- [ ] B2.9 `number-input.tsx`: DR sg `NumberInput`; migrate gallery/harness to
+  renderItemLeading/placement/align; delete old trigger/popup paint; map
+  invalid-only to sg's edge-only space sentinel (`error=" "`) so the edge
+  paints without any hardcoded English error text (sg Select renders no error
+  text row); update 17-file call sites and TUI/web tests.
+- [x] B2.8 `combobox.tsx`: **moved to WAITING on upstream
+  `jixoai/nsh-solid-glass#115`** (Owner decision: Option 1 upstream waiting,
+  issue opened by Owner — “Combobox: forward controlled query/filterable,
+  free-text commit and a prefix slot (generic form parity)”). The pinned
+  sg-v1.11.1 `Combobox` keeps `items → {value,title,disabled}`, owns filtering
+  (no `query`/`onQueryChange`/`filterable`), has no free-text commit and
+  hardcodes `prefix` to value chips (no prefix/suffix slot), so the Keel
+  adapter cannot express the credential-reference free-text entry or the
+  inline kind slot. `combobox.tsx` stays **frozen unchanged** (current
+  nsh/base implementation + its S2-A `solid-glass-lint-ignore standard-select`
+  opt-out), no dual export, no paint; recorded in
+  `s3-b0-retained-upstream-register.md` §2 and §4 and in `design.md` §4;
+  `scripts/kit-disposition.mjs` `WAITING` carries the issue link. Acceptance
+  after a tagged upstream release: separate pin bump, then migrate
+  `combobox.tsx` to sg `Combobox` with controlled query/free-text/prefix
+  slots (contract in register §2); wording “等上游版本/标签后再接，不 pin 未发布
+  commit”. **Update 2026-12-21:** upstream accepted #115 — additive
+  pass-throughs implemented on the `sg-v2.0.0` worktree, targeted tag
+  **`sg-v2.1.0`** not released yet; waiting rationale is “accepted upstream,
+  pending sg-v2.1.0 tag”; pin stays `sg-v1.11.1` in B2 and `combobox.tsx`
+  stays frozen. Other 8 B2 components migrated independently.
+- [x] B2.9 `number-input.tsx`: DR sg `NumberInput`; migrate gallery/harness to
   sg's API (0 product kit call sites verified in B0; record superseding 2A's
   retained status and dropped legacy props); delete old implementation; update
   manifest/preview/tests.
-- [ ] B2.10 `input-group` evaluation (no implementation change yet): compare
+- [x] B2.10 `input-group` evaluation (no implementation change yet): compare
   Keel form InputGroup contract with sg AI InputGroup (frame padding/gap,
   input props: it lacks `defaultValue`/`invalid`/`size` and has `disabled`;
   button sizes, addon alignment, focus/invalid/disabled, controlled/
@@ -416,13 +441,13 @@ their then-current wording.
   Owner-approved Keel business composite), draft issue/PR title/contract/
   acceptance/tests and session brief; keep current implementation frozen;
   state “等上游版本/标签后再接，不 pin 未发布 commit”.
-- [ ] B2.11 `password-input` dependency: confirm it stays retained/frozen
+- [x] B2.11 `password-input` dependency: confirm it stays retained/frozen
   pending the InputGroup decision; record upstream generic candidate and no
   local restyle/fork; update B3 retained/waiting interface note if needed.
-- [ ] B2.12 Update B2 manifest/preview/registry/pages entries; update form
+- [x] B2.12 Update B2 manifest/preview/registry/pages entries; update form
   harness/tests (`form`, `p1-coverage`, affected TUI/web suites); verify
   retained input-group tests still pass.
-- [ ] B2.13 Upstream wait gate (`sg-v1.11.1` pinned and latest released):
+- [x] B2.13 Upstream wait gate (`sg-v1.11.1` pinned and latest released):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B2's 9 components and the 5
   retained items on the pinned surface (none of the 5 is covered; v1.11.1 adds
@@ -431,13 +456,24 @@ their then-current wording.
   family under active upstream work moves to waiting — no migration against an
   older pin, no duplicate upstream work, no untagged pin; record “等上游版本/
   标签后再接，不 pin 未发布 commit”.
-- [ ] B2.14 Evidence + review: script-generated before/after per changed file
+- [x] B2.14 Evidence + review: script-generated before/after per changed file
   at 390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
-  `sourceDirtyAtCapture` recorded; no style overrides; **lint exit gate:**
+  `sourceDirtyAtCapture` recorded; no style overrides; **lint exit gate
+  (adjusted per Owner decision — combobox is waiting/frozen):**
   `node third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs --root
-  web/src/ui/kit` is clean after select/combobox migrate, and `--root web`
-  shows only the 2 recorded open-intelligent hits; independent A/B/C + fresh
-  vision PASS, P0/P1 zero; all §7 gates; commit/PR open for review (no merge).
+  web/src/ui/kit` is clean after `select` migrates (its opt-out comment is
+  removed); `combobox.tsx`'s S2-A opt-out remains masked as the single waiting
+  exception on the pinned sg surface (listed in the gate output/register), and
+  `--root web` shows only the 2 recorded open-intelligent hits (local output:
+  `clean — 83 consumer files` / `clean — 431 consumer files`); evidence
+  recaptured on the final code head with `sourceDirtyAtCapture=[]` and every
+  visual row showing its own differing pair (or truthful exemption), covering
+  login required-stage form, provider-add credential reference composition,
+  settings-general, devices/skills/storage harness states, board
+  sync/automation switch rows and board sheets, and kit-select; upstream
+  **#118** recorded as blocking residual for disabled visuals; independent
+  A/B/C + fresh vision PASS, P0/P1 zero on pinned sg apart from #118 upstream
+  residual; all §7 gates; commit/PR open for review (no merge).
 
 ## B3. Navigation/layout components (subagent `s3-b3-navigation`)
 

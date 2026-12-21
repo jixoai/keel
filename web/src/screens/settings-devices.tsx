@@ -703,18 +703,14 @@ function AddDeviceDialog() {
             testID="settings-devices-add-address"
           />
         </Field>
-        <Field
+        <Switch
           label={t("settings.devices.add.skipProbe")}
-          hint={t("settings.devices.add.skipProbeHint")}
-          orientation="horizontal"
-        >
-          <Switch
-            checked={draft().skipProbe}
-            onChange={(checked) => addDeviceDraft.set({ ...draft(), skipProbe: checked })}
-            disabled={draft().busy}
-            testID="settings-devices-add-skip"
-          />
-        </Field>
+          detail={t("settings.devices.add.skipProbeHint")}
+          checked={draft().skipProbe}
+          onChange={(checked) => addDeviceDraft.set({ ...draft(), skipProbe: checked })}
+          disabled={draft().busy}
+          testID="settings-devices-add-skip"
+        />
         <If when={draft().error !== null}>
           <Text testID="settings-devices-add-error" style={{ fontSize: typeScale.sm, color: color.danger }}>
             {draft().error ?? ""}

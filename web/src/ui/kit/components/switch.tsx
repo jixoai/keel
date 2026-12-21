@@ -1,86 +1,61 @@
-// C2 · Switch — shadcn/ui `Switch` on NSH's native `nsh/base` Switch (the
-// switch role, keyboard activation, disabled state and AT value are native; the
-// track and thumb are the kit's tokens).
+// C2 · Switch — issue #528 S3 B2: Solid Glass `Switch` (`GlassSwitch`)
+// behind a thin Keel adapter.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | checked | boolean? | false | the app owns the value |
-// | onChange | (checked: boolean) => void? | – | press asks for the opposite |
-// | disabled | boolean? | false | no presses, dimmed, unfocusable |
-// | size | "sm" \| "default" | "default" | 28×16 / 32×18 px |
-// | label | string? | – | text after the track (read by AT as the switch's name) |
-// | children | JSX.Element? | – | richer label content |
-// | accessibilityLabel | string? | label | what screen readers say |
-// | testID | string? | – | `id:` selector for tests |
+// sg's row (label + optional detail, the 34×20 track trailing, 10pt vertical
+// padding and top divider) is the face; the old Keel 32×18 / 28×16 track is
+// deleted and the 34×20 row delta is accepted (recorded in the change docs).
 //
-// States: off · on (primary track, thumb moved) · disabled (dimmed, rejects
-// presses). TUI: the native switch renders `[on ]` / `[off]` in place of the
-// track, so the state is readable in tests.
-import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text } from "nsh";
-import { Switch as NativeSwitch } from "nsh/base";
-import { color, radius, space, typeScale } from "../tokens";
-import { glassGroove, glassKnob, glassPrimary } from "./styles";
-
-export type SwitchSize = "sm" | "default";
+// Legacy API → sg Switch mapping:
+// - `checked`/`onChange`/`disabled`/`label` forward; `detail` and `first` are
+//   sg additions (forwarded).
+// - `size` is removed (2 product `size="sm"` sites dropped; sg has one row).
+// - `children` is removed (0 product call sites).
+// - `testID`: sg's row exposes no testID. A no-paint `View` wrapper carries
+//   only `testID` (and caller layout `style`); it carries no accessibility
+//   label, so the native switch role is the one accessible node.
+// - `accessibilityLabel`: removed. sg GlassSwitch names the role from its
+//   visible `label` only (it has no accessibilityLabel prop), so the visible
+//   label is the accessible name. Label-less product Switch sites gained a
+//   visible label from existing i18n copy (board watcher/schedule action,
+//   board sync row) or count as standalone rows with `first`; custom names
+//   that differed are dropped to the visible name and recorded as an upstream
+//   parity request.
+// - `first`: forwarded; standalone action-row switches pass `first={true}` so
+//   sg's row divider is not painted above a trailing switch.
+// - `style` is forwarded to the wrapper (caller layout only; 5 sites passed
+//   `touchStyle()` — layout minHeight, no paint).
+//
+// Deleted: the Keel track/thumb paint (glassPrimary/glassGroove/glassKnob,
+// 28/32px geometry, translate transform, hover/disabled styles) and the old
+// label Text.
+import type { ViewStyle } from "nsh";
+import { View } from "nsh";
+import { Switch as GlassSwitch } from "../../solid-glass";
 
 export function Switch(props: {
   checked?: boolean;
   onChange?: (checked: boolean) => void;
   disabled?: boolean;
-  size?: SwitchSize;
   label?: string;
-  children?: JSX.Element;
-  accessibilityLabel?: string;
+  detail?: string;
+  first?: boolean;
   testID?: string;
-  style?: StyleProp<ViewStyle>;
+  style?: ViewStyle;
 }) {
-  const size = () => props.size ?? "default";
-  const travel = () => (size() === "sm" ? 12 : 14);
-  const thumb = () => (size() === "sm" ? 14 : 16);
-  return (
-    <NativeSwitch
-      testID={props.testID}
-      checked={props.checked}
+  const control = (
+    <GlassSwitch
+      label={props.label ?? ""}
+      detail={props.detail}
+      checked={props.checked ?? false}
+      onChange={(next: boolean) => props.onChange?.(next)}
       disabled={props.disabled}
-      onChange={(event) => props.onChange?.(event.checked)}
-      accessibilityLabel={props.accessibilityLabel ?? props.label}
-      trackStyle={{
-        width: size() === "sm" ? 28 : 32,
-        height: size() === "sm" ? 16 : 18,
-        borderRadius: radius.pill,
-        borderCurve: "continuous",
-        padding: 1,
-        justifyContent: "center",
-        ...(props.checked ? glassPrimary() : glassGroove()),
-      }}
-      thumbStyle={{
-        width: thumb(),
-        height: thumb(),
-        borderRadius: radius.pill,
-        borderCurve: "continuous",
-        ...glassKnob(),
-        transform: props.checked ? `translateX(${travel()}px)` : "translateX(0px)",
-        transitionProperty: "transform, background-color",
-        transitionDuration: 120,
-        transitionTimingFunction: "ease-out",
-      }}
-      hoverStyle={{ opacity: 0.92 }}
-      disabledStyle={{ opacity: 0.5 }}
-      style={[{ flexDirection: "row", alignItems: "center", gap: space.md }, props.style ?? null]}
-    >
-      {props.label !== undefined ? (
-        <Text
-          style={{
-            fontSize: typeScale.base,
-            color: props.disabled ? color.mutedForeground : color.foreground,
-          }}
-        >
-          {props.label}
-        </Text>
-      ) : null}
-      {props.children}
-    </NativeSwitch>
+      first={props.first}
+    />
+  );
+  if (props.testID === undefined && props.style === undefined) return control;
+  return (
+    <View testID={props.testID} style={props.style}>
+      {control}
+    </View>
   );
 }

@@ -121,7 +121,7 @@ test("TUI: 添加 Provider——预设区域切换后地址跟随，自定义无
   await app.waitFor("id:provider-add-id");
   await app.type("id:provider-add-id", "local-test");
   await app.type("id:provider-add-name", "Local Test");
-  await app.press("label:本机服务无需密钥");
+  await app.press("id:provider-add-no-key >> role:checkbox");
   await app.press("id:provider-add-continue");
   await app.waitFor("id:provider-add-seed-model");
   await app.type("id:provider-add-seed-model", "local-model");
@@ -129,7 +129,7 @@ test("TUI: 添加 Provider——预设区域切换后地址跟随，自定义无
 
   // The fixture probe answers the live line-up; the models step selects one.
   await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
-  await app.press("id:provider-add-model-deepseek-v4.1-pro");
+  await app.press("id:provider-add-model-deepseek-v4.1-pro >> role:checkbox");
   expect(app.texts().join("\n")).toContain("已选 1 / 4");
   await app.press("id:provider-add-finish");
   await app.waitFor("id:provider-add-success-title");
@@ -169,7 +169,7 @@ test("TUI: 添加 Provider——重复 id 与重复地址就地报错，不进�
 
   // Acknowledging the collision lets the flow continue (the same-service,
   // different-key case).
-  await app.press("id:provider-add-endpoint-ack");
+  await app.press("id:provider-add-endpoint-ack >> role:checkbox");
   await app.press("id:provider-add-next");
   await app.waitFor("id:provider-add-id");
 });
@@ -597,13 +597,13 @@ test("TUI: 添加 Provider——本机 no-key 预设卡片已配置，配置对�
   expect(app.value("id:provider-add-endpoint")).toBe("http://localhost:11434/v1");
   await app.press("id:provider-add-next");
   await app.waitFor("id:provider-add-id");
-  expect(app.accessibility("id:provider-add-no-key")?.checked).toBeTruthy();
+  expect(app.accessibility("role:checkbox[本机服务，无需密钥]")?.checked).toBeTruthy();
   expect(app.shows("id:provider-add-credential")).toBe(false);
   await app.press("id:provider-add-continue");
   await app.waitFor("id:provider-add-seed-model");
   await app.press("id:provider-add-probe");
   await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
-  await app.press("id:provider-add-model-deepseek-v4.1-pro");
+  await app.press("id:provider-add-model-deepseek-v4.1-pro >> role:checkbox");
   await app.press("id:provider-add-finish");
   await app.waitFor("id:provider-add-success-title");
   await app.press("label:完成添加");
@@ -620,7 +620,7 @@ test("TUI: 添加 Provider——本机 no-key 预设卡片已配置，配置对�
   // The editor must be able to save this provider without inventing a key.
   await app.press("label:配置 Ollama");
   await app.waitFor("id:provider-config-dialog");
-  expect(app.accessibility("id:provider-config-no-key")?.checked).toBeTruthy();
+  expect(app.accessibility("role:checkbox[本机服务，无需密钥]")?.checked).toBeTruthy();
   expect(app.shows("id:provider-config-credential")).toBe(false);
   await app.press("label:保存并生效");
   await app.waitFor("id:provider-config-dialog", { state: "gone" });
@@ -939,7 +939,7 @@ test("TUI: 添加 Provider——无默认选择的新部署可保存草稿探测
   expect(app.texts().join("\n")).not.toContain("a default selection is required");
 
   // Pick the first model and finish: the final save writes the default.
-  await app.press("id:provider-add-model-deepseek-v4.1-pro");
+  await app.press("id:provider-add-model-deepseek-v4.1-pro >> role:checkbox");
   await app.press("id:provider-add-finish");
   await app.waitFor("id:provider-add-success-title");
   await app.press("label:完成添加");
@@ -1046,7 +1046,7 @@ test("TUI: 添加 Provider——第 4 步显示每个模型探测到的参数与
 
   // Finishing writes exactly the group the reader changed as one exact
   // providerModelRules entry; untouched groups are not restated.
-  await app.press("id:provider-add-model-deepseek-v4.1-flash");
+  await app.press("id:provider-add-model-deepseek-v4.1-flash >> role:checkbox");
   await app.press("id:provider-add-finish");
   await app.waitFor("id:provider-add-success-title");
   await app.press("label:完成添加");

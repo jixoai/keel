@@ -580,7 +580,6 @@ function RecordsFilters() {
           placeholder={t("records.search.placeholder")}
           accessibilityLabel={t("records.search.placeholder")}
           size="field"
-          height={fieldHeightProp()}
           style={{ flex: 1, minWidth: column.wide }}
         />
       </View>

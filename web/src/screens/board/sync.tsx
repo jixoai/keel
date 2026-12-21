@@ -627,20 +627,14 @@ function SyncEnabledSwitch() {
     <If when={boardStore.canSwitchSync() && known() !== undefined}>
       <View
         testID="board-sync-switch-row"
-        style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm, paddingBottom: space.sm }}
+        style={{ flexDirection: "column", gap: space.xxs, paddingBottom: space.sm }}
       >
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>
-          {t("board.sync.switch.label")}
-        </Text>
         <Switch
           testID="board-sync-enabled-switch"
           checked={enabled()}
           disabled={busy()}
-          accessibilityLabel={
-            enabled()
-              ? t("board.sync.switch.onA11y")
-              : t("board.sync.switch.offA11y")
-          }
+          label={`${t("board.sync.switch.label")} · ${enabled() ? t("board.sync.entry.enabled") : t("board.sync.entry.disabled")}`}
+          first
           onChange={(checked) => {
             if (!checked) {
               syncSwitchConfirm.set(true);
@@ -648,11 +642,7 @@ function SyncEnabledSwitch() {
             }
             void boardStore.setSyncEnabled(true);
           }}
-          style={touchStyle()}
         />
-        <Text style={{ fontSize: typeScale.sm, color: enabled() ? color.foreground : color.mutedForeground }}>
-          {enabled() ? t("board.sync.entry.enabled") : t("board.sync.entry.disabled")}
-        </Text>
         <If when={busy()}>
           <Text testID="board-sync-switch-busy" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
             {t("board.sync.switch.saving")}

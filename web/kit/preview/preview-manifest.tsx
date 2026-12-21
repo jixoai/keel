@@ -85,11 +85,8 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "line", props: { variant: "line" } },
   ],
   Select: [
-    { id: "default", props: { variant: "default" } },
-    { id: "ghost", props: { variant: "ghost" } },
+    { id: "default", props: { size: "default" } },
     { id: "sm", props: { size: "sm" } },
-    { id: "lg", props: { size: "lg" } },
-    { id: "field", props: { size: "field" } },
   ],
   Segmented: [
     { id: "sm", props: { size: "sm" } },
@@ -131,15 +128,9 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "default", props: { size: "default" } },
     { id: "lg", props: { size: "lg" } },
   ],
-  Field: [
-    { id: "vertical", props: { orientation: "vertical" } },
-    { id: "horizontal", props: { orientation: "horizontal" } },
-  ],
   Input: [
     { id: "sm", props: { size: "sm" } },
     { id: "default", props: { size: "default" } },
-    { id: "lg", props: { size: "lg" } },
-    { id: "field", props: { size: "field" } },
   ],
   RadioGroup: [
     { id: "vertical", props: { orientation: "vertical" } },
@@ -155,10 +146,6 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
     { id: "top", props: { side: "top" } },
     { id: "bottom", props: { side: "bottom" } },
   ],
-  Switch: [
-    { id: "sm", props: { size: "sm" } },
-    { id: "default", props: { size: "default" } },
-  ],
   Toggle: [
     { id: "default" },
     { id: "outline", props: { variant: "outline" } },
@@ -170,10 +157,6 @@ const PREVIEW_VARIANTS: Partial<Record<string, readonly PreviewVariant[]>> = {
   ToggleGroup: [
     { id: "horizontal", props: { axis: "horizontal" } },
     { id: "vertical", props: { axis: "vertical" } },
-  ],
-  NumberInput: [
-    { id: "pair", props: { steps: "pair" } },
-    { id: "split", props: { steps: "split" } },
   ],
   PasswordInput: [
     { id: "masked", props: { defaultVisible: false } },
@@ -521,7 +504,6 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   DialogSize: "Type alias declared by web/src/ui/kit/components/dialog.tsx; no runtime value or renderer.",
   InputGroupAddonAlign: "Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.",
   InputGroupButtonSize: "Type alias declared by web/src/ui/kit/components/input-group.tsx; no runtime value or renderer.",
-  NumberInputSteps: "Type alias declared by web/src/ui/kit/components/number-input.tsx; no runtime value or renderer.",
   SpinnerSize: "Type alias declared by web/src/ui/kit/components/spinner.tsx; no runtime value or renderer.",
   StatusTone: "Type alias declared by web/src/ui/kit/components/status.tsx; no runtime value or renderer.",
   ToolbarGroupFold: "Type alias declared by web/src/ui/kit/components/toolbar.tsx; no runtime value or renderer.",
@@ -556,10 +538,9 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   ListboxGroupProps: "Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.",
   ListboxGroupLabelProps: "Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.",
   ListboxSeparatorProps: "Type alias declared by web/src/ui/kit/components/listbox.tsx; no runtime value or renderer.",
-  SelectItem: "Interface declared by web/.nsh/types/nsh/base.d.ts; no runtime value or renderer.",
+  SelectItem: "Type alias declared by web/src/ui/kit/components/select.tsx; no runtime value or renderer.",
   SheetSide: "Type alias declared by web/src/ui/kit/components/sheet.tsx; no runtime value or renderer.",
   ControlSize: "Type alias declared by web/src/ui/kit/components/styles.tsx; no runtime value or renderer.",
-  SwitchSize: "Type alias declared by web/src/ui/kit/components/switch.tsx; no runtime value or renderer.",
   ToggleSize: "Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.",
   ToggleVariant: "Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.",
   NavPageSlot: "Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.",

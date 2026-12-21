@@ -17,6 +17,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  Combobox,
   Dialog,
   DropdownMenu,
   DropdownMenuItem,
@@ -249,7 +250,6 @@ export function TeamsIndex() {
             placeholder={t("teams.searchPlaceholder")}
             accessibilityLabel={t("teams.searchLabel")}
             size="field"
-            height={fieldHeightProp()}
             style={{ width: isMobile() ? "100%" : column.index }}
           />
           <Select
@@ -263,7 +263,6 @@ export function TeamsIndex() {
             value={botAccess.teamsStatus()}
             onChange={(value) => botAccess.teamsStatus.set((value ?? "all") as "all" | "active" | "archived")}
             accessibilityLabel={t("teams.filter.statusLabel")}
-            height={fieldHeightProp()}
             style={{ width: isMobile() ? "100%" : column.scopeWide }}
           />
         </View>
@@ -1341,7 +1340,6 @@ function TeamLedgerSheet() {
                   teamConfirmHigh.update((map) => ({ ...map, [`${change().kind}-${change().memberId ?? ""}`]: checked }))
                 }
                 label={t("teams.ledger.confirmCaptain", { name: change().to })}
-                style={touchStyle()}
               />
             )}
           </Each>
@@ -1429,7 +1427,6 @@ function TeamAddMemberDialog() {
           placeholder={t("teams.addMember.search")}
           accessibilityLabel={t("teams.addMember.searchA11y")}
           size="field"
-          height={fieldHeightProp()}
         />
         <If when={!can("bot.invoke")}>
           <StateNote
@@ -1531,7 +1528,6 @@ function TeamCaptainDialog() {
           value={teamCaptainChoice()}
           onChange={(value) => teamCaptainChoice.set(value ?? "")}
           accessibilityLabel={t("teams.captain.pick")}
-          height={fieldHeightProp()}
         />
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
           {t("teams.captain.note")}
@@ -1591,7 +1587,6 @@ function TeamCreateDialog() {
             placeholder={t("teams.create.namePlaceholder")}
             accessibilityLabel={t("teams.create.name")}
             size="field"
-            height={fieldHeightProp()}
           />
         </Field>
         <Field label={t("teams.section.mission")}>
@@ -1605,15 +1600,15 @@ function TeamCreateDialog() {
           />
         </Field>
         <Field label={t("teams.column.captain")}>
-          <Select
+          <Combobox
             testID="team-create-captain"
+            inputTestID="team-create-captain-input"
             size="field"
             items={captainOptions()}
-            value={teamCreateCaptain()}
-            searchable
-            onChange={(value) => teamCreateCaptain.set(value ?? "")}
+            value={teamCreateCaptain() ? [teamCreateCaptain()] : []}
+            onChange={(values) => teamCreateCaptain.set(values[0] ?? "")}
+            cleanable={false}
             accessibilityLabel={t("teams.create.captainA11y")}
-            height={fieldHeightProp()}
           />
         </Field>
         <If when={!can("bot.invoke")}>

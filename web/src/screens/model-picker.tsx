@@ -307,7 +307,6 @@ function PickerModelRow(props: { model: () => ModelView }) {
             value={level()}
             onChange={(value) => selectModel(props.model(), value)}
             accessibilityLabel={t("modelPicker.row.reasoningA11y", { name: displayNameOf(props.model().modelId) })}
-            optionStyle={touchTargetStyle(isMobile())}
           />
         </View>
       </If>

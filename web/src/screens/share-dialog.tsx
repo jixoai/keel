@@ -15,6 +15,7 @@ import {
   AlertDialog,
   Badge,
   Button,
+  Combobox,
   Dialog,
   Select,
   Spinner,
@@ -159,6 +160,7 @@ function ShareList() {
 
 function ShareAdd() {
   const options = () => (shares.subjectType() === "account" ? accountOptions() : groupOptions());
+  const subject = () => shares.subjectId();
   return (
     <View style={{ flexDirection: "column", gap: space.sm }}>
       <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
@@ -190,16 +192,17 @@ function ShareAdd() {
             accessibilityLabel="共享给账号还是权限组"
             style={{ width: column.label }}
           />
-          <Select
+          <Combobox
             testID="share-subject"
-            value={shares.subjectId()}
-            onChange={shares.subjectId.set}
+            inputTestID="share-subject-input"
+            value={subject() ? [subject() as string] : []}
+            onChange={(values) => shares.subjectId.set(values[0] ?? "")}
             items={options()}
-            searchable
-            searchPlaceholder={shares.subjectType() === "account" ? "搜索账号" : "搜索权限组"}
             placeholder={shares.directoryLoading() ? "读取目录…" : "选择对象"}
             disabled={shares.directoryLoading() || options().length === 0}
             accessibilityLabel="选择共享对象"
+            cleanable={false}
+            size="default"
             style={{ flex: 1, minWidth: column.node }}
           />
           <Select

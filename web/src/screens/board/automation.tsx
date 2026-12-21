@@ -34,7 +34,7 @@ import {
 } from "../../data/board";
 import type { BoardScheduleView, BoardWatcherView } from "../../data/board-wire";
 import { store } from "../../data/store";
-import { PageEmpty, PageError, StateNote, fieldHeightProp, isMobile, touchStyle } from "../books/common";
+import { PageEmpty, PageError, StateNote, isMobile, touchStyle } from "../books/common";
 import { BoardPermission } from "./permission";
 import {
   newScheduleChannel,
@@ -175,9 +175,9 @@ function WatcherRow(props: { watcher: BoardWatcherView }) {
           testID={`board-watcher-switch-${props.watcher.id}`}
           checked={props.watcher.enabled}
           disabled={busy()}
-          accessibilityLabel={props.watcher.enabled ? t("board.auto.watcher.toggleOff", { id: props.watcher.id }) : t("board.auto.watcher.toggleOn", { id: props.watcher.id })}
+          label={props.watcher.enabled ? t("board.auto.watcher.toggleOff", { id: props.watcher.id }) : t("board.auto.watcher.toggleOn", { id: props.watcher.id })}
+          first
           onChange={(checked) => void boardStore.setWatcherEnabled(props.watcher.id, checked)}
-          style={touchStyle()}
         />
       </View>
     </View>
@@ -259,9 +259,9 @@ function ScheduleRow(props: { schedule: BoardScheduleView }) {
           testID={`board-schedule-switch-${props.schedule.id}`}
           checked={props.schedule.status === "pending"}
           disabled={busy() || revoked() || !canSwitch()}
-          accessibilityLabel={props.schedule.status === "disabled" ? t("board.auto.schedule.resume", { id: props.schedule.id }) : t("board.auto.schedule.pause", { id: props.schedule.id })}
+          label={props.schedule.status === "disabled" ? t("board.auto.schedule.resume", { id: props.schedule.id }) : t("board.auto.schedule.pause", { id: props.schedule.id })}
+          first
           onChange={(checked) => void boardStore.setScheduleEnabled(props.schedule.id, checked)}
-          style={touchStyle()}
         />
       </View>
     </View>
@@ -410,7 +410,6 @@ function NewWatcherSheet() {
           value={newWatcherChannel()}
           placeholder={t("board.auto.newWatcher.channelPlaceholder")}
           size="field"
-          height={fieldHeightProp()}
           accessibilityLabel={t("board.auto.newWatcher.channelA11y")}
           onChange={(value) => newWatcherChannel.set(value ?? "")}
         />
@@ -424,7 +423,6 @@ function NewWatcherSheet() {
           ]}
           value={newWatcherTypes()}
           size="field"
-          height={fieldHeightProp()}
           accessibilityLabel={t("board.auto.newWatcher.triggerA11y")}
           onChange={(value) => newWatcherTypes.set(value ?? "")}
         />
@@ -497,7 +495,6 @@ function NewScheduleSheet() {
           value={newScheduleChannel()}
           placeholder={t("board.auto.newSchedule.channelPlaceholder")}
           size="field"
-          height={fieldHeightProp()}
           accessibilityLabel={t("board.auto.newSchedule.channelA11y")}
           onChange={(value) => newScheduleChannel.set(value ?? "")}
         />
@@ -510,7 +507,6 @@ function NewScheduleSheet() {
           ]}
           value={String(newScheduleEvery())}
           size="field"
-          height={fieldHeightProp()}
           accessibilityLabel={t("board.auto.newSchedule.frequency")}
           onChange={(value) => newScheduleEvery.set(Number(value ?? "3600"))}
         />

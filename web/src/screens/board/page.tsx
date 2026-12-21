@@ -509,7 +509,6 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
               value={newTaskChannel()}
               placeholder={t("board.newTask.channelPlaceholder")}
               size="field"
-              height={fieldHeightProp()}
               accessibilityLabel={t("board.newTask.channelA11y")}
               onChange={(value) => newTaskChannel.set(value ?? "")}
             />
@@ -530,7 +529,6 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
             <Input
               testID="board-new-task-label-key"
               size="field"
-              height={fieldHeightProp()}
               value={newTaskLabelKey()}
               placeholder={t("board.newTask.labelKeyPlaceholder")}
               invalid={!!labelError()}
@@ -541,7 +539,6 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
             <Input
               testID="board-new-task-label-value"
               size="field"
-              height={fieldHeightProp()}
               value={newTaskLabelValue()}
               placeholder={t("board.newTask.labelValuePlaceholder")}
               accessibilityLabel={t("board.newTask.labelValueA11y")}
@@ -565,7 +562,6 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
               value={newTaskFor() ?? ""}
               placeholder={t("board.newTask.pool")}
               size="field"
-              height={fieldHeightProp()}
               accessibilityLabel={t("board.newTask.assignA11y")}
               onChange={(value) => newTaskFor.set(value ? value : null)}
             />
@@ -574,9 +570,7 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
             testID="board-new-task-claim"
             checked={newTaskClaim()}
             label={t("board.newTask.claimNow")}
-            accessibilityLabel={t("board.newTask.claimNow")}
             onChange={(checked) => newTaskClaim.set(checked)}
-            style={{ minHeight: box.row }}
           />
           <If when={newTaskNeeds().length > 0}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
@@ -602,13 +596,11 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
                       checked={newTaskNeeds().includes(entry().id)}
                       disabled={!newTaskNeeds().includes(entry().id) && newTaskNeeds().length >= 20}
                       label={`#${entry().id} ${(entry().message?.text.split("\n")[0] ?? "").slice(0, 40)}`}
-                      accessibilityLabel={t("board.newTask.needA11y", { id: entry().id })}
                       onChange={(checked) =>
                         newTaskNeeds.update((list) =>
                           checked ? [...list.filter((value) => value !== entry().id), entry().id] : list.filter((value) => value !== entry().id),
                         )
                       }
-                      style={{ minHeight: box.row }}
                     />
                   )}
                 </Each>
@@ -627,7 +619,6 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
                 ]}
                 value={String(newTaskLease())}
                 size="field"
-                height={fieldHeightProp()}
                 accessibilityLabel={t("board.newTask.lease")}
                 onChange={(value) => newTaskLease.set(Number(value ?? "900"))}
               />
@@ -716,7 +707,6 @@ function ChannelSheet() {
         <Input
           testID="board-new-channel-path"
           size="field"
-          height={fieldHeightProp()}
           value={newChannelPath()}
           placeholder={t("board.channel.pathPlaceholder")}
           accessibilityLabel={t("board.channel.pathA11y")}
@@ -973,7 +963,6 @@ function ChannelRenameSheet() {
         <Input
           testID="board-channel-rename-input"
           size="field"
-          height={fieldHeightProp()}
           value={channelRenameDraft()}
           placeholder={t("board.channelRename.placeholder")}
           maxLength={200}
@@ -1082,7 +1071,6 @@ function ChannelOwnersSheet() {
               <Input
                 testID="board-channel-owner-input"
                 size="field"
-                height={fieldHeightProp()}
                 value={channelOwnerDraft()}
                 placeholder={t("board.channelOwners.accountIdPlaceholder")}
                 accessibilityLabel={t("board.channelOwners.accountIdA11y")}
@@ -1096,7 +1084,6 @@ function ChannelOwnersSheet() {
               value={channelOwnerDraft()}
               placeholder={t("board.channelOwners.selectAccount")}
               size="field"
-              height={fieldHeightProp()}
               accessibilityLabel={t("board.channelOwners.selectAccountA11y")}
               onChange={(value) => channelOwnerDraft.set(value ?? "")}
             />

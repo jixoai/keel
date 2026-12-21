@@ -60,6 +60,7 @@ import {
   Badge,
   Button,
   Card,
+  Combobox,
   Empty,
   Field,
   Select,
@@ -212,16 +213,17 @@ function AddRow(props: {
       style={{ flexDirection: compact() ? "column" : "row", alignItems: compact() ? "stretch" : "flex-end", gap: space.sm }}
     >
       <Field label={t("sandbox.add.label")} style={{ flex: 1 }}>
-        <Select
-          searchable
+        <Combobox
           size="field"
-          value={props.value || null}
+          value={props.value ? [props.value] : []}
           items={props.candidates.map((sandbox) => ({ value: sandbox.sandboxId, title: sandbox.sandboxId }))}
-          onChange={(value) => props.onValue(value ?? "")}
+          onChange={(values) => props.onValue(values[0] ?? "")}
           placeholder={props.candidates.length === 0 ? t("sandbox.add.none") : t("sandbox.add.placeholder")}
           disabled={props.busy || props.candidates.length === 0}
           accessibilityLabel={t("sandbox.add.label")}
+          cleanable={false}
           testID={`${props.testID}-value`}
+          inputTestID={`${props.testID}-value-input`}
         />
       </Field>
       <If when={props.withAccess && props.onAccess !== undefined}>

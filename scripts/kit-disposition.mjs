@@ -75,10 +75,20 @@ export const RETAINED = new Map([
  * on the pinned sg-v1.11.1 (Toolbar/ToolbarGroup/ToolbarSeparator + MenuBar/
  * MenuButton/Submenu) and stays waiting/consume-later: B4 migrates only its
  * bounded overflow-menu dependency; a Toolbar-family migration follows the
- * pin, and Keel drafts no duplicate. Kept as an evolvable registry so a future
+ * pin, and Keel drafts no duplicate.
+ *
+ * `combobox` waits on upstream jixoai/nsh-solid-glass#115: the pinned sg
+ * `Combobox` wrapper exposes no controlled `query`/`onQueryChange`/
+ * `filterable`, no free-text commit and no prefix/suffix slot, while Keel's
+ * only product Combobox call site (`settings-credential.tsx`) must commit a
+ * typed env name and hosts an inline kind picker. The current Keel
+ * implementation stays frozen (`等上游版本/标签后再接，不 pin 未发布 commit`) and
+ * its S2-A lint opt-out stays until the upstream tag lands and a separate
+ * dependency-bump PR pins it. Kept as an evolvable registry so a future
  * waiting item only needs an entry. */
 export const WAITING = new Map([
   ["toolbar", "Toolbar family published on pinned sg-v1.11.1 (Toolbar/ToolbarGroup/ToolbarSeparator + MenuBar/MenuButton/Submenu); consume-later — B4 migrates only the bounded overflow-menu dependency; no duplicate family"],
+  ["combobox", "waits on upstream jixoai/nsh-solid-glass#115 (controlled query/onQueryChange/filterable, free-text commit, prefix/suffix slot); frozen, 等上游版本/标签后再接，不 pin 未发布 commit"],
 ]);
 
 /** Legacy compound/part exports the migration deletes in the same PR; once a

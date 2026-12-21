@@ -169,3 +169,44 @@ restore the capture output or pass `--report <file>` for a separate output).
   evidence path, gate results, P0/P1/P2 review results, `UNCOVERED=0`,
   `sourceDirtyAtCapture`, and opens for review without merging.
 - Commit title carries `🤖jixoai/keel@wedge1⌨️`, trailer `🤖 wedge1`.
+
+## 6. B2 outcome (2026-12-21, delivered)
+
+- **Pinned/unreleased wait:** B2 started from `origin/main` `7bcdd846` (B1 merged,
+  `sg-v1.11.1` pinned). It found the pinned `sg-v1.11.1` `Combobox` could not
+  forward controlled query/filtering, free-text commit or a prefix slot (the
+  credential-reference reader loses its free-text `env:NAME` entry and inline
+  kind slot). Owner decision: **Option 1 upstream waiting** on
+  `jixoai/nsh-solid-glass#115` (opened by Owner; later **accepted upstream** —
+  additive pass-throughs implemented on the `sg-v2.0.0` worktree, targeted
+  next tag `sg-v2.1.0` not released yet; waiting rationale “accepted upstream,
+  pending sg-v2.1.0 tag”). `combobox.tsx` stays frozen, no dual export, no
+  paint; the other 8 components migrated.
+- **B2.14 lint exit gate (adjusted):** `--root web/src/ui/kit` clean after
+  `select` migrates (select opt-out removed); `combobox.tsx` S2-A opt-out
+  remains masked as the single waiting exception; `--root web` shows only the 2
+  recorded open-intelligent `menus.tsx` hits.
+- **input-group / password-input:** evaluated only; both remain frozen. See
+  `s3-b2-input-group-password-evaluation.md`.
+- **Upstream release seen at the B2 gate:** `sg-v2.0.0` (breaking shell
+  unification; no form component change); pin kept `sg-v1.11.1` in B2.
+- **Upstream #118 (OPEN P1) blocking residual:** disabled states are visually
+  identical to default on `GlassCheckbox`/`GlassRadio`/`RadioGroup`/
+  `GlassNumberInput`, and `GlassSwitch` disabled keeps its label/detail at full
+  brightness (a label-less `GlassSwitch` also paints a stray 46px top divider).
+  Keel-side: label-less product switches gained visible labels + `first`
+  (board automation/sync), wrapper a11y is removed (testID-only wrapper;
+  visible label is the accessible name, no duplicate announcement), no paint
+  override/fork, disabled visuals are not claimed as changed. Recorded in
+  `residuals.residualOwnerItems` of the evidence report, the retained
+  register §2, design §4/§5, tasks B2.4/B2.5/B2.14, spec and the PR body.
+- **Evidence recapture (2026-12-22):** recaptured before `7bcdd846` / after
+  the latest code head with `sourceDirtyAtCapture=[]`; added real states for
+  the login required-stage form, provider-add credential reference mode
+  (env/secret/typed), settings-general, settings devices/skills/storage
+  harness states, board sync/automation switch rows and board sheets,
+  kit-select pair for `kit-manifest.tsx`; Textarea `work-navigation.tsx`
+  preserves 3 rows explicitly and the `surfaces/speech/index.tsx` 3→4 rows
+  delta is recorded in residuals; removed the blanket unchanged-pair
+  pass; every visual row has its own differing pair or truthful exemption
+  (standalone preview files, site citation lock/docs, tests/tooling).

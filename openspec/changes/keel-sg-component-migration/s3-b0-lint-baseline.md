@@ -70,3 +70,14 @@ follow-up (the script lives in the pinned submodule and is invoked at explicit
 batch check time). The two B0 guards (`kit-disposition`, `sg-no-style-override`)
 are wired into `kit-gate.sh` and CI (review fix); this consumer lint remains
 the separately scoped advisory baseline above.
+
+## B2 outcome (2026-12-21)
+
+- `select.tsx` opt-out removed and migrated; `combobox.tsx` opt-out remains as
+  the single WAITING exception on upstream `jixoai/nsh-solid-glass#115`. The
+  kit-root command (`--root web/src/ui/kit`) reports `clean — 83 consumer
+  files` because only `combobox.tsx` still carries a whole-file opt-out (the
+  single waiting exception); `--root web` reports `clean — 431 consumer files`
+  because its only remaining opt-out is the recorded open-intelligent
+  `menus.tsx` (2 raw hits). Neither command claims the masked hits are gone;
+  only `select.tsx` actually removed its opt-out.

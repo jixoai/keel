@@ -325,7 +325,7 @@ test("TUI: 模型参数——编辑上下文/输出/模态/能力与价格，保
   // 模态与思考档 live under the §2.6 高级 disclosure now.
   await app.press("id:model-advanced");
   await app.waitFor("id:model-input-image");
-  await app.press("id:model-input-image");
+  await app.press("id:model-input-image >> role:switch");
   await app.press("id:model-reasoning-minimal");
   // The form is longer than the hosted viewport; the reader scrolls to the
   // action row. The dialog's Scroll is the real one a reader uses.

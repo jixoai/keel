@@ -293,7 +293,7 @@ test("TUI: Bot 页——高危能力保存必须先勾选", async () => {
   await view.press("id:bot-save");
   await view.waitFor("text:确认 1 项变更");
   expect(view.texts().join("\n")).toContain("勾选后才能登记");
-  await view.press("id:bot-high-risk-secret.read.value");
+  await view.press("id:bot-high-risk-secret.read.value >> role:checkbox");
   await view.press("id:bot-ledger-confirm");
   await view.waitFor("text:/已登记 1 项变更/");
 });
@@ -402,7 +402,7 @@ test("TUI: 团队页——更换队长必须高危确认", async () => {
   await view.press("id:team-save");
   await view.waitFor("text:确认 1 项变更");
   expect(view.texts().join("\n")).toContain("我确认更换队长为「订单查询」（高危）");
-  await view.press("id:team-high-risk-captain");
+  await view.press("id:team-high-risk-captain >> role:checkbox");
   await view.press("id:team-ledger-confirm");
   await view.waitFor("text:/已登记 1 项变更/");
 });

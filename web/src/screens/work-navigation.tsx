@@ -55,8 +55,6 @@ import {
   Tab,
   Tabs,
   Textarea,
-  controlHeight,
-  iconSize,
   touchTarget,
   touchTargetStyle,
   typeScale,
@@ -629,7 +627,7 @@ function ProjectCreateSheet() {
           </View>
           <View style={{ flexDirection: "column", gap: space.xs }}>
             <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>项目说明</Text>
-            <Textarea testID="project-description" value={projectDescription()} onChange={projectDescription.set} placeholder="写下项目目标与边界（可选）" accessibilityLabel="项目说明" />
+            <Textarea testID="project-description" rows={3} value={projectDescription()} onChange={projectDescription.set} placeholder="写下项目目标与边界（可选）" accessibilityLabel="项目说明" />
           </View>
           <View style={{ flexDirection: "column", gap: space.md }}>
             <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>项目标志</Text>
@@ -691,9 +689,7 @@ function ProjectCreateSheet() {
                 testID={`project-member-${source()!.bot!.id}`}
                 checked={memberIds().includes(source()!.bot!.id)}
                 label={source()!.bot!.name}
-                accessibilityLabel={`项目成员 ${source()!.bot!.name}`}
                 onChange={(checked) => setBotMember(source()!.bot!.id, checked)}
-                style={{ ...touchTargetStyle(isMobile()), paddingHorizontal: space.xs }}
               />
             ) : null}
             <Each of={availableBots()} key={(bot) => bot.botId}>
@@ -702,9 +698,7 @@ function ProjectCreateSheet() {
                   testID={`project-member-${bot().botId}`}
                   checked={memberIds().includes(bot().botId)}
                   label={bot().name}
-                  accessibilityLabel={`项目成员 ${bot().name}`}
                   onChange={(checked) => setBotMember(bot().botId, checked)}
-                  style={{ ...touchTargetStyle(isMobile()), paddingHorizontal: space.xs }}
                 />
               )}
             </Each>
@@ -1455,38 +1449,16 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         </Tabs>
       </View>
       <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingBottom: space.sm }}>
-        <View
+        <Input
+          testID="session-search"
+          value={searchText()}
+          onChange={searchText.set}
+          placeholder={workNavigation.mode() === "bots" ? t("work.roster.searchPlaceholder") : t("work.column.searchPlaceholder")}
           accessibilityLabel={workNavigation.mode() === "bots" ? t("work.roster.searchA11y") : t("work.column.searchA11y")}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.md,
-            height: isMobile() ? touchTarget : controlHeight("field"),
-            paddingHorizontal: space.md,
-            borderRadius: radius.md,
-            ...corners(),
-            borderWidth: 1,
-            borderColor: color.border,
-            backgroundColor: color.field,
-          }}
-        >
-          <Icon name="search" size={iconSize.md} tint={color.mutedForeground} />
-          <Input
-            testID="session-search"
-            value={searchText()}
-            onChange={searchText.set}
-            placeholder={workNavigation.mode() === "bots" ? t("work.roster.searchPlaceholder") : t("work.column.searchPlaceholder")}
-            accessibilityLabel={workNavigation.mode() === "bots" ? t("work.roster.searchA11y") : t("work.column.searchA11y")}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              height: isMobile() ? touchTarget : controlHeight("field"),
-              borderWidth: 0,
-              backgroundColor: "transparent",
-              paddingHorizontal: space.none,
-            }}
-          />
-        </View>
+          icon="search"
+          size="md"
+          style={{ alignSelf: "stretch" }}
+        />
       </View>
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel={t("work.column.listA11y")} style={{ flex: 1, minHeight: 0 }}>
         {listLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><View style={{ paddingHorizontal: space.xs, paddingVertical: space.xxs }}><Skeleton width={72} height={10} /></View><WorkRowSkeleton /><WorkRowSkeleton /><WorkRowSkeleton /></View> : null}

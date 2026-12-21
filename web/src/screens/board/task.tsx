@@ -1133,7 +1133,6 @@ export function TaskDialogs(props: { taskId: string }) {
         <Select
           testID="board-dialog-assign-select"
           size="field"
-          height={fieldHeightProp()}
           items={[
             { value: "", title: t("board.newTask.forPool") },
             ...boardStore.actors().map((actor) => ({ value: actor.id, title: actor.name || actor.handle || actor.id })),
@@ -1289,7 +1288,6 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
         <Input
           testID="board-dialog-needs-search"
           size="field"
-          height={fieldHeightProp()}
           value={needsQuery()}
           placeholder={t("board.task.dialog.needsSearchPlaceholder")}
           accessibilityLabel={t("board.task.dialog.needsSearchA11y")}
@@ -1305,9 +1303,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
                   checked={needsPicked().includes(entry().id)}
                   disabled={!needsPicked().includes(entry().id) && needsPicked().length >= 20}
                   label={`#${entry().id} ${(entry().message?.text.split("\n")[0] ?? "").slice(0, 48)}`}
-                  accessibilityLabel={t("board.task.dialog.needA11y", { id: entry().id })}
                   onChange={() => toggle(entry().id)}
-                  style={{ minHeight: box.row }}
                 />
               )}
             </Each>

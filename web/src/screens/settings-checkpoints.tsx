@@ -50,7 +50,7 @@ import {
   type SelectItem,
   radius,
   corners,} from "../ui/kit";
-import { fieldHeightProp, isMobile, touchStyle } from "./books/common";
+import { isMobile, touchStyle } from "./books/common";
 
 // ---- the draft (module-level, like every other settings section) ----------
 
@@ -346,7 +346,6 @@ export function CheckpointsSection() {
                       value={store.checkpointPolicySessionId()}
                       placeholder="选择会话"
                       size="field"
-                      height={fieldHeightProp()}
                       disabled={store.checkpointPolicyLoading()}
                       onChange={(value) => {
                         if (value) store.selectCheckpointPolicySession(value);
@@ -394,7 +393,6 @@ export function CheckpointsSection() {
                         onChange={(value) => draftEnabled.set(value ?? "")}
                         disabled={!writable() || store.checkpointPolicySaving()}
                         size="field"
-                        height={fieldHeightProp()}
                       />
                     </Field>
                     <Field
@@ -409,7 +407,6 @@ export function CheckpointsSection() {
                         onChange={(value) => draftManual.set(value ?? "")}
                         disabled={!writable() || store.checkpointPolicySaving()}
                         size="field"
-                        height={fieldHeightProp()}
                       />
                     </Field>
                     <Field
@@ -424,7 +421,6 @@ export function CheckpointsSection() {
                         value={draftThreshold()}
                         placeholder="留空继承"
                         size="field"
-                        height={fieldHeightProp()}
                         disabled={!writable() || store.checkpointPolicySaving()}
                         onChange={(value) => draftThreshold.set(value)}
                       />
@@ -439,7 +435,6 @@ export function CheckpointsSection() {
                         value={draftRetain()}
                         placeholder="留空继承"
                         size="field"
-                        height={fieldHeightProp()}
                         disabled={!writable() || store.checkpointPolicySaving()}
                         onChange={(value) => draftRetain.set(value)}
                       />
@@ -456,7 +451,6 @@ export function CheckpointsSection() {
                         value={draftMax()}
                         placeholder="留空继承"
                         size="field"
-                        height={fieldHeightProp()}
                         disabled={!writable() || store.checkpointPolicySaving()}
                         onChange={(value) => draftMax.set(value)}
                       />
@@ -473,7 +467,6 @@ export function CheckpointsSection() {
                         value={draftTTL()}
                         placeholder="留空继承"
                         size="field"
-                        height={fieldHeightProp()}
                         disabled={!writable() || store.checkpointPolicySaving()}
                         onChange={(value) => draftTTL.set(value)}
                       />

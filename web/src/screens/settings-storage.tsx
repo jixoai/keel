@@ -63,7 +63,7 @@ import { Icon } from "../ui/icons";
 // routes' own 403, which the page treats as the read-only face.
 import { can, capabilityIsKnown } from "../data/capabilities";
 import { store } from "../data/store";
-import { fieldHeightProp, isMobile, touchStyle } from "./books/common";
+import { isMobile, touchStyle } from "./books/common";
 import {
   STORAGE_DOCS_PATH,
   STORAGE_RESTART_SENTENCE,
@@ -506,7 +506,6 @@ function BindingRow(props: {
             value={props.mount}
             placeholder="选择 mount"
             size="field"
-            height={fieldHeightProp()}
             disabled={props.disabled}
             onChange={(value) => {
               if (value) props.onChange(value);
@@ -701,7 +700,6 @@ function AddMountCard() {
                   accessibilityLabel="新 mount 名称"
                   value={newMountName()}
                   size="field"
-                  height={fieldHeightProp()}
                   placeholder="team-pg"
                   onChange={(value) => newMountName.set(value)}
                 />
@@ -715,7 +713,6 @@ function AddMountCard() {
                   items={kinds()}
                   value={newMountEngine()}
                   size="field"
-                  height={fieldHeightProp()}
                   disabled={kinds().length === 0}
                   onChange={(value) => {
                     if (value === "sqlite" || value === "postgres") newMountEngine.set(value);

@@ -238,7 +238,13 @@ test("WEB: 390 模型参数——摘要+能力+价格首屏可见，高级默认
   expect(view.texts()).toContain("摘要");
   expect(view.shows("id:model-input-image")).toBe(false);
   // P2 (#126): the 高级 trigger is a real 44px touch target at 390 (the kit's
-  // fixed 32px button used to keep the hit area at 32).
+  // fixed 32px button used to keep the hit area at 32). S3 B2 sg fields are
+  // 36pt, so scroll the dialog to the trigger before measuring its box.
+  for (let i = 0; i < 20; i += 1) {
+    const box = view.layout("id:model-advanced");
+    if (box && !box.clipped) break;
+    await view.scroll("id:model-metadata-dialog-scroll", 160);
+  }
   const trigger = view.layout("id:model-advanced");
   expect(trigger).toBeDefined();
   expect(trigger!.height).toBeGreaterThanOrEqual(44);

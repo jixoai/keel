@@ -58,7 +58,7 @@ export function ListPreview(props: { state?: string; density?: "comfortable" | "
   const listSurface = () => <View testID="list-preview-rows" style={{ borderWidth: 1, borderColor: color.border, borderRadius: radius.xl, backgroundColor: color.card, boxShadow: `0 8px 24px ${alpha(color.foreground, 0.04)}` }}>
     <Each of={rows()} key={(item) => item.id}>
       {(item) => <View testID={`list-preview-row-${item().id}`} role="button" accessibilityLabel={`${item().title} · ${item().status}`} onPress={() => selectedId.set(selectedId() === item().id ? null : item().id)} hoverStyle={{ backgroundColor: alpha(color.foreground, 0.035) }} style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: rowPadding(), borderBottomWidth: 1, borderColor: alpha(color.border, 0.65), backgroundColor: selectedId() === item().id ? alpha(color.primary, 0.08) : "transparent" }}>
-        <Checkbox checked={selectedId() === item().id} onChange={(next: boolean) => selectedId.set(next ? item().id : null)} accessibilityLabel={`选择 ${item().title}`} />
+        <Checkbox checked={selectedId() === item().id} onChange={(next: boolean) => selectedId.set(next ? item().id : null)} label={`选择 ${item().title}`} />
         <Avatar name={item().owner} size={avatarSize()} />
         <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{item().title}</Text>
