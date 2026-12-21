@@ -14,13 +14,25 @@
 // review entry only: it is not part of the product shell (web/App.tsx), and
 // nothing in web/src imports it.
 //
-// Chrome (this file's own colours and sizes) reads the kit's tokens —
-// `web/src/ui/kit/tokens.ts` — so the gallery never invents a second colour
-// language: `color`, `space`, `radius`, `typeScale`, `weight`, `iconSize`,
-// `alpha`.
-import { Scroll, Text, View, windowSize } from "nsh";
-import { Icon } from "../src/ui/icons";
-import { alpha, color, iconSize, radius, space, typeScale, weight } from "../src/ui/kit/tokens";
+// S2-D (#528): the gallery owns the pinned Solid Glass `AppShell` as-is — its
+// rail carries the six `KIT_GROUPS`, its bar carries the page title and the
+// `/kit` return action, its built-in appearance toggle flips the scheme and its
+// status dock carries the inventory counts. No Keel style is passed to the
+// shell; the gallery cards below are Keel content and keep reading the kit's
+// tokens (`web/src/ui/kit/tokens.ts`).
+import { Scroll, Text, View, signal, windowSize } from "nsh";
+import { applyAppearance } from "../src/ui/appearance";
+import { alpha, color, radius, space, typeScale, weight } from "../src/ui/kit/tokens";
+import {
+  AppShell,
+  Button as ShellButton,
+  DOCK_HEIGHT,
+  DOCK_RAMP_HEIGHT,
+  Dot,
+  type IconName,
+  type ShellItem,
+  type ShellLabels,
+} from "../src/ui/solid-glass";
 import {
   kitBarrelPresent,
   kitComponentSources,
@@ -30,9 +42,45 @@ import {
   kitDetected,
   kitUnlisted,
 } from "./kit-registry.generated";
-import { KIT_GROUPS, KIT_MANIFEST, type KitEntry, type KitNode, type KitState } from "./kit-manifest";
+import { KIT_GROUPS, KIT_MANIFEST, type KitEntry, type KitGroupId, type KitNode, type KitState } from "./kit-manifest";
 
 type AnyComponent = KitNode;
+
+/** The shell's own control labels, complete (design §4.3). The gallery copy is
+ * Chinese, so the shell controls speak the same language. */
+export const KIT_SHELL_LABELS: ShellLabels = {
+  collapseSidebar: "收起侧栏",
+  expandSidebar: "展开侧栏",
+  openMenu: "打开菜单",
+  closeMenu: "关闭菜单",
+  light: "浅色",
+  dark: "深色",
+  switchToLight: "切换到浅色外观",
+  switchToDark: "切换到深色外观",
+  more: "更多",
+  moreToolbarActions: "更多工具栏操作",
+  allPages: "全部页面",
+  close: "关闭",
+};
+
+/** One rail icon per kit group; all are names the pinned sg icon table draws. */
+const GROUP_ICONS: Record<KitGroupId, IconName> = {
+  base: "layers",
+  form: "text-cursor-input",
+  container: "panel",
+  overlay: "panel-top",
+  layout: "panel-left",
+  block: "blocks",
+};
+
+/** The rail contract: the six manifest groups, in manifest order. */
+const SHELL_ITEMS: ShellItem[] = KIT_GROUPS.map((group) => ({
+  id: group.id,
+  title: group.label,
+  icon: GROUP_ICONS[group.id],
+  group: "Kit",
+  detail: `${KIT_MANIFEST.filter((entry) => entry.group === group.id).length} 件`,
+}));
 
 /** Sub-components for composite demos: what the registry has, or a visible
  * placeholder that keeps the card renderable while the piece is unlanded. */
@@ -85,7 +133,12 @@ const cellProps = (entry: KitEntry, state: KitState): Record<string, unknown> =>
 const PAD = space["2xl"];
 const GAP = space.lg;
 
-const pageWidth = () => windowSize().width;
+/** The content column's measured width. AppShell's rail (232 pt full / 64 pt
+ * compact / drawer) takes space away from the window, so the grid and the
+ * wide block cards must read the actual content region, not `windowSize()`.
+ * The initial render falls back to the window width until `onLayout` reports. */
+const contentWidth = signal(0);
+const pageWidth = () => contentWidth() || windowSize().width;
 /** The terminal's grid is a few dozen cells wide: keep its padding tiny so a
  * card still fits (the TUI only has to render, the gate photographs the web). */
 const pad = () => (pageWidth() < 300 ? space.xs : PAD);
@@ -230,47 +283,27 @@ function EntryCard(props: { entry: KitEntry }) {
   );
 }
 
-function Header(props: { rendered: number; objects: number; missing: string[]; onExit?: () => void }) {
+/** The inventory summary that used to be the gallery's custom header. It is
+ * page content now (the AppShell bar owns the title), and the AppShell status
+ * dock carries the always-visible counts. */
+function GallerySummary(props: { rendered: number; objects: number; missing: string[] }) {
   return (
     <View
+      testID="kit-gallery-summary"
       style={{
-        padding: pad(),
+        padding: space.lg,
         gap: space.sm,
-        borderBottomWidth: 1,
-        borderColor: alpha(color.border, 0.6),
-        backgroundColor: alpha(color.panel, 0.85),
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: alpha(color.border, 0.5),
+        backgroundColor: alpha(color.card, 0.55),
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <Icon name="layers" size={iconSize.lg} tint={color.brand} />
-        <Text style={{ fontSize: typeScale.lg, fontWeight: weight.bold, color: color.foreground }}>Keel UI Kit Gallery</Text>
-        <View style={{ flex: 1 }} />
-        {props.onExit ? (
-          <View
-            testID="kit-exit"
-            role="button"
-            focusable
-            accessibilityLabel="返回工作台"
-            onPress={() => props.onExit?.()}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: space.xxs,
-              paddingHorizontal: space.sm,
-              paddingVertical: space.xs,
-              borderRadius: radius.pill,
-              borderWidth: 1,
-              borderColor: alpha(color.border, 0.7),
-              backgroundColor: alpha(color.panel, 0.9),
-            }}
-          >
-            <Icon name="chevron-left" size={iconSize.sm} tint={color.foreground} />
-            <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>返回工作台</Text>
-          </View>
-        ) : null}
-      </View>
-      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
-        {`组件清单 ${KIT_MANIFEST.length} 件 · 已渲染 ${props.rendered} · 复合对象 ${props.objects} · 缺件 ${props.missing.length} · 公开 runtime 出口 ${kitPublicInventory.runtime} 件 · 扫描到的模块值 ${kitDetected.length} 件（含公开出口；清单引用 ${kitDetected.length - kitUnlisted.length} · 未引用 ${kitUnlisted.length}）`}
+      <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+        {`组件清单 ${KIT_MANIFEST.length} 件 · 已渲染 ${props.rendered} · 复合对象 ${props.objects} · 缺件 ${props.missing.length}`}
+      </Text>
+      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+        {`公开 runtime 出口 ${kitPublicInventory.runtime} 件 · 扫描到的模块值 ${kitDetected.length} 件（含公开出口；清单引用 ${kitDetected.length - kitUnlisted.length} · 未引用 ${kitUnlisted.length}）`}
       </Text>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
         {kitBarrelPresent
@@ -287,9 +320,11 @@ function Header(props: { rendered: number; objects: number; missing: string[]; o
   );
 }
 
-function Group(props: { label: string; entries: KitEntry[] }) {
+type LayoutEvent = { bounds: { origin: { x: number; y: number }; size: { width: number; height: number } } };
+
+function Group(props: { id: KitGroupId; label: string; entries: KitEntry[]; onLayout: (event: LayoutEvent) => void }) {
   return (
-    <View style={{ gap: space.md }}>
+    <View testID={`kit-group-${props.id}`} onLayout={props.onLayout} style={{ gap: space.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         <Text style={{ fontSize: typeScale.sm, fontWeight: weight.bold, color: color.foreground }}>{props.label}</Text>
         <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${props.entries.length} 件`}</Text>
@@ -324,19 +359,106 @@ function Unlisted(props: { names: string[] }) {
 /** Every entry the gallery renders. */
 const ENTRIES = KIT_MANIFEST;
 
-export function KitGallery(props: { onExit?: () => void } = {}) {
+/**
+ * S2-D: KitGallery owns the gallery's sg `AppShell` (one shell, no NativeShell
+ * around `/kit`). The rail selects a group and scroll-focuses its section; the
+ * page body keeps every group mounted so `KitGallery.test.tsx` and the kit
+ * gate's manifest probe still see every entry, and the page's own `Scroll` is
+ * the only vertical owner (`contentMode="fullBleed"` leaves no outer scroll).
+ */
+export function KitGallery(props: { onExit?: () => void; onAppearanceChange?: (scheme: "light" | "dark") => void } = {}) {
   const missing = () => ENTRIES.filter((entry) => resolveEntry(entry).kind === "missing").map((entry) => entry.name);
   const objects = () => ENTRIES.filter((entry) => resolveEntry(entry).kind === "object").length;
   const rendered = () => ENTRIES.filter((entry) => resolveEntry(entry).kind === "component").length;
+
+  // Rail selection and scroll-focus. `activeId` changes remount the PageStack
+  // page, so a nav press records its target and scrolls once the remounted
+  // group reports its layout.
+  const activeGroup = signal<KitGroupId>(KIT_GROUPS[0].id);
+  const groupOffsets: Partial<Record<KitGroupId, number>> = {};
+  let pendingGroup: KitGroupId | null = null;
+  let scroller: { scrollTo(options: { x?: number; y?: number; animated?: boolean }): void } | null = null;
+  const scrollToGroup = (id: KitGroupId) => {
+    const y = groupOffsets[id];
+    if (y === undefined) return;
+    scroller?.scrollTo({ y: Math.max(0, y - space.md), animated: false });
+  };
+  const goGroup = (id: string) => {
+    const group = KIT_GROUPS.find((candidate) => candidate.id === id);
+    if (!group) return;
+    if (activeGroup() === group.id) {
+      scrollToGroup(group.id);
+      return;
+    }
+    pendingGroup = group.id;
+    activeGroup.set(group.id);
+  };
+  const groupLayout = (id: KitGroupId) => (event: LayoutEvent) => {
+    groupOffsets[id] = event.bounds.origin.y;
+    if (pendingGroup !== id) return;
+    pendingGroup = null;
+    setTimeout(() => scrollToGroup(id), 0);
+  };
+
+  const statusLeft = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+      <Dot tone={missing().length > 0 ? "warn" : "ok"} />
+      <Text testID="kit-status-counts" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+        {windowSize().width < 600
+          ? `组件 ${KIT_MANIFEST.length} · 缺件 ${missing().length}`
+          : `组件清单 ${KIT_MANIFEST.length} 件 · 已渲染 ${rendered()} · 复合对象 ${objects()} · 缺件 ${missing().length}`}
+      </Text>
+    </View>
+  );
+  const statusRight = (
+    <Text testID="kit-status-runtime" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+      {windowSize().width < 900
+        ? `未引用 ${kitUnlisted.length}`
+        : `公开 runtime ${kitPublicInventory.runtime} 件 · 扫描模块 ${kitDetected.length} 件 · 未引用 ${kitUnlisted.length}`}
+    </Text>
+  );
+
   return (
-    <View style={{ flex: 1, backgroundColor: color.background }}>
-      <Header rendered={rendered()} objects={objects()} missing={missing()} onExit={props.onExit} />
-      <Scroll style={{ flex: 1 }} contentStyle={{ padding: pad(), gap: space["2xl"] }}>
+    <AppShell
+      items={SHELL_ITEMS}
+      activeId={activeGroup()}
+      onNavigate={goGroup}
+      brand={{ name: "Keel UI Kit", subtitle: "Solid Glass 组件门禁" }}
+      title="Keel UI Kit Gallery"
+      labels={KIT_SHELL_LABELS}
+      contentMode="fullBleed"
+      nativeGlass={false}
+      appearanceToggle={true}
+      onAppearanceChange={props.onAppearanceChange ?? applyAppearance}
+      headerActions={
+        props.onExit
+          ? <ShellButton testID="kit-exit" variant="ghost" size="sm" icon="chevron-left" label="返回工作台" accessibilityLabel="返回工作台" onPress={props.onExit} />
+          : undefined
+      }
+      statusLeft={statusLeft}
+      statusRight={statusRight}
+    >
+      <Scroll
+        testID="kit-gallery-scroll"
+        ref={(node) => { scroller = node as unknown as typeof scroller; }}
+        onLayout={(event) => {
+          const width = Math.round(event.bounds.size.width);
+          if (width !== contentWidth()) contentWidth.set(width);
+        }}
+        style={{ flex: 1 }}
+        contentStyle={{ padding: pad(), paddingBottom: pad() + DOCK_HEIGHT + DOCK_RAMP_HEIGHT, gap: space["2xl"] }}
+      >
+        <GallerySummary rendered={rendered()} objects={objects()} missing={missing()} />
         {KIT_GROUPS.map((group) => (
-          <Group label={group.label} entries={ENTRIES.filter((entry) => entry.group === group.id)} />
+          <Group
+            id={group.id}
+            label={group.label}
+            entries={ENTRIES.filter((entry) => entry.group === group.id)}
+            onLayout={groupLayout(group.id)}
+          />
         ))}
         <Unlisted names={kitUnlisted} />
       </Scroll>
-    </View>
+    </AppShell>
   );
 }

@@ -251,13 +251,22 @@ function parseManifest(file) {
 }
 
 /** The scroll snippet the gate runs before each per-group screenshot: it finds
- * the group heading in the page and scrolls the gallery's scroller to it. */
+ * the group heading in the page and scrolls the gallery's scroller to it.
+ *
+ * S2-D (#528): the gallery's sg AppShell rail carries the same KIT_GROUPS
+ * labels, and the rail's own nav Scroll comes first in DOM order. Scope the
+ * heading lookup to the shell's full-bleed content region when that exists so
+ * the group shots scroll the gallery, not the rail; the before (no AppShell)
+ * build keeps the old whole-document lookup. */
 function scrollScript(label) {
   return `(() => {
   const label = ${JSON.stringify(label)};
-  const el = [...document.querySelectorAll("div,span,p")].find((e) => (e.textContent || "").trim() === label);
+  const surface = document.querySelector('[data-testid="sg-shell-fullbleed"]');
+  const scope = surface || document;
+  const el = [...scope.querySelectorAll("div,span,p")].find((e) => (e.textContent || "").trim() === label)
+    || [...document.querySelectorAll("div,span,p")].find((e) => (e.textContent || "").trim() === label);
   if (!el) return "no-section: " + label;
-  const scroller = el.closest(".nsh-scroll") || document.querySelector(".nsh-scroll");
+  const scroller = (surface ? surface.querySelector(".nsh-scroll") : null) || el.closest(".nsh-scroll") || document.querySelector(".nsh-scroll");
   if (!scroller) return "no-scroller";
   const r = el.getBoundingClientRect();
   const sr = scroller.getBoundingClientRect();

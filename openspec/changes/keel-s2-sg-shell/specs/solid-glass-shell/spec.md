@@ -196,3 +196,46 @@ precondition for every slice.
 - **AND** this planning change contains only OpenSpec proposal/design/spec/
   tasks and changes no production code, submodule pin, theme, evidence or
   issue #528
+
+### Requirement: Gallery and preview own one pinned AppShell
+
+S2-D MUST consume the pinned `sg-v1.11.1` `AppShell` as-is on the gallery and
+preview hosts: `KitGallery` owns the shell for `/kit` and `?mode=kit`,
+`ComponentsPreview` default and `?mode=canvas` wrap their review content in one
+full-bleed shell, and `?mode=shell` stays the separate preview-only
+`ShellCanvasApp`/`ShellPreview`. No mode may nest a second AppShell or a
+NativeShell, and gallery/preview pages own their scrolling.
+
+#### Scenario: one shell and one scroll owner
+- **WHEN** `/kit`, `?mode=kit`, the default preview, `?mode=canvas` or
+  `?mode=shell` renders
+- **THEN** `/kit` and `?mode=kit` have exactly one `sg-shell` (KitGallery's),
+  default/`?mode=canvas` have exactly one full-bleed `sg-shell`, and
+  `?mode=shell` has none
+- **AND** no mode mounts `native-shell`; gallery/preview have no
+  `sg-shell-scroll` outer scroll (gallery and default preview own one inner
+  Scroll; the canvas owns its viewport)
+- **AND** no Keel style/paint is passed to the shell; only the Solid Glass
+  barrel is imported
+
+#### Scenario: gallery rail, counts and appearance
+- **WHEN** KitGallery renders
+- **THEN** the rail items are `KIT_GROUPS` and a press scroll-focuses that
+  group's section while every manifest entry stays mounted for the kit gate
+- **AND** the title `Keel UI Kit Gallery`, status-dock inventory counts, the
+  complete localized `labels`, the built-in appearance toggle and the `/kit`
+  return action are shell slots
+- **AND** the custom header chrome is gone and the kit cards/content are kept
+
+#### Scenario: preview review modes and the preview-only shell boundary
+- **WHEN** ComponentsPreview renders
+- **THEN** default and `?mode=canvas` use one full-bleed AppShell with
+  `PREVIEW_SECTIONS` + `全部`, `activeId=sectionFilter`,
+  `onNavigate=selectSection` and status counts, and the canvas content keeps
+  its toolbar/registries while the rail filters its groups
+- **AND** `?mode=kit` returns KitGallery directly (no nested shell)
+- **AND** `?mode=shell` remains preview-only ShellPreview, is not re-skinned or
+  claimed as AppShell, and is recorded as an S3/S4 residual
+- **AND** topBar/topBarPlacement are not forced when the review controls cannot
+  fit the 44 pt bar; native gallery window config is added only if native
+  evidence runs

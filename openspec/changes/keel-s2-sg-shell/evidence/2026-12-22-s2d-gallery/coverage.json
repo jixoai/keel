@@ -1,0 +1,95 @@
+{
+  "matrix": {
+    "viewports": [
+      "390x844",
+      "768x1024",
+      "1024x900",
+      "1440x900"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ]
+  },
+  "visual": [
+    {
+      "file": "web/kit/ComponentsPreview.tsx",
+      "screens": [
+        "preview-default",
+        "preview-canvas",
+        "kit-preview"
+      ],
+      "before": "shots/before/preview-default-1440-light.png",
+      "after": "shots/after/preview-default-1440-light.png"
+    },
+    {
+      "file": "web/kit/KitGallery.tsx",
+      "screens": [
+        "product-kit",
+        "kit-preview"
+      ],
+      "before": "shots/before/product-kit-1440-light.png",
+      "after": "shots/after/product-kit-1440-light.png"
+    },
+    {
+      "file": "web/kit/preview/components-canvas.tsx",
+      "screens": [
+        "preview-canvas"
+      ],
+      "before": "shots/before/preview-canvas-1440-light.png",
+      "after": "shots/after/preview-canvas-1440-light.png"
+    }
+  ],
+  "exemptions": [
+    {
+      "file": "openspec/changes/keel-s2-sg-shell/specs/solid-glass-shell/spec.md",
+      "type": 1,
+      "proof": "openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals"
+    },
+    {
+      "file": "openspec/changes/keel-s2-sg-shell/tasks.md",
+      "type": 1,
+      "proof": "openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals"
+    },
+    {
+      "file": "web/App.tsx",
+      "type": 2,
+      "proof": "git diff 3f5c6eaa..67c1b5596f9380274eb1b1f3ed0c44bd69a86a38 -- web/App.tsx: updates only the ReadyRoute doc comment that still said \"temporary bare page until S2-D\"; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx"
+    },
+    {
+      "file": "web/kit/ComponentsPreviewCanvasHarness.tsx",
+      "type": 1,
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+    },
+    {
+      "file": "web/kit/ComponentsPreviewHarness.tsx",
+      "type": 1,
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+    },
+    {
+      "file": "web/kit/ComponentsPreviewShell.test.tsx",
+      "type": 1,
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+    },
+    {
+      "file": "web/kit/KitGallery.test.tsx",
+      "type": 1,
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+    },
+    {
+      "file": "web/kit/gen-registry.mjs",
+      "type": 1,
+      "proof": "node web/kit/gen-registry.mjs --check PASS (registry freshness and the gallery gate probe selector); the script is tooling, not UI"
+    },
+    {
+      "file": "web/kit/kit-canvas-mode.ts",
+      "type": 1,
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+    },
+    {
+      "file": "web/kit/preview/canvas/shell-app.test.tsx",
+      "type": 1,
+      "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"
+    }
+  ]
+}

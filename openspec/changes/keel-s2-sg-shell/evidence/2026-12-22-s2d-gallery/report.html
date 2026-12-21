@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keel S2-D gallery and preview AppShell evidence</title>
+<style>
+  :root { color-scheme: dark; --bg:#111; --panel:#1a1a1a; --ink:#eee; --muted:#999; --line:#333; --ok:#6cc48f; --bad:#e8837a; }
+  body { margin:0; padding:28px; background:var(--bg); color:var(--ink); font:14px/1.5 ui-sans-serif,system-ui,sans-serif; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { margin-top:34px; font-size:16px; border-top:1px solid var(--line); padding-top:18px; }
+  .muted { color:var(--muted); } .cards { display:flex; gap:12px; flex-wrap:wrap; margin:18px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 16px; min-width:150px; }
+  .card b { display:block; font-size:18px; } code { background:#222; padding:1px 4px; border-radius:4px; word-break:break-word; }
+  table { width:100%; border-collapse:collapse; } th,td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line); padding:8px; }
+  th { color:var(--muted); font-weight:500; } .pass td:first-child { color:var(--ok); } .fail td:first-child { color:var(--bad); }
+  figure { margin:0; } img { width:100%; max-width:1280px; border:1px solid var(--line); border-radius:4px; display:block; }
+  figcaption { color:var(--muted); font-size:11px; margin-top:4px; }
+  td:first-child { width:24%; } td:nth-child(2), td:nth-child(3) { width:38%; }
+</style></head>
+<body>
+<h1>Keel S2-D — gallery and preview AppShell adoption</h1>
+<p class="muted">Change <code>keel-s2-sg-shell</code> S2-D (#528), pinned Solid Glass <code>sg-v1.11.1</code> consumed as-is (Owner 2026-12-19). Before = <code>3f5c6eaaa78dabbf968475eb6d4798d31424fa32</code>, after = <code>d969f23ff66115f6651baea0196e8569e1614d4e</code>; changed-file audit against <code>3f5c6eaa</code>; generated 2026-12-21T21:41:23.699Z.</p>
+<div class="cards">
+  <div class="card"><span class="muted">captures</span><b>72 (+1 interaction)</b></div>
+  <div class="card"><span class="muted">assertions failed</span><b>0</b></div>
+  <div class="card"><span class="muted">UNCOVERED</span><b>0</b></div>
+  <div class="card"><span class="muted">source dirty</span><b>0</b></div>
+</div>
+<p class="muted">Matrix: 390x844 + 768x1024 + 1024x900 + 1440x900 · light/dark · product-kit, kit-preview, preview-default, preview-canvas, shell-preview. Build package hashes: before product <code>a4179b6e64c3a412</code> / after product <code>030052076946e2c0</code>; before kit <code>e662f7b57ce103b2</code> / after kit <code>ff8d2dfa59053a85</code>; shell-only <code>e36005ab823d30e4</code>. Source dirty at capture: [].</p>
+<h2>Assertions (all passed)</h2>
+<table><thead><tr><th>result</th><th>assertion</th><th>detail</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>gallery rail press scroll-focuses the content, not the rail</td><td>content=4484 rail=0</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390/light: surface rendered with text</td><td>textLength=13202</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390/light: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390/dark: surface rendered with text</td><td>textLength=13202</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390/dark: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768/light: surface rendered with text</td><td>textLength=13196</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768/light: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768/dark: surface rendered with text</td><td>textLength=13196</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768/dark: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024/light: surface rendered with text</td><td>textLength=13253</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024/light: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024/dark: surface rendered with text</td><td>textLength=13253</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024/dark: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440/light: surface rendered with text</td><td>textLength=13310</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440/light: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440/dark: surface rendered with text</td><td>textLength=13310</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440/dark: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390/light: surface rendered with text</td><td>textLength=13196</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390/light: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390/light: surface rendered with text</td><td>textLength=440</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390/light: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390/light: surface rendered with text</td><td>textLength=6854</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390/light: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390/dark: surface rendered with text</td><td>textLength=13196</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390/dark: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390/dark: surface rendered with text</td><td>textLength=439</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390/dark: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390/dark: surface rendered with text</td><td>textLength=6852</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390/dark: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768/light: surface rendered with text</td><td>textLength=13190</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768/light: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768/light: surface rendered with text</td><td>textLength=439</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768/light: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768/light: surface rendered with text</td><td>textLength=6904</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768/light: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768/dark: surface rendered with text</td><td>textLength=13190</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768/dark: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768/dark: surface rendered with text</td><td>textLength=438</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768/dark: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768/dark: surface rendered with text</td><td>textLength=6902</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768/dark: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024/light: surface rendered with text</td><td>textLength=13247</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024/light: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024/light: surface rendered with text</td><td>textLength=439</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024/light: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024/light: surface rendered with text</td><td>textLength=7161</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024/light: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024/dark: surface rendered with text</td><td>textLength=13247</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024/dark: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024/dark: surface rendered with text</td><td>textLength=438</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024/dark: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024/dark: surface rendered with text</td><td>textLength=7159</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024/dark: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440/light: surface rendered with text</td><td>textLength=13304</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440/light: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440/light: surface rendered with text</td><td>textLength=439</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440/light: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440/light: surface rendered with text</td><td>textLength=7161</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440/light: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440/dark: surface rendered with text</td><td>textLength=13304</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440/dark: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440/dark: surface rendered with text</td><td>textLength=438</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440/dark: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440/dark: surface rendered with text</td><td>textLength=7159</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440/dark: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/light: surface rendered with text</td><td>textLength=13229</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/light: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/dark: surface rendered with text</td><td>textLength=13229</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/dark: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/light: surface rendered with text</td><td>textLength=13252</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/light: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/dark: surface rendered with text</td><td>textLength=13252</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/dark: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/light: surface rendered with text</td><td>textLength=13427</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/light: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/dark: surface rendered with text</td><td>textLength=13427</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/dark: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/light: surface rendered with text</td><td>textLength=13478</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/light: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/dark: surface rendered with text</td><td>textLength=13478</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/dark: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/light: surface rendered with text</td><td>textLength=13223</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/light: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/light: surface rendered with text</td><td>textLength=395</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/light: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/light: surface rendered with text</td><td>textLength=6916</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/light: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/dark: surface rendered with text</td><td>textLength=13223</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/dark: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/dark: surface rendered with text</td><td>textLength=394</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/dark: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/dark: surface rendered with text</td><td>textLength=6914</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/dark: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/light: surface rendered with text</td><td>textLength=13246</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/light: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/light: surface rendered with text</td><td>textLength=423</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/light: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/light: surface rendered with text</td><td>textLength=6993</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/light: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/dark: surface rendered with text</td><td>textLength=13246</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/dark: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/dark: surface rendered with text</td><td>textLength=422</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/dark: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/dark: surface rendered with text</td><td>textLength=6991</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/dark: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/light: surface rendered with text</td><td>textLength=13421</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/light: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/light: surface rendered with text</td><td>textLength=529</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/light: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/light: surface rendered with text</td><td>textLength=7356</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/light: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/dark: surface rendered with text</td><td>textLength=13421</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/dark: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/dark: surface rendered with text</td><td>textLength=528</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/dark: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/dark: surface rendered with text</td><td>textLength=7354</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/dark: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/light: surface rendered with text</td><td>textLength=13472</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/light: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/light: surface rendered with text</td><td>textLength=529</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/light: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/light: surface rendered with text</td><td>textLength=7356</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/light: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/dark: surface rendered with text</td><td>textLength=13472</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/dark: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/dark: surface rendered with text</td><td>textLength=528</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/dark: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/dark: surface rendered with text</td><td>textLength=7354</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/dark: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/light: surface rendered with text</td><td>textLength=902</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/light: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/dark: surface rendered with text</td><td>textLength=902</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/dark: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=844 innerHeight=844</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/light: surface rendered with text</td><td>textLength=848</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/light: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/dark: surface rendered with text</td><td>textLength=848</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/dark: no horizontal overflow</td><td>docScrollWidth=768 innerWidth=768</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=1024 innerHeight=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/light: surface rendered with text</td><td>textLength=1041</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/light: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/dark: surface rendered with text</td><td>textLength=1041</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/dark: no horizontal overflow</td><td>docScrollWidth=1024 innerWidth=1024</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/light: surface rendered with text</td><td>textLength=1041</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/light: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/light: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/dark: surface rendered with text</td><td>textLength=1041</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/dark: no horizontal overflow</td><td>docScrollWidth=1440 innerWidth=1440</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/dark: document does not scroll (shell/page owns the frame)</td><td>docScrollHeight=900 innerHeight=900</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/light: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/light: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/light: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/dark: one sg AppShell, full-bleed content</td><td>shells=1 fullBleed=true outerScroll=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/dark: no NativeShell and no nested shell</td><td>native=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/dark: desktop rail is present</td><td>rail=true</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440/light: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440/dark: before has no sg AppShell</td><td>shell=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/light: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/light: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/light: the product /kit route keeps its return action</td><td>kitExit=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/dark: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/dark: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390/dark: the product /kit route keeps its return action</td><td>kitExit=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/light: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/light: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/light: the product /kit route keeps its return action</td><td>kitExit=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/dark: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/dark: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768/dark: the product /kit route keeps its return action</td><td>kitExit=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/light: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/light: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/light: the product /kit route keeps its return action</td><td>kitExit=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/dark: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/dark: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024/dark: the product /kit route keeps its return action</td><td>kitExit=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/light: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/light: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/light: the product /kit route keeps its return action</td><td>kitExit=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/dark: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/dark: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440/dark: the product /kit route keeps its return action</td><td>kitExit=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/light: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/light: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/light: default review keeps its controls and its own Scroll</td><td>controls=true section=全部 · 68 项 scroll=true outer=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/light: preview status counts are mounted</td><td>coverage=true exports=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/light: canvas content is preserved inside the shell</td><td>canvas=true groups=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/dark: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390/dark: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/dark: default review keeps its controls and its own Scroll</td><td>controls=true section=全部 · 68 项 scroll=true outer=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390/dark: preview status counts are mounted</td><td>coverage=true exports=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390/dark: canvas content is preserved inside the shell</td><td>canvas=true groups=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/light: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/light: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/light: default review keeps its controls and its own Scroll</td><td>controls=true section=全部 · 68 项 scroll=true outer=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/light: preview status counts are mounted</td><td>coverage=true exports=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/light: canvas content is preserved inside the shell</td><td>canvas=true groups=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/dark: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768/dark: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/dark: default review keeps its controls and its own Scroll</td><td>controls=true section=全部 · 68 项 scroll=true outer=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768/dark: preview status counts are mounted</td><td>coverage=true exports=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768/dark: canvas content is preserved inside the shell</td><td>canvas=true groups=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/light: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/light: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/light: default review keeps its controls and its own Scroll</td><td>controls=true section=全部 · 68 项 scroll=true outer=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/light: preview status counts are mounted</td><td>coverage=true exports=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/light: canvas content is preserved inside the shell</td><td>canvas=true groups=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/dark: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024/dark: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/dark: default review keeps its controls and its own Scroll</td><td>controls=true section=全部 · 68 项 scroll=true outer=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024/dark: preview status counts are mounted</td><td>coverage=true exports=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024/dark: canvas content is preserved inside the shell</td><td>canvas=true groups=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/light: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/light: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/light: default review keeps its controls and its own Scroll</td><td>controls=true section=全部 · 68 项 scroll=true outer=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/light: preview status counts are mounted</td><td>coverage=true exports=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/light: canvas content is preserved inside the shell</td><td>canvas=true groups=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/dark: gallery title, all six groups and the status dock counts</td><td>title=true groups=true counts=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440/dark: the gallery Scroll owns the vertical scroll</td><td>scroll=true scrollable=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/dark: default review keeps its controls and its own Scroll</td><td>controls=true section=全部 · 68 项 scroll=true outer=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440/dark: preview status counts are mounted</td><td>coverage=true exports=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440/dark: canvas content is preserved inside the shell</td><td>canvas=true groups=true/true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/light: ?mode=shell stays preview-only ShellPreview</td><td>preview=true root=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/light: ?mode=shell never mounts AppShell/NativeShell</td><td>sg=false native=false fullBleed=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/dark: ?mode=shell stays preview-only ShellPreview</td><td>preview=true root=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390/dark: ?mode=shell never mounts AppShell/NativeShell</td><td>sg=false native=false fullBleed=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/light: ?mode=shell stays preview-only ShellPreview</td><td>preview=true root=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/light: ?mode=shell never mounts AppShell/NativeShell</td><td>sg=false native=false fullBleed=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/dark: ?mode=shell stays preview-only ShellPreview</td><td>preview=true root=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768/dark: ?mode=shell never mounts AppShell/NativeShell</td><td>sg=false native=false fullBleed=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/light: ?mode=shell stays preview-only ShellPreview</td><td>preview=true root=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/light: ?mode=shell never mounts AppShell/NativeShell</td><td>sg=false native=false fullBleed=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/dark: ?mode=shell stays preview-only ShellPreview</td><td>preview=true root=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024/dark: ?mode=shell never mounts AppShell/NativeShell</td><td>sg=false native=false fullBleed=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/light: ?mode=shell stays preview-only ShellPreview</td><td>preview=true root=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/light: ?mode=shell never mounts AppShell/NativeShell</td><td>sg=false native=false fullBleed=false</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/dark: ?mode=shell stays preview-only ShellPreview</td><td>preview=true root=true</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440/dark: ?mode=shell never mounts AppShell/NativeShell</td><td>sg=false native=false fullBleed=false</td></tr>
+<tr class="pass"><td>PASS</td><td>product-kit/390/light: before and after differ</td><td>a645f1eda014 != 5242639ed509</td></tr>
+<tr class="pass"><td>PASS</td><td>product-kit/390/dark: before and after differ</td><td>11b54ac3cdf5 != 367517ecfcda</td></tr>
+<tr class="pass"><td>PASS</td><td>product-kit/768/light: before and after differ</td><td>512d3f919475 != 1da28d459cdf</td></tr>
+<tr class="pass"><td>PASS</td><td>product-kit/768/dark: before and after differ</td><td>78704a4c5f5f != 4e885c876cbf</td></tr>
+<tr class="pass"><td>PASS</td><td>product-kit/1024/light: before and after differ</td><td>b4a0ced06934 != c9997c5ccfc7</td></tr>
+<tr class="pass"><td>PASS</td><td>product-kit/1024/dark: before and after differ</td><td>1d12d19dc748 != 179b147b39ca</td></tr>
+<tr class="pass"><td>PASS</td><td>product-kit/1440/light: before and after differ</td><td>2c5024a90bd2 != 01ad7215ab87</td></tr>
+<tr class="pass"><td>PASS</td><td>product-kit/1440/dark: before and after differ</td><td>bf29ce915cd6 != 003fd44c8efc</td></tr>
+<tr class="pass"><td>PASS</td><td>kit-preview/390/light: before and after differ</td><td>7f74794d673a != 11a08e2676f7</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-default/390/light: before and after differ</td><td>daaf90cddeb1 != d22750060038</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-canvas/390/light: before and after differ</td><td>0aa00b149d13 != 3bab8dbfec4f</td></tr>
+<tr class="pass"><td>PASS</td><td>kit-preview/390/dark: before and after differ</td><td>4e225fa4740f != 1657943a2eaa</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-default/390/dark: before and after differ</td><td>9945737b708a != 18979b999990</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-canvas/390/dark: before and after differ</td><td>1f404031b1d4 != 12ac1a3280ea</td></tr>
+<tr class="pass"><td>PASS</td><td>kit-preview/768/light: before and after differ</td><td>951fc74be1ba != 4ed77cadab1b</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-default/768/light: before and after differ</td><td>b37430cec35e != 8fde670408c6</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-canvas/768/light: before and after differ</td><td>d0832a73ae28 != 0138b9a05d0c</td></tr>
+<tr class="pass"><td>PASS</td><td>kit-preview/768/dark: before and after differ</td><td>86b0726782f7 != ee3f2eef3fce</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-default/768/dark: before and after differ</td><td>1f2856b3610c != f7516afc1f98</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-canvas/768/dark: before and after differ</td><td>e623a538ccd2 != debe7e6e6104</td></tr>
+<tr class="pass"><td>PASS</td><td>kit-preview/1024/light: before and after differ</td><td>a7690601452f != 6b083b6f4d5c</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-default/1024/light: before and after differ</td><td>872c45484291 != 0c24a42409b0</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-canvas/1024/light: before and after differ</td><td>5f8982dc8ae4 != 79b6c1a14d12</td></tr>
+<tr class="pass"><td>PASS</td><td>kit-preview/1024/dark: before and after differ</td><td>ddf4603a19e2 != ab283b9283e7</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-default/1024/dark: before and after differ</td><td>583c25997bce != d8502ab03771</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-canvas/1024/dark: before and after differ</td><td>3ef8dc135211 != 5529051fe6ab</td></tr>
+<tr class="pass"><td>PASS</td><td>kit-preview/1440/light: before and after differ</td><td>44fb23ed2161 != 7d504fe5fdbd</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-default/1440/light: before and after differ</td><td>587a655f09eb != 9f4e5e762205</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-canvas/1440/light: before and after differ</td><td>f02c6fa6f6bf != 81991c7d786a</td></tr>
+<tr class="pass"><td>PASS</td><td>kit-preview/1440/dark: before and after differ</td><td>99b78698dfdb != 2325398bbef7</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-default/1440/dark: before and after differ</td><td>6c85454bc94d != 32ab4fa26053</td></tr>
+<tr class="pass"><td>PASS</td><td>preview-canvas/1440/dark: before and after differ</td><td>28ded421c65f != 50c8114ee15c</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390: light and dark screenshots differ</td><td>a645f1eda0 != 11b54ac3cd</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/390: light is brighter than dark</td><td>light=0.7106 dark=0.0855</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768: light and dark screenshots differ</td><td>512d3f9194 != 78704a4c5f</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/768: light is brighter than dark</td><td>light=0.7741 dark=0.0459</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024: light and dark screenshots differ</td><td>b4a0ced069 != 1d12d19dc7</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1024: light is brighter than dark</td><td>light=0.783 dark=0.0406</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440: light and dark screenshots differ</td><td>2c5024a90b != bf29ce915c</td></tr>
+<tr class="pass"><td>PASS</td><td>before/product-kit/1440: light is brighter than dark</td><td>light=0.7865 dark=0.0401</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390: light and dark screenshots differ</td><td>7f74794d67 != 4e225fa474</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/390: light is brighter than dark</td><td>light=0.7111 dark=0.0848</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390: light and dark screenshots differ</td><td>daaf90cdde != 9945737b70</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/390: light is brighter than dark</td><td>light=0.8042 dark=0.0313</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390: light and dark screenshots differ</td><td>0aa00b149d != 1f404031b1</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/390: light is brighter than dark</td><td>light=0.8 dark=0.0374</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768: light and dark screenshots differ</td><td>951fc74be1 != 86b0726782</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/768: light is brighter than dark</td><td>light=0.7744 dark=0.0456</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768: light and dark screenshots differ</td><td>b37430cec3 != 1f2856b361</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/768: light is brighter than dark</td><td>light=0.8153 dark=0.0175</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768: light and dark screenshots differ</td><td>d0832a73ae != e623a538cc</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/768: light is brighter than dark</td><td>light=0.8039 dark=0.0301</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024: light and dark screenshots differ</td><td>a769060145 != ddf4603a19</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1024: light is brighter than dark</td><td>light=0.7832 dark=0.0403</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024: light and dark screenshots differ</td><td>872c454842 != 583c25997b</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1024: light is brighter than dark</td><td>light=0.821 dark=0.0166</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024: light and dark screenshots differ</td><td>5f8982dc8a != 3ef8dc1352</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1024: light is brighter than dark</td><td>light=0.8052 dark=0.0275</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440: light and dark screenshots differ</td><td>44fb23ed21 != 99b78698df</td></tr>
+<tr class="pass"><td>PASS</td><td>before/kit-preview/1440: light is brighter than dark</td><td>light=0.7867 dark=0.0399</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440: light and dark screenshots differ</td><td>587a655f09 != 6c85454bc9</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-default/1440: light is brighter than dark</td><td>light=0.8254 dark=0.0144</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440: light and dark screenshots differ</td><td>f02c6fa6f6 != 28ded421c6</td></tr>
+<tr class="pass"><td>PASS</td><td>before/preview-canvas/1440: light is brighter than dark</td><td>light=0.8061 dark=0.0225</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390: light and dark screenshots differ</td><td>5242639ed5 != 367517ecfc</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/390: light is brighter than dark</td><td>light=0.688 dark=0.0859</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768: light and dark screenshots differ</td><td>1da28d459c != 4e885c876c</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/768: light is brighter than dark</td><td>light=0.7589 dark=0.043</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024: light and dark screenshots differ</td><td>c9997c5ccf != 179b147b39</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1024: light is brighter than dark</td><td>light=0.7656 dark=0.0412</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440: light and dark screenshots differ</td><td>01ad7215ab != 003fd44c8e</td></tr>
+<tr class="pass"><td>PASS</td><td>after/product-kit/1440: light is brighter than dark</td><td>light=0.7744 dark=0.0345</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390: light and dark screenshots differ</td><td>11a08e2676 != 1657943a2e</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/390: light is brighter than dark</td><td>light=0.6889 dark=0.0851</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390: light and dark screenshots differ</td><td>d227500600 != 18979b9999</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/390: light is brighter than dark</td><td>light=0.8011 dark=0.0259</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390: light and dark screenshots differ</td><td>3bab8dbfec != 12ac1a3280</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/390: light is brighter than dark</td><td>light=0.7944 dark=0.0385</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768: light and dark screenshots differ</td><td>4ed77cadab != ee3f2eef3f</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/768: light is brighter than dark</td><td>light=0.7593 dark=0.0426</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768: light and dark screenshots differ</td><td>8fde670408 != f7516afc1f</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/768: light is brighter than dark</td><td>light=0.81 dark=0.0151</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768: light and dark screenshots differ</td><td>0138b9a05d != debe7e6e61</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/768: light is brighter than dark</td><td>light=0.8055 dark=0.0262</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024: light and dark screenshots differ</td><td>6b083b6f4d != ab283b9283</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1024: light is brighter than dark</td><td>light=0.7659 dark=0.0409</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024: light and dark screenshots differ</td><td>0c24a42409 != d8502ab037</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1024: light is brighter than dark</td><td>light=0.8155 dark=0.0149</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024: light and dark screenshots differ</td><td>79b6c1a14d != 5529051fe6</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1024: light is brighter than dark</td><td>light=0.8088 dark=0.0244</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440: light and dark screenshots differ</td><td>7d504fe5fd != 2325398bbe</td></tr>
+<tr class="pass"><td>PASS</td><td>after/kit-preview/1440: light is brighter than dark</td><td>light=0.7746 dark=0.0342</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440: light and dark screenshots differ</td><td>9f4e5e7622 != 32ab4fa260</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-default/1440: light is brighter than dark</td><td>light=0.8182 dark=0.0129</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440: light and dark screenshots differ</td><td>81991c7d78 != 50c8114ee1</td></tr>
+<tr class="pass"><td>PASS</td><td>after/preview-canvas/1440: light is brighter than dark</td><td>light=0.8076 dark=0.0226</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390: light and dark screenshots differ</td><td>5c70b13904 != 370412b29f</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/390: light is brighter than dark</td><td>light=0.7776 dark=0.0365</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768: light and dark screenshots differ</td><td>a3e6106cad != 7f50de26d2</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/768: light is brighter than dark</td><td>light=0.8223 dark=0.0292</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024: light and dark screenshots differ</td><td>1f1ef998d6 != eea38e3ee4</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1024: light is brighter than dark</td><td>light=0.8288 dark=0.0278</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440: light and dark screenshots differ</td><td>c2e97523ab != 34ae80b825</td></tr>
+<tr class="pass"><td>PASS</td><td>after/shell-preview/1440: light is brighter than dark</td><td>light=0.836 dark=0.0233</td></tr>
+<tr class="pass"><td>PASS</td><td>shell preview captured after only</td><td>count=8</td></tr>
+<tr class="pass"><td>PASS</td><td>source tree clean at capture</td><td>no tracked changes</td></tr>
+<tr class="pass"><td>PASS</td><td>changed files covered at head (UNCOVERED=0)</td><td>0 uncovered (13 changed files at 67c1b5596f9380274eb1b1f3ed0c44bd69a86a38)</td></tr></tbody></table>
+<h2>Before / after (same surface, viewport, theme)</h2>
+<table><thead><tr><th>configuration</th><th>before — bare gallery / preview</th><th>after — AppShell</th></tr></thead><tbody><tr><td>product-kit/390/light</td>
+    <td><figure><img src="shots/before/product-kit-390-light.png" loading="lazy"><figcaption>a645f1eda0 · luma 0.7106</figcaption></figure></td>
+    <td><figure><img src="shots/after/product-kit-390-light.png" loading="lazy"><figcaption>5242639ed5 · luma 0.688</figcaption></figure></td></tr>
+<tr><td>product-kit/390/dark</td>
+    <td><figure><img src="shots/before/product-kit-390-dark.png" loading="lazy"><figcaption>11b54ac3cd · luma 0.0855</figcaption></figure></td>
+    <td><figure><img src="shots/after/product-kit-390-dark.png" loading="lazy"><figcaption>367517ecfc · luma 0.0859</figcaption></figure></td></tr>
+<tr><td>product-kit/768/light</td>
+    <td><figure><img src="shots/before/product-kit-768-light.png" loading="lazy"><figcaption>512d3f9194 · luma 0.7741</figcaption></figure></td>
+    <td><figure><img src="shots/after/product-kit-768-light.png" loading="lazy"><figcaption>1da28d459c · luma 0.7589</figcaption></figure></td></tr>
+<tr><td>product-kit/768/dark</td>
+    <td><figure><img src="shots/before/product-kit-768-dark.png" loading="lazy"><figcaption>78704a4c5f · luma 0.0459</figcaption></figure></td>
+    <td><figure><img src="shots/after/product-kit-768-dark.png" loading="lazy"><figcaption>4e885c876c · luma 0.043</figcaption></figure></td></tr>
+<tr><td>product-kit/1024/light</td>
+    <td><figure><img src="shots/before/product-kit-1024-light.png" loading="lazy"><figcaption>b4a0ced069 · luma 0.783</figcaption></figure></td>
+    <td><figure><img src="shots/after/product-kit-1024-light.png" loading="lazy"><figcaption>c9997c5ccf · luma 0.7656</figcaption></figure></td></tr>
+<tr><td>product-kit/1024/dark</td>
+    <td><figure><img src="shots/before/product-kit-1024-dark.png" loading="lazy"><figcaption>1d12d19dc7 · luma 0.0406</figcaption></figure></td>
+    <td><figure><img src="shots/after/product-kit-1024-dark.png" loading="lazy"><figcaption>179b147b39 · luma 0.0412</figcaption></figure></td></tr>
+<tr><td>product-kit/1440/light</td>
+    <td><figure><img src="shots/before/product-kit-1440-light.png" loading="lazy"><figcaption>2c5024a90b · luma 0.7865</figcaption></figure></td>
+    <td><figure><img src="shots/after/product-kit-1440-light.png" loading="lazy"><figcaption>01ad7215ab · luma 0.7744</figcaption></figure></td></tr>
+<tr><td>product-kit/1440/dark</td>
+    <td><figure><img src="shots/before/product-kit-1440-dark.png" loading="lazy"><figcaption>bf29ce915c · luma 0.0401</figcaption></figure></td>
+    <td><figure><img src="shots/after/product-kit-1440-dark.png" loading="lazy"><figcaption>003fd44c8e · luma 0.0345</figcaption></figure></td></tr>
+<tr><td>kit-preview/390/light</td>
+    <td><figure><img src="shots/before/kit-preview-390-light.png" loading="lazy"><figcaption>7f74794d67 · luma 0.7111</figcaption></figure></td>
+    <td><figure><img src="shots/after/kit-preview-390-light.png" loading="lazy"><figcaption>11a08e2676 · luma 0.6889</figcaption></figure></td></tr>
+<tr><td>preview-default/390/light</td>
+    <td><figure><img src="shots/before/preview-default-390-light.png" loading="lazy"><figcaption>daaf90cdde · luma 0.8042</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-default-390-light.png" loading="lazy"><figcaption>d227500600 · luma 0.8011</figcaption></figure></td></tr>
+<tr><td>preview-canvas/390/light</td>
+    <td><figure><img src="shots/before/preview-canvas-390-light.png" loading="lazy"><figcaption>0aa00b149d · luma 0.8</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-canvas-390-light.png" loading="lazy"><figcaption>3bab8dbfec · luma 0.7944</figcaption></figure></td></tr>
+<tr><td>kit-preview/390/dark</td>
+    <td><figure><img src="shots/before/kit-preview-390-dark.png" loading="lazy"><figcaption>4e225fa474 · luma 0.0848</figcaption></figure></td>
+    <td><figure><img src="shots/after/kit-preview-390-dark.png" loading="lazy"><figcaption>1657943a2e · luma 0.0851</figcaption></figure></td></tr>
+<tr><td>preview-default/390/dark</td>
+    <td><figure><img src="shots/before/preview-default-390-dark.png" loading="lazy"><figcaption>9945737b70 · luma 0.0313</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-default-390-dark.png" loading="lazy"><figcaption>18979b9999 · luma 0.0259</figcaption></figure></td></tr>
+<tr><td>preview-canvas/390/dark</td>
+    <td><figure><img src="shots/before/preview-canvas-390-dark.png" loading="lazy"><figcaption>1f404031b1 · luma 0.0374</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-canvas-390-dark.png" loading="lazy"><figcaption>12ac1a3280 · luma 0.0385</figcaption></figure></td></tr>
+<tr><td>kit-preview/768/light</td>
+    <td><figure><img src="shots/before/kit-preview-768-light.png" loading="lazy"><figcaption>951fc74be1 · luma 0.7744</figcaption></figure></td>
+    <td><figure><img src="shots/after/kit-preview-768-light.png" loading="lazy"><figcaption>4ed77cadab · luma 0.7593</figcaption></figure></td></tr>
+<tr><td>preview-default/768/light</td>
+    <td><figure><img src="shots/before/preview-default-768-light.png" loading="lazy"><figcaption>b37430cec3 · luma 0.8153</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-default-768-light.png" loading="lazy"><figcaption>8fde670408 · luma 0.81</figcaption></figure></td></tr>
+<tr><td>preview-canvas/768/light</td>
+    <td><figure><img src="shots/before/preview-canvas-768-light.png" loading="lazy"><figcaption>d0832a73ae · luma 0.8039</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-canvas-768-light.png" loading="lazy"><figcaption>0138b9a05d · luma 0.8055</figcaption></figure></td></tr>
+<tr><td>kit-preview/768/dark</td>
+    <td><figure><img src="shots/before/kit-preview-768-dark.png" loading="lazy"><figcaption>86b0726782 · luma 0.0456</figcaption></figure></td>
+    <td><figure><img src="shots/after/kit-preview-768-dark.png" loading="lazy"><figcaption>ee3f2eef3f · luma 0.0426</figcaption></figure></td></tr>
+<tr><td>preview-default/768/dark</td>
+    <td><figure><img src="shots/before/preview-default-768-dark.png" loading="lazy"><figcaption>1f2856b361 · luma 0.0175</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-default-768-dark.png" loading="lazy"><figcaption>f7516afc1f · luma 0.0151</figcaption></figure></td></tr>
+<tr><td>preview-canvas/768/dark</td>
+    <td><figure><img src="shots/before/preview-canvas-768-dark.png" loading="lazy"><figcaption>e623a538cc · luma 0.0301</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-canvas-768-dark.png" loading="lazy"><figcaption>debe7e6e61 · luma 0.0262</figcaption></figure></td></tr>
+<tr><td>kit-preview/1024/light</td>
+    <td><figure><img src="shots/before/kit-preview-1024-light.png" loading="lazy"><figcaption>a769060145 · luma 0.7832</figcaption></figure></td>
+    <td><figure><img src="shots/after/kit-preview-1024-light.png" loading="lazy"><figcaption>6b083b6f4d · luma 0.7659</figcaption></figure></td></tr>
+<tr><td>preview-default/1024/light</td>
+    <td><figure><img src="shots/before/preview-default-1024-light.png" loading="lazy"><figcaption>872c454842 · luma 0.821</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-default-1024-light.png" loading="lazy"><figcaption>0c24a42409 · luma 0.8155</figcaption></figure></td></tr>
+<tr><td>preview-canvas/1024/light</td>
+    <td><figure><img src="shots/before/preview-canvas-1024-light.png" loading="lazy"><figcaption>5f8982dc8a · luma 0.8052</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-canvas-1024-light.png" loading="lazy"><figcaption>79b6c1a14d · luma 0.8088</figcaption></figure></td></tr>
+<tr><td>kit-preview/1024/dark</td>
+    <td><figure><img src="shots/before/kit-preview-1024-dark.png" loading="lazy"><figcaption>ddf4603a19 · luma 0.0403</figcaption></figure></td>
+    <td><figure><img src="shots/after/kit-preview-1024-dark.png" loading="lazy"><figcaption>ab283b9283 · luma 0.0409</figcaption></figure></td></tr>
+<tr><td>preview-default/1024/dark</td>
+    <td><figure><img src="shots/before/preview-default-1024-dark.png" loading="lazy"><figcaption>583c25997b · luma 0.0166</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-default-1024-dark.png" loading="lazy"><figcaption>d8502ab037 · luma 0.0149</figcaption></figure></td></tr>
+<tr><td>preview-canvas/1024/dark</td>
+    <td><figure><img src="shots/before/preview-canvas-1024-dark.png" loading="lazy"><figcaption>3ef8dc1352 · luma 0.0275</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-canvas-1024-dark.png" loading="lazy"><figcaption>5529051fe6 · luma 0.0244</figcaption></figure></td></tr>
+<tr><td>kit-preview/1440/light</td>
+    <td><figure><img src="shots/before/kit-preview-1440-light.png" loading="lazy"><figcaption>44fb23ed21 · luma 0.7867</figcaption></figure></td>
+    <td><figure><img src="shots/after/kit-preview-1440-light.png" loading="lazy"><figcaption>7d504fe5fd · luma 0.7746</figcaption></figure></td></tr>
+<tr><td>preview-default/1440/light</td>
+    <td><figure><img src="shots/before/preview-default-1440-light.png" loading="lazy"><figcaption>587a655f09 · luma 0.8254</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-default-1440-light.png" loading="lazy"><figcaption>9f4e5e7622 · luma 0.8182</figcaption></figure></td></tr>
+<tr><td>preview-canvas/1440/light</td>
+    <td><figure><img src="shots/before/preview-canvas-1440-light.png" loading="lazy"><figcaption>f02c6fa6f6 · luma 0.8061</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-canvas-1440-light.png" loading="lazy"><figcaption>81991c7d78 · luma 0.8076</figcaption></figure></td></tr>
+<tr><td>kit-preview/1440/dark</td>
+    <td><figure><img src="shots/before/kit-preview-1440-dark.png" loading="lazy"><figcaption>99b78698df · luma 0.0399</figcaption></figure></td>
+    <td><figure><img src="shots/after/kit-preview-1440-dark.png" loading="lazy"><figcaption>2325398bbe · luma 0.0342</figcaption></figure></td></tr>
+<tr><td>preview-default/1440/dark</td>
+    <td><figure><img src="shots/before/preview-default-1440-dark.png" loading="lazy"><figcaption>6c85454bc9 · luma 0.0144</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-default-1440-dark.png" loading="lazy"><figcaption>32ab4fa260 · luma 0.0129</figcaption></figure></td></tr>
+<tr><td>preview-canvas/1440/dark</td>
+    <td><figure><img src="shots/before/preview-canvas-1440-dark.png" loading="lazy"><figcaption>28ded421c6 · luma 0.0225</figcaption></figure></td>
+    <td><figure><img src="shots/after/preview-canvas-1440-dark.png" loading="lazy"><figcaption>50c8114ee1 · luma 0.0226</figcaption></figure></td></tr>
+<tr><td>shell-preview/390/light</td>
+    <td></td>
+    <td><figure><img src="shots/after/shell-preview-390-light.png" loading="lazy"><figcaption>5c70b13904 · luma 0.7776</figcaption></figure></td></tr>
+<tr><td>shell-preview/390/dark</td>
+    <td></td>
+    <td><figure><img src="shots/after/shell-preview-390-dark.png" loading="lazy"><figcaption>370412b29f · luma 0.0365</figcaption></figure></td></tr>
+<tr><td>shell-preview/768/light</td>
+    <td></td>
+    <td><figure><img src="shots/after/shell-preview-768-light.png" loading="lazy"><figcaption>a3e6106cad · luma 0.8223</figcaption></figure></td></tr>
+<tr><td>shell-preview/768/dark</td>
+    <td></td>
+    <td><figure><img src="shots/after/shell-preview-768-dark.png" loading="lazy"><figcaption>7f50de26d2 · luma 0.0292</figcaption></figure></td></tr>
+<tr><td>shell-preview/1024/light</td>
+    <td></td>
+    <td><figure><img src="shots/after/shell-preview-1024-light.png" loading="lazy"><figcaption>1f1ef998d6 · luma 0.8288</figcaption></figure></td></tr>
+<tr><td>shell-preview/1024/dark</td>
+    <td></td>
+    <td><figure><img src="shots/after/shell-preview-1024-dark.png" loading="lazy"><figcaption>eea38e3ee4 · luma 0.0278</figcaption></figure></td></tr>
+<tr><td>shell-preview/1440/light</td>
+    <td></td>
+    <td><figure><img src="shots/after/shell-preview-1440-light.png" loading="lazy"><figcaption>c2e97523ab · luma 0.836</figcaption></figure></td></tr>
+<tr><td>shell-preview/1440/dark</td>
+    <td></td>
+    <td><figure><img src="shots/after/shell-preview-1440-dark.png" loading="lazy"><figcaption>34ae80b825 · luma 0.0233</figcaption></figure></td></tr></tbody></table>
+<h2>Changed-file coverage</h2>
+<table><thead><tr><th>file</th><th>kind</th><th>screens/states</th><th>proof</th></tr></thead><tbody><tr class=""><td><code>openspec/changes/keel-s2-sg-shell/specs/solid-glass-shell/spec.md</code></td><td>type 1</td><td>—</td><td>openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals</td></tr>
+<tr class=""><td><code>openspec/changes/keel-s2-sg-shell/tasks.md</code></td><td>type 1</td><td>—</td><td>openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals</td></tr>
+<tr class=""><td><code>web/App.tsx</code></td><td>type 2</td><td>—</td><td>git diff 3f5c6eaa..67c1b5596f9380274eb1b1f3ed0c44bd69a86a38 -- web/App.tsx: updates only the ReadyRoute doc comment that still said &quot;temporary bare page until S2-D&quot;; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx</td></tr>
+<tr class=""><td><code>web/kit/ComponentsPreview.tsx</code></td><td>visual</td><td>preview-default, preview-canvas, kit-preview</td><td>script-generated before/after screenshots (preview-default, preview-canvas, kit-preview)</td></tr>
+<tr class=""><td><code>web/kit/ComponentsPreviewCanvasHarness.tsx</code></td><td>type 1</td><td>—</td><td>test/harness path executed by the kit suite (`cd web/kit &amp;&amp; nsh test`) and the affected TUI selectors</td></tr>
+<tr class=""><td><code>web/kit/ComponentsPreviewHarness.tsx</code></td><td>type 1</td><td>—</td><td>test/harness path executed by the kit suite (`cd web/kit &amp;&amp; nsh test`) and the affected TUI selectors</td></tr>
+<tr class=""><td><code>web/kit/ComponentsPreviewShell.test.tsx</code></td><td>type 1</td><td>—</td><td>test/harness path executed by the kit suite (`cd web/kit &amp;&amp; nsh test`) and the affected TUI selectors</td></tr>
+<tr class=""><td><code>web/kit/KitGallery.test.tsx</code></td><td>type 1</td><td>—</td><td>test/harness path executed by the kit suite (`cd web/kit &amp;&amp; nsh test`) and the affected TUI selectors</td></tr>
+<tr class=""><td><code>web/kit/KitGallery.tsx</code></td><td>visual</td><td>product-kit, kit-preview</td><td>script-generated before/after screenshots (product-kit, kit-preview)</td></tr>
+<tr class=""><td><code>web/kit/gen-registry.mjs</code></td><td>type 1</td><td>—</td><td>node web/kit/gen-registry.mjs --check PASS (registry freshness and the gallery gate probe selector); the script is tooling, not UI</td></tr>
+<tr class=""><td><code>web/kit/kit-canvas-mode.ts</code></td><td>type 1</td><td>—</td><td>test/harness path executed by the kit suite (`cd web/kit &amp;&amp; nsh test`) and the affected TUI selectors</td></tr>
+<tr class=""><td><code>web/kit/preview/canvas/shell-app.test.tsx</code></td><td>type 1</td><td>—</td><td>test/harness path executed by the kit suite (`cd web/kit &amp;&amp; nsh test`) and the affected TUI selectors</td></tr>
+<tr class=""><td><code>web/kit/preview/components-canvas.tsx</code></td><td>visual</td><td>preview-canvas</td><td>script-generated before/after screenshots (preview-canvas)</td></tr></tbody></table>
+<p class="muted">Generated by <code>capture.mjs</code>; screenshots and numbers are not hand-written. Native macOS/Windows hosts are not captured here (the packaged web build provides the fallback render); native host parity remains a recorded residual. <code>?mode=shell</code> is preview-only ShellPreview, never claimed as AppShell.</p>
+<h2>Residuals</h2>
+<pre><code>{
+  &quot;capturedHosts&quot;: [
+    &quot;headless Chrome (packaged product, kit and shell-only web packages)&quot;
+  ],
+  &quot;nativeHosts&quot;: {
+    &quot;macos&quot;: {
+      &quot;status&quot;: &quot;UNCOVERED&quot;,
+      &quot;reason&quot;: &quot;No AppKit capture host was available; the gallery/preview hosts have no nsh.json window config and were evidenced in the packaged web build only.&quot;
+    },
+    &quot;windows&quot;: {
+      &quot;status&quot;: &quot;DOCUMENTED_NOT_CAPTURED&quot;,
+      &quot;reason&quot;: &quot;No Windows capture runner; AppShell's window/caption path is sg's contract and remains covered by S2-A's recorded host gap.&quot;
+    }
+  },
+  &quot;knownLimitations&quot;: [
+    &quot;The matrix contains 72 captures: 4 paired screens x 4 viewports x 2 themes x 2 phases = 64 paired captures (32 before/after pairs), plus 4 viewports x 2 themes for the after-only ?mode=shell preview.&quot;,
+    &quot;web/kit/nsh.json keeps no window config: native gallery evidence was not run, so AppShell was validated on the packaged web build only. A native gallery smoke run is a residual.&quot;,
+    &quot;The review AppShell disables the built-in appearance toggle: the default preview's 主题 select and the canvas toolbar own the preview-local theme signal, and preview must not write product appearance storage.&quot;,
+    &quot;topBar/topBarPlacement are supported by pinned sg-v1.11.1 but intentionally not used: five review selects cannot fit the 44 pt bar at 390/768, and a topBar slot suppresses the title below 960. Review actions remain page content; the rail owns section navigation.&quot;,
+    &quot;`?mode=shell` is the separate ShellCanvasApp/ShellPreview player (preview-only); it was smoke-loaded and photographed after-only and is not claimed as AppShell.&quot;,
+    &quot;The change is not merged; independent A/B/C review and a fresh vision run are required before merge.&quot;
+  ]
+}</code></pre>
+</body></html>

@@ -267,40 +267,65 @@ does not change `third_party/nsh-solid-glass` or issue #528.
 
 ## S2-D. Gallery/preview AppShell adoption
 
-- [ ] S2-D.1 Add/verify `web/App.tsx` kit bypass as S2-D acceptance:
-  authenticated `route === "kit"` renders `<KitGallery />` directly outside
-  NativeShell (no NativeShell wrapper, no double shell). Confirm `/kit` had no
-  nested shell in all modes.
-- [ ] S2-D.2 Wrap `web/kit/KitGallery.tsx` in sg `AppShell`: nav items from
-  `KIT_GROUPS`, active group/scroll or filter, `contentMode="fullBleed"`,
-  status dock counts (`statusLeft`/`statusRight`), `brand`/`title`/`labels`,
-  built-in `appearanceToggle`/`onAppearanceChange`; remove custom Header/chrome
-  shell; keep kit cards/content for S3.
-- [ ] S2-D.3 Wrap `web/kit/ComponentsPreview.tsx` default/`?mode=canvas` review
-  modes in `AppShell` (items = `PREVIEW_SECTIONS` + `all`,
-  `activeId=sectionFilter`, `onNavigate=selectSection`,
-  `contentMode="fullBleed"`, `topBar`/`topBarPlacement` for review actions
-  where appropriate, status counts); `mode=kit` returns `KitGallery` directly
-  (no nested AppShell); preserve `CanvasChromeApp` content, generated
-  registries, import boundaries and pages coverage; add `window` config to
-  `web/kit/nsh.json`/preview hosts if native gallery evidence runs.
-- [ ] S2-D.4 `?mode=shell` boundary: `ShellCanvasApp`
-  (`web/kit/preview/canvas/shell-app.tsx`) is a separate preview-only entry
-  rendering `ShellPreview`; S2-D does NOT handle it in `ComponentsPreview`
-  modes, does NOT re-skin `ShellPreview` or wrap it in AppShell, and does NOT
-  claim AppShell as-is for `?mode=shell` (smoke-load/preview-only screenshot
-  only). Record as S3/S4 residual.
-- [ ] S2-D.5 Update gallery/preview tests and gates (`KitGallery`,
-  `ComponentsCanvas`, `pages-coverage`, `gen-registry --check`,
-  `preview-boundary`); run `nsh check` in `web` and `web/kit`; verify `/kit`,
-  `?mode=kit`, default preview, `?mode=canvas` use AppShell as-is with no double
-  scroll; verify `?mode=shell` still loads preview-only ShellPreview and label
-  it preview-only.
-- [ ] S2-D.6 Evidence + review: before/after per changed file at
-  390/768/1024/1440 × light/dark, `/kit` outside NativeShell with AppShell,
-  AppShell as-is/no style overrides, no double scroll, `?mode=shell` labeled
-  preview-only, `UNCOVERED=0`; A/B/C + vision PASS, P0/P1 zero; PR cites Owner
-  as-is rule and `sg-v1.7.0` bump prerequisite.
+- [x] S2-D.1 Verified the S2-A kit bypass: authenticated `route === "kit"`
+  renders `<KitGallery />` directly outside NativeShell in `web/App.tsx`
+  (`ReadyRoute`), and S2-D.2 makes KitGallery own AppShell, so `/kit` has one
+  shell. `web/src/screens/app-shell-s2a.tui.test.tsx` keeps passing
+  (`/kit` has no `native-shell`/sidebar/toolbar/mobile-nav and returns to the
+  workspace through `kit-exit`). KitGallery.test.tsx adds the one-shell,
+  full-bleed, no-outer-scroll assertions.
+- [x] S2-D.2 `web/kit/KitGallery.tsx` owns the pinned sg `AppShell` as-is:
+  rail items from `KIT_GROUPS` (tap scroll-focuses the group, backed by
+  measured group offsets), `activeId`, `onNavigate`, `contentMode="fullBleed"`,
+  title `Keel UI Kit Gallery`, brand, complete Chinese `labels`, built-in
+  `appearanceToggle`/`onAppearanceChange` (product `/kit` persists through
+  `applyAppearance`), `statusLeft`/`statusRight` counts and the `kit-exit`
+  return action in `headerActions`. The custom header chrome is deleted; the
+  inventory summary stays as content, cards/placeholder content is unchanged.
+  The grid measures the content region (`onLayout`) so the rail cannot make
+  wide cards overflow.
+- [x] S2-D.3 `web/kit/ComponentsPreview.tsx` default and `?mode=canvas` wrap
+  the review content in one full-bleed AppShell: rail = `PREVIEW_SECTIONS` +
+  `全部`, `activeId=sectionFilter`, `onNavigate=selectSection`, status counts,
+  and a shared `REVIEW_ITEMS` table. `?mode=kit` returns `<KitGallery />`
+  directly (KitGallery owns the only shell; the review shell is never nested).
+  `ComponentsCanvas` keeps its content/toolbar/registries and accepts an
+  optional `section` accessor so the rail filters the canvas groups; the
+  `preview-canvas`/`preview-default` packages keep their import boundary and
+  pages coverage. `topBar`/`topBarPlacement` were evaluated and not used: five
+  review selects cannot fit the 44 pt bar at 390/768 and a topBar suppresses
+  the title below 960, so review actions remain content and the rail owns
+  section navigation. `web/kit/nsh.json` keeps no window config because native
+  gallery evidence was not run (recorded residual).
+- [x] S2-D.4 `?mode=shell` remains the separate preview-only
+  `ShellCanvasApp`/`ShellPreview` entry (`web/kit/preview/canvas/shell/App.tsx`
+  → `shell-app.tsx`), untouched and never wrapped in AppShell or claimed as
+  AppShell. New `preview/canvas/shell-app.test.tsx` pins that no `sg-shell`
+  and no `native-shell` mounts there; evidence smoke-loads and photographs
+  `/?mode=shell&theme=…&layout=auto` after-only, labeled preview-only.
+- [x] S2-D.5 Gallery/preview tests and gates: `nsh check` + full `nsh test` in
+  `web` and `web/kit` (65 kit tests) pass; `KitGallery.test.tsx`,
+  `ComponentsCanvas.test.tsx`, `InputGroupPreview.test.tsx`,
+  `preview-manifest`/`preview-pages`/`shell-layers` suites pass;
+  `gen-registry --check`, `pages-coverage --check`, `preview-boundary`
+  (self-test + source), `solid-glass-imports`, `kit-disposition`,
+  `sg-no-style-override`, `kit-size/icon/imports`, `table-columns`,
+  `web-tests-shards --check` and `lint-solid-glass --root web`/`web/kit` are
+  clean. `/kit`, `?mode=kit`, default preview and `?mode=canvas` use AppShell
+  as-is with no outer shell scroll; `?mode=shell` still loads preview-only
+  ShellPreview. `gen-registry`'s group-scroll probe is scoped to the
+  full-bleed content so the rail's duplicate group labels cannot steal the
+  per-group shots.
+- [ ] S2-D.6 Evidence + review: script-generated evidence is committed at
+  `evidence/2026-12-22-s2d-gallery/` (72 matrix captures = 32 before/after
+  pairs / 64 paired captures + 8 after-only `?mode=shell` captures, 1 rail
+  scroll-focus interaction, 524 assertions 0 failed, changed-file coverage
+  `UNCOVERED=0` at the final head, `sourceDirtyAtCapture=[]`, codeCommit
+  `d969f23f…`, base `3f5c6eaa…`; template `--check` PASS; gates green on the
+  rebased head). The
+  independent A/B/C axes, fresh vision PASS and P0/P1-zero verdict are NOT
+  claimed by this PR; they remain the parent review gate. PR cites the Owner
+  2026-12-19 as-is rule and the pinned `sg-v1.11.1` prerequisite.
 
 ## Cross-slice gates / open items
 
@@ -309,20 +334,17 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   HTML/JSON report with per-changed-file before/after or allowed exemption
   rows; `UNCOVERED=0` by the project's changed-file definition;
   `sourceDirtyAtCapture` recorded; no `/tmp` paths or production writes.
-- [ ] X.2 Selector/i18n/deletion cleanup verified per §4.3: no stale Keel
-  shell testIDs in tests, no dangling manifest/registry/preview/pages/fixture
-  refs, `labels` complete/localized, `gen-registry --check` and
-  `pages-coverage --check` pass.
-- [ ] X.3 Scroll ownership verified: all product NativeShell routes use
-  `contentMode="fill"`, AppShell gallery/preview uses `contentMode="fullBleed"`,
-  no sg `scroll` auto-height wrapper around full-height pages, no nested outer
-  scroll, no zero-height pages.
-- [ ] X.4 Keep residual list current: NativeShell `onCollapsedChange` gap,
-  settings groups via `secondaryNav` vs items choice + declared layout delta,
-  `forceMobile` conditional/never false, 390 header action fit/headerMeta-only
-  mobile reachability + appearance circle budget, desktop context omitted from
-  phone More, TUI built-in icon-only controls gap/upstream request,
-  right-pane/resizable content decision, draft `hideBottomBar` delta, `/kit`
-  and `?mode=shell` shell boundaries, deletion cleanup scope, Windows Mica/blur
-  host coverage, and the `sg-v1.7.0` bump precondition. Record upstream API
-  requests with issue/PR references.
+  S2-D's scripted report/gates are done; A/B/C + vision are pending.
+- [x] X.2 Selector/i18n/deletion cleanup verified per §4.3 for S2-D: the old
+  gallery header testIDs are gone, no manifest/registry/preview/pages/fixture
+  reference dangles, shell `labels` are complete and localized, and
+  `gen-registry --check` / `pages-coverage --check` pass.
+- [x] X.3 Scroll ownership verified for S2-D: gallery/preview use
+  `contentMode="fullBleed"` and own one inner Scroll (gallery/preview canvas)
+  or none (canvas viewport); no `sg-shell-scroll`/NativeShell wrapper, no
+  nested outer scroll, no zero-height page.
+- [x] X.4 Residual list kept current: `?mode=shell` preview-only,
+  no native gallery window capture (`web/kit/nsh.json` unchanged), topBar
+  deliberately unused (44 pt bar / narrow-title rule), preview-local theme not
+  written to product appearance storage, and the sg pin is `sg-v1.11.1`
+  (S2-0 bump delivered). Existing S2-A/B/C residuals are unchanged.
