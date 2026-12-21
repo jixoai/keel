@@ -84,7 +84,7 @@ Guarantees the host provides, each with a test in
   reports it (`internal/harnessext/plugin.go:316`, `:703`);
 - **tool publishing** — after every assembly the active tool set is pushed into
   the host registry through one sink (in `keel serve`:
-  `rt.RefreshProductTools`, `cmd/keel/serve.go:3799`).
+  `rt.RefreshProductTools`, `cmd/keel/serve.go:3807`).
 
 ### 2.2 The package layer
 
@@ -107,7 +107,7 @@ The package contract is implemented end to end:
   `POST /v1/plugins/{id}/enable|disable|uninstall|update`,
   `GET /v1/plugins/audit` (`internal/harnessapi/plugins.go:56`). Install,
   enable and update are gated by a durable approval
-  (`internal/harnessapi/plugin_approval.go:430`).
+  (`internal/harnessapi/plugin_approval.go:433`).
 - **Permissions** — `permissions.tools` is checked at tool dispatch and the
   sidecar environment is built from the declared names; every refusal writes one
   `plugin_audit` row (`internal/harnessext/plugin_permissions.go:19`).
@@ -118,7 +118,7 @@ The package contract is implemented end to end:
 - **Kinds** — bundled `in-process` plugins; `sidecar` processes over the
   gateway's stdio JSON-RPC (`internal/harnessext/plugin_sidecar.go:26`); every
   other kind is resolved by the loaders map, which in `keel serve` contains
-  exactly the sidecar loader (`cmd/keel/serve.go:3621`). A `webview` package is
+  exactly the sidecar loader (`cmd/keel/serve.go:3629`). A `webview` package is
   hosted at `/plugins/<id>/` and bridged through `keel.plugin.*`
   (`cmd/keel/plugins_ui.go:17`, `internal/harnessapi/plugin_bridge.go:75`).
 - **Slot contributions** — `provides.slots` and `contributes[]` are decoded,
@@ -130,13 +130,13 @@ The package contract is implemented end to end:
 - **Creation mode** — `keel.creation` is a bundled plugin with six actions
   (`catalog`, `scaffold`, `validate`, `install`, `list`, `remove`;
   `internal/harnessext/creation.go:91`), enabled by default like every builtin
-  except `keel.testkit` (`cmd/keel/serve.go:3589`).
+  except `keel.testkit` (`cmd/keel/serve.go:3597`).
 
 Out of the box, `keel serve` assembles the bundled set — `keel.example`
 (`internal/harnessext/builtin.go:38`), `keel.file`, `keel.model`, `keel.bot`,
 `keel.team-bot`, `keel.spill`, `keel.tasks`, `keel.shell`, `keel.approval`,
 `keel.notify`, `keel.creation` — plus the disabled-by-default `keel.testkit`
-(`internal/pluginpkg/builtin/`, `cmd/keel/serve.go:3589`). Official installable
+(`internal/pluginpkg/builtin/`, `cmd/keel/serve.go:3597`). Official installable
 packages under `plugins/` add `keel.plugin-market`, `keel.web-search` and
 `keel.context-memory`; their status is tracked in `plugins/COVERAGE.md`. The
 sub-agent primitive is the harness-owned `agent` tool, not a plugin tool

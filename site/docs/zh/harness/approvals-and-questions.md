@@ -122,7 +122,7 @@ Decision 以两种等价方式暴露给客户端：
 插件标准新增两个消费者，二者都建在同一原语之上并已交付：
 
 1. **生命周期写。** `install`、`enable` 与 `update` 是 durable 审批，不是默认值——安装插件
-   意味着采用运维没写的代码（`internal/harnessapi/plugin_approval.go:430`）：
+   意味着采用运维没写的代码（`internal/harnessapi/plugin_approval.go:433`）：
 
    ```
    POST /v1/plugins/install {"path": "..."}                       → 202 {"approvalRequired": true, "decision": …}

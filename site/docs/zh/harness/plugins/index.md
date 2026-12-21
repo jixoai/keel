@@ -67,7 +67,7 @@ type Plugin struct {
 - **generation**——每次 `Apply` 令 generation 恰好 +1；快照可查（`internal/harnessext/plugin.go:316`、
   `:703`）；
 - **工具发布**——每次装配后，激活的工具集经唯一 sink 推入宿主 registry（`keel serve` 中为
-  `rt.RefreshProductTools`，`cmd/keel/serve.go:3799`）。
+  `rt.RefreshProductTools`，`cmd/keel/serve.go:3807`）。
 
 ### 2.2 插件包层
 
@@ -86,14 +86,14 @@ type Plugin struct {
   `disable`、`uninstall`、`update`。API 为 `GET /v1/plugins`、
   `POST /v1/plugins/install`、`POST /v1/plugins/{id}/enable|disable|uninstall|update`、
   `GET /v1/plugins/audit`（`internal/harnessapi/plugins.go:56`）。安装、启用、升级由 durable
-  审批把门（`internal/harnessapi/plugin_approval.go:430`）。
+  审批把门（`internal/harnessapi/plugin_approval.go:433`）。
 - **权限**——`permissions.tools` 在工具派发处校验，sidecar 环境按声明的名字构造；每次拒绝写一条
   `plugin_audit` 行（`internal/harnessext/plugin_permissions.go:19`）。`permissions.net` 与
   `permissions.secrets` 有策略、gate 与审计路径，但尚无宿主动词路由到它们；`permissions.fs`
   只声明、已发布、尚未中介——见[权限](/zh/harness/plugins/permissions)。
 - **三种 kind**——编译进宿主的 `in-process`；经网关 stdio JSON-RPC 的 `sidecar` 进程
   （`internal/harnessext/plugin_sidecar.go:26`）；其余 kind 由 loaders 映射解析，`keel serve` 中
-  该映射只含 sidecar loader（`cmd/keel/serve.go:3621`）。`webview` 包托管于
+  该映射只含 sidecar loader（`cmd/keel/serve.go:3629`）。`webview` 包托管于
   `/plugins/<id>/`，经 `keel.plugin.*` 桥接（`cmd/keel/plugins_ui.go:17`、
   `internal/harnessapi/plugin_bridge.go:75`）。
 - **槽位与贡献**——`provides.slots` 与 `contributes[]` 被解析、校验并发布到插件清单
@@ -102,12 +102,12 @@ type Plugin struct {
   在客户端是显式的不支持面（`web/src/plugins/slots.tsx:1`、`:590`）。
 - **创造模式**——`keel.creation` 是内置插件，提供六个动作（`catalog`、`scaffold`、`validate`、
   `install`、`list`、`remove`；`internal/harnessext/creation.go:91`），与除 `keel.testkit` 外的
-  所有内置插件一样默认启用（`cmd/keel/serve.go:3589`）。
+  所有内置插件一样默认启用（`cmd/keel/serve.go:3597`）。
 
 开箱即用，`keel serve` 装配内置集合——`keel.example`（`internal/harnessext/builtin.go:38`）、
 `keel.file`、`keel.model`、`keel.bot`、`keel.team-bot`、`keel.spill`、`keel.tasks`、
 `keel.shell`、`keel.approval`、`keel.notify`、`keel.creation`——加上默认关闭的
-`keel.testkit`（`internal/pluginpkg/builtin/`、`cmd/keel/serve.go:3589`）。`plugins/` 下的官方
+`keel.testkit`（`internal/pluginpkg/builtin/`、`cmd/keel/serve.go:3597`）。`plugins/` 下的官方
 可安装包另有 `keel.plugin-market`、`keel.web-search` 与 `keel.context-memory`；其状态以
 `plugins/COVERAGE.md` 为准。子代理原语是 harness 内建的 `agent` 工具，不是插件工具
 （`internal/toolsurface`）。设置界面渲染装配结果——generation、逐插件状态、提供的工具、

@@ -155,7 +155,7 @@ same primitive:
 
 1. **Lifecycle writes.** `install`, `enable` and `update` are durable approvals,
    not defaults — installing a plugin means adopting code the operator did not
-   write (`internal/harnessapi/plugin_approval.go:430`):
+   write (`internal/harnessapi/plugin_approval.go:433`):
 
    ```
    POST /v1/plugins/install {"path": "..."}                       → 202 {"approvalRequired": true, "decision": …}

@@ -120,7 +120,7 @@ Rules that are *not* field-level but are part of the same contract:
 | audit | `GET /v1/plugins/audit` | the lifecycle trail, keyset-paginated by `after` |
 
 The install API is **two-phase** because adopting third-party code is a
-decision, not a default (`internal/harnessapi/plugin_approval.go:430`):
+decision, not a default (`internal/harnessapi/plugin_approval.go:433`):
 
 ```
 POST /v1/plugins/install {"path": "..."}                      → 202 {"approvalRequired": true, "decision": …, "answerUrl"}
