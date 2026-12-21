@@ -230,6 +230,16 @@ rewrite, and no batch edits another batch's components or shell files.
   no Keel paint override)
 - **AND** B3 covers `breadcrumb`, `collapsible`, `scroll-area`, `segmented`,
   `tabs`, `table` (6) plus retained/waiting-interface verification
+  (**delivered 2026-12-22:** five direct re-exports of the pinned `sg-v1.11.1`
+  data APIs and compound parts deleted; `table` keeps the documented
+  column-template business layout wrapper with no Keel paint (non-bare frame is
+  sg `Table`, bare a no-paint native table, header band sg `TableHeader`);
+  released `DataTable` recorded as the future family but not adopted; accepted
+  deltas: sg Collapsible trigger 42pt + custom trigger decorations collapse to
+  title/description/icon, Segmented 36pt tray + no per-item a11y label,
+  Tabs `wrap`→`scrollable` + no deep-link reveal/per-tab underline, one
+  horizontal ScrollArea moved to `nsh` `Scroll`, model-picker `fade` dropped;
+  the 5 retained + `toolbar` stay frozen/consume-later and their suites green)
 - **AND** B4 covers `alert-dialog`, `command`, `context-menu`, `dialog`,
   `dropdown-menu`, `sheet`, `tooltip` (7)
 - **AND** B0 shared prerequisites land first and cover the advisory as-is lint
