@@ -2,29 +2,83 @@
 
 Confirmed against source on **2026-12-20** via `git ls-remote --tags` and
 `gh release list -R jixoai/nsh-solid-glass` (proxy env unset), plus the pinned
-submodule source. The B0 register was written on `sg-v1.8.1`; the separate
-`sg-v1.10.1` pin bump (PR `feat/sg-v1.10.0-bump`) moved the pin and updated
-the current-state facts below. No migrations, no upstream actions. Historical
+submodule source; re-checked on **2026-12-21** for `sg-v1.11.1`. The B0
+register was written on `sg-v1.8.1`; the separate `sg-v1.10.1` pin bump (PR
+`feat/sg-v1.10.0-bump`) moved the pin, and the separate `sg-v1.11.1` pin bump
+(PR `feat/sg-v1.11.0-bump`) now pins `sg-v1.11.1` and updated the
+current-state facts below. No migrations, no upstream actions. Historical
 B0-check facts remain marked as historical.
 
 ## 1. Version facts (time-stamped, not timeless)
 
 | Fact | Value | Verified how |
 |---|---|---|
-| **Pinned in this repo** (`third_party/nsh-solid-glass`) | **`sg-v1.10.1`** — annotated tag `a2c4f8e80418768fa76cd0f2387fb857e20a3c8e` → commit `825d6e928934f9496af0bc0b786034c8a40939cf` (pinned by PR `feat/sg-v1.10.0-bump`; B0 had pinned `sg-v1.8.1`, annotated tag `5ff83383…` → `312ad02…`) | `git submodule status`, `git ls-remote --tags`, `gh release view sg-v1.10.1` |
-| **Latest released upstream** | **`sg-v1.10.1`** — GitHub release published `2026-12-20T20:32:55Z` with 3 assets (`nsh-solid-glass-web.zip`, `nsh-solid-glass-macos-arm64.zip`, `SHA256SUMS.txt`) | `git ls-remote --tags`, `gh release list`, `gh release view sg-v1.10.1` |
-| Between them | `sg-v1.10.0` — annotated tag `c22f7d11…` → commit `5b017d8d…` (Batch 2 editors/layout/nav + review follow-ups, published 2026-12-20T16:26:42Z); `sg-v1.9.0` — annotated tag `fb2e2dad…` → commit `f5f47d0c…` (Windows 11 Mica window-backdrop for NativeShell; tag-only, no GitHub release object at B0; v1.10.0/v1.10.1 notes record v1.9.0 PRs #93–#95). `sg-v1.10.1` is a patch on v1.10.0 | `git ls-remote --tags`, `gh release view sg-v1.10.0`, `gh api .../releases/tags/sg-v1.10.1` body |
+| **Pinned in this repo** (`third_party/nsh-solid-glass`) | **`sg-v1.11.1`** — annotated tag `f204efcb2dd65f9705570d3525b16a93c3ffa257` → commit `fa024ff69518d48e874895f877ec5c42d827245e` (pinned by PR `feat/sg-v1.11.0-bump`, retargeted from `sg-v1.11.0`; the prior `sg-v1.10.1` bump was `feat/sg-v1.10.0-bump`; B0 had pinned `sg-v1.8.1`, annotated tag `5ff83383…` → `312ad02…`) | `git submodule status`, `git ls-remote --tags`, `gh release view sg-v1.11.1` |
+| **Latest released upstream** | **`sg-v1.11.1`** — GitHub release published `2026-12-21T05:30:39Z` with 3 assets (`nsh-solid-glass-web.zip`, `nsh-solid-glass-macos-arm64.zip`, `SHA256SUMS.txt`); patch on `sg-v1.11.0` (upstream issue #100 shipped in v1.11.0 and closed/accepted) | `git ls-remote --tags`, `gh release list`, `gh release view sg-v1.11.1` |
+| Between them | `sg-v1.11.0` — annotated tag `c6fd2ed5…` → commit `a12dd900…` (additive: `PageStack` clone anchor, `Command` props, Preview dialog variant, i18n scanner hardening; published 2026-12-21T02:49:03Z, prior pin); `sg-v1.10.1` — annotated tag `a2c4f8e8…` → commit `825d6e92…` (contrast + platform/layout follow-ups, published 2026-12-20T20:32:55Z); `sg-v1.10.0` — annotated tag `c22f7d11…` → commit `5b017d8d…` (Batch 2 editors/layout/nav + review follow-ups, published 2026-12-20T16:26:42Z); `sg-v1.9.0` — annotated tag `fb2e2dad…` → commit `f5f47d0c…` (Windows 11 Mica window-backdrop for NativeShell; tag-only, no GitHub release object at B0; v1.10.0/v1.10.1 notes record v1.9.0 PRs #93–#95). `sg-v1.10.1` is a patch on v1.10.0; `sg-v1.11.1` is a patch on v1.11.0 | `git ls-remote --tags`, `gh release view sg-v1.10.0`, `gh release view sg-v1.11.1` |
 | Prior releases | `sg-v1.8.0` `857d4e4c…` → `3d9a8ee0`; `sg-v1.7.2` `77eeaa85…` → `90f42330`; `sg-v1.7.1` `8c968d9e…` → `d1f16455`; `sg-v1.7.0` `54a343db…` → `66ab9724` | `git ls-remote --tags` |
 
 **Historical B0 check (2026-12-20):** `sg-v1.8.1` was then the *pinned*
 version on `main` `82616bbc` while `sg-v1.10.0` was the latest released
 version; a separate dependency-bump PR moved the pin (first to `sg-v1.10.0`,
-then retargeted to the patch release **`sg-v1.10.1`** `825d6e92…`). **Now:**
-the pin is `sg-v1.10.1`, which is both the pinned and latest released version;
-`sg-v1.8.1`/`sg-v1.10.0` are historical. Any batch PR records the pin it
-captured on.
+then retargeted to the patch release **`sg-v1.10.1`** `825d6e92…`); a later
+separate bump pinned **`sg-v1.11.0`** `a12dd900…` and was retargeted to its
+patch **`sg-v1.11.1`** `fa024ff6…` (2026-12-21). **Now:** the pin
+is `sg-v1.11.1`, which is both the pinned and latest released version;
+`sg-v1.8.1`/`sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.0` are historical. Any batch PR
+records the pin it captured on.
 
-### What `sg-v1.10.1` is (v1.10.0 additive/typing patch + v1.10.1 contrast/platform patch; release notes + source diff vs `sg-v1.8.1`)
+### What `sg-v1.11.1` is (v1.11.0 additive release + v1.11.1 patch; release notes + source diff vs `sg-v1.10.1`)
+
+- **v1.11.1 patch — i18n scanner edge hardening (#32, PR #102; demo gate
+  script only, no `src/sg/**` change):** `scripts/check-i18n.mjs` shared
+  `skipRegexLiteral`, operand-end `/` treated as division, `/>/g`-leading
+  regexes kept, comparison string operands not reported as copy, same-line
+  dedupe fixes; `--self-test` 91 → 114 checks.
+- **v1.11.1 patch — demo primitives / docs (#33, PR #103; demo-only):**
+  hand-drawn `View role="button"` icon actions replaced with kit
+  `IconButton` in Showcase Store/Downloads and Overlays toast dismiss; new
+  `src/pages/showcase-primitives.test.tsx`; Kit evidence; docs updated.
+- **v1.11.1 public API:** `git diff sg-v1.11.0..sg-v1.11.1 -- src/sg` touches
+  only `src/sg/version.ts` (`SG_VERSION` `1.11.0` → `1.11.1`, release tag
+  comment); no public API change; `nsh.json` changes only `version`.
+- **i18n scanner hardening (#32, PR #99, in v1.11.0):** `scripts/check-i18n.mjs` walks real
+  JSX elements with a string-safe parser (expression children, slot props,
+  handler bodies, object values, mixed text); demo
+  copy localized (Forms/Overlays/AI specimens, dialog sample name). Demo gate
+  script only; no `src/sg/**` change.
+- **Page transition (#33, PR #99, in v1.11.0):** additive `PageStackProps.scrollY?: number`
+  fed by all three shells' outer content `Scroll` offset; `PageStack` latches it
+  at navigation start (`untracked()`) and offsets the outgoing clone by
+  `cloneTop(scrollY)` so the leaving page stays anchored while the outer scroll
+  resets; fill mode keeps the clone at the page top. New exports
+  `cloneTop(scrollY)` and `settleSelection(id, last, direction)` from
+  `page-transition` (barrel `export *`); reduced-motion branch uses
+  `settleSelection()`. Clone is a fresh `renderPage(previous)` instance
+  (mount effects re-run once for the ~280 ms exit).
+- **Command props (#100, PR #101, in v1.11.0; upstream issue closed/accepted):** additive
+  optional `CommandProps` `onCancel` (Escape with an empty query; non-empty
+  query clears first, next Escape cancels), `autoFocus` (default false),
+  `loading` (default false; hides the empty state), `searchPrefix`/
+  `searchSuffix` (replace the search icon / `esc` pill; defaults unchanged).
+  Preview `Command` entry gains a `dialog` variant; new headless
+  `src/sg/kit/command.test.tsx`.
+- **Visual polish (#24, #32, #33, PR #98, in v1.11.0; Preview/demo only):** Overview hero
+  `heroCompact` 990pt threshold + token `overview-hero-rig` pill, changes grid
+  wraps below 720; Kit Actions/Display rows `alignItems: "stretch"`, Spinner
+  `toneInk("brand")`; zh-CN copy polish; `NativeShell` More-sheet grabber gets
+  `testID="native-more-grabber"` + centering test.
+- **Runtime/theme pins unchanged:** nsh `0.10.1` (`b799cb0`); theme stock
+  unchanged (sha256 `3b0eb72b…`); `nsh.json` changes only `version`
+  (`1.10.1` → `1.11.1`). Additive (v1.11.0) + patch (v1.11.1), no breaking
+  public API change. Upstream counts: 345 tests / 48 files (v1.11.0: 341/47;
+  v1.10.1: 333/46), 257 components / 32 modules / 122 Preview entries.
+- No retained-item export: the 5 retained modules (`input-group`, `item`,
+  `listbox`, `password-input`, `status`) are still absent from
+  `src/sg/index.ts`; `nav-stack` is still exported (`NavStack`/`NavPage`/
+  `createNavStack`, no `PageHeader`).
+
+### What `sg-v1.10.1` was (v1.10.0 additive/typing patch + v1.10.1 contrast/platform patch; release notes + source diff vs `sg-v1.8.1`)
 
 - **Batch 2 editors:** `Editor`, `RichEditor`, `TextView` (`kit/editors.tsx`)
   and their types.
@@ -67,9 +121,9 @@ captured on.
 
 ## 2. Retained / waiting register
 
-### On the pinned `sg-v1.10.1` (what B1–B4 must treat as retained today)
+### On the pinned `sg-v1.11.1` (what B1–B4 must treat as retained today)
 
-| Component | Keel interface | Pinned sg-v1.10.1 status | Decision |
+| Component | Keel interface | Pinned sg-v1.11.1 status | Decision |
 |---|---|---|---|
 | `input-group` | form frame `size`/`height`/`invalid`/`disabled`, `InputGroupInput/Textarea/Addon/Text/Button` | Only **AI composer** `InputGroup` in `kit/ai.tsx` (composer padding/gap, input lacks `defaultValue`/`invalid`/`size`, has `disabled`; button requires `icon`+`label`) | **Retained** (B2.10 evaluation only, no implementation change; `password-input` blocked on it) |
 | `item` | `ItemGroup/Item/ItemMedia/ItemContent/ItemTitle/ItemDescription/ItemActions/ItemHeader/ItemFooter/ItemSeparator` | No matching export (checked `src/sg/index.ts` and `kit/base.tsx`) | **Retained**; upstream candidate P1 (highest reuse) |
@@ -87,19 +141,19 @@ migration candidate, still frozen and NOT migrated by B1–B4).
 
 | Component | Status | Decision |
 |---|---|---|
-| `toolbar` | **Published from `sg-v1.8.0` onward (pinned in `sg-v1.10.1`) and consumable** — `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`kit/toolbar.tsx`). No duplicate local family | **Wait/consume-later** (registered `waiting`): B4 migrates only `toolbar.tsx`'s bounded overflow-menu DropdownMenu dependency; a Toolbar-family migration follows the pin, not B4. Keel drafts no duplicate Toolbar family; only a priority/folding/overflow extension may be proposed if the released family lacks it |
+| `toolbar` | **Published from `sg-v1.8.0` onward (pinned in `sg-v1.11.1`) and consumable** — `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`kit/toolbar.tsx`). No duplicate local family | **Wait/consume-later** (registered `waiting`): B4 migrates only `toolbar.tsx`'s bounded overflow-menu DropdownMenu dependency; a Toolbar-family migration follows the pin, not B4. Keel drafts no duplicate Toolbar family; only a priority/folding/overflow extension may be proposed if the released family lacks it |
 | any other family under active upstream work | none at B0 check | move to waiting register with “等上游版本/标签后再接，不 pin 未发布 commit” |
 
 No S3 component is `waiting` for an unreleased tag. B0 records the register and
 the check; B1–B4 run the gate before starting/merging.
 
-### `sg-v1.10.1` pin effect on the register (bump landed)
+### `sg-v1.11.1` pin effect on the register (bump landed; same 5 retained)
 
 - **Historical (pin `sg-v1.8.1`, B0):** the 6 retained items stayed frozen and
   `nav-stack` was retained/frozen (`scripts/kit-disposition.mjs` kept it in
   `RETAINED`). No batch migrated any retained item.
-- **After the pin bump to `sg-v1.10.1` (current; v1.10.0 already carried
-  these exports):** the pinned surface gained
+- **After the pin bump to `sg-v1.10.1` (historical; v1.10.0 already carried
+  these exports; the current pin is `sg-v1.11.1`):** the pinned surface gained
   `NavStack`/`NavPage`/`createNavStack`, so **`nav-stack` left the retained
   list** (`scripts/kit-disposition.mjs` removed its `RETAINED` entry; it
   is now `migrating`, a migration candidate — NOT migrated by this bump or by
@@ -108,30 +162,40 @@ the check; B1–B4 run the gate before starting/merging.
   `kit/layout.tsx`), while **`PageHeader`** (Keel's desktop/web page header
   wrapper) has no sg export and stays a Keel no-paint layout wrapper or an
   explicit residual. That migration is a follow-up, not part of the bump PR.
-- **Retained on the pinned `sg-v1.10.1`:** `input-group`, `item`, `listbox`,
+- **Retained on the pinned `sg-v1.10.1` (historical; same 5 on current `sg-v1.11.1`):** `input-group`, `item`, `listbox`,
   `password-input`, `status` — **5 retained** (checked against `sg-v1.10.1`
   `src/sg/index.ts` + `kit/ai.tsx` + `kit/layout.tsx`: no `ItemGroup`,
   `Listbox`, `Status`, `PasswordInput`; `InputGroup` remains the AI composer
   family only). No claim that any of the 5 is covered.
+- **After the `sg-v1.11.1` pin bump (current; v1.10.1 → v1.11.0 additive + v1.11.1 patch; v1.10.1 was the prior pin):** the 5 retained items
+  are unchanged — `sg-v1.11.1` adds no export for any of them (checked
+  `src/sg/index.ts`: no `ItemGroup`, `Listbox`, `Status`, `PasswordInput`;
+  `InputGroup` remains the AI composer family only). `scripts/kit-disposition.mjs`
+  `RETAINED` stays 5 with the pin wording updated to `sg-v1.11.1`; `toolbar`
+  stays published/consumable. `Command` props `onCancel`/`autoFocus`/`loading`/
+  `searchPrefix`/`searchSuffix` are a **B4 follow-up** (its PR #561 on
+  `sg-v1.10.1` recorded them as residual); not part of the bump.
 
 ## 3. Ready-to-send `#NSH-Solid-Glass` briefing (updated facts)
 
 > 我们是 Keel（jixoai/keel），S1 已完成 Button/IconButton/Badge 原样消费，S2
-> 已确认 NativeShell/AppShell 路线（S2-A 已合并；当前 pin `sg-v1.10.1`）。
+> 已确认 NativeShell/AppShell 路线（S2-A 已合并；当前 pin `sg-v1.11.1`）。
 > 现在准备 S3 组件迁移（B0 前置已落地），想确认剩余通用组件的去向：
 >
 > 1) 通用组件：`InputGroup`（单行表单 frame，区别于现有 AI InputGroup，
 >    请不要破坏 composer 消费者）、`Item` 家族、`Listbox`、`Status`（dot+label）、
 >    `PasswordInput`（masked + reveal）是否在后续计划里？
-> 2) 已 pin **`sg-v1.10.1`**（annotated tag `a2c4f8e8…` → commit `825d6e92…`，
->    release 已发布，2026-12-20，v1.10.0 的补丁）：含 v1.10.0 的
->    `NavStack`/`NavPage`/`createNavStack`、`Editor`/`RichEditor`/`TextView`、
->    `SplitView`/`DockArea`/`TitleBar`、Accordion parts、`Menu`、
->    `Input`/`Textarea` host-prop 修复，以及 v1.10.1 的对比度/平台布局修补。
+> 2) 已 pin **`sg-v1.11.1`**（annotated tag `f204efcb…` → commit `fa024ff6…`，
+>    release 已发布，2026-12-21；v1.11.0 additive 的补丁，公开 API 不变）：在 v1.10.1（`NavStack`/`NavPage`/
+>    `createNavStack`、`Editor`/`RichEditor`/`TextView`、`SplitView`/`DockArea`/
+>    `TitleBar`、Accordion parts、`Menu`、`Input`/`Textarea` host-prop 修复、对比度/
+>    平台布局修补）之上新增 `PageStack` 离场克隆滚动锚点（`scrollY`、`cloneTop`/
+>    `settleSelection`）与 `Command` 的 `onCancel`/`autoFocus`/`loading`/
+>    `searchPrefix`/`searchSuffix`。
 >    `nav-stack` 已从 retained 清单移出、后续按 sg `NavStack`/`NavPage` 迁移。想确认：
 >    `PageHeader`（desktop/web 页头 wrapper）是否有上游计划，还是由 Keel 保留无绘制布局
 >    wrapper？
-> 3) `Toolbar` 家族（v1.8.0 起已发布，v1.10.1 已 pin）我们只做消费，不再另提重复草案；
+> 3) `Toolbar` 家族（v1.8.0 起已发布，v1.11.1 已 pin）我们只做消费，不再另提重复草案；
 >    想确认是否有 priority/folding/overflow 扩展计划。
 > 4) 我们在 S3 里用到 sg `DropdownMenu` 的自定义 heading；上游 `Menu`（v1.10.0）
 >    是否有分组标题（`MenuSectionHeading`）计划？
@@ -169,7 +233,7 @@ env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u AL
 env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY \
   gh release list -R jixoai/nsh-solid-glass --limit 10
 env -u http_proxy -u https_proxy -u all_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY \
-  gh api repos/jixoai/nsh-solid-glass/releases/tags/sg-v1.10.1
+  gh api repos/jixoai/nsh-solid-glass/releases/tags/sg-v1.11.1
 ```
 
 ## 5. No upstream action in B0
