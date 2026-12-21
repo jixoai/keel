@@ -402,6 +402,64 @@ func TestCreationScaffoldValidateInstallListRemove(t *testing.T) {
 	}
 }
 
+// TestCreationInstallApprovalCarriesRunAndStopCancelsIt pins the run identity
+// of a creation approval opened under an ambient scope: the question belongs to
+// that Run/Attempt, is answered on the calling session (not the plugin inbox),
+// and a target-scoped stop cancels only it.
+func TestCreationInstallApprovalCarriesRunAndStopCancelsIt(t *testing.T) {
+	c := newCreationHarness(t)
+	ctx := context.Background()
+	if _, err := c.harness.manager.Enable(ctx, CreationPluginID, AuditContext{Actor: "test"}); err != nil {
+		t.Fatalf("enable creation: %v", err)
+	}
+	if document, isError := c.call(t, CreationToolScaffold, map[string]any{
+		"id": "demo.panel", "purpose": "stop the creation approval", "tool": "refresh",
+	}); isError {
+		t.Fatalf("scaffold failed: %+v", document)
+	}
+	if document, isError := c.call(t, CreationToolValidate, map[string]any{"id": "demo.panel"}); isError {
+		t.Fatalf("validate failed: %+v", document)
+	}
+
+	session := uuid.New()
+	runID, attemptID := uuid.NewString(), uuid.NewString()
+	runCtx := WithRunScope(ctx, RunScope{
+		TenantID: c.tenant, SessionID: session, RunID: runID, AttemptID: attemptID,
+	})
+	document, isError := c.callCtx(t, runCtx, CreationToolInstall, map[string]any{"id": "demo.panel"})
+	if isError || c.status(t, CreationToolInstall, document) != "approval_required" {
+		t.Fatalf("install under a run scope = %+v (isError=%v)", document, isError)
+	}
+	decisionID, _ := document["decisionId"].(string)
+	answerURL, _ := document["answerUrl"].(string)
+	if !strings.HasPrefix(answerURL, "/v1/sessions/"+session.String()+"/decisions/") {
+		t.Fatalf("answerUrl = %q, want the calling session", answerURL)
+	}
+	parsed, err := uuid.Parse(decisionID)
+	if err != nil {
+		t.Fatalf("decision id %q: %v", decisionID, err)
+	}
+	decision, found := c.decisions.Get(ctx, c.tenant, session, parsed)
+	if !found || decision.RunID != runID || decision.AttemptID != attemptID {
+		t.Fatalf("decision attribution = %+v found=%v, want run %s attempt %s", decision, found, runID, attemptID)
+	}
+
+	if cancelled := c.decisions.CancelTargets(ctx, c.tenant, session, []DecisionCancelTarget{{
+		RunID: runID, AttemptID: attemptID,
+	}}, "run stopped"); cancelled != 1 {
+		t.Fatalf("target-scoped cancellation changed %d decisions, want 1", cancelled)
+	}
+	document, _ = c.callCtx(t, runCtx, CreationToolInstall, map[string]any{
+		"id": "demo.panel", "decisionId": decisionID,
+	})
+	if c.status(t, CreationToolInstall, document) != "refused" {
+		t.Fatalf("install after stop = %+v, want refused", document)
+	}
+	if _, installed := pluginViewOf(c.harness.manager, "demo.panel"); installed {
+		t.Fatal("a stopped creation approval installed the plugin")
+	}
+}
+
 // TestCreationScaffoldRefusesInvalidInput is the "生成失败不留半包" control: an
 // id that is not a plugin id, and a package whose published tool name cannot
 // satisfy the wire grammar, both fail without leaving a staged directory.

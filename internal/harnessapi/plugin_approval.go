@@ -217,6 +217,9 @@ func (s *Server) gatePluginApproval(w http.ResponseWriter, r *http.Request, audi
 		}
 	}
 
+	// Plugin actions arrive over the plugin HTTP surface, not from a model call
+	// inside a Run: the row is session-scoped by design (no RunID/AttemptID) and
+	// its answer/timeout is terminal; a Run stop does not own it.
 	decision, _, err := s.cfg.Decisions.Open(r.Context(), harnessext.OpenDecisionRequest{
 		TenantID:  tenantID,
 		SessionID: sessionID,

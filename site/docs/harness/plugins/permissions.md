@@ -98,7 +98,7 @@ Rules, each one visible in the code:
 
 - the decision id is derived from `(tenant, action, requestId-or-target)`, so a
   question opened for one action or one package cannot authorize another
-  (`internal/harnessapi/plugin_approval.go:430`);
+  (`internal/harnessapi/plugin_approval.go:433`);
 - a refusal (deny, or a deadline that passed) never reaches the manager and is
   recorded in the audit with result `refused`;
 - the approval itself is a durable row with an answer journal — never a

@@ -306,13 +306,38 @@ type RunCanceller interface {
 	CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) (bool, string, error)
 }
 
+// LocalAttemptStopper is the stop API's exact local-attempt seam. The HTTP
+// stop route uses it after BeginStop: only an attempt registered by this
+// process is cancelled/waited; a remote target answers 202 without waiting.
+type LocalAttemptStopper interface {
+	// CancelAttempt signals the local attempt matching the durable
+	// (tenant, session, run, attempt) identity. found=false means this process
+	// does not own it.
+	CancelAttempt(tenantID, sessionID, runID, attemptID uuid.UUID) bool
+	// WaitAttempt waits for that local attempt to settle or ctx to end. It
+	// returns true only when the attempt settled.
+	WaitAttempt(ctx context.Context, tenantID, sessionID, runID, attemptID uuid.UUID) bool
+}
+
+type attemptRunKey struct {
+	tenantID  uuid.UUID
+	sessionID uuid.UUID
+	runID     uuid.UUID
+	attemptID uuid.UUID
+}
+
 type localRun struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	once   sync.Once
 	// outcome is the final outcome the worker reported; written before done is
 	// closed, read only after <-done (the close is the happens-before edge).
-	outcome string
+	outcome   string
+	scope     kernel.Scope
+	runID     string
+	attemptID string
+	key       attemptRunKey
+	hasKey    bool
 }
 
 type overlayEntry struct {
@@ -349,10 +374,11 @@ type RunControl struct {
 	// cancel queued work must say so instead of pretending).
 	Canceller RunCanceller
 
-	mu      sync.Mutex
-	local   map[kernel.Scope]*localRun
-	overlay map[kernel.Scope]overlayEntry
-	order   []kernel.Scope
+	mu            sync.Mutex
+	local         map[kernel.Scope]*localRun
+	localAttempts map[attemptRunKey]*localRun
+	overlay       map[kernel.Scope]overlayEntry
+	order         []kernel.Scope
 }
 
 // NewRunControl builds the seam. Runs may be nil (the cancel endpoint then
@@ -368,12 +394,13 @@ func NewRunControlWithCanceller(runs RunStatusReader, canceller RunCanceller, lo
 		log = slog.Default()
 	}
 	return &RunControl{
-		Runs:      runs,
-		Log:       log,
-		Now:       func() time.Time { return time.Now().UTC() },
-		Canceller: canceller,
-		local:     make(map[kernel.Scope]*localRun),
-		overlay:   make(map[kernel.Scope]overlayEntry),
+		Runs:          runs,
+		Log:           log,
+		Now:           func() time.Time { return time.Now().UTC() },
+		Canceller:     canceller,
+		local:         make(map[kernel.Scope]*localRun),
+		localAttempts: make(map[attemptRunKey]*localRun),
+		overlay:       make(map[kernel.Scope]overlayEntry),
 	}
 }
 
@@ -381,22 +408,60 @@ func NewRunControlWithCanceller(runs RunStatusReader, canceller RunCanceller, lo
 // by Cancel; finish must be called exactly once when the attempt settles (it is
 // idempotent and reports the final outcome).
 func (c *RunControl) BeginRun(parent context.Context, scope kernel.Scope, runID string) (context.Context, func(outcome string)) {
+	return c.beginLocalRun(parent, scope, runID, "")
+}
+
+// BeginAttemptRun registers the durable Run/Attempt identity a worker claimed.
+// Stop uses this key so it can cancel exactly the target attempt and never a
+// newer Run in the same session. runID is the immutable Run identity (the
+// approval/agent tools attribute to it); attemptID is the run_attempts row.
+func (c *RunControl) BeginAttemptRun(parent context.Context, scope kernel.Scope, runID, attemptID string) (context.Context, func(outcome string)) {
+	return c.beginLocalRun(parent, scope, runID, attemptID)
+}
+
+func (c *RunControl) beginLocalRun(parent context.Context, scope kernel.Scope, runID, attemptID string) (context.Context, func(outcome string)) {
 	// The run scope travels with the run context, so a model tool executing
-	// inside this attempt can attribute its work (agent.spawn) without any
-	// extra worker plumbing.
+	// inside this attempt can attribute its work (agent.spawn, approvals)
+	// without extra worker plumbing.
 	ctx, cancel := context.WithCancel(WithRunScope(parent, RunScope{
-		TenantID: scope.TenantID, SessionID: scope.SessionID, RunID: runID,
+		TenantID: scope.TenantID, SessionID: scope.SessionID,
+		RunID: runID, AttemptID: attemptID,
 	}))
-	entry := &localRun{cancel: cancel, done: make(chan struct{})}
+	entry := &localRun{
+		cancel: cancel, done: make(chan struct{}), scope: scope,
+		runID: runID, attemptID: attemptID,
+	}
+	var key attemptRunKey
+	hasKey := false
+	if attemptID != "" {
+		if parsed, err := uuid.Parse(attemptID); err == nil && parsed != uuid.Nil {
+			key = attemptRunKey{tenantID: scope.TenantID, sessionID: scope.SessionID,
+				runID: parsedRunID(runID), attemptID: parsed}
+			hasKey = true
+		}
+	}
+	entry.key, entry.hasKey = key, hasKey
+	var previous *localRun
 	c.mu.Lock()
-	if previous := c.local[scope]; previous != nil {
+	previous = c.local[scope]
+	if previous != nil {
 		// A newer attempt replaced an old registration (should not happen with
-		// the lease fence, but never leak the old one).
-		previous.once.Do(func() { close(previous.done) })
+		// the lease fence, but never leak the old one). Delete its exact-attempt
+		// key here; close its waiters after unlocking so a concurrent finish
+		// cannot deadlock on c.mu inside its own Once.
+		if previous.hasKey && c.localAttempts[previous.key] == previous {
+			delete(c.localAttempts, previous.key)
+		}
 	}
 	c.local[scope] = entry
+	if hasKey {
+		c.localAttempts[key] = entry
+	}
 	delete(c.overlay, scope)
 	c.mu.Unlock()
+	if previous != nil {
+		previous.once.Do(func() { close(previous.done) })
+	}
 
 	finish := func(outcome string) {
 		entry.once.Do(func() {
@@ -404,6 +469,9 @@ func (c *RunControl) BeginRun(parent context.Context, scope kernel.Scope, runID 
 			c.mu.Lock()
 			if c.local[scope] == entry {
 				delete(c.local, scope)
+			}
+			if hasKey && c.localAttempts[key] == entry {
+				delete(c.localAttempts, key)
 			}
 			// Only the product-specific state is overlaid: a durable done/failed
 			// must not be masked by a stale overlay while the run is re-queued.
@@ -415,6 +483,56 @@ func (c *RunControl) BeginRun(parent context.Context, scope kernel.Scope, runID 
 		})
 	}
 	return ctx, finish
+}
+
+// parsedRunID parses an optional run id; an invalid/empty value is uuid.Nil.
+func parsedRunID(raw string) uuid.UUID {
+	parsed, err := uuid.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return uuid.Nil
+	}
+	return parsed
+}
+
+// CancelAttempt signals the exact local attempt registered by BeginAttemptRun.
+// found=false means the attempt is remote (or already settled), so the caller
+// must not wait on it.
+func (c *RunControl) CancelAttempt(tenantID, sessionID, runID, attemptID uuid.UUID) bool {
+	if attemptID == uuid.Nil || runID == uuid.Nil {
+		return false
+	}
+	key := attemptRunKey{tenantID: tenantID, sessionID: sessionID, runID: runID, attemptID: attemptID}
+	c.mu.Lock()
+	entry := c.localAttempts[key]
+	c.mu.Unlock()
+	if entry == nil {
+		return false
+	}
+	entry.cancel()
+	return true
+}
+
+// WaitAttempt waits for an exact local attempt to settle (or ctx to end).
+// true means the local registration closed; false means it was remote or
+// already gone when the waiter registered. The caller re-reads durable status
+// either way.
+func (c *RunControl) WaitAttempt(ctx context.Context, tenantID, sessionID, runID, attemptID uuid.UUID) bool {
+	if attemptID == uuid.Nil || runID == uuid.Nil {
+		return false
+	}
+	key := attemptRunKey{tenantID: tenantID, sessionID: sessionID, runID: runID, attemptID: attemptID}
+	c.mu.Lock()
+	entry := c.localAttempts[key]
+	c.mu.Unlock()
+	if entry == nil {
+		return false
+	}
+	select {
+	case <-entry.done:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 // Cancel stops the local attempt if this process owns it, otherwise reports the

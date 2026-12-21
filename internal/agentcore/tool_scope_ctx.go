@@ -17,6 +17,11 @@ type ToolRunScope struct {
 	TenantID  string
 	SessionID string
 	TeamID    string
+	// RunID/AttemptID are the durable execution identities of the attempt, when
+	// known. They let a run-scoped approval attach to the exact stop target;
+	// empty is allowed for app-initiated calls with no run.
+	RunID     string
+	AttemptID string
 }
 
 // IsZero reports whether either id is missing.

@@ -57,7 +57,7 @@ Two keys, both durable, both at different levels:
 
 | Key | Scope | Meaning |
 | --- | --- | --- |
-| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:610`) |
+| `requestId` (opener's key) | the question | opening twice with the same key returns the same decision (`DecisionIDFor`, `internal/harnessext/decisions.go:622`) |
 | `decisionId` (deterministic UUID) | the answer | an answer is idempotent: the same answer replays as a no-op; a *different* answer is a conflict, never an overwrite |
 
 Answer semantics, exactly as implemented
@@ -155,7 +155,7 @@ same primitive:
 
 1. **Lifecycle writes.** `install`, `enable` and `update` are durable approvals,
    not defaults — installing a plugin means adopting code the operator did not
-   write (`internal/harnessapi/plugin_approval.go:430`):
+   write (`internal/harnessapi/plugin_approval.go:433`):
 
    ```
    POST /v1/plugins/install {"path": "..."}                       → 202 {"approvalRequired": true, "decision": …}

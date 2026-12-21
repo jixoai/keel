@@ -59,6 +59,10 @@ func (b *sqliteBackend) recordSubagentLink(ctx context.Context, link SubagentLin
 			`UPDATE sessions
 			    SET subagent_parent_session_id = ?3, subagent_depth = ?4, subagent_mode = ?5,
 			        subagent_max_depth = ?6, subagent_max_children = ?7, subagent_budget = ?8,
+			        spawn_parent_session_id = COALESCE(spawn_parent_session_id, ?3),
+			        lineage_root_run_id = COALESCE(lineage_root_run_id,
+			            (SELECT lineage_root_run_id FROM sessions p
+			              WHERE p.tenant_id = ?1 AND p.session_id = ?3)),
 			        updated_at = ?9
 			  WHERE tenant_id = ?1 AND session_id = ?2
 			    AND (subagent_parent_session_id IS NULL OR subagent_parent_session_id = ?3)`,
@@ -85,8 +89,11 @@ func (b *sqliteBackend) recordSubagentLink(ctx context.Context, link SubagentLin
 				`INSERT INTO sessions (tenant_id, session_id, next_seq, state,
 				                       subagent_parent_session_id, subagent_depth, subagent_mode,
 				                       subagent_max_depth, subagent_max_children, subagent_budget,
+				                       spawn_parent_session_id, lineage_root_run_id,
 				                       created_at, updated_at)
-				 VALUES (?1, ?2, 1, 'active', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+				 VALUES (?1, ?2, 1, 'active', ?3, ?4, ?5, ?6, ?7, ?8, ?3,
+				         (SELECT lineage_root_run_id FROM sessions p
+				           WHERE p.tenant_id = ?1 AND p.session_id = ?3), ?9, ?9)
 				 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
 				link.TenantID.String(), link.SessionID.String(), link.ParentSessionID.String(),
 				link.Depth, link.ModeID, link.MaxDepth, link.MaxChildren, budget, now)
@@ -642,6 +649,34 @@ func (b *sqliteBackend) markBackendUnavailable(ctx context.Context, tenantID uui
 }
 
 // --- session info projection ---------------------------------------------
+
+// setSessionState records the collaboration lifecycle on the tenant session row.
+// It mirrors the PostgreSQL UPDATE exactly: an unknown session is ErrNoSession,
+// not a silently successful no-op.
+func (b *sqliteBackend) setSessionState(ctx context.Context, tenantID, sessionID uuid.UUID, state string) error {
+	if tenantID == uuid.Nil || sessionID == uuid.Nil {
+		return ErrNoSession
+	}
+	err := b.withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`UPDATE sessions SET state = ?3, updated_at = ?4
+			  WHERE tenant_id = ?1 AND session_id = ?2`,
+			tenantID.String(), sessionID.String(), state, microsNow())
+		if err != nil {
+			return fmt.Errorf("store: set session state: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNoSession
+		}
+		return nil
+	})
+	if errors.Is(err, ErrNoTenant) {
+		// PostgreSQL's UPDATE cannot see a foreign/missing tenant either; both
+		// backends answer the session-shaped not-found error.
+		return ErrNoSession
+	}
+	return err
+}
 
 func (b *sqliteBackend) getSessionInfo(ctx context.Context, tenantID, sessionID uuid.UUID) (SessionInfo, error) {
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {

@@ -57,6 +57,8 @@ func (s *Server) recordApprovalAnswer(r *http.Request, decision harnessext.Decis
 		TenantID:    decision.TenantID,
 		SessionID:   decision.SessionID,
 		DecisionID:  decision.DecisionID,
+		RunID:       decision.RunID,
+		AttemptID:   decision.AttemptID,
 		Kind:        decision.Kind,
 		Mode:        mode,
 		Status:      approval.StatusAnswered,

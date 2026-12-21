@@ -286,7 +286,13 @@ var rules = []Rule{
 	resource(http.MethodGet, "/v1/sessions/{id}", access.KeySessionRead, "session", "path:id"),
 	resource(http.MethodPatch, "/v1/sessions/{id}/inputs/{requestId}", access.KeySessionWrite, "session", "path:id"),
 	resource(http.MethodDelete, "/v1/sessions/{id}/inputs/{requestId}", access.KeySessionWrite, "session", "path:id"),
-	resource(http.MethodPost, "/v1/sessions/{id}/cancel", access.KeySessionWrite, "session", "path:id"),
+	// Durable stop surface (change keel-durable-run-lifecycle). The session
+	// route's path id is the scope session; the run route resolves the Run's
+	// session in the handler (ModeHeldKey) and the tenant route is tenant-scoped
+	// session.write. The old /sessions/{id}/cancel was deleted.
+	resource(http.MethodPost, "/v1/sessions/{id}/stop", access.KeySessionWrite, "session", "path:id"),
+	route(http.MethodPost, "/v1/runs/{id}/stop", ModeHeldKey, access.KeySessionWrite),
+	route(http.MethodPost, "/v1/tenants/{id}/stop", ModeTenantKey, access.KeySessionWrite),
 	// Manual checkpoint compaction (change keel-checkpoint): a write on the
 	// session's context, idempotent by requestId.
 	resource(http.MethodPost, "/v1/sessions/{id}/compact", access.KeySessionWrite, "session", "path:id"),
@@ -364,7 +370,10 @@ var rules = []Rule{
 	resource(http.MethodPost, "/v1/sessions/{id}/shares/revoke", access.KeySessionShare, "session", "path:id"),
 	route(http.MethodGet, "/v1/subagents", ModeHeldKey, access.KeySessionRead),
 	resource(http.MethodGet, "/v1/subagents/{id}", access.KeySessionRead, "session", "path:id"),
-	resource(http.MethodPost, "/v1/subagents/{id}/cancel", access.KeySessionWrite, "session", "query:parentSessionId"),
+	// The path id is the CHILD session (the stop maps to its session_subtree,
+	// not the parent's). Ownership is inherited by the child, so the child's
+	// session.write relation is the authorizing resource.
+	resource(http.MethodPost, "/v1/subagents/{id}/cancel", access.KeySessionWrite, "session", "path:id"),
 
 	// --- super-agent worker writes -----------------------------------------
 	// The retired board's read projections and operator writes are gone; only
@@ -663,7 +672,8 @@ var freezeGuardedRoutes = map[string]bool{
 	"POST /v1/sessions/{id}/run":                    true,
 	"PATCH /v1/sessions/{id}/inputs/{requestId}":    true,
 	"DELETE /v1/sessions/{id}/inputs/{requestId}":   true,
-	"POST /v1/sessions/{id}/cancel":                 true,
+	"POST /v1/sessions/{id}/stop":                   true,
+	"POST /v1/runs/{id}/stop":                       true,
 	"POST /v1/sessions/{id}/compact":                true,
 	"POST /v1/sessions/{id}/commands/{name}":        true,
 	"PUT /v1/sessions/{id}/checkpoint-policy":       true,

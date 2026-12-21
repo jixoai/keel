@@ -76,8 +76,11 @@ func (s *Store) RecordSubagentLink(ctx context.Context, link SubagentLinkRow) er
 	}
 	tag, err := s.pool.Exec(ctx, `
 		INSERT INTO sessions (tenant_id, session_id, subagent_parent_session_id, subagent_depth,
-		                      subagent_mode, subagent_max_depth, subagent_max_children, subagent_budget)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		                      subagent_mode, subagent_max_depth, subagent_max_children, subagent_budget,
+		                      spawn_parent_session_id, lineage_root_run_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $3,
+		        (SELECT lineage_root_run_id FROM sessions p
+		          WHERE p.tenant_id = $1 AND p.session_id = $3))
 		ON CONFLICT (tenant_id, session_id) DO UPDATE
 		   SET subagent_parent_session_id = EXCLUDED.subagent_parent_session_id,
 		       subagent_depth = EXCLUDED.subagent_depth,
@@ -85,6 +88,10 @@ func (s *Store) RecordSubagentLink(ctx context.Context, link SubagentLinkRow) er
 		       subagent_max_depth = EXCLUDED.subagent_max_depth,
 		       subagent_max_children = EXCLUDED.subagent_max_children,
 		       subagent_budget = EXCLUDED.subagent_budget,
+		       spawn_parent_session_id = COALESCE(sessions.spawn_parent_session_id,
+		                                          EXCLUDED.spawn_parent_session_id),
+		       lineage_root_run_id = COALESCE(sessions.lineage_root_run_id,
+		                                      EXCLUDED.lineage_root_run_id),
 		       updated_at = now()
 		 WHERE sessions.subagent_parent_session_id IS NULL
 		    OR sessions.subagent_parent_session_id = EXCLUDED.subagent_parent_session_id`,
@@ -312,6 +319,9 @@ func (s *Store) SetSessionState(ctx context.Context, tenantID, sessionID uuid.UU
 	default:
 		return fmt.Errorf("store: session state %q is not in the closed vocabulary", state)
 	}
+	if s.sqlite != nil {
+		return s.sqlite.setSessionState(ctx, tenantID, sessionID, state)
+	}
 	tag, err := s.pool.Exec(ctx,
 		`UPDATE sessions SET state = $3, updated_at = now()
 		  WHERE tenant_id = $1 AND session_id = $2`,
@@ -473,6 +483,17 @@ func (s *Store) CancelQueuedRun(ctx context.Context, tenantID, sessionID uuid.UU
 	}
 	for _, target := range stop.Targets {
 		if target.RunID == runID && target.Terminal {
+			// Legacy CancelQueuedRun callers (RunControl/subtree) read the
+			// reason from last_error; the durable Stop API deliberately does
+			// not write it there.
+			if err := s.runLifecycleTx(ctx, tenantID, func(e *lcEngine) error {
+				q := fmt.Sprintf(`UPDATE runs SET last_error = %s WHERE tenant_id = %s AND run_id = %s`,
+					e.d.p(1), e.d.p(2), e.d.p(3))
+				_, err := e.tx.Exec(ctx, q, reason, e.d.uuidArg(tenantID), e.d.uuidArg(runID))
+				return err
+			}); err != nil {
+				return false, "", err
+			}
 			return true, target.StatusAfter, nil
 		}
 	}

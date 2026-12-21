@@ -132,6 +132,7 @@ func mcpTestScopeContext(t *testing.T) (context.Context, uuid.UUID, uuid.UUID) {
 	tenant, session := uuid.New(), uuid.New()
 	ctx := agentcore.WithToolRunScope(context.Background(), agentcore.ToolRunScope{
 		TenantID: tenant.String(), SessionID: session.String(),
+		RunID: "run-mrtr", AttemptID: "attempt-mrtr",
 	})
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	t.Cleanup(cancel)
@@ -167,7 +168,8 @@ func TestMRTRElicitationProjectsSchemaOntoDecision(t *testing.T) {
 		t.Fatal("the executor never opened an elicitation decision")
 	}
 	opened := decisions.openedRequests()[0]
-	if opened.Kind != "mcp.elicitation" || !strings.Contains(opened.Prompt, "Pick an account") {
+	if opened.Kind != "mcp.elicitation" || !strings.Contains(opened.Prompt, "Pick an account") ||
+		opened.RunID != "run-mrtr" || opened.AttemptID != "attempt-mrtr" {
 		t.Fatalf("decision = %+v", opened)
 	}
 	options := map[string]harnessext.DecisionOption{}

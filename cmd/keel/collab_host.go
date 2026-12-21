@@ -194,6 +194,8 @@ type collabSubagentLinks struct {
 }
 
 var _ harnessext.SubagentLinkStore = collabSubagentLinks{}
+var _ harnessext.SubagentStateWriter = collabSubagentLinks{}
+var _ harnessext.SubagentLinkCleaner = collabSubagentLinks{}
 
 func (l collabSubagentLinks) RecordSubagentLink(ctx context.Context, link harnessext.SubagentLink) error {
 	var budget []byte

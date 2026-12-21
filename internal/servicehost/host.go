@@ -223,9 +223,9 @@ type ProductOptions struct {
 	// decorator's end races the buffered MessageEnd the runner still has to
 	// commit. Nil leaves the run path unobserved.
 	OnStreamSettled func(scope kernel.Scope)
-	// RunControl registers each executing attempt so the product layer can stop
-	// it (POST /v1/sessions/{id}/cancel). The worker consults it per claim; nil
-	// keeps cancellation outside the process (the endpoint answers 501).
+	// RunControl registers each executing attempt so the durable stop route can
+	// cancel and wait it locally. The worker consults it per claim; nil treats
+	// every target as remote (the stop answers 202 without waiting).
 	RunControl agent.RunController
 	// ToolBackends supplies the services the constant tool surface drives.
 	// MCP is filled by the prompt factory from the resolved ctx.mcp service;

@@ -45,15 +45,23 @@ type ApprovalProvenanceRow struct {
 	Channel string
 	// Context is the bounded request context as a JSON object. An empty value
 	// is stored as '{}', exactly like the previous approval package did.
-	Context     json.RawMessage
-	OpenedAt    *time.Time
-	DeliveredAt *time.Time
-	AnsweredAt  *time.Time
-	UpdatedAt   time.Time
+	Context json.RawMessage
+	// RunID/AttemptID are historical execution references (no FK): retention
+	// may remove the Run while provenance keeps its own audit window. They let a
+	// target-scoped stop cancel only that Run's open approvals.
+	RunID     *uuid.UUID
+	AttemptID *uuid.UUID
+	// ClosedReason explains a timed_out/cancelled terminal transition.
+	ClosedReason string
+	OpenedAt     *time.Time
+	DeliveredAt  *time.Time
+	AnsweredAt   *time.Time
+	UpdatedAt    time.Time
 }
 
 const approvalProvenanceColumns = `tenant_id, session_id, decision_id, kind, mode, status,
 	option_id, answer_text, validated, escape, actor, channel, context,
+	run_id, attempt_id, closed_reason,
 	opened_at, delivered_at, answered_at, updated_at`
 
 // CreateApprovalProvenance inserts a row unless the decision already has one.
@@ -67,11 +75,13 @@ func (s *Store) CreateApprovalProvenance(ctx context.Context, row ApprovalProven
 	tag, err := s.pool.Exec(ctx,
 		`INSERT INTO approval_provenance
 		   (tenant_id, session_id, decision_id, kind, mode, status, option_id, answer_text,
-		    validated, escape, actor, channel, context, opened_at, delivered_at, answered_at, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+		    validated, escape, actor, channel, context, run_id, attempt_id, closed_reason,
+		    opened_at, delivered_at, answered_at, updated_at)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
 		 ON CONFLICT (tenant_id, session_id, decision_id) DO NOTHING`,
 		row.TenantID, row.SessionID, row.DecisionID, row.Kind, row.Mode, row.Status, row.OptionID,
-		row.Text, row.Validated, row.Escape, row.Actor, row.Channel, contextJSON, row.OpenedAt,
+		row.Text, row.Validated, row.Escape, row.Actor, row.Channel, contextJSON,
+		row.RunID, row.AttemptID, row.ClosedReason, row.OpenedAt,
 		row.DeliveredAt, row.AnsweredAt, row.UpdatedAt)
 	if err != nil {
 		return ApprovalProvenanceRow{}, false, fmt.Errorf("store: create approval provenance: %w", err)
@@ -140,10 +150,12 @@ func (s *Store) SaveApprovalProvenance(ctx context.Context, row ApprovalProvenan
 		`UPDATE approval_provenance
 		    SET kind = $4, mode = $5, status = $6, option_id = $7, answer_text = $8,
 		        validated = $9, escape = $10, actor = $11, channel = $12, context = $13,
-		        opened_at = $14, delivered_at = $15, answered_at = $16, updated_at = $17
+		        run_id = $14, attempt_id = $15, closed_reason = $16,
+		        opened_at = $17, delivered_at = $18, answered_at = $19, updated_at = $20
 		  WHERE tenant_id = $1 AND session_id = $2 AND decision_id = $3`,
 		row.TenantID, row.SessionID, row.DecisionID, row.Kind, row.Mode, row.Status, row.OptionID,
-		row.Text, row.Validated, row.Escape, row.Actor, row.Channel, contextJSON, row.OpenedAt,
+		row.Text, row.Validated, row.Escape, row.Actor, row.Channel, contextJSON,
+		row.RunID, row.AttemptID, row.ClosedReason, row.OpenedAt,
 		row.DeliveredAt, row.AnsweredAt, row.UpdatedAt)
 	if err != nil {
 		return fmt.Errorf("store: save approval provenance: %w", err)
@@ -157,15 +169,37 @@ func (s *Store) SaveApprovalProvenance(ctx context.Context, row ApprovalProvenan
 // scanApprovalProvenance reads one column set from a pgx row or a SQLite row.
 func scanApprovalProvenance(row interface{ Scan(dest ...any) error }) (ApprovalProvenanceRow, error) {
 	var (
-		out        ApprovalProvenanceRow
-		rawContext []byte
+		out          ApprovalProvenanceRow
+		rawContext   []byte
+		rawRun       any
+		rawAttempt   any
+		closedReason string
 	)
 	if err := row.Scan(&out.TenantID, &out.SessionID, &out.DecisionID, &out.Kind, &out.Mode,
 		&out.Status, &out.OptionID, &out.Text, &out.Validated, &out.Escape, &out.Actor,
-		&out.Channel, &rawContext, &out.OpenedAt, &out.DeliveredAt, &out.AnsweredAt,
-		&out.UpdatedAt); err != nil {
+		&out.Channel, &rawContext, &rawRun, &rawAttempt, &closedReason,
+		&out.OpenedAt, &out.DeliveredAt, &out.AnsweredAt, &out.UpdatedAt); err != nil {
 		return ApprovalProvenanceRow{}, err
 	}
+	if rawRun != nil {
+		id, err := uuidFromAny(rawRun)
+		if err != nil {
+			return ApprovalProvenanceRow{}, fmt.Errorf("store: approval provenance has an invalid run id: %w", err)
+		}
+		if id != uuid.Nil {
+			out.RunID = &id
+		}
+	}
+	if rawAttempt != nil {
+		id, err := uuidFromAny(rawAttempt)
+		if err != nil {
+			return ApprovalProvenanceRow{}, fmt.Errorf("store: approval provenance has an invalid attempt id: %w", err)
+		}
+		if id != uuid.Nil {
+			out.AttemptID = &id
+		}
+	}
+	out.ClosedReason = closedReason
 	out.Context = append(json.RawMessage(nil), rawContext...)
 	return out, nil
 }

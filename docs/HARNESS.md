@@ -96,7 +96,7 @@ keel version
 | GET | `/v1/capabilities` | 能力集 + 闭集 hooks + 分页上限（前端能力门的数据源） |
 | GET | `/v1/sessions?limit=&after=` | 会话列表（keyset 分页，`runStatus` overlay） |
 | GET | `/v1/sessions/{id}/team-tasks?limit=&after=` | captain 会话的成员任务卡只读投影（`parentTaskId`，租户/会话边界，keyset 分页） |
-| POST | `/v1/sessions/{id}/cancel` | 停止当前 attempt（幂等；202=cancelling，501=跨进程无 seam） |
+| POST | `/v1/sessions/{id}/stop` · `/v1/runs/{id}/stop` · `/v1/tenants/{id}/stop` | durable stop（必填 `requestId`；route-fixed scope；200 全终态，202 仍有 canceling；同 id 换 scope 409） |
 | GET/POST | `/v1/sessions/{id}/decisions` | 审批/澄清开/列；`POST .../{decisionId}` 作答（选项/自由文本/`skip`；多题用 `questions[]` + `questionId` 逐题锁定，末题结算全量；响应带 `remaining`；幂等，409 锁定冲突，400 非法 skip/未知题） |
 | GET | `/v1/sessions/{id}/decisions/stream` | decision SSE（`session.read`）：先 `decisions.snapshot`（无 `id:`、无 `seq`、无 `events[]`），后 `decision.opened\|question_answered\|answered\|timed_out\|cancelled\|paused\|resumed\|extended`；`Last-Event-ID: <session+instance-bound epoch>:<seq>` 续传，epoch 不符/ring 淘汰回落 snapshot；每会话 ≤8 订阅者，最后一个离开即回收 stream/ring |
 | POST | `/v1/sessions/{id}/decisions/{decisionId}/deadline` | 倒计时 pause/resume/extend（`session.write`；frozen/archived 拒绝；`plugin.*` 复用作答的 lifecycle 门，机器 key 拒绝）：`{"mode":"pause\|resume\|extend","seconds":N,"requestId?":"..."}`；pause 期间不 timeout，重启后仍冻结；adjustment journal 上限 64 |

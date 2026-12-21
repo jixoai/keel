@@ -1325,9 +1325,11 @@ func (c *creationPlugin) approve(ctx context.Context, tenant uuid.UUID, action, 
 	}
 	session := PluginApprovalSessionID(tenant)
 	answerInSession := false
+	var runID, attemptID string
 	if scope, ok := RunScopeFromContext(ctx); ok && scope.SessionID != uuid.Nil && scope.TenantID == tenant {
 		session = scope.SessionID
 		answerInSession = true
+		runID, attemptID = scope.RunID, scope.AttemptID
 	}
 	requestID := "creation." + action + ":" + id
 	if binding = strings.TrimSpace(binding); binding != "" {
@@ -1356,6 +1358,8 @@ func (c *creationPlugin) approve(ctx context.Context, tenant uuid.UUID, action, 
 		decision, _, err := broker.Open(ctx, OpenDecisionRequest{
 			TenantID:  tenant,
 			SessionID: session,
+			RunID:     runID,
+			AttemptID: attemptID,
 			RequestID: requestID,
 			Kind:      kind,
 			Prompt:    prompt,

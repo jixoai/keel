@@ -1424,14 +1424,16 @@ func (s *PGStore) claimLocked(ctx context.Context, tx storage.Tx, scope Scope, o
 	if attemptEpoch <= maxAttemptEpoch {
 		attemptEpoch = maxAttemptEpoch + 1
 	}
+	attemptID := uuid.New()
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO run_attempts (tenant_id, attempt_id, run_id, owner, lease_epoch,
 		        status, lease_until, started_at)
 		 VALUES ($1, $2, $3, $4, $5, 'running', $6, now())`,
-		scope.TenantID, uuid.New(), runID, owner, attemptEpoch, until); err != nil {
+		scope.TenantID, attemptID, runID, owner, attemptEpoch, until); err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim attempt (session=%s run=%s epoch=%d): %w", scope.SessionID, runID, attemptEpoch, pgFail(err))
 	}
 	return Lease{Scope: scope, Token: OwnerToken{Owner: owner, Epoch: epoch}, Until: until,
+		RunID: runID, AttemptID: attemptID, LeaseEpoch: attemptEpoch,
 		Reclaimed: previous == RunStatusRunning, PendingInput: pendingInput,
 		ReadWatermark: readWatermark}, nil
 }
@@ -1483,7 +1485,8 @@ func (s *PGStore) renew(ctx context.Context, lease Lease, ttl time.Duration) (Le
 		if err := tx.Commit(ctx); err != nil {
 			return fmt.Errorf("kernel: renew commit: %w", pgFail(err))
 		}
-		renewed = Lease{Scope: lease.Scope, Token: lease.Token, Until: until}
+		renewed = Lease{Scope: lease.Scope, Token: lease.Token, Until: until,
+			RunID: lease.RunID, AttemptID: lease.AttemptID, LeaseEpoch: lease.LeaseEpoch}
 		return nil
 	}()
 	if err != nil {

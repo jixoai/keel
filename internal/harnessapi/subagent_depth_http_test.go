@@ -12,7 +12,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -329,69 +328,5 @@ func TestWriteSubagentErrorMapping(t *testing.T) {
 				t.Fatalf("%s code = %q, want %q", tc.name, body.Code, tc.wantCode)
 			}
 		})
-	}
-}
-
-type httpCanceller struct {
-	mu   sync.Mutex
-	seen []uuid.UUID
-}
-
-func (c *httpCanceller) CancelQueuedRun(_ context.Context, _ uuid.UUID, sessionID uuid.UUID, _ string) (bool, string, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.seen = append(c.seen, sessionID)
-	return true, "failed", nil
-}
-
-// TestSubagentCancelRouteVerifiesParentAndStops covers the unified cancel
-// entry: the child must belong to the authorized parent, and a queued run is
-// really cancelled (Cancelled true) with the subtree result lists.
-func TestSubagentCancelRouteVerifiesParentAndStops(t *testing.T) {
-	tenant, parent := uuid.New(), uuid.New()
-	canceller := &httpCanceller{}
-	runner := harnessext.NewSubagentRunner(harnessext.SubagentOptions{
-		Gate: newFakeGate(parent), Edge: &fakeCommitter{}, Events: &fakeEvents{},
-		Runs: &fakeRuns{state: harnessext.RunState{Status: "pending"}}, Logger: testLogger(),
-		Control: harnessext.NewRunControlWithCanceller(&fakeRuns{state: harnessext.RunState{Status: "pending"}}, canceller, testLogger()),
-	})
-	server := subagentGuardServer(t, tenant, parent, runner)
-	defer server.Close()
-
-	body, code := postJSON(t, server, "/v1/sessions/"+parent.String()+"/subagents", tenant, map[string]any{"task": "child"})
-	if code != http.StatusAccepted {
-		t.Fatalf("spawn = %d (%s)", code, body)
-	}
-	var spawned struct {
-		Subagent harnessext.SubagentRecord `json:"subagent"`
-	}
-	if err := json.Unmarshal(body, &spawned); err != nil {
-		t.Fatal(err)
-	}
-	childID := spawned.Subagent.SessionID
-
-	// A parent that does not own the child cannot cancel it.
-	raw, status := postJSON(t, server, "/v1/subagents/"+childID+"/cancel?parentSessionId="+uuid.NewString(), tenant, map[string]any{})
-	if status != http.StatusNotFound {
-		t.Fatalf("foreign-parent cancel = %d (%s), want 404", status, raw)
-	}
-	raw, status = postJSON(t, server, "/v1/subagents/"+childID+"/cancel?parentSessionId="+parent.String(), tenant, map[string]any{"reason": "stop"})
-	if status != http.StatusOK {
-		t.Fatalf("cancel = %d (%s)", status, raw)
-	}
-	var cancelled struct {
-		Cancel harnessext.CancelResult `json:"cancel"`
-	}
-	if err := json.Unmarshal(raw, &cancelled); err != nil {
-		t.Fatal(err)
-	}
-	if !cancelled.Cancel.Cancelled || len(cancelled.Cancel.CancelledIDs) != 1 {
-		t.Fatalf("cancel result = %+v", cancelled.Cancel)
-	}
-	canceller.mu.Lock()
-	seen := len(canceller.seen)
-	canceller.mu.Unlock()
-	if seen != 1 {
-		t.Fatalf("durable canceller calls = %d, want 1", seen)
 	}
 }

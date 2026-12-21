@@ -143,9 +143,10 @@ web/
 - **事件源**：`HttpEventSource` 用 `fetch` + `ReadableStream`/`TextDecoder` 解析 SSE
   （`id:/event:/data:`、心跳注释、`partial` 帧），断线指数退避重连并以 `after`/`Last-Event-ID`
   续传；重连 `open` 后先 `GET /events?after=` 补缺口，再交给核心按 seq 去重。
-- **命令面**：`POST /v1/sessions/{id}/input`、`/cancel`、`/decisions/{decisionId}`、
-  `POST /v1/files`（raw body）。`sendWithAttachments` 是 UI 扩展：在 input body 里额外带
-  `attachments`（`{fileId,name,mime,size}`），不影响冻结的 `send()`。
+- **命令面**：`POST /v1/sessions/{id}/input`、`POST /v1/sessions/{id}/stop`（必带
+  `requestId`）、`/decisions/{decisionId}`、`POST /v1/files`（raw body）。`sendWithAttachments`
+  是 UI 扩展：在 input body 里额外带 `attachments`（`{fileId,name,mime,size}`），不影响冻结的
+  `send()`。
 - **fixture**：`FixtureClient` 与 HTTP 客户端同形（list/create/delete/source/commands），
   种子覆盖聊天、3 并行工具、审批、引导等待、压缩、失败、空会话；启动时探测
   `/v1/capabilities`，失败即回退 fixture，侧栏可手动切换「演示/实时」。

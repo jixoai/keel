@@ -675,6 +675,9 @@ func TestLifecycleBeginStopTargetsAndAttemptRules(t *testing.T) {
 				tp.AttemptID != nil {
 				t.Fatalf("pending target = %+v", tp)
 			}
+			if row, err := st.GetRunRecord(ctx, tenant, pendingRun.Run.RunID); err != nil || row.LastError != "" {
+				t.Fatalf("stopped run last_error = %q err=%v, want empty", row.LastError, err)
+			}
 			if recs, err := st.ListRunCancels(ctx, tenant, stopPending.StopID); err != nil || len(recs) != 1 ||
 				recs[0].AttemptID != nil || recs[0].StatusBefore != RunStatusPending || recs[0].StatusAfter != RunStatusCanceled {
 				t.Fatalf("pending cancel rows = %+v err=%v", recs, err)

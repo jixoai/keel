@@ -1801,6 +1801,14 @@ func runServe(parent context.Context, opts serveOptions) error {
 		return fmt.Errorf("recovery supervisor: %w", err)
 	}
 
+	// The stop request cancels its open decisions inline. This bounded sweep is
+	// the crash-recovery backstop for a process that died after the Run row
+	// became terminal-canceled but before that cancellation committed. It starts
+	// after the supervisor's startup scan; only decisions whose own Run is
+	// already canceled are touched. A Run left canceling without an executing
+	// Attempt is recovery scope (tasks 3.2/3.6), not silently guessed here.
+	go runDecisionCancelReconcile(ctx, st, product.decisions, log)
+
 	// Drain is the same edge contract the runtime uses: new requests get 503 +
 	// Retry-After, every open SSE stream receives the drain frame and closes at
 	// the configured rate. keel serve owns the worker, so draining also stops
@@ -2892,6 +2900,10 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 			return harnessext.ArchiveSessionState(ctx, log, cancelFn, st.ArchiveSession, partials, tenantID, sessionID)
 		},
 		Cancel: cancelFn,
+		// Durable stop routes: the store owns the epoch/target transaction; the
+		// RunControl is the exact local-attempt cancel/wait seam.
+		Stops:     st,
+		StopLocal: runControl,
 		// A product write must land on a session this tenant owns: a decision
 		// opened on a missing session would be an orphan row.
 		SessionExists: func(ctx context.Context, tenantID, sessionID uuid.UUID) (bool, error) {

@@ -71,6 +71,12 @@ type memRun struct {
 	attempts  int
 	cursor    int64
 	lastError string
+	// runID/attemptID/leaseEpoch are the durable identity mirror the local
+	// cancel/approval seam consumes (PG/SQLite parity). The mem store mints a
+	// Run id on wake and a fresh attempt id per claim.
+	runID      uuid.UUID
+	attemptID  uuid.UUID
+	leaseEpoch int64
 	// loadoutID/loadoutRevision are the claim pin (kernel.PinRunLoadout);
 	// loadoutGeneration/loadoutOwnerEpoch are the settle metadata written with
 	// FinishLease, so an audit can name the generation and fencing epoch the
@@ -685,6 +691,8 @@ func (m *MemStore) claimLocked(scope Scope, s *memSession, owner string, ttl tim
 	s.lease.held = true
 	s.run.status = RunStatusRunning
 	s.run.attempts++
+	s.run.attemptID = uuid.New()
+	s.run.leaseEpoch++
 	// A new claim invalidates the previous owner's loadout pin and settle
 	// metadata; the new owner writes its own with PinRunLoadout and FinishLease.
 	s.run.loadoutID = ""
@@ -695,6 +703,9 @@ func (m *MemStore) claimLocked(scope Scope, s *memSession, owner string, ttl tim
 		Scope:         scope,
 		Token:         OwnerToken{Owner: owner, Epoch: s.lease.epoch},
 		Until:         s.lease.until,
+		RunID:         s.run.runID,
+		AttemptID:     s.run.attemptID,
+		LeaseEpoch:    s.run.leaseEpoch,
 		Reclaimed:     reclaimed,
 		PendingInput:  pendingInput,
 		ReadWatermark: readWatermark,
@@ -716,7 +727,8 @@ func (m *MemStore) RenewLease(ctx context.Context, lease Lease, ttl time.Duratio
 		return Lease{}, fmt.Errorf("memstore: renew: %w", err)
 	}
 	s.lease.until = m.now().Add(ttl)
-	return Lease{Scope: lease.Scope, Token: lease.Token, Until: s.lease.until}, nil
+	return Lease{Scope: lease.Scope, Token: lease.Token, Until: s.lease.until,
+		RunID: lease.RunID, AttemptID: lease.AttemptID, LeaseEpoch: lease.LeaseEpoch}, nil
 }
 
 // FinishLease settles a claimed run.
@@ -1035,7 +1047,10 @@ func (m *MemStore) wakeRunLocked(s *memSession, unreadInput bool) {
 		return
 	}
 	if s.run == nil {
-		s.run = &memRun{status: RunStatusPending}
+		s.run = &memRun{status: RunStatusPending, runID: uuid.New()}
+	}
+	if s.run.runID == uuid.Nil {
+		s.run.runID = uuid.New()
 	}
 	if s.run.status != RunStatusRunning && s.run.status != RunStatusQueued {
 		s.run.status = RunStatusPending

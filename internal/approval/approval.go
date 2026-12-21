@@ -101,11 +101,15 @@ type Record struct {
 	TenantID   string `json:"tenantId"`
 	SessionID  string `json:"sessionId"`
 	DecisionID string `json:"decisionId"`
-	Kind       string `json:"kind"`
-	Mode       string `json:"mode"`
-	Status     string `json:"status"`
-	OptionID   string `json:"optionId,omitempty"`
-	Text       string `json:"text,omitempty"`
+	// RunID/AttemptID are the durable execution identities the question was
+	// opened under. Historical rows may omit them.
+	RunID     string `json:"runId,omitempty"`
+	AttemptID string `json:"attemptId,omitempty"`
+	Kind      string `json:"kind"`
+	Mode      string `json:"mode"`
+	Status    string `json:"status"`
+	OptionID  string `json:"optionId,omitempty"`
+	Text      string `json:"text,omitempty"`
 	// Validated is true when the answer stayed inside the declared answer
 	// space. The "other" escape is recorded with validated=false and
 	// escape=true so downstream code can refuse to treat it as a selection.
@@ -115,6 +119,9 @@ type Record struct {
 	// is recorded verbatim as UnknownActor; it is never fabricated.
 	Actor   string `json:"actor"`
 	Channel string `json:"channel"`
+	// ClosedReason explains a timed-out/cancelled terminal transition. Empty
+	// for answered rows and historical rows.
+	ClosedReason string `json:"closedReason,omitempty"`
 	// Context is bounded request context (request id, remote address, user
 	// agent). It never carries credentials.
 	Context     map[string]string `json:"context,omitempty"`
@@ -266,6 +273,7 @@ func (s *Service) RecordAnswer(ctx context.Context, row Record) (Record, bool, e
 		return Record{}, false, err
 	}
 	if !created {
+		row = mergeAttribution(row, existing)
 		// Preserve the context recorded when the question was opened (the
 		// approval arguments/digest/attempt identity). The answer's own keys
 		// override, but they must never replace the whole audit row.
@@ -353,6 +361,7 @@ func (s *Service) RecordOutcome(ctx context.Context, row Record) (Record, bool, 
 		return Record{}, false, err
 	}
 	if !created {
+		row = mergeAttribution(row, existing)
 		row.Context = mergeProvenanceContext(existing.Context, row.Context)
 		switch existing.Status {
 		case row.Status:
@@ -454,6 +463,19 @@ func validateIDs(row Record) error {
 		return fmt.Errorf("%w: decisionId must be a UUID", ErrInvalid)
 	}
 	return nil
+}
+
+func mergeAttribution(row, existing Record) Record {
+	if row.RunID == "" {
+		row.RunID = existing.RunID
+	}
+	if row.AttemptID == "" {
+		row.AttemptID = existing.AttemptID
+	}
+	if row.ClosedReason == "" {
+		row.ClosedReason = existing.ClosedReason
+	}
+	return row
 }
 
 func boundedActor(actor string) string {

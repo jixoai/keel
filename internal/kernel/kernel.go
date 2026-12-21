@@ -191,6 +191,13 @@ type Lease struct {
 	Scope Scope
 	Token OwnerToken
 	Until time.Time
+	// RunID and AttemptID are the durable identities of the claimed Run and
+	// its run_attempts row. They are additive identity metadata for local
+	// cancel/approval attribution; Scope remains the read boundary. Mem leases
+	// fill them too, so a local seam never depends on a backend.
+	RunID      uuid.UUID
+	AttemptID  uuid.UUID
+	LeaseEpoch int64
 	// PendingInput reports that the run row carries unread edge input: input
 	// committed after the previous attempt's read point. A claim only delivers
 	// it (the flag is cleared by a finish that proves the input was read), so

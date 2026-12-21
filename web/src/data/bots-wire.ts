@@ -94,8 +94,16 @@ export interface SessionCancelView {
   runStatus?: string;
   cancelled: boolean;
   detail?: string;
-  /** The subtree ids a CancelSubtree call actually stopped, found terminal, or
-   * failed to stop. A single-session cancel leaves them empty. */
+  /** The durable stop was accepted even when a local attempt is still
+   * canceling (202). `allTerminal` says the server observed every target
+   * terminal; `targetCount` distinguishes a real stop from a zero-target
+   * no-op (already terminal or an external session). */
+  accepted?: boolean;
+  allTerminal?: boolean;
+  targetCount?: number;
+  /** Target Run ids the durable stop terminalized (`cancelledIds`) or left
+   * canceling (`settledIds`). The legacy subtree fields remain populated by the
+   * fixture transport. */
   cancelledIds?: string[];
   settledIds?: string[];
   failedIds?: string[];
@@ -229,6 +237,35 @@ const stringMap = (value: unknown): Record<string, string> | undefined => {
 
 export function parseSessionCancel(value: unknown): SessionCancelView {
   const row = asRecord(value);
+  // The durable stop response names its batch and target rows. Terminal
+  // targets are the ids this stop actually stopped; canceling ones remain
+  // outstanding for the local wait/worker to settle.
+  if (typeof row.stopId === "string") {
+    const targets = Array.isArray(row.targets) ? row.targets.map(asRecord) : [];
+    const stopped = targets
+      .filter((target) => target.terminal === true)
+      .map((target) => text(target.runId))
+      .filter((id): id is string => Boolean(id));
+    const pending = targets
+      .filter((target) => target.terminal !== true)
+      .map((target) => text(target.runId))
+      .filter((id): id is string => Boolean(id));
+    const status = text(row.status) || "unknown";
+    const allTerminal = row.allTerminal === true;
+    return {
+      status,
+      runStatus: status,
+      accepted: true,
+      allTerminal,
+      targetCount: targets.length,
+      // A 200 with an empty target set is a no-op, not a successful stop. A
+      // 202 is accepted work whose local attempt is still canceling.
+      cancelled: allTerminal && targets.length > 0,
+      detail: textOrUndefined(row.detail),
+      cancelledIds: stopped,
+      settledIds: pending,
+    };
+  }
   return {
     status: text(row.status) || "unknown",
     runStatus: textOrUndefined(row.runStatus),

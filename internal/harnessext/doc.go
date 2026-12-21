@@ -40,10 +40,10 @@
 // Two observations are only available with a small kernel-side hook, so they
 // are exposed as explicit seams rather than guessed:
 //
-//   - RunControl.BeginRun: whoever executes a run registers its cancel func,
-//     which makes POST /v1/sessions/{id}/cancel stop an in-process attempt.
-//     Without it, a cancel of a run owned by another process answers 501 and a
-//     settled/queued run answers its durable status (never a fake success).
+//   - RunControl.BeginAttemptRun: whoever executes a run registers its exact
+//     Run/Attempt cancel func, which lets the durable stop route cancel and
+//     wait a local attempt. Without it, a target is remote: the stop answers 202
+//     immediately and the worker settles through its own Finish fence.
 //   - PartialHub.Publish: the token deltas of a provider stream. The
 //     servicehost product assembly wraps the provider stream
 //     (servicehost.ProductOptions.WrapStream) and the run's loop integration

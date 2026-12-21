@@ -84,7 +84,8 @@
 | `GET` | `/v1/sessions/{id}/deliverables` | 由 manifest 支撑的交付投影（该会话产出的文件） |
 | `GET` | `/v1/sessions/{id}/task-panel` · `/v1/sessions/{id}/file-preview` | run 面的任务树/事件流与经 manifest 校验的文件页 |
 | `POST`/`PATCH` | `/v1/sessions/{id}/tasks` · `/v1/sessions/{id}/tasks/{taskId}` · `…/close` · `…/notes` | 人面任务卡写（`task.write`）：建卡/改值/关闭/注记，`Idempotency-Key` 幂等，201/200 |
-| `POST` | `/v1/sessions/{id}/cancel` | 停止当前 attempt：幂等；`cancelling` 时 202，外部会话 409，未知 404，seam 未接线（跨进程）501 |
+| `POST` | `/v1/sessions/{id}/stop` · `/v1/runs/{id}/stop` · `/v1/tenants/{id}/stop` | 带必填 `requestId` 的 durable 停止；路由固定 scope（session 路由 `session`/`session_subtree`，run 路由 `run`/`root_run`，tenant 路由 `tenant`），同 requestId 重放同一 stop id/epoch/targets，全部终态 200，本地 attempt 仍 canceling 时 202 + `cancelWaitMs`，同 id 换 scope 409 |
+| `POST` | `/v1/subagents/{id}/cancel` | 路径 child 的 `session_subtree` 停止；同样的 `requestId` 语义，未知 child 404 |
 | `GET`/`POST` | `/v1/sessions/{id}/decisions` | 列出 / 打开审批或澄清 decision（`questions[]` 带 `questionId/prompt/options/allowFreeText/skipAllowed`；单题保持顶层兼容形状） |
 | `GET`/`POST` | `/v1/sessions/{id}/decisions/{decisionId}` | 读取 / 作答（`optionId`/`text`/`skip`，可带 `questionId`；逐题锁定、`remaining` 递减、末题结算；重放 `duplicate`，锁定冲突 409，非法 skip/未知题 400；审批/动作类拒绝 skip 应走 deny） |
 | `GET` | `/v1/plugins` | 插件清单：`revision`/`generation`/`plugins[]`/`tools[]`/`prompt[]`/`enabled[]`/`hooks`/`lifecycle`/`limits` |
@@ -160,14 +161,14 @@
 | 400 | 请求形状错误（含非法 skip、未知/缺失 `questionId`），或内核会拒绝的载荷 |
 | 401 | 凭据缺失/无效，或 `X-Tenant-ID` 缺失/非 UUID |
 | 404 | 本租户视角下不存在的会话/租户（别家租户的资源给出完全相同的回答） |
-| 409 | 状态冲突：原生端点遇到外部会话、decision 已作答/锁定题被改成不同答案、向外部会话写原生 edge |
+| 409 | 状态冲突：原生端点遇到外部会话、decision 已作答/锁定题被改成不同答案、向外部会话写原生 edge，或 stop 的 `requestId` 被换到另一 scope |
 | 413 | 请求体超过配置上限 |
 | 429 | 容量拒绝：租户 run 配额或内存预算已用尽，按 `Retry-After` 重试。**组槽位**满不是 429——而是上面的 202 排队准入（`internal/httpapi/server.go:635`） |
-| 501 | 本进程未接线该操作（例如跨进程 cancel）——API 拒绝，而不是假装成功 |
-| 503 | 未就绪、排水中，或某产品 seam 未接线（"decisions are not wired"、"triggers are not wired"） |
+| 501 | 本进程没有该操作的 seam——API 拒绝，而不是假装成功 |
+| 503 | 未就绪、排水中，或某产品 seam 未接线（"decisions are not wired"、"triggers are not wired"、"run stop is not wired"） |
 | 502 | 子代理或 backend 失败 |
 
-两个拒绝是刻意设计而非缺陷：**跨进程 cancel 返回 501**（取消注册在正在执行 attempt 的进程里），
+两个拒绝是刻意设计而非缺陷：**stop 的 id 换路由/scope 返回 409**（id 就是 durable 幂等键），
 **未接线 seam 返回 503**（同时能力探测里对应 flag 为 `false`，客户端据此隐藏控件）。
 
 ## 6. 能力探测与降级
@@ -180,7 +181,7 @@
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
  "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"file.fetch":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
-             "sessions.cancel":true,"sessions.list":true,
+             "sessions.stop":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
              "session.filePreview":true,"task.panel":true,"task.write":true,"team.tasks":true,
              "settings.models":true,"settings.secrets":false,"settings.skills":true,

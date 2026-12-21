@@ -202,9 +202,12 @@ func (t *Transport) Decide(ctx context.Context, request sandbox.GuardianRequest)
 		return sandbox.GuardianDecision{}, fmt.Errorf("%w: resolve the owning parent session: %v",
 			sandbox.ErrGuardianUnavailable, err)
 	}
+	runScope, _ := harnessext.RunScopeFromContext(ctx)
 	decision, _, err := decisions.Open(ctx, harnessext.OpenDecisionRequest{
 		TenantID:      request.TenantID,
 		SessionID:     sessionID,
+		RunID:         runScope.RunID,
+		AttemptID:     runScope.AttemptID,
 		RequestID:     request.ID,
 		Kind:          GuardianKind,
 		Prompt:        guardianPrompt(request),
@@ -543,6 +546,8 @@ func (t *Transport) recordOpen(request sandbox.GuardianRequest, decision harness
 		TenantID:   request.TenantID.String(),
 		SessionID:  sessionID.String(),
 		DecisionID: decision.DecisionID,
+		RunID:      decision.RunID,
+		AttemptID:  decision.AttemptID,
 		Kind:       decision.Kind,
 		Mode:       approval.Mode(decision.Kind),
 		Actor:      "sandbox",
@@ -584,6 +589,8 @@ func (t *Transport) recordAnswer(decision harnessext.Decision, option, reason, a
 		TenantID:   decision.TenantID,
 		SessionID:  decision.SessionID,
 		DecisionID: decision.DecisionID,
+		RunID:      decision.RunID,
+		AttemptID:  decision.AttemptID,
 		Kind:       decision.Kind,
 		Mode:       approval.Mode(decision.Kind),
 		Status:     approval.StatusAnswered,
@@ -653,6 +660,8 @@ func (t *Transport) recordOutcome(decision harnessext.Decision, status string) {
 		TenantID:   decision.TenantID,
 		SessionID:  decision.SessionID,
 		DecisionID: decision.DecisionID,
+		RunID:      decision.RunID,
+		AttemptID:  decision.AttemptID,
 		Kind:       decision.Kind,
 		Mode:       approval.Mode(decision.Kind),
 		Status:     status,

@@ -524,11 +524,12 @@ func (s *SQLiteStore) sqliteClaimLocked(ctx context.Context, txn *store.TenantTr
 	if attemptEpoch <= maxAttemptEpoch {
 		attemptEpoch = maxAttemptEpoch + 1
 	}
+	attemptID := uuid.New()
 	if _, err := txn.Exec(ctx,
 		`INSERT INTO run_attempts (tenant_id, attempt_id, run_id, owner, lease_epoch,
 		        status, lease_until, started_at)
 		 VALUES (?1, ?2, ?3, ?4, ?5, 'running', ?6, ?7)`,
-		scope.TenantID.String(), uuid.New().String(), runID.String(), owner, attemptEpoch,
+		scope.TenantID.String(), attemptID.String(), runID.String(), owner, attemptEpoch,
 		leaseUntil, nowMicros); err != nil {
 		return Lease{}, fmt.Errorf("kernel: claim attempt: %w", sqliteFail(err))
 	}
@@ -536,6 +537,9 @@ func (s *SQLiteStore) sqliteClaimLocked(ctx context.Context, txn *store.TenantTr
 		Scope:         scope,
 		Token:         OwnerToken{Owner: owner, Epoch: epoch},
 		Until:         time.UnixMicro(until).UTC(),
+		RunID:         runID,
+		AttemptID:     attemptID,
+		LeaseEpoch:    attemptEpoch,
 		PendingInput:  pendingInput != 0,
 		ReadWatermark: readWatermark,
 		Reclaimed:     previous == RunStatusRunning,
@@ -587,7 +591,8 @@ func (s *SQLiteStore) RenewLease(ctx context.Context, lease Lease, ttl time.Dura
 	if err := txn.Commit(ctx); err != nil {
 		return Lease{}, fmt.Errorf("kernel: renew commit: %w", sqliteFail(err))
 	}
-	return Lease{Scope: lease.Scope, Token: lease.Token, Until: time.UnixMicro(until).UTC()}, nil
+	return Lease{Scope: lease.Scope, Token: lease.Token, Until: time.UnixMicro(until).UTC(),
+		RunID: lease.RunID, AttemptID: lease.AttemptID, LeaseEpoch: lease.LeaseEpoch}, nil
 }
 
 // FinishLease settles the run in one tenant transaction: validate the token

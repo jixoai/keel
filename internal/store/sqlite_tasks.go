@@ -226,6 +226,40 @@ func (b *sqliteBackend) listTasks(ctx context.Context, tenantID, sessionID uuid.
 	return out, rows.Err()
 }
 
+func (b *sqliteBackend) listTasksByKindStatusAfter(ctx context.Context, tenantID uuid.UUID, kind, status string, afterCreated time.Time, afterID uuid.UUID, limit int) ([]TaskRow, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("store: list tasks by kind: %w", err)
+	}
+	defer release()
+	q := `SELECT ` + sqliteTaskColumns + `
+	     FROM tasks WHERE tenant_id=?1 AND kind=?2 AND status=?3`
+	args := []any{tenantID.String(), kind, status}
+	if !afterCreated.IsZero() || afterID != uuid.Nil {
+		q += ` AND (created_at > ?4 OR (created_at = ?4 AND task_id > ?5))`
+		args = append(args, afterCreated.UnixMicro(), afterID.String())
+	}
+	q += fmt.Sprintf(` ORDER BY created_at, task_id LIMIT ?%d`, len(args)+1)
+	args = append(args, limit)
+	rows, err := db.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: list tasks by kind: %w", err)
+	}
+	defer rows.Close()
+	var out []TaskRow
+	for rows.Next() {
+		row, err := scanSQLiteTask(rows)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan task: %w", err)
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
 func (b *sqliteBackend) insertTaskEventRow(ctx context.Context, row TaskEventRow) error {
 	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
 		if _, err := db.Exec(ctx, sqliteInsertTaskEventSQL,

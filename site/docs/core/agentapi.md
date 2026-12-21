@@ -90,7 +90,8 @@ From `internal/harnessapi/api.go:575`:
 | `GET` | `/v1/sessions/{id}/deliverables` | the manifest-backed delivery projection (files the session produced) |
 | `GET` | `/v1/sessions/{id}/task-panel` · `/v1/sessions/{id}/file-preview` | the run surface's task tree/event stream and a manifest-checked file page |
 | `POST`/`PATCH` | `/v1/sessions/{id}/tasks` · `/v1/sessions/{id}/tasks/{taskId}` · `…/close` · `…/notes` | human task-card writes (`task.write`): create/update/close/note, idempotent via `Idempotency-Key`, 201/200 |
-| `POST` | `/v1/sessions/{id}/cancel` | stop the current attempt: idempotent; 202 while `cancelling`, 409 for an external session, 404 unknown, 501 when the seam is not wired (cross-process) |
+| `POST` | `/v1/sessions/{id}/stop` · `/v1/runs/{id}/stop` · `/v1/tenants/{id}/stop` | durable stop with a required `requestId`; route-fixed scopes (`session`/`session_subtree` for the session route, `run`/`root_run` for the run route, `tenant`), idempotent replay of the same stop id/epoch/targets, 200 when every target is terminal, 202 with `cancelWaitMs` while a local attempt is canceling, 409 on a reused request id with another scope |
+| `POST` | `/v1/subagents/{id}/cancel` | the child path's `session_subtree` stop; same `requestId` semantics, 404 for an unknown child |
 | `GET`/`POST` | `/v1/sessions/{id}/decisions` | list / open an approval or clarify decision (`questions[]` carries `questionId/prompt/options/allowFreeText/skipAllowed`; one question keeps the legacy top-level shape) |
 | `GET`/`POST` | `/v1/sessions/{id}/decisions/{decisionId}` | read / answer (`optionId`/`text`/`skip`, optional `questionId`; per-question lock, `remaining` decreases, last answer settles; replay `duplicate`, 409 on locked conflict, 400 on illegal skip/unknown question; approval/action kinds refuse skip and use deny) |
 | `GET` | `/v1/plugins` | plugin inventory: `revision`/`generation`/`plugins[]`/`tools[]`/`prompt[]`/`enabled[]`/`hooks`/`lifecycle`/`limits` |
@@ -168,16 +169,16 @@ External sessions never enter the native run/lease flow; their events are Keel's
 | 400 | malformed request (including illegal skip or unknown/missing `questionId`) or a payload the kernel would refuse |
 | 401 | missing/invalid credentials, or a missing/invalid `X-Tenant-ID` |
 | 404 | unknown session/tenant for this tenant (a foreign tenant's resource answers exactly the same way) |
-| 409 | conflicting state: external session on a native endpoint, a decision already answered/locked with a different answer, or a native edge write into an external session |
+| 409 | conflicting state: external session on a native endpoint, a decision already answered/locked with a different answer, a native edge write into an external session, or a stop `requestId` reused with another scope |
 | 413 | request body over the configured limit |
 | 429 | capacity refusal: the tenant run quota or a memory budget is spent; retry after `Retry-After`. A full *group slot* is not a 429 — it is the 202 queued admission above (`internal/httpapi/server.go:635`) |
-| 501 | the operation is not wired in this process (for example cancel across processes) — the API refuses instead of pretending |
-| 503 | not ready, draining, or an unwired product seam ("decisions are not wired", "triggers are not wired") |
+| 501 | the operation has no seam in this process — the API refuses instead of pretending |
+| 503 | not ready, draining, or an unwired product seam ("decisions are not wired", "triggers are not wired", "run stop is not wired") |
 | 502 | sub-agent or backend failure |
 
-Two refusals are deliberate design, not gaps: **501 for cross-process cancel** (the cancel
-registration lives in the process executing the attempt) and **503 for unwired seams** (a
-capability discovery flag is `false` at the same time, so a client can hide the control).
+Two refusals are deliberate design, not gaps: **409 for a stop id reused with a different route/scope**
+(the id is the durable idempotency key) and **503 for unwired seams** (a capability discovery flag is
+`false` at the same time, so a client can hide the control).
 
 ## 6. Capabilities and downgrade
 
@@ -190,7 +191,7 @@ blocks appear only when their seam is wired):
 {"apiVersion":"v1","serviceVersion":"keel-agent/0.1.0",
  "features":{"decisions":true,"decision.batchClarify":true,"decision.skip":true,"hooks":true,"partials":true,"file.fetch":true,"plugins":true,
              "plugins.manage":true,"plugins.audit":true,"plugins.approvals":true,"plugins.bridge":true,
-             "sessions.cancel":true,"sessions.list":true,
+             "sessions.stop":true,"sessions.list":true,
              "session.search":true,"session.export":true,"session.deliverables":true,
              "session.filePreview":true,"task.panel":true,"task.write":true,"team.tasks":true,
              "settings.models":true,"settings.secrets":false,"settings.skills":true,

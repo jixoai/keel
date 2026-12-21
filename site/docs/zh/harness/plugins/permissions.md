@@ -77,7 +77,7 @@ POST /v1/plugins/install {"path": ..., "decisionId": ...}      → 201（或被�
 规则，每条都在代码里可见：
 
 - decision id 由 `(tenant, action, requestId-or-target)` 派生，因此为某个动作、某个包打开的
-  问题无法授权另一个（`internal/harnessapi/plugin_approval.go:430`）；
+  问题无法授权另一个（`internal/harnessapi/plugin_approval.go:433`）；
 - 拒绝（deny，或已过截止）永不抵达管理器，并以 `refused` 结果记入审计；
 - 审批本身是带答案日志的 durable 行——不是一次性弹窗；超时按 fail-closed 处理。
 

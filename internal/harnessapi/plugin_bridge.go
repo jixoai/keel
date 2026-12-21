@@ -394,6 +394,8 @@ func (s *Server) bridgePluginApprove(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sessionID := pluginBridgeSession(bridge.TenantID, bridge.View.ID)
+	// A plugin bridge request is JS/WASM app code, not a model call inside a Run:
+	// it owns no RunID/AttemptID and stop does not cancel it.
 	decision, _, err := s.cfg.Decisions.Open(r.Context(), harnessext.OpenDecisionRequest{
 		TenantID:      bridge.TenantID,
 		SessionID:     sessionID,

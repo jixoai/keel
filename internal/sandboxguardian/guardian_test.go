@@ -258,7 +258,11 @@ func hasDenial(result sandbox.RunResult, code string) bool {
 // and the structured audit name the answerer.
 func TestGuardianDecisionAllowExecutesAndAudits(t *testing.T) {
 	f := newGuardianFixture(t, openSQLiteStore(t), 5000)
-	out := f.run(t, context.Background(), "cat /host/x.txt")
+	runID, attemptID := uuid.NewString(), uuid.NewString()
+	runCtx := harnessext.WithRunScope(context.Background(), harnessext.RunScope{
+		TenantID: f.tenant, SessionID: f.child, RunID: runID, AttemptID: attemptID,
+	})
+	out := f.run(t, runCtx, "cat /host/x.txt")
 	decision := f.waitOpenDecision(t, context.Background())
 
 	if decision.Kind != GuardianKind {
@@ -266,6 +270,10 @@ func TestGuardianDecisionAllowExecutesAndAudits(t *testing.T) {
 	}
 	if decision.SessionID != f.parent.String() {
 		t.Fatalf("decision session = %s, want the parent %s", decision.SessionID, f.parent)
+	}
+	if decision.RunID != runID || decision.AttemptID != attemptID {
+		t.Fatalf("decision attribution = run %q attempt %q, want %q/%q",
+			decision.RunID, decision.AttemptID, runID, attemptID)
 	}
 	if !decision.AllowFreeText || decision.Sensitive {
 		t.Fatalf("decision allowFreeText=%v sensitive=%v, want true/false", decision.AllowFreeText, decision.Sensitive)
@@ -306,6 +314,10 @@ func TestGuardianDecisionAllowExecutesAndAudits(t *testing.T) {
 	if err != nil || !found || provenance.Status != approval.StatusAnswered ||
 		provenance.OptionID != AllowOption || provenance.Actor != f.account.String() {
 		t.Fatalf("provenance = %+v found=%v err=%v", provenance, found, err)
+	}
+	if provenance.RunID != runID || provenance.AttemptID != attemptID {
+		t.Fatalf("provenance attribution = run %q attempt %q, want %q/%q",
+			provenance.RunID, provenance.AttemptID, runID, attemptID)
 	}
 
 	row := f.audit.find("sandbox.guardian", func(row map[string]any) bool {

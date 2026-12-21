@@ -436,12 +436,13 @@ func FinalizeCanceledRunTx(ctx context.Context, tx LifecycleTx, sqlite bool, ten
 		}
 	}
 	// Clear queue fields and terminalize the Run (idempotent when already canceled).
+	// A stop reason is not a failure: run.canceled carries it in the event
+	// payload, while last_error stays reserved for a typed attempt failure.
 	ur := fmt.Sprintf(`UPDATE runs SET status = 'canceled', queue_reason = NULL,
-		queue_block_reason = NULL,
-		last_error = COALESCE(NULLIF(%s, ''), last_error), updated_at = %s
+		queue_block_reason = NULL, updated_at = %s
 		WHERE tenant_id = %s AND run_id = %s`,
-		e.d.p(1), e.d.p(2), e.d.p(3), e.d.p(4))
-	if _, err := e.tx.Exec(ctx, ur, req.Reason, e.d.timeArg(now), e.d.uuidArg(e.tenantID), e.d.uuidArg(req.RunID)); err != nil {
+		e.d.p(1), e.d.p(2), e.d.p(3))
+	if _, err := e.tx.Exec(ctx, ur, e.d.timeArg(now), e.d.uuidArg(e.tenantID), e.d.uuidArg(req.RunID)); err != nil {
 		return fmt.Errorf("store: finalize canceled run: %w", err)
 	}
 	qq := fmt.Sprintf(`UPDATE session_run_queue SET status = 'canceled'

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -20,7 +21,11 @@ const decisionTaskKind = "keel.decision"
 
 // decisionDoc is the Input document of a decision task row.
 type decisionDoc struct {
-	RequestID     string             `json:"requestId"`
+	RequestID string `json:"requestId"`
+	// RunID/AttemptID keep the durable execution attribution with the question
+	// (the tasks row needs no schema change).
+	RunID         string             `json:"runId,omitempty"`
+	AttemptID     string             `json:"attemptId,omitempty"`
 	Kind          string             `json:"kind"`
 	Prompt        string             `json:"prompt"`
 	Options       []DecisionOption   `json:"options,omitempty"`
@@ -104,6 +109,37 @@ func (s *MemoryDecisionStore) List(_ context.Context, tenantID, sessionID uuid.U
 		}
 	}
 	return out, nil
+}
+
+// ListOpenDecisions returns the tenant's open decision rows after the keyset
+// cursor, in creation order. It is the bounded recovery-sweep page.
+func (s *MemoryDecisionStore) ListOpenDecisions(_ context.Context, tenantID uuid.UUID, afterCreated time.Time, afterID uuid.UUID, limit int) ([]DecisionRow, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows := make([]DecisionRow, 0)
+	for _, row := range s.rows {
+		if row.TenantID != tenantID || row.Status != DecisionOpen {
+			continue
+		}
+		if row.CreatedAt.Before(afterCreated) ||
+			(row.CreatedAt.Equal(afterCreated) && row.DecisionID.String() <= afterID.String()) {
+			continue
+		}
+		rows = append(rows, copyDecisionRow(row))
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].CreatedAt.Equal(rows[j].CreatedAt) {
+			return rows[i].DecisionID.String() < rows[j].DecisionID.String()
+		}
+		return rows[i].CreatedAt.Before(rows[j].CreatedAt)
+	})
+	if len(rows) > limit {
+		rows = rows[:limit]
+	}
+	return rows, nil
 }
 
 func copyDecisionRow(row DecisionRow) DecisionRow {
@@ -245,11 +281,37 @@ func (s *TasksDecisionStore) List(ctx context.Context, tenantID, sessionID uuid.
 	return out, nil
 }
 
+// ListOpenDecisions returns one tenant's open decision rows after the keyset
+// cursor, oldest first. The run-canceled recovery sweep pages through it to
+// find questions whose owning Run was stopped while the process was down;
+// ordinary reads stay session-scoped.
+func (s *TasksDecisionStore) ListOpenDecisions(ctx context.Context, tenantID uuid.UUID, afterCreated time.Time, afterID uuid.UUID, limit int) ([]DecisionRow, error) {
+	tasks, err := s.store.ListTasksByKindStatusAfter(ctx, tenantID, decisionTaskKind, string(DecisionOpen), afterCreated, afterID, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DecisionRow, 0, len(tasks))
+	for _, task := range tasks {
+		row, err := decodeDecisionTask(task)
+		if err != nil {
+			return nil, err
+		}
+		// The keyset cursor is the tasks row's created_at (the DB ordering key),
+		// not the document's broker clock. They can differ by microseconds; using
+		// the document clock here would re-read the same first page forever.
+		row.CreatedAt = task.CreatedAt
+		out = append(out, row)
+	}
+	return out, nil
+}
+
 // encodeDecisionDoc renders the immutable question (the task row's Input
 // document).
 func encodeDecisionDoc(row DecisionRow) (json.RawMessage, error) {
 	raw, err := json.Marshal(decisionDoc{
 		RequestID:     row.RequestID,
+		RunID:         row.RunID,
+		AttemptID:     row.AttemptID,
 		Kind:          row.Kind,
 		Prompt:        row.Prompt,
 		Options:       row.Options,
@@ -297,6 +359,8 @@ func decodeDecisionTask(task store.TaskRow) (DecisionRow, error) {
 		SessionID:     task.SessionID,
 		DecisionID:    task.TaskID,
 		RequestID:     doc.RequestID,
+		RunID:         doc.RunID,
+		AttemptID:     doc.AttemptID,
 		Kind:          doc.Kind,
 		Prompt:        doc.Prompt,
 		Options:       doc.Options,

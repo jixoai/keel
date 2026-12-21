@@ -30,7 +30,10 @@ func newMCPApprovalTestGate(t *testing.T) (*mcpApprovalGate, *harnessext.Decisio
 	provenance := approval.NewService(approval.Options{Store: approval.NewMemoryStore(), Logger: logger})
 	gate := &mcpApprovalGate{}
 	gate.bind(broker, provenance, logger)
-	scope := agentcore.ToolRunScope{TenantID: uuid.NewString(), SessionID: uuid.NewString()}
+	scope := agentcore.ToolRunScope{
+		TenantID: uuid.NewString(), SessionID: uuid.NewString(),
+		RunID: uuid.NewString(), AttemptID: uuid.NewString(),
+	}
 	return gate, broker, provenance, scope
 }
 
@@ -92,6 +95,10 @@ func TestMCPApprovalAllowsOnlyAfterHumanAllow(t *testing.T) {
 	if err != nil || len(decisions) != 1 {
 		t.Fatalf("decisions = (%d, %v), want one", len(decisions), err)
 	}
+	if decisions[0].RunID != scope.RunID || decisions[0].AttemptID != scope.AttemptID {
+		t.Fatalf("decision attribution = run %q attempt %q, want %q/%q",
+			decisions[0].RunID, decisions[0].AttemptID, scope.RunID, scope.AttemptID)
+	}
 	if decisions[0].Status != harnessext.DecisionAnswered || decisions[0].Answer == nil ||
 		decisions[0].Answer.OptionID != mcpApprovalAllowOption {
 		t.Fatalf("decision = %+v, want an answered Allow", decisions[0])
@@ -99,9 +106,14 @@ func TestMCPApprovalAllowsOnlyAfterHumanAllow(t *testing.T) {
 	if !strings.Contains(decisions[0].Prompt, "filesystem/delete_file") {
 		t.Fatalf("prompt = %q, want the server/tool named", decisions[0].Prompt)
 	}
-	if _, found, err := provenance.Get(context.Background(),
-		mustUUID(t, scope.TenantID), mustUUID(t, scope.SessionID), mustUUID(t, decisions[0].DecisionID)); err != nil || !found {
+	record, found, err := provenance.Get(context.Background(),
+		mustUUID(t, scope.TenantID), mustUUID(t, scope.SessionID), mustUUID(t, decisions[0].DecisionID))
+	if err != nil || !found {
 		t.Fatalf("provenance row = (found=%v, err=%v), want an open audit row", found, err)
+	}
+	if record.RunID != scope.RunID || record.AttemptID != scope.AttemptID {
+		t.Fatalf("provenance attribution = run %q attempt %q, want %q/%q",
+			record.RunID, record.AttemptID, scope.RunID, scope.AttemptID)
 	}
 }
 
@@ -123,6 +135,60 @@ func TestMCPApprovalDeniesWithoutAllow(t *testing.T) {
 	<-answered
 	if err == nil {
 		t.Fatal("denied call returned nil")
+	}
+}
+
+// TestMCPApprovalWaitCancelIsTargetScoped pins that cancelling the waiting
+// attempt cancels only its own question. A newer Run in the same session keeps
+// its approval open.
+func TestMCPApprovalWaitCancelIsTargetScoped(t *testing.T) {
+	gate, broker, _, scope := newMCPApprovalTestGate(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	ctx = agentcore.WithToolRunScope(ctx, scope)
+	ctx = agentcore.WithToolCallID(ctx, "call-wait-cancel")
+	done := make(chan error, 1)
+	go func() {
+		done <- gate.Approve(ctx, toolsurface.MCPApprovalRequest{
+			Server: "filesystem", Tool: "delete_file", Destructive: true,
+		})
+	}()
+
+	var first harnessext.Decision
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		rows, err := broker.List(context.Background(), mustUUID(t, scope.TenantID), mustUUID(t, scope.SessionID))
+		if err == nil && len(rows) == 1 && rows[0].Status == harnessext.DecisionOpen {
+			first = rows[0]
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if first.DecisionID == "" {
+		cancel()
+		t.Fatal("the MCP approval decision never opened")
+	}
+	if first.RunID != scope.RunID || first.AttemptID != scope.AttemptID {
+		t.Fatalf("MCP decision attribution = run %q attempt %q, want %q/%q",
+			first.RunID, first.AttemptID, scope.RunID, scope.AttemptID)
+	}
+	second, _, err := broker.Open(context.Background(), harnessext.OpenDecisionRequest{
+		TenantID: mustUUID(t, scope.TenantID), SessionID: mustUUID(t, scope.SessionID),
+		RunID: "run-newer", RequestID: "newer-run-approval", Prompt: "Newer run?",
+		Options: []harnessext.DecisionOption{{ID: "yes"}, {ID: "no"}},
+	})
+	if err != nil {
+		cancel()
+		t.Fatalf("open newer approval: %v", err)
+	}
+	cancel()
+	if err := <-done; err == nil {
+		t.Fatal("cancelled MCP wait returned success")
+	}
+	if got, ok := broker.Get(context.Background(), mustUUID(t, scope.TenantID), mustUUID(t, scope.SessionID), mustUUID(t, first.DecisionID)); !ok || got.Status != harnessext.DecisionCancelled {
+		t.Fatalf("waiting approval = %+v ok=%v, want cancelled", got, ok)
+	}
+	if got, ok := broker.Get(context.Background(), mustUUID(t, scope.TenantID), mustUUID(t, scope.SessionID), mustUUID(t, second.DecisionID)); !ok || got.Status != harnessext.DecisionOpen {
+		t.Fatalf("newer same-session approval = %+v ok=%v, want open", got, ok)
 	}
 }
 
@@ -319,7 +385,7 @@ func TestMCPApprovalPromptAndProvenanceCarryBoundedRedactedArguments(t *testing.
 	if record.Context["argumentsRedacted"] != "true" {
 		t.Fatalf("argumentsRedacted = %q, want true", record.Context["argumentsRedacted"])
 	}
-	if record.Context["attemptId"] != "attempt-visible" || record.Context["toolCallId"] != "call-visible" {
+	if record.Context["attemptId"] != scope.AttemptID || record.Context["toolCallId"] != "call-visible" {
 		t.Fatalf("provenance identity = %+v", record.Context)
 	}
 	auditArguments := record.Context["arguments"]

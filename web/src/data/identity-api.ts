@@ -195,10 +195,12 @@ export interface IdentityApi {
   /** The durable spawn-link tree (`GET /v1/subagents?rootSessionId=`). Optional:
    * a deployment without the projection keeps the registry-only read. */
   listSubagentTree?(rootSessionId: string, limit?: number): Promise<SubagentView[]>;
+  /** `POST /v1/sessions/{id}/stop` — stop the session's durable target set. */
   cancelSession?(sessionId: string): Promise<SessionCancelView>;
-  /** `POST /v1/subagents/{id}/cancel` — stop one child and its non-terminal
-   * descendants. The parent session authorizes the write; the child alone does
-   * not. Optional: a deployment without the guarded Host has no such route. */
+  /** `POST /v1/subagents/{id}/cancel` — stop the child's session_subtree. The
+   * path child authorizes the write; `parentSessionId` is kept for transports
+   * that still need the relation in memory. Optional: a deployment without the
+   * guarded Host has no such route. */
   cancelSubagent?(sessionId: string, parentSessionId: string, reason?: string): Promise<SessionCancelView>;
   /** `POST /v1/sessions/{id}/resume` — requeue the same child session (a retry
    * of a failed/stopped run, never a new spawn). The path id is the parent. */

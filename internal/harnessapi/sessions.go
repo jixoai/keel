@@ -11,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/access"
-	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/sessiontitle"
 	"github.com/jixoai/keel/internal/store"
 )
@@ -295,63 +294,5 @@ func (s *Server) archiveSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"sessionId": sessionID.String(), "archived": true})
 }
 
-// cancelSession implements POST /v1/sessions/{id}/cancel. It is idempotent: a
-// repeated call reports the same terminal state, never a second cancellation.
-func (s *Server) cancelSession(w http.ResponseWriter, r *http.Request) {
-	tenantID, ok := tenantFrom(w, r)
-	if !ok {
-		return
-	}
-	sessionID, ok := sessionFrom(w, r)
-	if !ok {
-		return
-	}
-	if !s.requireWritableSession(w, r, tenantID, sessionID) {
-		return
-	}
-	if s.cfg.Cancel == nil {
-		writeJSON(w, http.StatusNotImplemented, map[string]any{
-			"error":  "cancel seam is not wired: the kernel needs a run-cancellation primitive (Finish with Outcome=cancelled) or the worker must register with harnessext.RunControl",
-			"status": "not_wired",
-		})
-		return
-	}
-	result, err := s.cfg.Cancel(r.Context(), tenantID, sessionID)
-	if err != nil {
-		switch {
-		case errors.Is(err, ErrSessionNotFound):
-			writeErr(w, http.StatusNotFound, errors.New("session not found"))
-		case errors.Is(err, ErrExternalSession):
-			writeJSON(w, http.StatusConflict, map[string]any{
-				"error":  "session is owned by an external backend; there is no native run to cancel",
-				"status": result.Status,
-				"detail": result.Detail,
-			})
-		case errors.Is(err, harnessext.ErrCancelUnavailable):
-			writeJSON(w, http.StatusNotImplemented, map[string]any{
-				"error":  err.Error(),
-				"status": result.Status,
-				"detail": result.Detail,
-			})
-		default:
-			writeErr(w, http.StatusInternalServerError, err)
-		}
-		return
-	}
-	decisionsCancelled := 0
-	if result.Cancelled && s.cfg.Decisions != nil {
-		decisionsCancelled = s.cfg.Decisions.CancelSession(r.Context(), tenantID, sessionID, "session cancelled")
-	}
-	status := http.StatusOK
-	if result.Status == "cancelling" {
-		status = http.StatusAccepted
-	}
-	writeJSON(w, status, map[string]any{
-		"sessionId":          sessionID,
-		"status":             result.Status,
-		"runStatus":          result.RunStatus,
-		"cancelled":          result.Cancelled,
-		"detail":             result.Detail,
-		"decisionsCancelled": decisionsCancelled,
-	})
-}
+// cancelSession was the pre-lifecycle POST /v1/sessions/{id}/cancel handler.
+// The route is deleted; stopSession replaces it with the durable stop protocol.

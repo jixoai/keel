@@ -168,6 +168,51 @@ func (s *Store) ListTasks(ctx context.Context, tenantID, sessionID uuid.UUID, li
 	return out, rows.Err()
 }
 
+// ListTasksByKindStatusAfter returns one tenant's tasks of a single kind and
+// status in (created_at, task_id) order after a keyset cursor. It exists for
+// bounded tenant-wide recovery scans (for example open decisions whose Run is
+// already canceled); the ordinary task surface stays session-scoped. A zero
+// cursor starts at the beginning.
+func (s *Store) ListTasksByKindStatusAfter(ctx context.Context, tenantID uuid.UUID, kind, status string, afterCreated time.Time, afterID uuid.UUID, limit int) ([]TaskRow, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	if s.sqlite != nil {
+		return s.sqlite.listTasksByKindStatusAfter(ctx, tenantID, kind, status, afterCreated, afterID, limit)
+	}
+	q := `SELECT tenant_id, session_id, task_id, kind, version,
+	             COALESCE(input, '{}'::jsonb), checkpoint, outcome, status, owner, restarts,
+	             started_at, ended_at, abort_requested, background, abandon_on_restart,
+	             created_at, updated_at
+	      FROM tasks WHERE tenant_id=$1 AND kind=$2 AND status=$3`
+	args := []any{tenantID, kind, status}
+	if !afterCreated.IsZero() || afterID != uuid.Nil {
+		q += ` AND (created_at > $4 OR (created_at = $4 AND task_id > $5))`
+		args = append(args, afterCreated, afterID)
+	}
+	q += fmt.Sprintf(` ORDER BY created_at, task_id LIMIT $%d`, len(args)+1)
+	args = append(args, limit)
+	rows, err := s.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: list tasks by kind: %w", err)
+	}
+	defer rows.Close()
+	var out []TaskRow
+	for rows.Next() {
+		var row TaskRow
+		var input, checkpoint, outcome []byte
+		if err := rows.Scan(&row.TenantID, &row.SessionID, &row.TaskID, &row.Kind, &row.Version,
+			&input, &checkpoint, &outcome, &row.Status, &row.Owner, &row.Restarts,
+			&row.StartedAt, &row.EndedAt, &row.AbortRequested, &row.Background,
+			&row.AbandonOnRestart, &row.CreatedAt, &row.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("store: scan task: %w", err)
+		}
+		row.Input, row.Checkpoint, row.Outcome = input, checkpoint, outcome
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
 // SubmissionRow is one durable submission. EntryID/AnswerID are transcript
 // entry sequences supplied by the durable core.
 type SubmissionRow struct {

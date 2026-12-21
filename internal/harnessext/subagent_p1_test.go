@@ -528,3 +528,24 @@ func TestSubagentVerifyChild(t *testing.T) {
 		t.Fatalf("VerifyChild foreign parent = %v, want ErrSubagentNotFound", err)
 	}
 }
+
+func TestRecordDuablyStoppedSessionsProjectsStateAndAudit(t *testing.T) {
+	links := newMemLinkStore()
+	audit := &recordingAudit{}
+	runner := harnessext.NewSubagentRunner(harnessext.SubagentOptions{
+		Links: links, Audit: audit, Logger: testLogger(),
+	})
+	tenant, child := uuid.New(), uuid.New()
+	// Duplicate ids are one projection, and the stop does not require a live
+	// RunControl registration.
+	runner.RecordDuablyStoppedSessions(context.Background(), tenant, []uuid.UUID{child, child}, "stopped by durable stop")
+	links.mu.Lock()
+	state := links.states[child]
+	links.mu.Unlock()
+	if state != "cancelled" {
+		t.Fatalf("subagent state = %q, want cancelled", state)
+	}
+	if !audit.has(harnessext.AuditSubagentCancelled) {
+		t.Fatalf("audit events = %+v, want %s", audit.events, harnessext.AuditSubagentCancelled)
+	}
+}

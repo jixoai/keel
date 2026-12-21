@@ -100,11 +100,9 @@ func TestCapabilities(t *testing.T) {
 	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Store: harnessext.NewMemoryDecisionStore(), Logger: testLogger()})
 	defer broker.Close()
 	server := httptest.NewServer(New(Config{
-		Sessions: &fakeLister{},
-		Access:   permitAllAccess(),
-		Cancel: func(context.Context, uuid.UUID, uuid.UUID) (harnessext.CancelResult, error) {
-			return harnessext.CancelResult{}, nil
-		},
+		Sessions:  &fakeLister{},
+		Access:    permitAllAccess(),
+		Stops:     fakeStopService{},
 		Decisions: broker,
 		Partials:  harnessext.NewPartialHub(),
 		Plugins:   harnessext.NewRuntime(harnessext.RuntimeOptions{Logger: testLogger()}),
@@ -130,7 +128,7 @@ func TestCapabilities(t *testing.T) {
 	if body.APIVersion != "v1" || body.ServiceVersion == "" {
 		t.Fatalf("capabilities = %+v", body)
 	}
-	for _, feature := range []string{"sessions.list", "sessions.cancel", "decisions", "partials", "plugins", "triggers", "hooks"} {
+	for _, feature := range []string{"sessions.list", "sessions.stop", "decisions", "partials", "plugins", "triggers", "hooks"} {
 		if !body.Features[feature] {
 			t.Fatalf("feature %s reported false: %+v", feature, body.Features)
 		}
@@ -281,90 +279,23 @@ func TestSessionListPaginationAndIsolation(t *testing.T) {
 	}
 }
 
-func TestCancelIdempotencyAndErrorMapping(t *testing.T) {
-	type step struct {
-		result harnessext.CancelResult
-		err    error
-	}
-	queue := []step{
-		{harnessext.CancelResult{Status: "cancelled", RunStatus: "cancelled", Cancelled: true}, nil},
-		{harnessext.CancelResult{Status: "settled", RunStatus: "done"}, nil},
-		{harnessext.CancelResult{Status: "idle"}, nil},
-		{harnessext.CancelResult{Status: "not_wired", RunStatus: "running"}, harnessext.ErrCancelUnavailable},
-		{harnessext.CancelResult{}, ErrSessionNotFound},
-		{harnessext.CancelResult{Status: "idle", RunStatus: "external"}, ErrExternalSession},
-	}
-	var mu sync.Mutex
-	cancel := func(context.Context, uuid.UUID, uuid.UUID) (harnessext.CancelResult, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		if len(queue) == 0 {
-			return harnessext.CancelResult{Status: "idle"}, nil
-		}
-		next := queue[0]
-		queue = queue[1:]
-		return next.result, next.err
-	}
-	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{Store: harnessext.NewMemoryDecisionStore(), Logger: testLogger()})
-	defer broker.Close()
-	tenant, session := uuid.New(), uuid.New()
-	st := openGuardTestStore(t)
-	ensureGuardSession(t, st, tenant, session)
-	server := httptest.NewServer(New(Config{Cancel: cancel, Decisions: broker, SessionStore: st, Logger: testLogger()}))
-	defer server.Close()
-	cancelURL := server.URL + "/v1/sessions/" + session.String() + "/cancel"
-
-	var first struct {
-		Status             string `json:"status"`
-		Cancelled          bool   `json:"cancelled"`
-		DecisionsCancelled int    `json:"decisionsCancelled"`
-	}
-	if code := doJSON(t, server.Client(), http.MethodPost, cancelURL, tenant, nil, &first); code != 200 {
-		t.Fatalf("cancel: %d", code)
-	}
-	if first.Status != "cancelled" || !first.Cancelled {
-		t.Fatalf("cancel body = %+v", first)
-	}
-	var second struct {
-		Status    string `json:"status"`
-		Cancelled bool   `json:"cancelled"`
-	}
-	if code := doJSON(t, server.Client(), http.MethodPost, cancelURL, tenant, nil, &second); code != 200 {
-		t.Fatalf("repeat cancel: %d", code)
-	}
-	if second.Status != "settled" || second.Cancelled {
-		t.Fatalf("repeat cancel body = %+v", second)
-	}
-	if code := doJSON(t, server.Client(), http.MethodPost, cancelURL, tenant, nil, nil); code != 200 {
-		t.Fatalf("idle cancel: %d", code)
-	}
-	var notWired map[string]any
-	if code := doJSON(t, server.Client(), http.MethodPost, cancelURL, tenant, nil, &notWired); code != 501 {
-		t.Fatalf("not wired: %d %v", code, notWired)
-	}
-	if notWired["status"] != "not_wired" {
-		t.Fatalf("not wired body = %v", notWired)
-	}
-	if code := doJSON(t, server.Client(), http.MethodPost, cancelURL, tenant, nil, nil); code != 404 {
-		t.Fatalf("unknown session: %d", code)
-	}
-	if code := doJSON(t, server.Client(), http.MethodPost, cancelURL, tenant, nil, nil); code != 409 {
-		t.Fatalf("external session: %d", code)
-	}
-}
-
-func TestCancelUnwiredAnswers501(t *testing.T) {
+func TestLegacyCancelRouteRemovedAndStopUnwired(t *testing.T) {
 	tenant, session := uuid.New(), uuid.New()
 	st := openGuardTestStore(t)
 	ensureGuardSession(t, st, tenant, session)
 	server := httptest.NewServer(New(Config{SessionStore: st, Logger: testLogger()}))
 	defer server.Close()
-	var body map[string]any
-	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/sessions/"+session.String()+"/cancel", tenant, nil, &body); code != 501 {
-		t.Fatalf("unwired cancel: %d %v", code, body)
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/sessions/"+session.String()+"/cancel", tenant, nil, nil); code != http.StatusNotFound {
+		t.Fatalf("legacy cancel route = %d, want 404", code)
 	}
-	if body["status"] != "not_wired" {
-		t.Fatalf("body = %v", body)
+	// A deployment without the durable stop engine exposes the routes but
+	// answers 503: the capability bit is false, not silently unsupported.
+	stopBody := map[string]any{"requestId": "unwired-stop"}
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/sessions/"+session.String()+"/stop", tenant, stopBody, nil); code != http.StatusServiceUnavailable {
+		t.Fatalf("unwired session stop = %d, want 503", code)
+	}
+	if code := doJSON(t, server.Client(), http.MethodPost, server.URL+"/v1/tenants/"+tenant.String()+"/stop", tenant, stopBody, nil); code != http.StatusServiceUnavailable {
+		t.Fatalf("unwired tenant stop = %d, want 503", code)
 	}
 }
 

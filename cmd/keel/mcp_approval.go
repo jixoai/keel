@@ -117,6 +117,8 @@ func (g *mcpApprovalGate) Approve(ctx context.Context, request toolsurface.MCPAp
 	decision, _, err := deps.decisions.Open(ctx, harnessext.OpenDecisionRequest{
 		TenantID:  tenantID,
 		SessionID: sessionID,
+		RunID:     scope.RunID,
+		AttemptID: scope.AttemptID,
 		RequestID: requestID,
 		Kind:      kind,
 		Prompt:    prompt,
@@ -136,6 +138,8 @@ func (g *mcpApprovalGate) Approve(ctx context.Context, request toolsurface.MCPAp
 			TenantID:   tenantID.String(),
 			SessionID:  sessionID.String(),
 			DecisionID: decision.DecisionID,
+			RunID:      scope.RunID,
+			AttemptID:  scope.AttemptID,
 			Kind:       kind,
 			Mode:       approval.ModeConfirm,
 			Actor:      "agent",
@@ -146,7 +150,7 @@ func (g *mcpApprovalGate) Approve(ctx context.Context, request toolsurface.MCPAp
 				"arguments":         argumentsSummary,
 				"argumentsDigest":   argumentsDigest,
 				"argumentsRedacted": fmt.Sprintf("%t", redacted),
-				"attemptId":         agentcore.MCPAttemptFromContext(ctx),
+				"attemptId":         scope.AttemptID,
 				"toolCallId":        agentcore.ToolCallIDFromContext(ctx),
 			},
 		}); err != nil {
@@ -161,11 +165,10 @@ func (g *mcpApprovalGate) Approve(ctx context.Context, request toolsurface.MCPAp
 	settled, err := deps.decisions.Wait(ctx, tenantID, sessionID, decisionID)
 	if err != nil {
 		if ctx.Err() != nil {
-			// The run stopped waiting; cancel the question so the UI does not
-			// keep an unanswerable prompt. The wait context is over, so the
-			// cancel runs detached.
+			// The run stopped waiting; cancel only this question. A session-wide
+			// sweep could cancel a newer Run's approval in the same session.
 			cancelCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			deps.decisions.CancelSession(cancelCtx, tenantID, sessionID, "run cancelled while waiting for MCP approval")
+			deps.decisions.CancelDecision(cancelCtx, tenantID, sessionID, decisionID, "run cancelled while waiting for MCP approval")
 			cancel()
 		}
 		return fmt.Errorf("mcp: approval decision: %w", err)

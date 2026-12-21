@@ -929,10 +929,19 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	// them on this scope plus the call id. The attempt id freezes the MCP
 	// catalogue for the whole attempt (the next attempt gets a new id and sees
 	// the republished catalogue). Both are transient, never persisted.
+	runID, attemptID := "", ""
+	if lease.RunID != uuid.Nil {
+		runID = lease.RunID.String()
+	}
+	if lease.AttemptID != uuid.Nil {
+		attemptID = lease.AttemptID.String()
+	}
 	runCtx := agentcore.WithToolRunScope(ctx, agentcore.ToolRunScope{
 		TenantID:  lease.Scope.TenantID.String(),
 		SessionID: lease.Scope.SessionID.String(),
 		TeamID:    surface.TeamID,
+		RunID:     runID,
+		AttemptID: attemptID,
 	})
 	runCtx = agentcore.WithMCPAttempt(runCtx, uuid.NewString())
 	// Sampling executed by a tool of this attempt must resolve the same session
