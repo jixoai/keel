@@ -773,8 +773,8 @@ function ProductShell() {
   );
 }
 
-/** The authenticated route switch: `/kit` bypasses NativeShell (temporary bare
- * page until S2-D makes KitGallery own AppShell); everything else is one
+/** The authenticated route switch: `/kit` renders KitGallery directly outside
+ * NativeShell (S2-D: KitGallery owns the sg AppShell); everything else is one
  * NativeShell. */
 function ReadyRoute() {
   return (

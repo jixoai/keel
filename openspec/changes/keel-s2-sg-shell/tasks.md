@@ -317,11 +317,12 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   full-bleed content so the rail's duplicate group labels cannot steal the
   per-group shots.
 - [ ] S2-D.6 Evidence + review: script-generated evidence is committed at
-  `evidence/2026-12-22-s2d-gallery/` (72 matrix captures = 36 before/after
-  pairs + 4 viewports × 2 themes for the after-only `?mode=shell` smoke,
-  1 rail scroll-focus interaction, 524 assertions 0 failed, 10 changed files
-  `UNCOVERED=0`, `sourceDirtyAtCapture=[]`, codeCommit `d969f23f…`, base
-  `3f5c6eaa…`; template `--check` PASS; gates green on the rebased head). The
+  `evidence/2026-12-22-s2d-gallery/` (72 matrix captures = 32 before/after
+  pairs / 64 paired captures + 8 after-only `?mode=shell` captures, 1 rail
+  scroll-focus interaction, 524 assertions 0 failed, changed-file coverage
+  `UNCOVERED=0` at the final head, `sourceDirtyAtCapture=[]`, codeCommit
+  `d969f23f…`, base `3f5c6eaa…`; template `--check` PASS; gates green on the
+  rebased head). The
   independent A/B/C axes, fresh vision PASS and P0/P1-zero verdict are NOT
   claimed by this PR; they remain the parent review gate. PR cites the Owner
   2026-12-19 as-is rule and the pinned `sg-v1.11.1` prerequisite.
