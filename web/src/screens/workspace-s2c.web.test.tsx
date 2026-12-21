@@ -61,6 +61,26 @@ test("WEB: 1280 workspace fill — content columns own the scrolling, no outer s
   expect(main!.width).toBeGreaterThan(0);
 }, 120_000);
 
+test("WEB: 768 columns fit the fill page inside NativeShell's primary rail", async () => {
+  const view = await app(768);
+  if (!(await browserTarget(view))) return;
+  await openSession(view, "发布审批");
+
+  // NativeShell keeps its 192px primary rail at 768, so the content page is
+  // 576px: the list column must give way to the 320px main floor instead of
+  // spilling the group past the fill (the visual review P1).
+  const fill = view.layout("id:native-shell-fill");
+  const nav = view.layout("id:workspace-sidebar");
+  const main = view.layout("id:workspace-main");
+  expect(fill).toBeDefined();
+  expect(nav).toBeDefined();
+  expect(main).toBeDefined();
+  expect(nav!.x).toBeGreaterThanOrEqual(fill!.x);
+  expect(main!.x + main!.width).toBeLessThanOrEqual(fill!.x + fill!.width + 1);
+  expect(view.shows("id:workspace-sidebar")).toBe(true);
+  expect(view.shows("id:workspace-split")).toBe(true);
+}, 120_000);
+
 test("WEB: right status pane restores its stored width and the content policy closes it below 480px", async () => {
   const view = await app(1280, { "keel:pane:extension-rail-width-px": "300" });
   if (!(await browserTarget(view))) return;

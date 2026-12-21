@@ -80,7 +80,7 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
   // The conversation column's width: everything the content page shows that is
   // not the session-list column or the right pane.
   const conversationWidthPx = () =>
-    Math.max(0, splitWidthPx() - sidebarWidthPx() - paneWidthOrZero());
+    Math.max(0, splitWidthPx() - resolvedSidebarWidthPx() - paneWidthOrZero());
 
   const sidebarRangePx = () =>
     paneRange(
@@ -90,11 +90,19 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
       WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
       2 * PANE_SEPARATOR_LAYOUT_PX,
     );
+  // The fill page can be narrower than the window: NativeShell's primary rail
+  // takes 192px at 768. Cap the list column so the list floor, the main floor
+  // and both splitters fit the page — otherwise the panel group overflows its
+  // own fill and clips the conversation at the viewport edge (768 review P1).
+  const sidebarFitMaxPx = () =>
+    Math.max(200, splitWidthPx() - WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX - 2 * PANE_SEPARATOR_LAYOUT_PX);
+  const sidebarVisibleMinPx = () => Math.min(paneWidth.secondaryNav.min, sidebarFitMaxPx());
+  const resolvedSidebarWidthPx = () => Math.min(sidebarWidthPx(), sidebarFitMaxPx());
   const sidePaneRangePx = () =>
     paneRange(
       "extensionRail",
       splitWidthPx(),
-      sidebarWidthPx(),
+      resolvedSidebarWidthPx(),
       WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
       2 * PANE_SEPARATOR_LAYOUT_PX,
     );
@@ -135,7 +143,7 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
 
   // ---- commits (drag end, keyboard, reset) ---------------------------------
   const commitSidebarWidth = (nextWidthPx: number) => {
-    const next = clampPaneWidth(nextWidthPx, sidebarRangePx());
+    const next = Math.min(clampPaneWidth(nextWidthPx, sidebarRangePx()), sidebarFitMaxPx());
     sidebarWidthPx.set(next);
     void Storage.setItem(PANE_WIDTH_STORAGE_KEYS.secondaryNav, String(next)).catch(() => {
       /* a host without storage just forgets the choice */
@@ -219,13 +227,13 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
                 testID="workspace-sidebar"
                 fixed
                 visible
-                size={sidebarWidthPx()}
-                minSize={paneWidth.secondaryNav.min}
-                maxSize={paneWidth.secondaryNav.max}
+                size={resolvedSidebarWidthPx()}
+                minSize={sidebarVisibleMinPx()}
+                maxSize={Math.min(paneWidth.secondaryNav.max, sidebarFitMaxPx())}
                 maxRatio={paneMaxRatio.secondaryNav}
                 onResize={(event) => {
                   if (!handleDragJustEnded()) return;
-                  if (Math.round(event.size) === Math.round(sidebarWidthPx())) return;
+                  if (Math.round(event.size) === Math.round(resolvedSidebarWidthPx())) return;
                   commitSidebarWidth(event.size);
                 }}
                 style={{
@@ -240,9 +248,9 @@ export function WorkspaceColumns(props: WorkspaceColumnsProps) {
                   side="start"
                   label={PANE_HANDLE_LABELS.secondaryNav}
                   value={() => ({
-                    min: sidebarRangePx().minWidthPx,
-                    max: sidebarRangePx().maxWidthPx,
-                    now: sidebarWidthPx(),
+                    min: sidebarVisibleMinPx(),
+                    max: Math.min(sidebarRangePx().maxWidthPx, sidebarFitMaxPx()),
+                    now: resolvedSidebarWidthPx(),
                   })}
                   onReset={resetSidebarWidth}
                 />
