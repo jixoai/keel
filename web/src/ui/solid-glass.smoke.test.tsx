@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v1.11.0` publishes the three layout entries, the generic kit, the
+  // `sg-v1.11.1` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=1.11.0");
+  expect(texts).toContain("sgVersion=1.11.1");
   setColorScheme("dark");
 });
 
@@ -60,20 +60,20 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("1.11.0");
+  expect(solidGlass.SG_VERSION).toBe("1.11.1");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
   expect(typeof solidGlass.Aurora).toBe("function");
   // Batch 1 families the S3 batches will consume (sg-v1.8.0, pinned here as
-  // sg-v1.11.0): keep one representative per family so a dropped re-export
+  // sg-v1.11.1): keep one representative per family so a dropped re-export
   // fails without freezing every symbol.
   expect(typeof solidGlass.Toolbar).toBe("function");
   expect(typeof solidGlass.DataTable).toBe("function");
   expect(typeof solidGlass.Drawer).toBe("function");
   expect(typeof solidGlass.Scrollbar).toBe("function");
   expect(typeof solidGlass.Calendar).toBe("function");
-  // Batch 2 families (sg-v1.10.0, included in sg-v1.11.0): editors,
+  // Batch 2 families (sg-v1.10.0, included in sg-v1.11.1): editors,
   // layout/navigation wrappers,
   // Accordion parts and Menu.
   expect(typeof solidGlass.Editor).toBe("function");
@@ -90,7 +90,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.AccordionItem).toBe("function");
   expect(typeof solidGlass.AccordionTrigger).toBe("function");
   expect(typeof solidGlass.AccordionPanel).toBe("function");
-  // sg-v1.11.0 additive exports from page-transition (barrel): the outgoing
+  // sg-v1.11.0 additive exports from page-transition (barrel), kept in sg-v1.11.1: the outgoing
   // clone scroll anchor helper and the reduced-motion settle rule. Absent on
   // sg-v1.10.1, so these fail on the previous pin.
   expect(typeof solidGlass.cloneTop).toBe("function");

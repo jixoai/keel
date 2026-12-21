@@ -6,7 +6,7 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v1.11.0` (`a12dd90081c2b4c3fadc6c2a9f14e0c9094baf64`,
+- **Pinned sg:** `sg-v1.11.1` (`fa024ff69518d48e874895f877ec5c42d827245e`,
   additive on `sg-v1.10.1`), latest released upstream too (see
   `s3-b0-retained-upstream-register.md`). The B0 baseline capture was on
   `sg-v1.8.1` (`312ad02`); B1–B4 record the pin they were captured on (the
@@ -17,8 +17,8 @@ single recipe; nothing below is hand-written per batch.
   visual review `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`,
   then the `sg-v1.10.1` pin bump (`feat/sg-v1.10.0-bump`) with its visual smoke
   under `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/`,
-  then the `sg-v1.11.0` pin bump (`feat/sg-v1.11.0-bump`) with its visual smoke
-  under `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.11.0/`.
+  then the `sg-v1.11.1` pin bump (`feat/sg-v1.11.0-bump`) with its visual smoke
+  under `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.11.1/`.
   S3 evidence uses this current shell; never the pre-v1.7.2 shell.
 - **Before/after builds:** two real packaged builds (`nsh package --target web`)
   on the same fixtures/data/state:

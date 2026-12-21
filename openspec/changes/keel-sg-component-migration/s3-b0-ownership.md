@@ -200,7 +200,7 @@ Files touched: **32** (shared with another batch: **27**).
 | `empty` parts | `empty` | `EmptyMedia`/`EmptyTitle`/`EmptyDescription`/`EmptyContent` (compound) | B1 migrates the parts to sg `Empty` data props + no-paint a11y wrapper; after B1, the part exports are deleted from the barrel/manifests/registries |
 | `menus` | menu item parts | `ContextMenuItem` re-exports `DropdownMenuItem`; `ContextMenuSeparator` re-exports `DropdownMenuSeparator`; `DropdownMenuItem`/`DropdownMenuSeparator` use nsh/base `MenuItem`/`MenuSeparator` today | B4 migrates dropdown-menu and context-menu together (one PR): both thin adapters go through sg `MenuItem`/`MenuSeparator`, and `ContextMenu` no longer re-exports from `dropdown-menu` after the migration; item testID/a11y handling follows design §3.1/§3.2 |
 | `alert-dialog` | `button` | `Button`, `type ButtonSize` | B4 adapter uses the S1 `button` adapter unchanged (no B1 change) |
-| `nav-stack` | `button` | `IconButton` | nav-stack: on pinned sg-v1.11.0 (and v1.10.1) it left the retained list (NavStack/NavPage/createNavStack exported) — still frozen, not migrated by B1–B4 |
+| `nav-stack` | `button` | `IconButton` | nav-stack: on pinned sg-v1.11.1 (and v1.10.1) it left the retained list (NavStack/NavPage/createNavStack exported) — still frozen, not migrated by B1–B4 |
 | `input-group` | `button` | `Button`, `type ButtonVariant` | retained/frozen |
 
 ## 4. Shared aggregator protocol (serialized registry merges)
