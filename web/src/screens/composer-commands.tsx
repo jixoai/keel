@@ -85,7 +85,7 @@ export function CommandMenu(props: {
   const truncated = () => !!menuCatalog()?.truncated;
   const warnings = () => menuCatalog()?.warnings ?? [];
   return (
-    <Card size="sm" testID="composer-commands" accessibilityLabel="命令菜单">
+    <Card testID="composer-commands" accessibilityLabel="命令菜单">
       <CardHeader
         title="命令"
         description="输入 / 选择命令；不可用的命令会写明原因。"
@@ -347,7 +347,7 @@ export function CommandForm(props: {
 }) {
   const fields = () => commandFields(props.command);
   return (
-    <Card size="sm" testID="composer-command-form" accessibilityLabel={`命令 /${props.command.name} 参数`}>
+    <Card testID="composer-command-form" accessibilityLabel={`命令 /${props.command.name} 参数`}>
       <CardHeader
         title={`/${props.command.name}`}
         description={props.command.summary}

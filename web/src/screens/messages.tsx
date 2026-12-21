@@ -42,8 +42,6 @@ import {
   Card,
   Collapsible,
   CollapsibleTrigger,
-  Empty,
-  EmptyContent,
   IconButton,
   Input,
   Separator,
@@ -444,7 +442,8 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
             gap: space.sm,
             padding: space.md,
             marginBottom: space.md,
-            borderRadius: radius.md, ...corners(),
+            borderRadius: radius.md,
+            ...corners(),
             backgroundColor: color.muted,
             borderWidth: 1,
             borderColor: color.border,
@@ -509,7 +508,8 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
           style={{
             width: box.chip,
             height: box.chip,
-            borderRadius: radius.sm, ...corners(),
+            borderRadius: radius.sm,
+            ...corners(),
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: toneFace(),
@@ -768,8 +768,6 @@ function InlineError(props: { text: string }) {
         alignItems: "flex-start",
         gap: space.sm,
         padding: space.md,
-        backgroundColor: color.dangerTint,
-        borderColor: alpha(color.danger, 0.3),
       }}
     >
       <Icon name="alert" size={iconSize.sm} tint={color.danger} />
@@ -825,8 +823,6 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
             paddingVertical: space.sm,
             paddingLeft: space.lg,
             paddingRight: space.xs,
-            backgroundColor: color.dangerTint,
-            borderColor: alpha(color.danger, 0.32),
           }}
         >
           <Icon name="alert" size={iconSize.sm} tint={color.danger} />
@@ -915,8 +911,6 @@ export function OfflineBanner() {
             paddingVertical: space.sm,
             paddingLeft: space.lg,
             paddingRight: space.lg,
-            backgroundColor: color.warningTint,
-            borderColor: alpha(color.warning, 0.32),
           }}
         >
           <Icon name="alert" size={iconSize.sm} tint={color.warning} />
@@ -969,10 +963,9 @@ function AssistantHeader(props: { ordinal: number }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, height: space["2xl"] }}>
       <Avatar
-        size={20}
+        size="sm"
         accessibilityLabel=""
         fallback={<Icon name="spark" size={iconSize.xs} tint={color.brand} />}
-        style={{ borderWidth: 1, borderColor: color.border, backgroundColor: color.brandTint }}
       />
       <Text style={{ fontSize: typeScale.sm, fontWeight: weight.bold, color: color.foreground }}>Keel</Text>
       <Text
@@ -1622,7 +1615,8 @@ function BatchQuestionRow(props: {
             alignSelf: "flex-start",
             paddingHorizontal: space.md,
             minHeight: space["2xl"],
-            borderRadius: radius.md, ...corners(),
+            borderRadius: radius.md,
+            ...corners(),
             backgroundColor: color.muted,
           }}
         >
@@ -2035,10 +2029,6 @@ export function ApprovalCard(props: {
       style={{
         gap: space.md,
         marginHorizontal: cardNarrow() ? space.md : space.xl,
-        borderRadius: radius.xl, ...corners(),
-        borderWidth: 1,
-        borderColor: alpha(ink(), 0.28),
-        backgroundColor: color.card,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
@@ -2046,7 +2036,8 @@ export function ApprovalCard(props: {
           style={{
             width: box.mark,
             height: box.mark,
-            borderRadius: radius.md, ...corners(),
+            borderRadius: radius.md,
+            ...corners(),
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: fill(),
@@ -2166,7 +2157,8 @@ export function ApprovalCard(props: {
             alignItems: "flex-start",
             gap: space.sm,
             padding: space.md,
-            borderRadius: radius.md, ...corners(),
+            borderRadius: radius.md,
+            ...corners(),
             backgroundColor: color.muted,
           }}
         >
@@ -2295,7 +2287,8 @@ export function ApprovalCard(props: {
                               width: "100%",
                               paddingHorizontal: space.lg,
                               paddingVertical: space.xs,
-                              borderRadius: radius.md, ...corners(),
+                              borderRadius: radius.md,
+                              ...corners(),
                               borderWidth: onCursor() ? 2 : 1,
                               borderColor: recommended()
                                 ? onCursor() ? color.primaryForeground : color.primary
@@ -2401,7 +2394,8 @@ export function ApprovalCard(props: {
             gap: space.md,
             paddingHorizontal: space.md,
             minHeight: space["3xl"],
-            borderRadius: radius.md, ...corners(),
+            borderRadius: radius.md,
+            ...corners(),
             backgroundColor: color.successTint,
             borderWidth: 1,
             borderColor: alpha(color.success, 0.25),
@@ -2456,8 +2450,6 @@ export function GuideWaitingRow(props: { item: QueueItemView; stopping: boolean 
         gap: space.sm,
         paddingHorizontal: space.lg,
         paddingVertical: space.md,
-        backgroundColor: props.stopping ? color.warningTint : color.brandMuted,
-        borderColor: alpha(ink(), 0.3),
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -2493,7 +2485,7 @@ export function QueuePanel(props: { queue: QueueItemView[]; onRemove?: (requestI
   const items = () => props.queue.filter((item) => item.delivery !== "guide");
   return (
     <If when={items().length > 0}>
-      <Card size="sm" accessibilityLabel={t("conversation.queue.a11y")} style={{ gap: space.sm }}>
+      <Card accessibilityLabel={t("conversation.queue.a11y")} style={{ gap: space.sm }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <Icon name="clock" size={iconSize.sm} tint={color.mutedForeground} />
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.bold, color: color.mutedForeground }}>
@@ -2557,7 +2549,7 @@ export function EmptyConversation(props: {
     t("welcome.suggestion3"),
   ];
   return (
-    <Empty
+    <View
       testID="conversation-welcome"
       accessibilityLabel={t("welcome.a11y")}
       style={{
@@ -2623,7 +2615,7 @@ export function EmptyConversation(props: {
           One bordered group with hairline dividers keeps the three starts
           together instead of three unowned rows floating on the canvas. */}
       <If when={props.suggestions !== false}>
-        <EmptyContent
+        <View
           style={{
             width: "100%",
             maxWidth: workshop.welcomeMeasure,
@@ -2688,8 +2680,8 @@ export function EmptyConversation(props: {
               <Icon name="chevron-right" size={14} tint={color.mutedForeground} />
             </Button>
           ))}
-        </EmptyContent>
+        </View>
       </If>
-    </Empty>
+    </View>
   );
 }

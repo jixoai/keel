@@ -58,10 +58,6 @@ import {
   DropdownMenu,
   DropdownMenuItem,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   Input,
   Tab,
   Tabs,
@@ -412,21 +408,14 @@ function SessionListSkeleton() {
 function SessionListError(props: { message: string; retrying: boolean; onRetry: () => void }) {
   return (
     <View style={{ padding: space.md }}>
-      <Empty accessibilityLabel="会话列表加载失败" testID="session-list-error">
-        <EmptyMedia icon="alert" tone="danger" />
-        <EmptyTitle label="会话列表加载失败" />
-        <EmptyDescription label={props.message} />
-        <EmptyContent>
-          <Button
+      <Empty accessibilityLabel="会话列表加载失败" testID="session-list-error" icon="alert" title="会话列表加载失败" description={props.message} action={<><Button
             variant="outline"
             icon="refresh"
             label="重试"
             loading={props.retrying}
             onPress={props.onRetry}
             testID="session-list-retry"
-          />
-        </EmptyContent>
-      </Empty>
+          /></>} />
     </View>
   );
 }
@@ -435,24 +424,13 @@ function SessionListError(props: { message: string; retrying: boolean; onRetry: 
  * the one action that makes sense in each case. */
 function SessionListEmpty(props: { searching: boolean; onNew: () => void }) {
   return (
-    <Empty
-      accessibilityLabel={props.searching ? "没有匹配的会话" : "还没有会话"}
-      testID="session-list-empty"
-    >
-      <EmptyMedia icon="message" />
-      <EmptyTitle label={props.searching ? "没有匹配的会话" : "还没有会话"} />
-      <EmptyDescription
-        label={props.searching ? "换个关键词，或者清除搜索看看全部会话。" : "新建一个会话，Keel 会从第一条消息开始。"}
-      />
-      <EmptyContent>
-        <If
+    <Empty accessibilityLabel={props.searching ? "没有匹配的会话" : "还没有会话"}
+      testID="session-list-empty" icon="message" title={props.searching ? "没有匹配的会话" : "还没有会话"} description={props.searching ? "换个关键词，或者清除搜索看看全部会话。" : "新建一个会话，Keel 会从第一条消息开始。"} action={<><If
           when={props.searching}
           else={<Button icon="plus" label="新建会话" onPress={props.onNew} />}
         >
           <Button variant="outline" icon="x" label="清除搜索" onPress={() => query.set("")} />
-        </If>
-      </EmptyContent>
-    </Empty>
+        </If></>} />
   );
 }
 

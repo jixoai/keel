@@ -1,20 +1,20 @@
-// C2 · Label — shadcn/ui `Label`: the text that names a control.
+// C2 · Label — issue #528 S3 B1: Solid Glass `Label` behind a thin Keel
+// adapter.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | label | string? | – | the text; omit when `children` carries it |
-// | required | boolean? | false | appends the required marker (`*`) |
-// | disabled | boolean? | false | dimmed (the control it names is disabled) |
-// | invalid | boolean? | false | destructive ink (the control it names is in error) |
-// | children | JSX.Element? | – | richer content |
-// | testID | string? | – | `id:` selector for tests |
+// sg's row (12.5pt medium name, destructive ink on error, `*` after a required
+// field) is the face. Keel keeps its vocabulary: `label` → sg `text`,
+// `invalid` → sg `error`, `required`/`disabled`/`children` pass through.
+// sg's `Label` exposes no `testID`; when one is passed the adapter wraps it in a
+// layout-only `View` (no paint). `style` is caller-owned layout (sg's Label
+// style is a row ViewStyle, not the old text style).
 //
-// States: default · required · disabled (muted) · invalid (destructive).
-// TUI: one text row; tests read the label text.
-import type { JSX, StyleProp, TextStyle } from "nsh";
-import { Text } from "nsh";
-import { color, typeScale, weight } from "../tokens";
+// Deleted: the Keel text paint (type/ink/required marker colour) and the
+// dedicated accessible name: the visible text is the name now (the label text
+// and the old accessibilityLabel were the same string). `Field` keeps calling
+// this adapter with the same props (B2 migrates it).
+import type { JSX, ViewStyle } from "nsh";
+import { View } from "nsh";
+import { Label as GlassLabel } from "../../solid-glass";
 
 export function Label(props: {
   label?: string;
@@ -23,19 +23,22 @@ export function Label(props: {
   invalid?: boolean;
   children?: JSX.Element;
   testID?: string;
-  style?: StyleProp<TextStyle>;
+  style?: ViewStyle;
 }) {
-  const ink = () =>
-    props.disabled ? color.mutedForeground : props.invalid ? color.destructive : color.foreground;
-  return (
-    <Text
-      testID={props.testID}
-      accessibilityLabel={props.label}
-      style={[{ fontSize: typeScale.base, fontWeight: weight.medium, color: ink() }, props.style ?? null]}
+  const label = (
+    <GlassLabel
+      text={props.label}
+      required={props.required}
+      disabled={props.disabled}
+      error={props.invalid}
+      style={props.style}
     >
-      {props.label ?? ""}
-      {props.required ? <Text style={{ color: color.destructive }}>{" *"}</Text> : null}
       {props.children}
-    </Text>
+    </GlassLabel>
+  );
+  return (
+    <If when={props.testID !== undefined} else={label}>
+      <View testID={props.testID}>{label}</View>
+    </If>
   );
 }

@@ -14,7 +14,6 @@ import { t, type TranslationKey } from "nsh/i18n";
 import {
   Badge,
   Button,
-  EmptyContent,
   Input,
   ScrollArea,
   Segmented,
@@ -431,23 +430,24 @@ export function RecordsChapter() {
                 icon="clock"
                 title={t("records.unavailable.title")}
                 description={t("records.unavailable.body")}
-              >
-                <EmptyContent>
-                  <Button
-                    label={t("records.unavailable.identity")}
-                    accessibilityLabel={t("records.unavailable.identity")}
-                    onPress={() => store.openChapter("identity")}
-                    style={touchStyle()}
-                  />
-                  <Button
-                    variant="outline"
-                    label={t("records.unavailable.back")}
-                    accessibilityLabel={t("records.unavailable.back")}
-                    onPress={() => store.openChapter("workspace")}
-                    style={touchStyle()}
-                  />
-                </EmptyContent>
-              </PageUnavailable>
+                action={
+                  <>
+                    <Button
+                      label={t("records.unavailable.identity")}
+                      accessibilityLabel={t("records.unavailable.identity")}
+                      onPress={() => store.openChapter("identity")}
+                      style={touchStyle()}
+                    />
+                    <Button
+                      variant="outline"
+                      label={t("records.unavailable.back")}
+                      accessibilityLabel={t("records.unavailable.back")}
+                      onPress={() => store.openChapter("workspace")}
+                      style={touchStyle()}
+                    />
+                  </>
+                }
+              />
             </If>
             <If when={!identityAccess.recordsUnavailable() && identityAccess.recordsLoading() && identityAccess.records().length === 0}>
               <View style={{ flexDirection: "row", gap: space.lg, minHeight: 0 }}>

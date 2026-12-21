@@ -162,7 +162,7 @@ test("manifest: form controls, selectors and popups expose their real variant/si
   expect(ids("Popover").join(",")).toBe("bottom,top,left,right");
   expect(ids("Tooltip").join(",")).toBe("top,bottom,left,right");
   expect(ids("AlertDialog").join(",")).toBe("destructive,default");
-  expect(ids("Progress").join(",")).toBe("default,danger");
+  expect(ids("Progress").join(",")).toBe("no-variants");
   expect(ids("ContainerProof").join(",")).toBe("720,320");
 });
 

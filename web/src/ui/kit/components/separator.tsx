@@ -1,73 +1,9 @@
-// C1 · Separator — shadcn/ui `Separator`: a hairline or a vertical rule.
+// C1 · Separator — issue #528 S3 B1: Solid Glass's `Separator`, direct.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | orientation | "horizontal" \| "vertical" | "horizontal" | vertical rules stretch to their row |
-// | label | string? | – | optional centered label (line · label · line, the kit's one divider language) |
-// | decorative | boolean? | true | visible to screen readers only when false |
-// | accessibilityLabel | string? | – | set with `decorative={false}` |
-// | testID | string? | – | `id:` selector for tests |
-// | style | StyleProp<ViewStyle>? | – | overrides |
-//
-// States: plain rule · labeled rule (when `label` is given). TUI draws a rule
-// from `─`/`│` cells; the label renders as text in the middle row.
-import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
-import { alpha, color, space, typeScale, weight } from "../tokens";
-
-function Rule(props: { vertical: boolean }) {
-  return (
-    <View
-      style={
-        props.vertical
-          ? { width: 1, alignSelf: "stretch", backgroundColor: alpha(color.mutedForeground, 0.35) }
-          : { height: 1, flex: 1, backgroundColor: alpha(color.mutedForeground, 0.35) }
-      }
-    />
-  );
-}
-
-export function Separator(props: {
-  orientation?: "horizontal" | "vertical";
-  label?: string;
-  decorative?: boolean;
-  accessibilityLabel?: string;
-  testID?: string;
-  children?: JSX.Element;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const vertical = () => props.orientation === "vertical";
-  return (
-    <View
-      testID={props.testID}
-      role={props.decorative === false ? "text" : "none"}
-      accessibilityLabel={props.accessibilityLabel}
-      accessibilityElementsHidden={props.decorative !== false}
-      style={[
-        vertical()
-          ? { flexDirection: "column", gap: space.xs, alignItems: "center" }
-          : { flexDirection: "row", alignItems: "center", gap: space.md },
-        !vertical() && props.label === undefined && props.children === undefined
-          ? { alignSelf: "stretch" }
-          : null,
-        props.style ?? null,
-      ]}
-    >
-      {props.label !== undefined || props.children !== undefined ? (
-        <>
-          <Rule vertical={vertical()} />
-          {props.label !== undefined ? (
-            <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.mutedForeground }}>
-              {props.label}
-            </Text>
-          ) : null}
-          {props.children}
-          <Rule vertical={vertical()} />
-        </>
-      ) : (
-        <Rule vertical={vertical()} />
-      )}
-    </View>
-  );
-}
+// The rule, the optional centered label and the vertical orientation are the
+// pinned sg component as-is (theme `border` hairline, 11pt muted label). Keel's
+// old props `decorative` / `accessibilityLabel` / `children` / `testID` are
+// deleted: the audit found no product call sites for any of them; the gallery
+// demo's `testID` was dropped (no selector used it) and the a11y delta recorded
+// in the change docs (sg's Separator is a decorative rule with no role/name).
+export { Separator } from "../../solid-glass";

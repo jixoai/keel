@@ -45,7 +45,7 @@ import { cleanup, effect, keymap, openUrl, platform, signal, View, windowSize } 
 import { t } from "nsh/i18n";
 import { isMobile } from "./books/common";
 import type { CommandItem } from "../ui/kit";
-import { Command, Dialog, Empty, EmptyDescription, EmptyMedia, EmptyTitle, Spinner, space } from "../ui/kit";
+import { Command, Dialog, Empty, Spinner, space } from "../ui/kit";
 import { store } from "../data/store";
 import { can } from "../data/permissions";
 import { commandAvailabilityText, commandNeedsForm, commandUsesFreeText } from "../data/commands";
@@ -380,11 +380,7 @@ export function CommandPalette(props: {
         // nothing. The card's own inset is the compact one — the palette is a
         // popup, not a page's empty body.
         empty={
-          <Empty accessibilityLabel={t("palette.emptyTitle")} testID="command-palette-empty" style={{ padding: space.xl }}>
-            <EmptyMedia icon="search" />
-            <EmptyTitle label={t("palette.emptyTitle")} />
-            <EmptyDescription label={t("palette.emptyBody")} />
-          </Empty>
+          <Empty accessibilityLabel={t("palette.emptyTitle")} testID="command-palette-empty" icon="search" title={t("palette.emptyTitle")} description={t("palette.emptyBody")} />
         }
         // The Dialog is the card; a standalone Command draws its own surface.
         // Clearing it here keeps the border and the shadow to one layer.

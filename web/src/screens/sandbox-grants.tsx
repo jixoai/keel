@@ -56,13 +56,11 @@ import {
   type SessionSandboxView,
 } from "../data/sandboxes";
 import {
+  Alert,
   Badge,
   Button,
   Card,
   Empty,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   Field,
   Select,
   Sheet,
@@ -125,27 +123,13 @@ function PanelLoading(props: { testID: string; text: string }) {
 
 function PanelNoticeCard(props: { tone: "danger" | "warning"; text: string; testID: string; children?: JSX.Element }) {
   return (
-    <Card
+    <Alert
+      variant={props.tone === "danger" ? "destructive" : "warning"}
       testID={props.testID}
-      style={{
-        gap: space.sm,
-        padding: space.md,
-        backgroundColor: props.tone === "danger" ? color.dangerTint : color.warningTint,
-        borderColor: alpha(props.tone === "danger" ? color.danger : color.warning, 0.3),
-      }}
+      title={props.text}
     >
-      <Text
-        style={{
-          flex: 1,
-          fontSize: typeScale.sm,
-          lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-          color: color.foreground,
-        }}
-      >
-        {props.text}
-      </Text>
       {props.children}
-    </Card>
+    </Alert>
   );
 }
 
@@ -413,11 +397,7 @@ export function ProjectSandboxesSection(props: { projectId: string }) {
         </View>
       </If>
       <If when={state()?.loading === false && state()?.notice === null && state()?.rows.length === 0}>
-        <Empty accessibilityLabel={t("sandbox.project.empty.title")} testID="project-sandboxes-empty">
-          <EmptyMedia icon="layers" tone="brand" />
-          <EmptyTitle label={t("sandbox.project.empty.title")} />
-          <EmptyDescription label={t("sandbox.project.empty.description")} />
-        </Empty>
+        <Empty accessibilityLabel={t("sandbox.project.empty.title")} testID="project-sandboxes-empty" icon="layers" title={t("sandbox.project.empty.title")} description={t("sandbox.project.empty.description")} />
       </If>
       <If when={state()?.loading === false && state()?.notice === null && (state()?.rows.length ?? 0) > 0}>
         <View testID="project-sandboxes-list" style={{ flexDirection: "column" }}>
@@ -621,11 +601,7 @@ export function BotSandboxesPanel(props: { botId: string; botName: string }) {
         </View>
       </If>
       <If when={state()?.loading === false && state()?.notice === null && state()?.rows.length === 0}>
-        <Empty accessibilityLabel={t("sandbox.bot.empty.title")} testID="bot-sandboxes-empty">
-          <EmptyMedia icon="shield" tone="brand" />
-          <EmptyTitle label={t("sandbox.bot.empty.title")} />
-          <EmptyDescription label={t("sandbox.bot.empty.description")} />
-        </Empty>
+        <Empty accessibilityLabel={t("sandbox.bot.empty.title")} testID="bot-sandboxes-empty" icon="shield" title={t("sandbox.bot.empty.title")} description={t("sandbox.bot.empty.description")} />
       </If>
       <If when={state()?.loading === false && state()?.notice === null && (state()?.rows.length ?? 0) > 0}>
         <View testID="bot-sandboxes-list" style={{ flexDirection: "column" }}>
@@ -833,11 +809,7 @@ export function SessionSandboxesPanel(props: { sessionId: string; botId: string;
         </View>
       </If>
       <If when={state()?.loading === false && state()?.notice === null && state()?.rows.length === 0}>
-        <Empty accessibilityLabel={t("sandbox.session.empty.title")} testID="session-sandboxes-empty">
-          <EmptyMedia icon="terminal" tone="brand" />
-          <EmptyTitle label={t("sandbox.session.empty.title")} />
-          <EmptyDescription label={t("sandbox.session.empty.description")} />
-        </Empty>
+        <Empty accessibilityLabel={t("sandbox.session.empty.title")} testID="session-sandboxes-empty" icon="terminal" title={t("sandbox.session.empty.title")} description={t("sandbox.session.empty.description")} />
       </If>
       <If when={state()?.loading === false && state()?.notice === null && (state()?.rows.length ?? 0) > 0}>
         <View testID="session-sandboxes-list" style={{ flexDirection: "column" }}>

@@ -37,14 +37,11 @@ import {
   type SandboxView,
 } from "../data/sandboxes";
 import {
+  Alert,
   Badge,
   Button,
   Card,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   Separator,
   Sheet,
   Spinner,
@@ -253,26 +250,11 @@ function LoadingRows() {
 
 function Notice(props: { tone: "danger" | "warning"; text: string; testID?: string }) {
   return (
-    <Card
+    <Alert
+      variant={props.tone === "danger" ? "destructive" : "warning"}
       testID={props.testID}
-      style={{
-        gap: space.sm,
-        padding: space.md,
-        backgroundColor: props.tone === "danger" ? color.dangerTint : color.warningTint,
-        borderColor: alpha(props.tone === "danger" ? color.danger : color.warning, 0.3),
-      }}
-    >
-      <Text
-        style={{
-          flex: 1,
-          fontSize: typeScale.sm,
-          lineHeight: Math.round(typeScale.sm * lineHeight.normal),
-          color: color.foreground,
-        }}
-      >
-        {props.text}
-      </Text>
-    </Card>
+      title={props.text}
+    />
   );
 }
 
@@ -305,12 +287,7 @@ export function SandboxesSection() {
         </View>
       </If>
       <If when={!treeState().loading && treeState().notice === null && treeState().sandboxes.length === 0}>
-        <Empty accessibilityLabel={t("settings.sandboxes.empty.title")} testID="settings-sandboxes-empty">
-          <EmptyMedia icon="layers" tone="brand" />
-          <EmptyTitle label={t("settings.sandboxes.empty.title")} />
-          <EmptyDescription label={t("settings.sandboxes.empty.description")} />
-          <EmptyContent>
-            <Text
+        <Empty accessibilityLabel={t("settings.sandboxes.empty.title")} testID="settings-sandboxes-empty" icon="layers" title={t("settings.sandboxes.empty.title")} description={t("settings.sandboxes.empty.description")} children={<><Text
               style={{
                 fontSize: typeScale.xs,
                 fontFamily: font.mono,
@@ -319,9 +296,7 @@ export function SandboxesSection() {
               }}
             >
               {t("settings.sandboxes.empty.command")}
-            </Text>
-          </EmptyContent>
-        </Empty>
+            </Text></>} />
       </If>
       <If when={!treeState().loading && treeState().notice === null && treeState().sandboxes.length > 0}>
         <View testID="settings-sandboxes-tree" style={{ flexDirection: "column" }}>

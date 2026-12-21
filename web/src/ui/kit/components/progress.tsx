@@ -1,67 +1,35 @@
-// C1 · Progress — shadcn/ui `Progress`: one bar that says how far a known job
-// has come. The track is a groove cut into the surface; the filled part is the
-// ink's solid pane, so it belongs to the same material as a checked box and the
-// primary button (vendor `[data-slot="progress-track"]` /
-// `[data-slot="progress-indicator"]`).
+// C1 · Progress — issue #528 S3 B1: Solid Glass `Progress` (GlassProgress)
+// behind a thin Keel adapter.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | value | number? | 0 | 0–1 (clamped); the app owns it |
-// | tone | "default" \| "danger" | "default" | failure uses the destructive ink |
-// | label | string? | "进度" | what screen readers call the bar |
-// | height | number? | 6 | track height in px |
-// | testID | string? | – | `id:` selector for tests |
+// The groove, the ink indicator, its motion and the progressbar role/value are
+// sg's. Keel keeps only the value contract and legacy labels:
+// - `value` is the product's 0–1 fraction; it is clamped and scaled ×100 for
+//   sg's 0–100 percentage.
+// - `label` defaults to "进度"; `height` and `testID` are forwarded (sg's
+//   native `height`, not a style override). With no `height`, sg's 8pt track
+//   replaces Keel's old 6pt default (accepted default delta).
 //
-// States: empty (0) · partial · complete · danger. TUI: the bar's own value is
-// reported to assistive tech; a test reads the label.
-import { View } from "nsh";
-import { alpha, color } from "../tokens";
-import { glassGroove, glassPrimary } from "./styles";
+// Deleted: `tone="danger"` (sg's indicator has one ink and no tone) and the
+// Keel track/indicator paint. The board lease progress drops the prop and keeps
+// its "expired" label; recorded as an accepted residual.
+import { Progress as GlassProgress } from "../../solid-glass";
 
 export function Progress(props: {
   value?: number;
-  tone?: "default" | "danger";
   label?: string;
   height?: number;
   testID?: string;
 }) {
-  const fraction = () => {
+  const percent = () => {
     const raw = Number.isFinite(props.value) ? (props.value as number) : 0;
-    return Math.min(1, Math.max(0, raw));
+    return Math.round(Math.min(1, Math.max(0, raw)) * 100);
   };
-  const danger = () => props.tone === "danger";
-  const height = () => props.height ?? 6;
   return (
-    <View
+    <GlassProgress
+      value={percent()}
+      label={props.label ?? "进度"}
+      height={props.height}
       testID={props.testID}
-      role="progressbar"
-      accessibilityLabel={props.label ?? "进度"}
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction() * 100) }}
-      style={{
-        height: height(),
-        alignSelf: "stretch",
-        borderRadius: 999,
-        borderCurve: "continuous",
-        overflow: "hidden",
-        ...glassGroove(),
-      }}
-    >
-      <View
-        style={{
-          width: `${Math.round(fraction() * 100)}%`,
-          height: "100%",
-          borderRadius: 999,
-          borderCurve: "continuous",
-          ...glassPrimary(),
-          ...(danger()
-            ? {
-                backgroundColor: color.destructive,
-                borderColor: alpha(color.destructive, 0.55),
-              }
-            : {}),
-        }}
-      />
-    </View>
+    />
   );
 }

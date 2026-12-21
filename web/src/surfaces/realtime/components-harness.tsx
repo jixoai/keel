@@ -7,6 +7,7 @@
 // completed reply, and a reconnect notice. Nothing is fabricated on behalf of
 // a provider.
 import { mount, signal, View } from "nsh";
+import { color } from "../../ui/kit";
 import {
   AssistantAudioState,
   AssistantTranscriptRow,
@@ -24,7 +25,7 @@ const AT = 1_760_000_000_000;
 
 function Harness() {
   return (
-    <View style={{ flex: 1, gap: 8 }}>
+    <View style={{ flex: 1, gap: 8, padding: 16, backgroundColor: color.background }}>
       {StatusStrip({
         phase: "speaking",
         detail: "助手语音正在流式播放…",

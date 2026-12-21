@@ -177,7 +177,7 @@ function runSelfTest() {
 }
 
 function parseArgs(argv) {
-  const args = { selfTest: false, base: null, head: null, coverage: null, dir: null, batch: null, codeCommit: null };
+  const args = { selfTest: false, base: null, head: null, coverage: null, dir: null, batch: null, codeCommit: null, check: false, report: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--self-test") args.selfTest = true;
@@ -187,6 +187,8 @@ function parseArgs(argv) {
     else if (arg === "--dir") args.dir = argv[++i];
     else if (arg === "--batch") args.batch = argv[++i];
     else if (arg === "--code-commit") args.codeCommit = argv[++i];
+    else if (arg === "--check") args.check = true;
+    else if (arg === "--report") args.report = argv[++i];
     else if (arg === "--help" || arg === "-h") args.help = true;
     else throw new Error(`unknown argument: ${arg}`);
   }
@@ -202,7 +204,7 @@ function main() {
     return 2;
   }
   if (args.help) {
-    console.log("usage: node scripts/s3-evidence-template.mjs --self-test | --base <sha> --head <sha> --coverage <json> --dir <evidence-dir> [--batch <name>]");
+    console.log("usage: node scripts/s3-evidence-template.mjs --self-test | --base <sha> --head <sha> --coverage <json> --dir <evidence-dir> [--batch <name>] [--code-commit <sha>] [--report <file>] [--check]");
     return 0;
   }
   if (args.selfTest) return runSelfTest();
@@ -214,10 +216,12 @@ function main() {
   const coverage = JSON.parse(fs.readFileSync(path.resolve(args.coverage), "utf8"));
   const changed = changedFilesOf(REPO, args.base, args.head, evidenceDir);
   const { problems, rows } = checkCoverage(changed, coverage, REPO, evidenceDir);
+  const evidenceRel = path.relative(REPO, evidenceDir).split(path.sep).join("/");
   const dirty = execFileSync("git", ["-C", REPO, "status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" })
     .split("\n")
     .map((line) => line.slice(3).trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter((file) => !file.startsWith(`${evidenceRel}/`));
   const report = {
     batch: args.batch ?? path.basename(evidenceDir),
     codeCommit: args.codeCommit ?? args.head,
@@ -239,13 +243,22 @@ function main() {
     ],
   };
   fs.mkdirSync(evidenceDir, { recursive: true });
-  fs.writeFileSync(path.join(evidenceDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  fs.writeFileSync(path.join(evidenceDir, "report.html"), renderHtml(report));
+  // --check is a non-destructive validation: it never overwrites the batch's
+  // richer capture report (a reduced template report is only written on the
+  // default path or to an explicit --report file).
+  const reportPath = args.report ? path.resolve(args.report) : args.check ? null : path.join(evidenceDir, "report.json");
+  if (reportPath) {
+    fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  }
+  if (reportPath) {
+    const htmlPath = args.report ? path.join(path.dirname(path.resolve(args.report)), "report.html") : path.join(evidenceDir, "report.html");
+    fs.writeFileSync(htmlPath, renderHtml(report));
+  }
   for (const problem of problems) console.error(`s3-evidence-template: ${problem}`);
   if (dirty.length > 0) console.error(`s3-evidence-template: FAIL — source tree dirty at capture: ${dirty.join(", ")}`);
   const verdict = captureVerdict(problems, dirty);
   if (verdict !== 0) return verdict;
-  console.log(`s3-evidence-template: PASS — ${changed.length} changed file(s), UNCOVERED=0, clean capture; report written under ${path.relative(REPO, evidenceDir)}`);
+  console.log(`s3-evidence-template: PASS — ${changed.length} changed file(s), UNCOVERED=0, clean capture${reportPath ? `; report written under ${path.relative(REPO, evidenceDir)}` : " (--check: report not overwritten)"}`);
   return 0;
 }
 

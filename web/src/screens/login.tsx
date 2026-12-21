@@ -23,7 +23,7 @@
 // submit in flight is the Button's loading state.
 import { signal, Text, View } from "nsh";
 import { t } from "nsh/i18n";
-import { Button, Card, CardContent, CardHeader, Empty, EmptyContent, EmptyDescription, EmptyTitle, Field, Input, Spinner, color, space, typeScale, radius,
+import { Button, Card, CardContent, CardHeader, Empty, Field, Input, Spinner, color, space, typeScale, radius,
   corners,
   overlay,} from "../ui/kit";
 import { store } from "../data/store";
@@ -218,20 +218,14 @@ export function LoginScreen() {
             {/* error/empty: no live service — an honest face with a retry,
                 never a form whose submit cannot reach anyone */}
             <If when={offline()}>
-              <Empty testID="auth-offline" accessibilityLabel={t("login.offline.title")}>
-                <EmptyTitle label={t("login.offline.title")} />
-                <EmptyDescription label={store.sessionsError() ?? t("login.offline.retryHint")} />
-                <EmptyContent>
-                  <Button
+              <Empty testID="auth-offline" icon="wifi-off" accessibilityLabel={t("login.offline.title")} title={t("login.offline.title")} description={store.sessionsError() ?? t("login.offline.retryHint")} action={<><Button
                     testID="auth-retry"
                 style={touchStyle()}
                     variant="outline"
                     label={t("login.retry")}
                     accessibilityLabel={t("login.retryA11y")}
                     onPress={() => void store.reconnect()}
-                  />
-                </EmptyContent>
-              </Empty>
+                  /></>} />
             </If>
 
             {/* local mode: an explicit, passwordless entry. Only rendered when

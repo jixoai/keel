@@ -150,6 +150,14 @@ call-site screens (settings/books/board/surfaces). The B0 new tests:
 `cd web && nsh test src/ui/kit/components/s3-b0-prereq.test.tsx` and
 `cd web && nsh test src/ui/kit/components/s3-b0-forms.test.tsx`.
 
+## 6.1 Non-destructive template check
+
+`node scripts/s3-evidence-template.mjs --base <sha> --head <sha> --coverage
+<coverage.json> --dir <evidence-dir> --check` validates changed-file coverage
+and the dirty capture without writing a reduced report over the batch's richer
+`report.json`/`report.html` (without `--check` the template overwrites them, so
+restore the capture output or pass `--report <file>` for a separate output).
+
 ## 7. Evidence path and PR contents
 
 - Evidence directory: `openspec/changes/keel-sg-component-migration/evidence/<YYYY-MM-DD>-<batch>/`

@@ -1,20 +1,21 @@
-// C1 · Skeleton — shadcn/ui `Skeleton`: a pulsing placeholder box that holds a
-// layout while content loads.
+// C1 · Skeleton — issue #528 S3 B1: Solid Glass `Skeleton` behind a thin Keel
+// adapter.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | width | number \| string? | "100%" | token-sized number or a percentage |
-// | height | number? | 12 | token-sized height |
-// | radius | number? | radius.sm | corner radius |
-// | lines | number? | 1 | stacked bars (a paragraph placeholder) |
-// | accessibilityLabel | string? | "加载中" | kept for AT: skeletons announce the wait |
-// | testID | string? | – | `id:` selector for tests |
+// Two behaviours need the adapter; the box itself is sg's pulse placeholder:
+// - `lines > 1` composes N sg `Skeleton`s in a gap-only layout wrapper (the
+//   last line keeps the legacy 80% width; an explicit `width` applies to the
+//   other lines).
+// - sg hides its skeletons from assistive tech; the product's 59
+//   `accessibilityLabel` call sites (and the old default "加载中") still need a
+//   name. The wrapper carries `accessibilityLabel` + `testID` only - no paint,
+//   no geometry of its own (`width`/`height`/`radius` stay sg props).
 //
-// States: pulsing (default) · static (reduced motion: the box stays, the pulse
-// is dropped by the platform). TUI: renders as a muted block of cells.
+// Deleted: the Keel pulse paint (glass inner/edge shadows, dynamic radius) and
+// its `height: 12`/`radius: 8` defaults; sg's own 12pt height and 6pt radius
+// now apply when a caller does not override them (accepted default delta).
 import { View, type StyleProp, type ViewStyle } from "nsh";
-import { color, radius as radiusToken, space } from "../tokens";
+import { Skeleton as GlassSkeleton } from "../../solid-glass";
+import { space } from "../tokens";
 
 export function Skeleton(props: {
   width?: number | `${number}%`;
@@ -26,30 +27,17 @@ export function Skeleton(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   const lines = () => Math.max(1, props.lines ?? 1);
-  const bar = (index: number) => (
-    <View
-      style={{
-        width: index === lines() - 1 && lines() > 1 ? "80%" : (props.width ?? "100%"),
-        height: props.height ?? 12,
-        borderRadius: props.radius ?? radiusToken.sm,
-        borderCurve: "continuous",
-        backgroundColor: color.muted,
-        boxShadow: `inset 0 1px 0 ${color.glassInner}, inset 0 0 0 1px ${color.glassEdge}`,
-        animationName: "pulse",
-        animationDuration: 1400,
-        animationIterationCount: "infinite",
-        opacity: 0.9,
-      }}
-    />
-  );
+  const widthFor = (index: number) =>
+    index === lines() - 1 && lines() > 1 ? "80%" : (props.width ?? "100%");
   return (
     <View
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel ?? "加载中"}
-      accessibilityElementsHidden={false}
       style={[{ flexDirection: "column", gap: space.sm, alignSelf: "stretch" }, props.style ?? null]}
     >
-      {Array.from({ length: lines() }, (_, index) => bar(index))}
+      {Array.from({ length: lines() }, (_, index) => (
+        <GlassSkeleton width={widthFor(index)} height={props.height} radius={props.radius} />
+      ))}
     </View>
   );
 }

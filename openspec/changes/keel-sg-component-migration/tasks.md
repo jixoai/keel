@@ -277,66 +277,68 @@ their then-current wording.
 
 ## B1. Display/static components (subagent `s3-b1-display`)
 
-- [ ] B1.0 由子代理 `s3-b1-display` 执行：先读本 change 计划；只改 B1 批内文件
+- [x] B1.0 由子代理 `s3-b1-display` 执行：先读本 change 计划；只改 B1 批内文件
   （下列 10 个组件、它们的测试/harness、对应 call-site 屏幕、B1 的
   manifest/preview/registry/pages 条目）；开始前执行 §9.5 上游等待 gate；
   完成后 tick 本批 tasks 并 commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer
   `🤖 wedge1`）。
-- [ ] B1.1 `alert.tsx`: thin adapter over sg `Alert`; map
-  `variant`→`tone` (`default`/`destructive`), `title ?? ""`, forward
+- [x] B1.1 `alert.tsx`: thin adapter over sg `Alert`; map
+  `variant`→`tone` (`default`/`destructive`), `title ?? ""` (never promote
+  `accessibilityLabel` into the visible title; sg forwards its own label), forward
   description/icon/action/children/a11y/testID; delete old alert surface paint
   and `AlertTitle`/`AlertDescription` (migrate callers); update
   `basic`/`p1-*`/screen tests and selectors.
-- [ ] B1.2 `avatar.tsx`: thin adapter over sg `Avatar`; map `default`→`md`,
+- [x] B1.2 `avatar.tsx`: thin adapter over sg `Avatar`; map `default`→`md`,
   numeric size→nearest token (`sm`/`md`/`lg`/`xl`) or migrate call sites;
   forward src/name/fallback/accessibilityLabel/children/testID; delete
   `initialsOf` if no callers and old avatar paint; update tests
   (`basic`, screens, gallery).
-- [ ] B1.3 `card.tsx`: thin adapter over sg `Card`/`CardHeader`/`CardTitle`/
+- [x] B1.3 `card.tsx`: thin adapter over sg `Card`/`CardHeader`/`CardTitle`/
   `CardDescription`/`CardContent`/`CardFooter`; map header leading/title/
   description/action/children/testIDs; drop `size="sm"` and unsupported
   hover/active/focus/focusable props via call-site migration (record accepted
-  padding/interaction delta); delete `glassCard` paint; update 25-file call
-  sites as owned by B0.
-- [ ] B1.4 `empty.tsx`: **TA, not DR** — sg `Empty` has no
+  padding/interaction delta); delete `glassCard` paint; update the B0-listed
+  Card call sites (14 touched in this batch).
+- [x] B1.4 `empty.tsx`: **TA, not DR** — sg `Empty` has no
   `accessibilityLabel` and **48** product call sites pass one (B0 re-audit on
-  `82616bbc`, 20 files; planning snapshot said 46). Keep a Keel `Empty`
+  `82616bbc`, 22 files; planning snapshot said 46). Keep a Keel `Empty`
   thin adapter with a **no-paint a11y/testID wrapper** around sg `Empty`, map
-  `icon`/`title`/`description`/`action`/`children`, and migrate the 20-file
-  call sites / **172** compound refs (42 media/47 title/51 description/32
-  content, 22 files; planning snapshot 157) from `EmptyMedia`/`EmptyTitle`/
-  `EmptyDescription`/`EmptyContent` to data props. Preserve/migrate the 3
-  child-part testIDs (`image-config-reason`, `unsupported-title`,
-  `unsupported-reason`); record `tone` brand/danger→sg muted delta; if a11y
+  `icon`/`title`/`description`/`action`/`children`, and migrate the 22-file
+  call sites (22 files for the 172 compound refs; 48 a11y sites across 20 files;
+  42 media/47 title/51 description/32 content; planning snapshot 157) from `EmptyMedia`/`EmptyTitle`/
+  `EmptyDescription`/`EmptyContent` to data props. `image-config-reason` is
+  preserved; `unsupported-title`/`unsupported-reason` are dropped (sg `Empty`
+  exposes no per-part testID and no consumer reads them; accepted delta).
+  Record `tone` brand/danger→sg muted delta; if a11y
   review finds double announcement, record an explicit Owner residual instead
   of a styled local copy. Update selectors/tests/gallery.
-- [ ] B1.5 `separator.tsx`: DR sg `Separator`; migrate label/orientation;
+- [x] B1.5 `separator.tsx`: DR sg `Separator`; migrate label/orientation;
   drop decorative/accessibilityLabel/children (record a11y delta) and handle
   testID gap (no-paint wrapper or selector migration); delete old hairline
   paint.
-- [ ] B1.6 `skeleton.tsx`: thin adapter for `lines` (stacked sg `Skeleton`s in
+- [x] B1.6 `skeleton.tsx`: thin adapter for `lines` (stacked sg `Skeleton`s in
   gap-only layout wrapper; 29 tags / 10 files) and for the **59 product
   `accessibilityLabel` call sites** (85 tags / 19 files; B0 re-audit;
   planning snapshot 57): sg has no label prop and hides skeletons from AT, so
   use a no-paint wrapper carrying the label/testID or migrate selectors, or
   record an explicit Owner residual; delete old pulse paint.
-- [ ] B1.7 `spinner.tsx`: thin adapter over sg `Spinner`; map numeric size to
+- [x] B1.7 `spinner.tsx`: thin adapter over sg `Spinner`; map numeric size to
   `sm`/`md`/`lg` buckets (record 14/16 delta), preserve tint/a11y/testID; delete
   old ring paint.
-- [ ] B1.8 `progress.tsx`: thin adapter scaling `value*100`; preserve
+- [x] B1.8 `progress.tsx`: thin adapter scaling `value*100`; preserve
   label/height/testID; drop `tone="danger"` (no sg counterpart; record
   residual) and delete old track/indicator paint; verify 2 product call sites.
-- [ ] B1.9 `kbd.tsx`: thin adapter over sg `Kbd` (label→single cap; multi-key
+- [x] B1.9 `kbd.tsx`: thin adapter over sg `Kbd` (label→single cap; multi-key
   compose sg `Kbd`s with plain `+` or migrate to joined label); migrate/delete
   `KbdCap`; update `settings`/`composer`/basic tests.
-- [ ] B1.10 `label.tsx`: thin adapter over sg `Label` (label→text,
+- [x] B1.10 `label.tsx`: thin adapter over sg `Label` (label→text,
   invalid→error); testID gap handled by no-paint wrapper or selector
   migration; delete old text style; update Field dependency/tests.
-- [ ] B1.11 Update B1 `web/kit/kit-manifest.tsx` entries,
+- [x] B1.11 Update B1 `web/kit/kit-manifest.tsx` entries,
   `web/kit/preview/preview-manifest.tsx` variants/tags/composites, regenerate
   `kit-registry.generated.tsx` and preview registries/pages coverage; update
   B1 harnesses/tests (`basic`, `container`, `p1-*`, `alignment` as affected).
-- [ ] B1.12 Upstream wait gate (`sg-v1.11.1` pinned and latest released):
+- [x] B1.12 Upstream wait gate (`sg-v1.11.1` pinned and latest released):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 (tags/releases + `#NSH-Solid-Glass`
   scope) for B1's 10 components. `sg-v1.7.2`/`sg-v1.8.0`/`sg-v1.8.1`/`sg-v1.10.1`/
@@ -346,7 +348,7 @@ their then-current wording.
   development moves to waiting — do not migrate it against an older pin, do not
   duplicate upstream work, do not pin an untagged commit; record “等上游版本/
   标签后再接，不 pin 未发布 commit”.
-- [ ] B1.13 Evidence + review: script-generated before/after report per
+- [x] B1.13 Evidence + review: script-generated before/after report per
   changed file at 390/768/1024/1440 × light/dark (+ TUI where reachable),
   changed-file coverage `UNCOVERED=0`, `sourceDirtyAtCapture` recorded; no
   Keel style overrides; independent A/B/C + fresh vision PASS with P0/P1 zero;

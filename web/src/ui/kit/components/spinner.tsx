@@ -1,40 +1,42 @@
-// C1 · Spinner — shadcn's `Spinner` (a lucide `loader` turning), drawn with an
-// NSH-native ring: no image, no second icon language.
+// C1 · Spinner — issue #528 S3 B1: Solid Glass `Spinner` behind a thin Keel
+// adapter.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | size | number? | 16 (iconSize.md) | box in px |
-// | tint | string? | color.foreground | the moving arc's color |
-// | accessibilityLabel | string? | "加载中" | what screen readers announce |
-// | testID | string? | – | `id:` selector for tests |
+// sg's ring (13/17/22 boxes, border track + tinted lit quadrant) is the face.
+// Keel keeps its numeric `size` vocabulary:
+// - `size` ≤ 13 → `sm` (13), ≤ 17 → `md` (17), else `lg` (22); the legacy
+//   default 16 is `md` (17). Product 14/16 become 17 and 12 becomes 13: the
+//   accepted visual delta is recorded in the change docs.
+// - `tint`, `accessibilityLabel` (the legacy Chinese default "加载中" is
+//   preserved), `testID` and the native `decorative` flag are forwarded.
 //
-// States: spinning (default) · static when the platform asks for less motion
-// (the ring still shows). TUI: renders as a small glyph-like box; the label is
-// what tests and screen readers read.
-import { View } from "nsh";
-import { alpha, color, iconSize } from "../tokens";
+// Deleted: the Keel ring paint (border colours and animation).
+import type { ViewStyle } from "nsh";
+import { Spinner as GlassSpinner, type ControlSize } from "../../solid-glass";
 
-export function Spinner(props: { size?: number; tint?: string; accessibilityLabel?: string; testID?: string }) {
-  const size = () => props.size ?? iconSize.md;
+export type SpinnerSize = number | ControlSize;
+
+const glassSize = (size: SpinnerSize | undefined): ControlSize => {
+  if (size === "sm" || size === "md" || size === "lg") return size;
+  if (size === undefined) return "md";
+  return size <= 13 ? "sm" : size <= 17 ? "md" : "lg";
+};
+
+export function Spinner(props: {
+  size?: SpinnerSize;
+  tint?: string;
+  accessibilityLabel?: string;
+  decorative?: boolean;
+  testID?: string;
+  style?: ViewStyle;
+}) {
   return (
-    <View
-      testID={props.testID}
-      role="progressbar"
+    <GlassSpinner
+      size={glassSize(props.size)}
+      tint={props.tint}
       accessibilityLabel={props.accessibilityLabel ?? "加载中"}
-      style={{
-        width: size(),
-        height: size(),
-        borderRadius: size() / 2,
-        borderCurve: "continuous",
-        borderWidth: 2,
-        borderColor: alpha(color.mutedForeground, 0.42),
-        borderTopColor: props.tint ?? color.foreground,
-        animationName: "spin",
-        animationDuration: 900,
-        animationTimingFunction: "linear",
-        animationIterationCount: "infinite",
-      }}
+      decorative={props.decorative}
+      testID={props.testID}
+      style={props.style}
     />
   );
 }

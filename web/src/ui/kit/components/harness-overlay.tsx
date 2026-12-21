@@ -20,10 +20,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   Popover,
   Sheet,
   ToastViewport,
@@ -136,14 +132,14 @@ function Harness() {
         menu={<ContextMenuItem testID="context-item" label="复制路径" onSelect={() => lastAction.set("已选 复制路径")} />}
       />
 
-      <Empty accessibilityLabel="空态" testID="empty-state">
-        <EmptyMedia icon="message" tone="neutral" />
-        <EmptyTitle label="还没有消息" />
-        <EmptyDescription label="发送一条消息，Keel 会在这里开始工作。" />
-        <EmptyContent>
-          <Button testID="empty-action" label="新建会话" />
-        </EmptyContent>
-      </Empty>
+      <Empty
+        accessibilityLabel="空态"
+        testID="empty-state"
+        icon="message"
+        title="还没有消息"
+        description="发送一条消息，Keel 会在这里开始工作。"
+        action={<Button testID="empty-action" label="新建会话" />}
+      />
 
       <Breadcrumb accessibilityLabel="面包屑">
         <BreadcrumbList>

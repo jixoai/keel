@@ -19,10 +19,10 @@ import {
   Badge,
   Button,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
+
+
+
+
   Skeleton,
   ScrollArea,
   Segmented,
@@ -928,17 +928,14 @@ export function PageError(props: {
   buttonSize?: ButtonSize;
 }) {
   return (
-    <Empty testID={props.testID} accessibilityLabel={props.title}>
-      <EmptyMedia icon="alert" tone="danger" />
-      <EmptyTitle label={props.title} />
-      <EmptyDescription label={props.message} />
-      {props.requestId ? (
-        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {props.requestLabel ?? t("common.requestId")} {props.requestId}
-        </Text>
-      ) : null}
-      {props.onRetry ? (
-        <EmptyContent>
+    <Empty
+      testID={props.testID}
+      accessibilityLabel={props.title}
+      icon="alert"
+      title={props.title}
+      description={props.message}
+      action={
+        props.onRetry ? (
           <Button
             testID={props.testID ? `${props.testID}-retry` : undefined}
             variant="outline"
@@ -949,9 +946,16 @@ export function PageError(props: {
             onPress={props.onRetry}
             style={touchStyle()}
           />
-        </EmptyContent>
-      ) : null}
-    </Empty>
+        ) : undefined
+      }
+      children={
+        props.requestId ? (
+          <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
+            {props.requestLabel ?? t("common.requestId")} {props.requestId}
+          </Text>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -970,36 +974,40 @@ export function PageEmpty(props: {
   buttonSize?: ButtonSize;
 }) {
   return (
-    <Empty testID={props.testID} accessibilityLabel={props.title}>
-      <EmptyMedia icon={props.icon} />
-      <EmptyTitle label={props.title} />
-      <EmptyDescription label={props.description} />
-      {props.primaryLabel || props.secondaryLabel ? (
-        <EmptyContent>
-          {props.primaryLabel && props.onPrimary ? (
-            <Button
-              testID={props.primaryTestID}
-              size={props.buttonSize}
-              label={props.primaryLabel}
-              accessibilityLabel={props.primaryLabel}
-              onPress={props.onPrimary}
-              style={touchStyle()}
-            />
-          ) : null}
-          {props.secondaryLabel && props.onSecondary ? (
-            <Button
-              testID={props.secondaryTestID}
-              variant="outline"
-              size={props.buttonSize}
-              label={props.secondaryLabel}
-              accessibilityLabel={props.secondaryLabel}
-              onPress={props.onSecondary}
-              style={touchStyle()}
-            />
-          ) : null}
-        </EmptyContent>
-      ) : null}
-    </Empty>
+    <Empty
+      testID={props.testID}
+      accessibilityLabel={props.title}
+      icon={props.icon}
+      title={props.title}
+      description={props.description}
+      action={
+        props.primaryLabel || props.secondaryLabel ? (
+          <>
+            {props.primaryLabel && props.onPrimary ? (
+              <Button
+                testID={props.primaryTestID}
+                size={props.buttonSize}
+                label={props.primaryLabel}
+                accessibilityLabel={props.primaryLabel}
+                onPress={props.onPrimary}
+                style={touchStyle()}
+              />
+            ) : null}
+            {props.secondaryLabel && props.onSecondary ? (
+              <Button
+                testID={props.secondaryTestID}
+                variant="outline"
+                size={props.buttonSize}
+                label={props.secondaryLabel}
+                accessibilityLabel={props.secondaryLabel}
+                onPress={props.onSecondary}
+                style={touchStyle()}
+              />
+            ) : null}
+          </>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -1039,60 +1047,63 @@ export function PagePermission(props: {
       testID={props.testID ?? "page-permission"}
       accessibilityLabel={title()}
       style={{ width: "100%", maxWidth: "100%", alignSelf: "center" }}
-    >
-      <EmptyMedia icon="lock" tone="danger" />
-      <EmptyTitle label={title()} />
-      <View style={{ width: "100%" }}>
-        <EmptyDescription
-          label={
-            props.description ??
-            t("permission.page.description", { capability: props.capability, account: account() })
-          }
-        />
-      </View>
-      <EmptyContent
-        style={{
-          width: "100%",
-          justifyContent: "center",
-          flexWrap: "wrap",
-        }}
-      >
-        <Button
-          testID="page-permission-back"
-          size={props.buttonSize}
-          label={props.backLabel ?? t("permission.page.back")}
-          accessibilityLabel={props.backLabel ?? t("permission.page.back")}
-          onPress={() => store.openChapter("workspace")}
-          style={touchStyle()}
-        />
-        <Button
-          testID="page-permission-copy"
-          variant="outline"
-          size={props.buttonSize}
-          label={props.copyLabel ?? t("permission.page.copy")}
-          accessibilityLabel={props.copyLabel ?? t("permission.page.copy")}
-          onPress={copy}
-          style={touchStyle()}
-        />
-      </EmptyContent>
-      {props.capabilityKey ? (
-        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {props.technicalDetail ?? t("permission.page.technical", { key: props.capabilityKey })}
-        </Text>
-      ) : null}
-    </Empty>
+      icon="lock"
+      title={title()}
+      description={
+        props.description ??
+        t("permission.page.description", { capability: props.capability, account: account() })
+      }
+      action={
+        <View style={{ flexDirection: "column", alignItems: "center", gap: space.sm }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.sm }}>
+            <Button
+              testID="page-permission-back"
+              size={props.buttonSize}
+              label={props.backLabel ?? t("permission.page.back")}
+              accessibilityLabel={props.backLabel ?? t("permission.page.back")}
+              onPress={() => store.openChapter("workspace")}
+              style={touchStyle()}
+            />
+            <Button
+              testID="page-permission-copy"
+              variant="outline"
+              size={props.buttonSize}
+              label={props.copyLabel ?? t("permission.page.copy")}
+              accessibilityLabel={props.copyLabel ?? t("permission.page.copy")}
+              onPress={copy}
+              style={touchStyle()}
+            />
+          </View>
+          <If when={!!props.capabilityKey}>
+            <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
+              {props.technicalDetail ?? t("permission.page.technical", { key: props.capabilityKey ?? "" })}
+            </Text>
+          </If>
+        </View>
+      }
+    />
   );
 }
 
 /** 待接入: a surface whose read route has not landed. It says so, and it never
  * shows a sample row in its place. */
-export function PageUnavailable(props: { title: string; description: string; icon?: IconName; testID?: string; children?: JSX.Element }) {
+export function PageUnavailable(props: {
+  title: string;
+  description: string;
+  icon?: IconName;
+  testID?: string;
+  action?: JSX.Element;
+  children?: JSX.Element;
+}) {
   return (
-    <Empty testID={props.testID} accessibilityLabel={props.title}>
-      <EmptyMedia icon={props.icon ?? "clock"} />
-      <EmptyTitle label={props.title} />
-      <EmptyDescription label={props.description} />
-      {props.children}
-    </Empty>
+    <Empty
+      testID={props.testID}
+      accessibilityLabel={props.title}
+      icon={props.icon ?? "clock"}
+      title={props.title}
+      description={props.description}
+      action={props.action}
+      children={props.children}
+    />
   );
 }

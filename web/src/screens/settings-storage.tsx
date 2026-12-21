@@ -38,10 +38,10 @@ import {
   CardContent,
   CardHeader,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
+
+
+
+
   Field,
   Input,
   Select,
@@ -430,14 +430,7 @@ function MountsCard() {
           <If
             when={mounts().length > 0}
             else={
-              <Empty testID="settings-storage-mounts-empty" accessibilityLabel="没有声明任何 mount">
-                <EmptyMedia icon="database" tone="neutral" />
-                <EmptyTitle label="没有可显示的 mount" />
-                <EmptyDescription
-                  label="core mount 由 storage.core_mount 固定，正常部署至少有一个。若这里为空，说明服务端没有报告挂载投影；先重新读取，仍为空时检查服务端配置。"
-                />
-                <EmptyContent>
-                  <Button
+              <Empty testID="settings-storage-mounts-empty" accessibilityLabel="没有声明任何 mount" icon="database" title="没有可显示的 mount" description="core mount 由 storage.core_mount 固定，正常部署至少有一个。若这里为空，说明服务端没有报告挂载投影；先重新读取，仍为空时检查服务端配置。" action={<><Button
                     testID="settings-storage-mounts-reload"
                     variant="outline"
                     size="sm"
@@ -445,9 +438,7 @@ function MountsCard() {
                     label="重新读取"
                     onPress={() => void store.refreshStorage()}
                     style={touchStyle()}
-                  />
-                </EmptyContent>
-              </Empty>
+                  /></>} />
             }
           >
             {mounts().map((mount) => (

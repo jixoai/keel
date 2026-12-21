@@ -75,7 +75,6 @@ export function CommandInvocationRow(props: { invocation: () => CommandInvocatio
   const summary = () => commandResultSummary(row().data);
   return (
     <Card
-      size="sm"
       testID={`command-invocation-${row().requestId}`}
       accessibilityLabel={t("command.a11y", {
         name: row().command,

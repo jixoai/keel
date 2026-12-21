@@ -110,7 +110,7 @@ export function FrozenBanner(props: { state: SessionFreezeState; onUnfreeze?: ()
   const actor = () => freezeActor(props.state);
   const reason = () => props.state.freezeReason?.trim() || "未填写原因";
   return (
-    <Card size="sm" testID="session-frozen-banner" accessibilityLabel={`会话已冻结，${actor()}，${reason()}`}>
+    <Card testID="session-frozen-banner" accessibilityLabel={`会话已冻结，${actor()}，${reason()}`}>
       <CardContent>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <Badge variant="warning" icon="lock" label="只读" />
@@ -147,7 +147,7 @@ export function FrozenQueue(props: { items: QueueItemView[] }) {
   const items = () => props.items.filter((item) => item.delivery !== "guide");
   return (
     <If when={items().length > 0}>
-      <Card size="sm" testID="frozen-queue" accessibilityLabel="冻结会话的待发送卡片">
+      <Card testID="frozen-queue" accessibilityLabel="冻结会话的待发送卡片">
         <CardContent>
           <View style={{ flexDirection: "column", gap: space.sm }}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>

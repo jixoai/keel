@@ -54,9 +54,9 @@ import {
   Collapsible,
   CollapsibleTrigger,
   Empty,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
+
+
+
   ScrollArea,
   SETTINGS_CONTENT_MAX_WIDTH_PX,
   Skeleton,
@@ -405,8 +405,6 @@ function NoPermission(props: { action: string; key: string }) {
       style={{
         gap: space.sm,
         padding: space.md,
-        backgroundColor: color.warningTint,
-        borderColor: alpha(color.warning, 0.3),
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
@@ -435,8 +433,6 @@ function LoadFailure(props: { text: string; onRetry: () => void }) {
       style={{
         gap: space.sm,
         padding: space.md,
-        backgroundColor: color.dangerTint,
-        borderColor: alpha(color.danger, 0.3),
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
@@ -622,7 +618,6 @@ function PluginCard(props: { plugin: () => PluginStatusView }) {
   };
   return (
     <Card
-      size="sm"
       testID={`plugin-${props.plugin().id}`}
       accessibilityLabel={t("plugins.a11y", { name: pluginName(props.plugin().id) })}
     >
@@ -928,11 +923,7 @@ function Inventory() {
                 </View>
               </If>
               <If when={plugins().length === 0}>
-                <Empty testID="plugins-empty" accessibilityLabel={t("plugins.empty.title")}>
-                  <EmptyMedia icon="layers" />
-                  <EmptyTitle label={t("plugins.empty.title")} />
-                  <EmptyDescription label={t("plugins.empty.body")} />
-                </Empty>
+                <Empty testID="plugins-empty" accessibilityLabel={t("plugins.empty.title")} icon="layers" title={t("plugins.empty.title")} description={t("plugins.empty.body")} />
               </If>
               <View style={{ gap: space.lg }}>
                 <Each of={plugins()} key={(plugin) => plugin.id}>
@@ -1104,8 +1095,6 @@ function PluginPage(props: { id: string }) {
           style={{
             gap: space.md,
             padding: space.lg,
-            backgroundColor: color.warningTint,
-            borderColor: alpha(color.warning, 0.3),
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
@@ -1162,8 +1151,6 @@ function PluginPage(props: { id: string }) {
             style={{
               gap: space.md,
               padding: space.lg,
-              backgroundColor: color.dangerTint,
-              borderColor: alpha(color.danger, 0.3),
             }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>

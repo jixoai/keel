@@ -54,6 +54,14 @@ import { BoardPage, GonePage } from "./page";
 import { channelManageOpen, newScheduleOpen, newWatcherOpen } from "./state";
 
 const scenario = (): string => {
+  // Static evidence launches carry the state in the page query; a TUI/test
+  // launch carries it in host params. Prefer the query when it names one.
+  try {
+    const fromPage = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? "").get("scenario");
+    if (fromPage) return fromPage;
+  } catch {
+    // no page location (native/TUI host)
+  }
   const params = host.params as Record<string, unknown> | undefined;
   if (typeof params?.scenario === "string") return params.scenario;
   // Static evidence launches (`nsh package --target web` on this harness) have

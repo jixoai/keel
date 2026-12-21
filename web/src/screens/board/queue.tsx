@@ -10,10 +10,6 @@ import {
   Badge,
   Button,
   Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyMedia,
-  EmptyTitle,
   ScrollArea,
   Select,
   Sheet,
@@ -745,23 +741,11 @@ function QueueError(props: { failure: NonNullable<ReturnType<typeof boardStore.q
   // failure maps to the queue's read sentence; known refusals keep their own.
   const reason = () => boardFailureCopy(props.failure, "read").description.replace(/[。.]$/, "");
   return (
-    <Empty testID="board-queue-error" accessibilityLabel={reason()}>
-      <EmptyMedia icon="alert" tone="danger" />
-      <EmptyTitle label={t("board.queue.errorTitle")} />
-      <EmptyDescription
-        label={
+    <Empty testID="board-queue-error" accessibilityLabel={reason()} icon="alert" title={t("board.queue.errorTitle")} description={
           boardStore.queueIds().length > 0
             ? t("board.queue.errorLoaded", { message: reason() })
             : t("board.queue.errorEmpty", { message: reason() })
-        }
-      />
-      <If when={props.failure.requestId !== undefined}>
-        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {t("board.common.requestId", { id: props.failure.requestId ?? "" })}
-        </Text>
-      </If>
-      <EmptyContent>
-        <Button
+        } action={<><Button
           testID="board-queue-retry"
           variant="outline"
           label={t("board.common.retry")}
@@ -769,9 +753,11 @@ function QueueError(props: { failure: NonNullable<ReturnType<typeof boardStore.q
           size="field"
           onPress={() => void boardStore.refresh()}
           style={touchStyle()}
-        />
-      </EmptyContent>
-    </Empty>
+        /></>} children={<If when={props.failure.requestId !== undefined}>
+        <Text style={{ fontFamily: font.mono, fontSize: typeScale.sm, color: color.mutedForeground }}>
+          {t("board.common.requestId", { id: props.failure.requestId ?? "" })}
+        </Text>
+      </If>} />
   );
 }
 
