@@ -403,15 +403,13 @@ export function IdentitySegmented(props: { section: "accounts" | "groups"; group
     <Segmented
       testID="identity-segment"
       accessibilityLabel={t("identity.segment.label")}
-      size="field"
-      height={fieldHeight()}
-      fullWidth
+      style={{ alignSelf: "stretch" }}
       items={[
-        { id: "accounts", label: t("identity.segment.accounts") },
-        { id: "groups", label: t("identity.segment.groups"), count: props.groupCount !== undefined ? String(props.groupCount) : undefined },
+        { id: "accounts", label: t("identity.segment.accounts"), testID: "identity-segment-accounts" },
+        { id: "groups", label: t("identity.segment.groups"), count: props.groupCount, testID: "identity-segment-groups" },
       ]}
       value={props.section}
-      onSelect={(id) => store.openIdentitySection(id as "accounts" | "groups")}
+      onChange={(id) => store.openIdentitySection(id as "accounts" | "groups")}
     />
   );
 }

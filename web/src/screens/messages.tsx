@@ -41,7 +41,6 @@ import {
   Button,
   Card,
   Collapsible,
-  CollapsibleTrigger,
   IconButton,
   Input,
   Separator,
@@ -290,7 +289,10 @@ export function ReasoningBlock(props: {
       open={open()}
       accessibilityLabel={t("conversation.thinking.a11y")}
       testID={`reasoning-${props.turnId}-${props.segmentId}`}
-      content={
+      title={label()}
+      icon="brain"
+      onOpenChange={() => toggle(expandedThinking, key, false)}
+    >
         <View style={{ flexDirection: "row", gap: space.sm, paddingLeft: space.xs }}>
           <View style={{ width: space.xxs, backgroundColor: color.border, borderRadius: radius.pill }} />
           <View style={{ flex: 1 }}>
@@ -311,31 +313,6 @@ export function ReasoningBlock(props: {
             </If>
           </View>
         </View>
-      }
-    >
-      <CollapsibleTrigger
-        accessibilityLabel={t("conversation.thinking.a11y")}
-        expanded={open()}
-        focusStyle={focusRingInset()}
-        onPress={() => toggle(expandedThinking, key, false)}
-      >
-        {props.running ? (
-          <Spinner size={iconSize.xs} tint={color.mutedForeground} />
-        ) : (
-          <Icon name="brain" size={iconSize.sm} tint={color.mutedForeground} />
-        )}
-        <Text
-          style={{
-            flex: 1,
-            numberOfLines: 1,
-            fontSize: typeScale.sm,
-            fontWeight: weight.medium,
-            color: color.mutedForeground,
-          }}
-        >
-          {label()}
-        </Text>
-      </CollapsibleTrigger>
     </Collapsible>
   );
 }
@@ -413,9 +390,6 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
   // and wins over the fallback.
   const open = () => isOpen(expandedToolsDetails(), key, hasPluginToolRenderer(props.call.name));
   const tone = toolTone(props.call);
-  /** A call with no result while the conversation is parked on an open
-   * question: the question is the activity, so no motion (C2). */
-  const parked = () => tone === "running" && props.waiting === true;
   const duration = () =>
     props.call.finishedAt && props.call.startedAt
       ? formatDuration(props.call.finishedAt - props.call.startedAt)
@@ -430,13 +404,15 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
     if (text) return preview(text, 1400);
     return props.call.result === undefined ? "" : preview(props.call.result, 1400);
   };
-  const toneFace = () =>
-    tone === "failed" ? color.dangerTint : tone === "done" ? color.successTint : color.muted;
   return (
     <Collapsible
       open={open()}
       accessibilityLabel={t("conversation.tool.a11y", { name: props.call.name })}
-      content={
+      title={props.call.name}
+      description={`${formatArgs(props.call.args, 72)}${duration() ? ` · ${duration()}` : ""}`}
+      icon={tone === "failed" ? "alert" : tone === "done" ? "check" : "clock"}
+      onOpenChange={() => toggle(expandedToolsDetails, key, false)}
+    >
         <View
           style={{
             gap: space.sm,
@@ -496,53 +472,6 @@ function ToolRow(props: { call: ToolCallView; waiting?: boolean }) {
             {argumentBody(props.call.args) || t("conversation.tool.none")}
           </Text>
         </View>
-      }
-    >
-      <CollapsibleTrigger
-        accessibilityLabel={t("conversation.tool.a11y", { name: props.call.name })}
-        expanded={open()}
-        focusStyle={focusRingInset()}
-        onPress={() => toggle(expandedToolsDetails, key, false)}
-      >
-        <View
-          style={{
-            width: box.chip,
-            height: box.chip,
-            borderRadius: radius.sm,
-            ...corners(),
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: toneFace(),
-          }}
-        >
-          {tone === "running" ? (
-            parked() ? (
-              <Icon name="clock" size={iconSize.xs} tint={color.warning} />
-            ) : (
-              <Spinner size={iconSize.xs} tint={color.brand} />
-            )
-          ) : (
-            <Icon
-              name={tone === "failed" ? "alert" : "check"}
-              size={iconSize.xs}
-              tint={tone === "failed" ? color.danger : color.success}
-            />
-          )}
-        </View>
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-          {props.call.name}
-        </Text>
-        <Text style={{ flex: 1, numberOfLines: 1, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          {formatArgs(props.call.args, 72)}
-        </Text>
-        <If when={!!duration()}>
-          <Text
-            style={{ fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"] }}
-          >
-            {duration()}
-          </Text>
-        </If>
-      </CollapsibleTrigger>
     </Collapsible>
   );
 }
@@ -561,32 +490,20 @@ function ToolFamilyGroup(props: {
   // answer, and a collapsed family would hide it behind two clicks.
   const open = () =>
     isOpen(expandedFamilies(), key, props.calls.some((call) => hasPluginToolRenderer(call.name)));
-  const failed = () => props.calls.filter((call) => toolTone(call) === "failed").length;
   return (
     <Collapsible
       open={open()}
       accessibilityLabel={t("conversation.tool.familyA11y", { family: familyLabel(props.family) })}
-      content={
+      title={familyLabel(props.family)}
+      description={t("conversation.tool.familyCount", { count: props.calls.length, detail: familyDetail(props.calls) })}
+      icon={FAMILY_ICON[props.family]}
+      onOpenChange={() => toggle(expandedFamilies, key, false)}
+    >
         <View style={{ paddingLeft: space.xxs, paddingBottom: space.xxs }}>
           {props.calls.map((call) => (
             <ToolRow call={call} waiting={props.waiting} />
           ))}
         </View>
-      }
-    >
-      <CollapsibleTrigger
-        icon={FAMILY_ICON[props.family]}
-        label={familyLabel(props.family)}
-        expanded={open()}
-        onPress={() => toggle(expandedFamilies, key, false)}
-        accessibilityLabel={t("conversation.tool.familyA11y", { family: familyLabel(props.family) })}
-        focusStyle={focusRingInset()}
-      >
-        <Badge
-          variant={failed() > 0 ? "destructive" : "ghost"}
-          label={t("conversation.tool.familyCount", { count: props.calls.length, detail: familyDetail(props.calls) })}
-        />
-      </CollapsibleTrigger>
     </Collapsible>
   );
 }
@@ -613,7 +530,10 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
       <Collapsible
         open={open()}
         accessibilityLabel={t("conversation.tool.groupA11y")}
-        content={
+        title={summarizeCalls(calls(), props.running)}
+        icon="tool"
+        onOpenChange={() => toggle(expandedTools, key, pluginRendered())}
+      >
           <View style={{ paddingBottom: space.xxs }}>
             {groupToolCalls(calls()).map((item) =>
               item.kind === "family" ? (
@@ -639,23 +559,6 @@ function ToolGroup(props: { segment: WorkSegment; running: boolean; waiting?: bo
               </Text>
             ) : null}
           </View>
-        }
-      >
-        <CollapsibleTrigger
-          icon="tool"
-          label={summarizeCalls(calls(), props.running)}
-          expanded={open()}
-          onPress={() => toggle(expandedTools, key, pluginRendered())}
-          accessibilityLabel={t("conversation.tool.groupA11y")}
-          focusStyle={focusRingInset()}
-        >
-          <If when={props.running}>
-            <Spinner size={iconSize.xs} tint={color.mutedForeground} />
-          </If>
-          <If when={!props.running && failed() > 0}>
-            <Badge variant="destructive" icon="alert" label={t("conversation.tool.attention")} />
-          </If>
-        </CollapsibleTrigger>
       </Collapsible>
     </View>
   );
@@ -844,7 +747,10 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
             <If when={!!copy().detail}>
               <Collapsible
                 open={detailOpen()}
-                content={
+                testID="turn-error-detail"
+                title={detailOpen() ? t("conversation.error.detailClose") : t("conversation.error.detail")}
+                onOpenChange={() => toggle(expandedTurnErrors, detailKey(), false)}
+              >
                   <Text
                     testID="turn-error-detail-text"
                     style={{
@@ -857,17 +763,6 @@ export function TurnErrorBanner(props: { compact?: boolean }) {
                   >
                     {copy().detail}
                   </Text>
-                }
-              >
-                <CollapsibleTrigger
-                  testID="turn-error-detail"
-                  label={detailOpen() ? t("conversation.error.detailClose") : t("conversation.error.detail")}
-                  expanded={detailOpen()}
-                  accessibilityLabel={
-                    detailOpen() ? t("conversation.error.detailA11yClose") : t("conversation.error.detailA11yOpen")
-                  }
-                  onPress={() => toggle(expandedTurnErrors, detailKey(), false)}
-                />
               </Collapsible>
             </If>
           </View>
@@ -1030,63 +925,6 @@ function firstLineOf(text: string | undefined, max = 64): string {
     .map((item) => item.trim())
     .find(Boolean) ?? "";
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
-}
-
-/** The one work-segment header: 工作中 N 秒 / 已工作 N 秒 / 已停止 (C10). It is
- * the fold's handle; the latest answer always renders outside the fold. A
- * segment with nothing to fold keeps the same row, without a dead chevron. */
-function SegmentHeader(props: {
-  label: () => string;
-  preview: () => string;
-  running: () => boolean;
-  foldable: () => boolean;
-  open: () => boolean;
-  onToggle: () => void;
-}) {
-  const content = () => (
-    <>
-      {props.running() ? (
-        <Spinner size={iconSize.xs} tint={color.mutedForeground} />
-      ) : (
-        <Icon name="clock" size={iconSize.sm} tint={color.mutedForeground} />
-      )}
-      <Text
-        style={{
-          fontSize: typeScale.sm,
-          fontWeight: weight.semibold,
-          color: color.mutedForeground,
-          fontVariant: ["tabular-nums"],
-        }}
-      >
-        {props.label()}
-      </Text>
-      <Text style={{ flex: 1, numberOfLines: 1, fontSize: typeScale.xs, color: color.mutedForeground }}>
-        {props.preview()}
-      </Text>
-    </>
-  );
-  return props.foldable() ? (
-    <CollapsibleTrigger
-      accessibilityLabel={props.label()}
-      expanded={props.open()}
-      focusStyle={focusRingInset()}
-      onPress={props.onToggle}
-    >
-      {content()}
-    </CollapsibleTrigger>
-  ) : (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: space.sm,
-        height: space["3xl"],
-        paddingHorizontal: space.sm,
-      }}
-    >
-      {content()}
-    </View>
-  );
 }
 
 /** Copy with a short in-place confirmation; a failure is never swallowed. */
@@ -1386,78 +1224,89 @@ export function TurnRow(props: {
                       : "");
               const headerVisible = () =>
                 props.turn().workSegments.length > 1 || (isLast() && props.turn().status === "running");
+              const segmentBody = () => (
+                <View style={{ gap: space.md }}>
+                  {/* The spine belongs to evidence only: a text-only
+                      answer keeps the plain reading rhythm, so a long
+                      transcript's row heights do not gain an empty rail. */}
+                  <If when={!!segment.assistantThinking || segment.toolCalls.length > 0}>
+                    <WorkActivityRail>
+                      <View style={{ gap: space.md }}>
+                        <If when={!!segment.assistantThinking}>
+                          <ReasoningBlock
+                            turnId={props.turn().turnId}
+                            segmentId={segment.segmentId}
+                            text={segment.assistantThinking ?? ""}
+                            durationMs={thinkingDurationMs(props.turn(), segment)}
+                            running={
+                              props.turn().status === "running" &&
+                              !props.waiting() &&
+                              isLast() &&
+                              !segment.assistantText &&
+                              segment.toolCalls.length === 0
+                            }
+                          />
+                        </If>
+                        <If when={segment.toolCalls.length > 0}>
+                          <ToolGroup
+                            segment={segment}
+                            waiting={props.waiting()}
+                            running={
+                              props.turn().status === "running" &&
+                              !props.waiting() &&
+                              segment.toolCalls.some((call) => call.result === undefined && !call.error)
+                            }
+                          />
+                        </If>
+                      </View>
+                    </WorkActivityRail>
+                  </If>
+                  {/* A plugin may draw a part of the assistant segment
+                      (a task card, a deliverable). It renders before the
+                      host's own text and never replaces it. */}
+                  <PluginMessagePartSlot
+                    partKind="assistant"
+                    props={{
+                      turnId: props.turn().turnId,
+                      segmentId: segment.segmentId,
+                      text: segment.assistantText,
+                    }}
+                  />
+                  <If when={!!segment.assistantText && !isLast()}>
+                    <AssistantText text={segment.assistantText ?? ""} streaming={false} />
+                  </If>
+                </View>
+              );
               return (
                 <View style={{ gap: space.md }}>
                   <If when={index > 0 && !!segment.triggerInput}>
                     <Separator label={t("conversation.segment.guideDivider")} />
                   </If>
-                  <Collapsible
-                    open={foldOpen()}
-                    content={
-                      <View style={{ gap: space.md }}>
-                        {/* The spine belongs to evidence only: a text-only
-                            answer keeps the plain reading rhythm, so a long
-                            transcript's row heights do not gain an empty rail. */}
-                        <If when={!!segment.assistantThinking || segment.toolCalls.length > 0}>
-                          <WorkActivityRail>
-                            <View style={{ gap: space.md }}>
-                              <If when={!!segment.assistantThinking}>
-                                <ReasoningBlock
-                                  turnId={props.turn().turnId}
-                                  segmentId={segment.segmentId}
-                                  text={segment.assistantThinking ?? ""}
-                                  durationMs={thinkingDurationMs(props.turn(), segment)}
-                                  running={
-                                    props.turn().status === "running" &&
-                                    !props.waiting() &&
-                                    isLast() &&
-                                    !segment.assistantText &&
-                                    segment.toolCalls.length === 0
-                                  }
-                                />
-                              </If>
-                              <If when={segment.toolCalls.length > 0}>
-                                <ToolGroup
-                                  segment={segment}
-                                  waiting={props.waiting()}
-                                  running={
-                                    props.turn().status === "running" &&
-                                    !props.waiting() &&
-                                    segment.toolCalls.some((call) => call.result === undefined && !call.error)
-                                  }
-                                />
-                              </If>
-                            </View>
-                          </WorkActivityRail>
-                        </If>
-                        {/* A plugin may draw a part of the assistant segment
-                            (a task card, a deliverable). It renders before the
-                            host's own text and never replaces it. */}
-                        <PluginMessagePartSlot
-                          partKind="assistant"
-                          props={{
-                            turnId: props.turn().turnId,
-                            segmentId: segment.segmentId,
-                            text: segment.assistantText,
-                          }}
-                        />
-                        <If when={!!segment.assistantText && !isLast()}>
-                          <AssistantText text={segment.assistantText ?? ""} streaming={false} />
-                        </If>
-                      </View>
-                    }
-                  >
-                    <If when={headerVisible()}>
-                      <SegmentHeader
-                        label={segmentLabel}
-                        preview={segmentPreview}
-                        running={() => isLast() && props.turn().status === "running" && !props.waiting()}
-                        foldable={foldable}
-                        open={foldOpen}
-                        onToggle={() => toggle(expandedSegments, segmentKey, isLast())}
-                      />
+                  <If when={headerVisible()} else={segmentBody()}>
+                    <If
+                      when={foldable()}
+                      else={
+                        <View style={{ gap: space.md }}>
+                          <View style={{ height: space["3xl"], paddingHorizontal: space.sm, justifyContent: "center" }}>
+                            <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.mutedForeground }}>
+                              {segmentLabel()}
+                            </Text>
+                          </View>
+                          {segmentBody()}
+                        </View>
+                      }
+                    >
+                      <Collapsible
+                        open={foldOpen()}
+                        title={segmentLabel()}
+                        description={segmentPreview()}
+                        icon="layers"
+                        onOpenChange={() => toggle(expandedSegments, segmentKey, isLast())}
+                      >
+                        {segmentBody()}
+                      </Collapsible>
                     </If>
-                  </Collapsible>
+                  </If>
                   {/* The latest answer is never inside the fold. */}
                   <If when={!!segment.assistantText && isLast()}>
                     <AssistantText text={segment.assistantText ?? ""} streaming={false} />

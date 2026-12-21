@@ -73,8 +73,6 @@ import {
   SheetHead,
   StateNote,
   copyText,
-  fieldHeight,
-  fieldHeightProp,
   formatWhen,
   isMobile,
   isNarrow,
@@ -720,16 +718,15 @@ function TeamSummary() {
       <Segmented
         testID="team-segment"
         accessibilityLabel={t("teams.sectionsLabel")}
-        size="field"
-        height={fieldHeight()}
-        fullWidth
+        style={{ alignSelf: "stretch" }}
         items={TEAM_SECTIONS.map((item) => ({
           id: item.id,
           label: t(item.labelKey as Parameters<typeof t>[0]),
-          count: item.id === "roster" ? String(team()?.roster.length ?? 0) : undefined,
+          count: item.id === "roster" ? (team()?.roster.length ?? 0) : undefined,
+          testID: `team-segment-${item.id}`,
         }))}
         value={teamSection()}
-        onSelect={(next) => teamSection.set(next as TeamSection)}
+        onChange={(next) => teamSection.set(next as TeamSection)}
       />
     </View>
   );

@@ -9,11 +9,6 @@ import {
   ContextMenu,
   ContextMenuItem,
   Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
   Dialog,
   DropdownMenu,
   DropdownMenuItem,
@@ -141,21 +136,13 @@ function Harness() {
         action={<Button testID="empty-action" label="新建会话" />}
       />
 
-      <Breadcrumb accessibilityLabel="面包屑">
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink
-              testID="crumb-home"
-              label="首页"
-              onPress={() => lastAction.set("已选 首页")}
-            />
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage label="设置" />
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+      <Breadcrumb
+        accessibilityLabel="面包屑"
+        items={[
+          { label: "首页", onPress: () => lastAction.set("已选 首页") },
+          { label: "设置" },
+        ]}
+      />
 
       <Text testID="overlay-readout" style={{ fontSize: typeScale.sm }}>
         {lastAction()}

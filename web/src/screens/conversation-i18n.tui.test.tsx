@@ -94,7 +94,7 @@ test("TUI: English failure banner keeps summary, detail and retry", async () => 
   await app.waitFor("text:This run failed", { timeout: 15_000 });
   expect(screenOf(app)).toContain("The model service is rate-limited; retry in about 30s.");
   expect(screenOf(app)).not.toContain("这次运行失败了");
-  await app.press("label:Turn failed >> id:turn-error-detail");
+  await app.press("label:Turn failed >> label:Details");
   await app.waitFor("text:/upstream 429/");
   expect(app.shows("label:Retry this turn")).toBe(true);
 });

@@ -10,15 +10,12 @@ import {
   CardFooter,
   CardHeader,
   Collapsible,
-  CollapsibleTrigger,
   ScrollArea,
-  Tab,
   Table,
   TableBody,
   TableBodyRow,
   TableHeaderRow,
   Tabs,
-  TabsContent,
   Td,
   Th,
 } from "../index";
@@ -43,18 +40,12 @@ function Harness() {
       <Collapsible
         testID="collapsible-details"
         open={detailsOpen()}
-        content={
-          <Text testID="collapsible-body" style={{ fontSize: typeScale.sm }}>
-            展开后的细节内容
-          </Text>
-        }
+        title="高级选项"
+        onOpenChange={(next) => detailsOpen.set(next)}
       >
-        <CollapsibleTrigger
-          testID="collapsible-trigger"
-          label="高级选项"
-          expanded={detailsOpen()}
-          onPress={() => detailsOpen.set(!detailsOpen())}
-        />
+        <Text testID="collapsible-body" style={{ fontSize: typeScale.sm }}>
+          展开后的细节内容
+        </Text>
       </Collapsible>
 
       <Accordion
@@ -69,20 +60,26 @@ function Harness() {
         ]}
       />
 
-      <Tabs variant="line" accessibilityLabel="详情标签">
-        <Tab testID="tab-overview" label="概览" selected={tab() === "overview"} onPress={() => tab.set("overview")} />
-        <Tab testID="tab-log" label="日志" selected={tab() === "log"} onPress={() => tab.set("log")} />
-      </Tabs>
-      <TabsContent value="overview" current={tab()}>
+      <Tabs
+        variant="underline"
+        accessibilityLabel="详情标签"
+        value={tab()}
+        onChange={(id) => tab.set(id)}
+        items={[
+          { id: "overview", label: "概览", testID: "tab-overview" },
+          { id: "log", label: "日志", testID: "tab-log" },
+        ]}
+      />
+      <If when={tab() === "overview"}>
         <Text testID="tab-panel-overview" style={{ fontSize: typeScale.sm }}>
           概览面板
         </Text>
-      </TabsContent>
-      <TabsContent value="log" current={tab()}>
+      </If>
+      <If when={tab() === "log"}>
         <Text testID="tab-panel-log" style={{ fontSize: typeScale.sm }}>
           日志面板
         </Text>
-      </TabsContent>
+      </If>
 
       <ScrollArea testID="table-scroll" maxHeight={120}>
         <Table accessibilityLabel="运行记录">

@@ -14,7 +14,6 @@ import {
   Select,
   Sheet,
   Skeleton,
-  Tab,
   Tabs,
   color,
   font,
@@ -132,52 +131,12 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
   // an old deep link still lands on the same list and shows which chip is on.
   const primary = () => boardPrimaryStateOf(props.query.state);
   const sub = () => boardOpenSubStateOf(props.query.state);
-  const tabList = () => (
-    <Each of={BOARD_PRIMARY_STATE_TABS} key={(state) => state}>
-      {(state) => {
-        let node: ViewRef | null = null;
-        const selected = () => primary() === state();
-        const reveal = () => {
-          if (isMobile()) return;
-          node?.reveal({ horizontal: "nearest", animated: false });
-        };
-        return (
-          <Tab
-            ref={(next) => {
-              node = next;
-            }}
-            onLayout={() => {
-              if (!selected() || isMobile()) return;
-              // A deep link can select a tab outside the first screen.
-              // Reveal after this layout pass settles; calling from the
-              // ref itself is too early (the view is not laid out yet).
-              setTimeout(reveal, 0);
-            }}
-            testID={`board-state-tab-${state()}`}
-            label={boardStateTabLabel(state())}
-            selected={selected()}
-            // A wrapped list has no single shared bottom edge for the native
-            // indicator, so the selected tab carries its own 2px underline
-            // (the desktop indicator's color) plus the selected tray token.
-            selectedStyle={isMobile() ? { backgroundColor: color.selected, borderRadius: radius.sm , ...corners()} : undefined}
-            underline={isMobile()}
-            onPress={() => {
-              applyBoardQuery({ state: state() });
-              reveal();
-            }}
-            accessibilityLabel={`${boardStateTabLabel(state())}${selected() ? t("board.view.currentSuffix") : ""}`}
-            // At 390px a two-character label (打开) plus padding alone measures
-            // 39px under Linux font metrics; the kit's touch floor keeps every
-            // primary tab a real 44×44 target on phones.
-            style={[
-              { height: isMobile() ? touchTarget : rowHeight.line, paddingHorizontal: space.md },
-              touchTargetStyle(isMobile()),
-            ]}
-          />
-        );
-      }}
-    </Each>
-  );
+  const tabItems = () =>
+    BOARD_PRIMARY_STATE_TABS.map((state) => ({
+      id: state,
+      label: boardStateTabLabel(state),
+      testID: `board-state-tab-${state}`,
+    }));
   const chips = () => (
     <View
       testID="board-state-chips"
@@ -236,20 +195,33 @@ function StateTabs(props: { query: BoardQuery; onOpenFilters?: () => void; filte
           // every tab, and while 打开 is selected its sub-chips. The five
           // Select controls live behind that entry, not above the queue.
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md }}>
-            <Tabs variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
-              {tabList()}
-            </Tabs>
+            <Tabs
+              variant="underline"
+              accessibilityLabel={t("board.queue.stateTabsA11y")}
+              testID="board-state-tablist"
+              value={primary()}
+              onChange={(id) => applyBoardQuery({ state: id as BoardQuery["state"] })}
+              items={tabItems()}
+            />
             <If when={primary() === "open"}>{chips()}</If>
             {filterButton()}
             <View style={{ flex: 1 }} />
           </View>
         }
       >
-        {/* ≤767: wrap the five primary tabs; 打开 stays reachable without a
-            sideways drag. Filters stays below them on every tab. */}
-        <Tabs wrap variant="line" accessibilityLabel={t("board.queue.stateTabsA11y")} testID="board-state-tablist">
-          {tabList()}
-        </Tabs>
+        {/* ≤767: one scrolling row of the five primary tabs (sg's
+            `scrollable`; the old wrap/per-tab underline is gone), so 打开 stays
+            reachable without a sideways drag. Filters stays below them on
+            every tab. */}
+        <Tabs
+          scrollable
+          variant="underline"
+          accessibilityLabel={t("board.queue.stateTabsA11y")}
+          testID="board-state-tablist"
+          value={primary()}
+          onChange={(id) => applyBoardQuery({ state: id as BoardQuery["state"] })}
+          items={tabItems()}
+        />
         <If when={primary() === "open"}>{chips()}</If>
         {filterButton()}
       </If>

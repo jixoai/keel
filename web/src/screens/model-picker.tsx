@@ -636,9 +636,8 @@ export function SessionModelPicker() {
         <View style={{ position: "relative" }}>
           <ScrollArea
             maxHeight={overlay.compact}
-            fade
             accessibilityLabel={t("modelPicker.availableA11y")}
-            contentStyle={{ paddingBottom: space["3xl"] }}
+            contentStyle={{ paddingBottom: space["3xl"], paddingRight: space.sm }}
           >
             <PickerGroups />
           </ScrollArea>

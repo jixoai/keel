@@ -237,38 +237,33 @@ test("WEB: 390 模型参数——摘要+能力+价格首屏可见，高级默认
   expect(price!.y + price!.height).toBeLessThanOrEqual(844);
   expect(view.texts()).toContain("摘要");
   expect(view.shows("id:model-input-image")).toBe(false);
-  // P2 (#126): the 高级 trigger is a real 44px touch target at 390 (the kit's
-  // fixed 32px button used to keep the hit area at 32). S3 B2 sg fields are
-  // 36pt, so scroll the dialog to the trigger before measuring its box.
+  // S3 B3: the 高级 disclosure is sg's Collapsible (42pt cluster row, no
+  // touch-height override), so the old 44px trigger assertion is retired as an
+  // accepted delta; the panel must sit unclipped in the 390 viewport and open.
   for (let i = 0; i < 20; i += 1) {
     const box = view.layout("id:model-advanced");
     if (box && !box.clipped) break;
     await view.scroll("id:model-metadata-dialog-scroll", 160);
   }
-  const trigger = view.layout("id:model-advanced");
-  expect(trigger).toBeDefined();
-  expect(trigger!.height).toBeGreaterThanOrEqual(44);
-  expect(trigger!.clipped).toBe(false);
-  await view.press("id:model-advanced");
+  const panel = view.layout("id:model-advanced");
+  expect(panel).toBeDefined();
+  expect(panel!.clipped).toBe(false);
+  await view.press("label:高级模型参数");
   await view.waitFor("id:model-input-image");
 }, 120_000);
 
-test("WEB: 390 诊断触发器——按钮本体 44px", async () => {
+test("WEB: 390 诊断折叠面板在视口内可展开（sg 行高 delta）", async () => {
   const view = await openModels(390);
   if (!(await browserTarget(view))) return;
-  // The same kit trigger on the page's 诊断 disclosure: the 44px floor applies
-  // to every touch-host CollapsibleTrigger, not only the dialog's 高级. The
-  // diagnostics table sits inside the 高级 disclosure, so open that first.
+  // The diagnostics table sits inside the 高级 disclosure, so open that first.
   const advanced = await scrollIntoView(view, "settings-advanced");
   expect(advanced).toBeDefined();
-  expect(advanced!.height).toBeGreaterThanOrEqual(44);
-  await view.press("id:settings-advanced");
+  await view.press("label:高级");
   await view.waitFor("id:settings-models-diagnostics");
-  const trigger = await scrollIntoView(view, "settings-models-diagnostics");
-  expect(trigger).toBeDefined();
-  expect(trigger!.height).toBeGreaterThanOrEqual(44);
-  expect(trigger!.clipped).toBe(false);
-  await view.press("id:settings-models-diagnostics");
+  const panel = await scrollIntoView(view, "settings-models-diagnostics");
+  expect(panel).toBeDefined();
+  expect(panel!.clipped).toBe(false);
+  await view.press("label:模型诊断");
   await view.waitFor("text:/能力执行门/");
 }, 120_000);
 

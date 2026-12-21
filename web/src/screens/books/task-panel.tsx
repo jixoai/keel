@@ -66,7 +66,6 @@ import {
   PageLoading,
   PagePermission,
   StateNote,
-  fieldHeight,
   formatWhen,
   isMobile,
   touchStyle,
@@ -106,20 +105,20 @@ function PanelSegmented() {
       {
         id: "graph" as const,
         label: "任务图",
-        count: String(graph),
-        accessibilityLabel: `任务图，${graph} 条`,
+        count: graph,
+        testID: "task-panel-section-graph",
       },
       {
         id: "events" as const,
         label: "事件流",
-        count: String(current.events),
-        accessibilityLabel: `事件流，${current.events} 条`,
+        count: current.events,
+        testID: "task-panel-section-events",
       },
       {
         id: "resources" as const,
         label: "资源预览",
-        count: String(resources()),
-        accessibilityLabel: `资源预览，${resources()} 条`,
+        count: resources(),
+        testID: "task-panel-section-resources",
       },
     ];
   };
@@ -127,12 +126,10 @@ function PanelSegmented() {
     <Segmented
       testID="task-panel-section"
       accessibilityLabel="任务面板视图"
-      size="field"
-      height={fieldHeight()}
-      fullWidth
+      style={{ alignSelf: "stretch" }}
       items={items()}
       value={taskPanelAccess.section()}
-      onSelect={(next) => taskPanelAccess.setSection(next as "graph" | "events" | "resources")}
+      onChange={(next) => taskPanelAccess.setSection(next as "graph" | "events" | "resources")}
     />
   );
 }

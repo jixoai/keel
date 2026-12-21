@@ -509,14 +509,13 @@ export function SkillsSection() {
         <CardContent>
           <Segmented
             testID="settings-skills-tabs"
-            size="sm"
             accessibilityLabel={t("settings.skills.tabsLabel")}
             value={skillsPane()}
             items={[
-              { id: "installed", label: t("settings.skills.tab.installed"), count: String(skills().length) },
-              { id: "addable", label: t("settings.skills.tab.addable") },
+              { id: "installed", label: t("settings.skills.tab.installed"), count: skills().length, testID: "settings-skills-tabs-installed" },
+              { id: "addable", label: t("settings.skills.tab.addable"), testID: "settings-skills-tabs-addable" },
             ]}
-            onSelect={(id) => skillsPane.set(id as SkillsPane)}
+            onChange={(id) => skillsPane.set(id as SkillsPane)}
           />
           <If when={store.skillsLoading() && !view()}>
             <LoadingRows />

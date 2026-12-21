@@ -52,7 +52,6 @@ import {
   Sheet,
   Skeleton,
   space,
-  Tab,
   Tabs,
   Textarea,
   touchTarget,
@@ -656,11 +655,16 @@ function ProjectCreateSheet() {
               </Text>
             ) : null}
             <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>图案</Text>
-            <Tabs accessibilityLabel="标志背景图案">
-              <Tab label="无" selected={projectLogoPattern() === "none"} onPress={() => projectLogoPattern.set("none")} />
-              <Tab label="线条" selected={projectLogoPattern() === "lines"} onPress={() => projectLogoPattern.set("lines")} />
-              <Tab label="点阵" selected={projectLogoPattern() === "dots"} onPress={() => projectLogoPattern.set("dots")} />
-            </Tabs>
+            <Tabs
+              accessibilityLabel="标志背景图案"
+              value={projectLogoPattern() ?? "none"}
+              onChange={(id) => projectLogoPattern.set(id as "none" | "lines" | "dots")}
+              items={[
+                { id: "none", label: "无" },
+                { id: "lines", label: "线条" },
+                { id: "dots", label: "点阵" },
+              ]}
+            />
             <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>渐变颜色与方向</Text>
             <View style={{ flexDirection: "row", gap: space.sm, width: "100%", minWidth: 0 }}>
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -672,11 +676,16 @@ function ProjectCreateSheet() {
             </View>
             <Input testID="project-logo-gradient-angle" value={projectLogoAngle()} onChange={projectLogoAngle.set} placeholder="角度 0–360°" accessibilityLabel="渐变角度" />
             <Text style={{ fontSize: typeScale.xs, color: color.shellMaterialMuted }}>标志形状</Text>
-            <Tabs accessibilityLabel="标志形状">
-              <Tab label="圆角" selected={projectLogoShape() === "rounded"} onPress={() => projectLogoShape.set("rounded")} />
-              <Tab label="圆形" selected={projectLogoShape() === "circle"} onPress={() => projectLogoShape.set("circle")} />
-              <Tab label="方形" selected={projectLogoShape() === "square"} onPress={() => projectLogoShape.set("square")} />
-            </Tabs>
+            <Tabs
+              accessibilityLabel="标志形状"
+              value={projectLogoShape() ?? "rounded"}
+              onChange={(id) => projectLogoShape.set(id as "rounded" | "circle" | "square")}
+              items={[
+                { id: "rounded", label: "圆角" },
+                { id: "circle", label: "圆形" },
+                { id: "square", label: "方形" },
+              ]}
+            />
           </View>
           <View style={{ flexDirection: "column", gap: space.sm }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -1442,11 +1451,17 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         {workNavigation.mode() === "projects" && can("project.manage") && workNavigation.apiAvailable() ? <Button testID="work-new-project" variant="ghost" size="sm" icon="layers" label={t("work.column.newProject")} accessibilityLabel={t("work.column.newProject")} style={touchTargetStyle(isMobile())} onPress={() => startCreate()} /> : null}
       </View>
       <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingTop: space.md, paddingBottom: space.xs }}>
-        <Tabs testID="work-mode-tabs" accessibilityLabel={t("work.column.modeTabsA11y")}>
-          <Tab testID="work-mode-bots" label={modeLabel("bots")} selected={workNavigation.mode() === "bots"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("bots")} />
-          <Tab testID="work-mode-projects" label={modeLabel("projects")} selected={workNavigation.mode() === "projects"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("projects")} />
-          <Tab testID="work-mode-sessions" label={modeLabel("sessions")} selected={workNavigation.mode() === "sessions"} style={touchTargetStyle(isMobile())} onPress={() => selectTab("sessions")} />
-        </Tabs>
+        <Tabs
+          testID="work-mode-tabs"
+          accessibilityLabel={t("work.column.modeTabsA11y")}
+          value={workNavigation.mode()}
+          onChange={(id) => selectTab(id as "bots" | "projects" | "sessions")}
+          items={[
+            { id: "bots", label: modeLabel("bots"), testID: "work-mode-bots" },
+            { id: "projects", label: modeLabel("projects"), testID: "work-mode-projects" },
+            { id: "sessions", label: modeLabel("sessions"), testID: "work-mode-sessions" },
+          ]}
+        />
       </View>
       <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingBottom: space.sm }}>
         <Input

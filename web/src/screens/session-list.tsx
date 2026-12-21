@@ -60,7 +60,6 @@ import {
   DropdownMenuItem,
   Empty,
   Input,
-  Tab,
   Tabs,
   touchTargetStyle,
   ScrollArea,
@@ -563,14 +562,17 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
           `sharedWithMe` against this account, so these are projections of one
           list, never three reads. */}
       <View style={{ paddingHorizontal: space.xl, paddingBottom: space.lg }}>
-        <Tabs testID="session-source-filter" accessibilityLabel="会话来源">
-          <Tab testID="session-filter-all" label="全部" selected={source() === "all"}
-            style={touchTargetStyle(isMobile())} onPress={() => source.set("all")} />
-          <Tab testID="session-filter-mine" label="我的" selected={source() === "mine"}
-            style={touchTargetStyle(isMobile())} onPress={() => source.set("mine")} />
-          <Tab testID="session-filter-shared" label="共享给我" selected={source() === "shared"}
-            style={touchTargetStyle(isMobile())} onPress={() => source.set("shared")} />
-        </Tabs>
+        <Tabs
+          testID="session-source-filter"
+          accessibilityLabel="会话来源"
+          value={source()}
+          onChange={(id) => source.set(id as "all" | "mine" | "shared")}
+          items={[
+            { id: "all", label: "全部", testID: "session-filter-all" },
+            { id: "mine", label: "我的", testID: "session-filter-mine" },
+            { id: "shared", label: "共享给我", testID: "session-filter-shared" },
+          ]}
+        />
       </View>
       <ScrollArea
         testID="session-list-scroll"
