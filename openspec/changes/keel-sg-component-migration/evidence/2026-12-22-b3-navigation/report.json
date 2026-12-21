@@ -1,8 +1,8 @@
 {
   "batch": "2026-12-22-b3-navigation",
-  "codeCommit": "HEAD",
+  "codeCommit": "ea3e0779",
   "baseCommit": "9f830f78",
-  "generatedAt": "2026-12-21T23:49:58.058Z",
+  "generatedAt": "2026-12-21T23:52:05.124Z",
   "matrix": {
     "viewports": [
       "390x844",
