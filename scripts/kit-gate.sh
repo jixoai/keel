@@ -7,9 +7,9 @@
 #   deterministic (always runs, needs no browser)
 #     registry + freshness (gen-registry.mjs --check), the classification
 #     self-test, the preview-boundary rules (graph/manifest/bundle) with their
-#     negative controls, the preview-manifest contract test, the container
-#     geometry self-test, both apps type-checking, the TUI suite, field-control
-#     / table-column / size / icon / imports gates.
+#     negative controls, the preview-manifest contract test, both apps
+#     type-checking, the TUI suite, field-control / table-column / size / icon
+#     / imports gates.
 #
 #   browser (needs agent-browser; this is the only advisory-tier phase)
 #     the packaged gallery photographed at 390 / 768 / 1280 with the
@@ -213,8 +213,8 @@ pick_port() {
 # file may be dirty only when something it reads is also dirty: otherwise the
 # difference is a hand edit that the next generate would erase, and `--check`
 # would have called it fresh against an unreproducible state.
-REGISTRY_OUTPUTS=(web/kit/kit-registry.generated.tsx web/kit/preview/preview-registry.generated.tsx)
-REGISTRY_INPUTS=(web/src/ui/kit web/kit/kit-manifest.tsx web/kit/preview/preview-manifest.tsx web/kit/gen-registry.mjs)
+REGISTRY_OUTPUTS=(web/kit/kit-registry.generated.tsx web/kit/preview/preview-registry.generated.tsx web/kit/preview/pages-registry.generated.tsx)
+REGISTRY_INPUTS=(web/src/ui/kit web/kit/kit-manifest.tsx web/kit/preview/preview-manifest.tsx web/kit/preview/pages web/kit/gen-registry.mjs)
 
 registry_regeneration_explained() {
   local dirty_inputs dirty_outputs
@@ -249,15 +249,15 @@ say "kit-gate: phase=deterministic (no browser)"
 #    kit exports right now (see web/kit/gen-registry.mjs).
 #
 #    gen-registry --check prints one machine-readable row per registry and one
-#    freshness row naming both, so this gate reads the same field names a plain
-#    generate prints:
+#    freshness row naming all three, so this gate reads the same field names a
+#    plain generate prints:
 #
 #      kit-registry:     manifest=<n> missing=0 unlisted=… sub=<n> sub-missing=0
 #      preview-registry: manifest=<n> resolved=<n> missing=0
-#      registry-freshness: kit=PASS preview=PASS stale=0 check=isolated-temp
+#      registry-freshness: kit=PASS preview=PASS pages=PASS stale=0 check=isolated-temp
 #
-#    Both rows are asserted separately: a kit row with `missing=0` does not
-#    excuse a stale/missing preview row. Field boundaries matter —
+#    The rows are asserted separately: a kit row with `missing=0` does not
+#    excuse a stale/missing preview or pages row. Field boundaries matter —
 #    `sub-missing=0` must not satisfy the kit check:
 #      printf 'kit-registry: manifest=45 missing=1 sub-missing=0\n' \
 #        | grep -Eq '^kit-registry: .*manifest=[1-9][0-9]* missing=0 .*sub-missing=0([[:space:]]|$)'   # must exit 1
@@ -278,10 +278,10 @@ if node "$KIT/gen-registry.mjs" --check >"$SHOTS/registry.log" 2>&1; then
         }
         if (!(z && m + 0 > 0 && m + 0 == r + 0)) bad++ }
       END { exit (rows > 0 && bad == 0) ? 0 : 1 }' "$SHOTS/registry.log" || registry_ok=0
-  grep -Eq '^registry-freshness: kit=PASS preview=PASS stale=0([[:space:]]|$)' "$SHOTS/registry.log" || registry_ok=0
+  grep -Eq '^registry-freshness: kit=PASS preview=PASS pages=PASS stale=0([[:space:]]|$)' "$SHOTS/registry.log" || registry_ok=0
   if [ "$registry_ok" != 1 ]; then
     VERDICTS+=("registry=FAIL")
-    say "   FAIL — the registry rows did not report a covered, fresh kit+preview pair:"
+    say "   FAIL — the registry rows did not report a covered, fresh kit+preview+pages trio:"
     grep -E '^(kit-registry|preview-registry|registry-freshness):' "$SHOTS/registry.log" | sed 's/^/   /'
   elif ! registry_regeneration_explained; then
     VERDICTS+=("registry=FAIL")
@@ -359,9 +359,11 @@ fi
 # 1d. The preview manifest contract test (7 assertions over the real manifest).
 step preview-manifest-contract in_dir "$KIT" nsh test preview/preview-manifest.test.ts
 
-# 1e. The container geometry rules' negative controls. This is the deterministic
-#     half of B4.4: the browser measurement itself is the advisory tier below.
-step container-geometry-self-test node "$ROOT/scripts/preview-container-measure.mjs" --self-test
+# 1e. (removed, #517) `container-geometry-self-test` called
+#     scripts/preview-container-measure.mjs, which never existed in the
+#     repository's history (only as an untracked, stale local draft). The step
+#     was always red; the container geometry rules remain covered by the
+#     preview-manifest contract test and the preview-boundary steps above.
 
 # 2. The field-control geometry gate: the same rules CI runs. The self-test's
 #    fixture must fail, then the product screens must be clean.
