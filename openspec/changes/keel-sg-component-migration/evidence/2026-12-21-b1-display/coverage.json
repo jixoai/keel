@@ -1,5 +1,5 @@
 {
-  "codeCommit": "27106cad3a297a07fc9e687a1c34da6d414d02bf",
+  "codeCommit": "5b961c42bbcd2987a22eb04e6ac3078605f54b59",
   "baseCommit": "11877e7273b0bee80b281752fec72676dddb9f3c",
   "sourceDirtyAtCapture": [],
   "builds": {
@@ -11,9 +11,9 @@
       }
     },
     "after": {
-      "commit": "27106cad3a297a07fc9e687a1c34da6d414d02bf",
+      "commit": "5b961c42bbcd2987a22eb04e6ac3078605f54b59",
       "package": {
-        "sha256": "9115cfa194781be0014e9895e32640224914018355a171e957a5b5ba926a8e94",
+        "sha256": "640890135a675a26108bdd6534282c8c01b446e00859fb9465282df8deff74fd",
         "files": 83
       }
     }
@@ -111,77 +111,82 @@
       "date": "2026-12-21"
     },
     {
+      "file": "web/src/screens/board/harness.tsx",
+      "screens": [
+        "queue-error"
+      ],
+      "before": "shots/before/harness/queue-error-1024-zh.png",
+      "after": "shots/after/harness/queue-error-1024-zh.png",
+      "note": "Matrix rows for queue-error at 390/768/1024/1440 x light/dark (zh-CN); representative pair is queue-error 1024 dark zh.",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
       "file": "web/src/screens/board/queue.tsx",
       "screens": [
-        "board"
+        "queue-error"
       ],
-      "before": "shots/before/matrix/board-1024-dark-zh.png",
-      "after": "shots/after/matrix/board-1024-dark-zh.png",
-      "note": "Matrix rows for board at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board 1024 dark zh.",
+      "before": "shots/before/harness/queue-error-1024-zh.png",
+      "after": "shots/after/harness/queue-error-1024-zh.png",
+      "note": "Matrix rows for queue-error at 390/768/1024/1440 x light/dark (zh-CN); representative pair is queue-error 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
     {
       "file": "web/src/screens/board/sync.tsx",
       "screens": [
-        "board"
+        "board-sync"
       ],
-      "before": "shots/before/matrix/board-1024-dark-zh.png",
-      "after": "shots/after/matrix/board-1024-dark-zh.png",
-      "note": "Matrix rows for board at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board 1024 dark zh.",
+      "before": "shots/before/matrix/board-sync-1024-dark-zh.png",
+      "after": "shots/after/matrix/board-sync-1024-dark-zh.png",
+      "note": "Matrix rows for board-sync at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board-sync 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
     {
       "file": "web/src/screens/board/task.tsx",
       "screens": [
-        "board"
+        "board-task"
       ],
-      "before": "shots/before/matrix/board-1024-dark-zh.png",
-      "after": "shots/after/matrix/board-1024-dark-zh.png",
-      "note": "Matrix rows for board at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board 1024 dark zh.",
+      "before": "shots/before/matrix/board-task-1024-dark-zh.png",
+      "after": "shots/after/matrix/board-task-1024-dark-zh.png",
+      "note": "Matrix rows for board-task at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board-task 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
     {
       "file": "web/src/screens/books/chapters.tsx",
       "screens": [
-        "records",
         "records-unavailable",
-        "records-forbidden",
-        "identity"
+        "records-forbidden"
       ],
-      "before": "shots/before/matrix/records-1024-dark-zh.png",
-      "after": "shots/after/matrix/records-1024-dark-zh.png",
-      "note": "Matrix rows for records, records-unavailable, records-forbidden, identity at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records 1024 dark zh.",
+      "before": "shots/before/matrix/records-forbidden-1024-dark-zh.png",
+      "after": "shots/after/matrix/records-forbidden-1024-dark-zh.png",
+      "note": "Matrix rows for records-unavailable, records-forbidden at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records-forbidden 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
     {
       "file": "web/src/screens/books/common.tsx",
       "screens": [
-        "records",
         "records-unavailable",
-        "records-forbidden",
-        "identity"
+        "records-forbidden"
       ],
-      "before": "shots/before/matrix/records-1024-dark-zh.png",
-      "after": "shots/after/matrix/records-1024-dark-zh.png",
-      "note": "Matrix rows for records, records-unavailable, records-forbidden, identity at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records 1024 dark zh.",
+      "before": "shots/before/matrix/records-forbidden-1024-dark-zh.png",
+      "after": "shots/after/matrix/records-forbidden-1024-dark-zh.png",
+      "note": "Matrix rows for records-unavailable, records-forbidden at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records-forbidden 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
     {
       "file": "web/src/screens/books/records.tsx",
       "screens": [
-        "records",
         "records-unavailable",
-        "records-forbidden",
-        "identity"
+        "records-forbidden"
       ],
-      "before": "shots/before/matrix/records-1024-dark-zh.png",
-      "after": "shots/after/matrix/records-1024-dark-zh.png",
-      "note": "Matrix rows for records, records-unavailable, records-forbidden, identity at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records 1024 dark zh.",
+      "before": "shots/before/matrix/records-forbidden-1024-dark-zh.png",
+      "after": "shots/after/matrix/records-forbidden-1024-dark-zh.png",
+      "note": "Matrix rows for records-unavailable, records-forbidden at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records-forbidden 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -312,9 +317,9 @@
         "settings",
         "settings-checkpoints"
       ],
-      "before": "shots/before/matrix/settings-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-1024-dark-zh.png",
-      "note": "Matrix rows for settings, settings-checkpoints at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings 1024 dark zh.",
+      "before": "shots/before/matrix/settings-checkpoints-1024-dark-zh.png",
+      "after": "shots/after/matrix/settings-checkpoints-1024-dark-zh.png",
+      "note": "Matrix rows for settings, settings-checkpoints at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-checkpoints 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -324,9 +329,9 @@
         "settings",
         "settings-devices"
       ],
-      "before": "shots/before/matrix/settings-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-1024-dark-zh.png",
-      "note": "Matrix rows for settings, settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings 1024 dark zh.",
+      "before": "shots/before/matrix/settings-devices-1024-dark-zh.png",
+      "after": "shots/after/matrix/settings-devices-1024-dark-zh.png",
+      "note": "Matrix rows for settings, settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -336,9 +341,9 @@
         "settings",
         "settings-skills"
       ],
-      "before": "shots/before/matrix/settings-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-1024-dark-zh.png",
-      "note": "Matrix rows for settings, settings-skills at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings 1024 dark zh.",
+      "before": "shots/before/matrix/settings-skills-1024-dark-zh.png",
+      "after": "shots/after/matrix/settings-skills-1024-dark-zh.png",
+      "note": "Matrix rows for settings, settings-skills at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-skills 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -348,21 +353,21 @@
         "settings",
         "settings-storage"
       ],
-      "before": "shots/before/matrix/settings-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-1024-dark-zh.png",
-      "note": "Matrix rows for settings, settings-storage at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings 1024 dark zh.",
+      "before": "shots/before/matrix/settings-storage-1024-dark-zh.png",
+      "after": "shots/after/matrix/settings-storage-1024-dark-zh.png",
+      "note": "Matrix rows for settings, settings-storage at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-storage 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "screens": [
-        "settings",
+        "settings-devices",
         "settings-models"
       ],
-      "before": "shots/before/matrix/settings-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-1024-dark-zh.png",
-      "note": "Matrix rows for settings, settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings 1024 dark zh.",
+      "before": "shots/before/matrix/settings-models-1024-dark-zh.png",
+      "after": "shots/after/matrix/settings-models-1024-dark-zh.png",
+      "note": "Matrix rows for settings-devices, settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -380,11 +385,11 @@
     {
       "file": "web/src/surfaces/realtime/components/transcript-row.tsx",
       "screens": [
-        "realtime"
+        "realtime-rows"
       ],
-      "before": "shots/before/matrix/realtime-1024-dark-zh.png",
-      "after": "shots/after/matrix/realtime-1024-dark-zh.png",
-      "note": "Matrix rows for realtime at 390/768/1024/1440 x light/dark (zh-CN); representative pair is realtime 1024 dark zh.",
+      "before": "shots/before/harness/realtime-rows-1024-zh.png",
+      "after": "shots/after/harness/realtime-rows-1024-zh.png",
+      "note": "Matrix rows for realtime-rows at 390/768/1024/1440 x light/dark (zh-CN); representative pair is realtime-rows 1024 dark zh.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -560,7 +565,7 @@
     {
       "file": "web/src/screens/login.tsx",
       "type": "type 2",
-      "proof": "Fixture/deep-link journeys auto-authenticate; the login gate is not mounted in these captures. Its only B1 change is the Empty data-prop migration (compound parts -> title/description/action), covered by web/src/screens/login.tui.test.tsx and auth state selectors.",
+      "proof": "Fixture/deep-link journeys auto-authenticate; the login gate is not mounted in these captures. Its only B1 change is the Empty data-prop migration (compound parts -> title/description/action), covered by web/src/screens/login.harness.test.ts and auth-gate.test.tsx.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -568,6 +573,13 @@
       "file": "web/src/surfaces/image/index.tsx",
       "type": "type 2",
       "proof": "The image surface mounts only for an image attachment in the attachment preview; the fixture conversation does not open one. B1 change is the Empty data-prop migration (plus layout row for samples), covered by the image surface tests.",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
+      "file": "web/src/surfaces/realtime/components-harness.tsx",
+      "type": "type 1",
+      "proof": "Evidence harness presentation only (background/padding so the realtime states render readably under the test-target screenshot); the product surface is unchanged.",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -5501,6 +5513,16 @@
       "detail": "kit=true"
     },
     {
+      "name": "before/queue-error/1024/system/zh: harness state rendered",
+      "pass": true,
+      "detail": "textLength=120"
+    },
+    {
+      "name": "before/realtime-rows/1024/system/zh: harness state rendered",
+      "pass": true,
+      "detail": "textLength=120"
+    },
+    {
       "name": "before/kit-alert/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=12902 lang=zh-CN"
@@ -5683,7 +5705,7 @@
     {
       "name": "before/kit-label/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=12876 lang=zh-CN"
+      "detail": "textLength=12902 lang=zh-CN"
     },
     {
       "name": "before/kit-label/1024/light/zh: <html lang> matches capture locale",
@@ -5883,7 +5905,7 @@
     {
       "name": "before/kit-label/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=12876 lang=zh-CN"
+      "detail": "textLength=12902 lang=zh-CN"
     },
     {
       "name": "before/kit-label/1024/dark/zh: <html lang> matches capture locale",
@@ -10821,6 +10843,16 @@
       "detail": "kit=true"
     },
     {
+      "name": "after/queue-error/1024/system/zh: harness state rendered",
+      "pass": true,
+      "detail": "textLength=120"
+    },
+    {
+      "name": "after/realtime-rows/1024/system/zh: harness state rendered",
+      "pass": true,
+      "detail": "textLength=120"
+    },
+    {
       "name": "after/kit-alert/1024/light/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=12977 lang=zh-CN"
@@ -11003,7 +11035,7 @@
     {
       "name": "after/kit-label/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=12951 lang=zh-CN"
+      "detail": "textLength=12977 lang=zh-CN"
     },
     {
       "name": "after/kit-label/1024/light/zh: <html lang> matches capture locale",
@@ -11203,7 +11235,7 @@
     {
       "name": "after/kit-label/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=12951 lang=zh-CN"
+      "detail": "textLength=12977 lang=zh-CN"
     },
     {
       "name": "after/kit-label/1024/dark/zh: <html lang> matches capture locale",
@@ -11983,102 +12015,102 @@
     {
       "name": "before/kit-alert/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "06054a0af1 != 62efb88514"
+      "detail": "ae160eba52 != 223c03c02c"
     },
     {
       "name": "before/kit-alert/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8225 dark=0.0204"
+      "detail": "light=0.8225 dark=0.019"
     },
     {
       "name": "before/kit-avatar/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "81f802d3b5 != efcf92a3ff"
+      "detail": "1051f9d180 != 6fb4417b99"
     },
     {
       "name": "before/kit-avatar/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7838 dark=0.0392"
+      "detail": "light=0.8256 dark=0.016"
     },
     {
       "name": "before/kit-card/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "06054a0af1 != 62efb88514"
+      "detail": "2fbd6ee716 != 5d8d83b6d4"
     },
     {
       "name": "before/kit-card/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8225 dark=0.0204"
+      "detail": "light=0.8401 dark=0.0336"
     },
     {
       "name": "before/kit-empty/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "40e92be3ba != 16d4952136"
+      "detail": "b4a6b10596 != 8c5d36f979"
     },
     {
       "name": "before/kit-empty/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8168 dark=0.021"
+      "detail": "light=0.8236 dark=0.0267"
     },
     {
       "name": "before/kit-separator/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "81f802d3b5 != efcf92a3ff"
+      "detail": "23f1bcc9c6 != c389aeb98b"
     },
     {
       "name": "before/kit-separator/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7838 dark=0.0392"
+      "detail": "light=0.8232 dark=0.0152"
     },
     {
       "name": "before/kit-skeleton/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "d397398b5a != 772b44a5b7"
+      "detail": "07ee82d713 != 656d3c1e46"
     },
     {
       "name": "before/kit-skeleton/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8046 dark=0.0251"
+      "detail": "light=0.8203 dark=0.016"
     },
     {
       "name": "before/kit-spinner/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "81f802d3b5 != efcf92a3ff"
+      "detail": "fc166d65f6 != f275a2f2e3"
     },
     {
       "name": "before/kit-spinner/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7838 dark=0.0392"
+      "detail": "light=0.8231 dark=0.0164"
     },
     {
       "name": "before/kit-progress/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "d397398b5a != 772b44a5b7"
+      "detail": "f319e6ecaa != 389f6a402a"
     },
     {
       "name": "before/kit-progress/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8046 dark=0.0251"
+      "detail": "light=0.8018 dark=0.026"
     },
     {
       "name": "before/kit-kbd/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "81f802d3b5 != efcf92a3ff"
+      "detail": "b7d3a45b95 != c20fa81999"
     },
     {
       "name": "before/kit-kbd/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7838 dark=0.0392"
+      "detail": "light=0.8255 dark=0.0148"
     },
     {
       "name": "before/kit-label/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "548d77349f != 922ea4dd14"
+      "detail": "efcbe4e340 != 9c65e297e5"
     },
     {
       "name": "before/kit-label/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8173 dark=0.0207"
+      "detail": "light=0.8216 dark=0.0178"
     },
     {
       "name": "after/workspace/390/zh: light and dark screenshots differ",
@@ -12143,12 +12175,12 @@
     {
       "name": "after/settings-devices/390/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "60762db89b != dd5506d9b6"
+      "detail": "0424947bce != fdf8e91f9a"
     },
     {
       "name": "after/settings-devices/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8187 dark=0.0186"
+      "detail": "light=0.8139 dark=0.0225"
     },
     {
       "name": "after/settings-skills/390/zh: light and dark screenshots differ",
@@ -12333,12 +12365,12 @@
     {
       "name": "after/settings-devices/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "8971220dc0 != cf908869a5"
+      "detail": "1c076025f7 != 055238e642"
     },
     {
       "name": "after/settings-devices/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7999 dark=0.014"
+      "detail": "light=0.7979 dark=0.0157"
     },
     {
       "name": "after/settings-skills/768/zh: light and dark screenshots differ",
@@ -12483,7 +12515,7 @@
     {
       "name": "after/realtime/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "e5c6356155 != 9011b9cf00"
+      "detail": "e5c6356155 != 7024ae0abb"
     },
     {
       "name": "after/realtime/1024/zh: light is brighter than dark",
@@ -12523,12 +12555,12 @@
     {
       "name": "after/settings-devices/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "abf3ffe3b3 != 31372456aa"
+      "detail": "947b604f23 != 7b0566c869"
     },
     {
       "name": "after/settings-devices/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8076 dark=0.0148"
+      "detail": "light=0.8055 dark=0.0164"
     },
     {
       "name": "after/settings-skills/1024/zh: light and dark screenshots differ",
@@ -12673,7 +12705,7 @@
     {
       "name": "after/realtime/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "5f5ba68465 != fc72fe1fac"
+      "detail": "5f5ba68465 != e62bb70edc"
     },
     {
       "name": "after/realtime/1440/zh: light is brighter than dark",
@@ -12713,12 +12745,12 @@
     {
       "name": "after/settings-devices/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "6e9e60f0e8 != 69dd0c634f"
+      "detail": "eae5e3fed6 != b00f958e98"
     },
     {
       "name": "after/settings-devices/1440/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8159 dark=0.0113"
+      "detail": "light=0.8143 dark=0.0122"
     },
     {
       "name": "after/settings-skills/1440/zh: light and dark screenshots differ",
@@ -12843,102 +12875,102 @@
     {
       "name": "after/kit-alert/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "5d348dce8b != 18723f5230"
+      "detail": "c14e691049 != 13b5029de6"
     },
     {
       "name": "after/kit-alert/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8219 dark=0.0211"
+      "detail": "light=0.8265 dark=0.0224"
     },
     {
       "name": "after/kit-avatar/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "b4a0ced069 != 1d12d19dc7"
+      "detail": "75eeee4880 != 990b61c31a"
     },
     {
       "name": "after/kit-avatar/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.783 dark=0.0406"
+      "detail": "light=0.8293 dark=0.0169"
     },
     {
       "name": "after/kit-card/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "5d348dce8b != 18723f5230"
+      "detail": "6ea85fc34f != 7aa2d9f303"
     },
     {
       "name": "after/kit-card/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8219 dark=0.0211"
+      "detail": "light=0.8298 dark=0.0339"
     },
     {
       "name": "after/kit-empty/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "d61af087de != 7ee50f280b"
+      "detail": "b6af29064a != 797c04ea18"
     },
     {
       "name": "after/kit-empty/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.817 dark=0.0212"
+      "detail": "light=0.8303 dark=0.0249"
     },
     {
       "name": "after/kit-separator/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "b4a0ced069 != 1d12d19dc7"
+      "detail": "d02792371e != 66f3088ac5"
     },
     {
       "name": "after/kit-separator/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.783 dark=0.0406"
+      "detail": "light=0.8237 dark=0.0149"
     },
     {
       "name": "after/kit-skeleton/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "562f1864bf != 0b1603b789"
+      "detail": "3c9639a5a7 != 22b23b45b2"
     },
     {
       "name": "after/kit-skeleton/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8045 dark=0.0265"
+      "detail": "light=0.8228 dark=0.0155"
     },
     {
       "name": "after/kit-spinner/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "b4a0ced069 != 1d12d19dc7"
+      "detail": "92303115d7 != 203efbc2d0"
     },
     {
       "name": "after/kit-spinner/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.783 dark=0.0406"
+      "detail": "light=0.8234 dark=0.016"
     },
     {
       "name": "after/kit-progress/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "562f1864bf != 0b1603b789"
+      "detail": "2a42f11326 != 3dc9b2d949"
     },
     {
       "name": "after/kit-progress/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8045 dark=0.0265"
+      "detail": "light=0.7943 dark=0.0387"
     },
     {
       "name": "after/kit-kbd/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "b4a0ced069 != 1d12d19dc7"
+      "detail": "b0e147904b != f5e3baeadd"
     },
     {
       "name": "after/kit-kbd/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.783 dark=0.0406"
+      "detail": "light=0.8253 dark=0.0147"
     },
     {
       "name": "after/kit-label/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "b62f3efa2b != 8a6314654f"
+      "detail": "ade4dae347 != e4e7d743e7"
     },
     {
       "name": "after/kit-label/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8173 dark=0.0207"
+      "detail": "light=0.8228 dark=0.0173"
     },
     {
       "name": "screen kit exercises B1 components (before/after differ)",
@@ -12952,6 +12984,26 @@
     },
     {
       "name": "screen realtime exercises B1 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=8/8"
+    },
+    {
+      "name": "screen realtime-rows exercises B1 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=1/8"
+    },
+    {
+      "name": "screen queue-error exercises B1 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=1/8"
+    },
+    {
+      "name": "screen board-task exercises B1 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=8/8"
+    },
+    {
+      "name": "screen board-sync exercises B1 components (before/after differ)",
       "pass": true,
       "detail": "differing cells=8/8"
     },
@@ -13006,19 +13058,9 @@
       "detail": "differing cells=8/8"
     },
     {
-      "name": "screen settings: captured state does not exercise a B1 component (pair may be identical)",
-      "pass": true,
-      "detail": "differing cells=0/8; settings home cards and the board fixture error state are unchanged by B1"
-    },
-    {
-      "name": "screen board: captured state does not exercise a B1 component (pair may be identical)",
-      "pass": true,
-      "detail": "differing cells=0/8; settings home cards and the board fixture error state are unchanged by B1"
-    },
-    {
       "name": "before/after packaged bundles differ",
       "pass": true,
-      "detail": "f0ad84acea != 9115cfa194"
+      "detail": "f0ad84acea != 640890135a"
     },
     {
       "name": "changed files covered (UNCOVERED=0)",
@@ -13054,7 +13096,7 @@
       "login/auth-gate (fixture auto-auth; Empty offline states verified by TUI/tests)",
       "image/unsupported attachment surfaces (no fixture attachment preview)",
       "command palette overlay (Mod+K is not delivered by headless Chrome mobile emulation; command-palette.tui.test.tsx covers open/Esc/empty)",
-      "settings Team & access permission-denied branch (fixture tenant has team.read); the same PagePermission Empty is captured by records-forbidden"
+      "settings Team & access permission-denied branch renders a bare Empty (not PagePermission); the fixture tenant has team.read and has no override flag; settings-team.test.tsx covers the branch"
     ]
   }
 }

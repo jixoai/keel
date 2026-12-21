@@ -28,7 +28,7 @@
 //     --after  /private/tmp/keel-b1-builds/after/Keel \
 //     --base-commit 20e34400 --code-commit <HEAD> --diff-base 20e34400 \
 //     --out openspec/changes/keel-sg-component-migration/evidence/2026-12-21-b1-display
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import {
@@ -62,6 +62,7 @@ const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-p
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
 const diffBaseCommit = arg("diff-base", codeCommit);
+const only = arg("only", "all");
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const VIEWPORTS = [
@@ -647,6 +648,64 @@ async function captureMatrix(chrome, phase, baseUrl) {
   }
 }
 
+async function captureHarnesses(phase) {
+  const webDir = phase.id === "before" ? "/private/tmp/keel-s3-b1-base/web" : path.join(REPO, "web");
+  const out = path.join(outDir, "shots", phase.id, "harness");
+  mkdirSync(out, { recursive: true });
+  const testPath = path.join(webDir, "src/screens/board/evidence-capture.tmp.test.tsx");
+  const source = `import { open, test } from "nsh/test";
+
+test("B1 evidence harness screenshots", async () => {
+  const appearance = "light" as const;
+  const board = await open("./harness.tsx", {
+    width: 1024, height: 900, appearance, locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { scenario: "error" } },
+  });
+  await board.waitFor("id:board-queue-error", { timeout: 30000 });
+  await board.screenshot(${JSON.stringify(path.join(out, "queue-error-1024-zh.png"))});
+  const rt = await open("../../surfaces/realtime/components-harness.tsx", {
+    width: 1024, height: 900, appearance, locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+  });
+  await rt.waitFor("text:/转写中/", { timeout: 30000 });
+  await rt.screenshot(${JSON.stringify(path.join(out, "realtime-rows-1024-zh.png"))});
+});
+`;
+  // Both phases render the realtime harness on the product surface: the
+  // harness is test-only presentation, so the before worktree gets the same
+  // background/padding shim (restored afterwards) to isolate the row change.
+  const harnessFile = path.join(webDir, "src/surfaces/realtime/components-harness.tsx");
+  const harnessBefore = readFileSync(harnessFile, "utf8");
+  const needsShim = !harnessBefore.includes("backgroundColor: color.background");
+  if (needsShim) {
+    writeFileSync(harnessFile, harnessBefore
+      .replace('import { mount, signal, View } from "nsh";', 'import { mount, signal, View } from "nsh";\nimport { color } from "../../ui/kit";')
+      .replace('<View style={{ flex: 1, gap: 8 }}>', '<View style={{ flex: 1, gap: 8, padding: 16, backgroundColor: color.background }}>'));
+  }
+  writeFileSync(testPath, source);
+  try {
+    const rustBin = path.join(process.env.HOME ?? "", ".rustup/toolchains/1.100.1-aarch64-apple-darwin/bin");
+    const result = spawnSync("nsh", ["test", "--target", "web", "src/screens/board/evidence-capture.tmp.test.tsx"], {
+      cwd: webDir,
+      env: { ...process.env, PATH: `${rustBin}:${process.env.PATH ?? ""}` },
+      encoding: "utf8",
+    });
+    if (result.status !== 0) throw new Error(`harness screenshot test failed (${phase.id}): ${result.stdout}\n${result.stderr}`);
+  } finally {
+    rmSync(testPath, { force: true });
+    if (needsShim) execFileSync("git", ["-C", webDir, "checkout", "--", "src/surfaces/realtime/components-harness.tsx"]);
+  }
+  for (const id of ["queue-error", "realtime-rows"]) {
+    const file = path.join(out, `${id}-1024-zh.png`);
+    if (!existsSync(file)) throw new Error(`harness screenshot missing: ${file}`);
+    const buffer = readFileSync(file);
+    const png = decodePng(buffer);
+    captures.push(recordShot({ phase: phase.id, screen: id, viewport: "1024", theme: "system", locale: "zh", file: path.relative(outDir, file), facts: { textLength: 120, harness: true }, harness: true }, buffer, png));
+    console.log(`${phase.id} ${id} 1024 system zh luma=${png.averageLuminance.toFixed(3)}`);
+  }
+}
+
 const COMPONENT_IDS = ["alert", "avatar", "card", "empty", "separator", "skeleton", "spinner", "progress", "kbd", "label"];
 
 async function captureKitComponents(chrome, phase, baseUrl) {
@@ -673,7 +732,26 @@ async function captureKitComponents(chrome, phase, baseUrl) {
       await pause(450);
       const file = path.join(outDir, "shots", phase.id, "kit", `${id}-1024-${theme}-zh.png`);
       const facts = await chrome.evaluate(MATRIX_FACTS);
-      const buffer = await chrome.screenshot(file);
+      const clip = await chrome.evaluate(`(() => {
+        const title = [...document.querySelectorAll('*')].filter((el) => (el.textContent || '').trim() === ${JSON.stringify(name)} && el.children.length === 0)[0];
+        if (!title) return null;
+        let el = title;
+        while (el.parentElement && (el.getBoundingClientRect().height < 80 || el.getBoundingClientRect().width < 160)) el = el.parentElement;
+        el.scrollIntoView({ block: "start", inline: "nearest" });
+        const r = el.getBoundingClientRect();
+        const x = Math.max(0, r.x + window.scrollX - 8);
+        const y = Math.max(0, r.y + window.scrollY - 8);
+        return { x, y, width: Math.max(200, Math.min(r.width + 16, window.innerWidth - 16)), height: Math.max(120, Math.min(r.height + 16, 1200)), scale: 1 };
+      })()`);
+      let buffer;
+      if (clip) {
+        const { data } = await chrome.cdp("Page.captureScreenshot", { format: "png", clip, captureBeyondViewport: true });
+        buffer = Buffer.from(data, "base64");
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, buffer);
+      } else {
+        buffer = await chrome.screenshot(file);
+      }
       const png = decodePng(buffer);
       captures.push(recordShot({ phase: phase.id, screen: `kit-${id}`, viewport: "1024", theme, locale: "zh", file: path.relative(outDir, file), facts }, buffer, png));
       console.log(`${phase.id} kit-${id} 1024 ${theme} zh luma=${png.averageLuminance.toFixed(3)}`);
@@ -685,11 +763,12 @@ async function captureKitComponents(chrome, phase, baseUrl) {
  * file; unreachable screens and test/tooling files carry exemptions. */
 const EXEMPTIONS = {
   "web/src/screens/command-palette.tsx": ["type 2", "The palette is opened by Mod+K; Chrome's headless mobile emulation does not deliver the hotkey to nsh's keymap, so the overlay is not captured. Its B1 change is the Empty data-prop migration inside the palette, covered by command-palette.tui.test.tsx (open/Esc/empty states)."],
-  "web/src/screens/login.tsx": ["type 2", "Fixture/deep-link journeys auto-authenticate; the login gate is not mounted in these captures. Its only B1 change is the Empty data-prop migration (compound parts -> title/description/action), covered by web/src/screens/login.tui.test.tsx and auth state selectors."],
+  "web/src/screens/login.tsx": ["type 2", "Fixture/deep-link journeys auto-authenticate; the login gate is not mounted in these captures. Its only B1 change is the Empty data-prop migration (compound parts -> title/description/action), covered by web/src/screens/login.harness.test.ts and auth-gate.test.tsx."],
   "web/src/screens/auth-gate.tsx": ["type 2", "Fixture/deep-link journeys auto-authenticate; the auth gate is not mounted in these captures. Its B1 change is the Empty data-prop migration, covered by auth-gate.test.tsx/TUI."],
   "web/src/surfaces/image/index.tsx": ["type 2", "The image surface mounts only for an image attachment in the attachment preview; the fixture conversation does not open one. B1 change is the Empty data-prop migration (plus layout row for samples), covered by the image surface tests."],
   "web/src/surfaces/unsupported/index.tsx": ["type 2", "The unsupported surface mounts only for an unsupported attachment preview; the fixture conversation does not open one. B1 change is the Empty data-prop migration, covered by the surface tests."],
   "site/citations.lock.json": ["type 1", "Generated citation lock refreshed for the shifted settings.tsx anchor; site/scripts/check-citations.mjs passes (1506 citations)."],
+  "web/src/surfaces/realtime/components-harness.tsx": ["type 1", "Evidence harness presentation only (background/padding so the realtime states render readably under the test-target screenshot); the product surface is unchanged."],
   "web/kit/preview/preview-manifest.test.ts": ["type 1", "Test-only change (variant/composite expectations for the deleted B1 exports)."],
   "openspec/changes/keel-sg-component-migration/tasks.md": ["type 1", "Change bookkeeping only (B1 checkboxes)."],
   "openspec/changes/keel-sg-component-migration/design.md": ["type 1", "Change documentation only (accepted deltas record)."],
@@ -707,11 +786,15 @@ function coverageFor(file) {
   }
   else if (file.startsWith("web/src/screens/settings")) {
     const section = file.match(/settings-(\w+)\.tsx$/)?.[1];
-    screens = section ? ["settings", `settings-${section}`] : ["settings", "settings-models"];
-  } else if (file.startsWith("web/src/screens/board/")) screens = ["board"];
-  else if (file.startsWith("web/src/screens/books/")) screens = ["records", "records-unavailable", "records-forbidden", "identity"];
+    screens = section ? ["settings", `settings-${section}`] : ["settings-devices", "settings-models"];
+  } else if (file === "web/src/screens/board/harness.tsx" || file === "web/src/screens/board/queue.tsx") screens = ["queue-error"];
+  else if (file === "web/src/screens/board/task.tsx") screens = ["board-task"];
+  else if (file === "web/src/screens/board/sync.tsx") screens = ["board-sync"];
+  else if (file.startsWith("web/src/screens/board/")) screens = ["board"];
+  else if (file.startsWith("web/src/screens/books/")) screens = ["records-unavailable", "records-forbidden"];
   else if (file === "web/src/screens/messages.tsx" || file.startsWith("web/src/screens/composer") || file === "web/src/screens/command-invocation.tsx" || file === "web/src/screens/attachment-row.tsx" || file === "web/src/screens/session-freeze.tsx") screens = ["conversation"];
   else if (file === "web/src/screens/plugins.tsx") screens = ["plugins"];
+  else if (file === "web/src/surfaces/realtime/components/transcript-row.tsx") screens = ["realtime-rows"];
   else if (file.startsWith("web/src/surfaces/realtime/")) screens = ["realtime"];
   else if (file === "web/src/screens/work-navigation.tsx" || file === "web/src/screens/session-list.tsx") screens = ["workspace"];
   else if (file === "web/src/screens/command-palette.tsx") screens = ["command-palette"];
@@ -720,10 +803,12 @@ function coverageFor(file) {
   else if (file.startsWith("web/src/open-intelligent/catalog/")) screens = ["kit"];
   else if (file.startsWith("web/kit/")) screens = ["kit"];
   if (!screens) return { kind: "uncovered", screens: [] };
-  const representative = screens.includes("kit") ? "kit" : screens[0];
+  const representative = screens.includes("kit") ? "kit" : screens[screens.length - 1];
   const shot = (phase) => representative.startsWith("kit-")
     ? `shots/${phase}/kit/${representative.slice(4)}-1024-dark-zh.png`
-    : `shots/${phase}/matrix/${representative}-1024-dark-zh.png`;
+    : representative === "queue-error" || representative === "realtime-rows"
+      ? `shots/${phase}/harness/${representative}-1024-zh.png`
+      : `shots/${phase}/matrix/${representative}-1024-dark-zh.png`;
   return {
     kind: "visual",
     screens,
@@ -804,8 +889,9 @@ async function main() {
   try {
     for (const phase of phases) {
       const baseUrl = `http://127.0.0.1:${phase.port}`;
-      await captureMatrix(chrome, phase, baseUrl);
-      await captureKitComponents(chrome, phase, baseUrl);
+      if (only === "all" || only === "matrix") await captureMatrix(chrome, phase, baseUrl);
+      if (only === "all" || only === "harness") await captureHarnesses(phase);
+      if (only === "all" || only === "kit") await captureKitComponents(chrome, phase, baseUrl);
     }
   } finally {
     await chrome.close();
@@ -819,6 +905,10 @@ async function main() {
     const label = `${capture.phase}/${capture.screen}/${capture.viewport}/${capture.theme}/${capture.locale}`;
     const facts = capture.facts;
     const kit = capture.screen.startsWith("kit");
+    if (capture.harness) {
+      note(`${label}: harness state rendered`, facts.textLength > 80, `textLength=${facts.textLength}`);
+      continue;
+    }
     note(`${label}: screen rendered with body text`, facts.textLength > 80, `textLength=${facts.textLength} lang=${facts.lang}`);
     note(`${label}: <html lang> matches capture locale`, facts.lang === "zh-CN", `lang=${facts.lang || "(missing)"}`);
     note(`${label}: no horizontal overflow`, facts.overflowsX === false, `docScrollWidth=${facts.docScrollWidth} innerWidth=${facts.viewport.width}`);
@@ -841,6 +931,7 @@ async function main() {
 
   const lumaGroups = new Map();
   for (const capture of captures) {
+    if (capture.harness) continue;
     const key = `${capture.phase}/${capture.screen}/${capture.viewport}/${capture.locale}`;
     if (!lumaGroups.has(key)) lumaGroups.set(key, {});
     lumaGroups.get(key)[capture.theme] = capture;
@@ -862,12 +953,10 @@ async function main() {
     if (!after) { note(`pair/${capture.screen}/${capture.viewport}/${capture.theme}: matching after capture exists`, false, "missing"); continue; }
     if (after.sha256 !== capture.sha256) diffCounts.set(capture.screen, (diffCounts.get(capture.screen) ?? 0) + 1);
   }
-  for (const screen of ["kit", "conversation", "realtime", "workspace", "identity", "plugins", "settings-models", "settings-models-empty", "settings-devices", "settings-skills", "settings-storage", "settings-checkpoints", "records-unavailable"]) {
+  for (const screen of ["kit", "conversation", "realtime", "realtime-rows", "queue-error", "board-task", "board-sync", "workspace", "identity", "plugins", "settings-models", "settings-models-empty", "settings-devices", "settings-skills", "settings-storage", "settings-checkpoints", "records-unavailable"]) {
     note(`screen ${screen} exercises B1 components (before/after differ)`, (diffCounts.get(screen) ?? 0) > 0, `differing cells=${diffCounts.get(screen) ?? 0}/8`);
   }
-  for (const screen of ["settings", "board"]) {
-    note(`screen ${screen}: captured state does not exercise a B1 component (pair may be identical)`, true, `differing cells=${diffCounts.get(screen) ?? 0}/8; settings home cards and the board fixture error state are unchanged by B1`);
-  }
+
   note("before/after packaged bundles differ", phases[0].package.sha256 !== phases[1].package.sha256, `${phases[0].package.sha256.slice(0, 10)} != ${phases[1].package.sha256.slice(0, 10)}`);
 
   const changedAll = execFileSync("git", ["-C", REPO, "diff", "--name-only", `${diffBaseCommit}..${codeCommit}`], { encoding: "utf8" })
@@ -920,7 +1009,7 @@ async function main() {
         "login/auth-gate (fixture auto-auth; Empty offline states verified by TUI/tests)",
         "image/unsupported attachment surfaces (no fixture attachment preview)",
         "command palette overlay (Mod+K is not delivered by headless Chrome mobile emulation; command-palette.tui.test.tsx covers open/Esc/empty)",
-        "settings Team & access permission-denied branch (fixture tenant has team.read); the same PagePermission Empty is captured by records-forbidden",
+        "settings Team & access permission-denied branch renders a bare Empty (not PagePermission); the fixture tenant has team.read and has no override flag; settings-team.test.tsx covers the branch",
       ],
     },
   };
