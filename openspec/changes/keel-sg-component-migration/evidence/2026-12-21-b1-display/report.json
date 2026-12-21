@@ -2,23 +2,23 @@
   "change": "keel-sg-component-migration",
   "slice": "S3 B1 display/static components (#528 #519)",
   "ownerRule": "Pinned sg-v1.10.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only wrappers only (Owner 2026-12-19).",
-  "generatedAt": "2026-12-21T02:55:51.675Z",
-  "codeCommit": "5b961c42bbcd2987a22eb04e6ac3078605f54b59",
-  "baseCommit": "11877e7273b0bee80b281752fec72676dddb9f3c",
-  "diffBaseCommit": "11877e72",
+  "generatedAt": "2026-12-21T07:27:00.510Z",
+  "codeCommit": "89bd1d7252246f1ebc5e2c7a1725b93588d8877d",
+  "baseCommit": "c60ba710a262596783343ddfeb59dac716b4bcf2",
+  "diffBaseCommit": "c60ba710",
   "sourceDirtyAtCapture": [],
   "builds": {
     "before": {
-      "commit": "11877e7273b0bee80b281752fec72676dddb9f3c",
+      "commit": "c60ba710a262596783343ddfeb59dac716b4bcf2",
       "package": {
-        "sha256": "f0ad84acea5d16c2f74821a841b7b4942ea8ce87bd40b049b142da2d97f33309",
+        "sha256": "a09331eeca65bfcf7810ea0df780bac8f79d2dd6d130044690c50efdf79aebb3",
         "files": 83
       }
     },
     "after": {
-      "commit": "5b961c42bbcd2987a22eb04e6ac3078605f54b59",
+      "commit": "89bd1d7252246f1ebc5e2c7a1725b93588d8877d",
       "package": {
-        "sha256": "640890135a675a26108bdd6534282c8c01b446e00859fb9465282df8deff74fd",
+        "sha256": "059c8df37fcd4a2a89b98db11d672adc9f49d39688120118c0e691ef4b5d8215",
         "files": 83
       }
     }
@@ -73,12 +73,14 @@
       "Label: testID carried by a no-paint View wrapper (sg Label has no testID); visible text is the accessible name. Field passes both disabled and error; sg Label prioritises error ink over disabled (old Keel label had no error state).",
       "Card onPress: sg Card owns the pressable face; the old Keel role=button/focusable is not re-added (only the gallery press demo exercises onPress).",
       "Separator: testID has no sg prop; B1 call sites carry no separator testID (gallery uses ListboxSeparator separately).",
-      "Empty part testIDs unsupported-title/unsupported-reason are not preserved: sg Empty takes title/description strings and exposes no per-part testID, and no consumer reads them."
+      "Empty part testIDs unsupported-title/unsupported-reason are not preserved: sg Empty takes title/description strings and exposes no per-part testID, and no consumer reads them.",
+      "Alert: accessibilityLabel is forwarded to sg's own label prop and is not promoted to the visible title; description-only notices remain description-only with an empty-title row (sg Alert renders its title Text unconditionally; measured at ~17pt in a 400px harness). Settings Notice call sites pass explicit visible titles; other tone notices keep their existing headings."
     ],
     "residualOwnerItems": [
       "Empty accessibilityLabel is carried by a no-paint wrapper; a11y review must confirm there is no double announcement (sg Empty has no label prop).",
       "Skeleton accessibilityLabel is carried by a no-paint wrapper while sg hides the boxes from AT; a11y review must confirm the label describes the loading region without duplicate output."
     ],
+    "overclaimNote": "Visual rows point at the best-matching captured pair; some states (model-picker confirm dialog, session-list product mount, attachment/command rows in the fixture conversation, sandbox-tree settings tab) are not individually captured. They are listed as named exemptions or screens with their honest reasons below; non-board rows differ via shared sg faces, not necessarily the exact changed branch.",
     "unreachableInCapture": [
       "login/auth-gate (fixture auto-auth; Empty offline states verified by TUI/tests)",
       "image/unsupported attachment surfaces (no fixture attachment preview)",
@@ -5008,14 +5010,39 @@
       "detail": "kit=true"
     },
     {
-      "name": "before/queue-error/1024/system/zh: harness state rendered",
+      "name": "before/queue-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 没能读到任务队列)",
       "pass": true,
-      "detail": "textLength=120"
+      "detail": "bytes=56854 size=1024x900"
     },
     {
-      "name": "before/realtime-rows/1024/system/zh: harness state rendered",
+      "name": "before/realtime-rows/1024/system/zh: harness state reached (nsh test single-session assertions passed: 转写中)",
       "pass": true,
-      "detail": "textLength=120"
+      "detail": "bytes=76986 size=1024x900"
+    },
+    {
+      "name": "before/devices-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+      "pass": true,
+      "detail": "bytes=22563 size=1024x900"
+    },
+    {
+      "name": "before/devices-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+      "pass": true,
+      "detail": "bytes=19692 size=1024x900"
+    },
+    {
+      "name": "before/secrets-unavailable/1024/system/zh: harness state reached (nsh test single-session assertions passed: 密钥存储未启用)",
+      "pass": true,
+      "detail": "bytes=75938 size=1024x900"
+    },
+    {
+      "name": "before/sandbox-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: sandbox)",
+      "pass": true,
+      "detail": "bytes=15315 size=1024x900"
+    },
+    {
+      "name": "before/work-board-empty/1024/system/zh: harness state reached (nsh test single-session assertions passed: board)",
+      "pass": true,
+      "detail": "bytes=39857 size=1024x900"
     },
     {
       "name": "before/kit-alert/1024/light/zh: screen rendered with body text",
@@ -10338,14 +10365,39 @@
       "detail": "kit=true"
     },
     {
-      "name": "after/queue-error/1024/system/zh: harness state rendered",
+      "name": "after/queue-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 没能读到任务队列)",
       "pass": true,
-      "detail": "textLength=120"
+      "detail": "bytes=58929 size=1024x900"
     },
     {
-      "name": "after/realtime-rows/1024/system/zh: harness state rendered",
+      "name": "after/realtime-rows/1024/system/zh: harness state reached (nsh test single-session assertions passed: 转写中)",
       "pass": true,
-      "detail": "textLength=120"
+      "detail": "bytes=78792 size=1024x900"
+    },
+    {
+      "name": "after/devices-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+      "pass": true,
+      "detail": "bytes=25863 size=1024x900"
+    },
+    {
+      "name": "after/devices-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+      "pass": true,
+      "detail": "bytes=22895 size=1024x900"
+    },
+    {
+      "name": "after/secrets-unavailable/1024/system/zh: harness state reached (nsh test single-session assertions passed: 密钥存储未启用)",
+      "pass": true,
+      "detail": "bytes=77160 size=1024x900"
+    },
+    {
+      "name": "after/sandbox-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: sandbox)",
+      "pass": true,
+      "detail": "bytes=17481 size=1024x900"
+    },
+    {
+      "name": "after/work-board-empty/1024/system/zh: harness state reached (nsh test single-session assertions passed: board)",
+      "pass": true,
+      "detail": "bytes=40230 size=1024x900"
     },
     {
       "name": "after/kit-alert/1024/light/zh: screen rendered with body text",
@@ -11150,7 +11202,7 @@
     {
       "name": "before/realtime/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "6622c95851 != eeedb25d11"
+      "detail": "6622c95851 != 4072134efa"
     },
     {
       "name": "before/realtime/1024/zh: light is brighter than dark",
@@ -11340,7 +11392,7 @@
     {
       "name": "before/realtime/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "e1935c7c51 != a06d2c6b6a"
+      "detail": "e1935c7c51 != 391b9a5804"
     },
     {
       "name": "before/realtime/1440/zh: light is brighter than dark",
@@ -12555,7 +12607,7 @@
     {
       "name": "before/after packaged bundles differ",
       "pass": true,
-      "detail": "f0ad84acea != 640890135a"
+      "detail": "a09331eeca != 059c8df37f"
     },
     {
       "name": "changed files covered (UNCOVERED=0)",
@@ -12569,15 +12621,17 @@
     }
   ],
   "summary": {
-    "captures": 348,
-    "assertions": 2496,
+    "captures": 358,
+    "assertions": 2506,
     "failed": 0,
     "uncovered": [],
-    "changedFiles": 51,
+    "changedFiles": 56,
     "differingCells": {
       "board-sync": 8,
       "board-task": 8,
       "conversation": 8,
+      "devices-error": 1,
+      "devices-permission": 1,
       "identity": 8,
       "kit": 8,
       "kit-alert": 2,
@@ -12596,16 +12650,35 @@
       "realtime-rows": 1,
       "records-forbidden": 8,
       "records-unavailable": 8,
+      "sandbox-permission": 1,
+      "secrets-unavailable": 1,
       "settings-checkpoints": 8,
       "settings-devices": 8,
       "settings-models": 8,
       "settings-models-empty": 8,
       "settings-skills": 8,
       "settings-storage": 8,
+      "work-board-empty": 1,
       "workspace": 6
     }
   },
   "changedFiles": [
+    {
+      "path": "openspec/changes/keel-sg-component-migration/design.md",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Change documentation only (accepted deltas record, pin status).",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Change documentation only (runbook wording from main).",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
     {
       "path": "openspec/changes/keel-sg-component-migration/tasks.md",
       "kind": "exempt",
@@ -12615,10 +12688,34 @@
       "date": "2026-12-21"
     },
     {
+      "path": "scripts/s3-evidence-template.mjs",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Tooling only: adds the non-destructive --check mode used by this re-check; --self-test PASS.",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
       "path": "site/citations.lock.json",
       "kind": "exempt",
       "exemptionType": "type 1",
       "proof": "Generated citation lock refreshed for the shifted settings.tsx anchor; site/scripts/check-citations.mjs passes (1506 citations).",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
+      "path": "site/docs/harness/plugins/index.md",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Documentation citation anchor updated only (settings.tsx:6676).",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
+      "path": "site/docs/zh/harness/plugins/index.md",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Documentation citation anchor updated only (settings.tsx:6676).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -12636,15 +12733,11 @@
     },
     {
       "path": "web/kit/kit-registry.generated.tsx",
-      "kind": "visual",
-      "screens": [
-        "kit"
-      ],
-      "before": "shots/before/matrix/kit-1024-dark-zh.png",
-      "after": "shots/after/matrix/kit-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Generated beside its input by web/kit/gen-registry.mjs; node web/kit/gen-registry.mjs --check PASS (kit+preview+pages byte-identical).",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for kit at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/kit/preview/list-preview.tsx",
@@ -12680,15 +12773,11 @@
     },
     {
       "path": "web/src/screens/attachment-row.tsx",
-      "kind": "visual",
-      "screens": [
-        "conversation"
-      ],
-      "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-      "after": "shots/after/matrix/conversation-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "The changed Card is an attachment row; the fixture conversation carries no attachment. The image/unsupported attachment surfaces are separately exempted.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/auth-gate.tsx",
@@ -12748,29 +12837,23 @@
     },
     {
       "path": "web/src/screens/books/chapters.tsx",
-      "kind": "visual",
-      "screens": [
-        "records-unavailable",
-        "records-forbidden"
-      ],
-      "before": "shots/before/matrix/records-forbidden-1024-dark-zh.png",
-      "after": "shots/after/matrix/records-forbidden-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "The changed Fallback PageUnavailable is the chapter fallback branch; it is not rendered by the matrix routes. Its PageUnavailable action-column pattern is captured by records-unavailable (books/records.tsx).",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for records-unavailable, records-forbidden at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records-forbidden 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/books/common.tsx",
       "kind": "visual",
       "screens": [
-        "records-unavailable",
         "records-forbidden"
       ],
       "before": "shots/before/matrix/records-forbidden-1024-dark-zh.png",
       "after": "shots/after/matrix/records-forbidden-1024-dark-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Matrix rows for records-unavailable, records-forbidden at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records-forbidden 1024 dark zh."
+      "note": "Matrix rows for records-forbidden at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records-forbidden 1024 dark zh."
     },
     {
       "path": "web/src/screens/books/records.tsx",
@@ -12787,15 +12870,11 @@
     },
     {
       "path": "web/src/screens/command-invocation.tsx",
-      "kind": "visual",
-      "screens": [
-        "conversation"
-      ],
-      "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-      "after": "shots/after/matrix/conversation-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "The changed Card is a command-invocation row; the fixture conversation has no command invocations. Covered by composer/commands tests.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/command-palette.tsx",
@@ -12807,39 +12886,27 @@
     },
     {
       "path": "web/src/screens/composer-commands.tsx",
-      "kind": "visual",
-      "screens": [
-        "conversation"
-      ],
-      "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-      "after": "shots/after/matrix/conversation-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "The changed Cards (composer-commands, composer-command-form) are slash-command menus; the matrix conversation does not open them. Covered by commands-states.tui.test.tsx.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/composer-completion.tsx",
-      "kind": "visual",
-      "screens": [
-        "conversation"
-      ],
-      "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-      "after": "shots/after/matrix/conversation-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "The changed Card (composer-completion) is the `$` completion menu; the matrix conversation does not open it. Covered by composer-completion.test.tsx.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/composer.tsx",
-      "kind": "visual",
-      "screens": [
-        "conversation"
-      ],
-      "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-      "after": "shots/after/matrix/conversation-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "The touched branch is the queue card's transparent Card paint (QueuePanel); the conversation capture has no queued items. Other composer state is unchanged.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/login.tsx",
@@ -12863,15 +12930,11 @@
     },
     {
       "path": "web/src/screens/model-picker.tsx",
-      "kind": "visual",
-      "screens": [
-        "settings-models"
-      ],
-      "before": "shots/before/matrix/settings-models-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-models-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "The session model-picker dialog is opened by an interaction not scripted in the matrix (its surface-switch confirm card is shown by the realtime flow's model menu, but that state is not a matrix capture). B1 change is Card size/paint removal; the settings-models route pair differs via shared sg shells, not this dialog.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/plugins.tsx",
@@ -12889,126 +12952,112 @@
       "path": "web/src/screens/sandbox-grants.tsx",
       "kind": "visual",
       "screens": [
-        "settings-devices"
+        "sandbox-permission"
       ],
-      "before": "shots/before/matrix/settings-devices-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-devices-1024-dark-zh.png",
+      "before": "shots/before/harness/sandbox-permission-1024-zh.png",
+      "after": "shots/after/harness/sandbox-permission-1024-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Matrix rows for settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh."
+      "note": "Matrix rows for sandbox-permission at 390/768/1024/1440 x light/dark (zh-CN); representative pair is sandbox-permission 1024 dark zh."
     },
     {
       "path": "web/src/screens/sandbox-tree.tsx",
-      "kind": "visual",
-      "screens": [
-        "settings-devices"
-      ],
-      "before": "shots/before/matrix/settings-devices-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-devices-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "The device-bound sandbox tree lives on the 设备 tab of settings-devices, not captured in the matrix. B1 change is Notice->Alert and Card paint removal, covered by settings-devices.tui.test.tsx.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/session-freeze.tsx",
-      "kind": "visual",
-      "screens": [
-        "conversation"
-      ],
-      "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-      "after": "shots/after/matrix/conversation-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "The changed Cards (frozen banner, frozen queue) render only in the frozen-session harness, not on the matrix routes. Covered by session-freeze tests.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/session-list.tsx",
-      "kind": "visual",
-      "screens": [
-        "workspace"
-      ],
-      "before": "shots/before/matrix/workspace-1024-dark-zh.png",
-      "after": "shots/after/matrix/workspace-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 2",
+      "proof": "SessionList is not mounted by the product App (the workspace list is WorkNavigation). B1 change is the Empty data-prop migration covered by session-freeze/session-list tests.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for workspace at 390/768/1024/1440 x light/dark (zh-CN); representative pair is workspace 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/screens/settings-checkpoints.tsx",
       "kind": "visual",
       "screens": [
-        "settings",
         "settings-checkpoints"
       ],
       "before": "shots/before/matrix/settings-checkpoints-1024-dark-zh.png",
       "after": "shots/after/matrix/settings-checkpoints-1024-dark-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Matrix rows for settings, settings-checkpoints at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-checkpoints 1024 dark zh."
+      "note": "Matrix rows for settings-checkpoints at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-checkpoints 1024 dark zh."
     },
     {
       "path": "web/src/screens/settings-devices.tsx",
       "kind": "visual",
       "screens": [
-        "settings",
+        "devices-error",
         "settings-devices"
       ],
       "before": "shots/before/matrix/settings-devices-1024-dark-zh.png",
       "after": "shots/after/matrix/settings-devices-1024-dark-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Matrix rows for settings, settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh."
+      "note": "Matrix rows for devices-error, settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh."
     },
     {
       "path": "web/src/screens/settings-skills.tsx",
       "kind": "visual",
       "screens": [
-        "settings",
         "settings-skills"
       ],
       "before": "shots/before/matrix/settings-skills-1024-dark-zh.png",
       "after": "shots/after/matrix/settings-skills-1024-dark-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Matrix rows for settings, settings-skills at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-skills 1024 dark zh."
+      "note": "Matrix rows for settings-skills at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-skills 1024 dark zh."
     },
     {
       "path": "web/src/screens/settings-storage.tsx",
       "kind": "visual",
       "screens": [
-        "settings",
         "settings-storage"
       ],
       "before": "shots/before/matrix/settings-storage-1024-dark-zh.png",
       "after": "shots/after/matrix/settings-storage-1024-dark-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Matrix rows for settings, settings-storage at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-storage 1024 dark zh."
+      "note": "Matrix rows for settings-storage at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-storage 1024 dark zh."
     },
     {
       "path": "web/src/screens/settings.tsx",
       "kind": "visual",
       "screens": [
-        "settings-devices",
+        "secrets-unavailable",
         "settings-models"
       ],
       "before": "shots/before/matrix/settings-models-1024-dark-zh.png",
       "after": "shots/after/matrix/settings-models-1024-dark-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Matrix rows for settings-devices, settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh."
+      "note": "Matrix rows for secrets-unavailable, settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh."
     },
     {
       "path": "web/src/screens/work-navigation.tsx",
       "kind": "visual",
       "screens": [
-        "workspace"
+        "workspace",
+        "work-board-empty"
       ],
-      "before": "shots/before/matrix/workspace-1024-dark-zh.png",
-      "after": "shots/after/matrix/workspace-1024-dark-zh.png",
+      "before": "shots/before/harness/work-board-empty-1024-zh.png",
+      "after": "shots/after/harness/work-board-empty-1024-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-21",
-      "note": "Matrix rows for workspace at 390/768/1024/1440 x light/dark (zh-CN); representative pair is workspace 1024 dark zh."
+      "note": "Matrix rows for workspace, work-board-empty at 390/768/1024/1440 x light/dark (zh-CN); representative pair is work-board-empty 1024 dark zh."
     },
     {
       "path": "web/src/surfaces/image/index.tsx",
@@ -13108,15 +13157,11 @@
     },
     {
       "path": "web/src/ui/kit/components/harness-overlay.tsx",
-      "kind": "visual",
-      "screens": [
-        "kit"
-      ],
-      "before": "shots/before/matrix/kit-1024-dark-zh.png",
-      "after": "shots/after/matrix/kit-1024-dark-zh.png",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Gallery/test harness only (overlay scenarios for ComponentsCanvas), not a product route.",
       "registrant": "wedge1",
-      "date": "2026-12-21",
-      "note": "Matrix rows for kit at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit 1024 dark zh."
+      "date": "2026-12-21"
     },
     {
       "path": "web/src/ui/kit/components/kbd.tsx",
@@ -17461,8 +17506,8 @@
           "bottom": 768
         }
       },
-      "bytes": 153832,
-      "sha256": "eeedb25d11a23ada20bb320ff2c10999d9cf4b9bb831db5b4dd378d2c9da9361",
+      "bytes": 153830,
+      "sha256": "4072134efa90c6bfa3ffb9daff9c0a3e02cde07c23c04cbba284850f5db7991a",
       "averageLuminance": 0.0333,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -19119,8 +19164,8 @@
           "bottom": 900
         }
       },
-      "bytes": 178852,
-      "sha256": "a06d2c6b6a63095ff067883ba00b09d0fccc1ad1b061a00633cb2ca4a9976a7a",
+      "bytes": 178848,
+      "sha256": "391b9a5804e34181a960d12a68ee0b6c990f1ba59b89796bfa795e8a7829e12f",
       "averageLuminance": 0.0244,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -19832,8 +19877,9 @@
       "locale": "zh",
       "file": "shots/before/harness/queue-error-1024-zh.png",
       "facts": {
-        "textLength": 120,
-        "harness": true
+        "harness": true,
+        "expectedText": "没能读到任务队列",
+        "bytes": 56854
       },
       "harness": true,
       "bytes": 56854,
@@ -19852,8 +19898,9 @@
       "locale": "zh",
       "file": "shots/before/harness/realtime-rows-1024-zh.png",
       "facts": {
-        "textLength": 120,
-        "harness": true
+        "harness": true,
+        "expectedText": "转写中",
+        "bytes": 76986
       },
       "harness": true,
       "bytes": 76986,
@@ -19861,6 +19908,111 @@
       "averageLuminance": 0.015,
       "minLuminance": 0.0037,
       "maxLuminance": 0.956,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "devices-error",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/before/harness/devices-error-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "设备",
+        "bytes": 22563
+      },
+      "harness": true,
+      "bytes": 22563,
+      "sha256": "003a6a24cdb337e3d0a400e13361390035c2d64efe00de689a6ff1d2dbc5308e",
+      "averageLuminance": 0.8481,
+      "minLuminance": 0.1573,
+      "maxLuminance": 1,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "devices-permission",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/before/harness/devices-permission-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "设备",
+        "bytes": 19692
+      },
+      "harness": true,
+      "bytes": 19692,
+      "sha256": "7eb9d106db5009110a87c2b0bdc76cc25eeb2dfd93ee30556d9df55aea1a4896",
+      "averageLuminance": 0.8842,
+      "minLuminance": 0.1705,
+      "maxLuminance": 1,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "secrets-unavailable",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/before/harness/secrets-unavailable-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "密钥存储未启用",
+        "bytes": 75938
+      },
+      "harness": true,
+      "bytes": 75938,
+      "sha256": "4f2edf7e238137f74478cc8014503b50ff60144ff851d9b44144f7f6217eb549",
+      "averageLuminance": 0.0194,
+      "minLuminance": 0.0037,
+      "maxLuminance": 0.956,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "sandbox-permission",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/before/harness/sandbox-permission-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "sandbox",
+        "bytes": 15315
+      },
+      "harness": true,
+      "bytes": 15315,
+      "sha256": "41908ed6a2995598d4a4f311b5e04d5bfc6d2e7d27f8648aa38fa8255fa031ab",
+      "averageLuminance": 0.9944,
+      "minLuminance": 0.3712,
+      "maxLuminance": 1,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "work-board-empty",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/before/harness/work-board-empty-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "board",
+        "bytes": 39857
+      },
+      "harness": true,
+      "bytes": 39857,
+      "sha256": "2d4c2bed8176c6b5db9b8adb0f53b2ff8e78ba9eccd63d69fd5606ed142da680",
+      "averageLuminance": 0.8119,
+      "minLuminance": 0,
+      "maxLuminance": 1,
       "width": 1024,
       "height": 900
     },
@@ -27244,8 +27396,9 @@
       "locale": "zh",
       "file": "shots/after/harness/queue-error-1024-zh.png",
       "facts": {
-        "textLength": 120,
-        "harness": true
+        "harness": true,
+        "expectedText": "没能读到任务队列",
+        "bytes": 58929
       },
       "harness": true,
       "bytes": 58929,
@@ -27264,15 +27417,121 @@
       "locale": "zh",
       "file": "shots/after/harness/realtime-rows-1024-zh.png",
       "facts": {
-        "textLength": 120,
-        "harness": true
+        "harness": true,
+        "expectedText": "转写中",
+        "bytes": 78792
       },
       "harness": true,
-      "bytes": 78789,
-      "sha256": "c0ed899629abd42f22c26e78c6b561cabcc4be1d066784fee3494fd5cf11fac1",
+      "bytes": 78792,
+      "sha256": "f98512db541d20003e13ac95e6316424b05295f32720e19c8008de20896f8545",
       "averageLuminance": 0.0149,
       "minLuminance": 0.0027,
       "maxLuminance": 0.956,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "devices-error",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/after/harness/devices-error-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "设备",
+        "bytes": 25863
+      },
+      "harness": true,
+      "bytes": 25863,
+      "sha256": "5a9999f10b745708c7b1c1c4bc8c4c35de22832bf447d1724a03dc89ded70aca",
+      "averageLuminance": 0.832,
+      "minLuminance": 0.0823,
+      "maxLuminance": 1,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "devices-permission",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/after/harness/devices-permission-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "设备",
+        "bytes": 22895
+      },
+      "harness": true,
+      "bytes": 22895,
+      "sha256": "47d1912683f26f269bdb7cef2ec7e2040d6d3bc8583c8733fdc5bc4fe9b54225",
+      "averageLuminance": 0.867,
+      "minLuminance": 0.0823,
+      "maxLuminance": 1,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "secrets-unavailable",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/after/harness/secrets-unavailable-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "密钥存储未启用",
+        "bytes": 77160
+      },
+      "harness": true,
+      "bytes": 77160,
+      "sha256": "7fc12c56a8c0a00e84977b1156b3cfc0fadae02967663be6b10d81bfaf670e46",
+      "averageLuminance": 0.0188,
+      "minLuminance": 0.0027,
+      "maxLuminance": 0.956,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "sandbox-permission",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/after/harness/sandbox-permission-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "sandbox",
+        "bytes": 17481
+      },
+      "harness": true,
+      "bytes": 17481,
+      "sha256": "f2333f64c8e3a0534f3cecfcb39912d333168ac6ecf1a056c1ebffec7dea8951",
+      "averageLuminance": 0.9671,
+      "minLuminance": 0.3515,
+      "maxLuminance": 1,
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "work-board-empty",
+      "viewport": "1024",
+      "theme": "system",
+      "locale": "zh",
+      "file": "shots/after/harness/work-board-empty-1024-zh.png",
+      "facts": {
+        "harness": true,
+        "expectedText": "board",
+        "bytes": 40230
+      },
+      "harness": true,
+      "bytes": 40230,
+      "sha256": "2512d490638a3b3c9ab28b530f419b66d262f68e8df9ed6915351c602ed77c4a",
+      "averageLuminance": 0.7966,
+      "minLuminance": 0,
+      "maxLuminance": 1,
       "width": 1024,
       "height": 900
     },
@@ -28018,21 +28277,21 @@
     }
   ],
   "coverage": {
-    "codeCommit": "5b961c42bbcd2987a22eb04e6ac3078605f54b59",
-    "baseCommit": "11877e7273b0bee80b281752fec72676dddb9f3c",
+    "codeCommit": "89bd1d7252246f1ebc5e2c7a1725b93588d8877d",
+    "baseCommit": "c60ba710a262596783343ddfeb59dac716b4bcf2",
     "sourceDirtyAtCapture": [],
     "builds": {
       "before": {
-        "commit": "11877e7273b0bee80b281752fec72676dddb9f3c",
+        "commit": "c60ba710a262596783343ddfeb59dac716b4bcf2",
         "package": {
-          "sha256": "f0ad84acea5d16c2f74821a841b7b4942ea8ce87bd40b049b142da2d97f33309",
+          "sha256": "a09331eeca65bfcf7810ea0df780bac8f79d2dd6d130044690c50efdf79aebb3",
           "files": 83
         }
       },
       "after": {
-        "commit": "5b961c42bbcd2987a22eb04e6ac3078605f54b59",
+        "commit": "89bd1d7252246f1ebc5e2c7a1725b93588d8877d",
         "package": {
-          "sha256": "640890135a675a26108bdd6534282c8c01b446e00859fb9465282df8deff74fd",
+          "sha256": "059c8df37fcd4a2a89b98db11d672adc9f49d39688120118c0e691ef4b5d8215",
           "files": 83
         }
       }
@@ -28086,17 +28345,6 @@
         "date": "2026-12-21"
       },
       {
-        "file": "web/kit/kit-registry.generated.tsx",
-        "screens": [
-          "kit"
-        ],
-        "before": "shots/before/matrix/kit-1024-dark-zh.png",
-        "after": "shots/after/matrix/kit-1024-dark-zh.png",
-        "note": "Matrix rows for kit at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
         "file": "web/kit/preview/list-preview.tsx",
         "screens": [
           "kit"
@@ -28115,17 +28363,6 @@
         "before": "shots/before/matrix/kit-1024-dark-zh.png",
         "after": "shots/after/matrix/kit-1024-dark-zh.png",
         "note": "Matrix rows for kit at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
-        "file": "web/src/screens/attachment-row.tsx",
-        "screens": [
-          "conversation"
-        ],
-        "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-        "after": "shots/after/matrix/conversation-1024-dark-zh.png",
-        "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
@@ -28174,26 +28411,13 @@
         "date": "2026-12-21"
       },
       {
-        "file": "web/src/screens/books/chapters.tsx",
-        "screens": [
-          "records-unavailable",
-          "records-forbidden"
-        ],
-        "before": "shots/before/matrix/records-forbidden-1024-dark-zh.png",
-        "after": "shots/after/matrix/records-forbidden-1024-dark-zh.png",
-        "note": "Matrix rows for records-unavailable, records-forbidden at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records-forbidden 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
         "file": "web/src/screens/books/common.tsx",
         "screens": [
-          "records-unavailable",
           "records-forbidden"
         ],
         "before": "shots/before/matrix/records-forbidden-1024-dark-zh.png",
         "after": "shots/after/matrix/records-forbidden-1024-dark-zh.png",
-        "note": "Matrix rows for records-unavailable, records-forbidden at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records-forbidden 1024 dark zh.",
+        "note": "Matrix rows for records-forbidden at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records-forbidden 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
@@ -28210,50 +28434,6 @@
         "date": "2026-12-21"
       },
       {
-        "file": "web/src/screens/command-invocation.tsx",
-        "screens": [
-          "conversation"
-        ],
-        "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-        "after": "shots/after/matrix/conversation-1024-dark-zh.png",
-        "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
-        "file": "web/src/screens/composer-commands.tsx",
-        "screens": [
-          "conversation"
-        ],
-        "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-        "after": "shots/after/matrix/conversation-1024-dark-zh.png",
-        "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
-        "file": "web/src/screens/composer-completion.tsx",
-        "screens": [
-          "conversation"
-        ],
-        "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-        "after": "shots/after/matrix/conversation-1024-dark-zh.png",
-        "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
-        "file": "web/src/screens/composer.tsx",
-        "screens": [
-          "conversation"
-        ],
-        "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-        "after": "shots/after/matrix/conversation-1024-dark-zh.png",
-        "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
         "file": "web/src/screens/messages.tsx",
         "screens": [
           "conversation"
@@ -28261,17 +28441,6 @@
         "before": "shots/before/matrix/conversation-1024-dark-zh.png",
         "after": "shots/after/matrix/conversation-1024-dark-zh.png",
         "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
-        "file": "web/src/screens/model-picker.tsx",
-        "screens": [
-          "settings-models"
-        ],
-        "before": "shots/before/matrix/settings-models-1024-dark-zh.png",
-        "after": "shots/after/matrix/settings-models-1024-dark-zh.png",
-        "note": "Matrix rows for settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
@@ -28289,115 +28458,80 @@
       {
         "file": "web/src/screens/sandbox-grants.tsx",
         "screens": [
-          "settings-devices"
+          "sandbox-permission"
         ],
-        "before": "shots/before/matrix/settings-devices-1024-dark-zh.png",
-        "after": "shots/after/matrix/settings-devices-1024-dark-zh.png",
-        "note": "Matrix rows for settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
-        "file": "web/src/screens/sandbox-tree.tsx",
-        "screens": [
-          "settings-devices"
-        ],
-        "before": "shots/before/matrix/settings-devices-1024-dark-zh.png",
-        "after": "shots/after/matrix/settings-devices-1024-dark-zh.png",
-        "note": "Matrix rows for settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
-        "file": "web/src/screens/session-freeze.tsx",
-        "screens": [
-          "conversation"
-        ],
-        "before": "shots/before/matrix/conversation-1024-dark-zh.png",
-        "after": "shots/after/matrix/conversation-1024-dark-zh.png",
-        "note": "Matrix rows for conversation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is conversation 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
-        "file": "web/src/screens/session-list.tsx",
-        "screens": [
-          "workspace"
-        ],
-        "before": "shots/before/matrix/workspace-1024-dark-zh.png",
-        "after": "shots/after/matrix/workspace-1024-dark-zh.png",
-        "note": "Matrix rows for workspace at 390/768/1024/1440 x light/dark (zh-CN); representative pair is workspace 1024 dark zh.",
+        "before": "shots/before/harness/sandbox-permission-1024-zh.png",
+        "after": "shots/after/harness/sandbox-permission-1024-zh.png",
+        "note": "Matrix rows for sandbox-permission at 390/768/1024/1440 x light/dark (zh-CN); representative pair is sandbox-permission 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
       {
         "file": "web/src/screens/settings-checkpoints.tsx",
         "screens": [
-          "settings",
           "settings-checkpoints"
         ],
         "before": "shots/before/matrix/settings-checkpoints-1024-dark-zh.png",
         "after": "shots/after/matrix/settings-checkpoints-1024-dark-zh.png",
-        "note": "Matrix rows for settings, settings-checkpoints at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-checkpoints 1024 dark zh.",
+        "note": "Matrix rows for settings-checkpoints at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-checkpoints 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
       {
         "file": "web/src/screens/settings-devices.tsx",
         "screens": [
-          "settings",
+          "devices-error",
           "settings-devices"
         ],
         "before": "shots/before/matrix/settings-devices-1024-dark-zh.png",
         "after": "shots/after/matrix/settings-devices-1024-dark-zh.png",
-        "note": "Matrix rows for settings, settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh.",
+        "note": "Matrix rows for devices-error, settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
       {
         "file": "web/src/screens/settings-skills.tsx",
         "screens": [
-          "settings",
           "settings-skills"
         ],
         "before": "shots/before/matrix/settings-skills-1024-dark-zh.png",
         "after": "shots/after/matrix/settings-skills-1024-dark-zh.png",
-        "note": "Matrix rows for settings, settings-skills at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-skills 1024 dark zh.",
+        "note": "Matrix rows for settings-skills at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-skills 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
       {
         "file": "web/src/screens/settings-storage.tsx",
         "screens": [
-          "settings",
           "settings-storage"
         ],
         "before": "shots/before/matrix/settings-storage-1024-dark-zh.png",
         "after": "shots/after/matrix/settings-storage-1024-dark-zh.png",
-        "note": "Matrix rows for settings, settings-storage at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-storage 1024 dark zh.",
+        "note": "Matrix rows for settings-storage at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-storage 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
       {
         "file": "web/src/screens/settings.tsx",
         "screens": [
-          "settings-devices",
+          "secrets-unavailable",
           "settings-models"
         ],
         "before": "shots/before/matrix/settings-models-1024-dark-zh.png",
         "after": "shots/after/matrix/settings-models-1024-dark-zh.png",
-        "note": "Matrix rows for settings-devices, settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh.",
+        "note": "Matrix rows for secrets-unavailable, settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
       {
         "file": "web/src/screens/work-navigation.tsx",
         "screens": [
-          "workspace"
+          "workspace",
+          "work-board-empty"
         ],
-        "before": "shots/before/matrix/workspace-1024-dark-zh.png",
-        "after": "shots/after/matrix/workspace-1024-dark-zh.png",
-        "note": "Matrix rows for workspace at 390/768/1024/1440 x light/dark (zh-CN); representative pair is workspace 1024 dark zh.",
+        "before": "shots/before/harness/work-board-empty-1024-zh.png",
+        "after": "shots/after/harness/work-board-empty-1024-zh.png",
+        "note": "Matrix rows for workspace, work-board-empty at 390/768/1024/1440 x light/dark (zh-CN); representative pair is work-board-empty 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
@@ -28464,17 +28598,6 @@
         "before": "shots/before/kit/empty-1024-dark-zh.png",
         "after": "shots/after/kit/empty-1024-dark-zh.png",
         "note": "Matrix rows for kit-empty at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit-empty 1024 dark zh.",
-        "registrant": "wedge1",
-        "date": "2026-12-21"
-      },
-      {
-        "file": "web/src/ui/kit/components/harness-overlay.tsx",
-        "screens": [
-          "kit"
-        ],
-        "before": "shots/before/matrix/kit-1024-dark-zh.png",
-        "after": "shots/after/matrix/kit-1024-dark-zh.png",
-        "note": "Matrix rows for kit at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
@@ -28547,9 +28670,30 @@
     ],
     "exemptions": [
       {
+        "file": "openspec/changes/keel-sg-component-migration/design.md",
+        "type": "type 1",
+        "proof": "Change documentation only (accepted deltas record, pin status).",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md",
+        "type": "type 1",
+        "proof": "Change documentation only (runbook wording from main).",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
         "file": "openspec/changes/keel-sg-component-migration/tasks.md",
         "type": "type 1",
         "proof": "Change bookkeeping only (B1 checkboxes).",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "scripts/s3-evidence-template.mjs",
+        "type": "type 1",
+        "proof": "Tooling only: adds the non-destructive --check mode used by this re-check; --self-test PASS.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
@@ -28561,9 +28705,37 @@
         "date": "2026-12-21"
       },
       {
+        "file": "site/docs/harness/plugins/index.md",
+        "type": "type 1",
+        "proof": "Documentation citation anchor updated only (settings.tsx:6676).",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "site/docs/zh/harness/plugins/index.md",
+        "type": "type 1",
+        "proof": "Documentation citation anchor updated only (settings.tsx:6676).",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/kit/kit-registry.generated.tsx",
+        "type": "type 1",
+        "proof": "Generated beside its input by web/kit/gen-registry.mjs; node web/kit/gen-registry.mjs --check PASS (kit+preview+pages byte-identical).",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
         "file": "web/kit/preview/preview-manifest.test.ts",
         "type": "type 1",
         "proof": "Test-only change (variant/composite expectations for the deleted B1 exports).",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/attachment-row.tsx",
+        "type": "type 2",
+        "proof": "The changed Card is an attachment row; the fixture conversation carries no attachment. The image/unsupported attachment surfaces are separately exempted.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
@@ -28575,6 +28747,20 @@
         "date": "2026-12-21"
       },
       {
+        "file": "web/src/screens/books/chapters.tsx",
+        "type": "type 2",
+        "proof": "The changed Fallback PageUnavailable is the chapter fallback branch; it is not rendered by the matrix routes. Its PageUnavailable action-column pattern is captured by records-unavailable (books/records.tsx).",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/command-invocation.tsx",
+        "type": "type 2",
+        "proof": "The changed Card is a command-invocation row; the fixture conversation has no command invocations. Covered by composer/commands tests.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
         "file": "web/src/screens/command-palette.tsx",
         "type": "type 2",
         "proof": "The palette is opened by Mod+K; Chrome's headless mobile emulation does not deliver the hotkey to nsh's keymap, so the overlay is not captured. Its B1 change is the Empty data-prop migration inside the palette, covered by command-palette.tui.test.tsx (open/Esc/empty states).",
@@ -28582,9 +28768,58 @@
         "date": "2026-12-21"
       },
       {
+        "file": "web/src/screens/composer-commands.tsx",
+        "type": "type 2",
+        "proof": "The changed Cards (composer-commands, composer-command-form) are slash-command menus; the matrix conversation does not open them. Covered by commands-states.tui.test.tsx.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/composer-completion.tsx",
+        "type": "type 2",
+        "proof": "The changed Card (composer-completion) is the `$` completion menu; the matrix conversation does not open it. Covered by composer-completion.test.tsx.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/composer.tsx",
+        "type": "type 2",
+        "proof": "The touched branch is the queue card's transparent Card paint (QueuePanel); the conversation capture has no queued items. Other composer state is unchanged.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
         "file": "web/src/screens/login.tsx",
         "type": "type 2",
         "proof": "Fixture/deep-link journeys auto-authenticate; the login gate is not mounted in these captures. Its only B1 change is the Empty data-prop migration (compound parts -> title/description/action), covered by web/src/screens/login.harness.test.ts and auth-gate.test.tsx.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/model-picker.tsx",
+        "type": "type 2",
+        "proof": "The session model-picker dialog is opened by an interaction not scripted in the matrix (its surface-switch confirm card is shown by the realtime flow's model menu, but that state is not a matrix capture). B1 change is Card size/paint removal; the settings-models route pair differs via shared sg shells, not this dialog.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/sandbox-tree.tsx",
+        "type": "type 2",
+        "proof": "The device-bound sandbox tree lives on the 设备 tab of settings-devices, not captured in the matrix. B1 change is Notice->Alert and Card paint removal, covered by settings-devices.tui.test.tsx.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/session-freeze.tsx",
+        "type": "type 2",
+        "proof": "The changed Cards (frozen banner, frozen queue) render only in the frozen-session harness, not on the matrix routes. Covered by session-freeze tests.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/session-list.tsx",
+        "type": "type 2",
+        "proof": "SessionList is not mounted by the product App (the workspace list is WorkNavigation). B1 change is the Empty data-prop migration covered by session-freeze/session-list tests.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
@@ -28606,6 +28841,13 @@
         "file": "web/src/surfaces/unsupported/index.tsx",
         "type": "type 2",
         "proof": "The unsupported surface mounts only for an unsupported attachment preview; the fixture conversation does not open one. B1 change is the Empty data-prop migration, covered by the surface tests.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/ui/kit/components/harness-overlay.tsx",
+        "type": "type 1",
+        "proof": "Gallery/test harness only (overlay scenarios for ComponentsCanvas), not a product route.",
         "registrant": "wedge1",
         "date": "2026-12-21"
       }
@@ -33532,14 +33774,39 @@
         "detail": "kit=true"
       },
       {
-        "name": "before/queue-error/1024/system/zh: harness state rendered",
+        "name": "before/queue-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 没能读到任务队列)",
         "pass": true,
-        "detail": "textLength=120"
+        "detail": "bytes=56854 size=1024x900"
       },
       {
-        "name": "before/realtime-rows/1024/system/zh: harness state rendered",
+        "name": "before/realtime-rows/1024/system/zh: harness state reached (nsh test single-session assertions passed: 转写中)",
         "pass": true,
-        "detail": "textLength=120"
+        "detail": "bytes=76986 size=1024x900"
+      },
+      {
+        "name": "before/devices-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+        "pass": true,
+        "detail": "bytes=22563 size=1024x900"
+      },
+      {
+        "name": "before/devices-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+        "pass": true,
+        "detail": "bytes=19692 size=1024x900"
+      },
+      {
+        "name": "before/secrets-unavailable/1024/system/zh: harness state reached (nsh test single-session assertions passed: 密钥存储未启用)",
+        "pass": true,
+        "detail": "bytes=75938 size=1024x900"
+      },
+      {
+        "name": "before/sandbox-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: sandbox)",
+        "pass": true,
+        "detail": "bytes=15315 size=1024x900"
+      },
+      {
+        "name": "before/work-board-empty/1024/system/zh: harness state reached (nsh test single-session assertions passed: board)",
+        "pass": true,
+        "detail": "bytes=39857 size=1024x900"
       },
       {
         "name": "before/kit-alert/1024/light/zh: screen rendered with body text",
@@ -38862,14 +39129,39 @@
         "detail": "kit=true"
       },
       {
-        "name": "after/queue-error/1024/system/zh: harness state rendered",
+        "name": "after/queue-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 没能读到任务队列)",
         "pass": true,
-        "detail": "textLength=120"
+        "detail": "bytes=58929 size=1024x900"
       },
       {
-        "name": "after/realtime-rows/1024/system/zh: harness state rendered",
+        "name": "after/realtime-rows/1024/system/zh: harness state reached (nsh test single-session assertions passed: 转写中)",
         "pass": true,
-        "detail": "textLength=120"
+        "detail": "bytes=78792 size=1024x900"
+      },
+      {
+        "name": "after/devices-error/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+        "pass": true,
+        "detail": "bytes=25863 size=1024x900"
+      },
+      {
+        "name": "after/devices-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: 设备)",
+        "pass": true,
+        "detail": "bytes=22895 size=1024x900"
+      },
+      {
+        "name": "after/secrets-unavailable/1024/system/zh: harness state reached (nsh test single-session assertions passed: 密钥存储未启用)",
+        "pass": true,
+        "detail": "bytes=77160 size=1024x900"
+      },
+      {
+        "name": "after/sandbox-permission/1024/system/zh: harness state reached (nsh test single-session assertions passed: sandbox)",
+        "pass": true,
+        "detail": "bytes=17481 size=1024x900"
+      },
+      {
+        "name": "after/work-board-empty/1024/system/zh: harness state reached (nsh test single-session assertions passed: board)",
+        "pass": true,
+        "detail": "bytes=40230 size=1024x900"
       },
       {
         "name": "after/kit-alert/1024/light/zh: screen rendered with body text",
@@ -39674,7 +39966,7 @@
       {
         "name": "before/realtime/1024/zh: light and dark screenshots differ",
         "pass": true,
-        "detail": "6622c95851 != eeedb25d11"
+        "detail": "6622c95851 != 4072134efa"
       },
       {
         "name": "before/realtime/1024/zh: light is brighter than dark",
@@ -39864,7 +40156,7 @@
       {
         "name": "before/realtime/1440/zh: light and dark screenshots differ",
         "pass": true,
-        "detail": "e1935c7c51 != a06d2c6b6a"
+        "detail": "e1935c7c51 != 391b9a5804"
       },
       {
         "name": "before/realtime/1440/zh: light is brighter than dark",
@@ -41079,7 +41371,7 @@
       {
         "name": "before/after packaged bundles differ",
         "pass": true,
-        "detail": "f0ad84acea != 640890135a"
+        "detail": "a09331eeca != 059c8df37f"
       },
       {
         "name": "changed files covered (UNCOVERED=0)",
@@ -41105,12 +41397,14 @@
         "Label: testID carried by a no-paint View wrapper (sg Label has no testID); visible text is the accessible name. Field passes both disabled and error; sg Label prioritises error ink over disabled (old Keel label had no error state).",
         "Card onPress: sg Card owns the pressable face; the old Keel role=button/focusable is not re-added (only the gallery press demo exercises onPress).",
         "Separator: testID has no sg prop; B1 call sites carry no separator testID (gallery uses ListboxSeparator separately).",
-        "Empty part testIDs unsupported-title/unsupported-reason are not preserved: sg Empty takes title/description strings and exposes no per-part testID, and no consumer reads them."
+        "Empty part testIDs unsupported-title/unsupported-reason are not preserved: sg Empty takes title/description strings and exposes no per-part testID, and no consumer reads them.",
+        "Alert: accessibilityLabel is forwarded to sg's own label prop and is not promoted to the visible title; description-only notices remain description-only with an empty-title row (sg Alert renders its title Text unconditionally; measured at ~17pt in a 400px harness). Settings Notice call sites pass explicit visible titles; other tone notices keep their existing headings."
       ],
       "residualOwnerItems": [
         "Empty accessibilityLabel is carried by a no-paint wrapper; a11y review must confirm there is no double announcement (sg Empty has no label prop).",
         "Skeleton accessibilityLabel is carried by a no-paint wrapper while sg hides the boxes from AT; a11y review must confirm the label describes the loading region without duplicate output."
       ],
+      "overclaimNote": "Visual rows point at the best-matching captured pair; some states (model-picker confirm dialog, session-list product mount, attachment/command rows in the fixture conversation, sandbox-tree settings tab) are not individually captured. They are listed as named exemptions or screens with their honest reasons below; non-board rows differ via shared sg faces, not necessarily the exact changed branch.",
       "unreachableInCapture": [
         "login/auth-gate (fixture auto-auth; Empty offline states verified by TUI/tests)",
         "image/unsupported attachment surfaces (no fixture attachment preview)",

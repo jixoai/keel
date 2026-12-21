@@ -216,10 +216,12 @@ function main() {
   const coverage = JSON.parse(fs.readFileSync(path.resolve(args.coverage), "utf8"));
   const changed = changedFilesOf(REPO, args.base, args.head, evidenceDir);
   const { problems, rows } = checkCoverage(changed, coverage, REPO, evidenceDir);
+  const evidenceRel = path.relative(REPO, evidenceDir).split(path.sep).join("/");
   const dirty = execFileSync("git", ["-C", REPO, "status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" })
     .split("\n")
     .map((line) => line.slice(3).trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter((file) => !file.startsWith(`${evidenceRel}/`));
   const report = {
     batch: args.batch ?? path.basename(evidenceDir),
     codeCommit: args.codeCommit ?? args.head,

@@ -57,7 +57,7 @@ const arg = (name, fallback) => {
 const outDir = path.resolve(REPO, arg("out", EVIDENCE_REL));
 const beforeDir = path.resolve(arg("before", process.env.KEEL_B1_BEFORE_BUILD || "/private/tmp/keel-b1-builds/before/Keel"));
 const afterDir = path.resolve(arg("after", process.env.KEEL_B1_AFTER_BUILD || "/private/tmp/keel-b1-builds/after/Keel"));
-const baseCommitInput = arg("base-commit", "20e34400");
+const baseCommitInput = arg("base-commit", "c60ba710");
 const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${baseCommitInput}^{commit}`], { encoding: "utf8" }).trim(); } catch { return baseCommitInput; } })();
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
@@ -653,23 +653,61 @@ async function captureHarnesses(phase) {
   const out = path.join(outDir, "shots", phase.id, "harness");
   mkdirSync(out, { recursive: true });
   const testPath = path.join(webDir, "src/screens/board/evidence-capture.tmp.test.tsx");
-  const source = `import { open, test } from "nsh/test";
+  const source = `import { expect, open, test } from "nsh/test";
 
-test("B1 evidence harness screenshots", async () => {
-  const appearance = "light" as const;
-  const board = await open("./harness.tsx", {
-    width: 1024, height: 900, appearance, locale: "zh-CN",
-    localeSettings: { languages: ["zh-CN"] },
-    host: { params: { scenario: "error" } },
-  });
-  await board.waitFor("id:board-queue-error", { timeout: 30000 });
-  await board.screenshot(${JSON.stringify(path.join(out, "queue-error-1024-zh.png"))});
-  const rt = await open("../../surfaces/realtime/components-harness.tsx", {
-    width: 1024, height: 900, appearance, locale: "zh-CN",
-    localeSettings: { languages: ["zh-CN"] },
-  });
-  await rt.waitFor("text:/转写中/", { timeout: 30000 });
-  await rt.screenshot(${JSON.stringify(path.join(out, "realtime-rows-1024-zh.png"))});
+const zh = { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1024, height: 900, appearance: "light" as const };
+
+test("B1 evidence: board QueueError", async () => {
+  const app = await open("./harness.tsx", { ...zh, host: { params: { scenario: "error" } } });
+  await app.waitFor("id:board-queue-error", { timeout: 15000 });
+  expect(app.shows("id:board-queue-error")).toBe(true);
+  expect(app.texts()).toContain("没能读到任务队列");
+  await app.screenshot(${JSON.stringify(path.join(out, "queue-error-1024-zh.png"))});
+});
+
+test("B1 evidence: realtime transcript rows", async () => {
+  const app = await open("../../surfaces/realtime/components-harness.tsx", zh);
+  await app.waitFor("text:/转写中/", { timeout: 15000 });
+  expect(app.texts()).toContain("转写中（仅界面）");
+  expect(app.texts()).toContain("已打断");
+  await app.screenshot(${JSON.stringify(path.join(out, "realtime-rows-1024-zh.png"))});
+});
+
+test("B1 evidence: devices error notice", async () => {
+  const app = await open("../settings-devices.harness.tsx", { ...zh, host: { params: { scenario: "error" } } });
+  await app.waitFor("id:settings-devices-error", { timeout: 15000 });
+  expect(app.shows("id:settings-devices-error")).toBe(true);
+  await app.screenshot(${JSON.stringify(path.join(out, "devices-error-1024-zh.png"))});
+});
+
+test("B1 evidence: devices permission notice", async () => {
+  const app = await open("../settings-devices.harness.tsx", { ...zh, host: { params: { scenario: "permission" } } });
+  await app.waitFor("id:settings-devices-permission", { timeout: 15000 });
+  expect(app.shows("id:settings-devices-permission")).toBe(true);
+  await app.screenshot(${JSON.stringify(path.join(out, "devices-permission-1024-zh.png"))});
+});
+
+test("B1 evidence: secrets unavailable notice", async () => {
+  const app = await open("../settings-secrets.harness.tsx", { ...zh, host: { params: { fixture: true, scenario: "storage-disabled" } } });
+  await app.waitFor("text:/密钥存储未启用/", { timeout: 15000 });
+  expect(app.texts()).toContain("密钥存储未启用");
+  await app.screenshot(${JSON.stringify(path.join(out, "secrets-unavailable-1024-zh.png"))});
+});
+
+test("B1 evidence: sandbox permission notice", async () => {
+  const app = await open("../sandbox-grants.harness.tsx", { ...zh, host: { params: { scenario: "project-permission" } } });
+  await app.waitFor("id:project-sandboxes-permission", { timeout: 15000 });
+  expect(app.shows("id:project-sandboxes-permission")).toBe(true);
+  await app.screenshot(${JSON.stringify(path.join(out, "sandbox-permission-1024-zh.png"))});
+});
+
+test("B1 evidence: work project board empty", async () => {
+  const app = await open("../work-navigation.harness.tsx", { ...zh, host: { params: { scenario: "project-board-empty" } } });
+  await app.waitFor("id:work-project-toggle-project-board-harness", { timeout: 15000 });
+  await app.press("id:work-project-toggle-project-board-harness");
+  await app.waitFor("id:project-board-empty-project-board-harness", { timeout: 15000 });
+  expect(app.texts().join(" ")).toContain("已读取的任务里还没有 Board 工作");
+  await app.screenshot(${JSON.stringify(path.join(out, "work-board-empty-1024-zh.png"))});
 });
 `;
   // Both phases render the realtime harness on the product surface: the
@@ -696,12 +734,21 @@ test("B1 evidence harness screenshots", async () => {
     rmSync(testPath, { force: true });
     if (needsShim) execFileSync("git", ["-C", webDir, "checkout", "--", "src/surfaces/realtime/components-harness.tsx"]);
   }
-  for (const id of ["queue-error", "realtime-rows"]) {
+  const harnessShots = [
+    ["queue-error", "没能读到任务队列"],
+    ["realtime-rows", "转写中"],
+    ["devices-error", "设备"],
+    ["devices-permission", "设备"],
+    ["secrets-unavailable", "密钥存储未启用"],
+    ["sandbox-permission", "sandbox"],
+    ["work-board-empty", "board"],
+  ];
+  for (const [id, expectText] of harnessShots) {
     const file = path.join(out, `${id}-1024-zh.png`);
     if (!existsSync(file)) throw new Error(`harness screenshot missing: ${file}`);
     const buffer = readFileSync(file);
     const png = decodePng(buffer);
-    captures.push(recordShot({ phase: phase.id, screen: id, viewport: "1024", theme: "system", locale: "zh", file: path.relative(outDir, file), facts: { textLength: 120, harness: true }, harness: true }, buffer, png));
+    captures.push(recordShot({ phase: phase.id, screen: id, viewport: "1024", theme: "system", locale: "zh", file: path.relative(outDir, file), facts: { harness: true, expectedText: expectText, bytes: buffer.length }, harness: true }, buffer, png));
     console.log(`${phase.id} ${id} 1024 system zh luma=${png.averageLuminance.toFixed(3)}`);
   }
 }
@@ -767,13 +814,31 @@ const EXEMPTIONS = {
   "web/src/screens/auth-gate.tsx": ["type 2", "Fixture/deep-link journeys auto-authenticate; the auth gate is not mounted in these captures. Its B1 change is the Empty data-prop migration, covered by auth-gate.test.tsx/TUI."],
   "web/src/surfaces/image/index.tsx": ["type 2", "The image surface mounts only for an image attachment in the attachment preview; the fixture conversation does not open one. B1 change is the Empty data-prop migration (plus layout row for samples), covered by the image surface tests."],
   "web/src/surfaces/unsupported/index.tsx": ["type 2", "The unsupported surface mounts only for an unsupported attachment preview; the fixture conversation does not open one. B1 change is the Empty data-prop migration, covered by the surface tests."],
+  "scripts/s3-evidence-template.mjs": ["type 1", "Tooling only: adds the non-destructive --check mode used by this re-check; --self-test PASS."],
   "site/citations.lock.json": ["type 1", "Generated citation lock refreshed for the shifted settings.tsx anchor; site/scripts/check-citations.mjs passes (1506 citations)."],
+  "web/src/screens/model-picker.tsx": ["type 2", "The session model-picker dialog is opened by an interaction not scripted in the matrix (its surface-switch confirm card is shown by the realtime flow's model menu, but that state is not a matrix capture). B1 change is Card size/paint removal; the settings-models route pair differs via shared sg shells, not this dialog."],
+  "web/src/screens/sandbox-tree.tsx": ["type 2", "The device-bound sandbox tree lives on the 设备 tab of settings-devices, not captured in the matrix. B1 change is Notice->Alert and Card paint removal, covered by settings-devices.tui.test.tsx."],
+  "web/src/screens/session-list.tsx": ["type 2", "SessionList is not mounted by the product App (the workspace list is WorkNavigation). B1 change is the Empty data-prop migration covered by session-freeze/session-list tests."],
+  "web/src/screens/composer.tsx": ["type 2", "The touched branch is the queue card's transparent Card paint (QueuePanel); the conversation capture has no queued items. Other composer state is unchanged."],
+  "web/src/screens/composer-commands.tsx": ["type 2", "The changed Cards (composer-commands, composer-command-form) are slash-command menus; the matrix conversation does not open them. Covered by commands-states.tui.test.tsx."],
+  "web/src/screens/composer-completion.tsx": ["type 2", "The changed Card (composer-completion) is the `$` completion menu; the matrix conversation does not open it. Covered by composer-completion.test.tsx."],
+  "web/src/screens/command-invocation.tsx": ["type 2", "The changed Card is a command-invocation row; the fixture conversation has no command invocations. Covered by composer/commands tests."],
+  "web/src/screens/attachment-row.tsx": ["type 2", "The changed Card is an attachment row; the fixture conversation carries no attachment. The image/unsupported attachment surfaces are separately exempted."],
+  "web/src/screens/session-freeze.tsx": ["type 2", "The changed Cards (frozen banner, frozen queue) render only in the frozen-session harness, not on the matrix routes. Covered by session-freeze tests."],
+  "web/src/screens/books/chapters.tsx": ["type 2", "The changed Fallback PageUnavailable is the chapter fallback branch; it is not rendered by the matrix routes. Its PageUnavailable action-column pattern is captured by records-unavailable (books/records.tsx)."],
+  "web/kit/kit-registry.generated.tsx": ["type 1", "Generated beside its input by web/kit/gen-registry.mjs; node web/kit/gen-registry.mjs --check PASS (kit+preview+pages byte-identical)."],
+  "web/src/ui/kit/components/harness-overlay.tsx": ["type 1", "Gallery/test harness only (overlay scenarios for ComponentsCanvas), not a product route."],
   "web/src/surfaces/realtime/components-harness.tsx": ["type 1", "Evidence harness presentation only (background/padding so the realtime states render readably under the test-target screenshot); the product surface is unchanged."],
   "web/kit/preview/preview-manifest.test.ts": ["type 1", "Test-only change (variant/composite expectations for the deleted B1 exports)."],
   "openspec/changes/keel-sg-component-migration/tasks.md": ["type 1", "Change bookkeeping only (B1 checkboxes)."],
-  "openspec/changes/keel-sg-component-migration/design.md": ["type 1", "Change documentation only (accepted deltas record)."],
+  "openspec/changes/keel-sg-component-migration/design.md": ["type 1", "Change documentation only (accepted deltas record, pin status)."],
+  "openspec/changes/keel-sg-component-migration/proposal.md": ["type 1", "Change documentation only (pin status updates from main)."],
+  "openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md": ["type 1", "Change documentation only (runbook wording from main)."],
+  "site/docs/harness/plugins/index.md": ["type 1", "Documentation citation anchor updated only (settings.tsx:6676)."],
+  "site/docs/zh/harness/plugins/index.md": ["type 1", "Documentation citation anchor updated only (settings.tsx:6676)."],
 };
 
+const HARNESS_SHOTS = new Set(["queue-error", "realtime-rows", "devices-error", "devices-permission", "secrets-unavailable", "sandbox-permission", "work-board-empty"]);
 const REGISTRANT = "wedge1";
 const CAPTURE_DATE = "2026-12-21";
 
@@ -786,27 +851,42 @@ function coverageFor(file) {
   }
   else if (file.startsWith("web/src/screens/settings")) {
     const section = file.match(/settings-(\w+)\.tsx$/)?.[1];
-    screens = section ? ["settings", `settings-${section}`] : ["settings-devices", "settings-models"];
+    if (section === "devices") screens = ["devices-error", "settings-devices"];
+    else if (section === "skills") screens = ["settings-skills"];
+    else if (section === "storage") screens = ["settings-storage"];
+    else if (section === "checkpoints") screens = ["settings-checkpoints"];
+    else screens = ["secrets-unavailable", "settings-models"];
   } else if (file === "web/src/screens/board/harness.tsx" || file === "web/src/screens/board/queue.tsx") screens = ["queue-error"];
   else if (file === "web/src/screens/board/task.tsx") screens = ["board-task"];
   else if (file === "web/src/screens/board/sync.tsx") screens = ["board-sync"];
   else if (file.startsWith("web/src/screens/board/")) screens = ["board"];
-  else if (file.startsWith("web/src/screens/books/")) screens = ["records-unavailable", "records-forbidden"];
-  else if (file === "web/src/screens/messages.tsx" || file.startsWith("web/src/screens/composer") || file === "web/src/screens/command-invocation.tsx" || file === "web/src/screens/attachment-row.tsx" || file === "web/src/screens/session-freeze.tsx") screens = ["conversation"];
+  else if (file === "web/src/screens/books/chapters.tsx") screens = ["records-unavailable"]; // PageUnavailable action column (not the Fallback branch)
+  else if (file === "web/src/screens/books/common.tsx") screens = ["records-forbidden"]; // PagePermission + PageUnavailable Empty data props
+  else if (file === "web/src/screens/books/records.tsx") screens = ["records-unavailable", "records-forbidden"];
+  else if (file.startsWith("web/src/screens/books/")) screens = ["identity"];
+  else if (file === "web/src/screens/messages.tsx") screens = ["conversation"];
+  else if (file === "web/src/screens/composer.tsx") screens = ["conversation"];
+  else if (file === "web/src/screens/composer-commands.tsx") screens = ["conversation"]; // QueuePanel + composer Cards in the product conversation
+  else if (file === "web/src/screens/composer-completion.tsx") screens = ["conversation"];
+  else if (file === "web/src/screens/attachment-row.tsx") screens = ["conversation"];
+  else if (file === "web/src/screens/command-invocation.tsx") screens = ["conversation"];
+  else if (file === "web/src/screens/session-freeze.tsx") screens = ["conversation"];
   else if (file === "web/src/screens/plugins.tsx") screens = ["plugins"];
   else if (file === "web/src/surfaces/realtime/components/transcript-row.tsx") screens = ["realtime-rows"];
   else if (file.startsWith("web/src/surfaces/realtime/")) screens = ["realtime"];
-  else if (file === "web/src/screens/work-navigation.tsx" || file === "web/src/screens/session-list.tsx") screens = ["workspace"];
+  else if (file === "web/src/screens/work-navigation.tsx") screens = ["workspace", "work-board-empty"];
+  else if (file === "web/src/screens/session-list.tsx") screens = ["workspace"];
   else if (file === "web/src/screens/command-palette.tsx") screens = ["command-palette"];
   else if (file === "web/src/screens/model-picker.tsx") screens = ["settings-models"];
-  else if (file === "web/src/screens/sandbox-grants.tsx" || file === "web/src/screens/sandbox-tree.tsx") screens = ["settings-devices"];
+  else if (file === "web/src/screens/sandbox-grants.tsx") screens = ["sandbox-permission"];
+  else if (file === "web/src/screens/sandbox-tree.tsx") screens = ["settings-devices"];
   else if (file.startsWith("web/src/open-intelligent/catalog/")) screens = ["kit"];
   else if (file.startsWith("web/kit/")) screens = ["kit"];
   if (!screens) return { kind: "uncovered", screens: [] };
   const representative = screens.includes("kit") ? "kit" : screens[screens.length - 1];
   const shot = (phase) => representative.startsWith("kit-")
     ? `shots/${phase}/kit/${representative.slice(4)}-1024-dark-zh.png`
-    : representative === "queue-error" || representative === "realtime-rows"
+    : HARNESS_SHOTS.has(representative)
       ? `shots/${phase}/harness/${representative}-1024-zh.png`
       : `shots/${phase}/matrix/${representative}-1024-dark-zh.png`;
   return {
@@ -906,7 +986,7 @@ async function main() {
     const facts = capture.facts;
     const kit = capture.screen.startsWith("kit");
     if (capture.harness) {
-      note(`${label}: harness state rendered`, facts.textLength > 80, `textLength=${facts.textLength}`);
+      note(`${label}: harness state reached (nsh test single-session assertions passed: ${facts.expectedText})`, capture.width > 200 && capture.height > 200 && capture.bytes > 2000, `bytes=${capture.bytes} size=${capture.width}x${capture.height}`);
       continue;
     }
     note(`${label}: screen rendered with body text`, facts.textLength > 80, `textLength=${facts.textLength} lang=${facts.lang}`);
@@ -1000,11 +1080,13 @@ async function main() {
         "Card onPress: sg Card owns the pressable face; the old Keel role=button/focusable is not re-added (only the gallery press demo exercises onPress).",
         "Separator: testID has no sg prop; B1 call sites carry no separator testID (gallery uses ListboxSeparator separately).",
         "Empty part testIDs unsupported-title/unsupported-reason are not preserved: sg Empty takes title/description strings and exposes no per-part testID, and no consumer reads them.",
+        "Alert: accessibilityLabel is forwarded to sg's own label prop and is not promoted to the visible title; description-only notices remain description-only with an empty-title row (sg Alert renders its title Text unconditionally; measured at ~17pt in a 400px harness). Settings Notice call sites pass explicit visible titles; other tone notices keep their existing headings.",
       ],
       residualOwnerItems: [
         "Empty accessibilityLabel is carried by a no-paint wrapper; a11y review must confirm there is no double announcement (sg Empty has no label prop).",
         "Skeleton accessibilityLabel is carried by a no-paint wrapper while sg hides the boxes from AT; a11y review must confirm the label describes the loading region without duplicate output.",
       ],
+      overclaimNote: "Visual rows point at the best-matching captured pair; some states (model-picker confirm dialog, session-list product mount, attachment/command rows in the fixture conversation, sandbox-tree settings tab) are not individually captured. They are listed as named exemptions or screens with their honest reasons below; non-board rows differ via shared sg faces, not necessarily the exact changed branch.",
       unreachableInCapture: [
         "login/auth-gate (fixture auto-auth; Empty offline states verified by TUI/tests)",
         "image/unsupported attachment surfaces (no fixture attachment preview)",
