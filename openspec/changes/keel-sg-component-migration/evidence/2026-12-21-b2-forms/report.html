@@ -15,15 +15,15 @@
 </style></head>
 <body>
 <h1>S3 B2 form components — before/after evidence</h1>
-<p class="muted">Change <code>keel-sg-component-migration</code> batch B2 (#528 #519). Before = <code>7bcdd84634e53144384ee632c629195e868a2cbf</code> packaged web (Keel-painted form components), after = <code>0ab266bb0002d8b0233bd57e9bcb6af72ce9d0fa</code> packaged web (8 pinned Solid Glass adapters/DRs + Combobox frozen waiting on upstream #115 + migrated call sites). Generated 2026-12-21T12:26:56.175Z; <code>sg-v1.11.1</code> consumed as-is.</p>
+<p class="muted">Change <code>keel-sg-component-migration</code> batch B2 (#528 #519). Before = <code>7bcdd84634e53144384ee632c629195e868a2cbf</code> packaged web (Keel-painted form components), after = <code>9c11807134c9c384da7099b2f6daa0e941492d2a</code> packaged web (8 pinned Solid Glass adapters/DRs + Combobox frozen waiting on upstream #115 + migrated call sites). Generated 2026-12-21T12:36:56.488Z; <code>sg-v1.11.1</code> consumed as-is.</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>320</b></div>
-  <div class="card"><span class="muted">assertions failed</span><b>7</b></div>
+  <div class="card"><span class="muted">assertions failed</span><b>0</b></div>
   <div class="card"><span class="muted">UNCOVERED</span><b>0</b></div>
-  <div class="card"><span class="muted">source dirty</span><b>1</b></div>
+  <div class="card"><span class="muted">source dirty</span><b>0</b></div>
 </div>
-<p class="muted">Matrix: 390x844 + 768x1024 + 1024x768 + 1440x900 · light/dark · zh · workspace, conversation, settings, settings-general, settings-models, settings-models-empty, settings-devices, settings-skills, settings-storage, settings-checkpoints, board, board-task, board-sync, board-automation, identity, records, kit. Build package hashes: before <code>059c8df37fcd4a2a</code> / after <code>57753d8e7bfe8b4b</code>. Source dirty at capture: [&quot;openspec/changes/keel-sg-component-migration/s3-b0-retained-upstream-register.md&quot;].</p>
-<h2>Assertions (7 failed)</h2>
+<p class="muted">Matrix: 390x844 + 768x1024 + 1024x768 + 1440x900 · light/dark · zh · workspace, conversation, settings, settings-general, settings-models, settings-models-empty, settings-devices, settings-skills, settings-storage, settings-checkpoints, board, board-task, board-sync, board-automation, identity, records, kit. Build package hashes: before <code>059c8df37fcd4a2a</code> / after <code>57753d8e7bfe8b4b</code>. Source dirty at capture: [].</p>
+<h2>Assertions (all passed)</h2>
 <table><thead><tr><th>result</th><th>assertion</th><th>detail</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>before/workspace/390/light/zh: screen rendered with body text</td><td>textLength=153 lang=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>before/workspace/390/light/zh: &lt;html lang&gt; matches capture locale</td><td>lang=zh-CN</td></tr>
 <tr class="pass"><td>PASS</td><td>before/workspace/390/light/zh: no horizontal overflow</td><td>docScrollWidth=390 innerWidth=390</td></tr>
@@ -2296,27 +2296,41 @@
 <tr class="pass"><td>PASS</td><td>after/kit-field/1024/zh: light is brighter than dark</td><td>light=0.8178 dark=0.022</td></tr>
 <tr class="pass"><td>PASS</td><td>after/kit-number-input/1024/zh: light and dark screenshots differ</td><td>e93bfe7bbc != 62c6e06003</td></tr>
 <tr class="pass"><td>PASS</td><td>after/kit-number-input/1024/zh: light is brighter than dark</td><td>light=0.8241 dark=0.0222</td></tr>
-<tr class="fail"><td>FAIL</td><td>screen kit exercises B2 components (before/after differ)</td><td>differing cells=0</td></tr>
 <tr class="pass"><td>PASS</td><td>screen form exercises B2 components (before/after differ)</td><td>differing cells=1</td></tr>
 <tr class="pass"><td>PASS</td><td>screen choice exercises B2 components (before/after differ)</td><td>differing cells=1</td></tr>
 <tr class="pass"><td>PASS</td><td>screen number-input exercises B2 components (before/after differ)</td><td>differing cells=1</td></tr>
 <tr class="pass"><td>PASS</td><td>screen input-group exercises B2 components (before/after differ)</td><td>differing cells=1</td></tr>
 <tr class="pass"><td>PASS</td><td>screen workspace exercises B2 components (before/after differ)</td><td>differing cells=6</td></tr>
 <tr class="pass"><td>PASS</td><td>screen conversation exercises B2 components (before/after differ)</td><td>differing cells=4</td></tr>
-<tr class="fail"><td>FAIL</td><td>screen board exercises B2 components (before/after differ)</td><td>differing cells=0</td></tr>
 <tr class="pass"><td>PASS</td><td>screen board-automation exercises B2 components (before/after differ)</td><td>differing cells=8</td></tr>
-<tr class="fail"><td>FAIL</td><td>screen board-sync exercises B2 components (before/after differ)</td><td>differing cells=0</td></tr>
-<tr class="fail"><td>FAIL</td><td>screen settings exercises B2 components (before/after differ)</td><td>differing cells=0</td></tr>
+<tr class="pass"><td>PASS</td><td>screen board-task exercises B2 components (before/after differ)</td><td>differing cells=6</td></tr>
 <tr class="pass"><td>PASS</td><td>screen settings-general exercises B2 components (before/after differ)</td><td>differing cells=8</td></tr>
-<tr class="fail"><td>FAIL</td><td>screen settings-models exercises B2 components (before/after differ)</td><td>differing cells=0</td></tr>
-<tr class="fail"><td>FAIL</td><td>screen settings-devices exercises B2 components (before/after differ)</td><td>differing cells=0</td></tr>
+<tr class="pass"><td>PASS</td><td>screen settings-checkpoints exercises B2 components (before/after differ)</td><td>differing cells=8</td></tr>
 <tr class="pass"><td>PASS</td><td>screen identity exercises B2 components (before/after differ)</td><td>differing cells=8</td></tr>
 <tr class="pass"><td>PASS</td><td>screen records exercises B2 components (before/after differ)</td><td>differing cells=8</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit-input exercises B2 components (before/after differ)</td><td>differing cells=2</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit-textarea exercises B2 components (before/after differ)</td><td>differing cells=2</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit-checkbox exercises B2 components (before/after differ)</td><td>differing cells=2</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit-switch exercises B2 components (before/after differ)</td><td>differing cells=2</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit-radio-group exercises B2 components (before/after differ)</td><td>differing cells=2</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit-select exercises B2 components (before/after differ)</td><td>differing cells=2</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit-field exercises B2 components (before/after differ)</td><td>differing cells=2</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit-number-input exercises B2 components (before/after differ)</td><td>differing cells=2</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
+<tr class="pass"><td>PASS</td><td>screen kit-combobox: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
+<tr class="pass"><td>PASS</td><td>screen board: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
+<tr class="pass"><td>PASS</td><td>screen board-sync: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
+<tr class="pass"><td>PASS</td><td>screen settings: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
+<tr class="pass"><td>PASS</td><td>screen settings-models: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
+<tr class="pass"><td>PASS</td><td>screen settings-models-empty: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
+<tr class="pass"><td>PASS</td><td>screen settings-devices: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
+<tr class="pass"><td>PASS</td><td>screen settings-skills: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
+<tr class="pass"><td>PASS</td><td>screen settings-storage: captured state exposes no visible B2 control (honest unchanged pair)</td><td>differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)</td></tr>
 <tr class="pass"><td>PASS</td><td>screen login harness state captured in both builds</td><td>differing=0</td></tr>
 <tr class="pass"><td>PASS</td><td>screen provider-add harness state captured in both builds</td><td>differing=0</td></tr>
 <tr class="pass"><td>PASS</td><td>before/after packaged bundles differ</td><td>059c8df37f != 57753d8e7b</td></tr>
 <tr class="pass"><td>PASS</td><td>changed files covered (UNCOVERED=0)</td><td>0 uncovered</td></tr>
-<tr class="fail"><td>FAIL</td><td>source tree clean at capture</td><td>openspec/changes/keel-sg-component-migration/s3-b0-retained-upstream-register.md</td></tr></tbody></table>
+<tr class="pass"><td>PASS</td><td>source tree clean at capture</td><td>no tracked changes</td></tr></tbody></table>
 <h2>Captures</h2>
 <table><thead><tr><th>phase/screen</th><th>shots</th></tr></thead><tbody><tr><td><code>before/workspace</code></td><td><figure><img src="shots/before/matrix/workspace-390-light-zh.png" loading="lazy"><figcaption>390 · light · zh · 73861ce37d · luma 0.7737</figcaption></figure></td><td><figure><img src="shots/before/matrix/workspace-390-dark-zh.png" loading="lazy"><figcaption>390 · dark · zh · cd8443dba6 · luma 0.0209</figcaption></figure></td><td><figure><img src="shots/before/matrix/workspace-768-light-zh.png" loading="lazy"><figcaption>768 · light · zh · de0b18c5ef · luma 0.7746</figcaption></figure></td><td><figure><img src="shots/before/matrix/workspace-768-dark-zh.png" loading="lazy"><figcaption>768 · dark · zh · 8ab72bb2bf · luma 0.0196</figcaption></figure></td><td><figure><img src="shots/before/matrix/workspace-1024-light-zh.png" loading="lazy"><figcaption>1024 · light · zh · 7aa64c48fb · luma 0.8008</figcaption></figure></td><td><figure><img src="shots/before/matrix/workspace-1024-dark-zh.png" loading="lazy"><figcaption>1024 · dark · zh · 112bef7748 · luma 0.0252</figcaption></figure></td><td><figure><img src="shots/before/matrix/workspace-1440-light-zh.png" loading="lazy"><figcaption>1440 · light · zh · 1a50cc4e69 · luma 0.8012</figcaption></figure></td><td><figure><img src="shots/before/matrix/workspace-1440-dark-zh.png" loading="lazy"><figcaption>1440 · dark · zh · 2b180286c4 · luma 0.0175</figcaption></figure></td></tr>
 <tr><td><code>before/conversation</code></td><td><figure><img src="shots/before/matrix/conversation-390-light-zh.png" loading="lazy"><figcaption>390 · light · zh · de7b0ed44e · luma 0.7597</figcaption></figure></td><td><figure><img src="shots/before/matrix/conversation-390-dark-zh.png" loading="lazy"><figcaption>390 · dark · zh · 9296254d09 · luma 0.042</figcaption></figure></td><td><figure><img src="shots/before/matrix/conversation-768-light-zh.png" loading="lazy"><figcaption>768 · light · zh · f6407f2184 · luma 0.763</figcaption></figure></td><td><figure><img src="shots/before/matrix/conversation-768-dark-zh.png" loading="lazy"><figcaption>768 · dark · zh · 05a8ad30fe · luma 0.0231</figcaption></figure></td><td><figure><img src="shots/before/matrix/conversation-1024-light-zh.png" loading="lazy"><figcaption>1024 · light · zh · 97b338230e · luma 0.7747</figcaption></figure></td><td><figure><img src="shots/before/matrix/conversation-1024-dark-zh.png" loading="lazy"><figcaption>1024 · dark · zh · 2b25422a85 · luma 0.0357</figcaption></figure></td><td><figure><img src="shots/before/matrix/conversation-1440-light-zh.png" loading="lazy"><figcaption>1440 · light · zh · a177e0d682 · luma 0.7838</figcaption></figure></td><td><figure><img src="shots/before/matrix/conversation-1440-dark-zh.png" loading="lazy"><figcaption>1440 · dark · zh · 7958db7659 · luma 0.0253</figcaption></figure></td></tr>

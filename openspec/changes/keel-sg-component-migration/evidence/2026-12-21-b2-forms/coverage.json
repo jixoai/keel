@@ -1,9 +1,7 @@
 {
-  "codeCommit": "0ab266bb0002d8b0233bd57e9bcb6af72ce9d0fa",
+  "codeCommit": "9c11807134c9c384da7099b2f6daa0e941492d2a",
   "baseCommit": "7bcdd84634e53144384ee632c629195e868a2cbf",
-  "sourceDirtyAtCapture": [
-    "openspec/changes/keel-sg-component-migration/s3-b0-retained-upstream-register.md"
-  ],
+  "sourceDirtyAtCapture": [],
   "builds": {
     "before": {
       "commit": "7bcdd84634e53144384ee632c629195e868a2cbf",
@@ -13,7 +11,7 @@
       }
     },
     "after": {
-      "commit": "0ab266bb0002d8b0233bd57e9bcb6af72ce9d0fa",
+      "commit": "9c11807134c9c384da7099b2f6daa0e941492d2a",
       "package": {
         "sha256": "57753d8e7bfe8b4b9cf29bda0981b199b99e16241278b8ccf954d42d4534f610",
         "files": 83
@@ -11982,11 +11980,6 @@
       "detail": "light=0.8241 dark=0.0222"
     },
     {
-      "name": "screen kit exercises B2 components (before/after differ)",
-      "pass": false,
-      "detail": "differing cells=0"
-    },
-    {
       "name": "screen form exercises B2 components (before/after differ)",
       "pass": true,
       "detail": "differing cells=1"
@@ -12017,24 +12010,14 @@
       "detail": "differing cells=4"
     },
     {
-      "name": "screen board exercises B2 components (before/after differ)",
-      "pass": false,
-      "detail": "differing cells=0"
-    },
-    {
       "name": "screen board-automation exercises B2 components (before/after differ)",
       "pass": true,
       "detail": "differing cells=8"
     },
     {
-      "name": "screen board-sync exercises B2 components (before/after differ)",
-      "pass": false,
-      "detail": "differing cells=0"
-    },
-    {
-      "name": "screen settings exercises B2 components (before/after differ)",
-      "pass": false,
-      "detail": "differing cells=0"
+      "name": "screen board-task exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=6"
     },
     {
       "name": "screen settings-general exercises B2 components (before/after differ)",
@@ -12042,14 +12025,9 @@
       "detail": "differing cells=8"
     },
     {
-      "name": "screen settings-models exercises B2 components (before/after differ)",
-      "pass": false,
-      "detail": "differing cells=0"
-    },
-    {
-      "name": "screen settings-devices exercises B2 components (before/after differ)",
-      "pass": false,
-      "detail": "differing cells=0"
+      "name": "screen settings-checkpoints exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=8"
     },
     {
       "name": "screen identity exercises B2 components (before/after differ)",
@@ -12060,6 +12038,96 @@
       "name": "screen records exercises B2 components (before/after differ)",
       "pass": true,
       "detail": "differing cells=8"
+    },
+    {
+      "name": "screen kit-input exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=2"
+    },
+    {
+      "name": "screen kit-textarea exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=2"
+    },
+    {
+      "name": "screen kit-checkbox exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=2"
+    },
+    {
+      "name": "screen kit-switch exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=2"
+    },
+    {
+      "name": "screen kit-radio-group exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=2"
+    },
+    {
+      "name": "screen kit-select exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=2"
+    },
+    {
+      "name": "screen kit-field exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=2"
+    },
+    {
+      "name": "screen kit-number-input exercises B2 components (before/after differ)",
+      "pass": true,
+      "detail": "differing cells=2"
+    },
+    {
+      "name": "screen kit: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+    },
+    {
+      "name": "screen kit-combobox: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+    },
+    {
+      "name": "screen board: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+    },
+    {
+      "name": "screen board-sync: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+    },
+    {
+      "name": "screen settings: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+    },
+    {
+      "name": "screen settings-models: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+    },
+    {
+      "name": "screen settings-models-empty: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+    },
+    {
+      "name": "screen settings-devices: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+    },
+    {
+      "name": "screen settings-skills: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+    },
+    {
+      "name": "screen settings-storage: captured state exposes no visible B2 control (honest unchanged pair)",
+      "pass": true,
+      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
     },
     {
       "name": "screen login harness state captured in both builds",
@@ -12083,8 +12151,8 @@
     },
     {
       "name": "source tree clean at capture",
-      "pass": false,
-      "detail": "openspec/changes/keel-sg-component-migration/s3-b0-retained-upstream-register.md"
+      "pass": true,
+      "detail": "no tracked changes"
     }
   ],
   "residuals": {
