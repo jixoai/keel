@@ -8,8 +8,11 @@
 //      web/src/ui/kit only.
 //   2. `ResizablePanel` / `Sidebar` / `SidePane` used in a screen — the layout
 //      primitives are kit internals: a screen goes through the layout blocks
-//      (WorkspaceShell / ConversationColumn / ComposerDock; settings owns its
-//      content inside NativeShell).
+//      (ConversationColumn / ComposerDock) or, for the workspace content
+//      columns (S2-C #528), the kept `resizable.tsx` content utility with an
+//      explicit `kit-imports: allow-layout-primitive` marker in that screen.
+//      Sidebar/SidePane were deleted with the shell; their names stay banned so
+//      the old chrome cannot return silently.
 //   3. Shell widths as width/height values in a screen (264 / 320 / 480 / 360 /
 //      45% / 65%) — the shell's numbers live in the kit's blocks (zcode's
 //      parameters), never in a page.
@@ -56,7 +59,7 @@ const RULES = [
         /<\/?(?:ResizablePanel|Sidebar|SidePane)\b/.test(code) ||
         /\b(?:ResizablePanel|Sidebar|SidePane)\.\w/.test(code) ||
         /new\s+(?:ResizablePanel|Sidebar|SidePane)\b/.test(code)),
-    reason: "uses a layout primitive directly — go through the kit's layout blocks (WorkspaceShell / ConversationColumn / ComposerDock; settings content owns its own columns)",
+    reason: "uses a layout primitive directly — use the kit's layout blocks (ConversationColumn / ComposerDock) or mark the workspace content split `kit-imports: allow-layout-primitive`",
   },
   {
     id: "shell-magic-width",
@@ -151,7 +154,9 @@ function scanFile(file, display, options, only) {
   const violations = [];
   // Block comments are blanked with their line breaks kept, so a multi-line
   // JSDoc's `#146` is prose and line numbers still match the source.
-  const source = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+  const raw = fs.readFileSync(file, "utf8");
+  const allowLayoutPrimitive = /kit-imports:\s*allow-layout-primitive/.test(raw);
+  const source = raw.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
   const lines = source.split("\n");
   for (let index = 0; index < lines.length; index++) {
     const raw = lines[index];
@@ -159,6 +164,7 @@ function scanFile(file, display, options, only) {
     const text = withoutComments(raw);
     for (const rule of RULES) {
       if (only && !only.has(rule.id)) continue;
+      if (rule.id === "layout-primitive" && allowLayoutPrimitive) continue;
       if (rule.needed && !rule.needed(options)) continue;
       if (rule.excuse && rule.excuse.test(raw)) continue;
       if (!rule.match(code, text)) continue;
@@ -245,7 +251,7 @@ function runSelfTest() {
   );
   write(
     "good-screen.tsx",
-    `import { Button, Card, WorkspaceShell } from "../ui/kit";\nimport { color } from "../ui/kit/tokens";\nexport function Good() {\n  return (\n    <WorkspaceShell>\n      <Card title="ok">\n        <Button tint={color.brand}>fine</Button>\n      </Card>\n    </WorkspaceShell>\n  );\n}`,
+    `import { Button, Card, ConversationColumn } from "../ui/kit";\nimport { color } from "../ui/kit/tokens";\nexport function Good() {\n  return (\n    <ConversationColumn>\n      <Card title="ok">\n        <Button tint={color.brand}>fine</Button>\n      </Card>\n    </ConversationColumn>\n  );\n}`,
   );
 
   const options = { colors: true };

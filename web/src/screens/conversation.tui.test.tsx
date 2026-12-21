@@ -45,7 +45,7 @@ test("TUI: 长会话——视口在表头下沿，dock 在视口外，列表是�
     host: { params: { session: "stress-1000", fixture: true, stress: 1000, shell: true } },
   });
   await app.waitFor("id:conversation-list", { timeout: 30_000 });
-  const header = app.layout("id:workspace-header");
+  const header = app.layout("id:native-toolbar");
   const viewport = app.layout("id:conversation-viewport");
   const dock = app.layout("id:composer-dock");
   expect(header).toBeDefined();
@@ -105,7 +105,7 @@ test("TUI: 短会话——贴底、无回到底部，视口仍在表头下沿", 
   await app.waitFor("label:打开会话 发布准备周报", { timeout: 30_000 });
   await app.press("label:打开会话 发布准备周报");
   await app.waitFor("id:conversation-viewport", { timeout: 30_000 });
-  const header = app.layout("id:workspace-header");
+  const header = app.layout("id:native-toolbar");
   const viewport = app.layout("id:conversation-viewport");
   expect(header).toBeDefined();
   expect(viewport).toBeDefined();

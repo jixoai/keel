@@ -222,11 +222,15 @@ does not change `third_party/nsh-solid-glass` or issue #528.
 
 ## S2-C. Workspace fill columns, header slots, WorkspaceShell/Sidebar removal
 
-- [ ] S2-C.1 Keep workspace on NativeShell `contentMode="fill"` (no outer
+- [x] S2-C.1 Keep workspace on NativeShell `contentMode="fill"` (no outer
   scroll/padding; `native-shell-fill`, no `native-shell-scroll`); inner content
   owns WorkNavigation, main conversation/draft/employee/list and optional
   SessionStatusPane columns with independent scrolling.
-- [ ] S2-C.2 Move `WorkspaceHeader` content into NativeShell slots with the
+  - Implemented in `web/src/screens/workspace-columns.tsx` (content-only split
+    via kept `resizable.tsx`; no sg chrome styled). 1280/390 web assertions:
+    `native-shell-fill` present, `native-shell-scroll` absent, each column has
+    its own scroll surface (`workspace-s2c.web.test.tsx`).
+- [x] S2-C.2 Move `WorkspaceHeader` content into NativeShell slots with the
   mobile rule: back (`chevron-left`) → `toolbarLeading` in single column;
   session title → `title`; run-state/model facts → `subtitle`/`headerMeta`
   (desktop-only breadcrumb/context gated `!isMobile()`; NativeShell moves
@@ -235,7 +239,12 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   appearance circle at 390); never put mobile-critical controls in
   `toolbarActions`/`toolbarSearch`. Keep testIDs on content controls where
   possible and ensure 390 reachability + draft bottom-bar non-overlap.
-- [ ] S2-C.3 Delete `WorkspaceShell`/`ShellColumn`/`SidePane` from
+  - `WorkspaceHeader` deleted: title is NativeShell `title`, desktop run state
+    is the subtitle, the single column's model line is the subtitle (chip stays
+    icon-only), and the old content header/title/model-facts/state IDs are gone.
+    Kept `workspace-header-actions`/`-share`/`-side-pane`/`-back` on the slot
+    controls; `app-chrome-location` remains desktop-only in `headerMeta`.
+- [x] S2-C.3 Delete `WorkspaceShell`/`ShellColumn`/`SidePane` from
   `workspace-shell.tsx` and `Sidebar`/`SidebarCollapseStrip` from
   `sidebar.tsx` (delete files) with full cleanup (§4.3): `layout/index.ts`
   exports; `web/kit/kit-manifest.tsx` entries; `web/kit/preview/preview-manifest.tsx`
@@ -251,12 +260,28 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   `resizable.tsx` or documented raw content columns; record sidebar <360
   auto-collapse/collapse-strip loss and missing `onCollapsedChange` as
   residual/upstream request.
-- [ ] S2-C.4 Update workspace/embed/chat tests and harnesses with §4.3
+  - Files deleted; `resizable-pane.tsx` now owns the surviving content policy
+    (`WORKSPACE_SHELL_*` metric constants, `autoCollapseDecision` right-pane
+    <480). `kit-manifest`/preview manifest/registry/canvas/pages coverage
+    updated; `Sidebar`/`SidePane`/`WorkspaceShell` entries gone and
+    `ResizePaneGrip`/`ResizeHandleKeyBindings` reclassified under `Resizable`.
+    `sidebar-collapse-affordance.*` deleted (NativeShell's own
+    `defaultCollapsed` restore test in `App.tui.test.tsx` replaces it).
+    `chat-view.harness.tsx` mounts NativeShell for its header geometry.
+    Residual: the content list column no longer collapses (<360) and has no
+    strip; NativeShell has no `onCollapsedChange` write-through.
+- [x] S2-C.4 Update workspace/embed/chat tests and harnesses with §4.3
   selectors/localized labels (`workspace-shell`/`workspace-sidebar`/
   `workspace-main`/`workspace-side-pane` assertions, TUI, board/books flows);
   preserve route/permission behavior, draft/employee detail, single-column
   list/chat switch and long-history scroll isolation; TUI keeps text-bearing
   checks only (built-in icon-only control gap recorded; no label-parity claim).
+  - `workspace-shell` waits became `native-shell-fill`; `workspace-main`/
+    `workspace-side-pane` are preserved, the session-list content column is
+    `workspace-sidebar`; conversation header geometry reads `native-toolbar`.
+    `App.tui`/`app-shell-s2a`/`share`/`command-palette`/`conversation.tui|web`
+    updated; board/books/settings/plugins/i18n suites stay green. TUI asserts
+    text-bearing title/subtitle only (no claim for sg icon-only controls).
 - [ ] S2-C.5 Evidence + review: before/after per changed file at
   390/768/1024/1440 × light/dark, 1280 three content columns + fill/no outer
   scroll, right-pane toggle/width/auto-collapse, draft bottom-bar non-overlap,
@@ -264,6 +289,10 @@ does not change `third_party/nsh-solid-glass` or issue #528.
   kit/preview/registry/fixture references; `UNCOVERED=0`; A/B/C + vision PASS,
   P0/P1 zero; all gates; base `app-shell`/`ui-kit`/`pane-resize` clauses
   updated; PR cites Owner as-is rule.
+  - Evidence generated under
+    `evidence/2026-12-22-s2c-workspace/` (before the rebased main base
+    07608f44, after the rebased code commit); local gates green. Independent A/B/C axes + fresh vision review
+    still pending (the PR carries the scripted report and gate log).
 
 ## S2-D. Gallery/preview AppShell adoption
 

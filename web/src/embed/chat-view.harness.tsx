@@ -34,7 +34,8 @@ import { store } from "../data/store";
 import type { IdentityApi } from "../data/identity-api";
 import type { TeamTaskView } from "../data/contract";
 import type { SubagentView } from "../data/bots-wire";
-import { color, Button, space, typeScale, WorkspaceShell } from "../ui/kit";
+import { color, Button, space, typeScale } from "../ui/kit";
+import { NativeShell } from "../ui/solid-glass";
 
 interface HarnessParams {
   scenario?: string;
@@ -284,12 +285,22 @@ const chatView = () => (
 
 function Harness() {
   if (params.shell) {
+    // The product's real shell around the chat view (S2-C): NativeShell's
+    // toolbar is the header whose bottom edge the conversation viewport starts
+    // at, and `contentMode="fill"` gives the view the bounded height it owns.
     return (
-      <WorkspaceShell
-        testID="harness-shell"
-        header={<Text testID="harness-shell-title" style={{ fontSize: typeScale.sm, color: color.foreground }}>长会话几何</Text>}
-        main={chatView()}
-      />
+      <NativeShell
+        items={[{ id: "workspace", title: "工作台", icon: "message", group: "导航" }]}
+        activeId="workspace"
+        onNavigate={() => {}}
+        title="长会话几何"
+        contentMode="fill"
+        appearanceToggle={false}
+        mobileNav={false}
+        nativeGlass={false}
+      >
+        {chatView()}
+      </NativeShell>
     );
   }
   return (

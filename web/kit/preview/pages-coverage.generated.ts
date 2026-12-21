@@ -11,7 +11,7 @@ export type PagesCoverageRow = {
   note: string;
 };
 export const PAGES_COVERAGE_ROWS: readonly PagesCoverageRow[] = [
-  { id: "workspace", kind: "route", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "工作区整页由 WorkspaceShell + 状态栏 + SessionStatusPane + ChatView embed 组合；本切片只覆盖其 Conversation / WorkNavigation / SessionList 复合入口。" },
+  { id: "workspace", kind: "route", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "工作区整页由 NativeShell contentMode=fill 内的内容列（WorkNavigation / 主列 / 可选 SessionStatusPane）与 ChatView embed 组合；本切片只覆盖其 Conversation / WorkNavigation / SessionList 复合入口。" },
   { id: "settings", kind: "route", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "SettingsScreen / settings-frame 页面切片（P-2）；需要 sections 的 fixture 与设备/凭据只读门。" },
   { id: "plugins", kind: "route", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "PluginsScreen 页面切片（P-2）；插件清单读取与 403 面需要独立 fixture。" },
   { id: "kit", kind: "route", status: "uncovered", entry: "", owner: "@warbler1", note: "开发专用 /kit 路由：ComponentsPreview 自身就是预览宿主，不再嵌套预览。" },
@@ -28,7 +28,7 @@ export const PAGES_COVERAGE_ROWS: readonly PagesCoverageRow[] = [
   { id: "approval-card", kind: "composite", status: "preview", entry: "Conversation", owner: "@warbler1", note: "Conversation fixture 含 open decision，ApprovalCard 真实渲染并可按（回答动作走真实 store）。" },
   { id: "composer", kind: "composite", status: "preview", entry: "Conversation", owner: "@warbler1", note: "Conversation 预览挂载真实 Composer；输入/队列/发送禁用态可见。" },
   { id: "composer-dock", kind: "composite", status: "preview", entry: "ComposerDock", owner: "@warbler1", note: "kit 布局块已有独立 Components 条目；组合形态由 Conversation 覆盖。" },
-  { id: "session-status-pane", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "SessionStatusPane 需要打开的会话与 usage/tool/plugin 读取 fixture；P-2。" },
+  { id: "session-status-pane", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "SessionStatusPane 是工作区内容列的右侧栏，需要打开的会话与 usage/tool/plugin 读取 fixture；P-2。" },
   { id: "system-bar", kind: "composite", status: "uncovered", entry: "", owner: "P-3 · @warbler1", note: "SystemBar/Overlays 是 app 根层 UI，需要完整的 notices/overlay 宿主；P-3。" },
   { id: "settings-screen", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "SettingsScreen 整页（P-2）。" },
   { id: "settings-frame", kind: "composite", status: "uncovered", entry: "", owner: "P-2 · @warbler1", note: "settings-frame 的内容框架（分组导航由 NativeShell secondaryNav 承担；P-2）。" },

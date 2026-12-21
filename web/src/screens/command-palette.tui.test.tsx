@@ -21,7 +21,7 @@ const openAt = (width: number) =>
 
 const openPalette = async (width: number) => {
   const app = await openAt(width);
-  await app.waitFor("id:workspace-shell");
+  await app.waitFor("id:native-shell-fill");
   await app.keyboard.press("mod+k");
   await app.waitFor("id:command-palette");
   return app;

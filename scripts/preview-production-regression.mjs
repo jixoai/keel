@@ -152,7 +152,7 @@ async function capture(phase, dist, route, viewport, theme) {
       themeClass: document.documentElement.className,
       bodyBackground: getComputedStyle(document.body).backgroundColor,
       markers: {
-        workspace: Boolean(document.querySelector('[data-testid="workspace-shell"]')),
+        workspace: Boolean(document.querySelector('[data-testid="workspace-content"]')),
         kitFixture: text.includes("Keel UI Kit Gallery"),
         kitProdFallback: !text.includes("Keel UI Kit Gallery"),
         settings: Boolean(document.querySelector('[data-testid="settings-page"]')),
@@ -163,7 +163,7 @@ async function capture(phase, dist, route, viewport, theme) {
       textHead: text.slice(0, 240),
       geometry: {
         systemBar: rect('[data-testid="keel-system-bar"]'),
-        workspaceShell: rect('[data-testid="workspace-shell"]'),
+        workspaceShell: rect('[data-testid="workspace-content"]'),
         workspaceSidebar: rect('[data-testid="workspace-sidebar"]'),
         settingsSplit: rect('[data-testid="settings-split"]'),
         settingsContent: rect('[data-testid="settings-content-card"]'),
@@ -210,7 +210,7 @@ for (const route of ROUTES) {
         const geometryBefore = before.geometry;
         const sameRect = (a, b) => Boolean(a && b && ["x", "y", "width", "height"].every((field) => Math.abs(a[field] - b[field]) <= 1));
         if (viewport.width >= 1024) {
-          check(`${key}: workspace shell/sidebar geometry unchanged (±1px)`, sameRect(geometryBefore.workspaceShell, geometryAfter.workspaceShell) && sameRect(geometryBefore.workspaceSidebar, geometryAfter.workspaceSidebar), JSON.stringify({ before: geometryBefore, after: geometryAfter }));
+          check(`${key}: workspace content columns geometry unchanged (±1px)`, sameRect(geometryBefore.workspaceShell, geometryAfter.workspaceShell) && sameRect(geometryBefore.workspaceSidebar, geometryAfter.workspaceSidebar), JSON.stringify({ before: geometryBefore, after: geometryAfter }));
         } else {
           // The 4px token alignment (space.sm 6→4) keeps compact chrome close
           // to the baseline; require the single-column frame to stay bounded
@@ -247,8 +247,7 @@ const auditSpecs = {
   "web/src/ui/kit/components/separator.tsx": { kind: "visual-source", change: "Separator spacing/color token alignment.", evidence: visualShots },
   "web/src/ui/kit/components/spinner.tsx": { kind: "visual-source", change: "Spinner ink/sizing token alignment.", evidence: visualShots },
   "web/src/ui/kit/layout/resizable-pane.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false and viewportWidthPx?: number | (() => number) opt-outs; default path untouched.", exemption: "Both props are opt-in preview hooks; production callers never pass them. Product workspace/settings/board before/after parity + TUI tests cover the default path." },
-  "web/src/ui/kit/layout/sidebar.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false; default behavior unchanged.", exemption: "Opt-in persist guard only; production callers omit it. Workspace geometry/storage parity + TUI tests." },
-  "web/src/ui/kit/layout/workspace-shell.tsx": { kind: "behavior-api", change: "Adds preview-only persist?: false and autoCollapse?: false; default behavior unchanged.", exemption: "Opt-in preview flags only; production callers omit them. Workspace shell/sidebar geometry + storage parity + TUI tests." },
+  "web/src/screens/workspace-columns.tsx": { kind: "behavior-api", change: "S2-C content-only split: WorkNavigation + main + optional SessionStatusPane via the kept resizable utility (no shell chrome).", exemption: "Content-page layout; workspace web/TUI suites + S2-C before/after evidence cover it." },
   "web/src/screens/board/queue.tsx": { kind: "visual-source", change: "390 state sub-chips get an explicit touchTargetStyle 44×44 floor so the 4px spacing ladder does not drop chip width to 42px under Linux font metrics. No route, storage or interaction change.", evidence: visualShots },
 };
 report.fileAudit = changedProduction.map((file) => {

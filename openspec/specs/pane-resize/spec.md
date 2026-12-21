@@ -1,35 +1,38 @@
 # pane-resize Specification
 
 ## Purpose
-Defines the resizable columns of the workspace shell (issue #147): the left
-navigation, the secondary navigation and the right extension rail each expose
-one set of behaviors — drag, keyboard, reset, persistence, accessible value —
-and the conversation panel between them is untouched.
+Defines the resizable content columns of the workspace (issue #147): the
+session-list column and the optional right status pane each expose one set of
+behaviors — drag, keyboard, reset, persistence, accessible value — and the
+conversation panel between them is untouched.
 
 S2-B (#528) deleted the reusable `ResizablePane` settings container and its
 fixtures/tests: the settings groups now live in pinned Solid Glass
-`NativeShell`'s `secondaryNav`, with section tabs in the content. The pane
-width policy in `web/src/ui/kit/layout/resizable-pane.tsx` remains for the
-workspace `WorkspaceShell`/`Sidebar` (and `App.tsx`'s breakpoint read) until
-S2-C removes that shell; no settings page mounts a resizable container.
+`NativeShell`'s `secondaryNav`, with section tabs in the content. S2-C (#528)
+deleted the legacy `WorkspaceShell`/`Sidebar`/`SidePane` chrome. NativeShell
+owns the global primary navigation, toolbar and phone bottom bar; the workspace
+content page (`web/src/screens/workspace-columns.tsx`) keeps the split through
+the kept `resizable.tsx` content utility + the pure width policy in
+`resizable-pane.tsx`. The session-list content column is no longer collapsible
+and has no <360px auto-collapse or 4px strip: NativeShell owns primary-nav
+collapse (accepted S2-C residual; no `onCollapsedChange` API). The right pane's
+<480px auto-collapse remains content policy.
 
-The workspace shell keeps its own native split for the session list and the
-status pane: NSH 0.9.0 lays a generic group directly above the conversation
+The workspace content page keeps its own native split for the session list and
+the status pane: NSH 0.9.0 lays a generic group directly above the conversation
 viewport an order of magnitude slower (the long-conversation TUI guard), so the
-shell's columns carry the same splitter semantics through the kit's grip and
-bindings instead of a second container.
+columns carry the same splitter semantics through the kit's grip and bindings
+instead of a second container.
 
-Intended contract (narrower than "all three columns adjustable at every
-width"): the chapter rail is adjustable in the wide band (≥1280). In 1025–1279
-it is the reference's fixed 60px compact rail, with no grip: the conversation
-needs the width, and resizing a 60px icon rail would only cost it.
+Intended contract: both content columns are adjustable wherever they are
+columns (the list at ≥768, the right pane above 1024); the NativeShell primary
+sidebar follows its own collapse/drawer rules and is not a content splitter.
 
 ## Requirements
 
-### Requirement: One splitter behavior across the three columns
+### Requirement: One splitter behavior across the content columns
 
-Every adjustable column MUST expose the same behavior, whether a shell panel
-or a content splitter: pointer drag; a
+Every adjustable content column MUST expose the same behavior: pointer drag; a
 focusable grip with `role="adjustable"` and an accessible name and value;
 keyboard steps while the grip has the focus; a reset on a double click/tap on
 the grip's own center; and width persistence under one `keel:pane:*` key per
@@ -53,9 +56,9 @@ through `useMotion()`; the width itself is the core's to move.
 
 #### Scenario: Double-click reset
 
-- **GIVEN** the chapter rail has been dragged away from its default
+- **GIVEN** the right status pane has been dragged away from its default
 - **WHEN** the user double-clicks its grip's center
-- **THEN** the rail returns to its default width and the stored width is the
+- **THEN** the pane returns to its default share and the stored width is the
   default again
 
 #### Scenario: The grip's center is reachable
@@ -83,75 +86,76 @@ capability-neutral: no `can()` gate and no server read. A commit writes; a
 group resize never writes. A restore never invents a width outside the
 column's range.
 
-The shell's rail width MUST be restored before its mount auto-collapse policy
+The right pane's width MUST be restored before the content auto-collapse policy
 judges the layout.
 
 #### Scenario: Reload keeps the width
 
-- **GIVEN** the chapter rail was dragged to 260px
+- **GIVEN** the right status pane was dragged to 300px
 - **WHEN** the app is reloaded
-- **THEN** the rail mounts at 260px before the first drag
+- **THEN** the pane mounts at 300px before the first drag
 - **AND** the width comes from `Storage` (localStorage on the web)
 - **AND** a drag end, keyboard step or reset wrote it; a breakpoint trip did not
 
 #### Scenario: Capability-neutral
 
 - **WHEN** the caller has no plugin, board or share capabilities
-- **THEN** the three columns still restore their stored widths
+- **THEN** the content columns still restore their stored widths
 
-#### Scenario: breakpoint trip keeps the rail open
+#### Scenario: breakpoint trip keeps the pane open
 
-- **GIVEN** the reader's rail is at 240px and the conversation has enough room
-- **WHEN** a breakpoint trip remounts the rail and the auto-collapse policy runs
-- **THEN** the policy judges the restored 240px width, not the 45% default
-- **AND** the rail and sidebar stay open
+- **GIVEN** the reader's right pane is at 300px and the conversation has enough room
+- **WHEN** a breakpoint trip remounts the pane and the auto-collapse policy runs
+- **THEN** the policy judges the restored 300px width, not the 45% default
+- **AND** the pane stays open when the conversation keeps its 480px floor
 
-### Requirement: Four breakpoints, the rail's fit gate, and the container rules
+### Requirement: Four breakpoints, the rail's fit gate, and the content rules
 
 The kit MUST name the four breakpoints (1280, 1024, 768, 390) in constants. The
-container's own rule is: the rail is a column above 1024, the secondary above
-768, the left navigation never. The app's rail gate is the named 1024 breakpoint
-(strictly above it): at 1025 the chapter rail is the compact 60px form, so the
-four floors fit and the rail's own room keeps the conversation at its 320px.
+workspace content rule is: the list column is a column from 768 up, the right
+status pane above 1024 (the app's `sidePaneFits`), and below 768 the page is one
+column. NativeShell's primary sidebar/mobile nav follows its own breakpoints and
+collapse/drawer rules; it is not a content splitter.
 
-#### Scenario: 1025–1279 keeps the compact left rail (intended contract)
+#### Scenario: 1025–1279 keeps the right status pane (fit gate)
 
 - **GIVEN** the viewport is 1100
-- **WHEN** the books chrome lays out
-- **THEN** the chapter rail is the compact 60px navigation with no grip; the
-  container's left column is mounted in the wide band only. The session list
-  and the rail remain the columns they were
+- **WHEN** the workspace opens a session and the reader opens the right pane
+- **THEN** the right pane is a content column with its grip; the list column and
+  the conversation keep their token floors. NativeShell's primary sidebar shows
+  its own full/drawer form
 
 #### Scenario: 1024 hides the right rail
 
 - **WHEN** the viewport is 1024 or narrower
-- **THEN** the extension rail is not a column (no splitter, no width) even
+- **THEN** the right status pane is not a column (no splitter, no width) even
   though the user left it open at a wider viewport
 
-#### Scenario: 768 keeps the secondary navigation
+#### Scenario: 768 keeps the session-list column
 
 - **WHEN** the viewport is exactly 768
-- **THEN** the secondary navigation is a column; at 767 it collapses and the
-  workspace is the existing single column
+- **THEN** the WorkNavigation content column is a column; at 767 the workspace
+  content is one column (the app's list/chat switch)
 
-#### Scenario: 390 keeps the left navigation
+#### Scenario: 390 is one content column
 
 - **WHEN** the viewport is 390
-- **THEN** the left navigation is still reachable (the books shell's bottom
-  bar), the secondary navigation is collapsed and the right rail is absent
+- **THEN** NativeShell shows the phone bottom nav (3 tabs + More), the workspace
+  content is one column, and the right status pane is absent
 
 ### Requirement: Hidden rails take no width and trips leave no phantom splitters
 
-The left navigation MUST NOT collapse to nothing at any breakpoint. A hidden
-rail MUST NOT take layout width and MUST leave no splitter behind. Crossing a
-band MUST NOT leave phantom splitters: the splitter count and the pane
-geometry before a same-page viewport trip equal those after the return.
+The workspace session-list column MUST NOT collapse to nothing at any
+breakpoint (no strip in S2-C). A hidden right pane MUST NOT take layout width
+and MUST leave no splitter behind. Crossing a band MUST NOT leave phantom
+splitters: the splitter count and the pane geometry before a same-page viewport
+trip equal those after the return.
 
 #### Scenario: A trip returns the same layout
 
-- **GIVEN** 1280 with all three boundaries and the rail at 240px
+- **GIVEN** 1280 with the list column and an open right pane at 240px
 - **WHEN** the viewport goes to 1023 and back to 1280
-- **THEN** the splitter count and the pane widths return, the rail is full
+- **THEN** the splitter count and the pane widths return, the pane is full
   height, and no column's right edge passes the viewport
 
 ### Requirement: Sizes come from tokens
