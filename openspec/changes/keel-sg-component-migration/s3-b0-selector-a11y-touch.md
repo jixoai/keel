@@ -3,10 +3,10 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v1.11.1`** (`fa024ff6…`, additive on v1.10.1 `825d6e92…`); its v1.10.0
+**`sg-v1.11.1`** (`fa024ff6…`, patch on v1.11.0; v1.11.0 additive on v1.10.1 `825d6e92…`); its v1.10.0
 additive `Editor`/`RichEditor`/`TextView`, `SplitView`/`DockArea`/`NavStack`/
 `NavPage`/`TitleBar`, Accordion parts and `Menu` + Input/Textarea host-prop
-follow-ups, its v1.10.1 contrast/platform-layout follow-ups, and its v1.11.1
+follow-ups, its v1.10.1 contrast/platform-layout follow-ups, its v1.11.0
 additive `PageStack` clone anchor (`cloneTop`/`settleSelection`) and `Command`
 props (`onCancel`/`autoFocus`/`loading`/`searchPrefix`/`searchSuffix`) do not
 change these selector rules for the B1–B4 set (NavStack/NavPage remain exported

@@ -317,7 +317,7 @@ cleanup.
   `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`, and the
   `sg-v1.10.1` bump (`feat/sg-v1.10.0-bump`) pinned `sg-v1.10.1`, and the
   `sg-v1.11.1` bump (`feat/sg-v1.11.0-bump`) now pins the latest released
-  upstream `sg-v1.11.1` (additive; no breaking change). B0 defines the per-batch upstream
+  upstream `sg-v1.11.1` (v1.11.0 additive + v1.11.1 patch; no breaking change). B0 defines the per-batch upstream
   check/register (`s3-b0-retained-upstream-register.md`); no unpinned commit
   is allowed. A batch whose counterpart is reworked upstream moves to waiting.
 

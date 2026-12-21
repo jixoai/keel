@@ -5,7 +5,7 @@ then-pinned `third_party/nsh-solid-glass` at **`sg-v1.8.1`** (`312ad02`). The
 upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 (unchanged between `sg-v1.7.0` and `sg-v1.8.1`; also unchanged through pinned
 `sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.1`). The current pin is `sg-v1.11.1`
-(`fa024ff6…`, additive on `sg-v1.10.1`); the baseline
+(`fa024ff6…`, patch on v1.11.0; v1.11.0 additive on `sg-v1.10.1`); the baseline
 numbers below remain the B0 snapshot.
 
 ## Commands and observed results
