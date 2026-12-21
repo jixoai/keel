@@ -1,4 +1,4 @@
-import { Clipboard, ErrorBoundary, Scroll, Text, UrlScheme, View, setColorScheme, signal, windowSize, type JSX, type ViewRef } from "nsh";
+import { Clipboard, ErrorBoundary, Scroll, Text, UrlScheme, View, effect, setColorScheme, signal, windowSize, type JSX, type ViewRef } from "nsh";
 import { Button } from "../../src/ui/kit/components/button";
 import { Input } from "../../src/ui/kit/components/input";
 import { Select } from "../../src/ui/kit/components/select";
@@ -528,12 +528,17 @@ export function CanvasCard(props: { entry: PreviewEntry; focused?: boolean; onLa
 export const isUnsafeLayout = (_entry: PreviewEntry) => false;
 const isLiveEntry = (_entry: PreviewEntry) => true;
 
-export function ComponentsCanvas(props: { previewRegistry?: Record<string, unknown> } = {}) {
+export function ComponentsCanvas(props: { previewRegistry?: Record<string, unknown>; section?: () => PreviewSection | "all" } = {}) {
   const initialRawUrl = UrlScheme.url();
   const initialParsedUrl = new URL(initialRawUrl ?? "/", "http://local");
   const initialOverlayControl = parseOverlayControl(initialParsedUrl.search);
   const theme = signal<"dark" | "light">(canvasSchemeFromSearch(initialParsedUrl.search));
   setColorScheme(theme());
+  // S2-D: the review shell's section rail drives which groups the canvas
+  // mounts. Without the prop (standalone canvas/tests) every group shows.
+  const sectionScope = (): PreviewSection | "all" => props.section ? props.section() : "all";
+  const visibleGroups = () => sectionScope() === "all" ? CANVAS_GROUPS : CANVAS_GROUPS.filter((group) => group.section === sectionScope());
+  const visibleEntries = () => COMPONENTS_MANIFEST.filter((entry) => visibleGroups().some((group) => group.id === entryGroup(entry)));
   const overlayControl = signal<PreviewOverlayControl>(initialOverlayControl);
   const overlayTarget = signal<PreviewOverlayName>(PREVIEW_OVERLAY_NAMES.find((name) => initialOverlayControl[name] !== undefined) ?? "Dialog");
   const overlayUrlText = signal(`${initialParsedUrl.pathname}${initialParsedUrl.search}${initialParsedUrl.hash}` || "/");
@@ -632,10 +637,23 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     stateId.set("default");
     variantId.set(entry?.variants[0]?.id ?? "no-variants");
   };
-  /** Next/previous card navigation: wraps through the canonical manifest order and always centers at readable scale. */
-  const stepCard = (direction: -1 | 1) => focusEntry(COMPONENTS_MANIFEST[cardStepIndex(COMPONENTS_MANIFEST.findIndex((entry) => entry.id === focusId()), direction, COMPONENTS_MANIFEST.length)].id);
-  const reset = () => focusEntry(COMPONENTS_MANIFEST[0].id);
+  /** Next/previous card navigation: wraps through the visible section's manifest order and always centers at readable scale. */
+  const stepCard = (direction: -1 | 1) => {
+    const entries = visibleEntries();
+    if (entries.length === 0) return;
+    focusEntry(entries[cardStepIndex(entries.findIndex((entry) => entry.id === focusId()), direction, entries.length)].id);
+  };
+  const reset = () => { const first = visibleEntries()[0]; if (first) focusEntry(first.id); };
   const fit = () => { focusOnLayout.set(null); fitOnLayout.set(true); fitMode.set(true); focusId.set(null); focusHint.set(null); query.set(""); camera.set(fitCamera(world(), viewport(), cameraOrigin())); };
+  // A rail section change filters the world; drop a focus that is no longer
+  // mounted and return to the overview instead of keeping a stale inspector.
+  let lastSection = sectionScope();
+  effect(() => {
+    const scope = sectionScope();
+    if (scope === lastSection) return;
+    lastSection = scope;
+    fit();
+  });
   // Escape 的 keydown 在 web host 会被已挂载浮层预览的 overlay 取消绑定抢先消费；keyup 不受 keymap 影响，故背景面在释放时回总览。
   const capture = signal<GestureCapture | null>(null);
   // 相机包裹层自身在 viewport 内的布局原点（top/left: space.lg）。onLayout 未经 transform，量到的值优先；常量只是样式的镜像。
@@ -710,37 +728,37 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   };
   const endGesture = () => capture.set(null);
   const entriesByGroup = entriesInCanvasGroup;
-  const matches = () => { const needle = query().trim().toLowerCase(); return needle ? COMPONENTS_MANIFEST.filter((entry) => entry.id.toLowerCase().includes(needle) || (entry.aliases ?? []).some((alias) => alias.toLowerCase().includes(needle))) : COMPONENTS_MANIFEST; };
+  const matches = () => { const needle = query().trim().toLowerCase(); const entries = visibleEntries(); return needle ? entries.filter((entry) => entry.id.toLowerCase().includes(needle) || (entry.aliases ?? []).some((alias) => alias.toLowerCase().includes(needle))) : entries; };
   /** Search Enter: jump to the first match when there is one; with no match the world, camera and query stay exactly as they are (the no-results row owns the recovery copy). */
   const submitSearch = () => { const first = matches()[0]; if (first) focusEntry(first.id); };
   /** Clear search recovery: clear the query without touching the camera (Fit stays Fit, a manual view keeps its center). */
   const clearSearch = () => query.set("");
   const groupLabel = canvasGroupLabel;
-  const focusedEntry = () => { const id = focusId(); return id ? COMPONENTS_MANIFEST.find((candidate) => candidate.id === id) ?? null : null; };
+  const focusedEntry = () => { const id = focusId(); if (!id) return null; const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === id) ?? null; return entry && visibleGroups().some((group) => group.id === entryGroup(entry)) ? entry : null; };
   const supportedStates = (entry: PreviewEntry | null) => entry ? PREVIEW_STATES.filter((id) => entry.support[id].supported) : [];
   const compact = () => windowSize().width < 768;
   const status = () => {
     const needle = query().trim();
     if (needle) { const count = matches().length; return count === 0 ? `搜索 “${needle}” · 0 个匹配` : `搜索 “${needle}” · ${count} 个匹配 · Enter 跳到首个结果`; }
-    const focused = focusId();
-    if (focused) { const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === focused); if (entry) { const hint = focusHint(); const hintText = `${hint?.requiresHorizontalPan ? " · 横向拖动查看右侧" : ""}${hint?.requiresVerticalPan ? " · 纵向拖动查看下方" : ""}`; return `已聚焦 · ${entry.id} · ${groupLabel(entryGroup(entry))} · ${Math.round(camera().scale * 100)}%${hintText}`; } }
+    const focused = focusedEntry();
+    if (focused) { const hint = focusHint(); const hintText = `${hint?.requiresHorizontalPan ? " · 横向拖动查看右侧" : ""}${hint?.requiresVerticalPan ? " · 纵向拖动查看下方" : ""}`; return `已聚焦 · ${focused.id} · ${groupLabel(entryGroup(focused))} · ${Math.round(camera().scale * 100)}%${hintText}`; }
     // No resize prose here on purpose: the status line's height feeds the viewport height, so reporting a resize in it would re-measure the very geometry the row asserts. The capture reads the geometry from the DOM instead.
-    return `浏览 · ${COMPONENTS_MANIFEST.length} 个组件 · ${CANVAS_GROUPS.length} 组 · 拖拽画布、搜索或按组浏览${surfaceFocused() ? " · 键盘已聚焦背景" : ""}`;
+    return `浏览 · ${visibleEntries().length} 个组件 · ${visibleGroups().length} 组 · 拖拽画布、搜索或按组浏览${surfaceFocused() ? " · 键盘已聚焦背景" : ""}`;
   };
   /** Next/previous card buttons, beside Fit/Reset: same centering as search and keyboard, and the status keeps naming the focused card. `canvas-nav-*` never collides with the `canvas-card-*` card inventory the capture counts. */
   const previousControl = <Button testID="canvas-nav-previous" size="sm" variant="ghost" icon="chevron-left" accessibilityLabel="上一张卡" tooltip={<Text style={{ color: color.popoverForeground }}>上一张卡 · 键盘 [</Text>} onPress={() => stepCard(-1)} />;
   const nextControl = <Button testID="canvas-nav-next" size="sm" variant="ghost" icon="chevron-right" accessibilityLabel="下一张卡" tooltip={<Text style={{ color: color.popoverForeground }}>下一张卡 · 键盘 ]</Text>} onPress={() => stepCard(1)} />;
-  const totalCount = COMPONENTS_MANIFEST.length;
-  const liveCount = COMPONENTS_MANIFEST.filter(isLiveEntry).length;
+  const totalCount = visibleEntries().length;
+  const liveCount = visibleEntries().filter(isLiveEntry).length;
   const blockedCount = totalCount - liveCount;
   const searching = () => query().trim() !== "";
-  const activeGroup = () => { const focused = focusId(); const entry = focused ? COMPONENTS_MANIFEST.find((candidate) => candidate.id === focused) : null; return entry ? entryGroup(entry) : null; };
+  const activeGroup = () => { const entry = focusedEntry(); return entry ? entryGroup(entry) : null; };
   return <View testID="canvas-root" accessibilityLabel={`canvas preview-local theme ${theme()}`} style={{ flex: 1, backgroundColor: color.background }}>
     <View testID="canvas-toolbar" style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.sm, gap: space.sm, borderBottomWidth: 1, borderColor: color.border, backgroundColor: color.panel }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
         <View style={{ flex: 1, minWidth: 200, gap: space.xxs }}>
           <Text style={{ fontSize: typeScale.lg, fontWeight: weight.bold, color: color.foreground }}>Components Preview</Text>
-          <Text testID="canvas-summary" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${totalCount} 个组件 · ${CANVAS_GROUPS.length} 组 · ${liveCount} live · ${blockedCount} blocked`}</Text>
+          <Text testID="canvas-summary" style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${totalCount} 个组件 · ${visibleGroups().length} 组 · ${liveCount} live · ${blockedCount} blocked`}</Text>
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs }}>
           <Button testID="canvas-theme-toggle" size="sm" variant="ghost" label={`主题 ${theme()}`} onPress={toggleTheme} />
@@ -761,7 +779,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
         </View>
         <If when={matches().length > 0} else={<Text testID="canvas-focus-empty" style={{ fontSize: typeScale.sm, color: color.warning }}>{`无匹配 · ${totalCount} 个组件保持挂载 · 清空搜索可继续浏览`}</Text>}>
           <Scroll testID="canvas-focus-index" horizontal scrollbar={false} style={{ maxHeight: 32, flex: 1, minWidth: 160 }} contentStyle={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-            <If when={searching()} else={<View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>{CANVAS_GROUPS.map((group) => <Button testID={`canvas-group-jump-${group.id}`} size="sm" variant={activeGroup() === group.id ? "secondary" : "ghost"} label={`${group.label} · ${entriesByGroup(group.id).length}`} accessibilityLabel={`跳到 ${group.label}`} onPress={() => { const first = entriesByGroup(group.id)[0]; if (first) focusEntry(first.id); }} />)}</View>}>
+            <If when={searching()} else={<View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>{visibleGroups().map((group) => <Button testID={`canvas-group-jump-${group.id}`} size="sm" variant={activeGroup() === group.id ? "secondary" : "ghost"} label={`${group.label} · ${entriesByGroup(group.id).length}`} accessibilityLabel={`跳到 ${group.label}`} onPress={() => { const first = entriesByGroup(group.id)[0]; if (first) focusEntry(first.id); }} />)}</View>}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>{matches().map((entry) => <Button testID={`canvas-focus-item-${entry.id}`} size="sm" variant={focusId() === entry.id ? "secondary" : "outline"} label={entry.id} accessibilityLabel={`居中 ${entry.id}`} onPress={() => focusEntry(entry.id)} />)}</View>
             </If>
           </Scroll>
@@ -810,7 +828,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onWheel={onWheel} onPinch={onPinch} onStartShouldSetResponder={() => false} onMoveShouldSetResponder={(_event, gesture) => gesture.numberActiveTouches >= 2 || Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6} onResponderGrant={beginGesture} onResponderMove={moveGesture} onResponderRelease={endGesture} onResponderTerminate={endGesture} onKeyDown={onCameraKey} onKeyUp={(event) => { if (event.key === "Escape") fit(); }} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
       <View onLayout={(event) => { frames.camera = event.bounds; }} style={{ position: "absolute", top: space.lg, left: space.lg, zIndex: 1, pointerEvents: "box-none", transformOrigin: "top left", transform: [{ translateX: camera().panX }, { translateY: camera().panY }, { scale: camera().scale }] }}>
         <View testID="canvas-world" style={{ width: CANVAS_WORLD_BOUNDS.width, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none" }} onLayout={(event) => { frames.world = event.bounds; world.set({ width: event.bounds.size.width, height: event.bounds.size.height }); worldMeasured.set(true); }}>
-          {CANVAS_GROUPS.map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
+          {visibleGroups().map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
               <View style={{ width: 3, height: typeScale.lg, borderRadius: radius.pill, backgroundColor: color.primary }} />
               <Text style={{ fontSize: typeScale.xl, fontWeight: weight.bold, color: color.foreground }}>{group.label}</Text>
