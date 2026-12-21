@@ -1,0 +1,4565 @@
+{
+  "change": "keel-sg-component-migration",
+  "slice": "dependency bump visual smoke — sg-v1.10.1 -> sg-v1.11.1 app shell (#528 #519)",
+  "ownerRule": "sg-v1.11.1 consumed as-is (Owner 2026-12-19); no product component migrated in the bump.",
+  "generatedAt": "2026-12-21T05:40:28.124Z",
+  "codeCommit": "b8c4dbc3525caed7ec7c4a308a9cfadcb4138ca4",
+  "baseCommit": "11877e7273b0bee80b281752fec72676dddb9f3c",
+  "diffBaseCommit": "11877e72",
+  "sourceDirtyAtCapture": [],
+  "builds": {
+    "before": {
+      "commit": "11877e7273b0bee80b281752fec72676dddb9f3c",
+      "label": "pre-bump packaged web (main 11877e72, sg-v1.10.1)",
+      "package": {
+        "sha256": "f0ad84acea5d16c2f74821a841b7b4942ea8ce87bd40b049b142da2d97f33309",
+        "files": 83
+      }
+    },
+    "after": {
+      "commit": "b8c4dbc3525caed7ec7c4a308a9cfadcb4138ca4",
+      "label": "post-bump packaged web (sg-v1.11.1)",
+      "package": {
+        "sha256": "27e14030a64a37e67f4d3b0ee36d23ca365b84ec6162ac99a8ad51b915fd30a5",
+        "files": 83
+      }
+    }
+  },
+  "matrix": {
+    "viewports": [
+      "390x844",
+      "768x1024",
+      "1024x768",
+      "1440x900"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "locales": [
+      "zh"
+    ],
+    "screens": [
+      "workspace"
+    ]
+  },
+  "visualAuditDefinition": "UNCOVERED follows visual-audit.md: every changed file has a before/after pair or an explicit exemption (test/tool/config/documentation, comment-only, deleted/unreachable); evidence outputs are excluded.",
+  "residuals": {
+    "capturedHosts": [
+      "headless Chrome web package (before: main 11877e72 on sg-v1.10.1; after: bump head on sg-v1.11.1)"
+    ],
+    "scope": "Dependency-bump visual smoke only: app-shell matrix 390/768/1024/1440 x light/dark (zh-CN, workspace). No product screen/component pixels changed in the bump; a full S2/S3 E2E is out of scope for a dependency bump.",
+    "windowsMica": {
+      "status": "UNVERIFIED",
+      "reason": "sg-v1.9.0 added the Windows 11 Mica NativeShell path (windowBackdrop='window' + floatingWindowChrome(), requires floatingCanvas + nativeGlass=true + platform.os==='windows'). Keel passes nativeGlass={false} (opaque window) and no floatingCanvas/windowBackdrop, so the Mica path is not reached by the product shell. No Windows capture runner exists for the web evidence path (CI test-windows is a Go compile/unit job, not a UI capture host); Windows Mica remains unverified on a Windows host."
+    },
+    "nativeHosts": {
+      "status": "DOCUMENTED_NOT_CAPTURED",
+      "reason": "macOS/Windows/iOS native AppKit/Win32/UIKit hosts are outside headless Chrome; the web package captures the same token-fallback shell branch (nativeGlass={false})."
+    },
+    "buildCommands": [
+      "(cd <before-worktree>/web && nsh package --target web -o <builds>/before)  # before = origin/main 11877e72 on sg-v1.10.1",
+      "(cd <bump-worktree>/web && nsh package --target web -o <builds>/after)  # after = bump head on sg-v1.11.1"
+    ],
+    "bundleMarker": {
+      "note": "The packaged app never reads SG_VERSION (only the smoke harness does), so the literal '1.11.1' is tree-shaken out of the app bundle. The script verifies the string marker `native-more-grabber` (NativeShell More-sheet grabber testID, new in sg-v1.11.0 and unchanged in v1.11.1) is present in the after bundle and absent in the before bundle; the v1.10.1 string markers (`native-mobile-ramp`, `windowBackdrop`, 40% Mica wash) are present in both. Minifier-renamed identifiers (cloneTop/settleSelection) are not string markers and are verified by the solid-glass smoke test (exports + behaviour) instead; the new Command props are not smoke-tested (verified upstream in src/sg/kit/command.test.tsx and by barrel typing). report.bundleCheck records the scan."
+    },
+    "knownLimitations": [
+      "Theme and nsh runtime pins are unchanged (theme sha256 3b0eb72b...; nsh 0.10.1 b799cb0; web/nsh.lock unchanged); the captured workspace shell path is expected to be identical before/after (no product source change; v1.11.0 PageStack clone anchor is in the classic-scroll mode where the shell passes scrollY, while Keel's product NativeShell uses contentMode='fill' and passes no scrollY; Command prop defaults are unchanged and Keel's kit Command is still nsh/base; Overview/Kit/zh changes are demo/Preview only and not imported by the app; v1.11.1 touches src/sg only in version.ts and demo/docs). The report asserts it with one parity assertion per before capture (8 pairs; both images must be present and byte-identical; a pair that differs fails the run).",
+      "v1.11.0 PageStack clone anchor + Command props (carried unchanged in v1.11.1) are verified upstream (345/345 tests in v1.11.1; App.test.tsx anchored-clone test; src/sg/kit/command.test.tsx) and the barrel typing compiles through web/src/ui/solid-glass.ts (`nsh check`); the Keel solid-glass smoke test asserts cloneTop/settleSelection only (no Command reference in the smoke test/harness). No product screen renders sg Command yet (S3 B4 PR #561 migrates the adapter and was captured on sg-v1.10.1; the Command props are a B4 follow-up).",
+      "A page rendered in classic-scroll mode (AppShell/UnifiedShell/NativeShell with contentMode default) is not Keel's product shell path (product routes use contentMode='fill'); that clone-anchor visual is not captured here.",
+      "All changed files in the bump are dependency/docs/tests/tooling; the submodule pin itself is visual-covered by the app-shell pairs and the rest carry explicit type-1 exemptions. Windows Mica and native hosts remain unverified (inherited residual).",
+      "Capture baseline drift from the prior bump: the before base is origin/main 11877e72 (v0.29.0 + S2-B), so App.tsx now passes NativeShell secondaryNav on the settings route only; the v1.10.1 capture script (base 59b290fd, pre-S2-B) asserted noSecondaryNav. This script asserts the current settings-only contract instead; it is a baseline update, not a product change."
+    ]
+  },
+  "staticAudit": {
+    "nshWindow": {
+      "titleBar": {
+        "style": "hidden",
+        "height": 44,
+        "controls": "system"
+      },
+      "ok": true
+    },
+    "appNativeShell": {
+      "usesNativeShell": true,
+      "contentModeFill": true,
+      "nativeGlassFalse": true,
+      "forceMobileRule": true,
+      "appearanceToggle": true,
+      "secondaryNavOnlySettings": true,
+      "noOldSystemBarCall": true,
+      "noWindowMaterial": true
+    },
+    "sgAsIs": {
+      "nativeShellPath": "third_party/nsh-solid-glass/src/sg/native-shell.tsx",
+      "overlayHeaderPresent": true,
+      "scrollTopClearance": true,
+      "topRampCoversHeader": true,
+      "version": "1.11.1"
+    }
+  },
+  "bundleCheck": {
+    "before": {
+      "markers": {
+        "native-mobile-ramp": 1,
+        "windowBackdrop": 1,
+        "40%, transparent": 1
+      },
+      "hasV110Marker": true,
+      "hasV111Marker": false
+    },
+    "after": {
+      "markers": {
+        "native-more-grabber": 1,
+        "native-mobile-ramp": 1,
+        "windowBackdrop": 1,
+        "40%, transparent": 1
+      },
+      "hasV110Marker": true,
+      "hasV111Marker": true
+    }
+  },
+  "assertions": [
+    {
+      "name": "before/workspace/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=153 lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "before/workspace/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/workspace/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "before/workspace/390/light/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "before/workspace/390/light/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844}"
+    },
+    {
+      "name": "before/workspace/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/workspace/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/workspace/390/light/zh: toolbar has built-in appearance control",
+      "pass": true,
+      "detail": "labels=工作台|切换到深色主题"
+    },
+    {
+      "name": "before/workspace/390/light/zh: 390 toolbar controls fit inside viewport",
+      "pass": true,
+      "detail": "toolbarOverflow=false buttons=[{\"label\":\"工作台\",\"left\":44,\"right\":339,\"width\":295,\"height\":17},{\"label\":\"切换到深色主题\",\"left\":347,\"right\":378,\"width\":31,\"height\":31}]"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=153 lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844}"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: toolbar has built-in appearance control",
+      "pass": true,
+      "detail": "labels=工作台|切换到浅色主题"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: 390 toolbar controls fit inside viewport",
+      "pass": true,
+      "detail": "toolbarOverflow=false buttons=[{\"label\":\"工作台\",\"left\":44,\"right\":339,\"width\":295,\"height\":17},{\"label\":\"切换到浅色主题\",\"left\":347,\"right\":378,\"width\":31,\"height\":31}]"
+    },
+    {
+      "name": "before/workspace/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=137 lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "before/workspace/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/workspace/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "before/workspace/768/light/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "before/workspace/768/light/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024}"
+    },
+    {
+      "name": "before/workspace/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/workspace/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/768/light/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "before/workspace/768/light/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "before/workspace/768/light/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "before/workspace/768/light/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "before/workspace/768/light/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":980,\"width\":176,\"height\":36,\"right\":184,\"bottom\":1016} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":932,\"right\":184,\"bottom\":976}"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=137 lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024}"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":980,\"width\":176,\"height\":36,\"right\":184,\"bottom\":1016} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":932,\"right\":184,\"bottom\":976}"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=275 lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768}"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":724,\"width\":176,\"height\":36,\"right\":184,\"bottom\":760} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":676,\"right\":184,\"bottom\":720}"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=275 lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768}"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":724,\"width\":176,\"height\":36,\"right\":184,\"bottom\":760} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":676,\"right\":184,\"bottom\":720}"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=275 lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900}"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":856,\"width\":176,\"height\":36,\"right\":184,\"bottom\":892} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":808,\"right\":184,\"bottom\":852}"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=275 lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900}"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":856,\"width\":176,\"height\":36,\"right\":184,\"bottom\":892} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":808,\"right\":184,\"bottom\":852}"
+    },
+    {
+      "name": "after/workspace/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=153 lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "after/workspace/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/workspace/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "after/workspace/390/light/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "after/workspace/390/light/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844}"
+    },
+    {
+      "name": "after/workspace/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/workspace/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/workspace/390/light/zh: toolbar has built-in appearance control",
+      "pass": true,
+      "detail": "labels=工作台|切换到深色主题"
+    },
+    {
+      "name": "after/workspace/390/light/zh: 390 toolbar controls fit inside viewport",
+      "pass": true,
+      "detail": "toolbarOverflow=false buttons=[{\"label\":\"工作台\",\"left\":44,\"right\":339,\"width\":295,\"height\":17},{\"label\":\"切换到深色主题\",\"left\":347,\"right\":378,\"width\":31,\"height\":31}]"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=153 lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844}"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: toolbar has built-in appearance control",
+      "pass": true,
+      "detail": "labels=工作台|切换到浅色主题"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: 390 toolbar controls fit inside viewport",
+      "pass": true,
+      "detail": "toolbarOverflow=false buttons=[{\"label\":\"工作台\",\"left\":44,\"right\":339,\"width\":295,\"height\":17},{\"label\":\"切换到浅色主题\",\"left\":347,\"right\":378,\"width\":31,\"height\":31}]"
+    },
+    {
+      "name": "after/workspace/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=137 lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "after/workspace/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/workspace/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "after/workspace/768/light/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "after/workspace/768/light/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024}"
+    },
+    {
+      "name": "after/workspace/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/workspace/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/768/light/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "after/workspace/768/light/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "after/workspace/768/light/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "after/workspace/768/light/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "after/workspace/768/light/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":980,\"width\":176,\"height\":36,\"right\":184,\"bottom\":1016} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":932,\"right\":184,\"bottom\":976}"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=137 lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024}"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":980,\"width\":176,\"height\":36,\"right\":184,\"bottom\":1016} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":932,\"right\":184,\"bottom\":976}"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=275 lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768}"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":724,\"width\":176,\"height\":36,\"right\":184,\"bottom\":760} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":676,\"right\":184,\"bottom\":720}"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=275 lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768}"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":724,\"width\":176,\"height\":36,\"right\":184,\"bottom\":760} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":676,\"right\":184,\"bottom\":720}"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=275 lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900}"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":856,\"width\":176,\"height\":36,\"right\":184,\"bottom\":892} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":808,\"right\":184,\"bottom\":852}"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=275 lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN expected=zh-CN"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true oldBar=false"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: wrapped route uses contentMode=fill",
+      "pass": true,
+      "detail": "fill=true outerScroll=false"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: fill page is bounded tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900}"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: sidebar nav starts at the panel top",
+      "pass": true,
+      "detail": "sidebarY=44 navY=44"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: overlay header is mounted at the panel top",
+      "pass": true,
+      "detail": "header={\"x\":8,\"y\":44,\"width\":176,\"height\":52,\"right\":184,\"bottom\":96} sidebarY=44"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: first nav row clears the overlaid header",
+      "pass": true,
+      "detail": "firstLabelTop=96 headerBottom=96"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: sidebar labels stay inside the sidebar bounds",
+      "pass": true,
+      "detail": "labels=[{\"label\":\"导航\",\"left\":8,\"right\":184,\"top\":96,\"bottom\":112},{\"label\":\"工作\",\"left\":8,\"right\":184,\"top\":114,\"bottom\":142},{\"label\":\"工作\",\"left\":42,\"right\":68,\"top\":120,\"bottom\":136},{\"label\":\"任务\",\"left\":8,\"right\":184,\"top\":144,\"bottom\":172},{\"label\":\"任务\",\"left\":42,\"right\":68,\"top\":150,\"bottom\":166},{\"label\":\"团队\",\"left\":8,\"right\":184,\"top\":174,\"bottom\":202},{\"label\":\"团队\",\"left\":42,\"right\":68,\"top\":180,\"bottom\":196},{\"label\":\"系统\",\"left\":8,\"right\":184,\"top\":214,\"bottom\":230},{\"label\":\"设置\",\"left\":8,\"right\":184,\"top\":232,\"bottom\":260},{\"label\":\"设置\",\"left\":42,\"right\":68,\"top\":238,\"bottom\":254}]"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: sidebar footer is below the nav viewport",
+      "pass": true,
+      "detail": "footer={\"x\":8,\"y\":856,\"width\":176,\"height\":36,\"right\":184,\"bottom\":892} nav={\"x\":8,\"y\":44,\"width\":176,\"height\":808,\"right\":184,\"bottom\":852}"
+    },
+    {
+      "name": "before/workspace/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "9f6014fd2b != 1ed5f4ea1e"
+    },
+    {
+      "name": "before/workspace/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7724 dark=0.0208"
+    },
+    {
+      "name": "before/workspace/390/zh: light luminance is bright",
+      "pass": true,
+      "detail": "light=0.7724"
+    },
+    {
+      "name": "before/workspace/390/zh: dark luminance is dark",
+      "pass": true,
+      "detail": "dark=0.0208"
+    },
+    {
+      "name": "before/workspace/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "de0b18c5ef != 8ab72bb2bf"
+    },
+    {
+      "name": "before/workspace/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7746 dark=0.0196"
+    },
+    {
+      "name": "before/workspace/768/zh: light luminance is bright",
+      "pass": true,
+      "detail": "light=0.7746"
+    },
+    {
+      "name": "before/workspace/768/zh: dark luminance is dark",
+      "pass": true,
+      "detail": "dark=0.0196"
+    },
+    {
+      "name": "before/workspace/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "4a7599da2c != b6224a6689"
+    },
+    {
+      "name": "before/workspace/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8004 dark=0.0252"
+    },
+    {
+      "name": "before/workspace/1024/zh: light luminance is bright",
+      "pass": true,
+      "detail": "light=0.8004"
+    },
+    {
+      "name": "before/workspace/1024/zh: dark luminance is dark",
+      "pass": true,
+      "detail": "dark=0.0252"
+    },
+    {
+      "name": "before/workspace/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "a1313d44c3 != 826830cda6"
+    },
+    {
+      "name": "before/workspace/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.801 dark=0.0175"
+    },
+    {
+      "name": "before/workspace/1440/zh: light luminance is bright",
+      "pass": true,
+      "detail": "light=0.801"
+    },
+    {
+      "name": "before/workspace/1440/zh: dark luminance is dark",
+      "pass": true,
+      "detail": "dark=0.0175"
+    },
+    {
+      "name": "after/workspace/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "9f6014fd2b != 1ed5f4ea1e"
+    },
+    {
+      "name": "after/workspace/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7724 dark=0.0208"
+    },
+    {
+      "name": "after/workspace/390/zh: light luminance is bright",
+      "pass": true,
+      "detail": "light=0.7724"
+    },
+    {
+      "name": "after/workspace/390/zh: dark luminance is dark",
+      "pass": true,
+      "detail": "dark=0.0208"
+    },
+    {
+      "name": "after/workspace/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "de0b18c5ef != 8ab72bb2bf"
+    },
+    {
+      "name": "after/workspace/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7746 dark=0.0196"
+    },
+    {
+      "name": "after/workspace/768/zh: light luminance is bright",
+      "pass": true,
+      "detail": "light=0.7746"
+    },
+    {
+      "name": "after/workspace/768/zh: dark luminance is dark",
+      "pass": true,
+      "detail": "dark=0.0196"
+    },
+    {
+      "name": "after/workspace/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "4a7599da2c != b6224a6689"
+    },
+    {
+      "name": "after/workspace/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8004 dark=0.0252"
+    },
+    {
+      "name": "after/workspace/1024/zh: light luminance is bright",
+      "pass": true,
+      "detail": "light=0.8004"
+    },
+    {
+      "name": "after/workspace/1024/zh: dark luminance is dark",
+      "pass": true,
+      "detail": "dark=0.0252"
+    },
+    {
+      "name": "after/workspace/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "a1313d44c3 != 826830cda6"
+    },
+    {
+      "name": "after/workspace/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.801 dark=0.0175"
+    },
+    {
+      "name": "after/workspace/1440/zh: light luminance is bright",
+      "pass": true,
+      "detail": "light=0.801"
+    },
+    {
+      "name": "after/workspace/1440/zh: dark luminance is dark",
+      "pass": true,
+      "detail": "dark=0.0175"
+    },
+    {
+      "name": "parity/workspace/390/light/zh: pre-bump and post-bump screenshots are identical (before and after both present)",
+      "pass": true,
+      "detail": "9f6014fd2b == 9f6014fd2b; luma 0.7724 == 0.7724"
+    },
+    {
+      "name": "parity/workspace/390/dark/zh: pre-bump and post-bump screenshots are identical (before and after both present)",
+      "pass": true,
+      "detail": "1ed5f4ea1e == 1ed5f4ea1e; luma 0.0208 == 0.0208"
+    },
+    {
+      "name": "parity/workspace/768/light/zh: pre-bump and post-bump screenshots are identical (before and after both present)",
+      "pass": true,
+      "detail": "de0b18c5ef == de0b18c5ef; luma 0.7746 == 0.7746"
+    },
+    {
+      "name": "parity/workspace/768/dark/zh: pre-bump and post-bump screenshots are identical (before and after both present)",
+      "pass": true,
+      "detail": "8ab72bb2bf == 8ab72bb2bf; luma 0.0196 == 0.0196"
+    },
+    {
+      "name": "parity/workspace/1024/light/zh: pre-bump and post-bump screenshots are identical (before and after both present)",
+      "pass": true,
+      "detail": "4a7599da2c == 4a7599da2c; luma 0.8004 == 0.8004"
+    },
+    {
+      "name": "parity/workspace/1024/dark/zh: pre-bump and post-bump screenshots are identical (before and after both present)",
+      "pass": true,
+      "detail": "b6224a6689 == b6224a6689; luma 0.0252 == 0.0252"
+    },
+    {
+      "name": "parity/workspace/1440/light/zh: pre-bump and post-bump screenshots are identical (before and after both present)",
+      "pass": true,
+      "detail": "a1313d44c3 == a1313d44c3; luma 0.801 == 0.801"
+    },
+    {
+      "name": "parity/workspace/1440/dark/zh: pre-bump and post-bump screenshots are identical (before and after both present)",
+      "pass": true,
+      "detail": "826830cda6 == 826830cda6; luma 0.0175 == 0.0175"
+    },
+    {
+      "name": "nsh.json window: hidden 44 + controls system + opaque + no controlsOffset",
+      "pass": true,
+      "detail": "{\"titleBar\":{\"style\":\"hidden\",\"height\":44,\"controls\":\"system\"},\"ok\":true}"
+    },
+    {
+      "name": "App NativeShell contract: usesNativeShell",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "App NativeShell contract: contentModeFill",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "App NativeShell contract: nativeGlassFalse",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "App NativeShell contract: forceMobileRule",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "App NativeShell contract: appearanceToggle",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "App NativeShell contract: secondaryNavOnlySettings",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "App NativeShell contract: noOldSystemBarCall",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "App NativeShell contract: noWindowMaterial",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "sg as-is: overlay header present in pinned NativeShell",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "sg as-is: scroll content has top clearance",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "sg as-is: top ramp covers the header height",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "sg as-is: pinned SG_VERSION is 1.11.1",
+      "pass": true,
+      "detail": "1.11.1"
+    },
+    {
+      "name": "after packaged bundle carries the marker new since sg-v1.11.0 (native-more-grabber) and the v1.10.1 markers",
+      "pass": true,
+      "detail": "{\"native-more-grabber\":1,\"native-mobile-ramp\":1,\"windowBackdrop\":1,\"40%, transparent\":1}"
+    },
+    {
+      "name": "before packaged bundle carries the v1.10.1 markers but lacks the marker new since sg-v1.11.0",
+      "pass": true,
+      "detail": "{\"native-mobile-ramp\":1,\"windowBackdrop\":1,\"40%, transparent\":1}"
+    },
+    {
+      "name": "changed files covered (UNCOVERED=0)",
+      "pass": true,
+      "detail": "0 uncovered"
+    },
+    {
+      "name": "source tree clean at capture",
+      "pass": true,
+      "detail": "no tracked changes"
+    }
+  ],
+  "summary": {
+    "captures": 16,
+    "specials": 0,
+    "assertions": 253,
+    "failed": 0,
+    "uncovered": [],
+    "changedFiles": 18
+  },
+  "changedFiles": [
+    {
+      "path": "NOTICE",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "documentation/tool: NOTICE; pin text updated to sg-v1.11.1",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Documentation; no product pixel surface."
+    },
+    {
+      "path": "design/PRODUCT-DESIGN.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "documentation/tool: design/PRODUCT-DESIGN.md; pin text updated to sg-v1.11.1",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Documentation; no product pixel surface."
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/design.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.11.1 pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Configuration/docs/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/proposal.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.11.1 pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Configuration/docs/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.11.1 pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Configuration/docs/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/s3-b0-lint-baseline.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.11.1 pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Configuration/docs/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/s3-b0-ownership.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.11.1 pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Configuration/docs/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/s3-b0-retained-upstream-register.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.11.1 pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Configuration/docs/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/s3-b0-selector-a11y-touch.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.11.1 pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Configuration/docs/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/specs/solid-glass-component-migration/spec.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.11.1 pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Configuration/docs/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-sg-component-migration/tasks.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-sg-component-migration --strict; retained/upstream register + design/proposal/spec/tasks updated for the sg-v1.11.1 pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Configuration/docs/spec change; no product pixels."
+    },
+    {
+      "path": "scripts/kit-disposition.mjs",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "kit-disposition --self-test + --web web: retained=5, migrating=33, waiting=1, clean",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Tooling/guard registry edit; no product pixel surface."
+    },
+    {
+      "path": "third_party/nsh-solid-glass",
+      "kind": "visual",
+      "screens": [
+        "workspace shell 390/768/1024/1440 x light/dark"
+      ],
+      "exemptionType": null,
+      "proof": "before/after screenshot pairs under shots/{before,after}/matrix/workspace-<viewport>-<theme>-zh.png",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Submodule pin sg-v1.10.1 (825d6e92) -> sg-v1.11.1 (fa024ff6; v1.11.0 additive PageStack clone anchor + Command props, v1.11.1 patch i18n scanner/demo/docs no API change), theme sha256 3b0eb72b... unchanged, nsh 0.10.1 unchanged; the app-shell matrix records/asserts before/after parity on the product path."
+    },
+    {
+      "path": "web/README.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "documentation/tool: web/README.md; pin text updated to sg-v1.11.1",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Documentation; no product pixel surface."
+    },
+    {
+      "path": "web/src/ui/kit/components/harness-s3-b0-prereq.tsx",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "test/harness path: web/src/ui/kit/components/harness-s3-b0-prereq.tsx; executed by the TUI suite/smoke on the new pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Test/harness-only change; no product pixel surface."
+    },
+    {
+      "path": "web/src/ui/kit/components/s3-b0-prereq.test.tsx",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "test/harness path: web/src/ui/kit/components/s3-b0-prereq.test.tsx; executed by the TUI suite/smoke on the new pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Test/harness-only change; no product pixel surface."
+    },
+    {
+      "path": "web/src/ui/kit/test/s3-b0-form-contract.ts",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "test/harness path: web/src/ui/kit/test/s3-b0-form-contract.ts; executed by the TUI suite/smoke on the new pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Test/harness-only change; no product pixel surface."
+    },
+    {
+      "path": "web/src/ui/solid-glass.smoke.test.tsx",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "test/harness path: web/src/ui/solid-glass.smoke.test.tsx; executed by the TUI suite/smoke on the new pin",
+      "registrant": "wedge1",
+      "date": "2026-12-21",
+      "note": "Test/harness-only change; no product pixel surface."
+    }
+  ],
+  "captures": [
+    {
+      "phase": "before",
+      "screen": "workspace",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/matrix/workspace-390-light-zh.png",
+      "facts": {
+        "textLength": 153,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "docScrollWidth": 390,
+        "docScrollHeight": 844,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": false,
+        "hasNativeMobileNav": true,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": false,
+        "hasSidebarFooter": false,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": true,
+        "fillRect": {
+          "x": 0,
+          "y": 44,
+          "width": 390,
+          "height": 800,
+          "right": 390,
+          "bottom": 844
+        },
+        "toolbarRect": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 44,
+          "right": 390,
+          "bottom": 44
+        },
+        "sidebarRect": null,
+        "navRect": null,
+        "overlayHeaderRect": null,
+        "sidebarFooterRect": null,
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": null,
+        "navLabels": [],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 44,
+            "right": 339,
+            "width": 295,
+            "height": 17
+          },
+          {
+            "label": "切换到深色主题",
+            "left": 347,
+            "right": 378,
+            "width": 31,
+            "height": 31
+          }
+        ],
+        "mobileNavRect": {
+          "x": 0,
+          "y": 790,
+          "width": 390,
+          "height": 54,
+          "right": 390,
+          "bottom": 844
+        },
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n工作\n任务\n团队\n更多"
+      },
+      "bytes": 46596,
+      "sha256": "9f6014fd2beb69d947cb7c10db5bafd54dd2af913a3b63f4b824947fc701c5d3",
+      "averageLuminance": 0.7724,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844
+    },
+    {
+      "phase": "before",
+      "screen": "workspace",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/matrix/workspace-390-dark-zh.png",
+      "facts": {
+        "textLength": 153,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "docScrollWidth": 390,
+        "docScrollHeight": 844,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": false,
+        "hasNativeMobileNav": true,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": false,
+        "hasSidebarFooter": false,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": true,
+        "fillRect": {
+          "x": 0,
+          "y": 44,
+          "width": 390,
+          "height": 800,
+          "right": 390,
+          "bottom": 844
+        },
+        "toolbarRect": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 44,
+          "right": 390,
+          "bottom": 44
+        },
+        "sidebarRect": null,
+        "navRect": null,
+        "overlayHeaderRect": null,
+        "sidebarFooterRect": null,
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": null,
+        "navLabels": [],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 44,
+            "right": 339,
+            "width": 295,
+            "height": 17
+          },
+          {
+            "label": "切换到浅色主题",
+            "left": 347,
+            "right": 378,
+            "width": 31,
+            "height": 31
+          }
+        ],
+        "mobileNavRect": {
+          "x": 0,
+          "y": 790,
+          "width": 390,
+          "height": 54,
+          "right": 390,
+          "bottom": 844
+        },
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n工作\n任务\n团队\n更多"
+      },
+      "bytes": 40345,
+      "sha256": "1ed5f4ea1e6e3ba68ed6c3a27167eebb36162675cf8e0f38f071405c965b8cf5",
+      "averageLuminance": 0.0208,
+      "minLuminance": 0.0033,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844
+    },
+    {
+      "phase": "before",
+      "screen": "workspace",
+      "viewport": "768",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/matrix/workspace-768-light-zh.png",
+      "facts": {
+        "textLength": 137,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 1024
+        },
+        "docScrollWidth": 768,
+        "docScrollHeight": 1024,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 576,
+          "height": 980,
+          "right": 768,
+          "bottom": 1024
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 576,
+          "height": 44,
+          "right": 768,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 980,
+          "right": 192,
+          "bottom": 1024
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 932,
+          "right": 184,
+          "bottom": 976
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 980,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 1016
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 932,
+          "clientHeight": 932
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 644,
+            "width": 442,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 652,
+            "right": 756,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 652,
+            "right": 684,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 652,
+            "right": 684,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 688,
+            "right": 720,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 706,
+            "right": 713,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 724,
+            "right": 756,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 64873,
+      "sha256": "de0b18c5ef3e04609c8f2fc1619995a730cbac7ccd6a3e68a2d107d37370953c",
+      "averageLuminance": 0.7746,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.9823,
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "phase": "before",
+      "screen": "workspace",
+      "viewport": "768",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/matrix/workspace-768-dark-zh.png",
+      "facts": {
+        "textLength": 137,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 1024
+        },
+        "docScrollWidth": 768,
+        "docScrollHeight": 1024,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 576,
+          "height": 980,
+          "right": 768,
+          "bottom": 1024
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 576,
+          "height": 44,
+          "right": 768,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 980,
+          "right": 192,
+          "bottom": 1024
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 932,
+          "right": 184,
+          "bottom": 976
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 980,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 1016
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 932,
+          "clientHeight": 932
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 644,
+            "width": 442,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 652,
+            "right": 756,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 652,
+            "right": 684,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 652,
+            "right": 684,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 688,
+            "right": 720,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 706,
+            "right": 713,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 724,
+            "right": 756,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 55630,
+      "sha256": "8ab72bb2bfa48f37cc66af60ef8628eb7ff7a339dcfaa59e19a1c4ebcfd2bd24",
+      "averageLuminance": 0.0196,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "phase": "before",
+      "screen": "workspace",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/matrix/workspace-1024-light-zh.png",
+      "facts": {
+        "textLength": 275,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1024,
+          "height": 768
+        },
+        "docScrollWidth": 1024,
+        "docScrollHeight": 768,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 832,
+          "height": 724,
+          "right": 1024,
+          "bottom": 768
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 832,
+          "height": 44,
+          "right": 1024,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 724,
+          "right": 192,
+          "bottom": 768
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 676,
+          "right": 184,
+          "bottom": 720
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 724,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 760
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 676,
+          "clientHeight": 676
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 900,
+            "width": 698,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 908,
+            "right": 1012,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 908,
+            "right": 940,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 908,
+            "right": 940,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 944,
+            "right": 976,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 962,
+            "right": 969,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 980,
+            "right": 1012,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 156390,
+      "sha256": "4a7599da2ccb31f49987baacbc7ecc8580fa3e2d2f3e601858d715442653db5b",
+      "averageLuminance": 0.8004,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "phase": "before",
+      "screen": "workspace",
+      "viewport": "1024",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/matrix/workspace-1024-dark-zh.png",
+      "facts": {
+        "textLength": 275,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1024,
+          "height": 768
+        },
+        "docScrollWidth": 1024,
+        "docScrollHeight": 768,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 832,
+          "height": 724,
+          "right": 1024,
+          "bottom": 768
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 832,
+          "height": 44,
+          "right": 1024,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 724,
+          "right": 192,
+          "bottom": 768
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 676,
+          "right": 184,
+          "bottom": 720
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 724,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 760
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 676,
+          "clientHeight": 676
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 900,
+            "width": 698,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 908,
+            "right": 1012,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 908,
+            "right": 940,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 908,
+            "right": 940,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 944,
+            "right": 976,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 962,
+            "right": 969,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 980,
+            "right": 1012,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 94062,
+      "sha256": "b6224a6689602b66d56d3ed11556bee97b3d46d37f35041b4c02964fc952f7a9",
+      "averageLuminance": 0.0252,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "phase": "before",
+      "screen": "workspace",
+      "viewport": "1440",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/before/matrix/workspace-1440-light-zh.png",
+      "facts": {
+        "textLength": 275,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "docScrollWidth": 1440,
+        "docScrollHeight": 900,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 1248,
+          "height": 856,
+          "right": 1440,
+          "bottom": 900
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 1248,
+          "height": 44,
+          "right": 1440,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 856,
+          "right": 192,
+          "bottom": 900
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 808,
+          "right": 184,
+          "bottom": 852
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 856,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 892
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 808,
+          "clientHeight": 808
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 1316,
+            "width": 1114,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 1324,
+            "right": 1428,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 1324,
+            "right": 1356,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 1324,
+            "right": 1356,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 1360,
+            "right": 1392,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 1378,
+            "right": 1385,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 1396,
+            "right": 1428,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 155517,
+      "sha256": "a1313d44c32b1a22ed474672c37be915674bf99290057fd1e9993dbc4d2d78eb",
+      "averageLuminance": 0.801,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "phase": "before",
+      "screen": "workspace",
+      "viewport": "1440",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/before/matrix/workspace-1440-dark-zh.png",
+      "facts": {
+        "textLength": 275,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "docScrollWidth": 1440,
+        "docScrollHeight": 900,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 1248,
+          "height": 856,
+          "right": 1440,
+          "bottom": 900
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 1248,
+          "height": 44,
+          "right": 1440,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 856,
+          "right": 192,
+          "bottom": 900
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 808,
+          "right": 184,
+          "bottom": 852
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 856,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 892
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 808,
+          "clientHeight": 808
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 1316,
+            "width": 1114,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 1324,
+            "right": 1428,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 1324,
+            "right": 1356,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 1324,
+            "right": 1356,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 1360,
+            "right": 1392,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 1378,
+            "right": 1385,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 1396,
+            "right": 1428,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 102569,
+      "sha256": "826830cda6dc80d1532bc732f6fc441f0e834040ddc39c85dcf652590298c1a1",
+      "averageLuminance": 0.0175,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "workspace",
+      "viewport": "390",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/matrix/workspace-390-light-zh.png",
+      "facts": {
+        "textLength": 153,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "docScrollWidth": 390,
+        "docScrollHeight": 844,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": false,
+        "hasNativeMobileNav": true,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": false,
+        "hasSidebarFooter": false,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": true,
+        "fillRect": {
+          "x": 0,
+          "y": 44,
+          "width": 390,
+          "height": 800,
+          "right": 390,
+          "bottom": 844
+        },
+        "toolbarRect": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 44,
+          "right": 390,
+          "bottom": 44
+        },
+        "sidebarRect": null,
+        "navRect": null,
+        "overlayHeaderRect": null,
+        "sidebarFooterRect": null,
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": null,
+        "navLabels": [],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 44,
+            "right": 339,
+            "width": 295,
+            "height": 17
+          },
+          {
+            "label": "切换到深色主题",
+            "left": 347,
+            "right": 378,
+            "width": 31,
+            "height": 31
+          }
+        ],
+        "mobileNavRect": {
+          "x": 0,
+          "y": 790,
+          "width": 390,
+          "height": 54,
+          "right": 390,
+          "bottom": 844
+        },
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n工作\n任务\n团队\n更多"
+      },
+      "bytes": 46596,
+      "sha256": "9f6014fd2beb69d947cb7c10db5bafd54dd2af913a3b63f4b824947fc701c5d3",
+      "averageLuminance": 0.7724,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 390,
+      "height": 844
+    },
+    {
+      "phase": "after",
+      "screen": "workspace",
+      "viewport": "390",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/matrix/workspace-390-dark-zh.png",
+      "facts": {
+        "textLength": 153,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "docScrollWidth": 390,
+        "docScrollHeight": 844,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": false,
+        "hasNativeMobileNav": true,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": false,
+        "hasSidebarFooter": false,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": true,
+        "fillRect": {
+          "x": 0,
+          "y": 44,
+          "width": 390,
+          "height": 800,
+          "right": 390,
+          "bottom": 844
+        },
+        "toolbarRect": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 44,
+          "right": 390,
+          "bottom": 44
+        },
+        "sidebarRect": null,
+        "navRect": null,
+        "overlayHeaderRect": null,
+        "sidebarFooterRect": null,
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": null,
+        "navLabels": [],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 44,
+            "right": 339,
+            "width": 295,
+            "height": 17
+          },
+          {
+            "label": "切换到浅色主题",
+            "left": 347,
+            "right": 378,
+            "width": 31,
+            "height": 31
+          }
+        ],
+        "mobileNavRect": {
+          "x": 0,
+          "y": 790,
+          "width": 390,
+          "height": 54,
+          "right": 390,
+          "bottom": 844
+        },
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n工作\n任务\n团队\n更多"
+      },
+      "bytes": 40345,
+      "sha256": "1ed5f4ea1e6e3ba68ed6c3a27167eebb36162675cf8e0f38f071405c965b8cf5",
+      "averageLuminance": 0.0208,
+      "minLuminance": 0.0033,
+      "maxLuminance": 0.956,
+      "width": 390,
+      "height": 844
+    },
+    {
+      "phase": "after",
+      "screen": "workspace",
+      "viewport": "768",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/matrix/workspace-768-light-zh.png",
+      "facts": {
+        "textLength": 137,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 1024
+        },
+        "docScrollWidth": 768,
+        "docScrollHeight": 1024,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 576,
+          "height": 980,
+          "right": 768,
+          "bottom": 1024
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 576,
+          "height": 44,
+          "right": 768,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 980,
+          "right": 192,
+          "bottom": 1024
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 932,
+          "right": 184,
+          "bottom": 976
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 980,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 1016
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 932,
+          "clientHeight": 932
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 644,
+            "width": 442,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 652,
+            "right": 756,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 652,
+            "right": 684,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 652,
+            "right": 684,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 688,
+            "right": 720,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 706,
+            "right": 713,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 724,
+            "right": 756,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 64873,
+      "sha256": "de0b18c5ef3e04609c8f2fc1619995a730cbac7ccd6a3e68a2d107d37370953c",
+      "averageLuminance": 0.7746,
+      "minLuminance": 0.004,
+      "maxLuminance": 0.9823,
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "phase": "after",
+      "screen": "workspace",
+      "viewport": "768",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/matrix/workspace-768-dark-zh.png",
+      "facts": {
+        "textLength": 137,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 768,
+          "height": 1024
+        },
+        "docScrollWidth": 768,
+        "docScrollHeight": 1024,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 576,
+          "height": 980,
+          "right": 768,
+          "bottom": 1024
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 576,
+          "height": 44,
+          "right": 768,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 980,
+          "right": 192,
+          "bottom": 1024
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 932,
+          "right": 184,
+          "bottom": 976
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 980,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 1016
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 932,
+          "clientHeight": 932
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 644,
+            "width": 442,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 652,
+            "right": 756,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 652,
+            "right": 684,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 652,
+            "right": 684,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 688,
+            "right": 720,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 706,
+            "right": 713,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 724,
+            "right": 756,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 55630,
+      "sha256": "8ab72bb2bfa48f37cc66af60ef8628eb7ff7a339dcfaa59e19a1c4ebcfd2bd24",
+      "averageLuminance": 0.0196,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "phase": "after",
+      "screen": "workspace",
+      "viewport": "1024",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/matrix/workspace-1024-light-zh.png",
+      "facts": {
+        "textLength": 275,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1024,
+          "height": 768
+        },
+        "docScrollWidth": 1024,
+        "docScrollHeight": 768,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 832,
+          "height": 724,
+          "right": 1024,
+          "bottom": 768
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 832,
+          "height": 44,
+          "right": 1024,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 724,
+          "right": 192,
+          "bottom": 768
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 676,
+          "right": 184,
+          "bottom": 720
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 724,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 760
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 676,
+          "clientHeight": 676
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 900,
+            "width": 698,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 908,
+            "right": 1012,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 908,
+            "right": 940,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 908,
+            "right": 940,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 944,
+            "right": 976,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 962,
+            "right": 969,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 980,
+            "right": 1012,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 156390,
+      "sha256": "4a7599da2ccb31f49987baacbc7ecc8580fa3e2d2f3e601858d715442653db5b",
+      "averageLuminance": 0.8004,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "phase": "after",
+      "screen": "workspace",
+      "viewport": "1024",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/matrix/workspace-1024-dark-zh.png",
+      "facts": {
+        "textLength": 275,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1024,
+          "height": 768
+        },
+        "docScrollWidth": 1024,
+        "docScrollHeight": 768,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 832,
+          "height": 724,
+          "right": 1024,
+          "bottom": 768
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 832,
+          "height": 44,
+          "right": 1024,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 724,
+          "right": 192,
+          "bottom": 768
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 676,
+          "right": 184,
+          "bottom": 720
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 724,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 760
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 676,
+          "clientHeight": 676
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 900,
+            "width": 698,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 908,
+            "right": 1012,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 908,
+            "right": 940,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 908,
+            "right": 940,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 944,
+            "right": 976,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 962,
+            "right": 969,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 980,
+            "right": 1012,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 94062,
+      "sha256": "b6224a6689602b66d56d3ed11556bee97b3d46d37f35041b4c02964fc952f7a9",
+      "averageLuminance": 0.0252,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "phase": "after",
+      "screen": "workspace",
+      "viewport": "1440",
+      "theme": "light",
+      "locale": "zh",
+      "file": "shots/after/matrix/workspace-1440-light-zh.png",
+      "facts": {
+        "textLength": 275,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "docScrollWidth": 1440,
+        "docScrollHeight": 900,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 1248,
+          "height": 856,
+          "right": 1440,
+          "bottom": 900
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 1248,
+          "height": 44,
+          "right": 1440,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 856,
+          "right": 192,
+          "bottom": 900
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 808,
+          "right": 184,
+          "bottom": 852
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 856,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 892
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 808,
+          "clientHeight": 808
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 1316,
+            "width": 1114,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 1324,
+            "right": 1428,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 1324,
+            "right": 1356,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 1324,
+            "right": 1356,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 1360,
+            "right": 1392,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 1378,
+            "right": 1385,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 1396,
+            "right": 1428,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 155517,
+      "sha256": "a1313d44c32b1a22ed474672c37be915674bf99290057fd1e9993dbc4d2d78eb",
+      "averageLuminance": 0.801,
+      "minLuminance": 0.004,
+      "maxLuminance": 1,
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "phase": "after",
+      "screen": "workspace",
+      "viewport": "1440",
+      "theme": "dark",
+      "locale": "zh",
+      "file": "shots/after/matrix/workspace-1440-dark-zh.png",
+      "facts": {
+        "textLength": 275,
+        "lang": "zh-CN",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "docScrollWidth": 1440,
+        "docScrollHeight": 900,
+        "overflowsX": false,
+        "hasNativeShell": true,
+        "hasNativeFill": true,
+        "hasNativeScroll": false,
+        "hasNativeSidebar": true,
+        "hasNativeMobileNav": false,
+        "hasNativeToolbar": true,
+        "hasOldSystemBar": false,
+        "hasOverlayHeader": true,
+        "hasSidebarFooter": true,
+        "hasBlurTop": false,
+        "hasBlurBottom": false,
+        "hasAppearanceControl": false,
+        "fillRect": {
+          "x": 192,
+          "y": 44,
+          "width": 1248,
+          "height": 856,
+          "right": 1440,
+          "bottom": 900
+        },
+        "toolbarRect": {
+          "x": 192,
+          "y": 0,
+          "width": 1248,
+          "height": 44,
+          "right": 1440,
+          "bottom": 44
+        },
+        "sidebarRect": {
+          "x": 0,
+          "y": 44,
+          "width": 192,
+          "height": 856,
+          "right": 192,
+          "bottom": 900
+        },
+        "navRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 808,
+          "right": 184,
+          "bottom": 852
+        },
+        "overlayHeaderRect": {
+          "x": 8,
+          "y": 44,
+          "width": 176,
+          "height": 52,
+          "right": 184,
+          "bottom": 96
+        },
+        "sidebarFooterRect": {
+          "x": 8,
+          "y": 856,
+          "width": 176,
+          "height": 36,
+          "right": 184,
+          "bottom": 892
+        },
+        "blurTopRect": null,
+        "blurBottomRect": null,
+        "navScroll": {
+          "scrollTop": 0,
+          "scrollHeight": 808,
+          "clientHeight": 808
+        },
+        "navLabels": [
+          {
+            "label": "导航",
+            "left": 8,
+            "right": 184,
+            "top": 96,
+            "bottom": 112
+          },
+          {
+            "label": "工作",
+            "left": 8,
+            "right": 184,
+            "top": 114,
+            "bottom": 142
+          },
+          {
+            "label": "工作",
+            "left": 42,
+            "right": 68,
+            "top": 120,
+            "bottom": 136
+          },
+          {
+            "label": "任务",
+            "left": 8,
+            "right": 184,
+            "top": 144,
+            "bottom": 172
+          },
+          {
+            "label": "任务",
+            "left": 42,
+            "right": 68,
+            "top": 150,
+            "bottom": 166
+          },
+          {
+            "label": "团队",
+            "left": 8,
+            "right": 184,
+            "top": 174,
+            "bottom": 202
+          },
+          {
+            "label": "团队",
+            "left": 42,
+            "right": 68,
+            "top": 180,
+            "bottom": 196
+          },
+          {
+            "label": "系统",
+            "left": 8,
+            "right": 184,
+            "top": 214,
+            "bottom": 230
+          },
+          {
+            "label": "设置",
+            "left": 8,
+            "right": 184,
+            "top": 232,
+            "bottom": 260
+          },
+          {
+            "label": "设置",
+            "left": 42,
+            "right": 68,
+            "top": 238,
+            "bottom": 254
+          }
+        ],
+        "toolbarButtons": [
+          {
+            "label": "工作台",
+            "left": 202,
+            "right": 1316,
+            "width": 1114,
+            "height": 17
+          },
+          {
+            "label": "插件面板与顶部操作",
+            "left": 1324,
+            "right": 1428,
+            "width": 104,
+            "height": 32
+          },
+          {
+            "label": "声音设置与提示音开关",
+            "left": 1324,
+            "right": 1356,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "声音选项",
+            "left": 1324,
+            "right": 1356,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "通知，4 个待审批",
+            "left": 1360,
+            "right": 1392,
+            "width": 32,
+            "height": 32
+          },
+          {
+            "label": "4",
+            "left": 1378,
+            "right": 1385,
+            "width": 7,
+            "height": 12
+          },
+          {
+            "label": "打开命令面板",
+            "left": 1396,
+            "right": 1428,
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "mobileNavRect": null,
+        "toolbarOverflow": false,
+        "bodyText": "工作台\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n按最近活动\n新建员工\n智能体 6\n项目 1\n会话 11\n订单查询\n订单专家 · 1 条会话\n客服一号\n客服专员 · 6 条会话\n售\n售后升级\n员工 · 还没有会话\n知\n知识库\n员工 · 还没有会话\n退\n退款专员\n员工 · 还没有会话\n管\n管家\n员工 · 还没有会话\n开始\n从一件事开始\n说清你想完成什么。Keel 会协助推进，并把过程与结果留在这里。\n先问我几句，再帮我梳理今天的优先事项\n把这段材料整理成清晰的行动项\n帮我检查一项工作，并说明结果依据\n​\n说说你想完成什么…"
+      },
+      "bytes": 102569,
+      "sha256": "826830cda6dc80d1532bc732f6fc441f0e834040ddc39c85dcf652590298c1a1",
+      "averageLuminance": 0.0175,
+      "minLuminance": 0.0024,
+      "maxLuminance": 0.956,
+      "width": 1440,
+      "height": 900
+    }
+  ],
+  "specials": []
+}
