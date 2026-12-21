@@ -283,7 +283,8 @@ their then-current wording.
   完成后 tick 本批 tasks 并 commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer
   `🤖 wedge1`）。
 - [x] B1.1 `alert.tsx`: thin adapter over sg `Alert`; map
-  `variant`→`tone` (`default`/`destructive`), `title ?? ""`, forward
+  `variant`→`tone` (`default`/`destructive`), `title ?? ""` (never promote
+  `accessibilityLabel` into the visible title; sg forwards its own label), forward
   description/icon/action/children/a11y/testID; delete old alert surface paint
   and `AlertTitle`/`AlertDescription` (migrate callers); update
   `basic`/`p1-*`/screen tests and selectors.
@@ -303,8 +304,8 @@ their then-current wording.
   `82616bbc`, 22 files; planning snapshot said 46). Keep a Keel `Empty`
   thin adapter with a **no-paint a11y/testID wrapper** around sg `Empty`, map
   `icon`/`title`/`description`/`action`/`children`, and migrate the 22-file
-  call sites / **172** compound refs (42 media/47 title/51 description/32
-  content, 22 files; planning snapshot 157) from `EmptyMedia`/`EmptyTitle`/
+  call sites (22 files for the 172 compound refs; 48 a11y sites across 20 files;
+  42 media/47 title/51 description/32 content; planning snapshot 157) from `EmptyMedia`/`EmptyTitle`/
   `EmptyDescription`/`EmptyContent` to data props. `image-config-reason` is
   preserved; `unsupported-title`/`unsupported-reason` are dropped (sg `Empty`
   exposes no per-part testID and no consumer reads them; accepted delta).

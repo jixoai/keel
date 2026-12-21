@@ -8,8 +8,9 @@
 // - `variant` → sg `tone`: `default`/`destructive` are the legacy names; the
 //   sg-native tones (`info`/`success`/`warning`) pass through under the same
 //   prop so a caller can use the released palette without a second component.
-// - `title ?? ""` (sg requires a string), `description`, `children`, `action`,
-//   `accessibilityLabel ?? title` and `testID` are forwarded.
+// - `title ?? ""` (sg requires a string and renders the title row), `description`,
+//   `children`, `action`, `accessibilityLabel ?? title` (sg's own label prop —
+//   never promoted to the visible title) and `testID` are forwarded.
 // - `icon` maps through `glassIconName`; with no icon, sg draws the tone's
 //   native glyph (info / triangle-alert / circle-check).
 // - `style` is caller-owned placement (layout only) and is forwarded verbatim.
