@@ -1,19 +1,19 @@
 {
-  "codeCommit": "c3845ca82c0f3497402a6ab5207dfd20637ed690",
-  "baseCommit": "0eff546ef1a8626aeabbf326b7ad182c4a7d5fa1",
+  "codeCommit": "615ab15e9b74f1b829b6317f92457bcabc0f0b9b",
+  "baseCommit": "9f830f78a87353dc2cc07a48f2c6e0927e25b2ed",
   "sourceDirtyAtCapture": [],
   "builds": {
     "before": {
-      "commit": "0eff546ef1a8626aeabbf326b7ad182c4a7d5fa1",
+      "commit": "9f830f78a87353dc2cc07a48f2c6e0927e25b2ed",
       "package": {
-        "sha256": "be65cf9b2ba0e43362c5bba894b0cb1090ffa5f905ea5200d809ead7f69714a8",
+        "sha256": "68f2223a751ae6d41c098a457fcbfed85031cb204d981a96b21619a843510b58",
         "files": 83
       }
     },
     "after": {
-      "commit": "c3845ca82c0f3497402a6ab5207dfd20637ed690",
+      "commit": "615ab15e9b74f1b829b6317f92457bcabc0f0b9b",
       "package": {
-        "sha256": "fb57eb1b312cf624dd81261777fd43a793b3d3cdb939d9ef72de5e325675a5fe",
+        "sha256": "c796a23342f755c62f48edf2abdd13d20c4fedb8db80f11a22f107392f8c047a",
         "files": 83
       }
     }
@@ -501,7 +501,7 @@
     {
       "name": "before/conversation/390/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=283 lang=zh-CN"
+      "detail": "textLength=272 lang=zh-CN"
     },
     {
       "name": "before/conversation/390/light/zh: <html lang> matches capture locale",
@@ -536,7 +536,7 @@
     {
       "name": "before/realtime/390/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=286 lang=zh-CN"
+      "detail": "textLength=273 lang=zh-CN"
     },
     {
       "name": "before/realtime/390/light/zh: <html lang> matches capture locale",
@@ -1066,7 +1066,7 @@
     {
       "name": "before/kit/390/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13229 lang=zh-CN"
+      "detail": "textLength=11754 lang=zh-CN"
     },
     {
       "name": "before/kit/390/light/zh: <html lang> matches capture locale",
@@ -1116,7 +1116,7 @@
     {
       "name": "before/conversation/390/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=283 lang=zh-CN"
+      "detail": "textLength=272 lang=zh-CN"
     },
     {
       "name": "before/conversation/390/dark/zh: <html lang> matches capture locale",
@@ -1151,7 +1151,7 @@
     {
       "name": "before/realtime/390/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=286 lang=zh-CN"
+      "detail": "textLength=273 lang=zh-CN"
     },
     {
       "name": "before/realtime/390/dark/zh: <html lang> matches capture locale",
@@ -1681,7 +1681,7 @@
     {
       "name": "before/kit/390/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13229 lang=zh-CN"
+      "detail": "textLength=11754 lang=zh-CN"
     },
     {
       "name": "before/kit/390/dark/zh: <html lang> matches capture locale",
@@ -1701,7 +1701,7 @@
     {
       "name": "before/workspace/768/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=137 lang=zh-CN"
+      "detail": "textLength=279 lang=zh-CN"
     },
     {
       "name": "before/workspace/768/light/zh: <html lang> matches capture locale",
@@ -1731,7 +1731,7 @@
     {
       "name": "before/conversation/768/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=313 lang=zh-CN"
+      "detail": "textLength=642 lang=zh-CN"
     },
     {
       "name": "before/conversation/768/light/zh: <html lang> matches capture locale",
@@ -1766,7 +1766,7 @@
     {
       "name": "before/realtime/768/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=318 lang=zh-CN"
+      "detail": "textLength=665 lang=zh-CN"
     },
     {
       "name": "before/realtime/768/light/zh: <html lang> matches capture locale",
@@ -2296,7 +2296,7 @@
     {
       "name": "before/kit/768/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13252 lang=zh-CN"
+      "detail": "textLength=11780 lang=zh-CN"
     },
     {
       "name": "before/kit/768/light/zh: <html lang> matches capture locale",
@@ -2316,7 +2316,7 @@
     {
       "name": "before/workspace/768/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=137 lang=zh-CN"
+      "detail": "textLength=279 lang=zh-CN"
     },
     {
       "name": "before/workspace/768/dark/zh: <html lang> matches capture locale",
@@ -2346,7 +2346,7 @@
     {
       "name": "before/conversation/768/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=313 lang=zh-CN"
+      "detail": "textLength=642 lang=zh-CN"
     },
     {
       "name": "before/conversation/768/dark/zh: <html lang> matches capture locale",
@@ -2381,7 +2381,7 @@
     {
       "name": "before/realtime/768/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=318 lang=zh-CN"
+      "detail": "textLength=665 lang=zh-CN"
     },
     {
       "name": "before/realtime/768/dark/zh: <html lang> matches capture locale",
@@ -2911,7 +2911,7 @@
     {
       "name": "before/kit/768/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13252 lang=zh-CN"
+      "detail": "textLength=11780 lang=zh-CN"
     },
     {
       "name": "before/kit/768/dark/zh: <html lang> matches capture locale",
@@ -2961,7 +2961,7 @@
     {
       "name": "before/conversation/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=680 lang=zh-CN"
+      "detail": "textLength=669 lang=zh-CN"
     },
     {
       "name": "before/conversation/1024/light/zh: <html lang> matches capture locale",
@@ -2996,7 +2996,7 @@
     {
       "name": "before/realtime/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=706 lang=zh-CN"
+      "detail": "textLength=693 lang=zh-CN"
     },
     {
       "name": "before/realtime/1024/light/zh: <html lang> matches capture locale",
@@ -3526,7 +3526,7 @@
     {
       "name": "before/kit/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit/1024/light/zh: <html lang> matches capture locale",
@@ -3576,7 +3576,7 @@
     {
       "name": "before/conversation/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=680 lang=zh-CN"
+      "detail": "textLength=669 lang=zh-CN"
     },
     {
       "name": "before/conversation/1024/dark/zh: <html lang> matches capture locale",
@@ -3611,7 +3611,7 @@
     {
       "name": "before/realtime/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=706 lang=zh-CN"
+      "detail": "textLength=693 lang=zh-CN"
     },
     {
       "name": "before/realtime/1024/dark/zh: <html lang> matches capture locale",
@@ -4141,7 +4141,7 @@
     {
       "name": "before/kit/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit/1024/dark/zh: <html lang> matches capture locale",
@@ -4191,7 +4191,7 @@
     {
       "name": "before/conversation/1440/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=680 lang=zh-CN"
+      "detail": "textLength=669 lang=zh-CN"
     },
     {
       "name": "before/conversation/1440/light/zh: <html lang> matches capture locale",
@@ -4226,7 +4226,7 @@
     {
       "name": "before/realtime/1440/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=705 lang=zh-CN"
+      "detail": "textLength=692 lang=zh-CN"
     },
     {
       "name": "before/realtime/1440/light/zh: <html lang> matches capture locale",
@@ -4756,7 +4756,7 @@
     {
       "name": "before/kit/1440/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13478 lang=zh-CN"
+      "detail": "textLength=11903 lang=zh-CN"
     },
     {
       "name": "before/kit/1440/light/zh: <html lang> matches capture locale",
@@ -4806,7 +4806,7 @@
     {
       "name": "before/conversation/1440/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=680 lang=zh-CN"
+      "detail": "textLength=669 lang=zh-CN"
     },
     {
       "name": "before/conversation/1440/dark/zh: <html lang> matches capture locale",
@@ -4841,7 +4841,7 @@
     {
       "name": "before/realtime/1440/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=705 lang=zh-CN"
+      "detail": "textLength=692 lang=zh-CN"
     },
     {
       "name": "before/realtime/1440/dark/zh: <html lang> matches capture locale",
@@ -5371,7 +5371,7 @@
     {
       "name": "before/kit/1440/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13478 lang=zh-CN"
+      "detail": "textLength=11903 lang=zh-CN"
     },
     {
       "name": "before/kit/1440/dark/zh: <html lang> matches capture locale",
@@ -5391,7 +5391,7 @@
     {
       "name": "before/kit-breadcrumb/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-breadcrumb/1024/light/zh: <html lang> matches capture locale",
@@ -5411,7 +5411,7 @@
     {
       "name": "before/kit-collapsible/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-collapsible/1024/light/zh: <html lang> matches capture locale",
@@ -5431,7 +5431,7 @@
     {
       "name": "before/kit-scroll-area/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-scroll-area/1024/light/zh: <html lang> matches capture locale",
@@ -5451,7 +5451,7 @@
     {
       "name": "before/kit-segmented/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-segmented/1024/light/zh: <html lang> matches capture locale",
@@ -5471,7 +5471,7 @@
     {
       "name": "before/kit-tabs/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-tabs/1024/light/zh: <html lang> matches capture locale",
@@ -5491,7 +5491,7 @@
     {
       "name": "before/kit-table/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-table/1024/light/zh: <html lang> matches capture locale",
@@ -5511,7 +5511,7 @@
     {
       "name": "before/kit-breadcrumb/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-breadcrumb/1024/dark/zh: <html lang> matches capture locale",
@@ -5531,7 +5531,7 @@
     {
       "name": "before/kit-collapsible/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-collapsible/1024/dark/zh: <html lang> matches capture locale",
@@ -5551,7 +5551,7 @@
     {
       "name": "before/kit-scroll-area/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-scroll-area/1024/dark/zh: <html lang> matches capture locale",
@@ -5571,7 +5571,7 @@
     {
       "name": "before/kit-segmented/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-segmented/1024/dark/zh: <html lang> matches capture locale",
@@ -5591,7 +5591,7 @@
     {
       "name": "before/kit-tabs/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-tabs/1024/dark/zh: <html lang> matches capture locale",
@@ -5611,7 +5611,7 @@
     {
       "name": "before/kit-table/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13427 lang=zh-CN"
+      "detail": "textLength=11900 lang=zh-CN"
     },
     {
       "name": "before/kit-table/1024/dark/zh: <html lang> matches capture locale",
@@ -5661,7 +5661,7 @@
     {
       "name": "after/conversation/390/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=283 lang=zh-CN"
+      "detail": "textLength=272 lang=zh-CN"
     },
     {
       "name": "after/conversation/390/light/zh: <html lang> matches capture locale",
@@ -5696,7 +5696,7 @@
     {
       "name": "after/realtime/390/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=286 lang=zh-CN"
+      "detail": "textLength=273 lang=zh-CN"
     },
     {
       "name": "after/realtime/390/light/zh: <html lang> matches capture locale",
@@ -6226,7 +6226,7 @@
     {
       "name": "after/kit/390/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13195 lang=zh-CN"
+      "detail": "textLength=11747 lang=zh-CN"
     },
     {
       "name": "after/kit/390/light/zh: <html lang> matches capture locale",
@@ -6276,7 +6276,7 @@
     {
       "name": "after/conversation/390/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=283 lang=zh-CN"
+      "detail": "textLength=272 lang=zh-CN"
     },
     {
       "name": "after/conversation/390/dark/zh: <html lang> matches capture locale",
@@ -6311,7 +6311,7 @@
     {
       "name": "after/realtime/390/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=286 lang=zh-CN"
+      "detail": "textLength=273 lang=zh-CN"
     },
     {
       "name": "after/realtime/390/dark/zh: <html lang> matches capture locale",
@@ -6841,7 +6841,7 @@
     {
       "name": "after/kit/390/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13195 lang=zh-CN"
+      "detail": "textLength=11747 lang=zh-CN"
     },
     {
       "name": "after/kit/390/dark/zh: <html lang> matches capture locale",
@@ -6861,7 +6861,7 @@
     {
       "name": "after/workspace/768/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=137 lang=zh-CN"
+      "detail": "textLength=279 lang=zh-CN"
     },
     {
       "name": "after/workspace/768/light/zh: <html lang> matches capture locale",
@@ -6891,7 +6891,7 @@
     {
       "name": "after/conversation/768/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=313 lang=zh-CN"
+      "detail": "textLength=642 lang=zh-CN"
     },
     {
       "name": "after/conversation/768/light/zh: <html lang> matches capture locale",
@@ -6926,7 +6926,7 @@
     {
       "name": "after/realtime/768/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=318 lang=zh-CN"
+      "detail": "textLength=665 lang=zh-CN"
     },
     {
       "name": "after/realtime/768/light/zh: <html lang> matches capture locale",
@@ -7456,7 +7456,7 @@
     {
       "name": "after/kit/768/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13189 lang=zh-CN"
+      "detail": "textLength=11774 lang=zh-CN"
     },
     {
       "name": "after/kit/768/light/zh: <html lang> matches capture locale",
@@ -7476,7 +7476,7 @@
     {
       "name": "after/workspace/768/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=137 lang=zh-CN"
+      "detail": "textLength=279 lang=zh-CN"
     },
     {
       "name": "after/workspace/768/dark/zh: <html lang> matches capture locale",
@@ -7506,7 +7506,7 @@
     {
       "name": "after/conversation/768/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=313 lang=zh-CN"
+      "detail": "textLength=642 lang=zh-CN"
     },
     {
       "name": "after/conversation/768/dark/zh: <html lang> matches capture locale",
@@ -7541,7 +7541,7 @@
     {
       "name": "after/realtime/768/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=318 lang=zh-CN"
+      "detail": "textLength=665 lang=zh-CN"
     },
     {
       "name": "after/realtime/768/dark/zh: <html lang> matches capture locale",
@@ -8071,7 +8071,7 @@
     {
       "name": "after/kit/768/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13189 lang=zh-CN"
+      "detail": "textLength=11774 lang=zh-CN"
     },
     {
       "name": "after/kit/768/dark/zh: <html lang> matches capture locale",
@@ -8121,7 +8121,7 @@
     {
       "name": "after/conversation/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=680 lang=zh-CN"
+      "detail": "textLength=669 lang=zh-CN"
     },
     {
       "name": "after/conversation/1024/light/zh: <html lang> matches capture locale",
@@ -8156,7 +8156,7 @@
     {
       "name": "after/realtime/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=706 lang=zh-CN"
+      "detail": "textLength=693 lang=zh-CN"
     },
     {
       "name": "after/realtime/1024/light/zh: <html lang> matches capture locale",
@@ -8686,7 +8686,7 @@
     {
       "name": "after/kit/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit/1024/light/zh: <html lang> matches capture locale",
@@ -8736,7 +8736,7 @@
     {
       "name": "after/conversation/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=680 lang=zh-CN"
+      "detail": "textLength=669 lang=zh-CN"
     },
     {
       "name": "after/conversation/1024/dark/zh: <html lang> matches capture locale",
@@ -8771,7 +8771,7 @@
     {
       "name": "after/realtime/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=706 lang=zh-CN"
+      "detail": "textLength=693 lang=zh-CN"
     },
     {
       "name": "after/realtime/1024/dark/zh: <html lang> matches capture locale",
@@ -9301,7 +9301,7 @@
     {
       "name": "after/kit/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit/1024/dark/zh: <html lang> matches capture locale",
@@ -9351,7 +9351,7 @@
     {
       "name": "after/conversation/1440/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=680 lang=zh-CN"
+      "detail": "textLength=669 lang=zh-CN"
     },
     {
       "name": "after/conversation/1440/light/zh: <html lang> matches capture locale",
@@ -9386,7 +9386,7 @@
     {
       "name": "after/realtime/1440/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=705 lang=zh-CN"
+      "detail": "textLength=692 lang=zh-CN"
     },
     {
       "name": "after/realtime/1440/light/zh: <html lang> matches capture locale",
@@ -9916,7 +9916,7 @@
     {
       "name": "after/kit/1440/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13302 lang=zh-CN"
+      "detail": "textLength=11895 lang=zh-CN"
     },
     {
       "name": "after/kit/1440/light/zh: <html lang> matches capture locale",
@@ -9966,7 +9966,7 @@
     {
       "name": "after/conversation/1440/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=680 lang=zh-CN"
+      "detail": "textLength=669 lang=zh-CN"
     },
     {
       "name": "after/conversation/1440/dark/zh: <html lang> matches capture locale",
@@ -10001,7 +10001,7 @@
     {
       "name": "after/realtime/1440/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=705 lang=zh-CN"
+      "detail": "textLength=692 lang=zh-CN"
     },
     {
       "name": "after/realtime/1440/dark/zh: <html lang> matches capture locale",
@@ -10531,7 +10531,7 @@
     {
       "name": "after/kit/1440/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13302 lang=zh-CN"
+      "detail": "textLength=11895 lang=zh-CN"
     },
     {
       "name": "after/kit/1440/dark/zh: <html lang> matches capture locale",
@@ -10551,7 +10551,7 @@
     {
       "name": "after/kit-breadcrumb/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-breadcrumb/1024/light/zh: <html lang> matches capture locale",
@@ -10571,7 +10571,7 @@
     {
       "name": "after/kit-collapsible/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-collapsible/1024/light/zh: <html lang> matches capture locale",
@@ -10591,7 +10591,7 @@
     {
       "name": "after/kit-scroll-area/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-scroll-area/1024/light/zh: <html lang> matches capture locale",
@@ -10611,7 +10611,7 @@
     {
       "name": "after/kit-segmented/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-segmented/1024/light/zh: <html lang> matches capture locale",
@@ -10631,7 +10631,7 @@
     {
       "name": "after/kit-tabs/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-tabs/1024/light/zh: <html lang> matches capture locale",
@@ -10651,7 +10651,7 @@
     {
       "name": "after/kit-table/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-table/1024/light/zh: <html lang> matches capture locale",
@@ -10671,7 +10671,7 @@
     {
       "name": "after/kit-breadcrumb/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-breadcrumb/1024/dark/zh: <html lang> matches capture locale",
@@ -10691,7 +10691,7 @@
     {
       "name": "after/kit-collapsible/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-collapsible/1024/dark/zh: <html lang> matches capture locale",
@@ -10711,7 +10711,7 @@
     {
       "name": "after/kit-scroll-area/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-scroll-area/1024/dark/zh: <html lang> matches capture locale",
@@ -10731,7 +10731,7 @@
     {
       "name": "after/kit-segmented/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-segmented/1024/dark/zh: <html lang> matches capture locale",
@@ -10751,7 +10751,7 @@
     {
       "name": "after/kit-tabs/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-tabs/1024/dark/zh: <html lang> matches capture locale",
@@ -10771,7 +10771,7 @@
     {
       "name": "after/kit-table/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=13247 lang=zh-CN"
+      "detail": "textLength=11893 lang=zh-CN"
     },
     {
       "name": "after/kit-table/1024/dark/zh: <html lang> matches capture locale",
@@ -10801,22 +10801,22 @@
     {
       "name": "before/conversation/390/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "de7b0ed44e != 9296254d09"
+      "detail": "b9dbc76091 != b2302660a8"
     },
     {
       "name": "before/conversation/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7597 dark=0.042"
+      "detail": "light=0.7557 dark=0.04"
     },
     {
       "name": "before/realtime/390/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "7ddda269e1 != 2a5356be4d"
+      "detail": "089d360153 != 7d436e739d"
     },
     {
       "name": "before/realtime/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7655 dark=0.0363"
+      "detail": "light=0.7613 dark=0.0344"
     },
     {
       "name": "before/settings/390/zh: light and dark screenshots differ",
@@ -10971,42 +10971,42 @@
     {
       "name": "before/kit/390/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "5242639ed5 != 367517ecfc"
+      "detail": "5366e97cd8 != 892194f0ae"
     },
     {
       "name": "before/kit/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.688 dark=0.0859"
+      "detail": "light=0.688 dark=0.086"
     },
     {
       "name": "before/workspace/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "de0b18c5ef != 8ab72bb2bf"
+      "detail": "100eb13baa != 527ea3dc81"
     },
     {
       "name": "before/workspace/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7746 dark=0.0196"
+      "detail": "light=0.7781 dark=0.0237"
     },
     {
       "name": "before/conversation/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "f6407f2184 != 05a8ad30fe"
+      "detail": "d2c3d4c5b9 != e0b1081d52"
     },
     {
       "name": "before/conversation/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.763 dark=0.0231"
+      "detail": "light=0.7489 dark=0.0373"
     },
     {
       "name": "before/realtime/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "e7c219867c != 17a77ff4de"
+      "detail": "7b362cd0af != a444ee4060"
     },
     {
       "name": "before/realtime/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.765 dark=0.0218"
+      "detail": "light=0.7511 dark=0.0355"
     },
     {
       "name": "before/settings/768/zh: light and dark screenshots differ",
@@ -11161,7 +11161,7 @@
     {
       "name": "before/kit/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "1da28d459c != 4e885c876c"
+      "detail": "f8406e988a != a22d945156"
     },
     {
       "name": "before/kit/768/zh: light is brighter than dark",
@@ -11171,32 +11171,32 @@
     {
       "name": "before/workspace/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "76d1d5c952 != 69dca15c0f"
+      "detail": "58b2ee54d0 != ed6ef0f393"
     },
     {
       "name": "before/workspace/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8009 dark=0.0252"
+      "detail": "light=0.7853 dark=0.0241"
     },
     {
       "name": "before/conversation/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "bed394db95 != a72e0e1d08"
+      "detail": "1fb2126822 != 4a4bfe82f4"
     },
     {
       "name": "before/conversation/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7748 dark=0.0356"
+      "detail": "light=0.7578 dark=0.0335"
     },
     {
       "name": "before/realtime/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "b2fd2fa273 != 3d69837532"
+      "detail": "96fcd56c0b != 2850e3718b"
     },
     {
       "name": "before/realtime/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7778 dark=0.0335"
+      "detail": "light=0.7606 dark=0.0314"
     },
     {
       "name": "before/settings/1024/zh: light and dark screenshots differ",
@@ -11351,42 +11351,42 @@
     {
       "name": "before/kit/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "2949c8c664 != 769ea22412"
+      "detail": "ed28dea9b4 != 3513d585e0"
     },
     {
       "name": "before/kit/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7558 dark=0.0456"
+      "detail": "light=0.7557 dark=0.0456"
     },
     {
       "name": "before/workspace/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "8b75286118 != 29633bc7ec"
+      "detail": "f38cc180ef != 48d218a931"
     },
     {
       "name": "before/workspace/1440/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8013 dark=0.0175"
+      "detail": "light=0.79 dark=0.0167"
     },
     {
       "name": "before/conversation/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "190ada0757 != df3e168444"
+      "detail": "6e9be022b8 != 5001f424c9"
     },
     {
       "name": "before/conversation/1440/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7839 dark=0.0252"
+      "detail": "light=0.7702 dark=0.0238"
     },
     {
       "name": "before/realtime/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "1490b405f1 != 29f08ee48a"
+      "detail": "e92f628ff6 != 9d2df4147d"
     },
     {
       "name": "before/realtime/1440/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7868 dark=0.0244"
+      "detail": "light=0.773 dark=0.023"
     },
     {
       "name": "before/settings/1440/zh: light and dark screenshots differ",
@@ -11541,7 +11541,7 @@
     {
       "name": "before/kit/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "01ad7215ab != 003fd44c8e"
+      "detail": "05a1b4afc2 != 2eaec88f9a"
     },
     {
       "name": "before/kit/1440/zh: light is brighter than dark",
@@ -11621,22 +11621,22 @@
     {
       "name": "after/conversation/390/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "121a875f6a != 4eab494699"
+      "detail": "4a4631c351 != f8043d0f05"
     },
     {
       "name": "after/conversation/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7621 dark=0.0434"
+      "detail": "light=0.7581 dark=0.0413"
     },
     {
       "name": "after/realtime/390/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "7ddda269e1 != 2a5356be4d"
+      "detail": "089d360153 != 7d436e739d"
     },
     {
       "name": "after/realtime/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7655 dark=0.0363"
+      "detail": "light=0.7613 dark=0.0344"
     },
     {
       "name": "after/settings/390/zh: light and dark screenshots differ",
@@ -11791,42 +11791,42 @@
     {
       "name": "after/kit/390/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "8338ec1bfc != f731d7e915"
+      "detail": "594eba0a65 != 2a77a7c669"
     },
     {
       "name": "after/kit/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7105 dark=0.0855"
+      "detail": "light=0.688 dark=0.086"
     },
     {
       "name": "after/workspace/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "de0b18c5ef != 8ab72bb2bf"
+      "detail": "04735f4d4e != 799c26e3a1"
     },
     {
       "name": "after/workspace/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7746 dark=0.0196"
+      "detail": "light=0.779 dark=0.0236"
     },
     {
       "name": "after/conversation/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "06d51908e5 != 4e4a36527f"
+      "detail": "18e3ba3b79 != 356d06edbb"
     },
     {
       "name": "after/conversation/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7647 dark=0.0238"
+      "detail": "light=0.7506 dark=0.0378"
     },
     {
       "name": "after/realtime/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "e7c219867c != 17a77ff4de"
+      "detail": "bf8b39a72e != 48c17eed0f"
     },
     {
       "name": "after/realtime/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.765 dark=0.0218"
+      "detail": "light=0.752 dark=0.0355"
     },
     {
       "name": "after/settings/768/zh: light and dark screenshots differ",
@@ -11981,42 +11981,42 @@
     {
       "name": "after/kit/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "dbfe362cab != f362097e14"
+      "detail": "9f05d837ac != 4ecc4b1063"
     },
     {
       "name": "after/kit/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7741 dark=0.0459"
+      "detail": "light=0.7589 dark=0.043"
     },
     {
       "name": "after/workspace/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "d34c6e1349 != 259621c550"
+      "detail": "0e54fdab87 != f539807d8f"
     },
     {
       "name": "after/workspace/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8019 dark=0.0251"
+      "detail": "light=0.7864 dark=0.0241"
     },
     {
       "name": "after/conversation/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "0c174c4134 != 5121f6290f"
+      "detail": "ac17183b41 != aa26d22018"
     },
     {
       "name": "after/conversation/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7774 dark=0.0362"
+      "detail": "light=0.7605 dark=0.0341"
     },
     {
       "name": "after/realtime/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "6a923faf02 != 404d09f9e8"
+      "detail": "5bc7ed01ff != fef6cdda5e"
     },
     {
       "name": "after/realtime/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7789 dark=0.0334"
+      "detail": "light=0.7617 dark=0.0313"
     },
     {
       "name": "after/settings/1024/zh: light and dark screenshots differ",
@@ -12171,42 +12171,42 @@
     {
       "name": "after/kit/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "2fbd80b264 != 456c34ddea"
+      "detail": "729b9f028d != d602bc203a"
     },
     {
       "name": "after/kit/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7782 dark=0.0425"
+      "detail": "light=0.7557 dark=0.0456"
     },
     {
       "name": "after/workspace/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "d69db1bf92 != 216d99f8b8"
+      "detail": "0bb689ce7e != 233414b873"
     },
     {
       "name": "after/workspace/1440/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8019 dark=0.0174"
+      "detail": "light=0.7907 dark=0.0167"
     },
     {
       "name": "after/conversation/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "81ec426ed9 != 622a081fc2"
+      "detail": "a3c225aee3 != 0be53deb9b"
     },
     {
       "name": "after/conversation/1440/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7859 dark=0.0256"
+      "detail": "light=0.7722 dark=0.0242"
     },
     {
       "name": "after/realtime/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "6d2940f210 != 53e906f239"
+      "detail": "98c4fc7f1b != 555cb76303"
     },
     {
       "name": "after/realtime/1440/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7876 dark=0.0243"
+      "detail": "light=0.7738 dark=0.0228"
     },
     {
       "name": "after/settings/1440/zh: light and dark screenshots differ",
@@ -12361,72 +12361,72 @@
     {
       "name": "after/kit/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "b9943001bf != 266dd9f512"
+      "detail": "936832ed5a != 686fe20367"
     },
     {
       "name": "after/kit/1440/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7865 dark=0.0401"
+      "detail": "light=0.7744 dark=0.0345"
     },
     {
       "name": "after/kit-breadcrumb/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "489428777d != a3abe89585"
+      "detail": "959050b7b8 != 5a83cf0164"
     },
     {
       "name": "after/kit-breadcrumb/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8235 dark=0.0152"
+      "detail": "light=0.8043 dark=0.0145"
     },
     {
       "name": "after/kit-collapsible/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "804dea73f1 != 0d8e605e72"
+      "detail": "c0ccdaab95 != 3df1789d2d"
     },
     {
       "name": "after/kit-collapsible/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.822 dark=0.0272"
+      "detail": "light=0.812 dark=0.0294"
     },
     {
       "name": "after/kit-scroll-area/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "0184f64d37 != 8a3ac2a25e"
+      "detail": "cbdc054893 != 75547bb5bb"
     },
     {
       "name": "after/kit-scroll-area/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8241 dark=0.016"
+      "detail": "light=0.802 dark=0.0155"
     },
     {
       "name": "after/kit-segmented/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "bb4ad7df8b != 88414721f3"
+      "detail": "b22fb40852 != 94a50a2407"
     },
     {
       "name": "after/kit-segmented/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.822 dark=0.019"
+      "detail": "light=0.794 dark=0.0233"
     },
     {
       "name": "after/kit-tabs/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "3d7b14d546 != 9a7c94bdaf"
+      "detail": "4cdc319237 != 972d7b74bf"
     },
     {
       "name": "after/kit-tabs/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.818 dark=0.0189"
+      "detail": "light=0.7987 dark=0.0167"
     },
     {
       "name": "after/kit-table/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "c08523f174 != b921ce0a06"
+      "detail": "89651d0cf9 != 5a7263b114"
     },
     {
       "name": "after/kit-table/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.8146 dark=0.0298"
+      "detail": "light=0.8049 dark=0.0302"
     },
     {
       "name": "screen kit exercises B3 components (before/after differ)",
@@ -12441,7 +12441,7 @@
     {
       "name": "screen workspace exercises B3 components (before/after differ)",
       "pass": true,
-      "detail": "differing cells=6/8"
+      "detail": "differing cells=8/8"
     },
     {
       "name": "screen board exercises B3 components (before/after differ)",
@@ -12481,7 +12481,7 @@
     {
       "name": "before/after packaged bundles differ",
       "pass": true,
-      "detail": "be65cf9b2b != fb57eb1b31"
+      "detail": "68f2223a75 != c796a23342"
     },
     {
       "name": "changed files covered (UNCOVERED=0)",
