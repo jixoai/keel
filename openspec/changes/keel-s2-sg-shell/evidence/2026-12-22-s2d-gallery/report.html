@@ -547,8 +547,8 @@
 <tr class="pass"><td>PASS</td><td>after/shell-preview/1440: light and dark screenshots differ</td><td>c2e97523ab != 34ae80b825</td></tr>
 <tr class="pass"><td>PASS</td><td>after/shell-preview/1440: light is brighter than dark</td><td>light=0.836 dark=0.0233</td></tr>
 <tr class="pass"><td>PASS</td><td>shell preview captured after only</td><td>count=8</td></tr>
-<tr class="pass"><td>PASS</td><td>changed files covered (UNCOVERED=0)</td><td>0 uncovered</td></tr>
-<tr class="pass"><td>PASS</td><td>source tree clean at capture</td><td>no tracked changes</td></tr></tbody></table>
+<tr class="pass"><td>PASS</td><td>source tree clean at capture</td><td>no tracked changes</td></tr>
+<tr class="pass"><td>PASS</td><td>changed files covered at head (UNCOVERED=0)</td><td>0 uncovered (13 changed files at 67c1b5596f9380274eb1b1f3ed0c44bd69a86a38)</td></tr></tbody></table>
 <h2>Before / after (same surface, viewport, theme)</h2>
 <table><thead><tr><th>configuration</th><th>before — bare gallery / preview</th><th>after — AppShell</th></tr></thead><tbody><tr><td>product-kit/390/light</td>
     <td><figure><img src="shots/before/product-kit-390-light.png" loading="lazy"><figcaption>a645f1eda0 · luma 0.7106</figcaption></figure></td>
@@ -671,7 +671,10 @@
     <td></td>
     <td><figure><img src="shots/after/shell-preview-1440-dark.png" loading="lazy"><figcaption>34ae80b825 · luma 0.0233</figcaption></figure></td></tr></tbody></table>
 <h2>Changed-file coverage</h2>
-<table><thead><tr><th>file</th><th>kind</th><th>screens/states</th><th>proof</th></tr></thead><tbody><tr class=""><td><code>web/kit/ComponentsPreview.tsx</code></td><td>visual</td><td>preview-default, preview-canvas, kit-preview</td><td>script-generated before/after screenshots (preview-default, preview-canvas, kit-preview)</td></tr>
+<table><thead><tr><th>file</th><th>kind</th><th>screens/states</th><th>proof</th></tr></thead><tbody><tr class=""><td><code>openspec/changes/keel-s2-sg-shell/specs/solid-glass-shell/spec.md</code></td><td>type 1</td><td>—</td><td>openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals</td></tr>
+<tr class=""><td><code>openspec/changes/keel-s2-sg-shell/tasks.md</code></td><td>type 1</td><td>—</td><td>openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals</td></tr>
+<tr class=""><td><code>web/App.tsx</code></td><td>type 2</td><td>—</td><td>git diff 3f5c6eaa..67c1b5596f9380274eb1b1f3ed0c44bd69a86a38 -- web/App.tsx: updates only the ReadyRoute doc comment that still said &quot;temporary bare page until S2-D&quot;; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx</td></tr>
+<tr class=""><td><code>web/kit/ComponentsPreview.tsx</code></td><td>visual</td><td>preview-default, preview-canvas, kit-preview</td><td>script-generated before/after screenshots (preview-default, preview-canvas, kit-preview)</td></tr>
 <tr class=""><td><code>web/kit/ComponentsPreviewCanvasHarness.tsx</code></td><td>type 1</td><td>—</td><td>test/harness path executed by the kit suite (`cd web/kit &amp;&amp; nsh test`) and the affected TUI selectors</td></tr>
 <tr class=""><td><code>web/kit/ComponentsPreviewHarness.tsx</code></td><td>type 1</td><td>—</td><td>test/harness path executed by the kit suite (`cd web/kit &amp;&amp; nsh test`) and the affected TUI selectors</td></tr>
 <tr class=""><td><code>web/kit/ComponentsPreviewShell.test.tsx</code></td><td>type 1</td><td>—</td><td>test/harness path executed by the kit suite (`cd web/kit &amp;&amp; nsh test`) and the affected TUI selectors</td></tr>
@@ -698,7 +701,7 @@
     }
   },
   &quot;knownLimitations&quot;: [
-    &quot;The matrix contains 72 captures: 4 screens x 4 viewports x 2 themes x 2 phases (64 before/after pairs) plus 4 viewports x 2 themes for the after-only ?mode=shell preview.&quot;,
+    &quot;The matrix contains 72 captures: 4 paired screens x 4 viewports x 2 themes x 2 phases = 64 paired captures (32 before/after pairs), plus 4 viewports x 2 themes for the after-only ?mode=shell preview.&quot;,
     &quot;web/kit/nsh.json keeps no window config: native gallery evidence was not run, so AppShell was validated on the packaged web build only. A native gallery smoke run is a residual.&quot;,
     &quot;The review AppShell disables the built-in appearance toggle: the default preview's 主题 select and the canvas toolbar own the preview-local theme signal, and preview must not write product appearance storage.&quot;,
     &quot;topBar/topBarPlacement are supported by pinned sg-v1.11.1 but intentionally not used: five review selects cannot fit the 44 pt bar at 390/768, and a topBar slot suppresses the title below 960. Review actions remain page content; the rail owns section navigation.&quot;,

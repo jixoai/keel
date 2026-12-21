@@ -42,6 +42,21 @@
   ],
   "exemptions": [
     {
+      "file": "openspec/changes/keel-s2-sg-shell/specs/solid-glass-shell/spec.md",
+      "type": 1,
+      "proof": "openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals"
+    },
+    {
+      "file": "openspec/changes/keel-s2-sg-shell/tasks.md",
+      "type": 1,
+      "proof": "openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals"
+    },
+    {
+      "file": "web/App.tsx",
+      "type": 2,
+      "proof": "git diff 3f5c6eaa..67c1b5596f9380274eb1b1f3ed0c44bd69a86a38 -- web/App.tsx: updates only the ReadyRoute doc comment that still said \"temporary bare page until S2-D\"; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx"
+    },
+    {
       "file": "web/kit/ComponentsPreviewCanvasHarness.tsx",
       "type": 1,
       "proof": "test/harness path executed by the kit suite (`cd web/kit && nsh test`) and the affected TUI selectors"

@@ -65,6 +65,8 @@ const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-p
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
 const diffBaseCommit = arg("diff-base", baseCommit);
+const changedHeadInput = arg("changed-head", codeCommit);
+const changedHead = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${changedHeadInput}^{commit}`], { encoding: "utf8" }).trim(); } catch { return changedHeadInput; } })();
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const only = arg("only", "all"); // all | shell (diagnostic rerun switch)
 
@@ -640,6 +642,13 @@ function renderHtml(report) {
 `;
 }
 
+function changedFilesAt(head) {
+  const evidenceRel = path.relative(REPO, HERE).split(path.sep).join("/");
+  const generatedEvidence = new RegExp(`^${evidenceRel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`);
+  const changedAll = execFileSync("git", ["-C", REPO, "diff", "--name-only", `${diffBaseCommit}..${head}`], { encoding: "utf8" }).split("\n").map((line) => line.trim()).filter(Boolean);
+  return changedAll.filter((file) => !generatedEvidence.test(file)).map((file) => ({ path: file, ...coverageFor(file) }));
+}
+
 function coverageFor(file) {
   const date = "2026-12-22";
   const registrant = "wedge1";
@@ -658,6 +667,9 @@ function coverageFor(file) {
   if (/\.(test|spec)\.(ts|tsx)$/.test(file) || /harness\.tsx$/i.test(file) || file === "web/kit/kit-canvas-mode.ts") {
     return exempt(1, `test/harness path executed by the kit suite (\`cd web/kit && nsh test\`) and the affected TUI selectors`, "Test/harness-only change; no product pixel surface.");
   }
+  if (file === "web/App.tsx") {
+    return exempt(2, `git diff ${diffBaseCommit}..${changedHead} -- web/App.tsx: updates only the ReadyRoute doc comment that still said "temporary bare page until S2-D"; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx`, "Comment-only change; no rendered surface.");
+  }
   if (file === "web/kit/gen-registry.mjs") {
     return exempt(1, "node web/kit/gen-registry.mjs --check PASS (registry freshness and the gallery gate probe selector); the script is tooling, not UI", "Kit gate tooling; no pixel surface.");
   }
@@ -671,6 +683,31 @@ function coverageFor(file) {
 }
 
 async function main() {
+  if (args.includes("--coverage-only")) {
+    // Recompute the changed-file coverage + report prose at the pushed head
+    // without re-shooting: screenshots/build hashes/assertions stay those of
+    // the recorded capture, only the coverage row set follows the new head.
+    const report = JSON.parse(readFileSync(path.join(outDir, "report.json"), "utf8"));
+    const changedFiles = changedFilesAt(changedHead);
+    const uncovered = changedFiles.filter((entry) => entry.kind === "uncovered").map((entry) => entry.path);
+    report.changedFiles = changedFiles;
+    report.summary.changedFiles = changedFiles.length;
+    report.summary.uncovered = uncovered;
+    report.assertions = report.assertions.filter((entry) => entry.name !== "changed files covered (UNCOVERED=0)" && entry.name !== "changed files covered at head (UNCOVERED=0)");
+    report.assertions.push({ name: "changed files covered at head (UNCOVERED=0)", pass: uncovered.length === 0, detail: uncovered.length ? uncovered.join(", ") : `0 uncovered (${changedFiles.length} changed files at ${changedHead})` });
+    report.residuals.knownLimitations[0] = `The matrix contains ${report.captures.length} captures: 4 paired screens x 4 viewports x 2 themes x 2 phases = 64 paired captures (32 before/after pairs), plus 4 viewports x 2 themes for the after-only ?mode=shell preview.`;
+    const coverage = {
+      matrix: { viewports: VIEWPORTS.map((viewport) => `${viewport.width}x${viewport.height}`), themes: THEMES },
+      visual: changedFiles.filter((entry) => entry.kind === "visual").map((entry) => ({ file: entry.path, screens: entry.screens, before: entry.before, after: entry.after })),
+      exemptions: changedFiles.filter((entry) => entry.kind === "exempt").map((entry) => ({ file: entry.path, type: entry.exemptionType, proof: entry.proof })),
+    };
+    writeFileSync(path.join(outDir, "coverage.json"), `${JSON.stringify(coverage, null, 2)}\n`);
+    writeFileSync(path.join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+    writeFileSync(path.join(outDir, "report.html"), renderHtml(report));
+    console.log(`coverage-only: head=${changedHead} files=${changedFiles.length} uncovered=${uncovered.length}`);
+    if (uncovered.length > 0) process.exitCode = 1;
+    return;
+  }
   for (const [id, dir] of Object.entries(BUILDS)) {
     if (!existsSync(path.join(dir, "index.html"))) throw new Error(`missing packaged build for ${id}: ${dir}`);
   }
@@ -808,12 +845,8 @@ async function main() {
 
   note("shell preview captured after only", captures.filter((entry) => entry.screen === "shell-preview").length === VIEWPORTS.length * THEMES.length, `count=${captures.filter((entry) => entry.screen === "shell-preview").length}`);
 
-  // 6. Changed-file coverage.
-  const evidenceRel = path.relative(REPO, HERE).split(path.sep).join("/");
-  const generatedEvidence = new RegExp(`^${evidenceRel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(report\\.(html|json)|coverage\\.json|shots/)`);
-  const changedAll = execFileSync("git", ["-C", REPO, "diff", "--name-only", `${diffBaseCommit}..${codeCommit}`], { encoding: "utf8" }).split("\n").map((line) => line.trim()).filter(Boolean);
-  const changed = changedAll.filter((file) => !generatedEvidence.test(file));
-  const changedFiles = changed.map((file) => ({ path: file, ...coverageFor(file) }));
+  // 6. Changed-file coverage (the pushed final head, not just the code commit).
+  const changedFiles = changedFilesAt(changedHead);
   const uncovered = changedFiles.filter((entry) => entry.kind === "uncovered").map((entry) => entry.path);
   note("changed files covered (UNCOVERED=0)", uncovered.length === 0, uncovered.length ? uncovered.join(", ") : "0 uncovered");
 
@@ -834,7 +867,7 @@ async function main() {
       windows: { status: "DOCUMENTED_NOT_CAPTURED", reason: "No Windows capture runner; AppShell's window/caption path is sg's contract and remains covered by S2-A's recorded host gap." },
     },
     knownLimitations: [
-      "The matrix contains " + captures.length + " captures: 4 screens x 4 viewports x 2 themes x 2 phases (64 before/after pairs) plus 4 viewports x 2 themes for the after-only ?mode=shell preview.",
+      "The matrix contains " + captures.length + " captures: 4 paired screens x 4 viewports x 2 themes x 2 phases = 64 paired captures (32 before/after pairs), plus 4 viewports x 2 themes for the after-only ?mode=shell preview.",
       "web/kit/nsh.json keeps no window config: native gallery evidence was not run, so AppShell was validated on the packaged web build only. A native gallery smoke run is a residual.",
       "The review AppShell disables the built-in appearance toggle: the default preview's 主题 select and the canvas toolbar own the preview-local theme signal, and preview must not write product appearance storage.",
       "topBar/topBarPlacement are supported by pinned sg-v1.11.1 but intentionally not used: five review selects cannot fit the 44 pt bar at 390/768, and a topBar slot suppresses the title below 960. Review actions remain page content; the rail owns section navigation.",

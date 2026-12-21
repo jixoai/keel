@@ -88,7 +88,7 @@
       }
     },
     "knownLimitations": [
-      "The matrix contains 72 captures: 4 screens x 4 viewports x 2 themes x 2 phases (64 before/after pairs) plus 4 viewports x 2 themes for the after-only ?mode=shell preview.",
+      "The matrix contains 72 captures: 4 paired screens x 4 viewports x 2 themes x 2 phases = 64 paired captures (32 before/after pairs), plus 4 viewports x 2 themes for the after-only ?mode=shell preview.",
       "web/kit/nsh.json keeps no window config: native gallery evidence was not run, so AppShell was validated on the packaged web build only. A native gallery smoke run is a residual.",
       "The review AppShell disables the built-in appearance toggle: the default preview's 主题 select and the canvas toolbar own the preview-local theme signal, and preview must not write product appearance storage.",
       "topBar/topBarPlacement are supported by pinned sg-v1.11.1 but intentionally not used: five review selects cannot fit the 44 pt bar at 390/768, and a topBar slot suppresses the title below 960. Review actions remain page content; the rail owns section navigation.",
@@ -2708,14 +2708,14 @@
       "detail": "count=8"
     },
     {
-      "name": "changed files covered (UNCOVERED=0)",
-      "pass": true,
-      "detail": "0 uncovered"
-    },
-    {
       "name": "source tree clean at capture",
       "pass": true,
       "detail": "no tracked changes"
+    },
+    {
+      "name": "changed files covered at head (UNCOVERED=0)",
+      "pass": true,
+      "detail": "0 uncovered (13 changed files at 67c1b5596f9380274eb1b1f3ed0c44bd69a86a38)"
     }
   ],
   "summary": {
@@ -2723,9 +2723,39 @@
     "assertions": 524,
     "failed": 0,
     "uncovered": [],
-    "changedFiles": 10
+    "changedFiles": 13
   },
   "changedFiles": [
+    {
+      "path": "openspec/changes/keel-s2-sg-shell/specs/solid-glass-shell/spec.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals",
+      "registrant": "wedge1",
+      "date": "2026-12-22",
+      "note": "Documentation/spec change; no product pixels."
+    },
+    {
+      "path": "openspec/changes/keel-s2-sg-shell/tasks.md",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 1,
+      "proof": "openspec validate keel-s2-sg-shell --strict; tasks/design/spec records S2-D acceptance and residuals",
+      "registrant": "wedge1",
+      "date": "2026-12-22",
+      "note": "Documentation/spec change; no product pixels."
+    },
+    {
+      "path": "web/App.tsx",
+      "kind": "exempt",
+      "screens": [],
+      "exemptionType": 2,
+      "proof": "git diff 3f5c6eaa..67c1b5596f9380274eb1b1f3ed0c44bd69a86a38 -- web/App.tsx: updates only the ReadyRoute doc comment that still said \"temporary bare page until S2-D\"; the S2-A kit bypass (KitGallery outside NativeShell) is unchanged and covered by app-shell-s2a.tui.test.tsx",
+      "registrant": "wedge1",
+      "date": "2026-12-22",
+      "note": "Comment-only change; no rendered surface."
+    },
     {
       "path": "web/kit/ComponentsPreview.tsx",
       "kind": "visual",
