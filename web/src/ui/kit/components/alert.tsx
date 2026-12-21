@@ -48,7 +48,7 @@ export function Alert(props: {
   return (
     <GlassAlert
       tone={tone()}
-      title={props.title ?? props.accessibilityLabel ?? ""}
+      title={props.title ?? ""}
       description={props.description}
       icon={props.icon ? glassIconName(props.icon) : undefined}
       action={props.action}

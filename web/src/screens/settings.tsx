@@ -812,6 +812,7 @@ function LoadingRow(props: { text: string }) {
  * ink) as-is; Keel only supplies the message/action children. */
 function Notice(props: {
   tone: "danger" | "warning";
+  title?: string;
   children?: JSX.Element;
   accessibilityLabel?: string;
   testID?: string;
@@ -819,8 +820,9 @@ function Notice(props: {
   return (
     <Alert
       variant={props.tone === "danger" ? "destructive" : "warning"}
+      title={props.title}
       testID={props.testID}
-      accessibilityLabel={props.accessibilityLabel}
+      accessibilityLabel={props.accessibilityLabel ?? props.title}
     >
       {props.children}
     </Alert>
@@ -829,7 +831,7 @@ function Notice(props: {
 
 function ErrorBlock(props: { text: string; onRetry?: () => void }) {
   return (
-    <Notice tone="danger" accessibilityLabel={t("settings.common.loadFailed")}>
+    <Notice tone="danger" title={t("settings.common.loadFailed")}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
         <Text
           style={{
@@ -1568,7 +1570,7 @@ function SaveFeedback() {
   return (
     <>
       <If when={saveAttempted() && store.settingsIssues().length > 0}>
-        <Notice tone="danger" accessibilityLabel={t("settings.models.save.rejected")} testID="settings-save-issues">
+        <Notice tone="danger" title={t("settings.models.save.rejected")} testID="settings-save-issues">
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.danger }}>
             {t("settings.models.save.rejectedCount", { count: store.settingsIssues().length })}
           </Text>
@@ -1576,10 +1578,7 @@ function SaveFeedback() {
         </Notice>
       </If>
       <If when={saveAttempted() && store.settingsConflict() !== null}>
-        <Notice tone="warning" accessibilityLabel={t("settings.models.save.conflict")} testID="settings-save-conflict">
-          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
-            {t("settings.models.save.conflictTitle")}
-          </Text>
+        <Notice tone="warning" title={t("settings.models.save.conflictTitle")} testID="settings-save-conflict">
           <Text
             style={{
               fontSize: typeScale.sm,
@@ -1603,7 +1602,7 @@ function SaveFeedback() {
         </Notice>
       </If>
       <If when={saveAttempted() && !!saveFailure()}>
-        <Notice tone="danger" accessibilityLabel={t("settings.models.save.failed")} testID="settings-save-failure">
+        <Notice tone="danger" title={t("settings.models.save.failed")} testID="settings-save-failure">
           <Text
             style={{
               fontSize: typeScale.sm,
@@ -2478,7 +2477,7 @@ function ProvidersSection() {
         </If>
       </View>
       <If when={!!providerAddCleanup()}>
-        <Notice tone="warning" accessibilityLabel={t("settings.models.cleanup.title")} testID="provider-add-cleanup-notice">
+        <Notice tone="warning" title={t("settings.models.cleanup.title")} testID="provider-add-cleanup-notice">
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
             {t("settings.models.cleanup.lead")}
           </Text>
@@ -2544,7 +2543,7 @@ function ProbeStatusLine() {
         </View>
       </If>
       <If when={!!failed()}>
-        <Notice tone="danger" accessibilityLabel={t("settings.models.probe.failedA11y")} testID="provider-probe-error">
+        <Notice tone="danger" title={t("settings.models.probe.failedA11y")} testID="provider-probe-error">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{failed() ?? ""}</Text>
         </Notice>
       </If>
@@ -2731,7 +2730,7 @@ function ProviderConfigDialog() {
       >
         <SaveFeedback />
         <If when={!!editorDocumentError()}>
-          <Notice tone="danger" accessibilityLabel="配置不可编辑">
+          <Notice tone="danger" title="配置不可编辑">
             <Text
               style={{
                 fontSize: typeScale.sm,
@@ -4269,10 +4268,7 @@ function ProviderAddBrowseStep() {
         <Skeleton lines={4} accessibilityLabel={t("settings.models.loading")} testID="provider-add-loading" />
       </If>
       <If when={!providerAddLoading() && !!store.settingsError()}>
-        <Notice tone="danger" accessibilityLabel="模型配置不可用" testID="provider-add-settings-error">
-          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.danger }}>
-            {providerAddDenied() ? "没有权限读取模型配置" : "模型配置不可用"}
-          </Text>
+        <Notice tone="danger" title={providerAddDenied() ? "没有权限读取模型配置" : "模型配置不可用"} testID="provider-add-settings-error">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
             {store.settingsError() ?? ""}
           </Text>
@@ -4455,7 +4451,7 @@ function ProviderAddEndpointStep() {
         />
       </Field>
       <If when={!!conflict() && !providerAddAllowSameEndpoint()}>
-        <Notice tone="warning" accessibilityLabel="服务地址重复" testID="provider-add-endpoint-conflict">
+        <Notice tone="warning" title="服务地址重复" testID="provider-add-endpoint-conflict">
           <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
             这个地址已被 {conflict()?.name ?? ""} 使用
           </Text>
@@ -4649,7 +4645,7 @@ function ProviderAddDiscoverStep() {
   return (
     <View style={{ gap: space.lg }}>
       <ProviderAddSummary />
-      <Notice tone="warning" accessibilityLabel="连接测试会保存草稿" testID="provider-add-draft-note">
+      <Notice tone="warning" title="连接测试会保存草稿" testID="provider-add-draft-note">
         <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
           连接测试通过 <Text style={{ fontFamily: font.mono }}>POST /v1/providers/{providerAddId() || "…"}/test</Text>{" "}
           探测服务端模型清单。该接口只接受已保存且完整的 Provider，所以会先把这项配置保存为草稿；完成时用勾选的模型替换，取消时移除草稿与本次写入的临时密钥。
@@ -4687,7 +4683,7 @@ function ProviderAddDiscoverStep() {
         </View>
       </If>
       <If when={!!probeError()}>
-        <Notice tone="danger" accessibilityLabel="探测请求失败" testID="provider-add-probe-error">
+        <Notice tone="danger" title="探测请求失败" testID="provider-add-probe-error">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{probeError() ?? ""}</Text>
         </Notice>
       </If>
@@ -4731,7 +4727,7 @@ function ProviderAddModelsStep() {
     <View style={{ gap: space.lg }}>
       <ProviderAddSummary />
       <If when={providerAddProbeFailed()}>
-        <Notice tone="warning" accessibilityLabel={t("settings.models.probe.manualA11y")} testID="provider-add-manual-note">
+        <Notice tone="warning" title={t("settings.models.probe.manualA11y")} testID="provider-add-manual-note">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
             {t("settings.models.probe.manualNote")}
           </Text>
@@ -4924,7 +4920,7 @@ function ProviderAddCapabilityPanel() {
             </Text>
           </View>
           <If when={!row()}>
-            <Notice tone="warning" accessibilityLabel="没有探测到参数" testID="provider-add-capability-empty">
+            <Notice tone="warning" title="没有探测到参数" testID="provider-add-capability-empty">
               <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
                 没有探测到这个模型的参数（它可能是手动添加的，或上游清单里没有它）。下面的字段是空的：填写你确认的能力，留空则按未声明处理。
               </Text>
@@ -5071,7 +5067,7 @@ function ProviderAddImportStep() {
         </Text>
       </If>
       <If when={!!providerAddImportFileError()}>
-        <Notice tone="danger" accessibilityLabel="文件导入失败" testID="provider-add-import-file-error">
+        <Notice tone="danger" title="文件导入失败" testID="provider-add-import-file-error">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
             {providerAddImportFileError() ?? ""}
           </Text>
@@ -5107,7 +5103,7 @@ function ProviderAddImportStep() {
         </Text>
       </View>
       <If when={providerAddImportErrors().length > 0}>
-        <Notice tone="danger" accessibilityLabel="导入内容有错误" testID="provider-add-import-errors">
+        <Notice tone="danger" title="导入内容有错误" testID="provider-add-import-errors">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
             {providerAddImportErrors().join("\n")}
           </Text>
@@ -5261,10 +5257,7 @@ function ProviderAddStateNotices() {
   return (
     <>
       <If when={providerAddStep() !== "browse" && !!store.settingsError()}>
-        <Notice tone="danger" accessibilityLabel="模型配置不可用" testID="provider-add-settings-error">
-          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.danger }}>
-            {providerAddDenied() ? "没有权限读取模型配置" : "模型配置不可用"}
-          </Text>
+        <Notice tone="danger" title={providerAddDenied() ? "没有权限读取模型配置" : "模型配置不可用"} testID="provider-add-settings-error">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{store.settingsError() ?? ""}</Text>
           <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
             <Button variant="outline" size="sm" icon="refresh" label={t("common.retry")} accessibilityLabel={t("settings.models.permission.retryA11y")} onPress={() => void store.loadModelsPanel()} />
@@ -5272,7 +5265,7 @@ function ProviderAddStateNotices() {
         </Notice>
       </If>
       <If when={providerAddStep() !== "browse" && !!providerAddError()}>
-        <Notice tone="danger" accessibilityLabel="添加 Provider 失败" testID="provider-add-error">
+        <Notice tone="danger" title="添加 Provider 失败" testID="provider-add-error">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{providerAddError() ?? ""}</Text>
         </Notice>
       </If>
@@ -5467,7 +5460,7 @@ function ModelMetadataDialog() {
     >
       <SaveFeedback />
       <If when={!!modelEditorError()}>
-        <Notice tone="danger" accessibilityLabel="模型参数不可保存">
+        <Notice tone="danger" title="模型参数不可保存">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{modelEditorError() ?? ""}</Text>
         </Notice>
       </If>
@@ -5480,7 +5473,7 @@ function ModelMetadataDialog() {
       <If when={availability() !== null}>
         <Notice
           tone="warning"
-          accessibilityLabel="模型尚不可用"
+          title="模型尚不可用"
           testID="model-unavailable-note"
         >
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
@@ -5809,14 +5802,14 @@ function ChangeDefaultDialog() {
     >
       <SaveFeedback />
       <If when={providers().length === 0}>
-        <Notice tone="warning" accessibilityLabel={t("settings.models.providers.emptyTitle")}>
+        <Notice tone="warning" title={t("settings.models.providers.emptyTitle")}>
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>
-            还没有 Provider；先在列表里添加一个，再选默认模型。
+            先在列表里添加一个，再选默认模型。
           </Text>
         </Notice>
       </If>
       <If when={!!replaceError()}>
-        <Notice tone="danger" accessibilityLabel="默认模型未保存">
+        <Notice tone="danger" title="默认模型未保存">
           <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>{replaceError() ?? ""}</Text>
         </Notice>
       </If>
@@ -6268,10 +6261,7 @@ export function SecretsSection() {
         />
         <CardContent>
           <If when={!available()}>
-            <Notice tone="warning" accessibilityLabel={t("settings.secrets.unavailable.title")}>
-              <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.warning }}>
-                {t("settings.secrets.unavailable.title")}
-              </Text>
+            <Notice tone="warning" title={t("settings.secrets.unavailable.title")}>
               <Text
                 style={{
                   fontSize: typeScale.sm,
@@ -7164,7 +7154,7 @@ export function CapabilitiesSection() {
               {t("settings.capabilities.summary", { available: count("available"), unconfigured: count("unconfigured"), unsupported: count("unsupported") })}{unresolved() > 0 ? t("settings.capabilities.summaryUnknown", { count: unresolved() }) : ""}
             </Text>
             <If when={capabilitiesState().notice === "auth"}>
-              <Notice tone="warning" testID="capabilities-notice-auth" accessibilityLabel={t("settings.capabilities.notice.authA11y")}>
+              <Notice tone="warning" testID="capabilities-notice-auth" title={t("settings.capabilities.notice.authA11y")}>
                 <Text
                   style={{
                     fontSize: typeScale.sm,
