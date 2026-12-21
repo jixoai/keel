@@ -70,7 +70,7 @@
 - The planning snapshot recorded `sg-v1.8.0` Batch 1 **component families** in
   upstream **PR #81** (then OPEN, head `adf750cf`, based on `90f4233`);
   **post-planning it merged and was tagged** as `sg-v1.8.0` (`3d9a8ee0`) and
-  is included in the pinned surface (`sg-v1.10.1`; previously `sg-v1.8.1`). The
+  is included in the pinned surface (`sg-v1.11.0`; previously `sg-v1.10.1`/`sg-v1.8.1`). The
   released surface adds
   `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/
   `Submenu` (`src/sg/kit/toolbar.tsx`); `DataTable`/`Tree`/`Scrollbar`;
@@ -465,7 +465,7 @@ commit”. After a tagged release, a separate dependency-bump PR + the waiting
 batch task consume it. No other overlap is assumed before confirmation.
 *Historical planning text (superseded): the planning snapshot had
 `sg-v1.7.2` as latest published and PR #81 OPEN at head `adf750cf`; it merged
-as `sg-v1.8.0` and is included in pinned `sg-v1.8.1` (historical snapshot; now `sg-v1.10.1`).*
+as `sg-v1.8.0` and is included in pinned `sg-v1.8.1` (historical snapshot; now `sg-v1.11.0`).*
 
 ## 6. Conflict matrix, ownership and migration order
 
@@ -523,15 +523,17 @@ Shared/hot files and protocol:
   `openspec/changes/keel-s2-sg-shell/evidence/2026-12-20-sg-v1.8.1/`, then the
   `sg-v1.10.1` pin bump (`feat/sg-v1.10.0-bump`) landed with its visual smoke
   under `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.10.1/`,
+  then the `sg-v1.11.0` pin bump (`feat/sg-v1.11.0-bump`) with its visual smoke
+  under `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.11.0/`,
   so B0/B1–B4 shell-based evidence uses that current baseline (never the
-  pre-v1.7.2 shell). B0's own PR does not change shell chrome. S2-B/C/D are
-  not yet merged: B1/B2 settings screen edits coordinate with S2-B; B1/B3
+  pre-v1.7.2 shell). B0's own PR does not change shell chrome. S2-B merged
+  (11877e72); S2-C/D are not yet merged: B1/B3
   workspace/work-navigation edits with S2-C; all preview/gallery manifest
   edits coordinate with S2-D (S2-D changes `KitGallery`/`ComponentsPreview`;
   S3 re-generates after S2-D or S2-D merges first). Do not edit S2's shell
   files or `resizable*` in any S3 batch. (`sg-v1.7.2` was the original
-  post-S2-A bump target; the executed bumps went to `sg-v1.8.1` and then
-  `sg-v1.10.1` — see `s3-b0-retained-upstream-register.md`.)
+  post-S2-A bump target; the executed bumps went to `sg-v1.8.1`, then
+  `sg-v1.10.1`, then `sg-v1.11.0` — see `s3-b0-retained-upstream-register.md`.)
 - **No cross-batch fixes:** if a batch discovers a problem in another batch's
   component, it records a note in its PR/tasks and does not edit that
   component; the owning batch handles it.
@@ -745,8 +747,8 @@ decision by Owner, not a silent fork.
 
 > **Historical:** this was the planning-time briefing (when PR #81 was OPEN and
 > `sg-v1.7.2` was latest). **Use the current briefing in
-> `s3-b0-retained-upstream-register.md` §3**, which reflects `sg-v1.10.1`
-> pinned, `nav-stack` moved after the bump and the 5 remaining
+> `s3-b0-retained-upstream-register.md` §3**, which reflects `sg-v1.11.0`
+> pinned, `nav-stack` moved after the `sg-v1.10.1` bump and the 5 remaining
 > retained items.
 
 > 我们是 Keel（jixoai/keel），S1 已完成 Button/IconButton/Badge 原样消费，
@@ -862,9 +864,9 @@ released upstream is `sg-v1.11.0`** (see
 - For the retained items, the question to upstream is: which of `input-group`
   (form parity), `item`, `listbox`, `password-input`, `status` are
   planned next? **Current status:** `nav-stack`'s `NavStack`/`NavPage`/
-  `createNavStack` arrived in `sg-v1.10.1` (PageHeader still absent), and the
+  `createNavStack` arrived in `sg-v1.10.0`/`sg-v1.10.1` (PageHeader still absent; unchanged on `sg-v1.11.0`), and the
   pin bump landed, so it left the retained list; the remaining **5** remain drafts and
-  are not covered on `sg-v1.10.1`. `toolbar` is published/consumable,
+  are not covered on `sg-v1.11.0` (`sg-v1.11.0` adds none). `toolbar` is published/consumable,
   not a draft. Until answered, the §9.1 proposals remain drafts and none is
   assumed covered.
 - **Provisional wait-candidate register (not a coverage claim):** from the
@@ -1108,10 +1110,15 @@ remain (`input-group`, `item`, `listbox`, `password-input`, `status`),
 The captured path is `NativeShell contentMode="fill"` (no `scrollY` passed and
 no sg `Command` rendered), theme/runtime unchanged and no product source
 changed, so the before/after parity assertions are expected to hold
-byte-identically; the report also scans the packaged bundles for `sg-v1.11.0`
-code markers (`cloneTop`, `settleSelection`; if unused they are tree-shaken
-from the app bundle — the script records the actual marker scan). Windows
-Mica and native macOS/Windows hosts remain unverified (documented residual).
+byte-identically; the report also scans the packaged bundles for the
+`sg-v1.11.0`-only string marker `native-more-grabber` (present in the after
+bundle, absent in the before bundle) and the v1.10.1 markers
+(`native-mobile-ramp`, `windowBackdrop`, `40%, transparent`) present in both.
+Minifier-renamed identifiers (`cloneTop`, `settleSelection`) are not string
+markers; they are verified by the solid-glass smoke test (exports + behaviour)
+and the new `Command` props upstream (`src/sg/kit/command.test.tsx` + barrel
+typing, not smoke-tested). Windows Mica and native macOS/Windows hosts remain
+unverified (documented residual).
 
 ## 10. Explicit non-goals and residuals
 

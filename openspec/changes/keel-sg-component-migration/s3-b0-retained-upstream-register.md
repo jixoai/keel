@@ -110,7 +110,7 @@ pin it captured on.
 
 ### On the pinned `sg-v1.11.0` (what B1–B4 must treat as retained today)
 
-| Component | Keel interface | Pinned sg-v1.10.1 status | Decision |
+| Component | Keel interface | Pinned sg-v1.11.0 status | Decision |
 |---|---|---|---|
 | `input-group` | form frame `size`/`height`/`invalid`/`disabled`, `InputGroupInput/Textarea/Addon/Text/Button` | Only **AI composer** `InputGroup` in `kit/ai.tsx` (composer padding/gap, input lacks `defaultValue`/`invalid`/`size`, has `disabled`; button requires `icon`+`label`) | **Retained** (B2.10 evaluation only, no implementation change; `password-input` blocked on it) |
 | `item` | `ItemGroup/Item/ItemMedia/ItemContent/ItemTitle/ItemDescription/ItemActions/ItemHeader/ItemFooter/ItemSeparator` | No matching export (checked `src/sg/index.ts` and `kit/base.tsx`) | **Retained**; upstream candidate P1 (highest reuse) |
@@ -128,7 +128,7 @@ migration candidate, still frozen and NOT migrated by B1–B4).
 
 | Component | Status | Decision |
 |---|---|---|
-| `toolbar` | **Published from `sg-v1.8.0` onward (pinned in `sg-v1.10.1`) and consumable** — `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`kit/toolbar.tsx`). No duplicate local family | **Wait/consume-later** (registered `waiting`): B4 migrates only `toolbar.tsx`'s bounded overflow-menu DropdownMenu dependency; a Toolbar-family migration follows the pin, not B4. Keel drafts no duplicate Toolbar family; only a priority/folding/overflow extension may be proposed if the released family lacks it |
+| `toolbar` | **Published from `sg-v1.8.0` onward (pinned in `sg-v1.11.0`) and consumable** — `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`kit/toolbar.tsx`). No duplicate local family | **Wait/consume-later** (registered `waiting`): B4 migrates only `toolbar.tsx`'s bounded overflow-menu DropdownMenu dependency; a Toolbar-family migration follows the pin, not B4. Keel drafts no duplicate Toolbar family; only a priority/folding/overflow extension may be proposed if the released family lacks it |
 | any other family under active upstream work | none at B0 check | move to waiting register with “等上游版本/标签后再接，不 pin 未发布 commit” |
 
 No S3 component is `waiting` for an unreleased tag. B0 records the register and
@@ -139,8 +139,8 @@ the check; B1–B4 run the gate before starting/merging.
 - **Historical (pin `sg-v1.8.1`, B0):** the 6 retained items stayed frozen and
   `nav-stack` was retained/frozen (`scripts/kit-disposition.mjs` kept it in
   `RETAINED`). No batch migrated any retained item.
-- **After the pin bump to `sg-v1.10.1` (current; v1.10.0 already carried
-  these exports):** the pinned surface gained
+- **After the pin bump to `sg-v1.10.1` (historical; v1.10.0 already carried
+  these exports; the current pin is `sg-v1.11.0`):** the pinned surface gained
   `NavStack`/`NavPage`/`createNavStack`, so **`nav-stack` left the retained
   list** (`scripts/kit-disposition.mjs` removed its `RETAINED` entry; it
   is now `migrating`, a migration candidate — NOT migrated by this bump or by
@@ -149,12 +149,12 @@ the check; B1–B4 run the gate before starting/merging.
   `kit/layout.tsx`), while **`PageHeader`** (Keel's desktop/web page header
   wrapper) has no sg export and stays a Keel no-paint layout wrapper or an
   explicit residual. That migration is a follow-up, not part of the bump PR.
-- **Retained on the pinned `sg-v1.10.1`:** `input-group`, `item`, `listbox`,
+- **Retained on the pinned `sg-v1.10.1` (historical; same 5 on current `sg-v1.11.0`):** `input-group`, `item`, `listbox`,
   `password-input`, `status` — **5 retained** (checked against `sg-v1.10.1`
   `src/sg/index.ts` + `kit/ai.tsx` + `kit/layout.tsx`: no `ItemGroup`,
   `Listbox`, `Status`, `PasswordInput`; `InputGroup` remains the AI composer
   family only). No claim that any of the 5 is covered.
-- **After the `sg-v1.11.0` pin bump (current; additive):** the 5 retained items
+- **After the `sg-v1.11.0` pin bump (current; additive; v1.10.1 was the prior pin):** the 5 retained items
   are unchanged — `sg-v1.11.0` adds no export for any of them (checked
   `src/sg/index.ts`: no `ItemGroup`, `Listbox`, `Status`, `PasswordInput`;
   `InputGroup` remains the AI composer family only). `scripts/kit-disposition.mjs`

@@ -43,7 +43,7 @@ props leave the selector surface unchanged).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v1.10.1)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v1.11.0)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|
