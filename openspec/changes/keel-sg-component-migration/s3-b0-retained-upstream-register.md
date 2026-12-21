@@ -164,8 +164,9 @@ migration candidate, still frozen and NOT migrated by B1–B4).
 
 No S3 component is `waiting` for an unreleased tag. On 2026-12-21 B2 moved
 `combobox` to `waiting` on the Owner's upstream issue #115 (so the live
-partition is consumed=17+, migrating=14, retained=5, waiting=2 with
-`toolbar`); the other 8 B2 components migrated on the pinned `sg-v1.11.1`. B0
+partition is consumed=26, migrating=14, retained=5, waiting=2 with
+`toolbar`; the 8 migrated B2 modules are among the consumed); the other 8 B2
+components migrated on the pinned `sg-v1.11.1`. B0
 records the register and the check; B1–B4 run the gate before starting/merging.
 
 ### `sg-v1.11.1` pin effect on the register (bump landed; same 5 retained)
