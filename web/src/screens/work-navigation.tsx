@@ -627,7 +627,7 @@ function ProjectCreateSheet() {
           </View>
           <View style={{ flexDirection: "column", gap: space.xs }}>
             <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>项目说明</Text>
-            <Textarea testID="project-description" value={projectDescription()} onChange={projectDescription.set} placeholder="写下项目目标与边界（可选）" accessibilityLabel="项目说明" />
+            <Textarea testID="project-description" rows={3} value={projectDescription()} onChange={projectDescription.set} placeholder="写下项目目标与边界（可选）" accessibilityLabel="项目说明" />
           </View>
           <View style={{ flexDirection: "column", gap: space.md }}>
             <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>项目标志</Text>

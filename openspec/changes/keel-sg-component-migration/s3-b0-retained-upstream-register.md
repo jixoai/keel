@@ -21,7 +21,14 @@ switch/radio-group/number-input/field are unchanged; theme unchanged; nsh
 PR; a separate bump PR consumes `sg-v2.0.0` if the Owner decides. Open
 upstream issues include **#115** (`[P2][sg] Combobox: forward controlled
 query/filterable, free-text commit and a prefix slot (generic form parity)`,
-OPEN — the B2 waiting item), plus #110/#109/#108/#107/#106/#105/#104 (HUD
+OPEN — the B2 waiting item; later **accepted upstream** — the maintainer
+implemented additive Combobox pass-throughs (controlled query/onQueryChange/
+defaultQuery/filterable/loading, open/onOpenChange, free-text commitQuery,
+prefix/suffix slots, item group/detail/icon + renderItem/renderGroup,
+Preview credential variant, headless tests) on the `sg-v2.0.0` worktree and
+targets the next minor/patch tag **`sg-v2.1.0`**, not released yet; no PR
+number/tag yet, so the B2 waiting rationale is “accepted upstream, pending
+sg-v2.1.0 tag”), plus #110/#109/#108/#107/#106/#105/#104 (HUD
 family, unrelated) and #33/#32/#24. `git ls-remote --tags` failed once with a
 TLS error on the direct git call; tags/releases were verified via `gh release
 list`/`gh release view` and the issue view.
@@ -159,11 +166,16 @@ migration candidate, still frozen and NOT migrated by B1–B4).
 | Component | Status | Decision |
 |---|---|---|
 | `toolbar` | **Published from `sg-v1.8.0` onward (pinned in `sg-v1.11.1`) and consumable** — `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`kit/toolbar.tsx`). No duplicate local family | **Wait/consume-later** (registered `waiting`): B4 migrates only `toolbar.tsx`'s bounded overflow-menu DropdownMenu dependency; a Toolbar-family migration follows the pin, not B4. Keel drafts no duplicate Toolbar family; only a priority/folding/overflow extension may be proposed if the released family lacks it |
-| `combobox` | Keel `Combobox` (`items/value[]/onChange/multiple/query/onQueryChange/height/invalid/cleanable/prefix/suffix/a11y/testID/inputTestID/empty`; single product call site `screens/settings-credential.tsx` free-text credential-reference reader + inline `env`/`secret` kind slot; 6 additional searchable-Select sites migrated to the frozen Keel Combobox in B2) | On pinned `sg-v1.11.1` (and `sg-v2.0.0` per its notes) sg `Combobox` is strict over `nsh/base`: `items → {value,title,disabled}` (drops group/detail/icon), owns filtering (no `query`/`onQueryChange`/`filterable`), no free-text commit, hardcodes `prefix` to value chips (no prefix/suffix slot), no `renderItem`/`leading`. **Upstream issue `jixoai/nsh-solid-glass#115` (OPEN, P2)** — “Combobox: forward controlled query/filterable, free-text commit and a prefix slot (generic form parity)”, opened by Owner 2026-12-21 | **WAITING (frozen, no migration claimed)** — `scripts/kit-disposition.mjs` `WAITING` keyed by `combobox` with the issue link; `combobox.tsx` stays unchanged (current nsh/base implementation + its S2-A `solid-glass-lint-ignore standard-select` opt-out; no dual export, no paint). **Keel usage:** `web/src/screens/settings-credential.tsx` (free-text `env:NAME` commit + ToggleGroup prefix), `books/bots.tsx`/`accounts.tsx`/`teams.tsx`, `sandbox-grants.tsx`, `share-dialog.tsx`, `ComponentsPreview.tsx` (searchable single-select via frozen `Combobox`). **Acceptance after a tagged upstream release:** separate pin-bump PR; then `combobox.tsx` → thin adapter over sg `Combobox` forwarding controlled `query`/`onQueryChange`/`filterable`, free-text commit hook, `prefix`/`suffix` slots, `group`/`detail`/`icon`/`renderItem` parity; call sites/tests migrated; no Keel paint. Wording: “等上游版本/标签后再接，不 pin 未发布 commit”. |
+| `combobox` | Keel `Combobox` (`items/value[]/onChange/multiple/query/onQueryChange/height/invalid/cleanable/prefix/suffix/a11y/testID/inputTestID/empty`; single product call site `screens/settings-credential.tsx` free-text credential-reference reader + inline `env`/`secret` kind slot; 6 additional searchable-Select sites migrated to the frozen Keel Combobox in B2) | On pinned `sg-v1.11.1` (and `sg-v2.0.0` per its notes) sg `Combobox` is strict over `nsh/base`: `items → {value,title,disabled}` (drops group/detail/icon), owns filtering (no `query`/`onQueryChange`/`filterable`), no free-text commit, hardcodes `prefix` to value chips (no prefix/suffix slot), no `renderItem`/`leading`. **Upstream issue `jixoai/nsh-solid-glass#115` (OPEN, P2; accepted upstream 2026-12-21 — additive pass-throughs implemented on the sg-v2.0.0 worktree, targeted next tag `sg-v2.1.0` not released yet)** — “Combobox: forward controlled query/filterable, free-text commit and a prefix slot (generic form parity)”, opened by Owner 2026-12-21 | **WAITING (frozen, no migration claimed; waiting rationale “accepted upstream, pending sg-v2.1.0 tag”)** — `scripts/kit-disposition.mjs` `WAITING` keyed by `combobox` with the issue link; `combobox.tsx` stays unchanged (current nsh/base implementation + its S2-A `solid-glass-lint-ignore standard-select` opt-out; no dual export, no paint). **Keel usage:** `web/src/screens/settings-credential.tsx` (free-text `env:NAME` commit + ToggleGroup prefix), `books/bots.tsx`/`accounts.tsx`/`teams.tsx`, `sandbox-grants.tsx`, `share-dialog.tsx`, `ComponentsPreview.tsx` (searchable single-select via frozen `Combobox`). **Acceptance after `sg-v2.1.0` ships:** separate pin-bump PR; then `combobox.tsx` → thin adapter over sg `Combobox` forwarding controlled `query`/`onQueryChange`/`filterable`, free-text commit hook, `prefix`/`suffix` slots, `group`/`detail`/`icon`/`renderItem` parity; call sites/tests migrated; no Keel paint. Current status (2026-12-21): accepted upstream, pending `sg-v2.1.0` tag; pin unchanged (`sg-v1.11.1`) in B2. Wording: “等上游版本/标签后再接，不 pin 未发布 commit”. |
+| `#118` disabled-state gaps (B2 residual, upstream blocking for disabled visuals) | B2 migrated 8 components as-is on pinned `sg-v1.11.1`; the following rendered disabled states are not visually distinct on `GlassCheckbox`/`GlassRadio`/`RadioGroup`/`GlassNumberInput` (disabled identical to default), `GlassSwitch` disabled keeps label/detail at full brightness, and a label-less `GlassSwitch` paints a stray 46px top divider | **Upstream issue `jixoai/nsh-solid-glass#118` (OPEN, P1)** filed by Owner 2026-12-21; Keel side fixed label-less sites with visible labels + `first` (no divider stub); wrappers carry only `testID` (visible label is accessible name; no duplicate announcement) | **Recorded blocking upstream residual** — no Keel paint override/fork; disabled visuals are not claimed as changed; a separate pin bump + adapter follow-up resolves after upstream ships. **Recorded in:** evidence report `residuals.residualOwnerItems`, `design.md` §4/§5, `tasks.md` B2.4/B2.5/B2.14, `specs/.../spec.md`, PR body. |
 | any other family under active upstream work | none at B2 check beyond #115 (HUD #104–#110 unrelated) | move to waiting register with “等上游版本/标签后再接，不 pin 未发布 commit” |
 
-No S3 component is `waiting` for an unreleased tag. On 2026-12-21 B2 moved
-`combobox` to `waiting` on the Owner's upstream issue #115 (so the live
+On 2026-12-21 B2 moved `combobox` to `waiting` on the Owner's upstream issue
+#115; the issue is now accepted upstream with additive pass-throughs
+implemented on the `sg-v2.0.0` worktree and targeted for **`sg-v2.1.0`**
+(not yet released/tagged — keeping `combobox` frozen waiting in B2 with the
+rationale “accepted upstream, pending sg-v2.1.0 tag”; pin stays
+`sg-v1.11.1`). So the live
 partition is consumed=26, migrating=14, retained=5, waiting=2 with
 `toolbar`; the 8 migrated B2 modules are among the consumed); the other 8 B2
 components migrated on the pinned `sg-v1.11.1`. B0
@@ -255,7 +267,15 @@ Before starting and before merging each B1–B4 PR:
    `sg-v1.11.1`. Lint exit gate: `--root web/src/ui/kit` clean after `select`
    migrates (select opt-out removed) with the `combobox.tsx` opt-out masked as
    the one waiting exception; `--root web` shows only the 2 recorded
-   open-intelligent hits.
+   open-intelligent hits. `sg-v2.0.0` was released (breaking shell
+   unification; no form-component impact) and is not pinned in B2. Upstream
+   issue **#118** (OPEN P1: disabled states invisible on Checkbox/Radio/
+   RadioGroup/NumberInput; Switch disabled label full brightness; label-less
+   Switch stray divider) is recorded as a blocking upstream residual for
+   disabled visuals; Keel-side label-less switch rows pass visible labels +
+   `first` to suppress the divider stub; wrapper a11y is removed (visible
+   label is the accessible name, no duplicate announcement); no Keel paint
+   override/fork.
 
 Commands used for this register (results in §1):
 

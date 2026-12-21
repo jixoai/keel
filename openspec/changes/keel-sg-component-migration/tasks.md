@@ -375,20 +375,27 @@ their then-current wording.
 - [x] B2.3 `textarea.tsx`: DR sg `Textarea`; forward compatible props, delete
   old field frame; update tests/harness.
 - [x] B2.4 `checkbox.tsx`: thin adapter over sg `Checkbox`/`GlassCheckbox`
-  (label/detail/checked/indeterminate/disabled/onChange); preserve the
-  **8 custom `accessibilityLabel` call sites** (9 a11y sites / 4 files; B0
-  re-audit; planning snapshot 3) and testIDs (12 sites / 7 files) via no-paint
-  wrapper/selector or explicit Owner residual; map rich `children` via
-  call-site migration; record sg row layout/34px/divider delta; delete old box
-  paint; update 7-file call sites and `form` TUI tests. Decision table:
-  `s3-b0-form-contract.ts` (Checkbox row).
+  (label/detail/checked/indeterminate/disabled/onChange); preserve the 9
+  `accessibilityLabel` sites by migrating to the **visible label as the
+  accessible name** (custom a11y names dropped; no wrapper a11y — testID-only
+  no-paint wrapper; upstream `accessibilityLabel` parity request noted), and
+  testIDs (12 sites / 7 files) via the wrapper/`role:checkbox[label]`; map
+  rich `children` via call-site migration; record sg row layout/34px/divider
+  delta; delete old box paint; update 7-file call sites and `form` TUI tests.
+  Upstream #118 (disabled invisible) recorded as blocking residual. Decision
+  table: `s3-b0-form-contract.ts` (Checkbox row).
 - [x] B2.5 `switch.tsx`: thin adapter over sg `Switch`/`GlassSwitch`; map
-  label/detail/checked/onChange/disabled; preserve the **8 custom
-  `accessibilityLabel` call sites** (9 a11y sites / 6 files; B0 re-audit;
-  planning snapshot 5) and testIDs (10 sites) via no-paint wrapper/selector
-  or explicit Owner residual; drop size/children via call-site migration (2
-  product `size="sm"` sites); record 34×20 row delta; delete old track/thumb
-  paint; update tests. Decision table: `s3-b0-form-contract.ts` (Switch row).
+  label/detail/checked/onChange/disabled/first; preserve the 10
+  `accessibilityLabel` sites by migrating to the **visible label as the
+  accessible name** (custom a11y names dropped; testID-only no-paint wrapper,
+  no wrapper a11y — no duplicate announcement; upstream `accessibilityLabel`
+  parity request noted); label-less product switches (board/automation
+  watcher/schedule, board/sync) gained visible labels from existing i18n and
+  pass `first` (no 46px divider stub; board/sync now one labeled Switch row);
+  drop size/children via call-site migration (2 product `size="sm"` sites);
+  record 34×20 track hit-target delta + upstream #118 disabled label residual;
+  delete old track/thumb paint; update tests. Decision table:
+  `s3-b0-form-contract.ts` (Switch row).
 - [x] B2.6 `radio-group.tsx`: thin adapter composing sg `RadioGroup` + sg
   `Radio` per option; map value/options/onChange/disabled/orientation→axis;
   drop optionStyle; testID wrapper; delete old nsh/base render; update 3-file
@@ -397,8 +404,10 @@ their then-current wording.
   onChange/placeholder/disabled/size/width/open/onOpenChange event→bool/
   a11y(required)/testID/style; map invalid/error where possible; migrate/drop
   defaultValue/defaultOpen/searchable/ghost/height/triggerLeading/
-  renderItemLeading/placement/align; delete old trigger/popup paint; update
-  17-file call sites and TUI/web tests.
+  renderItemLeading/placement/align; delete old trigger/popup paint; map
+  invalid-only to sg's edge-only space sentinel (`error=" "`) so the edge
+  paints without any hardcoded English error text (sg Select renders no error
+  text row); update 17-file call sites and TUI/web tests.
 - [x] B2.8 `combobox.tsx`: **moved to WAITING on upstream
   `jixoai/nsh-solid-glass#115`** (Owner decision: Option 1 upstream waiting,
   issue opened by Owner — “Combobox: forward controlled query/filterable,
@@ -415,7 +424,11 @@ their then-current wording.
   after a tagged upstream release: separate pin bump, then migrate
   `combobox.tsx` to sg `Combobox` with controlled query/free-text/prefix
   slots (contract in register §2); wording “等上游版本/标签后再接，不 pin 未发布
-  commit”. Other 8 B2 components migrated independently.
+  commit”. **Update 2026-12-21:** upstream accepted #115 — additive
+  pass-throughs implemented on the `sg-v2.0.0` worktree, targeted tag
+  **`sg-v2.1.0`** not released yet; waiting rationale is “accepted upstream,
+  pending sg-v2.1.0 tag”; pin stays `sg-v1.11.1` in B2 and `combobox.tsx`
+  stays frozen. Other 8 B2 components migrated independently.
 - [x] B2.9 `number-input.tsx`: DR sg `NumberInput`; migrate gallery/harness to
   sg's API (0 product kit call sites verified in B0; record superseding 2A's
   retained status and dropped legacy props); delete old implementation; update
@@ -451,9 +464,16 @@ their then-current wording.
   web/src/ui/kit` is clean after `select` migrates (its opt-out comment is
   removed); `combobox.tsx`'s S2-A opt-out remains masked as the single waiting
   exception on the pinned sg surface (listed in the gate output/register), and
-  `--root web` shows only the 2 recorded open-intelligent hits; independent
-  A/B/C + fresh vision PASS, P0/P1 zero; all §7 gates; commit/PR open for
-  review (no merge).
+  `--root web` shows only the 2 recorded open-intelligent hits (local output:
+  `clean — 83 consumer files` / `clean — 431 consumer files`); evidence
+  recaptured on the final code head with `sourceDirtyAtCapture=[]` and every
+  visual row showing its own differing pair (or truthful exemption), covering
+  login required-stage form, provider-add credential reference composition,
+  settings-general, devices/skills/storage harness states, board
+  sync/automation switch rows and board sheets, and kit-select; upstream
+  **#118** recorded as blocking residual for disabled visuals; independent
+  A/B/C + fresh vision PASS, P0/P1 zero on pinned sg apart from #118 upstream
+  residual; all §7 gates; commit/PR open for review (no merge).
 
 ## B3. Navigation/layout components (subagent `s3-b3-navigation`)
 

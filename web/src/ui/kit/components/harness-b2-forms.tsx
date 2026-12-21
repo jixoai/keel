@@ -21,6 +21,7 @@ const typed = signal("");
 const note = signal("");
 const checked = signal(false);
 const switched = signal(false);
+const standalone = signal(false);
 const effort = signal("high");
 const model = signal<string | null>(null);
 const number = signal<number | null>(2);
@@ -36,7 +37,7 @@ function Harness() {
   return (
     <Scroll testID="b2-scroll" style={{ flex: 1 }} contentStyle={{ gap: 8, padding: 8 }}>
       <Text testID="b2-readouts" style={{ fontSize: typeScale.sm }}>
-        {`输入=${typed() || "空"} 多行=${note() || "空"} 勾选=${checked() ? "开" : "关"} 开关=${switched() ? "开" : "关"} 档位=${effort()} 选择=${model() ?? "无"} 数量=${number() ?? "空"} 多选=${picks().join("/") || "无"}`}
+        {`输入=${typed() || "空"} 多行=${note() || "空"} 勾选=${checked() ? "开" : "关"} 开关=${switched() ? "开" : "关"} 独立=${standalone() ? "开" : "关"} 档位=${effort()} 选择=${model() ?? "无"} 数量=${number() ?? "空"} 多选=${picks().join("/") || "无"}`}
       </Text>
       <Field label="会话标题" hint="用于列表显示" required testID="b2-field">
         <Input
@@ -73,6 +74,8 @@ function Harness() {
       <Checkbox testID="b2-check-mixed" label="部分选中" indeterminate onChange={() => {}} />
       <Switch testID="b2-switch" label="自动重试" checked={switched()} onChange={(next) => switched.set(next)} />
       <Switch testID="b2-switch-disabled" label="禁用开关" disabled />
+      {/* Label-less standalone probe: no visible label; `first` suppresses the row divider. */}
+      <Switch testID="b2-switch-standalone" checked={standalone()} onChange={(next) => standalone.set(next)} first />
 
       <RadioGroup
         testID="b2-radio"

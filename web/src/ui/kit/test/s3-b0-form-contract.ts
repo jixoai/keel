@@ -22,10 +22,25 @@
 //
 // B2 (2026-12-21) outcome: `combobox` moved to the WAITING disposition on
 // upstream jixoai/nsh-solid-glass#115 (controlled query/filterable, free-text
-// commit, prefix/suffix slot); its file is frozen unchanged (lint opt-out
-// remains) and no migration is claimed. The other 8 components migrated
-// (Field/Input/Textarea/Select/Checkbox/Switch/RadioGroup/NumberInput); the
-// decision rows below keep the B0 contract audit as the decision record.
+// commit, prefix/suffix slot; accepted upstream 2026-12-21, additive
+// pass-throughs implemented on the sg-v2.0.0 worktree, targeted tag
+// `sg-v2.1.0` not released yet — waiting rationale “accepted upstream, pending
+// sg-v2.1.0 tag”); its file is frozen unchanged (lint opt-out remains) and no
+// migration is claimed. The other 8 components migrated (Field/Input/
+// Textarea/Select/Checkbox/Switch/RadioGroup/NumberInput); the decision rows
+// below keep the B0 contract audit as the decision record. B2 outcomes:
+// Checkbox/Switch visible label is the accessible name; custom
+// accessibilityLabel names were dropped (no wrapper a11y; testID-only
+// wrapper; upstream accessibilityLabel parity request recorded); label-less
+// Switch product sites gained visible labels + `first` (no 46px divider stub);
+// Textarea's work-navigation omitted-rows site now passes `rows={3}`
+// explicitly while surfaces/speech/index.tsx TTS text keeps the accepted 3→4
+// rows height delta (recorded in evidence residuals); Select
+// invalid-only maps to an edge-only space sentinel (no hardcoded English
+// text; sg Select renders no error row); upstream jixoai/nsh-solid-glass#118
+// (OPEN P1: disabled visuals invisible on Checkbox/Radio/RadioGroup/
+// NumberInput; Switch disabled label full brightness; label-less Switch
+// divider) is recorded as a blocking upstream residual — no Keel paint.
 export type FormDecisionKind = "map" | "forward" | "migrate" | "delta" | "residual";
 export type FormDisposition = "TA" | "DR" | "TA/DR";
 
@@ -122,7 +137,7 @@ export const FORM_CONTRACT_ROWS: FormContractRow[] = [
     callSites: 20,
     callSiteFiles: "11 product files",
     decisions: [
-      { prop: "rows", kind: "forward", note: "18 sites (3/4/5/6/8 and responsive 2-3); forwarded" },
+      { prop: "rows", kind: "forward", note: "18 sites (3/4/5/6/8 and responsive 2-3); forwarded. B2: work-navigation.tsx project description omitted rows and now passes rows={3} explicitly (legacy 3-row height preserved); surfaces/speech/index.tsx TTS text still omits rows, accepting the 3→4 rows height delta (sg default is 4; recorded in evidence residuals)" },
       { prop: "maxLength", kind: "forward", note: "11 sites; forwarded" },
       { prop: "invalid", kind: "map", note: "3 sites; sg merges invalid/error" },
       { prop: "disabled", kind: "forward", note: "6 sites; forwarded" },
@@ -148,7 +163,7 @@ export const FORM_CONTRACT_ROWS: FormContractRow[] = [
       { prop: "variant", kind: "migrate", note: '1 site (settings-credential.tsx:308 ghost prefix Select inside a Combobox shell); sg Select has no ghost mode — migrate that slot to the sg Combobox/InputGroup composition or record a residual; do not paint a ghost Select' },
       { prop: "placement/align", kind: "delta", note: "0 product sites; sg Select fixes placement bottom/start; record delta" },
       { prop: "triggerLeading/renderItemLeading", kind: "residual", note: "2 sites / 1 file (books/bots.tsx) render ProviderLogo marks. sg Select has no leading-slot/renderItem prop; record an upstream request (generic leading slot) or migrate call sites to a plain title/icon; non-blocking residual, no Keel fork" },
-      { prop: "invalid", kind: "map", note: "1 site (composer-commands.tsx:306) -> sg error (string) or accessibilityState.invalid; sg SelectProps has error (string), not boolean" },
+      { prop: "invalid", kind: "map", note: "1 site (composer-commands.tsx:306) -> sg error (string). B2: invalid-only maps to the edge-only space sentinel (error=\" \") so sg paints its error edge without rendering any error text; no hardcoded English string (sg Select renders no error text row)" },
       { prop: "accessibilityLabel", kind: "forward", note: "54 sites; sg requires it (all sites pass one)" },
       { prop: "testID/style", kind: "forward", note: "54 testIDs; layout-only style (width/flex) forwarded, no Keel paint" },
     ],
@@ -184,7 +199,7 @@ export const FORM_CONTRACT_ROWS: FormContractRow[] = [
       { prop: "detail", kind: "forward", note: "sg addition (not a Keel gap); use for secondary text" },
       { prop: "indeterminate", kind: "forward", note: "sg supports indeterminate" },
       { prop: "children", kind: "migrate", note: "0 product call sites; drop rich children or map to detail/text" },
-      { prop: "accessibilityLabel", kind: "migrate", note: "9 sites / 4 files; 8 differ from the visible label (board/page, board/task, settings, work-navigation). sg row uses label as its accessible name. Migrate to the visible label where it already carries the meaning; preserve the remaining custom a11y via a no-paint wrapper or record an explicit Owner residual (no painted copy)" },
+      { prop: "accessibilityLabel", kind: "migrate", note: "9 sites / 4 files; 8 differ from the visible label (board/page, board/task, settings, work-navigation). B2 migrated all to the visible label as the accessible name; custom a11y names dropped because sg GlassCheckbox has no accessibilityLabel prop (upstream parity request recorded; no wrapper a11y — no duplicate announcement; testID-only no-paint wrapper)" },
       { prop: "testID", kind: "migrate", note: "12 sites; sg Checkbox has no testID prop. Use a no-paint wrapper carrying testID or migrate selectors to role:checkbox[label]; a11y must not silently disappear" },
       { prop: "disabled", kind: "forward", note: "4 sites; forwarded to GlassCheckbox" },
       { prop: "style", kind: "migrate", note: "8 sites pass layout/touch style (minHeight, touchStyle(), touchTargetStyle()); sg Checkbox accepts no style prop — migrate to the row's own 34px / phone-verified touch delta or a no-paint wrapper (layout only). Never paint the box" },
@@ -202,7 +217,7 @@ export const FORM_CONTRACT_ROWS: FormContractRow[] = [
       { prop: "detail", kind: "forward", note: "sg addition (not a Keel gap)" },
       { prop: "size", kind: "migrate", note: '2 sites (settings.tsx:5346,5534) pass size="sm"; sg has one row size — drop and accept the 34x20 delta' },
       { prop: "children", kind: "migrate", note: "0 product call sites; drop" },
-      { prop: "accessibilityLabel", kind: "migrate", note: "9 sites / 6 files; 8 differ from the visible label (board/automation, board/sync, composer-commands, settings-skills, settings, system-bar). Same handling as Checkbox: visible label migration, no-paint wrapper, or explicit Owner residual" },
+      { prop: "accessibilityLabel", kind: "migrate", note: "9 sites / 6 files; 8 differ from the visible label (board/automation, board/sync, composer-commands, settings-skills, settings, system-bar). B2 migrated all to the visible label as the accessible name (custom a11y names dropped; sg GlassSwitch has no accessibilityLabel prop — upstream parity request recorded; no wrapper a11y, testID-only wrapper). Label-less board automation/sync sites gained visible labels + first (no divider stub)" },
       { prop: "testID", kind: "migrate", note: "10 sites; sg Switch has no testID — no-paint wrapper or role:switch[name] selector migration" },
       { prop: "disabled", kind: "forward", note: "5 sites; forwarded" },
       { prop: "style", kind: "migrate", note: "5 sites (touchStyle()); sg row has fixed geometry — record phone touch delta, no style prop on sg Switch" },

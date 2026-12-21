@@ -220,9 +220,14 @@ rewrite, and no batch edits another batch's components or shell files.
 - **AND** B2 covers `checkbox`, `combobox`, `field`, `input`, `number-input`,
   `radio-group`, `select`, `switch`, `textarea` (9) plus the `input-group`
   evaluation (**delivered 2026-12-21:** 8 migrated on pinned `sg-v1.11.1`;
-  `combobox` moved to `waiting` on upstream `jixoai/nsh-solid-glass#115` —
-  frozen unchanged, no migration claimed, S2-A lint opt-out kept as the single
-  waiting exception; searchable Select sites use the frozen Keel `Combobox`)
+  `combobox` moved to `waiting` on upstream `jixoai/nsh-solid-glass#115`
+  (accepted upstream, pending `sg-v2.1.0` tag — additive pass-throughs on the
+  sg-v2.0.0 worktree; frozen unchanged, no migration claimed, S2-A lint opt-out
+  kept as the single waiting exception; searchable Select sites use the frozen
+  Keel `Combobox`); upstream `jixoai/nsh-solid-glass#118` (OPEN P1: disabled
+  states invisible on Checkbox/Radio/RadioGroup/NumberInput, Switch disabled
+  label full brightness) recorded as a blocking residual for disabled visuals,
+  no Keel paint override)
 - **AND** B3 covers `breadcrumb`, `collapsible`, `scroll-area`, `segmented`,
   `tabs`, `table` (6) plus retained/waiting-interface verification
 - **AND** B4 covers `alert-dialog`, `command`, `context-menu`, `dialog`,
@@ -265,8 +270,10 @@ rewrite, and no batch edits another batch's components or shell files.
   whole-file opt-out comments (documented in `s3-b0-lint-baseline.md`); B2's
   exit gate (adjusted per Owner decision, 2026-12-21) removes `select.tsx`'s
   opt-out when select migrates and makes `--root web/src/ui/kit` clean, while
-  `combobox` moved to WAITING on upstream `jixoai/nsh-solid-glass#115` so its
-  S2-A opt-out remains masked as the single waiting exception; `--root web`
+  `combobox` moved to WAITING on upstream `jixoai/nsh-solid-glass#115`
+  (accepted upstream, pending `sg-v2.1.0` tag) so its S2-A opt-out remains
+  masked as the single waiting exception; local exit output is `clean — 83
+  consumer files` (kit) and `clean — 431 consumer files` (web); `--root web`
   then shows only the 2 recorded open-intelligent hits until the follow-up.
   Because `--root` takes one root, the commands run as separate invocations.
 
@@ -493,7 +500,9 @@ beyond verified exports, no untagged pin.
   `PageHeader` still absent) and left the retained set with the pin bump (5
   retained); **`combobox` is the one B2 `waiting` item** registered on upstream
   `jixoai/nsh-solid-glass#115` (controlled query/filterable, free-text commit,
-  prefix slot; frozen unchanged); any *other* active upstream family still moves
+  prefix slot; accepted upstream pending `sg-v2.1.0` tag; frozen unchanged);
+  upstream `#118` disabled-state gaps are recorded as a blocking residual for
+  disabled visuals (no Keel paint override); any *other* active upstream family still moves
   to the waiting register with “等上游版本/标签后再接，不 pin 未发布 commit”
 - **AND** no coverage is assumed beyond the verified exports of the pinned
   `sg-v1.11.1` and no waiting item is

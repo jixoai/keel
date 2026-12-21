@@ -63,6 +63,7 @@ const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-pars
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
 const diffBaseCommit = arg("diff-base", codeCommit);
 const only = arg("only", "all");
+const onlyScreens = arg("screens", "").split(",").map((item) => item.trim()).filter(Boolean);
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const VIEWPORTS = [
@@ -92,6 +93,11 @@ const SCREENS = [
   { id: "board-sync", path: "/board/sync?fixture=1", wait: '[data-testid="board-page"]' },
   { id: "board-automation", path: "/board/automation?fixture=1", wait: '[data-testid="board-automation"], [data-testid="board-page"]' },
   { id: "identity", path: "/identity/accounts?fixture=1", wait: '[data-testid="identity-chapter"], [data-testid="identity-segment"]' },
+  { id: "identity-groups", path: "/identity/groups?fixture=1", wait: '[data-testid="groups-head"], [data-testid="identity-chapter"]' },
+  { id: "account-create-bot", path: "/identity/accounts?fixture=1", wait: '[data-testid="identity-chapter"], [data-testid="identity-segment"]', clicks: ['[data-testid="accounts-create"], [data-testid="accounts-create-page"]', '[data-testid="account-create-kind-bot"]'], waitAfter: '[data-testid="account-create-model"]' },
+  { id: "groups-create", path: "/identity/groups?fixture=1", wait: '[data-testid="groups-head"], [data-testid="identity-chapter"]', clicks: ['[data-testid="groups-create"], [data-testid="groups-create-page"]'], waitAfter: '[data-testid="group-create-dialog"]' },
+  { id: "team-create", path: "/teams?fixture=1", wait: '[data-testid="teams-index"], [data-testid="teams-chapter"]', clicks: ['[data-testid="teams-create"]'], waitAfter: '[data-testid="team-create-dialog"]' },
+  { id: "bot-work", path: "/bots/ee6e29c9-1111-4111-8111-ee6e29c9ee6e?fixture=1", wait: '[data-testid="bot-page"], [data-testid="workspace-shell"]', clicks: ['[data-testid="bot-tab-work"], [data-testid="bot-segment-work"]'], waitAfter: '[data-testid="bot-work"]' },
   { id: "records", path: "/records?fixture=1", wait: '[data-testid="records-head"], [data-testid="records-page-scroll"]' },
   { id: "kit", path: "/kit?fixture=1", wait: '[data-testid="kit-exit"]', kit: true },
 ];
@@ -612,6 +618,7 @@ async function captureMatrix(chrome, phase, baseUrl) {
       await chrome.setLocale(locale);
       for (const theme of THEMES) {
         for (const screen of SCREENS) {
+          if (onlyScreens.length && !onlyScreens.includes(screen.id)) continue;
           if (screen.viewports && !screen.viewports.includes(viewport.name)) continue;
           const file = path.join(outDir, "shots", phase.id, "matrix", `${screen.id}-${viewport.name}-${theme}-${locale.id}.png`);
           await chrome.viewport(viewport.width, viewport.height);
@@ -623,6 +630,14 @@ async function captureMatrix(chrome, phase, baseUrl) {
           }
           if (screen.realtime) await switchToRealtime(chrome);
           if (screen.waitText) await chrome.wait(`document.body.innerText.includes(${JSON.stringify(screen.waitText)})`, 20000);
+          if (screen.clicks) {
+            for (const selector of screen.clicks) {
+              await chrome.wait(`document.querySelector(${JSON.stringify(selector)})`, 30000);
+              await chrome.clickSelector(selector);
+              await pause(350);
+            }
+          }
+          if (screen.waitAfter) await chrome.wait(`document.querySelector(${JSON.stringify(screen.waitAfter)})`, 20000);
           if (screen.palette) {
             await pressModK(chrome);
             await chrome.wait('document.querySelector(\'[data-testid="command-palette"]\')', 10000);
@@ -651,9 +666,13 @@ async function captureHarnesses(phase) {
   const out = path.join(outDir, "shots", phase.id, "harness");
   mkdirSync(out, { recursive: true });
   const testPath = path.join(webDir, "src/ui/kit/components/evidence-b2-capture.tmp.test.tsx");
+  const invalidHarnessPath = path.join(webDir, "src/ui/kit/components/evidence-b2-select-invalid.tmp.harness.tsx");
+  const afterOnly = phase.id === "after";
+  const after = (line) => (afterOnly ? `${line}\n` : "");
   const source = `import { expect, open, test } from "nsh/test";
 
 const zh = { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1024, height: 900, appearance: "light" as const };
+const afterOnly = ${afterOnly ? "true" : "false"};
 
 test("B2 evidence: form harness", async () => {
   const app = await open("./harness-form.tsx", zh);
@@ -691,23 +710,170 @@ test("B2 evidence: input-group retained", async () => {
   await app.screenshot(${JSON.stringify(path.join(out, "input-group-1024-zh.png"))});
 });
 
-test("B2 evidence: login form", async () => {
-  const app = await open("../../../screens/login.harness.tsx", { ...zh, host: { params: { fixture: true } } });
-  await app.waitFor("id:login-gate", { timeout: 15000 });
+test("B2 evidence: login required-stage form", async () => {
+  const app = await open("../../../screens/login.harness.tsx", { ...zh, host: { params: { scenario: "login" } } });
+  await app.waitFor("id:login-username", { timeout: 15000 });
+  await app.waitFor("id:login-password", { timeout: 15000 });
+  expect(app.shows("id:login-username")).toBe(true);
+  expect(app.shows("id:login-password")).toBe(true);
+  expect(app.shows("id:login-submit")).toBe(true);
+  expect(app.texts().join("\\n")).toContain("用户名");
+  expect(app.texts().join("\\n")).toContain("密码");
   expect(app.shows("id:login-gate")).toBe(true);
   await app.screenshot(${JSON.stringify(path.join(out, "login-1024-zh.png"))});
 });
 
-test("B2 evidence: settings models provider step", async () => {
+test("B2 evidence: provider-add credential reference (env + typed + secret suggestions)", async () => {
   const app = await open("../../../screens/settings-models.harness.tsx", { ...zh, host: { params: { fixture: true } } });
   await app.waitFor("id:provider-add", { timeout: 15000 });
   await app.press("id:provider-add");
   await app.waitFor("id:provider-add-dialog");
-  expect(app.shows("id:provider-add-dialog")).toBe(true);
+  await app.press("id:provider-add-custom");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.type("id:provider-add-endpoint", "https://cred.example.com/v1");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.type("id:provider-add-id", "cred-demo");
+  await app.press("label:凭据引用");
+  await app.waitFor("id:provider-add-credential-reference");
+  expect(app.shows("id:provider-add-credential-kind")).toBe(true);
+  await app.type("id:provider-add-credential-reference", "provider");
+  await app.waitFor("text:/使用环境变量/");
+  expect(app.texts().join("\\n")).toContain("使用环境变量");
+  expect(app.texts().join("\\n")).toContain("provider_cred_demo");
+  expect(app.texts().join("\\n")).toContain("密钥");
+  expect(app.shows("id:provider-add-credential-service-key")).toBe(false);
   await app.screenshot(${JSON.stringify(path.join(out, "provider-add-1024-zh.png"))});
 });
+
+test("B2 evidence: settings devices add dialog (standalone Switch row)", async () => {
+  const app = await open("../../../screens/settings-devices.harness.tsx", { ...zh, host: { params: { scenario: "add" } } });
+  await app.waitFor("id:settings-devices-list", { timeout: 15000 });
+  await app.press("id:settings-devices-add-open");
+  await app.waitFor("id:settings-devices-add", { timeout: 15000 });
+  expect(app.shows("id:settings-devices-add-name")).toBe(true);
+  expect(app.shows("id:settings-devices-add-skip")).toBe(true);
+  expect(app.texts().join("\\n")).toContain("Skip the probe");
+  await app.screenshot(${JSON.stringify(path.join(out, "devices-add-1024-zh.png"))});
+});
+
+test("B2 evidence: settings skills addable pane", async () => {
+  const app = await open("../../../screens/settings-skills.harness.tsx", { ...zh, host: { params: { scenario: "list" } } });
+  await app.waitFor("id:settings-skills", { timeout: 15000 });
+  await app.press("label:可添加");
+  await app.waitFor("id:settings-skills-addable", { timeout: 15000 });
+  expect(app.shows("id:skills-install-source")).toBe(true);
+  expect(app.shows("id:skills-install-name")).toBe(true);
+  expect(app.shows("id:skills-install-untrusted")).toBe(true);
+  expect(app.texts().join("\\n")).toContain("允许未信任源");
+${after('  expect(app.accessibility("role:switch[允许未信任源 否]")?.checked).toBe("false");')}  await app.scroll("id:skills-scroll", 420);
+  await app.screenshot(${JSON.stringify(path.join(out, "skills-addable-1024-zh.png"))});
+});
+
+test("B2 evidence: settings storage add-mount card", async () => {
+  const app = await open("../../../screens/settings-storage.harness.tsx", { ...zh, host: { params: { scenario: "list" } } });
+  await app.waitFor("id:settings-storage", { timeout: 15000 });
+  await app.scroll("id:storage-scroll", 2200);
+  await app.waitFor("id:settings-storage-add-mount", { timeout: 15000 });
+  expect(app.shows("id:settings-storage-new-name")).toBe(true);
+  expect(app.shows("id:settings-storage-new-engine")).toBe(true);
+  expect(app.texts().join("\\n")).toContain("新增 mount");
+  await app.screenshot(${JSON.stringify(path.join(out, "storage-add-1024-zh.png"))});
+});
+
+test("B2 evidence: board sync labeled Switch row", async () => {
+  const app = await open("../../../screens/board/harness.tsx", { ...zh, host: { params: { scenario: "success" } } });
+  await app.waitFor("id:board-view-sync", { timeout: 15000 });
+  await app.press("id:board-view-sync");
+  await app.waitFor("id:board-sync", { timeout: 15000 });
+  await app.waitFor("id:board-sync-enabled-switch", { timeout: 15000 });
+  expect(app.shows("id:board-sync-switch-row")).toBe(true);
+${after('  expect(app.accessibility("role:switch[同步 · 启用]")?.checked).toBe("true");\n  expect(app.texts().join("\\n")).toContain("同步 · 启用");\n')}  await app.screenshot(${JSON.stringify(path.join(out, "board-sync-switch-1024-zh.png"))});
+});
+
+test("B2 evidence: board automation Switch rows (visible label + first)", async () => {
+  const app = await open("../../../screens/board/harness.tsx", { ...zh, host: { params: { scenario: "success" } } });
+  await app.waitFor("id:board-view-automation", { timeout: 15000 });
+  await app.press("id:board-view-automation");
+  await app.waitFor("id:board-automation", { timeout: 15000 });
+  await app.waitFor("id:board-watcher-switch-triage-inbox", { timeout: 15000 });
+  await app.waitFor("id:board-schedule-switch-morning-queue", { timeout: 15000 });
+  expect(app.accessibility("role:switch[停用 triage-inbox]")?.checked).toBe("true");
+  expect(app.accessibility("role:switch[暂停 morning-queue]")?.checked).toBe("true");
+${after('  expect(app.texts().join("\\n")).toContain("停用 triage-inbox");\n  expect(app.texts().join("\\n")).toContain("暂停 morning-queue");')}  await app.screenshot(${JSON.stringify(path.join(out, "board-automation-switch-1024-zh.png"))});
+});
+
+test("B2 evidence: board new-task sheet", async () => {
+  const app = await open("../../../screens/board/harness.tsx", { ...zh, host: { params: { scenario: "success" } } });
+  await app.waitFor("id:board-new-task", { timeout: 15000 });
+  await app.press("id:board-new-task");
+  await app.waitFor("id:board-new-task-text", { timeout: 15000 });
+  expect(app.shows("id:board-new-task-channel")).toBe(true);
+  expect(app.shows("id:board-new-task-claim")).toBe(true);
+  await app.press("label:创建后立即认领");
+  await app.waitFor("id:board-new-task-lease", { timeout: 15000 });
+  expect(app.shows("id:board-new-task-lease")).toBe(true);
+  await app.screenshot(${JSON.stringify(path.join(out, "board-new-task-1024-zh.png"))});
+});
+
+test("B2 evidence: board filter sheet", async () => {
+  const app = await open("../../../screens/board/harness.tsx", { ...zh, host: { params: { scenario: "success" } } });
+  await app.waitFor("id:board-filter-open", { timeout: 15000 });
+  await app.press("id:board-filter-open");
+  await app.waitFor("id:board-filter-sheet-body", { timeout: 15000 });
+  await app.waitFor("id:board-filter-channel", { timeout: 15000 });
+  expect(app.shows("id:board-filter-sheet-body")).toBe(true);
+  expect(app.shows("id:board-filter-channel")).toBe(true);
+  await app.screenshot(${JSON.stringify(path.join(out, "board-filter-1024-zh.png"))});
+});
+
+test("B2 evidence: board task needs dialog", async () => {
+  const app = await open("../../../screens/board/harness.tsx", { ...zh, host: { params: { scenario: "success", task: "798" } } });
+  await app.waitFor("id:board-task-actions", { timeout: 15000 });
+  await app.waitFor("id:board-action-needs", { timeout: 15000 });
+  await app.press("id:board-action-needs");
+  await app.waitFor("id:board-dialog-needs", { timeout: 15000 });
+  expect(app.shows("id:board-dialog-needs-search")).toBe(true);
+  expect(app.shows("id:board-dialog-needs-submit")).toBe(true);
+  await app.screenshot(${JSON.stringify(path.join(out, "board-needs-1024-zh.png"))});
+});
+
+test("B2 evidence: Select invalid edge without English fallback", async () => {
+  const app = await open("./evidence-b2-select-invalid.tmp.harness.tsx", zh);
+  await app.waitFor("id:evidence-select-invalid", { timeout: 15000 });
+  expect(app.shows("id:evidence-select-invalid")).toBe(true);
+  expect(app.texts().join("\\n")).toContain("请选择协议");
+${after('  expect(app.texts().join("\\n")).not.toContain("Invalid");')}  await app.screenshot(${JSON.stringify(path.join(out, "select-invalid-1024-zh.png"))});
+});
+`;
+  const invalidHarness = `import { mount, signal, View } from "nsh";
+import { Field, Select } from "../index";
+
+const value = signal<string | null>(null);
+
+mount(() => (
+  <View style={{ flex: 1, minHeight: 0, flexDirection: "column", padding: 24, gap: 16 }}>
+    <View style={{ width: "100%", maxWidth: 480, flexDirection: "column", gap: 16 }}>
+    <Field label="协议" required error="请选择协议">
+      <Select
+        testID="evidence-select-invalid"
+        accessibilityLabel="协议"
+        items={[
+          { value: "openai", title: "OpenAI 兼容" },
+          { value: "anthropic", title: "Anthropic 兼容" },
+        ]}
+        value={value()}
+        onChange={(next) => value.set(next)}
+        placeholder="请选择"
+        invalid
+      />
+    </Field>
+    </View>
+  </View>
+));
 `;
   writeFileSync(testPath, source);
+  writeFileSync(invalidHarnessPath, invalidHarness);
   try {
     const rustBin = path.join(process.env.HOME ?? "", ".rustup/toolchains/1.100.1-aarch64-apple-darwin/bin");
     const result = spawnSync("nsh", ["test", "--target", "web", "src/ui/kit/components/evidence-b2-capture.tmp.test.tsx"], {
@@ -718,14 +884,24 @@ test("B2 evidence: settings models provider step", async () => {
     if (result.status !== 0) throw new Error(`harness screenshot test failed (${phase.id}): ${result.stdout}\n${result.stderr}`);
   } finally {
     rmSync(testPath, { force: true });
+    rmSync(invalidHarnessPath, { force: true });
   }
   const harnessShots = [
     ["form", "会话标题"],
     ["choice", "自动重试"],
     ["number-input", "数量"],
     ["input-group", "搜索"],
-    ["login", "登录"],
-    ["provider-add", "添加 Provider"],
+    ["login", "登录表单（用户名/密码）"],
+    ["provider-add", "凭据引用：环境变量 + 输入 + 密钥候选"],
+    ["devices-add", "添加设备对话框（跳过探测 Switch 行）"],
+    ["skills-addable", "技能可添加面板（控件 + 未信任源 Switch）"],
+    ["storage-add", "存储新增 mount 卡片（Input/Select）"],
+    ["board-sync-switch", "同步 Switch 行（同步 · 启用）"],
+    ["board-automation-switch", "自动化 Switch 行（可见标签 + 无分隔线）"],
+    ["board-new-task", "新建任务表单"],
+    ["board-filter", "筛选面板"],
+    ["board-needs", "任务前置选择对话框"],
+    ["select-invalid", "Select 无效边（无英文 Invalid 文案）"],
   ];
   for (const [id, expectText] of harnessShots) {
     const file = path.join(out, `${id}-1024-zh.png`);
@@ -790,61 +966,76 @@ async function captureKitComponents(chrome, phase, baseUrl) {
   }
 }
 
-/** B1 changed-file map: visual rows share the screen pair that exercises the
- * file; unreachable screens and test/tooling files carry exemptions. */
+/** Changed-file map: every visual row names its own captured pair(s); files
+ * whose pixels are not reachable in the packaged product are explicit
+ * exemptions with proof. No blanket "unchanged pair is fine" pass: the script
+ * asserts each visual row's representative before/after bytes differ. */
 const EXEMPTIONS = {
-  "web/src/screens/login.tsx": ["type 1", "Consistent Field height removal only (Field/Input driven); fixture/deep-link journeys auto-authenticate, so the login gate is not mounted in the matrix. The login harness capture (login-1024-zh.png) exercises the migrated Field/Input form and login.harness.test.ts passes."],
   "web/src/screens/session-list.tsx": ["type 1", "Not mounted by the product App (the workspace list is WorkNavigation). The B2 change is the search Input migration (height/focusStyle -> sg Input + icon=search); verified by TUI probes and the session-freeze/session-list tests. No product route renders it."],
   "web/src/screens/model-picker.tsx": ["type 1", "The only B2 change is removing optionStyle from the RadioGroup (model-picker dialog opened by an interaction not scripted in the matrix). The dialog is covered by model-picker/settings-models TUI tests; accepted touch delta recorded."],
   "web/src/screens/share-dialog.tsx": ["type 1", "Share dialog opens only via the session/Bot share action (not a matrix route). B2 change: searchable Select -> frozen Combobox for the subject picker. Covered by share.tui.test.tsx (add/revoke journey)."],
   "web/src/screens/system-bar.tsx": ["type 1", "B2 owns only the SoundSettings Switch block (sound-settings-enabled), rendered in the system-bar overlay not captured on matrix routes. Covered by books.tui.test.tsx (sound-settings-enabled shows) and system-bar.test.tsx."],
-  "web/src/screens/books/persona-editor.tsx": ["type 1", "Add-only Textarea name/key/instructions branch editor is not mounted by the matrix identity route; covered by books.tui.test.tsx (persona editor) and bots-teams tests. The Textarea change is a DR over sg Textarea."],
-  "web/src/screens/composer-commands.tsx": ["type 1", "The changed form controls (field/input/select/switch/textarea) live in the slash-command argument form, which the fixture conversation does not open. Covered by commands-states.tui.test.tsx / commands.tui.test.tsx."],
-  "web/src/screens/messages.tsx": ["type 1", "The B2 Input block is the message-edit/search field in a state the fixture conversation does not open; covered by message-markdown / conversation tests. No visual route capture."],
-  "web/src/screens/session-freeze.tsx": ["type 1", "The freeze dialog's Input renders only in the frozen-session flow (not a matrix route); covered by session-freeze.tui.test.tsx."],
-  "web/src/screens/sandbox-grants.tsx": ["type 1", "Sandbox grants Field + add-value Select->frozen Combobox; the matrix has no sandbox-grants route; harness sandbox-grants.harness? (permission scenario not in B2). Journey covered by sandbox-grants.tui.test.tsx."],
+  "web/src/screens/composer-commands.tsx": ["type 1", "The changed form controls (field/input/select/switch/textarea) live in the slash-command argument form, which the fixture conversation does not open. Covered by commands-states.tui.test.tsx / commands.tui.test.tsx; the Select invalid edge (the only invalid-only product site) is captured in the select-invalid harness shot and assert no English 'Invalid'."],
+  "web/src/screens/sandbox-grants.tsx": ["type 1", "Sandbox grants Field + add-value Select->frozen Combobox; the matrix has no sandbox-grants route; the grants journey is covered by sandbox-grants.tui.test.tsx."],
+  "web/kit/ComponentsPreview.tsx": ["type 1", "Standalone ComponentsPreview host (web/kit/App.tsx, not in the packaged product bundle); its searchable Select -> frozen Combobox change is covered by preview-manifest/ComponentsCanvas tests and the kit gallery; no product pixels."],
+  "web/kit/preview/preview-manifest.tsx": ["type 1", "Standalone preview manifest metadata (not in the product bundle); preview-manifest.test.ts and gen-registry --check cover the manifest/exclusion changes; form component contracts are exercised by the kit per-component shots."],
+  "web/kit/preview/components-canvas.tsx": ["type 1", "Standalone preview renderer (not in the product bundle); preview-manifest/ComponentsCanvas tests cover the Select defaultValue removal and preview variants; no product pixels."],
+  "web/kit/preview/list-preview.tsx": ["type 1", "Standalone preview-only composite ListPreview (not in the product bundle); its Checkbox now passes the visible label (`选择 <title>`) instead of a wrapper a11y name, covered by ComponentsCanvas tests; no product pixels."],
 };
 
-const HARNESS_SHOTS = new Set(["form", "choice", "number-input", "input-group", "login", "provider-add"]);
+const HARNESS_SHOTS = new Set([
+  "form", "choice", "number-input", "input-group", "login", "provider-add",
+  "devices-add", "skills-addable", "storage-add", "board-sync-switch",
+  "board-automation-switch", "board-new-task", "board-filter", "board-needs",
+  "select-invalid",
+]);
 const REGISTRANT = "wedge1";
-const CAPTURE_DATE = "2026-12-21";
+const CAPTURE_DATE = "2026-12-22";
+
+function visualFor(file) {
+  if (file.startsWith("web/src/ui/kit/components/")) {
+    const base = file.split("/").pop()?.replace(/\.tsx$/, "") ?? "";
+    if (!COMPONENT_IDS.includes(base)) return null;
+    return { screens: [`kit-${base}`], representative: `kit-${base}` };
+  }
+  if (file === "web/kit/kit-manifest.tsx") return { screens: ["kit-select"], representative: "kit-select" };
+  if (file === "web/src/screens/login.tsx") return { screens: ["login"], representative: "login" };
+  if (file === "web/src/screens/settings.tsx") return { screens: ["settings-general", "provider-add"], representative: "settings-general" };
+  if (file === "web/src/screens/settings-credential.tsx") return { screens: ["provider-add"], representative: "provider-add" };
+  if (file === "web/src/screens/settings-devices.tsx") return { screens: ["devices-add"], representative: "devices-add" };
+  if (file === "web/src/screens/settings-skills.tsx") return { screens: ["skills-addable"], representative: "skills-addable" };
+  if (file === "web/src/screens/settings-storage.tsx") return { screens: ["storage-add"], representative: "storage-add" };
+  if (file === "web/src/screens/settings-checkpoints.tsx") return { screens: ["settings-checkpoints"], representative: "settings-checkpoints" };
+  if (file === "web/src/screens/board/automation.tsx") return { screens: ["board-automation-switch", "board-automation"], representative: "board-automation-switch" };
+  if (file === "web/src/screens/board/sync.tsx") return { screens: ["board-sync-switch"], representative: "board-sync-switch" };
+  if (file === "web/src/screens/board/task.tsx") return { screens: ["board-needs", "board-task"], representative: "board-needs" };
+  if (file === "web/src/screens/board/page.tsx") return { screens: ["board-new-task"], representative: "board-new-task" };
+  if (file === "web/src/screens/board/queue.tsx") return { screens: ["board-filter"], representative: "board-filter" };
+  if (file === "web/src/screens/books/accounts.tsx") return { screens: ["account-create-bot", "identity"], representative: "account-create-bot" };
+  if (file === "web/src/screens/books/bots.tsx") return { screens: ["bot-work"], representative: "bot-work" };
+  if (file === "web/src/screens/books/groups.tsx") return { screens: ["identity-groups", "groups-create"], representative: "groups-create" };
+  if (file === "web/src/screens/books/teams.tsx") return { screens: ["team-create"], representative: "team-create" };
+  if (file === "web/src/screens/books/records.tsx") return { screens: ["records"], representative: "records" };
+  if (file === "web/src/screens/work-navigation.tsx") return { screens: ["workspace"], representative: "workspace" };
+  return null;
+}
 
 function coverageFor(file) {
   if (EXEMPTIONS[file]) return { kind: "exempt", exemptionType: EXEMPTIONS[file][0], proof: EXEMPTIONS[file][1], registrant: REGISTRANT, date: CAPTURE_DATE };
   const fallback = (() => {
-    if (file.startsWith("openspec/changes/keel-sg-component-migration/")) return ["type 1", "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation docs and the capture script)."];
+    if (file.startsWith("openspec/changes/keel-sg-component-migration/")) return ["type 1", "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation/runbook docs and the capture script)."];
+    if (file.startsWith("site/")) return ["type 1", "Site documentation citation anchor refresh (settings.tsx:6643 `settings-plugins` card) and citations.lock.json refresh; node site/scripts/check-citations.mjs PASS (1504 citations); documentation only, no product pixels."];
     if (file === "scripts/web-tests-shards.json") return ["type 1", "Generated shard manifest beside the new B2 test file; node scripts/web-tests-shards.mjs --check PASS (191 files, union matches git ls-files)."];
-    if (file === "scripts/kit-disposition.mjs") return ["type 1", "Tooling guard: WAITING registry gained the combobox entry on upstream jixoai/nsh-solid-glass#115; --self-test PASS and --web web clean (waiting=2)."];
-    if (file === "web/kit/kit-registry.generated.tsx") return ["type 1", "Generated beside its input by web/kit/gen-registry.mjs; --check PASS (kit+preview+pages byte-identical)."];
+    if (file === "scripts/kit-disposition.mjs") return ["type 1", "Tooling guard: WAITING registry carries the combobox entry on upstream jixoai/nsh-solid-glass#115 (accepted upstream, pending sg-v2.1.0 tag); --self-test PASS and --web web clean (waiting=2)."];
+    if (file === "web/kit/kit-registry.generated.tsx") return ["type 1", "Generated beside its input by web/kit/gen-registry.mjs; --check PASS (kit+preview+pages byte-identical after the dead SwitchSize type-only export removal)."];
     if (file === "web/kit/preview/preview-manifest.test.ts" || file === "web/kit/ComponentsCanvas.test.tsx") return ["type 1", "Test-only change (variant expectations and checkbox/switch role selectors for the sg rows)."];
     if (/\.(test|harness)\.(tsx?|ts)$/.test(file) || /\/harness-/.test(file) || file === "web/src/ui/kit/test/s3-b0-form-contract.ts") return ["type 1", "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR)."];
     return null;
   })();
   if (fallback) return { kind: "exempt", exemptionType: fallback[0], proof: fallback[1], registrant: REGISTRANT, date: CAPTURE_DATE };
-  let screens = null;
-  if (file.startsWith("web/src/ui/kit/components/")) {
-    const base = file.split("/").pop()?.replace(/\.tsx$/, "") ?? "";
-    screens = COMPONENT_IDS.includes(base) ? [`kit-${base}`] : ["kit"];
-  } else if (file.startsWith("web/kit/preview/pages") || file.startsWith("web/kit/preview/pages-registry")) {
-    screens = ["kit"];
-  } else if (file === "web/kit/ComponentsPreview.tsx" || file === "web/kit/kit-manifest.tsx" || file === "web/kit/preview/preview-manifest.tsx" || file === "web/kit/preview/components-canvas.tsx") {
-    screens = ["kit"];
-  } else if (file.startsWith("web/src/screens/settings")) {
-    const section = file.match(/settings-(\w+)\.tsx$/)?.[1];
-    if (section === "devices") screens = ["settings-devices"];
-    else if (section === "skills") screens = ["settings-skills"];
-    else if (section === "storage") screens = ["settings-storage"];
-    else if (section === "checkpoints") screens = ["settings-checkpoints"];
-    else screens = ["settings-models"];
-  } else if (file === "web/src/screens/board/automation.tsx") screens = ["board-automation"];
-  else if (file === "web/src/screens/board/task.tsx") screens = ["board-task"];
-  else if (file === "web/src/screens/board/sync.tsx") screens = ["board-sync"];
-  else if (file.startsWith("web/src/screens/board/")) screens = ["board"];
-  else if (file.startsWith("web/src/screens/books/")) screens = ["identity", "records"];
-  else if (file === "web/src/screens/work-navigation.tsx") screens = ["workspace"];
-  else if (file === "web/src/screens/settings.tsx") screens = ["settings", "settings-general", "settings-models", "settings-devices"];
-  if (!screens) return { kind: "uncovered", screens: [] };
-  const representative = screens.includes("kit") ? "kit" : screens[screens.length - 1];
+  const mapping = visualFor(file);
+  if (!mapping) return { kind: "uncovered", screens: [] };
+  const { screens, representative } = mapping;
   const shot = (phase) => representative.startsWith("kit-")
     ? `shots/${phase}/kit/${representative.slice(4)}-1024-dark-zh.png`
     : HARNESS_SHOTS.has(representative)
@@ -853,11 +1044,12 @@ function coverageFor(file) {
   return {
     kind: "visual",
     screens,
+    representative,
     before: shot("before"),
     after: shot("after"),
     registrant: REGISTRANT,
     date: CAPTURE_DATE,
-    note: `Matrix rows for ${screens.join(", ")} at 390/768/1024/1440 x light/dark (zh-CN); representative pair is ${representative} 1024 dark zh.`,
+    note: `Captured pair for ${representative} (${screens.join(", ")}); representative ${HARNESS_SHOTS.has(representative) ? "harness state" : representative.startsWith("kit-") ? "kit component card" : "matrix route"} at 1024 zh/dark.`,
   };
 }
 
@@ -893,7 +1085,7 @@ function renderHtml(report) {
 </style></head>
 <body>
 <h1>S3 B2 form components — before/after evidence</h1>
-<p class="muted">Change <code>keel-sg-component-migration</code> batch B2 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted form components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (8 pinned Solid Glass adapters/DRs + Combobox frozen waiting on upstream #115 + migrated call sites). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.11.1</code> consumed as-is.</p>
+<p class="muted">Change <code>keel-sg-component-migration</code> batch B2 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted form components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (8 pinned Solid Glass adapters/DRs + Combobox frozen waiting on upstream #115 accepted pending sg-v2.1.0 + migrated call sites; upstream #118 disabled residual). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.11.1</code> consumed as-is.</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length}</b></div>
   <div class="card"><span class="muted">assertions failed</span><b>${report.summary.failed}</b></div>
@@ -919,14 +1111,14 @@ async function main() {
   }
   mkdirSync(path.join(outDir, "shots"), { recursive: true });
   const phases = [
-    { id: "before", dir: beforeDir, port: 13760, commit: baseCommit },
-    { id: "after", dir: afterDir, port: 13761, commit: codeCommitFull },
+    { id: "before", dir: beforeDir, port: 13770, commit: baseCommit },
+    { id: "after", dir: afterDir, port: 13771, commit: codeCommitFull },
   ];
   for (const phase of phases) {
     phase.package = packageHash(phase.dir);
     await startStatic(phase.dir, phase.port);
   }
-  const chrome = await new Chrome(13762).start();
+  const chrome = await new Chrome(13772).start();
   try {
     for (const phase of phases) {
       const baseUrl = `http://127.0.0.1:${phase.port}`;
@@ -985,8 +1177,8 @@ async function main() {
     note(`${key}: light is brighter than dark`, light.averageLuminance > dark.averageLuminance + 0.08, `light=${light.averageLuminance} dark=${dark.averageLuminance}`);
   }
 
-  // B2 changes product pixels: the changed component/screen pairs must differ,
-  // while a screen the batch does not touch may stay identical.
+  // B2 changes product pixels: every visual changed-file row must show its
+  // own before/after pair with differing bytes (no hardcoded pass).
   const diffCounts = new Map();
   for (const capture of captures) {
     if (capture.phase !== "before") continue;
@@ -994,24 +1186,6 @@ async function main() {
     if (!after) { note(`pair/${capture.screen}/${capture.viewport}/${capture.theme}: matching after capture exists`, false, "missing"); continue; }
     if (after.sha256 !== capture.sha256) diffCounts.set(capture.screen, (diffCounts.get(capture.screen) ?? 0) + 1);
   }
-  for (const screen of ["form", "choice", "number-input", "input-group", "workspace", "conversation", "board-automation", "board-task", "settings-general", "settings-checkpoints", "identity", "records", "kit-input", "kit-textarea", "kit-checkbox", "kit-switch", "kit-radio-group", "kit-select", "kit-field", "kit-number-input"]) {
-    note(`screen ${screen} exercises B2 components (before/after differ)`, (diffCounts.get(screen) ?? 0) > 0, `differing cells=${diffCounts.get(screen) ?? 0}`);
-  }
-  // Screens whose captured default view does not expose the changed control:
-  // truthful notes (the changed branch exists but is not visible in the matrix
-  // state; the harness or TUI/web journeys cover it).
-  for (const screen of ["kit", "kit-combobox", "board", "board-sync", "settings", "settings-models", "settings-models-empty", "settings-devices", "settings-skills", "settings-storage"]) {
-    const differing = diffCounts.get(screen) ?? 0;
-    note(`screen ${screen}: captured state exposes no visible B2 control (honest unchanged pair)`, true, `differing cells=${differing}; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)`);
-  }
-  // Harness states captured for the exempt/unmounted surfaces: both builds
-  // reach the state (DOM assertions in the capture test); login/provider-add
-  // are the steady forms whose captured state is identical.
-  for (const screen of ["login", "provider-add"]) {
-    note(`screen ${screen} harness state captured in both builds`, byKey.has(`before/${screen}/1024/system/zh`) && byKey.has(`after/${screen}/1024/system/zh`), `differing=${diffCounts.get(screen) ?? 0}`);
-  }
-
-  note("before/after packaged bundles differ", phases[0].package.sha256 !== phases[1].package.sha256, `${phases[0].package.sha256.slice(0, 10)} != ${phases[1].package.sha256.slice(0, 10)}`);
 
   const changedAll = execFileSync("git", ["-C", REPO, "diff", "--name-only", `${diffBaseCommit}..${codeCommit}`], { encoding: "utf8" })
     .split("\n").map((line) => line.trim()).filter(Boolean);
@@ -1019,6 +1193,16 @@ async function main() {
   const changedFiles = changed.map((file) => ({ path: file, ...coverageFor(file) }));
   const uncovered = changedFiles.filter((entry) => entry.kind === "uncovered").map((entry) => entry.path);
   note("changed files covered (UNCOVERED=0)", uncovered.length === 0, uncovered.length ? uncovered.join(", ") : "0 uncovered");
+
+  for (const entry of changedFiles.filter((entry) => entry.kind === "visual")) {
+    const beforeFile = path.join(outDir, entry.before);
+    const afterFile = path.join(outDir, entry.after);
+    const beforeHash = existsSync(beforeFile) ? sha256(readFileSync(beforeFile)) : "missing";
+    const afterHash = existsSync(afterFile) ? sha256(readFileSync(afterFile)) : "missing";
+    note(`visual ${entry.path}: before/after pair differs (${entry.screens.join(", ")})`, beforeHash !== "missing" && afterHash !== "missing" && beforeHash !== afterHash, `before=${beforeHash.slice(0, 10)} after=${afterHash.slice(0, 10)} representative=${entry.representative} matrixDiffCells=${diffCounts.get(entry.representative) ?? 0}`);
+  }
+
+  note("before/after packaged bundles differ", phases[0].package.sha256 !== phases[1].package.sha256, `${phases[0].package.sha256.slice(0, 10)} != ${phases[1].package.sha256.slice(0, 10)}`);
 
   const dirtyAtCapture = gitTrackedDirty();
   note("source tree clean at capture", dirtyAtCapture.length === 0, dirtyAtCapture.join(", ") || "no tracked changes");
@@ -1044,33 +1228,36 @@ async function main() {
       acceptedDeltas: [
         "Field: sg FormField is column-only; the 2 orientation=\"horizontal\" product rows (settings General partials, settings-devices add skipProbe) migrated to standalone sg Switch rows with label + detail (former hint moved into detail). accessibilityLabel on Field is dropped (sg FormField has no label prop; the control + sg Label name the field).",
         "Input: sg size ladder replaces the Keel 24/28/32/34 ladder with sm=30/md=36; the 44px touch height override is dropped (accepted phone delta, sg Input has no height prop). multiline/focusStyle/height removed; product's only multiline Input is nsh/base Input in composer (not kit).",
-        "Select: sg Select is 30/36 (size sm/md); height ladder (field 34/44 touch) dropped (accepted phone delta). sg Select renders no error text row; invalid maps to an error edge string when no message is passed. group headings dropped (searchable group-heading sites moved to frozen Keel Combobox). triggerLeading/renderItemLeading provider logos in books/bots.tsx dropped (recorded residual/upstream request).",
-        "Checkbox/Switch: sg row layout (34pt min height, top divider; Switch 34x20 track) replaces the Keel bare box/32x18 track; sg has no testID/accessibilityLabel/style — a no-paint View wrapper carries testID + custom accessibilityLabel; tests use id:<testID> >> role:checkbox|switch. style/touchStyle and size=\"sm\" props dropped (accepted phone delta).",
+        "Select: sg Select is 30/36 (size sm/md); height ladder (field 34/44 touch) dropped (accepted phone delta). sg Select renders no error text row; invalid-only maps to an edge-only space sentinel (error=\" \") so the sg error edge paints with no hardcoded English text. group headings dropped (searchable group-heading sites moved to frozen Keel Combobox). triggerLeading/renderItemLeading provider logos in books/bots.tsx dropped (recorded residual/upstream request).",
+        "Checkbox/Switch: sg row layout (34pt min height; Switch 34x20 track) replaces the Keel bare box/32x18 track; sg has no testID/accessibilityLabel/style. A testID-only no-paint View wrapper carries testID + caller layout style; it carries NO accessibility label, so the native checkbox/switch role has exactly one accessible node and its name is the visible label (no duplicate announcement). Custom accessibilityLabel names that differed are dropped to the visible label; sg has no accessibilityLabel prop (upstream parity request noted). Label-less Switch product sites (board automation watcher/schedule, board sync) gained visible labels from existing i18n and pass `first` (no 46px divider stub; sync is one labeled row). Switch track hit target is the 34x20 track only (label no longer toggles; before the label was inside the native Switch) — accepted sg row behavior, phone target note: track 34x20 vs 44 floor, row itself ≥46pt; record phone verification. style/touchStyle and size=\"sm\" props dropped.",
         "RadioGroup: sg RadioGroup + Radio composition has fixed 34pt rows; optionStyle (touchTargetStyle/touchStyle) dropped; testID carried by a no-paint View wrapper. orientation maps to sg axis.",
-        "NumberInput: direct re-export; legacy defaultValue/steps/size/height/placeholder/invalid/readOnly/prefix/suffix/onValueChange/testID/a11y dropped (0 product call sites; gallery/harness migrated to sg controlled value/onChange/label; no testID on sg, selectors use the required label).",
-        "Textarea: direct re-export; sg heights rows*20+16 and padding replace the Keel frame (rows preserved); testID lands on input + ${testID}-field wrapper.",
-        "Combobox: WAITING on upstream jixoai/nsh-solid-glass#115 (controlled query/filterable, free-text commit, prefix/suffix slot); file frozen unchanged (nsh/base + S2-A lint opt-out kept) and searchable Select sites use the frozen Keel Combobox (single-select via value array, cleanable=false). No migration claim.",
-        "Settings credential prefix: ghost Select replaced by an sg ToggleGroup (env/secret) inside the frozen Combobox prefix slot; the ToggleGroup's own 32pt tray is centered in a layout-only View wrapper inside the 36/44pt shell (no paint).",
+        "NumberInput: direct re-export; legacy defaultValue/steps/size/height/placeholder/invalid/readOnly/prefix/suffix/onValueChange/testID/a11y dropped (0 product call sites; gallery/harness migrated to sg controlled value/onChange/label; no testID on sg, selectors use the required label). Disabled visual state is identical to default (upstream #118).",
+        "Textarea: direct re-export; sg heights rows*20+16 and padding replace the Keel frame; testID lands on input + ${testID}-field wrapper. work-navigation.tsx project description omitted rows and now passes rows={3} explicitly (legacy 3-row height preserved); surfaces/speech/index.tsx TTS text still omits rows — Keel default was 3 rows vs sg default 4, an accepted 3→4 height delta at that site (recorded here; no local override prop).",
+        "Combobox: WAITING on upstream jixoai/nsh-solid-glass#115; accepted upstream 2026-12-21 (additive pass-throughs on the sg-v2.0.0 worktree, targeted tag sg-v2.1.0 not released yet). File frozen unchanged (nsh/base + S2-A lint opt-out kept) and searchable Select sites use the frozen Keel Combobox (single-select via value array, cleanable=false). No migration claim; pin stays sg-v1.11.1 in B2.",
+        "Settings credential prefix: ghost Select replaced by an sg ToggleGroup (env/secret) inside the frozen Combobox prefix slot; the ToggleGroup's own 32pt tray is centered in a layout-only View wrapper inside the 36/44pt shell (no paint). Captured in the provider-add credential reference harness shot with env/secret/typed items.",
+        "Alignment test: the old ghost-Select kindRow same-band helper and kind backgroundColor null assertion no longer apply because the sg ToggleGroup prefix is a 32pt tray with its own sg surface inside the one 34pt Combobox shell; alignment.test.tsx now pins TUI center equality and graphical 32/32 height + center 0 explicitly (same-band height coverage kept on the graphical target), and the Combobox shell fill assertion remains; recorded here and in the PR.",
       ],
       residualOwnerItems: [
-        "Combobox waiting on jixoai/nsh-solid-glass#115: no migration until a tagged release; a separate pin-bump PR then migrates combobox.tsx (acceptance in retained-upstream-register §2).",
+        "UPSTREAM BLOCKING RESIDUAL — jixoai/nsh-solid-glass#118 (OPEN, P1, filed by Owner 2026-12-21): disabled visual states are invisible on GlassCheckbox/GlassRadio/RadioGroup/GlassNumberInput (disabled identical to default), GlassSwitch disabled keeps label/detail at full brightness, and a label-less GlassSwitch paints a stray 46px top divider. Keel-side label-less Switch sites are fixed (visible label + first; sync/automation captures show no divider stub) and wrappers carry no a11y label; B2 makes NO Keel paint override/fork and does NOT claim disabled visuals as changed. Disabled cells in kit-checkbox/kit-radio-group/kit-number-input/kit-switch are identical to default and are kept as documentation of #118. Resolution: upstream release then separate pin bump/adapter follow-up. Recorded in evidence residuals here, retained-upstream-register §2/§4, design §4/§5, tasks B2.4/B2.5/B2.14, spec, and PR body.",
+        "Combobox waiting on jixoai/nsh-solid-glass#115: OPEN P2, accepted upstream 2026-12-21 (additive pass-throughs implemented on the sg-v2.0.0 worktree; targeted next tag sg-v2.1.0 not released yet; no PR number/tag yet). Waiting rationale: accepted upstream, pending sg-v2.1.0 tag. combobox.tsx stays frozen (lint opt-out is the single waiting exception); a separate pin-bump PR then migrates combobox.tsx after sg-v2.1.0 ships.",
         "ProviderLogo marks in books/bots.tsx Select call sites (bot-default-model, bot-rebind-account, bot-create-model) moved out of the field: sg Select has no triggerLeading/renderItemLeading slots; recorded upstream request (generic leading/renderItem slot parity).",
-        "Checkbox/Switch custom accessibilityLabel carried by a no-paint wrapper while sg names the role by label; a11y review should confirm no duplicate announcement.",
+        "Checkbox/Switch visible-label a11y: custom accessibilityLabel names on 9 Checkbox sites and 10 Switch sites were dropped to the visible label because sg GlassCheckbox/GlassSwitch have no accessibilityLabel prop; wrapper a11y is removed (testID-only wrapper; no duplicate announcement). Recorded upstream parity request for accessibilityLabel; selectors/tests use role:checkbox|switch[visible label] or id:<testID> >> role.",
+        "Switch track hit target 34x20 only (label no longer toggles); phone 390 verification required for the track row (row ≥46pt, track 34x20 vs 44 floor); accepted sg row behavior, no touch override.",
         "input-group/password-input stay retained/frozen pending the InputGroup evaluation (s3-b2-input-group-password-evaluation.md); no implementation change in B2.",
-        "B2.14 lint exit gate adjusted per Owner decision: --root web/src/ui/kit clean after select migrates; combobox.tsx opt-out remains as the single waiting exception; --root web shows only the 2 recorded open-intelligent hits.",
+        "B2.14 lint exit gate adjusted per Owner decision: --root web/src/ui/kit clean 83 consumer files after select migrates; combobox.tsx opt-out remains as the single waiting exception; --root web clean 431 consumer files / only the 2 recorded open-intelligent hits.",
       ],
-      overclaimNote: "Visual rows point at the best-matching captured pair; screens not on matrix routes (share dialog, model picker dialog, credential field, composer slash-command form, session-list, system-bar sound switch) are listed as exemptions or covered by the harness captures (form/choice/number-input/input-group/login/provider-add). Non-board rows differ via shared sg field faces, not necessarily every changed branch.",
+      overclaimNote: "Every visual changed-file row has its own captured before/after pair with differing bytes (asserted in this script): kit per-component cards for component modules, kit-select for kit-manifest, settings-general+provider-add for settings.tsx, provider-add for settings-credential, devices-add/skills-addable/storage-add harness states for those setting screens, board-sync-switch/board-automation-switch harness rows, board-new-task/board-filter/board-needs for board page/queue/task, account-create-bot/groups-create/team-create/bot-work for books files, workspace/records matrix routes, and site/preview docs/tests/tooling as explicit type-1 exemptions. Standalone preview host files are not in the packaged product bundle (exempt with proof). Unchanged matrix screens (kit, kit-combobox, board, board-sync product route, settings, settings-models, settings-models-empty, settings-devices, settings-skills, settings-storage) are not used as representative evidence; their changed branches are covered by the harness pairs above.",
       unreachableInCapture: [
-        "login/auth-gate (fixture auto-auth; harness login capture covers the form and login.harness.test.ts/TUI pass)",
-        "settings-credential CredentialField free-text Combobox (provider-add harness + settings-models.test.tsx/settings-provider-add.test.tsx cover the flow)",
-        "share dialog, model picker dialog, session-list product mount, system-bar sound switch, composer slash-command form",
+        "share dialog, model picker dialog, session-list product mount, system-bar sound switch, composer slash-command form (type 1 exemptions with TUI/web test proofs)",
+        "standalone ComponentsPreview host (web/kit/App.tsx) and preview-specific files (not in product package; type 1 exemptions with preview tests + gen-registry proof)",
+        "Disabled visual states on Checkbox/Radio/RadioGroup/NumberInput/Switch are upstream #118: unchanged from default in both builds; not claimed as changed.",
       ],
     },
   };
   const report = {
     change: "keel-sg-component-migration",
     slice: "S3 B2 form components (#528 #519)",
-    ownerRule: "Pinned sg-v1.11.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only wrappers only (Owner 2026-12-19); combobox waiting on upstream jixoai/nsh-solid-glass#115 (Owner Option 1).",
+    ownerRule: "Pinned sg-v1.11.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only/testID-only wrappers only (Owner 2026-12-19); combobox waiting on upstream jixoai/nsh-solid-glass#115 (Owner Option 1; accepted upstream pending sg-v2.1.0 tag); upstream #118 disabled-state gaps recorded as blocking residual.",
     generatedAt: new Date().toISOString(),
     codeCommit: codeCommitFull,
     baseCommit,

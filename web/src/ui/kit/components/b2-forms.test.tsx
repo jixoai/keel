@@ -50,6 +50,13 @@ test("TUI: B2 adapters — default, disabled, error and press/selection states",
   await app.press("id:b2-switch >> role:switch");
   await app.waitFor("text:/开关=关/");
   expect(app.accessibility("role:switch[禁用开关]")?.disabled).toBe(true);
+  // Label-less standalone probe: adapter accepts no label + first (no divider
+  // stub); the role press still toggles. Product label-less Switch sites pass
+  // visible labels from existing i18n plus first.
+  expect(app.shows("id:b2-switch-standalone")).toBe(true);
+  await app.press("id:b2-switch-standalone >> role:switch");
+  await app.waitFor("text:/独立=开/");
+
 
   // RadioGroup: sg RadioGroup + Radio per option; label press, disabled option.
   expect(app.texts().join("\n")).toContain("档位=high");
