@@ -36,9 +36,14 @@ ordering and test/evidence plan.
   backend. The eleven-builtin-name contract in
   `internal/toolsurface/surface.go:3-8,22-40` and `builtins.go:36-60` is
   unchanged.
-- Reject the two alternatives in `design.md` §2: an action bolted onto an
-  existing aggregate tool, and a static plugin-provided `browser` tool
-  (reviving `keel.browser-use`).
+- Reject the three alternatives in `design.md` §2: an action bolted onto an
+  existing aggregate tool (b), a static plugin-provided `browser` tool
+  (reviving `keel.browser-use`; the unmerged branch adds `browser.use` and a
+  dual `browser.use` + `plugin.invoke` gate but still publishes
+  `keel_browser-use_browser` over a Node/Omni bridge) (c), and an MCP
+  aggregate action (d). `browser` is reserved as the product-extra name; an
+  in-process plugin publishing it would fail assembly at duplicate
+  registration (`manifest.go:838-839`, `agenttool/registry.go:70-79`).
 
 ### 2. Closed schema
 
@@ -48,10 +53,14 @@ ordering and test/evidence plan.
   `heartbeat` is not a model action.
 - The model never supplies identity or refs: `accountRef`, `profileRef`,
   `tenantId`, `botId`, `accountId`, `sessionId`, `toolCallId` and `pluginId`
-  are not schema fields and are refused with `policy_denied` if supplied.
+  are not schema fields and are refused with the toolsurface
+  `invalid_arguments` envelope if supplied; the BrowserPort `policy_denied`
+  code stays in the port/lease layer and is mapped into the envelope.
 - Per-command arguments follow the existing closed matrix
   (`wire.go:590-626`), bounded in length, `timeoutMs`, evidence bytes and
-  result size; `upload.fileRef` is a Keel file reference, never a host path.
+  result size; `upload` accepts only `selector` (no `ref`, `wire.go:615-616`)
+  plus `fileRef`/`timeoutMs`, and `upload.fileRef` is an adapter-local opaque
+  Keel file reference (conservative non-path token check), never a host path.
 - The default-profile binding is derived from the trusted run/session
   principal (never model input): `accountRef = keel-account:<accountId>`,
   `profileRef = keel-profile:<accountId>:default` (profile key `default`),
@@ -60,7 +69,13 @@ ordering and test/evidence plan.
   evidence with hashes/refs, `needs_human` with instructions + `resume`,
   `unknown_outcome` with host-assigned `journalId` (never auto-retried), and
   `adapter_unavailable` fail-closed until a real adapter is statically bound.
-  No credential or cookie capture; every call audits.
+  The model projection omits `accountRef`/`profileRef` and the identity echo
+  fields (`tenantId`, `botId`, `accountId`, `sessionId`, `pluginId`); every
+  call gets a host-derived `requestId` (tool call id when valid, else
+  `browser-req-<hex>`) used in audit/journal and never supplied by the model;
+  lease renewal uses `Port.Heartbeat` via the host executor and a bounded
+  ticker, not adapter page-command renewal. No credential or cookie capture;
+  every call audits.
 
 ### 3. Permission key `browser.use`
 
@@ -72,6 +87,11 @@ ordering and test/evidence plan.
 - The tool permission catalog and `knownToolActions()` gain the browser rows so
   `ValidatePermissionCatalog` (`permissions.go:297-302`) and the coverage gate
   (`permissions.go:184-197`) pass; no new HTTP/CLI/UI endpoint is added.
+- The key addition MUST also update `internal/access/keys_test.go:59-95` and
+  `keys_test.go:117-122` (catalogue size 78 -> 79) plus the web permission
+  display set (`web/src/data/permission-catalog.ts`,
+  `web/locales/en.json`, `web/locales/zh-CN.json`,
+  `web/src/data/fixture-identity.ts`, TUI catalogue assertion).
 
 ### 4. Dependencies and slices
 
@@ -80,15 +100,19 @@ ordering and test/evidence plan.
   read routes only if the model/UI needs HTTP reconciliation; the model tool
   can ship dark with mock + conformance tests and fail-closed production
   first.
-- Slices S1 (host runtime/executor + default binding), S2 (tool surface +
-  permission + backend), S3 (tests/evidence), S4 (docs). No slice touches
-  `web/src/screens/board/*`, `web/src/ui/kit/components/{select,switch,checkbox,textarea}.tsx`,
-  or any other `web/` file.
+- Slices S1 (host runtime/executor + default binding + lease renewal), S2
+  (tool surface + permission key/display set + backend), S3 (tests/evidence),
+  S4 (docs). No slice touches `web/src/screens/board/*` or
+  `web/src/ui/kit/components/{select,switch,checkbox,textarea}.tsx`; the only
+  `web/` files in scope are the permission display catalogue/locales/fixture
+  set required by the key addition (S2) and its TUI catalogue test.
 
 ### 5. Explicitly not changed
 
 - No BrowserPort wire/contract change; no new command; no plugin branch merge;
-  no UI; no new HTTP route; no product implementation in this planning PR.
+  no new UI; no new HTTP route; no product implementation in this planning PR
+  (the eventual key addition only updates the existing permission display
+  data).
 
 ## Capabilities
 
@@ -131,11 +155,14 @@ adds the new capability's delta only.
 - Implementation will touch `internal/browserport` (host executor), `cmd/keel`
   (`browser_port*.go`, `browser_tool.go`, `serve.go` ExtraTools wiring),
   `internal/toolsurface` (`browser.go`, `permissions.go`,
-  `permissions_test.go`), `internal/access` (`keys.go`, `builtin.go`, tests),
-  `internal/toolauth` tests, and docs (`site/docs/harness/browser-port.md` +
-  `zh` mirror, `docs/LENS-BROWSER-INTEGRATION.md`,
-  `docs/PLUGIN-EXTENSIBILITY.md` §4.2). No `web/` files, no migrations, no
-  new wire route.
+  `permissions_test.go`), `internal/access` (`keys.go`, `builtin.go`,
+  `keys_test.go`), `internal/toolauth` tests, the web permission display set
+  (`web/src/data/permission-catalog.ts`, `web/locales/en.json`,
+  `web/locales/zh-CN.json`, `web/src/data/fixture-identity.ts`), and docs
+  (`site/docs/harness/browser-port.md` + `zh` mirror,
+  `docs/LENS-BROWSER-INTEGRATION.md`, `docs/PLUGIN-EXTENSIBILITY.md` §4.2).
+  No board/form screen or kit component files, no migrations, no new wire
+  route.
 - Runtime: no new process, no new HTTP route, no new durable table; audit
   reuses `auth_events`, journal reuses `browser_port_journal`, leases stay
   ephemeral in the adapter.

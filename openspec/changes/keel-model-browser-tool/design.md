@@ -74,6 +74,21 @@ All citations were read from the isolated worktree at `origin/main`
 - `internal/access/coverage.go:138` is `CheckCoverage`; `PermissionEndpoints`
   feeds it. There is no new HTTP/CLI/UI endpoint in this change, so the tool
   rows are the only coverage additions.
+- A permission key addition has mandatory repository obligations beyond the
+  registry: `internal/access/keys_test.go:59-95`
+  (`TestRegistryCoversAcceptanceSurface` compares the acceptance list length
+  against `Keys()`), `keys_test.go:117-122` (`wantCatalogSize = 78` pinned),
+  and the display set (`web/src/data/permission-catalog.ts:1-25,169-186,215-242`
+  `CAPABILITIES` + `DOMAIN_ORDER`, `web/locales/en.json:732-742,836` and
+  `web/locales/zh-CN.json:732-742,836` `identity.domain.*` /
+  `identity.capability.*`, `web/src/data/fixture-identity.ts:484-530,1682-1687`
+  `CURRENT_PERMISSIONS` and the `CAPABILITIES`-derived known-key check, plus
+  the TUI catalogue assertion `web/src/screens/books/books.tui.test.tsx:206`
+  which derives its count from `CAPABILITIES.length`). The `vision.ground`
+  precedent (`67f1340a`) updated exactly this set; `permission-catalog.ts:175-186`
+  falls back to raw key/`normal`/`ALL_SCOPES` for a missing entry and
+  `fixture-identity.ts:1682-1687` rejects an unknown harness permission as
+  `invalid_permission_key`.
 - `internal/botteam/coherence.go:130-161` is the domain-side builtin
   tool->key copy; `coherence_test.go:190-199` rejects non-builtin rows from
   the domain catalog. Product extras deliberately do not enter it (see
@@ -106,6 +121,14 @@ All citations were read from the isolated worktree at `origin/main`
   invocation tokens; `identity.go:56-64` makes `AccountRef`/`ProfileRef`
   opaque and never model-visible; `identity.go:89-104` requires an exact
   tenant/account/ref binding match (no wildcard).
+- `internal/browserport/contract.go:297-299` exposes lease renewal only as the
+  separate `Port.Heartbeat` control operation, not as a page-command
+  side-effect; `openspec/changes/keel-browser-port/specs/browser-port/spec.md:117`
+  says `heartbeat` MAY renew; `internal/browserport/browserporttest/conformance.go:507-565`
+  tests idle TTL expiry (`512-514`) and `Heartbeat` directly (`553-558`) and
+  never asserts that a page command renews a lease. The mock's per-command
+  `Touch` (`internal/browserport/mock.go:607-614`) is implementation
+  behavior, not a conformance guarantee.
 - `internal/browserport/lease.go:13-17` TTL 5 min / max lifetime 60 min;
   `lease.go:30-38` one active lease keyed by `(tenant, accountRef, profileRef)`;
   `lease.go:166-200` `profile_busy` with bounded retry; `lease.go:272-288`
@@ -163,6 +186,22 @@ All citations were read from the isolated worktree at `origin/main`
   `internal/harnessext/plugin_sidecar.go:513-550` enforces the declared
   `provides.tools` surface and that published-name grammar. That branch
   therefore cannot publish a tool named exactly `browser`.
+- The branch itself does not rely on `plugin.invoke` alone: it adds
+  `KeyBrowserUse = "browser.use"` (`origin/feat/fde2e-bu-cu-plugins:internal/access/keys.go:139,316`;
+  `builtin.go:81` grants it to `bot-operator`) and a toolauth dual gate that
+  requires both `browser.use` and `plugin.invoke` for
+  `toolsurface.BrowserUse` (`branch internal/toolauth/authorizer.go:189-199`,
+  `branch internal/toolsurface/surface.go:35-41` names the published tool
+  `keel_browser-use_browser`). On `main`, plugin tools are gated only by
+  `plugin.invoke` (`internal/toolauth/authorizer.go:121-125`); the branch's
+  dual gate does not change the tool name, plugin-install boundary or Omni
+  bridge facts below.
+- In-process plugin tools are published verbatim, not namespaced
+  (`internal/pluginpkg/manifest.go:838-839`), and a duplicate tool name fails
+  registry registration (`internal/agenttool/registry.go:70-79`). No
+  in-process plugin on `main` declares `browser`; this change reserves the
+  name for the product extra so a future in-process plugin declaring it fails
+  assembly loudly instead of shadowing the product tool.
 - The branch's sidecar is a Node process (`sidecar.mjs` -> `bridge-core.mjs`)
   over the loopback Omni `/api/cmd` bridge. It has none of BrowserPort's
   trusted-invocation binding, lease registry, evidence bounds/hashing, journal
@@ -188,9 +227,9 @@ All citations were read from the isolated worktree at `origin/main`
 
 | Option | Entry mechanism | Assessment |
 | --- | --- | --- |
-| (a) Product-extra aggregate tool `browser` registered by the product layer | `ExtraTools` in `cmd/keel/serve.go:1517-1519`, harness-owned `actionTool` (`surface.go:150-225`), backend interface like `OwnerBackend`/`SandboxBackend` | **Recommended.** Exact tool name `browser`; closed action set in one harness-owned schema; every action has a `browser.use` permission row; eleven builtins unchanged (`BuiltinNames` stays 11); follows the sanctioned product-extra path in `surface.go:3-8` and `openspec/specs/tool-surface/spec.md:8-43`; product backend owns trusted-context resolution, default binding, executor, audit and fail-closed adapter selection; no plugin install/approval boundary needed. |
+| (a) Product-extra aggregate tool `browser` registered by the product layer | `ExtraTools` in `cmd/keel/serve.go:1517-1519`, harness-owned `actionTool` (`surface.go:150-225`), backend interface like `OwnerBackend`/`SandboxBackend` | **Recommended.** Exact tool name `browser` (reserved for the product extra; in-process plugins publish verbatim and a duplicate fails registration, `manifest.go:838-839`, `agenttool/registry.go:70-79`); closed action set in one harness-owned schema; every action has a `browser.use` permission row; eleven builtins unchanged (`BuiltinNames` stays 11); follows the sanctioned product-extra path in `surface.go:3-8` and `openspec/specs/tool-surface/spec.md:8-43`; product backend owns trusted-context resolution, default binding, executor, audit and fail-closed adapter selection; no plugin install/approval boundary needed. |
 | (b) An action on an existing aggregate tool (e.g. `bash` or `mcp`) | Add browser action(s) to an existing builtin's closed action set | **Rejected.** No existing aggregate owns a browser resource; it would change a builtin tool's schema/description and manifest hash for every bot/run, merge unrelated permissions (a `bash` browser action would be gated by `shell.exec` unless the catalog splits per action, which the aggregate model does not express cleanly), and remove independent revocation of browser access. It also contradicts "an aggregate tool owns its capability family" (`surface.go:3-8`) and would make the browser surface invisible as a capability in permission UIs. |
-| (c) Static plugin-provided `browser` tool (revive `keel.browser-use`) | Install `keel.browser-use` sidecar via `provides.tools` | **Rejected as the model surface.** Published tool name is `keel_browser-use_browser`, not `browser` (`manifest.go:799-804,830-843`; `plugin_sidecar.go:519-523`); plugin tools are gated by `plugin.invoke` at toolauth (`permissions.go:6-8`; `authorizer.go:121-125`) rather than a browser capability key; installing the plugin changes the tool manifest hash and needs install approval; the unmerged branch is a Node bridge directly to Omni (env-token, single profile id, raw Omni commands) and bypasses BrowserPort's trusted invocation, lease registry, evidence bounds, journal and audit (`keel-browser-port/design.md:17-20,331-341`). It also requires a second runtime (Node >= 20) and duplicates trusted-context/auth. Keeping the branch unmerged and un-revived is consistent with issue #565's options; a plugin bridge is not a BrowserPort client. |
+| (c) Static plugin-provided `browser` tool (revive `keel.browser-use`) | Install `keel.browser-use` sidecar via `provides.tools` | **Rejected as the model surface.** Published tool name is `keel_browser-use_browser`, not `browser` (`manifest.go:799-804,830-843`; `plugin_sidecar.go:519-523`); installing the plugin changes the tool manifest hash and needs install approval; the unmerged branch adds `browser.use` and a toolauth dual gate requiring `browser.use` AND `plugin.invoke` (`branch keys.go:139,316`; `branch authorizer.go:189-199`; `branch builtin.go:81`; on `main` plugin tools are gated by `plugin.invoke` only, `authorizer.go:121-125`), so the capability key exists on the branch but the tool still sits behind the plugin boundary and name; the branch is a Node bridge directly to Omni (env-token, single profile id, raw Omni commands) and bypasses BrowserPort's trusted invocation, lease registry, evidence bounds, journal and audit (`keel-browser-port/design.md:17-20,331-341`). It also requires a second runtime (Node >= 20) and duplicates trusted-context/auth. Keeping the branch unmerged and un-revived is consistent with issue #565's options; a plugin bridge is not a BrowserPort client. |
 | (d) Dynamic capability via `mcp` aggregate | Expose a browser MCP server | **Rejected.** MCP tools are external servers and would be gated by `mcp.use`/server configuration, not a browser key; trusted tenant/Bot/account/session binding would not be derived by Keel, and BrowserPort's lease/journal/audit contract would be bypassed. No new `browser` action on `mcp` would satisfy the capability boundary. |
 
 ### 2.2 Recommended shape
@@ -217,6 +256,12 @@ All citations were read from the isolated worktree at `origin/main`
     `errors.go:53-60`) and never runs the backend;
   - `backend == nil` -> `notWired(Browser, ...)` (`errors.go:70-72`), keeping
     the tool present (surface is constant per assembly) while failing closed.
+- Reserve the tool name `browser` for this product extra: sidecar/webview
+  tools are namespaced (`manifest.go:818-843`) but in-process plugin tools are
+  published verbatim (`manifest.go:838-839`), and a duplicate tool name fails
+  registry registration (`agenttool/registry.go:70-79`). No in-process plugin
+  on `main` declares `browser`; a future one would fail assembly, not shadow
+  the product tool.
 - Register `toolsurface.NewBrowserTool(browserToolBackend)` in `ExtraTools`
   beside `NewOwnerTool`/`NewSandboxTool` at `cmd/keel/serve.go:1517-1519`.
   `BuiltinNames()`/`BuiltinTools()` are untouched; the eleven-builtin manifest
@@ -238,13 +283,27 @@ download, screenshot, getState, resume, release, close
 
 `heartbeat` is a wire-level control mapped to `Port.Heartbeat` (not a page
 command; `errors.go:24-29`, `wire.go:39-41`). It is **not** a model action:
-every successful page command renews the lease through the adapter's
-`Touch` path (`mock.go:607-614`), and the host runs its lease audit sweep.
-Exposing `heartbeat` as a model action would let a model hold a profile
-indefinitely within the 60-minute max lifetime without doing work. The model
-gets exactly the 15 commands; `leaseId` is returned by `open` and passed to
-every other action (except `open`, which forbids a lease id, mirroring
-`wire.go:532-537`).
+exposing it would let a model hold a profile indefinitely within the
+60-minute max lifetime without doing work, and the model cannot call it while
+waiting for a human. The model gets exactly the 15 commands; `leaseId` is
+returned by `open` and passed to every other action (except `open`, which
+forbids a lease id, mirroring `wire.go:532-537`).
+
+**Lease renewal does not rely on adapter page-command renewal.** Renewal is
+only the contract `Port.Heartbeat` operation (`contract.go:297-299`), the
+browser-port spec says `heartbeat` MAY renew
+(`openspec/changes/keel-browser-port/specs/browser-port/spec.md:117`), and the
+conformance suite tests TTL expiry and `Heartbeat` directly, never
+page-command renewal (`browserporttest/conformance.go:507-565`); the mock's
+per-command `Touch` (`mock.go:607-614`) is not a contract guarantee. The
+model path therefore uses an explicit host renewal path: the host executor
+calls `Port.Heartbeat` after each successful model-path `open`/page
+command/`resume` and runs a bounded host-side renewal ticker (every 30 s,
+stopped on `release`/`close`/`lease_lost` or the 60-minute max lifetime) for
+each live model-path lease, including while a `needs_human` step awaits the
+human (`design.md §4`). A conforming adapter that renews only on
+`Heartbeat` keeps the lease alive through a long human step; `Heartbeat`
+failure is audited and yields `lease_lost`/`policy_denied` for later calls.
 
 The action list is a new local `var browserActions` (like
 `ownerActions`/`sandboxActions`), with string values equal to the BrowserPort
@@ -255,7 +314,12 @@ so `ValidatePermissionCatalog` checks every action has a permission row.
 
 The model tool accepts only the BrowserPort `Args` fields (`contract.go`
 `Args`, `wire.go:587-626`) and `leaseId` (plus the `action` envelope field).
-The matrix is identical to `argsAllowedFields`:
+The matrix follows `argsAllowedFields` (`wire.go:590-626`) with two deliberate
+differences: `authMethod` is not a model field (§3.2 below), and the
+host-issued `leaseId` is a model field handled outside `Args`. `upload` has
+no `ref`: the wire matrix allows only `selector`, `fileRef`, `timeoutMs` for
+`upload` (`wire.go:615-616`), so the model schema mirrors that exactly and a
+`ref` on `upload` is `invalid_arguments`:
 
 | Action | Allowed model fields |
 | --- | --- |
@@ -267,7 +331,7 @@ The matrix is identical to `argsAllowedFields`:
 | `press` | `key`, `selector?`, `timeoutMs?` |
 | `scroll` | `dx`, `dy`, `timeoutMs?` |
 | `waitFor` | at least one of `selector`, `text`, `url`, `timeoutMs?` |
-| `upload` | `selector` or `ref`, `fileRef`, `timeoutMs?` |
+| `upload` | `selector`, `fileRef`, `timeoutMs?` (no `ref`: `wire.go:615-616`) |
 | `download` | `selector` or `ref`, `timeoutMs?` |
 | `screenshot` | `fullPage?`, `timeoutMs?` |
 | `getState`, `resume`, `release`, `close` | `timeoutMs?` |
@@ -279,8 +343,12 @@ The matrix is identical to `argsAllowedFields`:
   `botId`, `accountId`, `sessionId`, `toolCallId`, `pluginId` are absent from
   the schema and are explicitly checked by the backend against the raw JSON
   key set before any executor call. If present — even if equal to the
-  caller's binding — the backend returns a typed `policy_denied` result and
-  never calls the adapter. This is stronger than a silent strip: it matches
+  caller's binding — the backend returns the toolsurface
+  `invalid_arguments` envelope (`CodeInvalidArguments`, `surface.go:103-135`),
+  never calls the adapter and opens no profile. `toolsurface` has no
+  `policy_denied` envelope code; the BrowserPort `policy_denied` code is only
+  produced by the port/lease layer and is mapped into the toolsurface envelope
+  (`§3.4` mapping table). This is stronger than a silent strip: it matches
   `identity.go:56-64,89-104` and the browser-port spec's "model tries to
   choose another account" scenario.
 - **No `authMethod`:** the schema excludes it; the backend passes the zero
@@ -292,15 +360,23 @@ The matrix is identical to `argsAllowedFields`:
   `invalid_arguments` (never ignored), matching `wire.go:544-559`.
 - **Limits:** `url` ≤ 2048 bytes; `selector` ≤ 512; `value` ≤ 16 KiB;
   `key` ≤ 64; `text` ≤ 2048; `selector`/`ref`/`fileRef` tokens non-empty and
-  whitespace-free; `leaseId` ≤ 128; `timeoutMs` clamped to
-  `1000..300000` ms and further clamped to the host deadline (default 30 s,
-  matching `wire.go:33-36,261-266`); `dx`/`dy` within ±100000; `format` and
-  `fullPage` enums/bools as the contract. `fileRef` must be a Keel file
-  reference (the same `blob:`/file-ref vocabulary the host file surface
-  uses); a host-path-shaped value is refused with `invalid_arguments` before
-  dispatch, matching `contract.go:222-224` and the mock's
-  `looksLikeHostPath` check (`mock.go:988-1004`). The backend validates and
-  clamps these before constructing `browserport.Request`.
+  whitespace-free; `leaseId` ≤ 128; `dx`/`dy` within ±100000; `format` and
+  `fullPage` enums/bools as the contract. `timeoutMs`: the model schema uses a
+  **stricter model-side bound** of `1000..300000` ms and further clamps to the
+  host deadline (default 30 s); the wire rejects only negative `timeoutMs`
+  (`wire.go:545`) and clamps positive values to the request deadline
+  (`wire.go:245-249`; the deadline is 1–300 s, `wire.go:32-37`), so this is a
+  model-surface bound, not a wire-contract bound. `fileRef`: BrowserPort only
+  says "Keel file reference" (`contract.go:222-224`) and the mock only
+  rejects path-shaped values (`mock.go:991-992,1470-1472`); there is no host
+  file-reference resolver in the contract. This change therefore defines
+  `fileRef` as an **adapter-local opaque token**: the model layer enforces a
+  conservative token check (non-empty, ≤ 512 bytes, no `/`, `\`, `..` or
+  `file:` scheme, no whitespace), passes it unchanged to the adapter, and the
+  adapter resolves it; a host-side resolver is a follow-up, not part of this
+  change. A host-path-shaped value is refused with `invalid_arguments` before
+  dispatch. The backend validates and clamps these before constructing
+  `browserport.Request`.
 
 ### 3.3 Trusted identity and default-profile binding
 
@@ -321,7 +397,8 @@ reused from the product-extra pattern:
 3. `toolCallID := agentcore.ToolCallIDFromContext(ctx)`; `surface.go:184`
    stamps the provider tool call id before `Execute`. It must be a token
    ≤128 bytes; if missing or malformed, the backend assigns a host-generated
-   `tool-...` correlation id (never model-supplied).
+   `browser-req-<32 hex>` value and uses it as both `ToolCallID` and
+   `requestId` (never model-supplied; same fallback as step 5).
 4. `Invocation` is constructed:
    `TenantID: scope.TenantID`, `BotID: principal.BotID`,
    `AccountID: principal.AccountID.String()`, `SessionID: scope.SessionID`,
@@ -330,6 +407,20 @@ reused from the product-extra pattern:
    (`journal.go:291-378`); a future caller-kind extension is out of scope.
    `Invocation.Validate()` (`identity.go:25-54`) is checked before any Port
    call; a partial invocation returns `adapter_unavailable` with no evidence.
+5. `requestID` is derived once per model tool call, never model-supplied:
+   reuse `toolCallID` when it is a valid token (non-empty, ≤128 bytes, no
+   whitespace, the same `validJournalToken` shape `journal.go:612-614` and
+   `validWireToken` `wire.go:653-655` require), otherwise generate
+   `browser-req-<32 hex>` from `crypto/rand`. The same value is passed to the
+   shared executor, written as `AuditEvent.RequestID` (`audit.go:215-260`) and
+   passed to `Journal.RecordUnknown` (which hard-requires a valid requestId,
+   `journal.go:302-304`). Stability rule: within one tool call the value is
+   fixed and identical across command audit and journal row; a new model call
+   (even a retry) gets a new provider tool-call id and therefore a new
+   requestId; the model cannot supply or reuse a `requestId` (not in the
+   schema, refused `invalid_arguments`). As shipped, requestId is a
+   correlation key, not an idempotency guarantee
+   (`docs/LENS-BROWSER-INTEGRATION.md:226`).
 
 **Default-profile binding rule.** BrowserPort requires opaque `accountRef`
 and `profileRef` (`contract.go:229-239`, `identity.go:56-87`). The model has
@@ -396,7 +487,7 @@ envelope is:
     "downloadFilename": "report.pdf",
     "downloadBytes": 12345
   },
-  "state": { "url": "…", "title": "…", "pageId": "…", "lease": { "…": "…" } },
+  "state": { "url": "…", "title": "…", "pageId": "…", "lease": { "leaseId": "lease-…", "state": "active", "expiresAt": "…" } },
   "snapshotRefs": [{ "ref": "…", "selector": "#submit", "label": "Go" }],
   "human": { "reason": "login", "instructions": "…", "windowVisible": true, "expiresAt": "…" },
   "timeout": { "phase": "observe", "attempted": false },
@@ -423,15 +514,31 @@ envelope is:
   result; the evidence fields keep the `browserport` JSON tags so a future
   transport/UI can render the same shape (`wire.go:715-719`). The tool adds
   no screenshot/download byte payload.
-- The model tool never returns a `profileRef`/`accountRef` in a way that could
-  be fed back as an argument (they are not accepted); lease identity fields
-  (`lease.leaseId`, `state.lease`) are opaque handles. The `lease` object in
-  the contract echoes refs (`lease.go:497-505`), which is fine for the host
-  audit/result contract; the model schema rejects any attempt to send them
-  back. (If a stricter model-visible result is wanted, the projection may
-  omit the `accountRef`/`profileRef` fields from the result's lease echo; the
-  design prefers omitting them from the model projection while keeping them
-  in audit. Implementation test pins which fields are model-visible.)
+- **Fixed model-visible projection (MUST):** the model result is a strict
+  projection of the BrowserPort `Result`, never the raw host result. It
+  contains exactly: `outcome`, `leaseId`, `pageId`, `url`, `title`, `evidence`
+  (bounded redacted fields + hashes/refs, no bytes), `snapshotRefs`, `state`
+  (`url`, `title`, `pageId`, and `lease` limited to `{leaseId, state,
+  expiresAt}`), `human` (`reason`, `instructions`, `windowVisible`,
+  `expiresAt`), `timeout` (`phase`, `attempted`), `attempted`, `journalId`,
+  and `error` (`code`, `message`, `retryable`, `retryAfterMs`). It MUST omit
+  `accountRef`, `profileRef`, and the identity echo `tenantId`/`botId`/
+  `accountId`/`sessionId`/`pluginId` everywhere model-visible, including
+  `state.lease` and `lease`; those refs/identity fields remain in host audit
+  and journal rows only (`lease.go:497-505` echoes refs for the host contract,
+  which the projection strips). The model can never feed a ref back; the
+  schema rejects any attempt. Implementation tests pin this exact projection.
+- **Tool envelope code mapping** (`toolsurface` has no `policy_denied` code,
+  `surface.go:103-135`; `CodeConflict` is `read.go:17`): pre-dispatch schema/
+  field/identity refusal -> `invalid_arguments`; missing run scope ->
+  `run_scope_missing`; missing principal -> `permission_denied`; runtime/
+  audit/journal absent -> `not_wired`. For a BrowserPort result the
+  structured result keeps the closed BrowserPort `error.code`; the toolsurface
+  `error.code` field is mapped: `invalid_request` -> `invalid_arguments`,
+  `not_found` -> `not_found`, `profile_busy`/`lease_lost` -> `conflict`,
+  `policy_denied` -> `permission_denied`, `adapter_unavailable`/`timeout`/
+  `cancelled`/`unknown_outcome`/`unsupported` -> `backend_error`. `ok` and
+  `needs_human` are non-error (`IsError=false`).
 
 ### 3.5 `needs_human` and `resume`
 
@@ -454,6 +561,11 @@ envelope is:
   it continues. `resume` is subject to the same `browser.use` key and the same
   open `leaseId`; a stale lease returns `lease_lost` and the model must not
   retry a side effect (`openspec/changes/keel-browser-port/design.md:229-237`).
+  Because the host renewal ticker (`§3.1`, `§4`) heartbeats each live
+  model-path lease while a human step is pending, a long human step does not
+  expire the lease from adapter inactivity; the lease still ends at the
+  60-minute max lifetime (`lease.go:13-17`), and a lost lease is reported as
+  `lease_lost`, never a fabricated continuation.
 - No new approval/tool flow is invented; the existing `approve` tool is for
   host decisions and is not used to capture browser credentials.
 
@@ -498,12 +610,15 @@ envelope is:
   `tasks.md:182-185`); therefore the implementation's production acceptance
   test is precisely: with `BrowserPortMock=false`, every `browser` action
   returns `adapter_unavailable` and writes the failed command audit row.
-- `profile_busy` and `adapter_unavailable` may carry `retryAfterMs`
-  (bounded 0-60000; `keel-browser-port/design.md:257-261`); the model tool preserves it and
-  hints "retry later" only where the contract allows it. Side-effecting
-  commands are never auto-retried; read-only commands (`read`, `snapshot`,
-  `getState`, `screenshot`) are the only retryable ones within the deadline
-  (`keel-browser-port/design.md:259-261`).
+- `profile_busy` and `adapter_unavailable` may carry `retryAfterMs`. The
+  browser-port design text says 0-60000 (`keel-browser-port/design.md:257-261`),
+  but the shipped lease registry caps it at 30 s (`lease.go:24-25,188-201`)
+  and the conformance suite asserts `<= 30000` (`browserporttest/conformance.go:474`);
+  for the current adapter/lease registry the bound is **0-30000 ms**. The model
+  tool preserves it and hints "retry later" only where the contract allows it.
+  Side-effecting commands are never auto-retried; read-only commands (`read`,
+  `snapshot`, `getState`, `screenshot`) are the only retryable ones within the
+  deadline (`keel-browser-port/design.md:259-261`).
 
 ### 3.8 Policy: no credential/cookie capture; audit every call
 
@@ -515,7 +630,9 @@ envelope is:
   not a credential capture path because the adapter/adapter policy must
   never return the value in evidence; the tool schema description tells the
   model not to enter credentials and to use `needs_human`.
-- `upload` takes a Keel `fileRef`, never a host path (`contract.go:222-224`);
+- `upload` takes an adapter-local Keel `fileRef` opaque token (conservative
+  non-path check at the model layer; `contract.go:222-224`, `mock.go:991-992,1470-1472`),
+  never a host path;
   `download` returns metadata/hashes only, never bytes; `screenshot` returns
   hash/ref/dimensions only. Evidence redaction is fail-closed: a redaction
   failure fails the command (`keel-browser-port/design.md:270-272`, `evidence.go`).
@@ -549,7 +666,18 @@ package) that both callers use:
   normalization, unknown-outcome journal-before-release, command audit,
   lease lifecycle audit, and lease audit drain with the exact semantics the
   wire already has (`wire.go:172-326`). It never authenticates the wire secret
-  or envelope — those stay in the wire handler.
+  or envelope — those stay in the wire handler. `requestID` is always the
+  host-derived value from §3.3; the executor never accepts it from the model.
+- **Model-path lease renewal:** the executor records the lease id of each
+  successful model-path `open` and calls `Port.Heartbeat` on the trusted
+  `Invocation`/refs after each successful model-path command/`resume`, plus a
+  bounded host ticker (30 s) that heartbeats each live model-path lease until
+  `release`/`close`, a `lease_lost`/`policy_denied` result, or the adapter's
+  60-minute max lifetime. Heartbeat rows are audited via `AuditEventOfHeartbeat`
+  (`audit.go:262-290`); an audit failure withholds the command result as usual.
+  This is the contract renewal path (`contract.go:297-299`), not the mock's
+  per-command `Touch`; sidecar/wire leases keep their own caller-driven
+  `heartbeat` behavior and are not auto-heartbeated by the host.
 - `cmd/keel/serve.go` builds one `browserPortRuntime` (port + auditor +
   journal + executor + lease sweep) from the core store, independent of
   whether a sidecar route is armed. The wire handler's audience/secret
@@ -643,6 +771,20 @@ key(KeyBrowserUse, "Use the browser", RiskHigh, RelationNone, tenantScopes...)
   builtin-only (`coherence.go:130-161`); product extras are resolved by
   toolauth at call time, and an explicit permission is required when `owner`
   edits a Bot's tool list with a product extra (`owner_tool.go:608-614,1420-1428`).
+- **Mandatory registry and display-catalogue updates (S2.1/S2.4):**
+  add `KeyBrowserUse` to the acceptance-surface list in
+  `internal/access/keys_test.go:59-95`, update `wantCatalogSize` from 78 to 79
+  at `keys_test.go:117-122`, and update the web display set:
+  `web/src/data/permission-catalog.ts` (`spec("browser.use", ... , "high",
+  TENANT_SCOPES)` in `CAPABILITIES` plus a `browser` entry in `DOMAIN_ORDER`),
+  `web/locales/en.json` and `web/locales/zh-CN.json`
+  (`identity.domain.browser`, `identity.capability.browser_use`), and
+  `web/src/data/fixture-identity.ts` (add `"browser.use": "tenant"` to
+  `CURRENT_PERMISSIONS` at `484-530`; the known-key check at `1682-1687` is
+  `CAPABILITIES`-derived so the catalogue entry fixes `invalid_permission_key`).
+  `books.tui.test.tsx:206` derives `全部能力（N 项）` from `CAPABILITIES.length`
+  and needs no hard-coded count. Precedent: `67f1340a` (`vision.ground`)
+  updated exactly these registry/display files.
 - `toolauth` (existing) evaluates `RequiredKey("browser", action)` and the
   access engine checks `browser.use` + Bot Harness narrowing. There is no new
   auth code path; tests pin the denial before backend execution.
@@ -664,10 +806,16 @@ key(KeyBrowserUse, "Use the browser", RiskHigh, RelationNone, tenantScopes...)
    tool returns `journalId` and can call `getState`; it does not read the
    journal. If Void/UI needs HTTP journal reads, wire those routes in their
    own change (with their endpoint permission declarations).
-3. **No dependency on `web/` work or plugin install.** No board/form UI files
-   are touched: `web/src/screens/board/*`,
-   `web/src/ui/kit/components/{select,switch,checkbox,textarea}.tsx`, and all
-   other `web/` files are out of scope (owned by other in-flight PRs).
+3. **No dependency on UI/board work or plugin install.** No board/form screen
+   or kit component files are touched: `web/src/screens/board/*`,
+   `web/src/ui/kit/components/{select,switch,checkbox,textarea}.tsx` are owned
+   by other in-flight PRs and out of scope. The only `web/` files in
+   implementation scope are the permission display set required by a key
+   addition (`web/src/data/permission-catalog.ts`,
+   `web/locales/en.json`, `web/locales/zh-CN.json`,
+   `web/src/data/fixture-identity.ts`, and the TUI catalogue assertion
+   `web/src/screens/books/books.tui.test.tsx:206`); no other `web/` file
+   changes.
 
 ### 6.2 Slices
 
@@ -675,11 +823,14 @@ key(KeyBrowserUse, "Use the browser", RiskHigh, RelationNone, tenantScopes...)
   tool yet): factor the execute/journal/audit pipeline
   (`internal/browserport/executor.go`), build the runtime independent of the
   wire audience (with adapter selection still fail-closed/mock-dev-only),
-  add lease sweep for model-only, add `BrowserBindingResolver` with canonical
-  default (`keel-account:<accountId>` / `keel-profile:<accountId>:default`).
+  add lease sweep and host `Port.Heartbeat` renewal for model-only calls, add
+  `BrowserBindingResolver` with canonical default
+  (`keel-account:<accountId>` / `keel-profile:<accountId>:default`).
   Wire regression tests pin the live route semantics unchanged.
 - **S2 — Tool surface, permission key and model backend**: add
-  `KeyBrowserUse` + `bot-operator` grant + tests; add
+  `KeyBrowserUse` + `bot-operator` grant + `keys_test.go` acceptance/catalogue
+  size updates + the web permission display catalogue/locales/fixture entries;
+  add
   `internal/toolsurface/browser.go` (`Browser`, `browserActions`,
   `BrowserBackend`, `NewBrowserTool`, argument model); add 15 permission rows
   + `knownToolActions` + updated tests; add `cmd/keel/browser_tool.go`
@@ -710,15 +861,27 @@ Implementation acceptance (tracked in `tasks.md`):
   updated; nil backend returns `not_wired`; sequential mode set.
 - **Identity and default binding**: model args containing `accountRef`,
   `profileRef`, `tenantId`, `botId`, `accountId`, `sessionId`, `toolCallId`,
-  `pluginId` return typed `policy_denied`/`invalid_arguments`, never reach the
-  executor and open no profile; principal/run scope missing returns typed
-  refusal; derived `Invocation` carries tenant/Bot/account/session/tool-call
-  (with tool call id from context); default refs are exactly
+  `pluginId` return toolsurface `invalid_arguments`, never reach the executor
+  and open no profile; principal/run scope missing returns typed refusal;
+  derived `Invocation` carries tenant/Bot/account/session/tool-call (with tool
+  call id from context); `requestId` is the tool call id when valid or a
+  host-generated `browser-req-<hex>`, identical in command audit and journal
+  row, and a model-supplied `requestId` is refused; default refs are exactly
   `keel-account:<accountId>` and `keel-profile:<accountId>:default`; two
   accounts derive distinct bindings; second open on same binding returns
   `profile_busy` with retryAfterMs; foreign refs/leases return
-  `policy_denied`/`lease_lost`.
-- **Permissions**: `browser.use` registered (`RiskHigh`, tenant/all scopes);
+  `policy_denied`/`lease_lost`; the model result (including `state.lease`)
+  contains no `accountRef`/`profileRef`/identity fields.
+- **Model-path lease renewal**: with a mock/conformance adapter that renews
+  only on `Port.Heartbeat` (no page-command `Touch`), a lease stays active
+  across an idle interval longer than the 5-minute TTL while the host ticker
+  runs (including a pending `needs_human` human step), stops renewing on
+  release/close/`lease_lost` and at the max lifetime, and heartbeat rows are
+  audited; the executor never relies on page-command renewal.
+- **Permissions**: `browser.use` registered (`RiskHigh`, tenant/all scopes)
+  with `internal/access/keys_test.go` acceptance list and catalogue size
+  (78->79) updated, and the web display catalogue/locales/fixture entries
+  present (TUI catalogue count and fixture known-key check pass);
   super-admin/tenant-admin/bot-operator hold it; viewer/auditor do not;
   missing `browser.use` denies at toolauth before backend (no adapter call,
   no browser port audit row); Harness narrowing without the key denies;
@@ -728,6 +891,12 @@ Implementation acceptance (tracked in `tasks.md`):
   and a `browser_port.command` audit row; with `KEEL_BROWSER_PORT_MOCK=1`
   only dev/test fixtures succeed; production never binds mock.
 - **Outcomes/evidence/audit/journal** (mock adapter unless noted):
+  - Mock fixture bindings: `DefaultMockConfig` uses static `acct-alpha` /
+    `profile-alpha` refs (`mock.go:184-188`), which do not match the canonical
+    `keel-account:<accountId>` / `keel-profile:<accountId>:default` refs; S3
+    tests construct a `browserport.MockConfig` whose `Bindings` use the exact
+    derived refs (`MockConfig.Bindings`, `mock.go:168,396`) and/or inject a
+    test `BrowserBindingResolver`, instead of relying on the default fixture.
   - `open/read/snapshot/click/fill/press/scroll/waitFor/upload/download/
     screenshot/getState/release/close` happy paths; evidence bounds, hashes,
     refs, redaction (password/CSRF/cookie-shaped values absent; fill value not
@@ -749,8 +918,12 @@ Implementation acceptance (tracked in `tasks.md`):
 - **Evidence commands**: `go test` on affected packages (`internal/browserport`,
   `internal/toolsurface`, `internal/access`, `internal/toolauth`, `cmd/keel`),
   `go vet`, `openspec validate keel-model-browser-tool --strict`, and
-  `git diff --check`. No web test/evidence run is required because no `web/`
-  file changes.
+  `git diff --check`. Because S2 updates the web permission display set, run
+  the web checks for it (at minimum the TUI `books.tui.test.tsx` catalogue
+  assertion, the fixture identity tests, and the web typecheck/lint gate the
+  repo uses for `web/src/data/permission-catalog.ts`; precedent `67f1340a`
+  included `books.tui.test.tsx`); no board/form screen or kit component test
+  is needed because none of those files change.
 
 ## 8. Non-goals and out of scope
 
@@ -767,5 +940,8 @@ Implementation acceptance (tracked in `tasks.md`):
 - No CA certificate/USB key flows, CAPTCHA solving, credential/cookie capture,
   offline work queue, platform/selector-change detection, automatic retry of
   side-effecting commands.
-- No UI, board, form, or `web/` changes; no `web/src/screens/board/*` or
-  `web/src/ui/kit/components/{select,switch,checkbox,textarea}.tsx` touches.
+- No board/form UI or screen/kit `web/` changes: `web/src/screens/board/*`
+  and `web/src/ui/kit/components/{select,switch,checkbox,textarea}.tsx` are
+  untouched. The only `web/` changes in implementation scope are the
+  permission display catalogue/locales/fixture set required by the
+  `browser.use` key addition (§5.3, S2).

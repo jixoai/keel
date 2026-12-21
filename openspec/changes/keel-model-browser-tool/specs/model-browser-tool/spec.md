@@ -62,9 +62,11 @@ with `availableActions` and invoke nothing. Calls MUST run sequentially.
 
 Each action MUST accept only its BrowserPort argument fields plus the
 host-returned `leaseId`. A field outside the action's row MUST be refused as
-`invalid_arguments`, never ignored. `authMethod` MUST NOT be a model field;
-values are bounded, `timeoutMs` is clamped, and `fileRef` is a Keel file
-reference, never a host path.
+`invalid_arguments`, never ignored. `authMethod` MUST NOT be a model field.
+`upload` accepts `selector`, `fileRef` and `timeoutMs` only (no `ref`). Values
+are bounded; `timeoutMs` 1000-300000 is a stricter model-side bound clamped to
+the host deadline. `fileRef` is an adapter-local opaque token (conservative
+non-path check), never a host path.
 
 #### Scenario: field outside the action matrix
 - **WHEN** `browser {action:"read", url:"https://example.test/"}` is called
@@ -74,6 +76,7 @@ reference, never a host path.
 - **WHEN** `browser {action:"upload", selector:"#file", fileRef:"/etc/passwd"}`
   is called
 - **THEN** the call is refused before dispatch and no host file is read
+- **AND** an `upload` call supplying `ref` is refused as `invalid_arguments`
 
 #### Scenario: auth method is not model-selectable
 - **WHEN** the model supplies `authMethod` on `open`
@@ -84,16 +87,17 @@ reference, never a host path.
 
 The schema MUST NOT contain `accountRef`, `profileRef`, `tenantId`, `botId`,
 `accountId`, `sessionId`, `toolCallId` or `pluginId`. A call supplying any of
-them MUST be refused with a typed `policy_denied` or `invalid_arguments` result
-before any adapter call, and MUST open no profile even when the value matches
-the caller's binding. The backend MUST check the raw argument key set, not
-merely rely on the advertised schema.
+them MUST be refused with a typed `invalid_arguments` result before any
+adapter call, and MUST open no profile even when the value matches the
+caller's binding. The backend MUST check the raw argument key set, not merely
+rely on the advertised schema; the BrowserPort `policy_denied` code stays in
+the port/lease layer.
 
 #### Scenario: model tries to choose another account
 - **WHEN** model arguments contain `accountRef` or `profileRef` (matching or
   not)
-- **THEN** the call is refused with a typed `policy_denied`/`invalid_arguments`
-  result and no browser profile is opened
+- **THEN** the call is refused with a typed `invalid_arguments` result and no
+  browser profile is opened
 
 ### Requirement: Identity and the default-profile binding come from trusted context
 
@@ -131,15 +135,58 @@ strings never select a profile.
 
 Every result MUST carry exactly one BrowserPort outcome (`ok`, `needs_human`,
 `timeout`, `cancelled`, `unknown_outcome`, `failed`), and a failed outcome MUST
-carry a closed error code. Results MUST carry page identity (`leaseId`,
-`pageId`, `url`, `title`), the typed error when not ok, and the contract's
-evidence/result fields. The tool MUST NOT return a `profileRef` or `accountRef`
-field the model could feed back as an argument.
+carry a closed error code. The model projection is fixed: outcome, error,
+`journalId`, page identity (`leaseId`, `pageId`, `url`, `title`), bounded
+evidence/result fields and the human/resume hint. It MUST omit
+`accountRef`, `profileRef`, `tenantId`, `botId`, `accountId`, `sessionId` and
+`pluginId`, even as echoes; host audit retains them.
 
 #### Scenario: failed outcome carries a typed code
 - **WHEN** a command returns `failed` or `timeout`
 - **THEN** the result carries `error.code` from the closed error-code set and
   `IsError` true in the toolsurface envelope
+
+#### Scenario: identity refs are not echoed
+- **WHEN** any browser result is projected for the model
+- **THEN** it contains no `accountRef`, `profileRef`, `tenantId`, `botId`,
+  `accountId`, `sessionId` or `pluginId` field
+
+### Requirement: requestId is host-derived and stable
+
+Every call MUST get a host-derived `requestId`: the trusted tool call id when
+it is a valid journal token (at most 128 chars), otherwise
+`browser-req-<32 lowercase hex>`. A model-supplied `requestId` MUST be refused.
+The same value MUST appear in the command audit row and any unknown-outcome
+journal row, and MUST stay stable for the call. It is a correlation id, not an
+idempotency key; a new call gets a new id.
+
+#### Scenario: requestId derivation
+- **WHEN** a call has tool call id `call_abc` and another has none
+- **THEN** the first audits/journals `call_abc` and the second
+  `browser-req-<32 hex>`, with no model input
+
+#### Scenario: requestId cannot be chosen
+- **WHEN** model arguments contain `requestId`
+- **THEN** the call is refused as `invalid_arguments` before dispatch
+
+### Requirement: The host renews the lease through Port.Heartbeat
+
+While a lease is active the host executor MUST renew it with `Port.Heartbeat`
+after a successful `open`, page command or `resume`, and on a bounded 30 s
+ticker while `needs_human` is pending, up to the 60 min maximum. It MUST NOT
+rely on adapter page-command `Touch`, which conformance does not guarantee. If
+renewal cannot happen before expiry, the call returns `lease_lost` rather than
+claiming success. Heartbeats MUST be audited.
+
+#### Scenario: long human challenge keeps the lease
+- **WHEN** a `needs_human` result stays pending longer than the lease TTL
+- **THEN** host heartbeats keep the lease alive until the 60 min maximum and
+  the later `resume` does not fail with `lease_lost`
+
+#### Scenario: adapter Touch is not assumed
+- **WHEN** an adapter does not renew on page commands
+- **THEN** the host still renews via `Port.Heartbeat` and observes expiry when
+  renewal stops
 
 ### Requirement: Evidence is bounded, redacted and hashed
 
@@ -251,6 +298,24 @@ default-deny.
 - **WHEN** the tool permission endpoints are checked
 - **THEN** every `browser.<action>` row declares `browser.use` and the
   permission coverage gate passes
+
+### Requirement: browser.use registration includes tests and display
+
+Adding `browser.use` MUST extend the mandatory acceptance list and catalogue
+size in `internal/access/keys_test.go`, and add the display entry to the web
+permission catalogue, EN/zh-CN labels, the `fixture-identity.ts` known-key
+fixture and the TUI catalogue count assertion. A key registered only in
+`keys.go`/`builtin.go` is incomplete.
+
+#### Scenario: access acceptance test
+- **WHEN** `go test ./internal/access` runs
+- **THEN** the acceptance list includes `browser.use` and the catalogue size is
+  79
+
+#### Scenario: web permission display
+- **WHEN** the web permission screen or its TUI catalogue renders
+- **THEN** `browser.use` appears with its label and the known-key fixture
+  accepts it
 
 ### Requirement: Every call is audited fail-closed
 
