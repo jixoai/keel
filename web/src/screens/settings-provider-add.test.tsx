@@ -597,7 +597,7 @@ test("TUI: 添加 Provider——本机 no-key 预设卡片已配置，配置对�
   expect(app.value("id:provider-add-endpoint")).toBe("http://localhost:11434/v1");
   await app.press("id:provider-add-next");
   await app.waitFor("id:provider-add-id");
-  expect(app.accessibility("id:provider-add-no-key >> role:checkbox")?.checked).toBeTruthy();
+  expect(app.accessibility("role:checkbox[本机服务，无需密钥]")?.checked).toBeTruthy();
   expect(app.shows("id:provider-add-credential")).toBe(false);
   await app.press("id:provider-add-continue");
   await app.waitFor("id:provider-add-seed-model");
@@ -620,7 +620,7 @@ test("TUI: 添加 Provider——本机 no-key 预设卡片已配置，配置对�
   // The editor must be able to save this provider without inventing a key.
   await app.press("label:配置 Ollama");
   await app.waitFor("id:provider-config-dialog");
-  expect(app.accessibility("id:provider-config-no-key >> role:checkbox")?.checked).toBeTruthy();
+  expect(app.accessibility("role:checkbox[本机服务，无需密钥]")?.checked).toBeTruthy();
   expect(app.shows("id:provider-config-credential")).toBe(false);
   await app.press("label:保存并生效");
   await app.waitFor("id:provider-config-dialog", { state: "gone" });

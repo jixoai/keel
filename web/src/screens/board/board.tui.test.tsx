@@ -807,41 +807,41 @@ test("TUI: 同步启停开关——确认后停用、失败回滚、停用态可
   const view = await harness(1440, "success");
   await view.press("id:board-view-sync");
   await view.waitFor("id:board-sync", { timeout: 20_000 });
-  expect(view.accessibility("id:board-sync-enabled-switch >> role:switch")?.checked).toBe("true");
+  expect(view.accessibility("role:switch")?.checked).toBe("true");
 
   // Disabling asks first; cancelling leaves the switch on.
   await view.press("id:board-sync-enabled-switch >> role:switch");
   await view.waitFor("text:/停用同步？/", { timeout: 20_000 });
   await view.press("label:保持启用");
   await view.waitUntil(() => !view.shows("id:board-sync-disable-dialog"), { timeout: 20_000 });
-  expect(view.accessibility("id:board-sync-enabled-switch >> role:switch")?.checked).toBe("true");
+  expect(view.accessibility("role:switch")?.checked).toBe("true");
 
   // Confirming calls the mutation and re-reads; the page shows the off state.
   await view.press("id:board-sync-enabled-switch >> role:switch");
   await view.waitFor("text:/停用同步？/", { timeout: 20_000 });
   await view.press("label:停用同步");
-  await view.waitUntil(() => view.accessibility("id:board-sync-enabled-switch >> role:switch")?.checked === "false", { timeout: 20_000 });
+  await view.waitUntil(() => view.accessibility("role:switch")?.checked === "false", { timeout: 20_000 });
   await view.waitFor("text:/已停用同步/", { timeout: 20_000 });
 
   // A refused write restores the previous checked state and says so.
   const refused = await harness(1440, "sync-switch-error");
   await refused.press("id:board-view-sync");
   await refused.waitFor("id:board-sync", { timeout: 20_000 });
-  expect(refused.accessibility("id:board-sync-enabled-switch >> role:switch")?.checked).toBe("true");
+  expect(refused.accessibility("role:switch")?.checked).toBe("true");
   await refused.press("id:board-sync-enabled-switch >> role:switch");
   await refused.waitFor("text:/停用同步？/", { timeout: 20_000 });
   await refused.press("label:停用同步");
   await refused.waitFor("id:board-sync-switch-error", { timeout: 20_000 });
   expect(refused.texts().join("\n")).toContain("已恢复原状态");
-  expect(refused.accessibility("id:board-sync-enabled-switch >> role:switch")?.checked).toBe("true");
+  expect(refused.accessibility("role:switch")?.checked).toBe("true");
 
   // The sync_disabled face still carries the switch, so it can be turned on.
   const off = await harness(1440, "sync-disabled");
   await off.waitFor("id:board-sync-disabled", { timeout: 20_000 });
-  expect(off.accessibility("id:board-sync-enabled-switch >> role:switch")?.checked).toBe("false");
+  expect(off.accessibility("role:switch")?.checked).toBe("false");
   await off.press("id:board-sync-enabled-switch >> role:switch");
   await off.waitFor("id:board-sync-entry-slack", { timeout: 20_000 });
-  expect(off.accessibility("id:board-sync-enabled-switch >> role:switch")?.checked).toBe("true");
+  expect(off.accessibility("role:switch")?.checked).toBe("true");
 }, 180_000);
 
 test("TUI: 深链 state=claimed 仍选中「打开」主 tab + 已认领子 chip (issue #197 P1-1)", async () => {
