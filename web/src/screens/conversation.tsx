@@ -16,11 +16,11 @@
 // (896 cap, 48px insets) rather than the wide one. The panel measures itself
 // (`onLayout`) and hands that number to both blocks.
 //
-// What is deliberately NOT here (change keel-harness-shell):
-//   · the header — title, model chip, run state and the back affordance are the
-//     shell's (`WorkspaceShell`'s h-12 header slot). This panel draws no second
-//     header, and the gradient mask that softened content scrolling under it is
-//     gone with it;
+// What is deliberately NOT here (change keel-harness-shell; S2-C #528):
+//   · the header — title, model chip, run state and the back affordance are
+//     NativeShell's toolbar slots (`title`/`subtitle`/`toolbarLeading`/
+//     `headerActions`). This panel draws no second header, and the gradient
+//     mask that softened content scrolling under it is gone with it;
 //   · the delete confirmation — `DeleteDialog` is a root-level `AlertDialog`
 //     covering the app; the panel paints no second overlay of its own;
 //   · connection state — a kit `Badge` on a status strip, never a hand-mixed

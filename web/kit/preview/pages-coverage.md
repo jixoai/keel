@@ -12,7 +12,7 @@ remaining slices from issue #464.
 
 | id | kind | status | entry | owner | note |
 |---|---|---|---|---|---|
-| workspace | route | uncovered | | P-2 · @warbler1 | 工作区整页由 WorkspaceShell + 状态栏 + SessionStatusPane + ChatView embed 组合；本切片只覆盖其 Conversation / WorkNavigation / SessionList 复合入口。 |
+| workspace | route | uncovered | | P-2 · @warbler1 | 工作区整页由 NativeShell contentMode=fill 内的内容列（WorkNavigation / 主列 / 可选 SessionStatusPane）与 ChatView embed 组合；本切片只覆盖其 Conversation / WorkNavigation / SessionList 复合入口。 |
 | settings | route | uncovered | | P-2 · @warbler1 | SettingsScreen / settings-frame 页面切片（P-2）；需要 sections 的 fixture 与设备/凭据只读门。 |
 | plugins | route | uncovered | | P-2 · @warbler1 | PluginsScreen 页面切片（P-2）；插件清单读取与 403 面需要独立 fixture。 |
 | kit | route | uncovered | | @warbler1 | 开发专用 /kit 路由：ComponentsPreview 自身就是预览宿主，不再嵌套预览。 |
@@ -29,7 +29,7 @@ remaining slices from issue #464.
 | approval-card | composite | preview | Conversation | @warbler1 | Conversation fixture 含 open decision，ApprovalCard 真实渲染并可按（回答动作走真实 store）。 |
 | composer | composite | preview | Conversation | @warbler1 | Conversation 预览挂载真实 Composer；输入/队列/发送禁用态可见。 |
 | composer-dock | composite | preview | ComposerDock | @warbler1 | kit 布局块已有独立 Components 条目；组合形态由 Conversation 覆盖。 |
-| session-status-pane | composite | uncovered | | P-2 · @warbler1 | SessionStatusPane 需要打开的会话与 usage/tool/plugin 读取 fixture；P-2。 |
+| session-status-pane | composite | uncovered | | P-2 · @warbler1 | SessionStatusPane 是工作区内容列的右侧栏，需要打开的会话与 usage/tool/plugin 读取 fixture；P-2。 |
 | system-bar | composite | uncovered | | P-3 · @warbler1 | SystemBar/Overlays 是 app 根层 UI，需要完整的 notices/overlay 宿主；P-3。 |
 | settings-screen | composite | uncovered | | P-2 · @warbler1 | SettingsScreen 整页（P-2）。 |
 | settings-frame | composite | uncovered | | P-2 · @warbler1 | settings-frame 的内容框架（分组导航由 NativeShell secondaryNav 承担；P-2）。 |

@@ -61,50 +61,6 @@ const text = (value: string) => <Text style={{ color: color.foreground }}>{` ${v
 
 const demoHeading = (value: string) => <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{value}</Text>;
 const demoMuted = (value: string) => <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{value}</Text>;
-const demoNavRow = (label: string, active = false) => (
-  <View style={{ paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.sm, backgroundColor: active ? alpha(color.primary, 0.14) : "transparent" }}>
-    <Text style={{ fontSize: typeScale.xs, fontWeight: active ? weight.semibold : weight.regular, color: active ? color.primary : color.foreground }}>{label}</Text>
-  </View>
-);
-const demoCard = (children: JSX.Element) => (
-  <View style={{ padding: space.md, gap: space.xs, borderWidth: 1, borderColor: alpha(color.border, 0.8), borderRadius: radius.lg, backgroundColor: color.card }}>{children}</View>
-);
-
-const demoNav = () => (
-  <View style={{ padding: space.md, gap: space.xs }}>
-    <Text style={{ fontSize: typeScale.xs, fontWeight: weight.semibold, color: color.mutedForeground }}>会话</Text>
-    {demoNavRow("修复 Select 弹层锚定", true)}
-    {demoNavRow("复核 Presentation World")}
-    {demoNavRow("更新预览构建脚本")}
-  </View>
-);
-const demoMain = () => (
-  <View style={{ padding: space.lg, gap: space.md }}>
-    <View style={{ gap: space.xxs }}>
-      {demoHeading("修复 Select 弹层锚定")}
-      {demoMuted("C2 · 表单件 · 2 个变体待确认")}
-    </View>
-    {demoCard(demoMuted("画布中的 Select 弹层已按真实锚点展开；Presentation World 展示全部变体与状态。"))}
-    <View style={{ flexDirection: "row", gap: space.xs }}>
-      {["#form", "#overlay"].map((tag) => <View style={{ paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.pill, backgroundColor: alpha(color.primary, 0.12) }}><Text style={{ fontSize: typeScale.xs, color: color.primary }}>{tag}</Text></View>)}
-    </View>
-  </View>
-);
-const demoContext = () => (
-  <View style={{ padding: space.md, gap: space.sm }}>
-    {demoHeading("上下文")}
-    {demoMuted("状态 · 进行中")}
-    {demoMuted("标签 · form / overlay")}
-    <View style={{ height: 1, backgroundColor: alpha(color.border, 0.8) }} />
-    {demoMuted("浮层锚定已校准，关闭后焦点回到触发按钮。")}
-  </View>
-);
-const demoHeader = () => (
-  <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1 }}>
-    {demoHeading("工作区")}
-    {demoMuted("主区 min 320")}
-  </View>
-);
 const demoConversation = () => (
   <View style={{ gap: space.md }}>
     <View style={{ alignSelf: "flex-end", maxWidth: 280, padding: space.md, borderRadius: radius.lg, backgroundColor: color.primary }}>
@@ -1029,11 +985,26 @@ export const KIT_MANIFEST: KitEntry[] = [
     base: { axis: "horizontal", handleAccessibilityLabel: "调整面板宽度" },
     compose: (need) => {
       const Panel = need("ResizablePanel");
+      // S2-C (#528): the grip + keyboard bindings are part of the resizable
+      // family, classified through this composite now that the deleted
+      // WorkspaceShell/Sidebar children no longer claim them.
+      const Grip = need("ResizePaneGrip");
+      const Bindings = need("ResizeHandleKeyBindings");
       return {
         children: (
           <>
             <Panel size={140}>{text("左面板")}</Panel>
-            <Panel>{text("右面板")}</Panel>
+            <Panel>
+              <Grip
+                handleIndex={0}
+                side="start"
+                label="调整面板宽度"
+                value={{ min: 240, max: 560, now: 320 }}
+                onReset={() => {}}
+              />
+              <Bindings handleIndex={0} onCommand={() => {}} />
+              {text("右面板")}
+            </Panel>
           </>
         ),
       };
@@ -1051,53 +1022,7 @@ export const KIT_MANIFEST: KitEntry[] = [
     base: { icon: "x", label: "关闭" },
     states: TRIO,
   },
-  {
-    name: "Sidebar",
-    group: "layout",
-    base: { collapsed: false, persist: false },
-    compose: () => ({ children: demoNav() }),
-    states: [
-      { id: "default" },
-      { id: "empty", props: { collapsed: true, children: null } },
-      { id: "error", props: { collapsed: false, children: null } },
-    ],
-    note: "侧边栏：可折叠为 4px 条并支持拖拽调整宽度。",
-  },
-  {
-    name: "SidePane",
-    group: "layout",
-    base: { open: true, persist: false },
-    compose: () => ({ children: demoContext() }),
-    states: [
-      { id: "default" },
-      { id: "empty", props: { open: false, children: null } },
-      { id: "error", props: { open: true, children: null } },
-    ],
-    note: "右侧扩展栏：默认 45%，最小 240px，最大 65%。",
-  },
-
   // L · 布局块
-  {
-    name: "WorkspaceShell",
-    wide: true,
-    group: "block",
-    base: {
-      defaultSidePaneOpen: true,
-      persist: false,
-    },
-    compose: () => ({
-      header: demoHeader(),
-      sidebar: demoNav(),
-      main: demoMain(),
-      sidePane: demoContext(),
-    }),
-    states: [
-      { id: "default" },
-      { id: "empty", props: { sidebar: null, sidePane: null } },
-      { id: "error", props: { defaultSidebarCollapsed: true } },
-    ],
-    note: "工作区壳层：标题栏 + 侧栏 + 主区 + 右侧上下文。",
-  },
   {
     name: "ConversationColumn",
     group: "block",

@@ -179,44 +179,6 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
   );
 }
 
-/** The running model as a quiet header line at the single column, where the
- * chip is icon-only: the model name must not depend on a tooltip. At the wide
- * column the chip's text carries the same fact, so this renders nothing. */
-export function SessionModelFacts(props: { compact?: boolean }) {
-  const visible = () => props.compact === true && !!store.activeId();
-  const line = () => selectionDisplay(store.sessionSelection() ?? store.tenantSelection()) || t("modelPicker.notSet");
-  // The text is the entry, not a caption: on a phone the chip beside it is an
-  // icon with no word, so the model's own name carries the affordance (a
-  // chevron and a clear tap target) instead of leaving a brain glyph to guess.
-  return (
-    <If when={visible()}>
-      <Button
-        testID="workspace-header-model-facts"
-        variant="ghost"
-        size="sm"
-        iconTrailing="chevron-down"
-        accessibilityLabel={t("modelPicker.entryA11y", { name: line() })}
-        style={{ alignSelf: "flex-start", maxWidth: "100%", paddingHorizontal: space.xs }}
-        onPress={() => openModelPicker()}
-      >
-        <Text
-          style={{
-            flexShrink: 1,
-            minWidth: 0,
-            numberOfLines: 1,
-            textOverflow: "ellipsis",
-            fontSize: typeScale.xs,
-            lineHeight: Math.round(typeScale.xs * lineHeight.normal),
-            color: color.mutedForeground,
-          }}
-        >
-          {line()}
-        </Text>
-      </Button>
-    </If>
-  );
-}
-
 function PickerModelRow(props: { model: () => ModelView }) {
   /** The model the open session actually runs on: the session's own choice,
    * else the tenant default. The row must highlight what is in force, not only

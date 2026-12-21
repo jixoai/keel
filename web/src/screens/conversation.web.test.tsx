@@ -83,7 +83,7 @@ function expectNoHeaderBleed(
   label: string,
   texts = messageTexts(view),
 ) {
-  const header = view.layout("id:workspace-header");
+  const header = view.layout("id:native-toolbar");
   const list = view.layout("id:conversation-list");
   const viewport = view.layout("id:conversation-viewport") ?? list;
   expect(header).toBeDefined();
@@ -297,7 +297,7 @@ test("WEB: 短会话——贴底、无滚动条替代物、无回到底部，表
   const view = await app(1280);
   if (!(await browserTarget(view))) return;
   await openSession(view, "发布准备周报");
-  const header = view.layout("id:workspace-header");
+  const header = view.layout("id:native-toolbar");
   const viewport = view.layout("id:conversation-viewport");
   expect(header).toBeDefined();
   expect(viewport).toBeDefined();
@@ -346,7 +346,7 @@ test("WEB: 失败横幅——视口下移而不把正文顶进表头", async () 
   const view = await app(1280);
   if (!(await browserTarget(view))) return;
   await openSession(view, "生成发布说明");
-  const header = view.layout("id:workspace-header");
+  const header = view.layout("id:native-toolbar");
   const viewport = view.layout("id:conversation-viewport");
   const banners = view.layout("id:conversation-banners");
   expect(header).toBeDefined();

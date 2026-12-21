@@ -19,37 +19,37 @@ Keel 的 UI kit：以 shadcn/ui（zcode 的 radix-mira + neutral + lucide 语汇
 - **WHEN** 组件被置为 disabled 或 error
 - **THEN** 视觉与可访问性都表达该状态（不靠颜色单一通道），TUI 中表现为不可聚焦
 
-### Requirement: 外壳与面板参数与 zcode 对齐
+### Requirement: 工作区内容列参数与 zcode 对齐
 
-`WorkspaceShell` / `SidePane` MUST 采用 zcode 实测的外壳参数：
+工作区内容列（WorkNavigation + 主列 + 可选 SessionStatusPane）MUST 采用 zcode 实测的内容参数：
 
 | 项 | 值 |
 |---|---|
-| 侧栏默认/最小宽 | 264px / 264px |
-| 侧栏最大宽 | 容器宽 50% |
-| 侧栏键盘步长 | 16px（聚焦手柄时左右键） |
-| 侧栏折叠态 | 4px（Windows 6px），200ms width/opacity 过渡 |
+| 会话列表列默认/最小宽 | 296px / 264px（`paneWidth.secondaryNav`） |
+| 会话列表列最大宽 | min(400px, 容器宽 50%) |
+| 列表列键盘步长 | 16px（聚焦手柄时左右键） |
+| 列表列折叠 | 内容页不折叠；NativeShell 一级侧栏自行折叠（S2-C 残余：<360 自动折叠与 4px 条已删除） |
 | 拖拽手柄 | 4px band，hover/active 时出现 0.5px 指示线，`ew-resize` |
-| 侧栏持久化 | Storage 键 `zcode:workspace-shell:sidebar-width-px` 语义（迁移旧键） |
+| 列宽持久化 | `keel:pane:secondary-nav-width-px` / `keel:pane:extension-rail-width-px` |
 | 主区最小宽 | 320px |
 | 右侧面板 | 展开 45%、收起 0、min 240px、max 65% |
-| 单列断点 | 767px（≤767 为单列/抽屉） |
-| 自动折叠 | 会话列 <480px 收右面板；<360px 收左栏；300ms 去抖 |
-| 标题栏/工具条 | h-12（48px） |
+| 单列断点 | 767px（≤767 内容页为单列） |
+| 自动折叠 | 会话列 <480px 收右面板；300ms 去抖；列表列不自动收 |
+| 内容表头带 | `workshop.headerHeight`（52px，Work 列/草稿/插件带） |
 
-#### Scenario: 侧栏可拖动且持久化
-- **GIVEN** 宽屏（≥1024）
-- **WHEN** 拖动侧栏手柄
-- **THEN** 宽度实时变化并被 clamp 在 [264, 容器 50%]；刷新后宽度保持
+#### Scenario: 列表列可拖动且持久化
+- **GIVEN** 宽屏（≥768）
+- **WHEN** 拖动会话列表列的手柄
+- **THEN** 宽度实时变化并被 clamp 在 [264, min(400, 容器 50%)]；刷新后宽度保持
 
-#### Scenario: 自动折叠
+#### Scenario: 自动折叠只收右面板
 - **GIVEN** 右面板展开、会话列 460px
 - **WHEN** 窗口继续变窄
-- **THEN** 右面板先收起；会话列 <360px 时左栏也收起（300ms 去抖，无抖动）
+- **THEN** 右面板收起（300ms 去抖，无抖动）；会话列表列保持为列，不折叠成条
 
-#### Scenario: 折叠态仍可见入口
-- **WHEN** 侧栏折叠为 4–6px
-- **THEN** 悬浮/点击该条可重新展开，且不占用主区点击
+#### Scenario: 列表列不提供收起条
+- **WHEN** 检查工作区内容列
+- **THEN** 没有 4–6px 收起条或自绘折叠按钮；折叠属于 NativeShell 一级侧栏
 
 ### Requirement: 内容列与设置参数与 zcode 对齐
 
@@ -59,7 +59,7 @@ Keel 的 UI kit：以 shadcn/ui（zcode 的 radix-mira + neutral + lucide 语汇
 |---|---|
 | 对话列宽 | 草稿/空态 max-w-2xl；≥864 max-w-4xl；≥1280 max-w-6xl 且左移 168px |
 | 设置内容面 | 全局主侧栏 + NativeShell secondaryNav 分组列；h-12 面包屑 + 内容页签；内容列 max-w-4xl；无独立分组栏/分区栏/内容卡 |
-| 面板圆角 | 6px（平台分支 ≤6）；手柄内缩 = 圆角 + 4 |
+| 分割条 | 内容列 4px band + 0.5px 指示线；不依赖圆角面板（旧 workspace 面板圆角/收起条随壳删除） |
 | 输入区 | sticky dock；输入壳 rounded-2xl / border / p-3 / focus ring |
 
 #### Scenario: 对话列三档
@@ -257,8 +257,8 @@ duration 判定。两构建视觉相同的帧 MUST 标注为「未变」，MUST 
 #### Scenario: 1280 与 390 的任意滚动位置
 - **GIVEN** 一个内容高于视口的长会话，窗口宽 1280 或 390
 - **WHEN** 滚动到 `scrollTop = 236` 或最大滚动位置
-- **THEN** `conversation-viewport` 的顶边不低于 `workspace-header` 的底边减 1px
-- **AND** 所有未被裁剪的消息文本矩形与表头矩形零交集
+- **THEN** `conversation-viewport` 的顶边不低于 NativeShell 工具条（`native-toolbar`）的底边减 1px
+- **AND** 所有未被裁剪的消息文本矩形与工具条矩形零交集
 
 #### Scenario: 裁剪盒是唯一滚动视口
 - **WHEN** 检查 `conversation-viewport` 与其 `List`
@@ -277,17 +277,21 @@ transcript 内可聚焦控件（消息操作、思考/工具组折叠触发器�
 - **THEN** 2px 焦点环以 `outline-offset: -2px` 绘制在控件边框内，顶部笔画可见
 - **AND** `CollapsibleTrigger` 的 `focusStyle` 与 `focusRing()` 合并而不是被覆盖
 
-### Requirement: 工作区表头以实底承字
+### Requirement: 工作区标题由 NativeShell 工具条承字
 
-`workspace-header` MUST 在 `color.background` 实底之上绘制 `color.panel` 色偏、
-玻璃高光与 `header-border` 下沿；玻璃色偏层 MUST NOT 承担文字可读性。
-表头 MUST 位于会话视口之外（流内兄弟），MUST NOT 以绝对定位覆盖正文。
-表头内的高光/色偏层 MUST 是 `pointer-events: none`，其内容层 MUST 绘制在色偏层之上。
+工作区标题、副标题（桌面运行状态 / 单列模型事实）与返回入口 MUST 由 pinned sg
+`NativeShell` 的 `title`/`subtitle`/`toolbarLeading` 槽承载；MUST NOT 再绘制 Keel
+`workspace-header` 自定义表头或色偏层。工具条是 sg 自己的实底/材质，正文 MUST 位于
+工具条矩形之外（流内内容列），任何滚动位置都不得绘制进工具条。
 
 #### Scenario: 正文越界一像素
 - **GIVEN** 消息内容因反锯齿或回弹越出视口 1px
-- **WHEN** 表头与正文同屏
-- **THEN** 越界内容在表头实底之后不可见，标题与模型 chip 不叠字
+- **WHEN** 工具条与正文同屏
+- **THEN** 越界内容在 sg 工具条之后不可见，标题与模型 chip 不叠字
+
+#### Scenario: 旧自定义表头不存在
+- **WHEN** 检查 1280/390 的工作区
+- **THEN** 没有 `workspace-header` 节点或其色偏/玻璃高光层；标题位于 `native-shell-title`
 
 ### Requirement: ComposerDock 在视口之外
 

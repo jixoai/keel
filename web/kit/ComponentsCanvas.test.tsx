@@ -137,6 +137,13 @@ test("S2-B deleted the settings shell and the settings pane container", () => {
   expect(names).not.toContain("ResizablePane");
 });
 
+test("S2-C deleted the workspace shell, sidebar and side pane", () => {
+  const names = KIT_MANIFEST.map((entry) => entry.name);
+  expect(names).not.toContain("WorkspaceShell");
+  expect(names).not.toContain("Sidebar");
+  expect(names).not.toContain("SidePane");
+});
+
 test("pinchAt keeps the trackpad centroid fixed and applies the host's fractional delta", () => {
   const camera = { scale: 0.8, panX: -40, panY: 96 };
   const world = { width: 1600, height: 2880 };

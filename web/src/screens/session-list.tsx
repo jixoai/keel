@@ -1,12 +1,13 @@
-// The session list — the *content* of the kit's Sidebar panel (change
-// keel-harness-shell, tasks L1–L3).
+// The session list — the *content* of the workspace's WorkNavigation column
+// (change keel-harness-shell, tasks L1–L3; S2-C #528 removed the old Sidebar
+// chrome).
 //
-// The shell owns the panel this screen fills: the sidebar's default and minimum
-// width, its container-relative ceiling, the keyboard step, the collapsed strip
-// and the persisted width key all live in
-// `web/src/ui/kit/layout/sidebar.tsx`. This file draws no width, no breakpoint
-// and no other shell number of its own (`scripts/kit-imports.mjs` gates that),
-// and it never mounts a `Sidebar` — the shell does.
+// The workspace content page owns the column this screen fills: its default and
+// minimum width, container-relative ceiling, keyboard step and persisted width
+// key live in `web/src/screens/workspace-columns.tsx` + the kept
+// `resizable.tsx`/`resizable-pane.tsx` utilities. This file draws no width, no
+// breakpoint and no other shell number of its own (`scripts/kit-imports.mjs`
+// gates that), and it never mounts a Sidebar — the content page does.
 //
 // What the panel holds, top to bottom:
 //   · the header row — h-12 (`WORKSPACE_SHELL_HEADER_HEIGHT_PX`, the height the

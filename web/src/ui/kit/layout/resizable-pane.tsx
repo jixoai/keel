@@ -2,11 +2,13 @@
 //
 // Issue #147 (the UI track #161) introduced a `ResizablePane` container for the
 // settings three columns. S2-B (#528) moved settings navigation into the pinned
-// Solid Glass `NativeShell` secondary column and deleted that container; the
-// pure width policy below still serves the workspace's `WorkspaceShell` and
-// `Sidebar` (and `App.tsx`'s breakpoint read) until S2-C removes that shell.
-// The file keeps its historical name so the surviving imports and tests do not
-// churn in this slice; it no longer imports NSH, draws a panel or reads storage.
+// Solid Glass `NativeShell` secondary column and deleted that container. S2-C
+// deleted the legacy workspace shell/sidebar chrome; this module is now the
+// pure width policy for the workspace content columns (WorkNavigation, main,
+// optional SessionStatusPane), read by `screens/workspace-columns.tsx` and by
+// `App.tsx`/`embed/chat-view.tsx` for the single-column breakpoint. The file
+// keeps its historical name so surviving imports and tests do not churn; it no
+// longer imports NSH, draws a panel or reads storage.
 //
 //   | item                    | value                                              |
 //   |-------------------------|----------------------------------------------------|
@@ -22,7 +24,7 @@
 // collapses; below 768 the books shell keeps it as the phone's bottom bar, so
 // the container at that width simply has no left pane. A hidden pane is not
 // rendered at all: it takes no width and leaves no splitter.
-import { paneMaxRatio, paneWidth } from "../tokens";
+import { paneMaxRatio, paneWidth, workshop } from "../tokens";
 import { PANE_SEPARATOR_LAYOUT_PX, resizeHandleStepPx, type ResizeHandleCommand } from "./resizable";
 
 /** The four viewport widths the shell defines its layout at. */
@@ -30,6 +32,43 @@ export const PANE_BREAKPOINT_WIDE_PX = 1280;
 export const PANE_BREAKPOINT_DESKTOP_PX = 1024;
 export const PANE_BREAKPOINT_TABLET_PX = 768;
 export const PANE_BREAKPOINT_PHONE_PX = 390;
+
+/** The workspace's single-column ceiling: at this width and below the content
+ * page is one column (the phone layout; NativeShell's own `forceMobile` band).
+ * Kept from the deleted shell as a named constant so `App.tsx` and the embed's
+ * own auto layout do not write the breakpoint. */
+export const WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX = PANE_BREAKPOINT_TABLET_PX - 1;
+
+/** The content header band the workspace/books screens draw (h-12): a screen
+ * header on the Work column and the draft/plugin bands. */
+export const WORKSPACE_SHELL_HEADER_HEIGHT_PX = workshop.headerHeight;
+
+/** The main content column's floor: the conversation, draft and detail keep
+ * this width before a split gives way. */
+export const WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX = 320;
+
+/** The conversation width that closes the right status pane (content policy). */
+export const CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX = 480;
+
+/** Resize idle time before the content auto-collapse policy runs. */
+export const CONVERSATION_AUTO_COLLAPSE_RESIZE_IDLE_MS = 300;
+
+/**
+ * What the content auto-collapse policy does with a conversation column
+ * `conversationWidthPx` wide: the right status pane closes below 480px; a
+ * single-column layout has no pane to close. The old workspace sidebar's
+ * <360px collapse and strip were removed with the shell (S2-C residual): the
+ * session-list content column is not collapsible; NativeShell owns primary nav
+ * collapse. Pure, so the threshold stays checkable without a window.
+ */
+export function autoCollapseDecision(event: {
+  conversationWidthPx: number;
+  sidePaneOpen: boolean;
+  singleColumn: boolean;
+}): { closeSidePane: boolean } {
+  if (event.singleColumn || !event.sidePaneOpen) return { closeSidePane: false };
+  return { closeSidePane: event.conversationWidthPx < CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX };
+}
 
 /** Which band a viewport is in: phone < 768 ≤ tablet < 1024 ≤ desktop < 1280 ≤ wide. */
 export type PaneStep = "phone" | "tablet" | "desktop" | "wide";

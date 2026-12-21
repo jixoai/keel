@@ -496,6 +496,13 @@ this planning change. Unless noted, slice acceptance is:
   or upstream request. Right-pane <480 auto-collapse remains content policy.
   If retaining `Resizable` content split, label it content utility (no sg
   override) and defer deletion to S4.
+  - **Implemented (2026-12-22)**: `screens/workspace-columns.tsx` owns the
+    content split through `resizable.tsx`; the session-list column keeps
+    drag/keyboard/reset/persistence but no collapse strip or <360 auto-collapse;
+    the right pane keeps toggle/width restore/auto-collapse (<480). The header
+    facts moved to NativeShell `title`/`subtitle`/`toolbarLeading`/
+    `headerActions`; `workspace-header-*` slot controls keep their IDs while
+    the old content title/model-facts/state nodes were removed.
 - **Acceptance**: general gates + 1280 three content columns (list/main/right)
   with independent scrolling and no nested outer scroll; `contentMode="fill"`
   verified via `native-shell-fill` and no `native-shell-scroll`; 390 list/chat
@@ -616,10 +623,12 @@ this planning change. Unless noted, slice acceptance is:
    Text-bearing shell content (title/subtitle, nav labels, More sheet) and
    Keel content remain testable; Keel must not add icon fallbacks.
 7. **Right pane / resizable content**: NativeShell has no right-pane slot;
-   S2-C keeps `SessionStatusPane` as an inner content column and keeps
-   `resizable.tsx` as content utility unless Owner accepts plain content
-   columns. `Resizable` handle/band styling remains Keel content until S4;
-   confirm that is outside the "no shell style override" boundary.
+   S2-C keeps `SessionStatusPane` as an inner content column and keeps the
+   content split through `resizable.tsx` + `resizable-pane.tsx`
+   (`screens/workspace-columns.tsx`). `Resizable` handle/band styling remains
+   Keel content until S4; it is content, not a style override of an sg
+   component, so it stays outside the Owner as-is boundary. Decision taken
+   2026-12-22 (no raw-column delta).
 8. **Draft `hideBottomBar` delta**: old `BooksChrome hideBottomBar` hid the
    phone bottom bar while a work draft was open. NativeShell has no
    hide-bottom-bar-only prop; `mobileNav={false}` disables mobile mode entirely

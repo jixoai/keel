@@ -11,20 +11,23 @@ Keel 网页客户端的应用外壳与信息架构：zcode 同构的三区布局
 分组侧栏作为一级导航（唯一 `nav-model` 表 + 能力门：工作 / 任务 / 团队 + 最后的设置
 组/项），工具条承载标题/副标题/插件与全局动作/最小关键动作，手机 ≤767px 为单列/抽屉，
 底栏为前三个日常 tab + 「更多」。包裹在 NativeShell 内的全部产品路由 MUST 使用
-`contentMode="fill"`（页面自有有界高度与内部滚动；不使用 sg `scroll` 外壳），并保持
-`WorkspaceShell`/`SettingsFrame` 内容在三区/设置面内挂载；工作区的会话栏、主区与右侧
-状态栏列保持 zcode 的宽度档位。未登录 `AuthGate` MUST 在壳外；`/kit` MUST 绕过
-NativeShell。全局 Command Palette（Cmd/Ctrl+K）仍是根层 overlay。路由与能力门禁不因
-外壳调整改变。
+`contentMode="fill"`（页面自有有界高度与内部滚动；不使用 sg `scroll` 外壳）。工作区
+内容页（`web/src/screens/workspace-columns.tsx`）在 fill 内挂载 WorkNavigation 列、主列
+与可选 SessionStatusPane 列，各自拥有滚动；`SettingsFrame` 内容保持在设置面内。工作区
+的标题、运行状态/模型事实与返回入口由 NativeShell 的 `title`/`subtitle`/`toolbarLeading`
+承载（桌面位置上下文在 `headerMeta` 且 `!isMobile()` 门控）。未登录 `AuthGate` MUST 在
+壳外；`/kit` MUST 绕过 NativeShell。全局 Command Palette（Cmd/Ctrl+K）仍是根层 overlay。
+路由与能力门禁不因外壳调整改变。
 
 #### Scenario: 宽屏三区
 - **WHEN** 1280 视口打开 Harness
-- **THEN** NativeShell 侧栏、会话列表栏、对话列与右侧状态栏同屏；收起会话列表栏后主区占满
-- **AND** `native-shell-fill` 存在而 `native-shell-scroll` 不存在，页面内部滚动有界
+- **THEN** NativeShell 一级侧栏、WorkNavigation 会话列表列、对话列与可选右侧状态栏同屏；
+  列表列宽度可拖拽/键盘/双击复位并持久化，右侧栏由工具条动作展开
+- **AND** `native-shell-fill` 存在而 `native-shell-scroll` 不存在，内容列各自滚动有界
 
 #### Scenario: 窄屏单列
 - **WHEN** 视口 ≤767
-- **THEN** 只显示一个主视图（列表/对话/设置），返回路径显式；无横向滚动
+- **THEN** 只显示一个主视图（列表/对话/设置），返回路径显式；工作区内容页不挂载分割列；无横向滚动
 - **AND** 一级导航在底部以三个日常 tab + 「更多」呈现，设置位于「更多」sheet
 
 ### Requirement: 会话列表
@@ -312,9 +315,10 @@ MUST 共用 20px gutter，项目 chip 触控高度 MUST ≥44px。NativeShell �
 
 #### Scenario: 390 顶栏与 More
 - **WHEN** 390 打开一个会话
-- **THEN** 工具条只保留标题/返回等最小关键元素与内置外观圆钮；非关键动作在「更多」
+- **THEN** 工具条只保留标题/返回等最小关键元素与内置外观圆钮；模型事实在副标题可读，
+  非关键动作在「更多」
 - **AND** 桌面面包屑上下文不出现在「更多」中，插件 top-band 贡献仍可在桌面头部与手机「更多」到达
-- **AND** 返回列表、共享、右侧栏入口按既有条件可达
+- **AND** 返回列表、共享可达；右侧栏入口只在 >1024 桌面出现
 
 #### Scenario: 草稿底栏不遮挡
 - **WHEN** ≤767 打开工作草稿

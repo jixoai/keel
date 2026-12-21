@@ -8,8 +8,6 @@ import { expect, test } from "nsh/test";
 import booksShellSourceUrl from "../../../screens/books/shell.tsx?url";
 import systemBarSourceUrl from "../../../screens/system-bar.tsx?url";
 import materialsSourceUrl from "./materials.ts?url";
-import sidebarSourceUrl from "./sidebar.tsx?url";
-import workspaceShellSourceUrl from "./workspace-shell.tsx?url";
 import {
   contrastRatio,
   majorVersion,
@@ -160,11 +158,7 @@ test("the material call guard notices an omitted version", () => {
 });
 
 test("every resolveShellMaterial call passes the host's version", async () => {
-  const sources = new Map([
-    ["materials.ts", materialsSourceUrl],
-    ["sidebar.tsx", sidebarSourceUrl],
-    ["workspace-shell.tsx", workspaceShellSourceUrl],
-  ]);
+  const sources = new Map([["materials.ts", materialsSourceUrl]]);
   for (const [name, url] of sources) {
     const response = await fetch(url);
     const source = await response.text();

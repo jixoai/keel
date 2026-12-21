@@ -33,7 +33,7 @@ test("TUI: /kit 直接渲染 KitGallery，不被 NativeShell 包裹，并保留�
   expect(app.shows("id:kit-exit")).toBe(true);
   await app.press("id:kit-exit");
   await app.waitFor("id:native-shell");
-  await app.waitFor("id:workspace-shell");
+  await app.waitFor("id:native-shell-fill");
 });
 
 test("TUI: 未登录 AuthGate 在 NativeShell 之外（Web 登录面，390/1280）", async () => {
@@ -149,7 +149,7 @@ test("TUI: 包裹路由都使用 contentMode=fill，无外层 scroll", async () 
   await app.waitFor("id:settings-page");
   expectFill();
   await openPrimaryNav(app, "workspace");
-  await app.waitFor("id:workspace-shell");
+  await app.waitFor("id:native-shell-fill");
   expectFill();
 });
 
@@ -215,7 +215,7 @@ test("TUI: active session exposes NativeShell headerActions and the 1280 three-c
   expect(app.shows("id:app-chrome-location")).toBe(true);
   expect(app.texts().join("\n")).toContain("工作台 › 发布审批");
   expect(app.shows("id:native-sidebar")).toBe(true);
-  expect(app.shows("id:workspace-sidebar")).toBe(true);
+  expect(app.shows("id:work-navigation")).toBe(true);
   expect(app.shows("id:workspace-main")).toBe(true);
   expect(app.shows("id:workspace-side-pane")).toBe(false);
 

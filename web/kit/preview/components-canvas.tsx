@@ -443,7 +443,6 @@ export function EntryScenario(props: { entry: PreviewEntry; compact?: boolean; o
   const overlayOpen = () => props.options?.overlayOpen?.();
   const stageWidth = props.options?.stageWidth;
   if (entry.name === "TooltipText") return <View style={{ alignItems: "flex-start" }}><Button size="sm" variant="outline" label="悬停查看提示" tooltip={<resolved.Component {...scenarioProps} />} /></View>;
-  if (entry.name === "WorkspaceShell") return <View style={{ width: "100%", height: props.compact ? 240 : 420 }}><resolved.Component {...scenarioProps} autoCollapse={false} defaultSidePaneOpen={(stageWidth ?? 1280) >= 1000 ? Boolean(scenarioProps.defaultSidePaneOpen ?? false) : false} /></View>;
   if (entry.name === "ConversationColumn" || entry.name === "ComposerDock") return <resolved.Component {...scenarioProps} windowWidthPx={stageWidth ?? 1280} />;
   return renderScenario(entry, resolved.Component as PreviewComponent, scenarioProps, overlayOpen, props.options?.anchoredPopupRequest, props.options?.windowPopupRequest, props.options?.initialOverlayOpen === true);
 }

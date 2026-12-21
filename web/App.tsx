@@ -1,17 +1,18 @@
 // The app root: the route picks the shell, the kit draws it.
 //
-//   workspace  the three columns — the session list (sidebar), the conversation
-//              (main) and the status pane (right) — `WorkspaceShell`
+//   workspace  the content columns — the session list (WorkNavigation), the
+//              conversation (main) and the status pane (right) — inside
+//              NativeShell's fill content page
 //   settings   the standalone settings page
 //   plugins    the plugin page (its own entry; a placeholder stands in here)
 //   kit        the kit gallery — a developer route (the store maps `/kit` while
 //              developing, and nothing in the product links to it)
 //
-// The h-12 header row, the sidebar panel, the right pane, the collapsed strip,
-// the ≤767 single column and every threshold between them are the kit's blocks
-// (change keel-ui-kit); this file fills the slots and holds only the state the
-// shell takes from its owner: which screen the single column shows, whether the
-// right pane is open, and the notices. Overlays come from the kit as well —
+// NativeShell owns the global chrome (primary nav, toolbar, phone bottom bar);
+// the workspace content page and its split are `screens/workspace-columns.tsx`.
+// This file fills the shell slots and holds only the state the shell takes from
+// its owner: which screen the single column shows, whether the right pane is
+// open, and the notices. Overlays come from the kit as well —
 // `ToastViewport` for the store's notices, `AlertDialog` for the delete
 // confirmation, the session model picker's own `Dialog`, and the global
 // command palette (`CommandPalette`: Mod+K over every route).
@@ -48,10 +49,12 @@ import { deleteRequest } from "./src/screens/delete-dialog";
 import { KeelHarnessChatView } from "./src/embed/chat-view";
 import type { ChatViewNavigationIntent } from "./src/embed/contract";
 import { AuthGate } from "./src/screens/auth-gate";
-import { SessionModelChip, SessionModelFacts, SessionModelPicker } from "./src/screens/model-picker";
+import { SessionModelChip, SessionModelPicker } from "./src/screens/model-picker";
 import { PluginsScreen } from "./src/screens/plugins";
 import { WorkNavigation } from "./src/screens/work-navigation";
 import { WorkDraftPanel } from "./src/screens/work-draft-panel";
+import { WorkspaceColumns } from "./src/screens/workspace-columns";
+import { selectionDisplay } from "./src/data/wire";
 import { workDraft } from "./src/data/work-draft";
 import { SessionStatusPane } from "./src/screens/session-status-pane";
 import {
@@ -82,27 +85,22 @@ import { KeelMark } from "./src/ui/keel-brand";
 import { NativeShell } from "./src/ui/solid-glass";
 import {
   AlertDialog,
-  Badge,
   Button,
   alpha,
   box,
   color,
-  column,
   radius,
   IconButton,
   space,
   ToastViewport,
-  type BadgeVariant,
   type ToastItem,
   type ToastTone,
   typeScale,
-  weight,
   touchTargetStyle,
   PANE_BREAKPOINT_DESKTOP_PX,
   WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
-  WorkspaceShell,
 } from "./src/ui/kit";
-import { conversationState, runStateText, runStateTone, type RunTone } from "./src/ui/run-state";
+import { conversationState, runStateText } from "./src/ui/run-state";
 import { sessionTitle } from "./src/ui/session-title";
 
 // This build's own capability facts (not the deployment's): the terminal host
@@ -256,21 +254,19 @@ const shellTitle = () => {
   return headerTitle();
 };
 
-/** The NativeShell toolbar subtitle: the workspace's location only on the
- * conversation face; draft/employee own their headers and get no stale second
- * line. The other routes have no second line in S2-A. */
-const shellSubtitle = () =>
-  appRoute() === "workspace" && conversationFace() && !!store.activeId()
-    ? t("shell.breadcrumb.workspace")
-    : "";
-
-/** The run state's badge family: the shared vocabulary's tone, in the kit's
- * variants. */
-const stateBadge: Record<RunTone, BadgeVariant> = {
-  neutral: "secondary",
-  brand: "info",
-  warning: "warning",
-  danger: "destructive",
+/** The NativeShell toolbar subtitle: the workspace's run-state fact on the
+ * desktop conversation face and the quiet model line on the single column
+ * (where the chip is icon-only). A draft/employee detail owns its own header
+ * and gets no stale second line; on a list screen the content header is absent,
+ * so the subtitle is empty there too. The desktop location breadcrumb lives in
+ * `headerMeta` (`!isMobile()`), not here. */
+const shellSubtitle = () => {
+  if (!workspaceHeaderVisible()) return "";
+  if (singleColumn()) {
+    return selectionDisplay(store.sessionSelection() ?? store.tenantSelection()) || t("modelPicker.notSet");
+  }
+  if (paneOpen()) return "";
+  return runStateText(conversationState(store.conversation()));
 };
 
 // ---- the right pane --------------------------------------------------------
@@ -425,57 +421,6 @@ function WorkspaceHeaderActions() {
   );
 }
 
-/** What WorkspaceShell's content header still holds in S2-A: the session's
- * title, its model facts and its state word. The back entry and the critical
- * actions live in NativeShell's slots; S2-C removes WorkspaceShell's chrome
- * and moves the remaining header facts into the shell slots. */
-function WorkspaceHeader() {
-  return (
-    <View
-      testID="workspace-header-content"
-      style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: space.md }}
-    >
-      {/* The title's own column: a terminal lays a flexible text out at no
-          width at all, so the flex belongs to this box, never to the Text.
-          `minWidth` is the identity's floor: the title is the screen's name,
-          so it keeps at least this much and the row's other occupants give way
-          instead of the title collapsing into "…". */}
-      <View style={{ flex: 1, minWidth: column.label, flexDirection: "column", gap: space.xxs }}>
-        <Text
-          testID="workspace-header-title"
-          style={{
-            numberOfLines: 1,
-            textOverflow: "ellipsis",
-            fontSize: typeScale.base,
-            fontWeight: weight.semibold,
-            color: color.foreground,
-          }}
-        >
-          {headerTitle()}
-        </Text>
-        {/* The running model at the single column, where the chip is
-            icon-only: one quiet line under the title, so the header's
-            horizontal room is spent on the controls, not on more pills. At the
-            wide column the chip itself carries the same fact. */}
-        <SessionModelFacts compact={singleColumn()} />
-      </View>
-      {/* The state word is the row's first concession: at the single column it
-          goes (the run state still rides the pane and each row), so the title
-          and the model control keep their room. */}
-      {/* With the right status pane open the conversation column drops to
-          its 320px floor: the pane already carries the run state and model,
-          so those two facts step aside and the pane toggle stays reachable. */}
-      <If when={!!store.activeId() && !singleColumn() && !paneOpen()}>
-        <Badge
-          testID="workspace-header-state"
-          variant={stateBadge[runStateTone[conversationState(store.conversation())]]}
-          label={runStateText(conversationState(store.conversation()))}
-        />
-      </If>
-    </View>
-  );
-}
-
 // ---- the workspace ---------------------------------------------------------
 
 /** The Keel host's navigation sink for the embeddable chat view. The component
@@ -511,16 +456,11 @@ const keelChatNavigate = (intent: ChatViewNavigationIntent) => {
   }
 };
 
-/** The workspace: the kit's shell with its slots filled. S2-A mounts it as
- * content inside NativeShell's `contentMode="fill"` column; S2-C removes the
- * WorkspaceShell/Sidebar chrome and moves the remaining header facts into
- * NativeShell slots. The shell stays the
- * shell: NSH 0.9.0 lays a generic group directly above the conversation
- * viewport an order of magnitude slower, so the container never wraps the
- * conversation itself. On a single column the sidebar slot stays empty on
- * purpose — a drawer only the shell can close would fight the app's own two
- * screens — and the main column shows the list or the conversation by
- * `screen`. */
+/** The workspace: the content columns inside NativeShell's `contentMode="fill"`
+ * page (S2-C). NativeShell owns the global chrome and the header slots; the
+ * content page owns WorkNavigation + main + optional SessionStatusPane with
+ * their own scrolling. On a single column the list/chat switch is the app's own
+ * two screens, so the content page is one column and the split is not mounted. */
 /** Work's panel modes: the employee detail (`/bots/<id>`) and a Bot's draft.
  * The conversation is the default. */
 const employeeOpen = (): boolean => appRoute() === "workspace" && store.routeObjectId() !== null;
@@ -548,13 +488,8 @@ function Workspace() {
     if (employeeOpen() && workDraft.botId() !== null) workDraft.close();
   });
   return (
-    <WorkspaceShell
-      testID="workspace-shell"
-      header={
-        // A list screen heads nothing; the draft and the employee detail bring
-        // their own headers. The conversation keeps the shell's h-12 row.
-        workspaceHeaderVisible() ? <WorkspaceHeader /> : undefined
-      }
+    <WorkspaceColumns
+      testID="workspace-content"
       sidebar={
         singleColumn() ? undefined : <WorkNavigation onSelect={selectSession} activeId={store.activeId()} wide />
       }
@@ -602,8 +537,8 @@ function Workspace() {
       }
       sidePaneOpen={paneOpen()}
       onSidePaneOpenChange={(open) => {
-        // The shell reports its own moves too (the auto-collapse after a
-        // resize): the flag follows them, the stored choice does not.
+        // The content policy reports its own moves too (the auto-collapse after
+        // a resize): the flag follows them, the stored choice does not.
         sidePaneTouched = true;
         sidePaneOpen.set(open);
       }}

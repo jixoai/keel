@@ -1,11 +1,13 @@
-// The pane width policy (issue #147): breakpoints, collapse rules, clamps and
-// keyboard steps. S2-B (#528) deleted the `ResizablePane` settings container;
-// the pure policy still serves the workspace shell until S2-C, so its tests
-// stay here. The mounted container's drag/persistence evidence belonged to the
-// container and left with it.
+// The pane width policy (issue #147): breakpoints, clamps, keyboard steps and
+// the workspace content auto-collapse. S2-B (#528) deleted the `ResizablePane`
+// settings container; S2-C deleted the old workspace shell/sidebar and the same
+// pure policy now serves `screens/workspace-columns.tsx`. Mounted drag/width
+// evidence lives in `workspace-s2c.web.test.tsx` and the slice evidence.
 import { expect, test } from "nsh/test";
 import {
+  autoCollapseDecision,
   clampPaneWidth,
+  CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX,
   defaultPaneWidth,
   PANE_BREAKPOINT_DESKTOP_PX,
   PANE_BREAKPOINT_PHONE_PX,
@@ -16,6 +18,9 @@ import {
   paneStep,
   paneVisible,
   stepPaneWidth,
+  WORKSPACE_SHELL_HEADER_HEIGHT_PX,
+  WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
+  WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
 } from "./resizable-pane";
 import { RESIZE_HANDLE_KEYBOARD_COARSE_STEP_PX, RESIZE_HANDLE_KEYBOARD_FINE_STEP_PX, RESIZE_HANDLE_KEYBOARD_STEP_PX } from "./resizable";
 
@@ -89,4 +94,17 @@ test("policy: keyboard steps — 16px, 64px coarse, 4px fine, min/max", () => {
   expect(stepPaneWidth(200, "increaseFine", range)).toBe(204);
   expect(stepPaneWidth(200, "min", range)).toBe(168);
   expect(stepPaneWidth(200, "max", range)).toBe(320);
+});
+
+test("policy: the workspace content auto-collapse closes only the right pane below 480", () => {
+  expect(CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX).toBe(480);
+  expect(autoCollapseDecision({ conversationWidthPx: 479, sidePaneOpen: true, singleColumn: false })).toEqual({ closeSidePane: true });
+  expect(autoCollapseDecision({ conversationWidthPx: 480, sidePaneOpen: true, singleColumn: false })).toEqual({ closeSidePane: false });
+  expect(autoCollapseDecision({ conversationWidthPx: 320, sidePaneOpen: false, singleColumn: false })).toEqual({ closeSidePane: false });
+  // A single-column page has no right pane to close.
+  expect(autoCollapseDecision({ conversationWidthPx: 320, sidePaneOpen: true, singleColumn: true })).toEqual({ closeSidePane: false });
+  // The content metrics kept from the deleted shell are named and stable.
+  expect(WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX).toBe(767);
+  expect(WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX).toBe(320);
+  expect(WORKSPACE_SHELL_HEADER_HEIGHT_PX).toBe(52);
 });

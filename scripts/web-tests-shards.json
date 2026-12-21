@@ -56,6 +56,7 @@
       "src/screens/share.tui.test.tsx",
       "src/screens/system-bar.test.tsx",
       "src/screens/work-navigation.test.tsx",
+      "src/screens/workspace-s2c.web.test.tsx",
       "src/surfaces/image/image.test.tsx",
       "src/surfaces/mcp-app/bridge.test.ts",
       "src/surfaces/mcp-app/layout.test.ts",
@@ -63,10 +64,10 @@
       "src/ui/kit/components/s3-b0-prereq.test.tsx",
       "src/ui/kit/components/styles.test.ts",
       "src/ui/kit/layout/materials.test.ts",
-      "src/ui/kit/layout/sidebar-collapse-affordance.test.tsx",
       "src/ui/session-title.test.ts"
     ],
     "b": [
+      "kit/ComponentsPreviewShell.test.tsx",
       "kit/preview/canvas/presentation-targets.test.ts",
       "src/data/board.test.ts",
       "src/data/bots.test.ts",
@@ -134,6 +135,7 @@
       "App.tui.test.tsx",
       "kit/InputGroupPreview.test.tsx",
       "kit/KitGallery.test.tsx",
+      "kit/preview/canvas/shell-app.test.tsx",
       "kit/preview/overlay-control.test.ts",
       "kit/preview/pages-render.test.tsx",
       "kit/preview/preview-manifest.test.ts",

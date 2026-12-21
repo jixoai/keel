@@ -37,7 +37,7 @@ test("TUI: 会话共享——共享给我筛选、所有者门、添加与撤销
 
   // A shared-with-me session has no share action: 李娜 is not its owner.
   await view.press("label:打开会话 发布准备周报");
-  await view.waitFor("id:workspace-header-title");
+  await view.waitFor("role:header[发布准备周报]");
   expect(view.shows("id:workspace-header-share")).toBe(false);
 
   // The unified list keeps owned and shared sessions together, each with its

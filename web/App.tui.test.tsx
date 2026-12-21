@@ -574,11 +574,16 @@ test("TUI: 宽屏 header——chip 显示完整模型名，标题下不重复第
   await app.press(TITLE("发布准备周报"));
   await app.waitFor("text:/本周发布准备已基本就绪/");
 
-  // Wide: the chip's own text carries the model; no second line.
+  // Wide: the chip's own text carries the model; the second toolbar line is
+  // the run-state word, not a duplicate model line (S2-C moves both facts into
+  // NativeShell's title/subtitle slots).
   expect(app.shows("id:session-model-chip")).toBe(true);
-  expect(app.shows("id:workspace-header-model-facts")).toBe(false);
   expect(app.texts().join("\n")).toContain("DeepSeek V4.1 Flash · 高");
-  expect(app.shows("id:workspace-header-state")).toBe(true);
+  expect(app.shows("id:native-shell-title")).toBe(true);
+  expect(app.shows("id:native-shell-subtitle")).toBe(true);
+  // Exactly one model line: the chip's own text (the desktop subtitle is the
+  // run-state word, not a second copy of the model).
+  expect(app.texts().filter((text) => text === "DeepSeek V4.1 Flash · 高").length).toBe(1);
 });
 
 test("TUI: 390px 单列——模型 chip 与标题下模型行都在，状态词让位", async () => {
@@ -590,14 +595,15 @@ test("TUI: 390px 单列——模型 chip 与标题下模型行都在，状态词
   await app.waitFor("text:/本周发布准备已基本就绪/");
 
   // Standard：模型 chip 仍在 header 上，名字可读（终端保留文字形态）；单列下
-  // 标题的第二行也写出当前模型，绘图宿主（web）的 icon-only chip 不靠 tooltip。
+  // NativeShell 的副标题写出当前模型，绘图宿主（web）的 icon-only chip 不靠 tooltip。
   expect(app.shows("id:session-model-chip")).toBe(true);
-  expect(app.shows("id:workspace-header-model-facts")).toBe(true);
-  expect(app.texts().join("\n")).toContain("DeepSeek V4.1 Flash · 高");
+  expect(app.shows("id:native-shell-title")).toBe(true);
+  expect(app.shows("id:native-shell-subtitle")).toBe(true);
+  // Two readable model lines: the chip (icon-only on a drawn host) and the
+  // NativeShell subtitle under the title.
+  expect(app.texts().filter((text) => text === "DeepSeek V4.1 Flash · 高").length).toBe(2);
   // 单列：状态词让位，返回入口在场。
-  expect(app.shows("id:workspace-header-state")).toBe(false);
   expect(app.shows("label:返回会话列表")).toBe(true);
-  expect(app.shows("id:workspace-header-title")).toBe(true);
 });
 
 // The workspace-polish change (keel-workspace-polish) on the same fixture:
@@ -671,7 +677,7 @@ test("TUI: 打磨——不落裸 id/等待确认不是思考/错误横幅与重�
 // settings entry leaves the workspace for the settings page); Escape closes.
 test("TUI: 命令面板——Mod+K 打开、焦点在搜索框、选中设置", async () => {
   const app = await openApp();
-  await app.waitFor("id:workspace-shell");
+  await app.waitFor("id:native-shell-fill");
 
   await app.keyboard.press("mod+k");
   await app.waitFor("id:command-palette");
@@ -729,14 +735,14 @@ test("TUI: a wide window without session.read keeps the roster and gates only se
       },
     },
   });
-  await app.waitFor("id:workspace-shell");
+  await app.waitFor("id:native-shell-fill");
   await app.waitFor("id:work-roster-count", { timeout: 30_000 });
   // The mode is persisted; this test is about the roster, so name it.
   await app.press("id:work-mode-bots >> nth=0");
   await app.waitFor("id:work-bots-list");
   expect(app.texts()).toContain("客服一号");
   expect(app.shows("id:conversation-viewport")).toBe(false);
-  expect(app.shows("id:workspace-header")).toBe(false);
+  expect(app.shows("id:native-shell-subtitle")).toBe(false);
   await app.press("id:work-mode-sessions >> nth=0");
   await app.waitFor("id:work-permission", { timeout: 30_000 });
   expect(app.texts()).toContain("当前账号没有查看工作区的权限。请联系管理员在团队权限中授予「查看会话」，然后重试。");
@@ -745,7 +751,7 @@ test("TUI: a wide window without session.read keeps the roster and gates only se
 
 test("TUI: 命令面板——Esc 关闭", async () => {
   const app = await openApp();
-  await app.waitFor("id:workspace-shell");
+  await app.waitFor("id:native-shell-fill");
   await app.keyboard.press("mod+k");
   await app.waitFor("id:command-palette");
   // The palette opens on an empty query: one Escape closes it (the native

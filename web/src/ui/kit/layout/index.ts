@@ -27,7 +27,10 @@ export {
   type ResizeHandleValue,
 } from "./resizable";
 export {
+  autoCollapseDecision,
   clampPaneWidth,
+  CONVERSATION_AUTO_COLLAPSE_RESIZE_IDLE_MS,
+  CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX,
   defaultPaneWidth,
   PANE_BREAKPOINT_DESKTOP_PX,
   PANE_BREAKPOINT_PHONE_PX,
@@ -40,26 +43,13 @@ export {
   paneStep,
   paneVisible,
   stepPaneWidth,
+  WORKSPACE_SHELL_HEADER_HEIGHT_PX,
+  WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
+  WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
   type PaneRange,
   type PaneRole,
   type PaneStep,
 } from "./resizable-pane";
-export {
-  clampWorkspaceSidebarWidth,
-  Sidebar,
-  SidebarCollapseStrip,
-  SIDEBAR_HANDLE_INDEX,
-  WORKSPACE_SIDEBAR_COLLAPSE_TRANSITION_MS,
-  WORKSPACE_SIDEBAR_COLLAPSED_WIDTH_PX,
-  WORKSPACE_SIDEBAR_COLLAPSED_WIDTH_WINDOWS_PX,
-  WORKSPACE_SIDEBAR_DEFAULT_WIDTH_PX,
-  WORKSPACE_SIDEBAR_MAX_RATIO,
-  WORKSPACE_SIDEBAR_MIN_WIDTH_PX,
-  workspacePanelRadiusPx,
-  workspaceResizeHandleInsetPx,
-  workspaceSidebarCollapsedWidthPx,
-  type SidebarProps,
-} from "./sidebar";
 export {
   contrastRatio,
   currentShellHost,
@@ -78,24 +68,6 @@ export {
   type ShellSurface,
   type ShellWindowBackdrop,
 } from "./materials";
-export {
-  autoCollapseDecision,
-  CONVERSATION_AUTO_COLLAPSE_RESIZE_IDLE_MS,
-  CONVERSATION_AUTO_COLLAPSE_SIDEBAR_WIDTH_PX,
-  CONVERSATION_AUTO_COLLAPSE_SIDE_PANE_WIDTH_PX,
-  SIDE_PANE_EXPANDED_RATIO,
-  SIDE_PANE_MAX_RATIO,
-  SIDE_PANE_MIN_WIDTH_PX,
-  SidePane,
-  WORKSPACE_SHELL_DRAWER_MAX_WIDTH_PX,
-  WORKSPACE_SHELL_HEADER_HEIGHT_PX,
-  WORKSPACE_SHELL_MAIN_MIN_WIDTH_PX,
-  WORKSPACE_SHELL_SINGLE_COLUMN_MAX_PX,
-  WorkspaceShell,
-  type SidePaneProps,
-  type WorkspaceShellLayoutEvent,
-  type WorkspaceShellProps,
-} from "./workspace-shell";
 export {
   conversationColumnInsetPx,
   conversationColumnMaxWidthPx,
