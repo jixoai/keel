@@ -831,7 +831,6 @@ function ErrorBlock(props: { text: string; onRetry?: () => void }) {
   return (
     <Notice tone="danger" accessibilityLabel={t("settings.common.loadFailed")}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-        <Icon name="alert" size={iconSize.sm} tint={color.danger} />
         <Text
           style={{
             flex: 1,

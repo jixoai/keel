@@ -126,7 +126,7 @@ function PanelNoticeCard(props: { tone: "danger" | "warning"; text: string; test
     <Alert
       variant={props.tone === "danger" ? "destructive" : "warning"}
       testID={props.testID}
-      description={props.text}
+      title={props.text}
     >
       {props.children}
     </Alert>

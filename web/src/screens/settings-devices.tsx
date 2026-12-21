@@ -346,7 +346,7 @@ function DeviceNotice(props: { tone: "danger" | "warning"; text: string; testID?
     <Alert
       variant={props.tone === "danger" ? "destructive" : "warning"}
       testID={props.testID}
-      description={props.text}
+      title={props.text}
     />
   );
 }

@@ -296,18 +296,19 @@ their then-current wording.
   `CardDescription`/`CardContent`/`CardFooter`; map header leading/title/
   description/action/children/testIDs; drop `size="sm"` and unsupported
   hover/active/focus/focusable props via call-site migration (record accepted
-  padding/interaction delta); delete `glassCard` paint; update 25-file call
-  sites as owned by B0.
+  padding/interaction delta); delete `glassCard` paint; update the B0-listed
+  Card call sites (14 touched in this batch).
 - [x] B1.4 `empty.tsx`: **TA, not DR** — sg `Empty` has no
   `accessibilityLabel` and **48** product call sites pass one (B0 re-audit on
-  `82616bbc`, 20 files; planning snapshot said 46). Keep a Keel `Empty`
+  `82616bbc`, 22 files; planning snapshot said 46). Keep a Keel `Empty`
   thin adapter with a **no-paint a11y/testID wrapper** around sg `Empty`, map
-  `icon`/`title`/`description`/`action`/`children`, and migrate the 20-file
+  `icon`/`title`/`description`/`action`/`children`, and migrate the 22-file
   call sites / **172** compound refs (42 media/47 title/51 description/32
   content, 22 files; planning snapshot 157) from `EmptyMedia`/`EmptyTitle`/
-  `EmptyDescription`/`EmptyContent` to data props. Preserve/migrate the 3
-  child-part testIDs (`image-config-reason`, `unsupported-title`,
-  `unsupported-reason`); record `tone` brand/danger→sg muted delta; if a11y
+  `EmptyDescription`/`EmptyContent` to data props. `image-config-reason` is
+  preserved; `unsupported-title`/`unsupported-reason` are dropped (sg `Empty`
+  exposes no per-part testID and no consumer reads them; accepted delta).
+  Record `tone` brand/danger→sg muted delta; if a11y
   review finds double announcement, record an explicit Owner residual instead
   of a styled local copy. Update selectors/tests/gallery.
 - [x] B1.5 `separator.tsx`: DR sg `Separator`; migrate label/orientation;

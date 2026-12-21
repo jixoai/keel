@@ -253,7 +253,7 @@ function Notice(props: { tone: "danger" | "warning"; text: string; testID?: stri
     <Alert
       variant={props.tone === "danger" ? "destructive" : "warning"}
       testID={props.testID}
-      description={props.text}
+      title={props.text}
     />
   );
 }
