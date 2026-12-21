@@ -73,9 +73,9 @@ ordering and test/evidence plan.
   fields (`tenantId`, `botId`, `accountId`, `sessionId`, `pluginId`); every
   call gets a host-derived `requestId` (tool call id when valid, else
   `browser-req-<hex>`) used in audit/journal and never supplied by the model;
-  lease renewal uses `Port.Heartbeat` via the host executor and a bounded
-  ticker, not adapter page-command renewal. No credential or cookie capture;
-  every call audits.
+  host lease renewal uses `Port.Heartbeat` only while `needs_human` is pending,
+  so an abandoned ordinary lease expires at the idle TTL; it never relies on
+  adapter page-command renewal. No credential or cookie capture; every call audits.
 
 ### 3. Permission key `browser.use`
 

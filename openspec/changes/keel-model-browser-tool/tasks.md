@@ -73,11 +73,13 @@ fail-closed.
       production is `adapter_unavailable` until a real adapter is bound; never
       bind mock outside `KEEL_BROWSER_PORT_MOCK` dev/test. Run the 30 s lease
       audit sweep for the model path as well as the wire path
-      (`browser_port.go:234-263`). Add host-side lease renewal using
-      `Port.Heartbeat` (`contract.go:297-299`): after a successful `open`,
-      page command or `resume`, and on a bounded 30 s ticker while a
-      `needs_human` challenge is pending, renew while the lease is under the
-      60 min maximum. Do not rely on adapter page-command `Touch` renewal
+      (`browser_port.go:234-263`). Add narrow host-side lease renewal using
+      `Port.Heartbeat` (`contract.go:297-299`): only while a `needs_human`
+      continuation is pending, run a bounded 30 s ticker and renew while the
+      lease is under the 60 min maximum; stop on `resume`, `release`/`close`,
+      `lease_lost`, or run/session termination. Do not heartbeat ordinary
+      successful commands or idle leases, so an abandoned `open` expires at
+      the 5 min idle TTL. Do not rely on adapter page-command `Touch` renewal
       (`conformance.go:512-514,553-558` does not guarantee it); if the host
       cannot renew before expiry, let the call return `lease_lost`. Keep the
       existing wire route/auth/secret behavior unchanged.
@@ -106,8 +108,9 @@ fail-closed.
       the display entry to `web/src/data/permission-catalog.ts` plus its
       `web/locales/en.json` and `web/locales/zh-CN.json` labels, and the
       `web/src/data/fixture-identity.ts:484-530,1682-1687` known-key fixture;
-      update the TUI catalogue count assertion
-      (`web/src/screens/books/books.tui.test.tsx:206`).
+      keep the TUI catalogue test green
+      (`web/src/screens/books/books.tui.test.tsx:206` derives the count from
+      `CAPABILITIES.length`, so no hard-coded count edit is needed).
 - [ ] S2.2 Add `internal/toolsurface/browser.go`: `const Browser = "browser"`
       (product extra, not in `BuiltinNames`), `browserActions` = the 15
       BrowserPort commands in contract order (`open`, `read`, `snapshot`,
@@ -216,9 +219,11 @@ fail-closed.
       `unknown_outcome` with host `journalId`, unknown-only journal row, no
       page body/form value/cookie, no automatic retry, result withheld as
       non-retryable `adapter_unavailable` when journal or audit write fails;
-      a long `needs_human` period is kept alive by host `Port.Heartbeat` (no
-      `lease_lost` from relying on mock page-command `Touch`), with heartbeat
-      audit and lease expiry covered.
+      a pending `needs_human` period is kept alive by host `Port.Heartbeat`
+      (no `lease_lost` from relying on mock page-command `Touch`), renewal
+      stops on `resume`/release/close/run termination, and an ordinary `open`
+      abandoned without a human step expires at the 5 min idle TTL and frees
+      the profile; heartbeat audit and lease expiry are covered.
 - [ ] S3.6 Audit tests: one `browser_port.command` row per call with all five
       identity fields, refs, command, outcome, error code, phase/attempted,
       duration, leaseId/journalId/requestId and the five evidence SHA-256
@@ -279,9 +284,11 @@ fail-closed.
   every action requires `browser.use` and audit rows exist for every call;
   `needs_human`/`resume` and `unknown_outcome`/`journalId` behave as
   specified; model results omit refs/identity echo and `requestId` is
-  host-derived; host renewal uses `Port.Heartbeat`; production without a real
-  adapter fails closed with typed `adapter_unavailable`; mock succeeds only
-  under `KEEL_BROWSER_PORT_MOCK` in dev/test; all S3 tests and gates pass; no
+  host-derived; host renewal uses `Port.Heartbeat` only while `needs_human` is
+  pending, so idle/abandoned non-human leases expire at the 5 min TTL;
+  production without a real adapter fails closed with typed
+  `adapter_unavailable`; mock succeeds only under `KEEL_BROWSER_PORT_MOCK` in
+  dev/test; all S3 tests and gates pass; no
   board/form or kit `web/` file change (only the S2.1 permission display set).
 
 ## Out of scope

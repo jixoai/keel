@@ -83,12 +83,15 @@ All citations were read from the isolated worktree at `origin/main`
   `web/locales/zh-CN.json:732-742,836` `identity.domain.*` /
   `identity.capability.*`, `web/src/data/fixture-identity.ts:484-530,1682-1687`
   `CURRENT_PERMISSIONS` and the `CAPABILITIES`-derived known-key check, plus
-  the TUI catalogue assertion `web/src/screens/books/books.tui.test.tsx:206`
-  which derives its count from `CAPABILITIES.length`). The `vision.ground`
-  precedent (`67f1340a`) updated exactly this set; `permission-catalog.ts:175-186`
-  falls back to raw key/`normal`/`ALL_SCOPES` for a missing entry and
-  `fixture-identity.ts:1682-1687` rejects an unknown harness permission as
-  `invalid_permission_key`.
+  the TUI catalogue test `web/src/screens/books/books.tui.test.tsx:206`, which
+  must stay green but derives its count from `CAPABILITIES.length` and needs
+  no count edit). The `vision.ground` precedent (`67f1340a`) updated
+  `keys_test.go`, `permission-catalog.ts`, both locales and
+  `books.tui.test.tsx`, but not `fixture-identity.ts`; that fixture row is
+  added here to keep `CURRENT_PERMISSIONS` aligned with the catalogue.
+  `permission-catalog.ts:175-186` falls back to raw key/`normal`/`ALL_SCOPES`
+  for a missing entry, and `fixture-identity.ts:1682-1687` rejects an unknown
+  harness permission as `invalid_permission_key`.
 - `internal/botteam/coherence.go:130-161` is the domain-side builtin
   tool->key copy; `coherence_test.go:190-199` rejects non-builtin rows from
   the domain catalog. Product extras deliberately do not enter it (see
@@ -296,14 +299,16 @@ browser-port spec says `heartbeat` MAY renew
 conformance suite tests TTL expiry and `Heartbeat` directly, never
 page-command renewal (`browserporttest/conformance.go:507-565`); the mock's
 per-command `Touch` (`mock.go:607-614`) is not a contract guarantee. The
-model path therefore uses an explicit host renewal path: the host executor
-calls `Port.Heartbeat` after each successful model-path `open`/page
-command/`resume` and runs a bounded host-side renewal ticker (every 30 s,
-stopped on `release`/`close`/`lease_lost` or the 60-minute max lifetime) for
-each live model-path lease, including while a `needs_human` step awaits the
-human (`design.md §4`). A conforming adapter that renews only on
-`Heartbeat` keeps the lease alive through a long human step; `Heartbeat`
-failure is audited and yields `lease_lost`/`policy_denied` for later calls.
+model path therefore uses a narrow host renewal path: after returning a
+`needs_human` result, the host executor heartbeats only that lease through a
+bounded 30 s ticker until `resume`/`release`/`close`, a
+`lease_lost`/`policy_denied` result, the 60-minute max lifetime, or the
+run/session terminates (`design.md §4`). It does not heartbeat ordinary
+successful `open`/page-command/`resume` calls or idle leases, so an abandoned
+`open` expires at the 5-minute idle TTL and frees the profile. A conforming
+adapter that renews only on `Heartbeat` keeps the lease alive through a long
+human step; `Heartbeat` failure is audited and yields
+`lease_lost`/`policy_denied` for later calls.
 
 The action list is a new local `var browserActions` (like
 `ownerActions`/`sandboxActions`), with string values equal to the BrowserPort
@@ -403,7 +408,7 @@ reused from the product-extra pattern:
    `TenantID: scope.TenantID`, `BotID: principal.BotID`,
    `AccountID: principal.AccountID.String()`, `SessionID: scope.SessionID`,
    `ToolCallID: toolCallID`, `PluginID: ""`. The model path has no plugin id;
-   the journal records the caller via the four mandatory identity fields
+   the journal records the caller via the five mandatory identity fields
    (`journal.go:291-378`); a future caller-kind extension is out of scope.
    `Invocation.Validate()` (`identity.go:25-54`) is checked before any Port
    call; a partial invocation returns `adapter_unavailable` with no evidence.
@@ -561,11 +566,12 @@ envelope is:
   it continues. `resume` is subject to the same `browser.use` key and the same
   open `leaseId`; a stale lease returns `lease_lost` and the model must not
   retry a side effect (`openspec/changes/keel-browser-port/design.md:229-237`).
-  Because the host renewal ticker (`§3.1`, `§4`) heartbeats each live
-  model-path lease while a human step is pending, a long human step does not
-  expire the lease from adapter inactivity; the lease still ends at the
-  60-minute max lifetime (`lease.go:13-17`), and a lost lease is reported as
-  `lease_lost`, never a fabricated continuation.
+  Because the host renewal ticker (`§3.1`, `§4`) heartbeats only the lease
+  whose human step is pending, a long human step does not expire the lease
+  from adapter inactivity; the ticker stops at `resume`/release/close/run
+  termination, the lease still ends at the 60-minute max lifetime
+  (`lease.go:13-17`), and a lost lease is reported as `lease_lost`, never a
+  fabricated continuation.
 - No new approval/tool flow is invented; the existing `approve` tool is for
   host decisions and is not used to capture browser credentials.
 
@@ -668,12 +674,14 @@ package) that both callers use:
   wire already has (`wire.go:172-326`). It never authenticates the wire secret
   or envelope — those stay in the wire handler. `requestID` is always the
   host-derived value from §3.3; the executor never accepts it from the model.
-- **Model-path lease renewal:** the executor records the lease id of each
-  successful model-path `open` and calls `Port.Heartbeat` on the trusted
-  `Invocation`/refs after each successful model-path command/`resume`, plus a
-  bounded host ticker (30 s) that heartbeats each live model-path lease until
-  `release`/`close`, a `lease_lost`/`policy_denied` result, or the adapter's
-  60-minute max lifetime. Heartbeat rows are audited via `AuditEventOfHeartbeat`
+- **Model-path lease renewal:** only a lease with a pending `needs_human`
+  continuation is heartbeated. The executor starts a bounded 30 s ticker when
+  it returns `needs_human`, calls `Port.Heartbeat` on the trusted
+  `Invocation`/refs, and stops the ticker on `resume`, `release`/`close`, a
+  `lease_lost`/`policy_denied` result, the adapter's 60-minute max lifetime,
+  or run/session termination. Ordinary successful commands and idle leases
+  are not renewed, so an abandoned `open` expires at the 5-minute idle TTL and
+  frees the profile. Heartbeat rows are audited via `AuditEventOfHeartbeat`
   (`audit.go:262-290`); an audit failure withholds the command result as usual.
   This is the contract renewal path (`contract.go:297-299`), not the mock's
   per-command `Touch`; sidecar/wire leases keep their own caller-driven
@@ -784,7 +792,8 @@ key(KeyBrowserUse, "Use the browser", RiskHigh, RelationNone, tenantScopes...)
   `CAPABILITIES`-derived so the catalogue entry fixes `invalid_permission_key`).
   `books.tui.test.tsx:206` derives `全部能力（N 项）` from `CAPABILITIES.length`
   and needs no hard-coded count. Precedent: `67f1340a` (`vision.ground`)
-  updated exactly these registry/display files.
+  updated the registry, catalogue, locales and TUI test, but not
+  `fixture-identity.ts`; the fixture row is an additional requirement here.
 - `toolauth` (existing) evaluates `RequiredKey("browser", action)` and the
   access engine checks `browser.use` + Bot Harness narrowing. There is no new
   auth code path; tests pin the denial before backend execution.
@@ -873,16 +882,19 @@ Implementation acceptance (tracked in `tasks.md`):
   `policy_denied`/`lease_lost`; the model result (including `state.lease`)
   contains no `accountRef`/`profileRef`/identity fields.
 - **Model-path lease renewal**: with a mock/conformance adapter that renews
-  only on `Port.Heartbeat` (no page-command `Touch`), a lease stays active
-  across an idle interval longer than the 5-minute TTL while the host ticker
-  runs (including a pending `needs_human` human step), stops renewing on
-  release/close/`lease_lost` and at the max lifetime, and heartbeat rows are
-  audited; the executor never relies on page-command renewal.
+  only on `Port.Heartbeat` (no page-command `Touch`), a pending `needs_human`
+  lease survives an interval longer than the 5-minute TTL while the host
+  ticker runs and stops renewing on `resume`/release/close/run termination,
+  `lease_lost` and the max lifetime; an ordinary `open` abandoned without a
+  human step is not renewed and expires at the 5-minute idle TTL, freeing the
+  profile; heartbeat rows are audited; the executor never relies on
+  page-command renewal.
 - **Permissions**: `browser.use` registered (`RiskHigh`, tenant/all scopes)
   with `internal/access/keys_test.go` acceptance list and catalogue size
   (78->79) updated, and the web display catalogue/locales/fixture entries
-  present (TUI catalogue count and fixture known-key check pass);
-  super-admin/tenant-admin/bot-operator hold it; viewer/auditor do not;
+  present (TUI catalogue test with its derived count and the fixture known-key
+  check pass); super-admin/tenant-admin/bot-operator hold it; viewer/auditor
+  do not;
   missing `browser.use` denies at toolauth before backend (no adapter call,
   no browser port audit row); Harness narrowing without the key denies;
   coverage gate over `PermissionEndpoints()` passes.

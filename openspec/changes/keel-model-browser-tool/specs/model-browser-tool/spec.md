@@ -171,22 +171,27 @@ idempotency key; a new call gets a new id.
 
 ### Requirement: The host renews the lease through Port.Heartbeat
 
-While a lease is active the host executor MUST renew it with `Port.Heartbeat`
-after a successful `open`, page command or `resume`, and on a bounded 30 s
-ticker while `needs_human` is pending, up to the 60 min maximum. It MUST NOT
-rely on adapter page-command `Touch`, which conformance does not guarantee. If
-renewal cannot happen before expiry, the call returns `lease_lost` rather than
-claiming success. Heartbeats MUST be audited.
+While a `needs_human` continuation is pending, the host executor MUST renew
+the lease with `Port.Heartbeat` on a bounded 30 s ticker, up to 60 min.
+Renewal MUST stop on `resume`, `release`/`close`, `lease_lost`, or run
+termination. Ordinary commands and idle leases MUST NOT be renewed, so an
+abandoned `open` expires at the 5 min idle TTL. It MUST NOT rely on adapter
+page-command `Touch`. Heartbeats MUST be audited.
 
 #### Scenario: long human challenge keeps the lease
 - **WHEN** a `needs_human` result stays pending longer than the lease TTL
 - **THEN** host heartbeats keep the lease alive until the 60 min maximum and
   the later `resume` does not fail with `lease_lost`
 
-#### Scenario: adapter Touch is not assumed
-- **WHEN** an adapter does not renew on page commands
-- **THEN** the host still renews via `Port.Heartbeat` and observes expiry when
-  renewal stops
+#### Scenario: abandoned lease expires
+- **WHEN** an `open` returns `ok` and is never released or resumed
+- **THEN** no heartbeat is issued for it, the 5 min idle TTL expires the lease,
+  and the profile is no longer `profile_busy`
+
+#### Scenario: run termination stops renewal
+- **WHEN** a pending `needs_human` run/session terminates
+- **THEN** the host ticker stops, no further heartbeats are issued, and the
+  lease expires at the idle TTL
 
 ### Requirement: Evidence is bounded, redacted and hashed
 
@@ -304,8 +309,9 @@ default-deny.
 Adding `browser.use` MUST extend the mandatory acceptance list and catalogue
 size in `internal/access/keys_test.go`, and add the display entry to the web
 permission catalogue, EN/zh-CN labels, the `fixture-identity.ts` known-key
-fixture and the TUI catalogue count assertion. A key registered only in
-`keys.go`/`builtin.go` is incomplete.
+fixture, and keep the TUI catalogue test green (it derives its count from
+`CAPABILITIES.length`). A key registered only in `keys.go`/`builtin.go` is
+incomplete.
 
 #### Scenario: access acceptance test
 - **WHEN** `go test ./internal/access` runs
