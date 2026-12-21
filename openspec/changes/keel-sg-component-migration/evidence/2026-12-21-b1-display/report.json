@@ -2,8 +2,8 @@
   "change": "keel-sg-component-migration",
   "slice": "S3 B1 display/static components (#528 #519)",
   "ownerRule": "Pinned sg-v1.10.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only wrappers only (Owner 2026-12-19).",
-  "generatedAt": "2026-12-21T00:01:04.119Z",
-  "codeCommit": "9b104085fef4a7abbc6090c602f9f902342c9fde",
+  "generatedAt": "2026-12-21T00:32:20.225Z",
+  "codeCommit": "27106cad3a297a07fc9e687a1c34da6d414d02bf",
   "baseCommit": "11877e7273b0bee80b281752fec72676dddb9f3c",
   "diffBaseCommit": "11877e72",
   "sourceDirtyAtCapture": [],
@@ -16,7 +16,7 @@
       }
     },
     "after": {
-      "commit": "9b104085fef4a7abbc6090c602f9f902342c9fde",
+      "commit": "27106cad3a297a07fc9e687a1c34da6d414d02bf",
       "package": {
         "sha256": "9115cfa194781be0014e9895e32640224914018355a171e957a5b5ba926a8e94",
         "files": 83
@@ -11990,7 +11990,7 @@
     {
       "name": "after/realtime/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "0c704a8ac1 != 9011b9cf00"
+      "detail": "e5c6356155 != 9011b9cf00"
     },
     {
       "name": "after/realtime/1024/zh: light is brighter than dark",
@@ -12180,7 +12180,7 @@
     {
       "name": "after/realtime/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "5f5ba68465 != e62bb70edc"
+      "detail": "5f5ba68465 != fc72fe1fac"
     },
     {
       "name": "after/realtime/1440/zh: light is brighter than dark",
@@ -12543,7 +12543,7 @@
     "assertions": 2490,
     "failed": 0,
     "uncovered": [],
-    "changedFiles": 48,
+    "changedFiles": 49,
     "differingCells": {
       "board-sync": 8,
       "board-task": 8,
@@ -12579,6 +12579,14 @@
       "kind": "exempt",
       "exemptionType": "type 1",
       "proof": "Change bookkeeping only (B1 checkboxes).",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
+      "path": "site/citations.lock.json",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Generated citation lock refreshed for the shifted settings.tsx anchor; site/scripts/check-citations.mjs passes (1506 citations).",
       "registrant": "wedge1",
       "date": "2026-12-21"
     },
@@ -23950,8 +23958,8 @@
           "bottom": 768
         }
       },
-      "bytes": 234470,
-      "sha256": "0c704a8ac11df57de2b6bb95db67522b67464360086b303dc1a6164701e220f1",
+      "bytes": 234465,
+      "sha256": "e5c63561552ad5c19ecfc831c60fbadfb83baab7b2f6702a10a09076bd43f7a4",
       "averageLuminance": 0.7773,
       "minLuminance": 0.004,
       "maxLuminance": 1,
@@ -26437,8 +26445,8 @@
           "bottom": 900
         }
       },
-      "bytes": 180627,
-      "sha256": "e62bb70edc33e8a8269b85326e8379abd50a053010b850b0111b1c13c19a1d05",
+      "bytes": 180624,
+      "sha256": "fc72fe1facb9b9bb281248705a353fa275b881de7f6ac5040b449081e340d496",
       "averageLuminance": 0.0244,
       "minLuminance": 0.0024,
       "maxLuminance": 1,
@@ -27884,7 +27892,7 @@
     }
   ],
   "coverage": {
-    "codeCommit": "9b104085fef4a7abbc6090c602f9f902342c9fde",
+    "codeCommit": "27106cad3a297a07fc9e687a1c34da6d414d02bf",
     "baseCommit": "11877e7273b0bee80b281752fec72676dddb9f3c",
     "sourceDirtyAtCapture": [],
     "builds": {
@@ -27896,7 +27904,7 @@
         }
       },
       "after": {
-        "commit": "9b104085fef4a7abbc6090c602f9f902342c9fde",
+        "commit": "27106cad3a297a07fc9e687a1c34da6d414d02bf",
         "package": {
           "sha256": "9115cfa194781be0014e9895e32640224914018355a171e957a5b5ba926a8e94",
           "files": 83
@@ -28411,6 +28419,13 @@
         "file": "openspec/changes/keel-sg-component-migration/tasks.md",
         "type": "type 1",
         "proof": "Change bookkeeping only (B1 checkboxes).",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "site/citations.lock.json",
+        "type": "type 1",
+        "proof": "Generated citation lock refreshed for the shifted settings.tsx anchor; site/scripts/check-citations.mjs passes (1506 citations).",
         "registrant": "wedge1",
         "date": "2026-12-21"
       },
@@ -40361,7 +40376,7 @@
       {
         "name": "after/realtime/1024/zh: light and dark screenshots differ",
         "pass": true,
-        "detail": "0c704a8ac1 != 9011b9cf00"
+        "detail": "e5c6356155 != 9011b9cf00"
       },
       {
         "name": "after/realtime/1024/zh: light is brighter than dark",
@@ -40551,7 +40566,7 @@
       {
         "name": "after/realtime/1440/zh: light and dark screenshots differ",
         "pass": true,
-        "detail": "5f5ba68465 != e62bb70edc"
+        "detail": "5f5ba68465 != fc72fe1fac"
       },
       {
         "name": "after/realtime/1440/zh: light is brighter than dark",

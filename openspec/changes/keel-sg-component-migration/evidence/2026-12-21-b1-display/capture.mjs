@@ -689,6 +689,7 @@ const EXEMPTIONS = {
   "web/src/screens/auth-gate.tsx": ["type 2", "Fixture/deep-link journeys auto-authenticate; the auth gate is not mounted in these captures. Its B1 change is the Empty data-prop migration, covered by auth-gate.test.tsx/TUI."],
   "web/src/surfaces/image/index.tsx": ["type 2", "The image surface mounts only for an image attachment in the attachment preview; the fixture conversation does not open one. B1 change is the Empty data-prop migration (plus layout row for samples), covered by the image surface tests."],
   "web/src/surfaces/unsupported/index.tsx": ["type 2", "The unsupported surface mounts only for an unsupported attachment preview; the fixture conversation does not open one. B1 change is the Empty data-prop migration, covered by the surface tests."],
+  "site/citations.lock.json": ["type 1", "Generated citation lock refreshed for the shifted settings.tsx anchor; site/scripts/check-citations.mjs passes (1506 citations)."],
   "web/kit/preview/preview-manifest.test.ts": ["type 1", "Test-only change (variant/composite expectations for the deleted B1 exports)."],
   "openspec/changes/keel-sg-component-migration/tasks.md": ["type 1", "Change bookkeeping only (B1 checkboxes)."],
   "openspec/changes/keel-sg-component-migration/design.md": ["type 1", "Change documentation only (accepted deltas record)."],
@@ -792,14 +793,14 @@ async function main() {
   }
   mkdirSync(path.join(outDir, "shots"), { recursive: true });
   const phases = [
-    { id: "before", dir: beforeDir, port: 13790, commit: baseCommit },
-    { id: "after", dir: afterDir, port: 13791, commit: codeCommitFull },
+    { id: "before", dir: beforeDir, port: 13760, commit: baseCommit },
+    { id: "after", dir: afterDir, port: 13761, commit: codeCommitFull },
   ];
   for (const phase of phases) {
     phase.package = packageHash(phase.dir);
     await startStatic(phase.dir, phase.port);
   }
-  const chrome = await new Chrome(13792).start();
+  const chrome = await new Chrome(13762).start();
   try {
     for (const phase of phases) {
       const baseUrl = `http://127.0.0.1:${phase.port}`;
