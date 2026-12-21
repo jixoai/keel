@@ -296,6 +296,10 @@ func (s *TasksDecisionStore) ListOpenDecisions(ctx context.Context, tenantID uui
 		if err != nil {
 			return nil, err
 		}
+		// The keyset cursor is the tasks row's created_at (the DB ordering key),
+		// not the document's broker clock. They can differ by microseconds; using
+		// the document clock here would re-read the same first page forever.
+		row.CreatedAt = task.CreatedAt
 		out = append(out, row)
 	}
 	return out, nil
