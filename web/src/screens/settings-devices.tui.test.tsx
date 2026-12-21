@@ -207,7 +207,7 @@ test("TUI: 添加设备——默认探测；跳过探测的设备以未验证保
   await app.waitFor("id:settings-devices-add");
   await app.type("id:settings-devices-add-name", "Staging");
   await app.type("id:settings-devices-add-address", "ssh://deploy@10.0.4.41:22");
-  await app.press("id:settings-devices-add-skip");
+  await app.press("id:settings-devices-add-skip >> role:switch");
   await app.press("id:settings-devices-add-submit");
   await app.waitFor("id:settings-device-staging");
   expect(joined(app)).toContain("Unverified");

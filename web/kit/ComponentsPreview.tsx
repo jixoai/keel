@@ -1,4 +1,5 @@
 import { batch, Scroll, setColorScheme, Text, UrlScheme, View, signal, windowSize, type JSX } from "nsh";
+import { Combobox } from "../src/ui/kit/components/combobox";
 import { Select } from "../src/ui/kit/components/select";
 import { color, radius, space, typeScale, weight } from "../src/ui/kit/tokens";
 import { kitComponents, kitComponentSources, kitPublicInventory } from "./kit-registry.generated";
@@ -86,7 +87,7 @@ function ReviewSurface(props: { previewRegistry?: Record<string, unknown>; previ
           <Text style={{ fontSize: typeScale.xl, fontWeight: weight.bold, color: color.foreground }}>Components Preview</Text>
           <Text style={{ color: color.mutedForeground }}>真实组件审查 · {kitPublicInventory.runtime} 个公开运行时出口 · {Object.keys(kitPublicInventory.typeOnly).length} 个仅类型声明（无运行时 renderer） · 页面/复合覆盖清单 {PAGES_COVERAGE_SUMMARY.preview} 条已预览 / {PAGES_COVERAGE_SUMMARY.uncovered} 条 UNCOVERED</Text>
           <Select accessibilityLabel="分组" items={[{ value: "all", title: "全部" }, ...PREVIEW_SECTIONS.map((section) => ({ value: section.id, title: section.label }))]} value={sectionFilter()} onChange={(value) => { if (value === "all" || isPreviewSection(value)) selectSection(value); }} />
-          <Select accessibilityLabel="组件" searchable searchPlaceholder="搜索页面、复合组件或组件" items={visibleEntries().map((item) => ({ value: item.id, title: `${item.id} · ${PREVIEW_SOURCE_LABELS[item.source]}` }))} value={selectedId()} onChange={(value) => { if (!value) return; const picked = COMPONENTS_MANIFEST.find((item) => item.id === value); batch(() => { entryId.set(value); stateId.set("default"); variantId.set(picked?.variants[0]?.id ?? "no-variants"); }); }} />
+          <Combobox testID="components-preview-search" accessibilityLabel="组件" size="default" cleanable={false} placeholder="搜索页面、复合组件或组件" items={visibleEntries().map((item) => ({ value: item.id, title: `${item.id} · ${PREVIEW_SOURCE_LABELS[item.source]}` }))} value={selectedId() ? [selectedId()] : []} onChange={(values) => { const value = values[0]; if (!value) return; const picked = COMPONENTS_MANIFEST.find((item) => item.id === value); batch(() => { entryId.set(value); stateId.set("default"); variantId.set(picked?.variants[0]?.id ?? "no-variants"); }); }} />
           {/* Searchable selection avoids mid-scroll ambiguity in the virtualized list. */}
           <Choice label="变体" value={variantId()} values={selected().variants.map((variant) => variant.id)} onChange={(value) => variantId.set(value)} />
           <Choice label="状态" value={stateId()} values={[...PREVIEW_STATES]} onChange={(value) => stateId.set(value as (typeof PREVIEW_STATES)[number])} />

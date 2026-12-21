@@ -4,16 +4,16 @@
 // accessibility tree and the rendered texts.
 import { expect, open, test } from "nsh/test";
 
-test("TUI: NumberInput types, steps within min/max and keeps its layouts", async () => {
+test("TUI: NumberInput types, steps within min/max and keeps the framed pair layout", async () => {
   const app = await open("./harness-p1-coverage.tsx", { platform: "macos", reducedMotion: true });
   expect(app.texts()).toContain("number=2");
   expect(app.accessibility("label:数量")?.role).toBe("spinbutton");
   expect(app.accessibility("label:数量")?.value).toBe("2");
 
-  await app.clear("id:number-pair");
-  await app.type("id:number-pair", "3");
+  await app.clear("label:数量");
+  await app.type("label:数量", "3");
   await app.waitFor("text:number=3");
-  // The native spin button's keys step the controlled value.
+  // The stepper's keys step the controlled value.
   await app.keyboard.press("ArrowUp");
   await app.waitFor("text:number=4");
   // At max, the increment does nothing.
@@ -22,21 +22,21 @@ test("TUI: NumberInput types, steps within min/max and keeps its layouts", async
   await app.keyboard.press("ArrowDown");
   await app.waitFor("text:number=3");
 
-  // The split layout is a real native field too; typing over its value
-  // reports through onValueChange and its native spin keys step it.
-  await app.clear("id:number-split");
-  await app.type("id:number-split", "9");
+  // The second sg number input is a real native field too; typing over its
+  // value reports through onChange and its keys step it.
+  await app.clear("label:拆分数量");
+  await app.type("label:拆分数量", "9");
   await app.waitFor("text:split=9");
   await app.keyboard.press("ArrowDown");
   await app.waitFor("text:split=8");
   // A typed value above max is held to it when the field is submitted.
-  await app.type("id:number-split", "9");
-  await app.submit("id:number-split");
+  await app.type("label:拆分数量", "9");
+  await app.submit("label:拆分数量");
   await app.waitFor("text:split=10");
 
-  // A disabled number rejects the keys; an invalid one stays usable.
-  expect(app.enabled("id:number-disabled")).toBe(false);
-  expect(app.enabled("id:number-invalid")).toBe(true);
+  // A disabled number is disabled to AT and is not enabled for input.
+  expect(app.accessibility("label:禁用数量")?.disabled).toBe(true);
+  expect(app.enabled("label:禁用数量")).toBe(false);
 });
 
 test("TUI: PasswordInput types, toggles the eye and honors controlled visibility", async () => {

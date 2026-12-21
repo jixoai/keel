@@ -55,8 +55,6 @@ import {
   Tab,
   Tabs,
   Textarea,
-  controlHeight,
-  iconSize,
   touchTarget,
   touchTargetStyle,
   typeScale,
@@ -693,7 +691,6 @@ function ProjectCreateSheet() {
                 label={source()!.bot!.name}
                 accessibilityLabel={`项目成员 ${source()!.bot!.name}`}
                 onChange={(checked) => setBotMember(source()!.bot!.id, checked)}
-                style={{ ...touchTargetStyle(isMobile()), paddingHorizontal: space.xs }}
               />
             ) : null}
             <Each of={availableBots()} key={(bot) => bot.botId}>
@@ -704,7 +701,6 @@ function ProjectCreateSheet() {
                   label={bot().name}
                   accessibilityLabel={`项目成员 ${bot().name}`}
                   onChange={(checked) => setBotMember(bot().botId, checked)}
-                  style={{ ...touchTargetStyle(isMobile()), paddingHorizontal: space.xs }}
                 />
               )}
             </Each>
@@ -1455,38 +1451,16 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         </Tabs>
       </View>
       <View style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingBottom: space.sm }}>
-        <View
+        <Input
+          testID="session-search"
+          value={searchText()}
+          onChange={searchText.set}
+          placeholder={workNavigation.mode() === "bots" ? t("work.roster.searchPlaceholder") : t("work.column.searchPlaceholder")}
           accessibilityLabel={workNavigation.mode() === "bots" ? t("work.roster.searchA11y") : t("work.column.searchA11y")}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.md,
-            height: isMobile() ? touchTarget : controlHeight("field"),
-            paddingHorizontal: space.md,
-            borderRadius: radius.md,
-            ...corners(),
-            borderWidth: 1,
-            borderColor: color.border,
-            backgroundColor: color.field,
-          }}
-        >
-          <Icon name="search" size={iconSize.md} tint={color.mutedForeground} />
-          <Input
-            testID="session-search"
-            value={searchText()}
-            onChange={searchText.set}
-            placeholder={workNavigation.mode() === "bots" ? t("work.roster.searchPlaceholder") : t("work.column.searchPlaceholder")}
-            accessibilityLabel={workNavigation.mode() === "bots" ? t("work.roster.searchA11y") : t("work.column.searchA11y")}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              height: isMobile() ? touchTarget : controlHeight("field"),
-              borderWidth: 0,
-              backgroundColor: "transparent",
-              paddingHorizontal: space.none,
-            }}
-          />
-        </View>
+          icon="search"
+          size="md"
+          style={{ alignSelf: "stretch" }}
+        />
       </View>
       <ScrollArea testID="work-navigation-scroll" accessibilityLabel={t("work.column.listA11y")} style={{ flex: 1, minHeight: 0 }}>
         {listLoading() ? <View testID="work-navigation-loading" accessibilityLabel={t("work.column.loadingA11y")} style={{ paddingHorizontal: isMobile() ? workshop.mobileGutter : space.md, paddingVertical: space.md, flexDirection: "column", gap: space.md }}><View style={{ paddingHorizontal: space.xs, paddingVertical: space.xxs }}><Skeleton width={72} height={10} /></View><WorkRowSkeleton /><WorkRowSkeleton /><WorkRowSkeleton /></View> : null}

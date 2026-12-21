@@ -169,3 +169,21 @@ restore the capture output or pass `--report <file>` for a separate output).
   evidence path, gate results, P0/P1/P2 review results, `UNCOVERED=0`,
   `sourceDirtyAtCapture`, and opens for review without merging.
 - Commit title carries `🤖jixoai/keel@wedge1⌨️`, trailer `🤖 wedge1`.
+
+## 6. B2 outcome (2026-12-21, delivered)
+
+- **Pinned/unreleased wait:** B2 started from `origin/main` `7bcdd846` (B1 merged,
+  `sg-v1.11.1` pinned). It found the pinned `sg-v1.11.1` `Combobox` could not
+  forward controlled query/filtering, free-text commit or a prefix slot (the
+  credential-reference reader loses its free-text `env:NAME` entry and inline
+  kind slot). Owner decision: **Option 1 upstream waiting** on
+  `jixoai/nsh-solid-glass#115` (opened by Owner). `combobox.tsx` stays frozen,
+  no dual export, no paint; the other 8 components migrated.
+- **B2.14 lint exit gate (adjusted):** `--root web/src/ui/kit` clean after
+  `select` migrates (select opt-out removed); `combobox.tsx` S2-A opt-out
+  remains masked as the single waiting exception; `--root web` shows only the 2
+  recorded open-intelligent `menus.tsx` hits.
+- **input-group / password-input:** evaluated only; both remain frozen. See
+  `s3-b2-input-group-password-evaluation.md`.
+- **Upstream release seen at the B2 gate:** `sg-v2.0.0` (breaking shell
+  unification; no form component change); pin kept `sg-v1.11.1` in B2.

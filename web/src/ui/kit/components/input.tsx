@@ -1,46 +1,45 @@
-// C2 · Input — shadcn/ui `Input` on NSH's native text field (`nsh/base`
-// Input): typing, caret, selection, IME, submit — all native; the kit carries
-// the shell (height, radius, border, padding) and the sizes.
+// C2 · Input — issue #528 S3 B2: Solid Glass `Input` behind a thin Keel
+// adapter. The glass frame, the leading icon slot, the trailing slot and the
+// 30/36 field heights are sg's as-is.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | size | "sm" \| "default" \| "lg" \| "field" | "default" | 24 / 28 / 32 / 34 px |
-// | height | number? | – | overrides the size's height (the 44px touch floor) |
-// | value | string? | – | controlled text |
-// | defaultValue | string? | – | first text when uncontrolled |
-// | placeholder | string? | – | shown while empty |
-// | masked | boolean? | false | password-style hiding |
-// | invalid | boolean? | false | error state: destructive border + ring |
-// | disabled | boolean? | false | no focus, no typing; dimmed |
-// | onSubmit | (text: string) => void? | – | Return (with `submitBehavior`) |
-// | onChange | (value: string) => void? | – | every edit |
-// | onBlur | () => void? | – | the field lost the focus (native) |
-// | maxLength / readonly / autoFocus | number/boolean? | – | native pass-through |
-// | accessibilityLabel | string? | placeholder | what screen readers say |
-// | testID | string? | – | `id:` selector for tests (also how `type` finds it) |
-// | focusStyle | StyleProp<ViewStyle>? | kit ring | focus-only appearance override; invalid state stays destructive |
+// Legacy API → sg Input mapping:
+// - `size`: `default`/`field`/`lg`/`md` → sg `md` (36pt); `sm` → sg `sm`
+//   (30pt). The old 24/28/32/34 ladder and its 44px touch `height` override
+//   are dropped (accepted delta, phone reachability verified in evidence).
+// - `height`, `multiline` are removed: sg Input has no height prop and is
+//   single-line (product's only multiline field is `composer.tsx`'s
+//   `nsh/base` Input, not this kit component). Textarea is the multiline kit
+//   primitive.
+// - `focusStyle` is removed: sg owns its focus ring (session-list's borderless
+//   search field migrated to sg's native field; see B2 call-site notes).
+// - `invalid` maps onto sg's invalid edge + accessibilityState.invalid.
+// - `error` is an sg addition forwarded to sg's error field.
+// - `readonly`/`autoFocus`/`submitBehavior` are forwarded through sg's host
+//   prop passthrough (they stay in the adapter's type; no product call site
+//   passes readonly/autoFocus today).
+// - `value`/`defaultValue`/`placeholder`/`masked`/`maxLength`/`disabled`/
+//   `onChange`/`onSubmit`/`onBlur`/`onFocus`/`accessibilityLabel`/`testID`/
+//   `style` (caller-owned layout only) forward as-is.
+// - `icon`/`trailing` are sg additions (not gaps): use them for leading and
+//   trailing slots.
 //
-// States: default · hover (border lightens) · focus ring · disabled (dimmed,
-// unfocusable) · invalid (destructive ring) · empty (placeholder shows). TUI:
-// one editable row; `type("id:…")` types into it.
-import type { InputStyle, StyleProp, ViewStyle } from "nsh";
-import { Input as NativeInput } from "nsh/base";
-import { alpha, color, typeScale } from "../tokens";
-import { controlHeight, controlPadding, controlRadius, focusRing, glassField, invalidRing, withoutUndefined, type ControlSize } from "./styles";
+// Deleted: the Keel field paint (glassField, control heights, token text,
+// invalid/hover/focus rings) and `size` geometry helpers.
+import type { JSX, ViewStyle } from "nsh";
+import { Input as GlassInput } from "../../solid-glass";
+import type { IconName } from "../../icons";
+import { glassIconName } from "./icon-alias";
+import type { ControlSize } from "./styles";
 
 export function Input(props: {
-  size?: ControlSize;
-  /** The visual field height. A phone toolbar passes 44 (the touch floor);
-   * otherwise `size` decides. */
-  height?: number;
+  size?: ControlSize | "md";
   value?: string;
   defaultValue?: string;
   placeholder?: string;
   masked?: boolean;
   invalid?: boolean;
+  error?: string;
   disabled?: boolean;
-  multiline?: boolean;
   maxLength?: number;
   readonly?: boolean;
   autoFocus?: boolean;
@@ -48,49 +47,36 @@ export function Input(props: {
   onChange?: (value: string) => void;
   onSubmit?: (text: string) => void;
   onBlur?: () => void;
+  onFocus?: () => void;
   accessibilityLabel?: string;
   testID?: string;
-  focusStyle?: StyleProp<ViewStyle>;
-  style?: StyleProp<InputStyle>;
+  icon?: IconName;
+  trailing?: JSX.Element;
+  style?: ViewStyle;
 }) {
-  const size = () => props.size ?? "default";
   return (
-    <NativeInput
-      testID={props.testID}
+    <GlassInput
+      size={props.size === "sm" ? "sm" : "md"}
       value={props.value}
       defaultValue={props.defaultValue}
       placeholder={props.placeholder}
       masked={props.masked}
+      invalid={props.invalid}
+      error={props.error}
       disabled={props.disabled}
-      multiline={props.multiline}
       maxLength={props.maxLength}
       readonly={props.readonly}
       autoFocus={props.autoFocus}
       submitBehavior={props.submitBehavior}
-      onChange={(event) => props.onChange?.(event.value)}
-      onSubmit={(event) => props.onSubmit?.(event.text)}
+      onChange={(value) => props.onChange?.(value)}
+      onSubmit={(text) => props.onSubmit?.(text)}
       onBlur={() => props.onBlur?.()}
+      onFocus={() => props.onFocus?.()}
       accessibilityLabel={props.accessibilityLabel ?? props.placeholder}
-      hoverStyle={{ borderColor: color.ring }}
-      focusStyle={props.invalid ? invalidRing() : props.focusStyle ?? focusRing()}
-      disabledStyle={{ opacity: 0.5 }}
-      style={[
-        {
-          ...glassField(),
-          height: props.height ?? controlHeight(size()),
-          minWidth: 0,
-          borderRadius: controlRadius(size()),
-          borderCurve: "continuous",
-          paddingHorizontal: controlPadding(size()),
-          fontSize: typeScale.base,
-          color: color.foreground,
-          placeholderColor: color.mutedForeground,
-          caretColor: color.foreground,
-          selectionColor: alpha(color.primary, 0.25),
-        },
-        props.invalid ? invalidRing() : null,
-        withoutUndefined(props.style),
-      ]}
+      icon={props.icon ? glassIconName(props.icon) : undefined}
+      trailing={props.trailing}
+      testID={props.testID}
+      style={props.style}
     />
   );
 }

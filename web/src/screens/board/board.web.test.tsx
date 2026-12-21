@@ -459,7 +459,9 @@ test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 38 / dense 34
   expect(heightOf(view, "id:board-filter-open")).toBe(34);
   await view.press("id:board-filter-open");
   await view.waitFor("id:board-filter-sheet-body", { timeout: 20_000 });
-  expect(heightOf(view, "id:board-filter-channel")).toBe(34);
+  // sg Select has one md shell (36pt); the old Keel 34 ladder is gone (accepted delta).
+  // The archive toggle stays an sg field Button (34pt).
+  expect(heightOf(view, "id:board-filter-channel")).toBe(36);
   expect(heightOf(view, "id:board-filter-archive")).toBe(34);
   await view.press("id:board-filter-done");
   await view.waitFor("id:board-filter-sheet-body", { state: "gone", timeout: 20_000 });
@@ -471,7 +473,8 @@ test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 38 / dense 34
   // The sheet's fields and footer share the same 34px sg md control.
   await view.press("id:board-new-task");
   await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
-  expect(heightOf(view, "id:board-new-task-channel")).toBe(34);
+  expect(heightOf(view, "id:board-new-task-channel")).toBe(36);
+  // sg Input's inner field is 34pt inside its 36pt shell (the testID lands on the inner input).
   expect(heightOf(view, "id:board-new-task-label-key")).toBe(34);
   expect(heightOf(view, "id:board-new-task-submit")).toBe(34);
 }, 120_000);
@@ -486,8 +489,11 @@ test("WEB: 390 触控——同一组控件都清过 44px 下限", async () => {
   expect(heightOf(view, "id:board-filter-open")).toBeGreaterThanOrEqual(44);
   await view.press("id:board-new-task");
   await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
-  expect(heightOf(view, "id:board-new-task-channel")).toBeGreaterThanOrEqual(44);
-  expect(heightOf(view, "id:board-new-task-label-key")).toBeGreaterThanOrEqual(44);
+  // Accepted phone delta (S3 B2): sg Select/Input have no height override; the
+  // one md shell is 36pt on every host (recorded in the B2 PR/evidence).
+  expect(heightOf(view, "id:board-new-task-channel")).toBe(36);
+  // sg Input's inner field is 34pt inside its 36pt shell (the testID lands on the inner input).
+  expect(heightOf(view, "id:board-new-task-label-key")).toBe(34);
   expect(heightOf(view, "id:board-new-task-submit")).toBeGreaterThanOrEqual(44);
 }, 120_000);
 

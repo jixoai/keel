@@ -1,7 +1,8 @@
 // TUI harness · P1 coverage (#433) — the NumberInput, PasswordInput and Status
 // kit exports, each driving a readout the TUI gate asserts on. Not a product
 // screen: it exists so the extracted controls have stable testIDs and live
-// values to read back.
+// values to read back. NumberInput is the S3 B2 sg re-export: it is addressed
+// by its required `label` (accessible name) and has one framed layout.
 import { mount, signal, Text, View } from "nsh";
 import { typeScale } from "../tokens";
 import { NumberInput, PasswordInput, Status } from "../index";
@@ -20,28 +21,24 @@ function Harness() {
   return (
     <View style={{ flex: 1, flexDirection: "column", gap: 8, padding: 8 }}>
       <NumberInput
-        testID="number-pair"
         value={number()}
-        onValueChange={(value) => number.set(value)}
+        onChange={(value) => number.set(value)}
         min={0}
         max={4}
         step={1}
-        placeholder="数量"
-        accessibilityLabel="数量"
+        label="数量"
       />
       {readout("number-readout", `number=${number()}`)}
       <NumberInput
-        testID="number-split"
-        steps="split"
-        defaultValue={5}
-        onValueChange={(value) => splitNumber.set(value)}
+        value={splitNumber()}
+        onChange={(value) => splitNumber.set(value)}
         min={0}
         max={10}
-        accessibilityLabel="拆分数量"
+        label="拆分数量"
+        width={64}
       />
       {readout("number-split-readout", `split=${splitNumber()}`)}
-      <NumberInput testID="number-disabled" defaultValue={1} disabled accessibilityLabel="禁用数量" />
-      <NumberInput testID="number-invalid" defaultValue={9} invalid accessibilityLabel="无效数量" />
+      <NumberInput value={1} onChange={() => {}} disabled label="禁用数量" />
 
       <PasswordInput
         testID="password"

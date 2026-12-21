@@ -19,6 +19,13 @@
 // web/src product files excluding ui/kit and open-intelligent (tests/harnesses
 // excluded): `number-input` has 0 product call sites; `combobox` has 1 (the
 // settings credential reference field).
+//
+// B2 (2026-12-21) outcome: `combobox` moved to the WAITING disposition on
+// upstream jixoai/nsh-solid-glass#115 (controlled query/filterable, free-text
+// commit, prefix/suffix slot); its file is frozen unchanged (lint opt-out
+// remains) and no migration is claimed. The other 8 components migrated
+// (Field/Input/Textarea/Select/Checkbox/Switch/RadioGroup/NumberInput); the
+// decision rows below keep the B0 contract audit as the decision record.
 export type FormDecisionKind = "map" | "forward" | "migrate" | "delta" | "residual";
 export type FormDisposition = "TA" | "DR" | "TA/DR";
 
@@ -152,7 +159,7 @@ export const FORM_CONTRACT_ROWS: FormContractRow[] = [
     sg: "Combobox({items, value: string[], onChange, placeholder?, accessibilityLabel: string, multiple?, cleanable?, error?, disabled?, size?: sm|md, width?, emptyLabel?, testID?, inputTestID?, style?})",
     disposition: "TA",
     callSites: 1,
-    callSiteFiles: "screens/settings-credential.tsx (reference field)",
+    callSiteFiles: "screens/settings-credential.tsx (reference field); WAITING on upstream jixoai/nsh-solid-glass#115 (frozen, no migration claimed)",
     decisions: [
       { prop: "query/onQueryChange", kind: "migrate", note: "1 site (settings-credential.tsx:293-294) holds a controlled query; sg owns filtering (no query prop). Migrate the call site to sg's internal filter; record the delta" },
       { prop: "height", kind: "migrate", note: "1 site passes fieldHeightProp(); sg has no height prop — accepted touch delta" },

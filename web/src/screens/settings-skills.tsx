@@ -574,7 +574,6 @@ export function SkillsSection() {
                   testID="skills-install-source"
                   accessibilityLabel="选择订阅源"
                   size="field"
-                  height={fieldHeightProp()}
                   items={sourceItems()}
                   value={installSourceId()}
                   placeholder={sources().length === 0 ? "先添加订阅源" : "选择订阅源"}
@@ -592,7 +591,6 @@ export function SkillsSection() {
                   maxLength={64}
                   disabled={store.skillsBusy()}
                   size="field"
-                  height={fieldHeightProp()}
                 />
               </Field>
               <Field label="未信任源">
@@ -602,7 +600,6 @@ export function SkillsSection() {
                   onChange={(checked) => installAllowUntrusted.set(checked)}
                   label={`允许未信任源 ${installAllowUntrusted() ? "是" : "否"}`}
                   accessibilityLabel="允许从未信任源安装"
-                  style={touchStyle()}
                 />
               </Field>
             </FieldGroup>
@@ -637,7 +634,6 @@ export function SkillsSection() {
                   maxLength={64}
                   disabled={store.skillsBusy()}
                   size="field"
-                  height={fieldHeightProp()}
                 />
               </Field>
               <Field label="描述" hint="一行说明什么时候用这个技能。">
@@ -650,7 +646,6 @@ export function SkillsSection() {
                   maxLength={1024}
                   disabled={store.skillsBusy()}
                   size="field"
-                  height={fieldHeightProp()}
                 />
               </Field>
               <Field label="正文" hint="SKILL.md 的 Markdown 正文（可稍后补全）。">
@@ -711,7 +706,6 @@ export function SkillsSection() {
                   maxLength={64}
                   disabled={store.skillsBusy()}
                   size="field"
-                  height={fieldHeightProp()}
                 />
               </Field>
               <Field label="目录" hint="受管源根内的相对目录（如 team）；绝对路径也必须在该根内。目录本身是技能或包含 <name>/SKILL.md。">
@@ -724,7 +718,6 @@ export function SkillsSection() {
                   maxLength={512}
                   disabled={store.skillsBusy()}
                   size="field"
-                  height={fieldHeightProp()}
                 />
               </Field>
               <Field label="信任">
@@ -732,7 +725,6 @@ export function SkillsSection() {
                   testID="skill-source-trust"
                   accessibilityLabel="订阅源信任等级"
                   size="field"
-                  height={fieldHeightProp()}
                   items={trustItems()}
                   value={newSourceTrust()}
                   disabled={store.skillsBusy()}

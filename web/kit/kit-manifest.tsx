@@ -135,6 +135,14 @@ const TRIO: KitState[] = [
   { id: "error", props: { error: "示例错误", invalid: true } },
 ];
 
+/** Text/choice controls whose sg surface paints an error edge but has no error
+ * text row in the component itself (FormField renders the message). */
+const TRIO_EDGE: KitState[] = [
+  { id: "default" },
+  { id: "disabled", props: { disabled: true } },
+  { id: "error", props: { invalid: true } },
+];
+
 /** Display pieces have no disabled state: the second cell is empty. */
 const defaultThenEmpty = (empty: Record<string, unknown>): KitState[] => [
   { id: "default" },
@@ -213,14 +221,14 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Input",
     group: "form",
-    base: { placeholder: "示例输入", defaultValue: "示例" },
-    states: TRIO,
+    base: { placeholder: "示例输入", defaultValue: "示例", accessibilityLabel: "示例输入" },
+    states: TRIO_EDGE,
   },
   {
     name: "Textarea",
     group: "form",
-    base: { placeholder: "示例文本", defaultValue: "示例文本", rows: 3 },
-    states: TRIO,
+    base: { placeholder: "示例文本", defaultValue: "示例文本", rows: 3, accessibilityLabel: "示例文本" },
+    states: TRIO_EDGE,
   },
   {
     name: "InputGroup",
@@ -240,14 +248,13 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "NumberInput",
     group: "form",
-    base: { defaultValue: 3, min: 0, max: 10, step: 1, placeholder: "数量", accessibilityLabel: "数量" },
+    base: { value: 3, onChange: () => {}, min: 0, max: 10, step: 1, label: "数量" },
     states: [
       { id: "default" },
       { id: "disabled", props: { disabled: true } },
-      { id: "error", props: { invalid: true } },
-      { id: "empty", props: { defaultValue: null, placeholder: "输入数量" } },
+      { id: "empty", props: { value: null } },
     ],
-    note: "数字字段：min/max/step、pair/split 步进按钮与 invalid/disabled/空态。",
+    note: "数字字段（sg 直出）：一个 36pt 框内减号/数字/加号，min/max/step 与禁用/空态；sg 无 invalid/placeholder（表单错误文字由外层 Field 呈现）。",
   },
   {
     name: "PasswordInput",
@@ -342,6 +349,7 @@ export const KIT_MANIFEST: KitEntry[] = [
     name: "Field",
     group: "form",
     base: { label: "字段", hint: "辅助说明", children: text("示例控件") },
+    note: "表单字段（sg FormField）：标签/必填/说明/错误/禁用；sg 为纵向布局，横向行改由控件自己的行承担。",
     states: [
       { id: "default" },
       { id: "disabled", props: { disabled: true } },
@@ -351,14 +359,24 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Switch",
     group: "form",
-    base: { label: "开关" },
-    states: TRIO,
+    base: { label: "开关", checked: false, onChange: () => {} },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "error", props: { checked: true } },
+    ],
+    note: "开关行（sg Switch）：标签+详情+右侧 34×20 轨道；sg 无 error/尺寸变体，error 格展示选中态。",
   },
   {
     name: "Checkbox",
     group: "form",
-    base: { label: "复选" },
-    states: TRIO,
+    base: { label: "复选", checked: false, onChange: () => {} },
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "error", props: { checked: true } },
+    ],
+    note: "复选行（sg Checkbox）：17pt 指示器+标签+详情；sg 无 error，error 格展示选中态。",
   },
   {
     name: "Toggle",
@@ -398,18 +416,29 @@ export const KIT_MANIFEST: KitEntry[] = [
       value: "a",
       accessibilityLabel: "选项",
     },
-    states: TRIO,
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "error", props: { value: "b" } },
+    ],
+    note: "单选组（sg RadioGroup+Radio 组合）：选项/受控值/禁用/水平垂直轴。",
   },
   {
     name: "Select",
     group: "form",
     base: {
       items: [{ value: "a", title: "选项 A" }, { value: "b", title: "选项 B" }],
-      defaultValue: "a",
+      value: "a",
+      onChange: () => {},
       placeholder: "请选择",
+      accessibilityLabel: "选项",
     },
-    states: TRIO,
-    note: "下拉选择：items 数据驱动；兼具表单与浮层角色。",
+    states: [
+      { id: "default" },
+      { id: "disabled", props: { disabled: true } },
+      { id: "error", props: { error: "示例错误", invalid: true } },
+    ],
+    note: "下拉选择（sg Select）：items 数据驱动、受控值、30/36 两档；兼具表单与浮层角色。",
   },
   {
     name: "Command",

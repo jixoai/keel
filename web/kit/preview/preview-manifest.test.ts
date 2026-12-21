@@ -158,7 +158,7 @@ test("manifest: form controls, selectors and popups expose their real variant/si
   expect(ids("Segmented").join(",")).toBe("sm,default,lg,field");
   expect(ids("InputGroup").join(",")).toBe("sm,default,lg,field");
   expect(ids("Combobox").join(",")).toBe("sm,default,lg,field");
-  expect(ids("Select").join(",")).toContain("ghost,sm,lg,field");
+  expect(ids("Select").join(",")).toBe("default,sm");
   expect(ids("Popover").join(",")).toBe("bottom,top,left,right");
   expect(ids("Tooltip").join(",")).toBe("top,bottom,left,right");
   expect(ids("AlertDialog").join(",")).toBe("destructive,default");

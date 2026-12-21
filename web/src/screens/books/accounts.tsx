@@ -20,6 +20,7 @@ import {
   Button,
   Dialog,
   DropdownMenu,
+  Combobox,
   DropdownMenuItem,
   Field,
   IconButton,
@@ -346,7 +347,6 @@ export function AccountsPage() {
               placeholder={t("identity.accounts.searchPlaceholder")}
               accessibilityLabel={t("identity.accounts.searchLabel")}
               size="field"
-              height={fieldHeightProp()}
               style={{ flex: 1, minWidth: column.node }}
             />
             <If
@@ -1444,7 +1444,6 @@ function AccountKeyIssueDialog(props: { accountId: string; name: string }) {
           placeholder={t("identity.account.keys.labelPlaceholder")}
           accessibilityLabel={t("identity.account.keys.label")}
           size="field"
-          height={fieldHeightProp()}
         />
         <If when={identityAccess.accountActionError() !== null}>
           <StateNote tone="danger" icon="alert" text={identityAccess.accountActionError() ?? ""} />
@@ -1964,7 +1963,6 @@ function CreateAccountForm(props: {
           placeholder={t("identity.account.create.usernamePlaceholder")}
           accessibilityLabel={t("identity.account.create.username")}
           size="field"
-          height={fieldHeightProp()}
         />
       </Field>
       <Field label={t("identity.account.create.displayName")} hint={t("identity.account.create.displayNameHint")}>
@@ -1976,7 +1974,6 @@ function CreateAccountForm(props: {
           placeholder={t("identity.account.create.displayNamePlaceholder")}
           accessibilityLabel={t("identity.account.create.displayName")}
           size="field"
-          height={fieldHeightProp()}
         />
       </Field>
       <If when={props.kind() === "human"}>
@@ -2010,7 +2007,6 @@ function CreateAccountForm(props: {
             placeholder={props.displayName() || props.username()}
             accessibilityLabel={t("identity.account.create.personaName")}
             size="field"
-            height={fieldHeightProp()}
           />
         </Field>
         <Field label={t("identity.account.create.persona")} hint={t("identity.account.create.personaHint")} required>
@@ -2035,23 +2031,22 @@ function CreateAccountForm(props: {
             value={props.spriteKind()}
             onChange={(value) => props.spriteKind.set(value ?? "text")}
             accessibilityLabel={t("identity.bot.create.modelKind")}
-            height={fieldHeightProp()}
           />
         </Field>
         <Field
           label={t("identity.bot.create.defaultModel")}
           hint={props.spriteModelItems().length === 0 ? t("identity.bot.create.defaultModelHint") : undefined}
         >
-          <Select
+          <Combobox
             testID="account-create-model"
+            inputTestID="account-create-model-input"
             size="field"
             items={props.spriteModelItems()}
-            value={props.spriteModel()}
-            searchable
+            value={props.spriteModel() ? [props.spriteModel()] : []}
             disabled={props.spriteModelItems().length === 0}
-            onChange={(value) => props.spriteModel.set(value ?? "")}
+            onChange={(values) => props.spriteModel.set(values[0] ?? "")}
+            cleanable={false}
             accessibilityLabel={t("identity.bot.create.defaultModel")}
-            height={fieldHeightProp()}
           />
         </Field>
       </If>
@@ -2105,7 +2100,6 @@ export function AddGroupDialog(props: { accountId: string }) {
         placeholder={t("identity.accounts.searchGroups")}
         accessibilityLabel={t("identity.accounts.searchGroups")}
         size="field"
-        height={fieldHeightProp()}
       />
       <If when={rows().length === 0}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>

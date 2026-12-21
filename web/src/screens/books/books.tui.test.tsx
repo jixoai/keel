@@ -261,7 +261,7 @@ test("TUI: 权限组矩阵——行高密度、单一上限说明、范围 Sheet
   expect(ledger).toContain("本次登记人：李娜 · 租户管理员");
   expect(ledger).toContain("影响 8 位成员的下一次操作");
   expect(ledger).toContain("勾选后才能登记");
-  await view.press("id:group-high-risk-account.permission.grant");
+  await view.press("id:group-high-risk-account.permission.grant >> role:checkbox");
   await view.press("id:group-ledger-confirm");
   await view.waitFor("text:/已登记 2 项变更/");
   expect(view.texts()).toContain("整个租户");

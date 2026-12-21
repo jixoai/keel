@@ -1,16 +1,18 @@
-// TUI harness · field alignment — the three controls a form row combines:
-// the mode Segmented, the Combobox's single shell, and its ghost prefix Select.
+// TUI harness · field alignment — the controls a credential row combines:
+// the mode Segmented and the frozen Keel Combobox with its `kind` ToggleGroup
+// in the prefix slot (the composition settings-credential.tsx uses after the
+// B2 Select migration — sg Select has no ghost mode).
 // Not a product screen: it gives the alignment test stable testIDs and a
 // realistic width so the geometry assertion is meaningful.
 //
-// The touch variant is the phone row: the same composition with the 44px
-// height the call site passes through `fieldHeightProp()`/`touchStyle()`.
+// The touch variant is the phone row: the 44px Combobox shell the call site
+// passes through `fieldHeightProp()`.
 import { mount, signal, Text, View } from "nsh";
-import { Combobox, Field, Segmented, Select } from "../index";
+import { Combobox, Field, Segmented, ToggleGroup } from "../index";
 
 const mode = signal<"service-key" | "reference">("reference");
 const reference = signal<string[]>([]);
-const kind = signal<string | null>("secret");
+const kind = signal<"env" | "secret">("secret");
 const query = signal("");
 
 const items = [
@@ -18,8 +20,8 @@ const items = [
   { value: "env:A6API_KEY", title: "A6API_KEY" },
 ];
 const kinds = [
-  { value: "env", title: "env" },
-  { value: "secret", title: "secret" },
+  { value: "env", label: "env" },
+  { value: "secret", label: "secret" },
 ];
 
 function Harness() {
@@ -51,14 +53,12 @@ function Harness() {
             onChange={(values) => reference.set(values)}
             placeholder="选择或输入名称"
             prefix={
-              <Select
+              <ToggleGroup
                 testID="align-kind"
                 accessibilityLabel="凭据类型"
-                items={kinds}
+                options={kinds}
                 value={kind()}
-                size="field"
-                variant="ghost"
-                onChange={(value) => kind.set(value)}
+                onChange={(value) => kind.set(value === "env" ? "env" : "secret")}
               />
             }
           />
@@ -78,19 +78,20 @@ function Harness() {
           onChange={(values) => reference.set(values)}
           placeholder="选择或输入名称"
           prefix={
-            <Select
-              testID="align-touch-kind"
-              accessibilityLabel="凭据类型"
-              items={kinds}
-              value={kind()}
-              size="field"
-              variant="ghost"
-              onChange={(value) => kind.set(value)}
-            />
+            <View style={{ height: "100%", justifyContent: "center" }}>
+              <ToggleGroup
+                testID="align-touch-kind"
+                accessibilityLabel="凭据类型"
+                options={kinds}
+                value={kind()}
+                onChange={(value) => kind.set(value === "env" ? "env" : "secret")}
+              />
+            </View>
           }
         />
       </Field>
       <Text testID="align-mode-readout">{`模式=${mode()}`}</Text>
+      <Text testID="align-kind-readout">{`类型=${kind()}`}</Text>
     </View>
   );
 }

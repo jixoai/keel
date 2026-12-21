@@ -1,26 +1,27 @@
-// C2 · Checkbox — shadcn/ui `Checkbox` on NSH's native `nsh/base` Checkbox
-// (checkbox role, Space/Return activation, mixed state for AT are native).
+// C2 · Checkbox — issue #528 S3 B2: Solid Glass `Checkbox` (`GlassCheckbox`)
+// behind a thin Keel adapter.
 //
-// Props
-// | prop | type | default | notes |
-// |---|---|---|---|
-// | checked | boolean? | false | the app owns the value |
-// | indeterminate | boolean? | false | "select all" over a partial selection (`[-]`) |
-// | onChange | (checked: boolean) => void? | – | press asks for the next value |
-// | disabled | boolean? | false | no presses, dimmed, indicator dimmed |
-// | label | string? | – | text after the box |
-// | children | JSX.Element? | – | richer label content |
-// | accessibilityLabel | string? | label | what screen readers say |
-// | testID | string? | – | `id:` selector for tests |
+// sg's row (17pt tile, label + optional detail, 34pt min height, top divider)
+// is the face and its layout delta is accepted (old Keel had a bare 16px box
+// with the label beside it; the divider is sg's row contract).
 //
-// States: unchecked · checked (primary box + check) · indeterminate (dash) ·
-// disabled (dimmed). TUI: renders `[x]` / `[ ]` / `[-]` in place of the box.
-import type { JSX, StyleProp, ViewStyle } from "nsh";
-import { Text, View } from "nsh";
-import { Checkbox as NativeCheckbox } from "nsh/base";
-import { Icon } from "../../icons";
-import { color, radius, space, typeScale } from "../tokens";
-import { corners, glassGroove, glassPrimary } from "./styles";
+// Legacy API → sg Checkbox mapping:
+// - `checked`/`indeterminate`/`onChange`/`disabled`/`label` forward; `detail`
+//   and `first` are sg additions (forwarded).
+// - `children` is removed (0 product call sites; rich labels migrated to
+//   sector call-site content where needed).
+// - `accessibilityLabel` and `testID`: sg's row exposes neither. A no-paint
+//   `View` wrapper carries `testID` and any custom `accessibilityLabel`
+//   (layout-free: no colour/surface/ink/radius/shadow/geometry). The wrapper's
+//   node is a labelled container around sg's native checkbox role.
+// - `style` is removed (8 call sites passed touch/layout here): sg's 34pt row
+//   and its own touch behavior apply; accepted phone delta recorded.
+//
+// Deleted: the Keel box paint (glassPrimary/glassGroove, 16px indicator,
+// check/dash glyphs, hover/disabled styles) and the Keel label Text.
+import type { ViewStyle } from "nsh";
+import { View } from "nsh";
+import { Checkbox as GlassCheckbox } from "../../solid-glass";
 
 export function Checkbox(props: {
   checked?: boolean;
@@ -28,55 +29,28 @@ export function Checkbox(props: {
   onChange?: (checked: boolean) => void;
   disabled?: boolean;
   label?: string;
-  children?: JSX.Element;
+  detail?: string;
+  first?: boolean;
   accessibilityLabel?: string;
   testID?: string;
-  style?: StyleProp<ViewStyle>;
+  style?: ViewStyle;
 }) {
-  const filled = () => !!props.checked || !!props.indeterminate;
-  return (
-    <NativeCheckbox
-      testID={props.testID}
-      checked={props.checked}
+  // Layout-only wrapper style is allowed; paint keys are not forwarded.
+  const control = (
+    <GlassCheckbox
+      label={props.label ?? ""}
+      detail={props.detail}
+      checked={props.checked ?? false}
       indeterminate={props.indeterminate}
+      onChange={(next: boolean) => props.onChange?.(next)}
       disabled={props.disabled}
-      onChange={(event) => props.onChange?.(event.checked)}
-      accessibilityLabel={props.accessibilityLabel ?? props.label}
-      indicatorStyle={{
-        width: 16,
-        height: 16,
-        borderRadius: radius.xs,
-        borderCurve: "continuous",
-        // The checked box is the ink's solid pane; an empty one is a groove
-        // cut into the surface (vendor solid-glass, `Grooves`).
-        ...(filled() ? glassPrimary() : glassGroove()),
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-      indicator={
-        <View style={{ width: 16, height: 16, alignItems: "center", justifyContent: "center" }}>
-          {props.indeterminate ? (
-            <View style={{ width: 8, height: 2, borderRadius: 1, ...corners(), backgroundColor: color.primaryForeground }} />
-          ) : props.checked ? (
-            <Icon name="check" size={11} tint={color.primaryForeground} />
-          ) : null}
-        </View>
-      }
-      hoverStyle={{ opacity: 0.92 }}
-      disabledStyle={{ opacity: 0.5 }}
-      style={[{ flexDirection: "row", alignItems: "center", gap: space.sm }, props.style ?? null]}
-    >
-      {props.label !== undefined ? (
-        <Text
-          style={{
-            fontSize: typeScale.base,
-            color: props.disabled ? color.mutedForeground : color.foreground,
-          }}
-        >
-          {props.label}
-        </Text>
-      ) : null}
-      {props.children}
-    </NativeCheckbox>
+      first={props.first}
+    />
+  );
+  if (props.testID === undefined && props.accessibilityLabel === undefined && props.style === undefined) return control;
+  return (
+    <View testID={props.testID} accessibilityLabel={props.accessibilityLabel} style={props.style}>
+      {control}
+    </View>
   );
 }

@@ -251,12 +251,14 @@ test("TUI: controlled demos respond through their real controls", async () => {
   const app = await open("./ComponentsCanvasHarness.tsx", { width: 1440, height: 2400 });
   await app.press("id:canvas-button-demo");
   await app.waitFor("text:按下 1 次");
-  expect(app.accessibility("id:canvas-checkbox-demo")?.checked).toBe("false");
-  await app.press("id:canvas-checkbox-demo");
-  expect(app.accessibility("id:canvas-checkbox-demo")?.checked).toBe("true");
-  expect(app.accessibility("id:canvas-switch-demo")?.checked).toBe("false");
-  await app.press("id:canvas-switch-demo");
-  expect(app.accessibility("id:canvas-switch-demo")?.checked).toBe("true");
+  // sg Checkbox/Switch have no testID; the preview's no-paint wrapper carries
+  // the testID and the role selector reaches the real control.
+  expect(app.accessibility("id:canvas-checkbox-demo >> role:checkbox")?.checked).toBe("false");
+  await app.press("id:canvas-checkbox-demo >> role:checkbox");
+  expect(app.accessibility("id:canvas-checkbox-demo >> role:checkbox")?.checked).toBe("true");
+  expect(app.accessibility("id:canvas-switch-demo >> role:switch")?.checked).toBe("false");
+  await app.press("id:canvas-switch-demo >> role:switch");
+  expect(app.accessibility("id:canvas-switch-demo >> role:switch")?.checked).toBe("true");
 });
 
 test("TUI: window overlays start closed and open via their real trigger", async () => {

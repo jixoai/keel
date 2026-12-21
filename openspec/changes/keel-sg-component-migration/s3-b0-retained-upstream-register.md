@@ -9,12 +9,29 @@ register was written on `sg-v1.8.1`; the separate `sg-v1.10.1` pin bump (PR
 current-state facts below. No migrations, no upstream actions. Historical
 B0-check facts remain marked as historical.
 
+**B2 upstream wait gate check (2026-12-21, before B2 commit; Owner decision
+Option 1 upstream waiting on `jixoai/nsh-solid-glass#115`):**
+`gh release list -R jixoai/nsh-solid-glass --limit 5` lists a newer release
+**`sg-v2.0.0`** (published 2026-12-21T11:06:21Z; annotated tag `377e407b…` →
+commit `20c26768…`): **breaking** shell layer unification (PR #116) plus
+edge-ramp clipping (#112) and scroll-gutter (#113) on top of `sg-v1.11.1`;
+release notes touch no B2 form component (combobox/inputs/select/checkbox/
+switch/radio-group/number-input/field are unchanged; theme unchanged; nsh
+0.10.1 unchanged). The pin stays **`sg-v1.11.1`** in B2 — no pin bump in this
+PR; a separate bump PR consumes `sg-v2.0.0` if the Owner decides. Open
+upstream issues include **#115** (`[P2][sg] Combobox: forward controlled
+query/filterable, free-text commit and a prefix slot (generic form parity)`,
+OPEN — the B2 waiting item), plus #110/#109/#108/#107/#106/#105/#104 (HUD
+family, unrelated) and #33/#32/#24. `git ls-remote --tags` failed once with a
+TLS error on the direct git call; tags/releases were verified via `gh release
+list`/`gh release view` and the issue view.
+
 ## 1. Version facts (time-stamped, not timeless)
 
 | Fact | Value | Verified how |
 |---|---|---|
 | **Pinned in this repo** (`third_party/nsh-solid-glass`) | **`sg-v1.11.1`** — annotated tag `f204efcb2dd65f9705570d3525b16a93c3ffa257` → commit `fa024ff69518d48e874895f877ec5c42d827245e` (pinned by PR `feat/sg-v1.11.0-bump`, retargeted from `sg-v1.11.0`; the prior `sg-v1.10.1` bump was `feat/sg-v1.10.0-bump`; B0 had pinned `sg-v1.8.1`, annotated tag `5ff83383…` → `312ad02…`) | `git submodule status`, `git ls-remote --tags`, `gh release view sg-v1.11.1` |
-| **Latest released upstream** | **`sg-v1.11.1`** — GitHub release published `2026-12-21T05:30:39Z` with 3 assets (`nsh-solid-glass-web.zip`, `nsh-solid-glass-macos-arm64.zip`, `SHA256SUMS.txt`); patch on `sg-v1.11.0` (upstream issue #100 shipped in v1.11.0 and closed/accepted) | `git ls-remote --tags`, `gh release list`, `gh release view sg-v1.11.1` |
+| **Latest released upstream** | **`sg-v2.0.0`** (published `2026-12-21T11:06:21Z`, recorded by the B2 gate check after `sg-v1.11.1`; **breaking** shell unification #116 + scroll gutter #113 + edge ramps #112, no B2 form component change; NOT pinned here — pin stays `sg-v1.11.1`, separate bump PR if consumed) — prior latest `sg-v1.11.1` published `2026-12-21T05:30:39Z` with 3 assets; patch on `sg-v1.11.0` (upstream issue #100 shipped in v1.11.0 and closed/accepted) | `gh release list -R jixoai/nsh-solid-glass`, `gh release view sg-v2.0.0`, `gh release view sg-v1.11.1` |
 | Between them | `sg-v1.11.0` — annotated tag `c6fd2ed5…` → commit `a12dd900…` (additive: `PageStack` clone anchor, `Command` props, Preview dialog variant, i18n scanner hardening; published 2026-12-21T02:49:03Z, prior pin); `sg-v1.10.1` — annotated tag `a2c4f8e8…` → commit `825d6e92…` (contrast + platform/layout follow-ups, published 2026-12-20T20:32:55Z); `sg-v1.10.0` — annotated tag `c22f7d11…` → commit `5b017d8d…` (Batch 2 editors/layout/nav + review follow-ups, published 2026-12-20T16:26:42Z); `sg-v1.9.0` — annotated tag `fb2e2dad…` → commit `f5f47d0c…` (Windows 11 Mica window-backdrop for NativeShell; tag-only, no GitHub release object at B0; v1.10.0/v1.10.1 notes record v1.9.0 PRs #93–#95). `sg-v1.10.1` is a patch on v1.10.0; `sg-v1.11.1` is a patch on v1.11.0 | `git ls-remote --tags`, `gh release view sg-v1.10.0`, `gh release view sg-v1.11.1` |
 | Prior releases | `sg-v1.8.0` `857d4e4c…` → `3d9a8ee0`; `sg-v1.7.2` `77eeaa85…` → `90f42330`; `sg-v1.7.1` `8c968d9e…` → `d1f16455`; `sg-v1.7.0` `54a343db…` → `66ab9724` | `git ls-remote --tags` |
 
@@ -142,10 +159,14 @@ migration candidate, still frozen and NOT migrated by B1–B4).
 | Component | Status | Decision |
 |---|---|---|
 | `toolbar` | **Published from `sg-v1.8.0` onward (pinned in `sg-v1.11.1`) and consumable** — `Toolbar`/`ToolbarGroup`/`ToolbarSeparator` + `MenuBar`/`MenuButton`/`Submenu` (`kit/toolbar.tsx`). No duplicate local family | **Wait/consume-later** (registered `waiting`): B4 migrates only `toolbar.tsx`'s bounded overflow-menu DropdownMenu dependency; a Toolbar-family migration follows the pin, not B4. Keel drafts no duplicate Toolbar family; only a priority/folding/overflow extension may be proposed if the released family lacks it |
-| any other family under active upstream work | none at B0 check | move to waiting register with “等上游版本/标签后再接，不 pin 未发布 commit” |
+| `combobox` | Keel `Combobox` (`items/value[]/onChange/multiple/query/onQueryChange/height/invalid/cleanable/prefix/suffix/a11y/testID/inputTestID/empty`; single product call site `screens/settings-credential.tsx` free-text credential-reference reader + inline `env`/`secret` kind slot; 6 additional searchable-Select sites migrated to the frozen Keel Combobox in B2) | On pinned `sg-v1.11.1` (and `sg-v2.0.0` per its notes) sg `Combobox` is strict over `nsh/base`: `items → {value,title,disabled}` (drops group/detail/icon), owns filtering (no `query`/`onQueryChange`/`filterable`), no free-text commit, hardcodes `prefix` to value chips (no prefix/suffix slot), no `renderItem`/`leading`. **Upstream issue `jixoai/nsh-solid-glass#115` (OPEN, P2)** — “Combobox: forward controlled query/filterable, free-text commit and a prefix slot (generic form parity)”, opened by Owner 2026-12-21 | **WAITING (frozen, no migration claimed)** — `scripts/kit-disposition.mjs` `WAITING` keyed by `combobox` with the issue link; `combobox.tsx` stays unchanged (current nsh/base implementation + its S2-A `solid-glass-lint-ignore standard-select` opt-out; no dual export, no paint). **Keel usage:** `web/src/screens/settings-credential.tsx` (free-text `env:NAME` commit + ToggleGroup prefix), `books/bots.tsx`/`accounts.tsx`/`teams.tsx`, `sandbox-grants.tsx`, `share-dialog.tsx`, `ComponentsPreview.tsx` (searchable single-select via frozen `Combobox`). **Acceptance after a tagged upstream release:** separate pin-bump PR; then `combobox.tsx` → thin adapter over sg `Combobox` forwarding controlled `query`/`onQueryChange`/`filterable`, free-text commit hook, `prefix`/`suffix` slots, `group`/`detail`/`icon`/`renderItem` parity; call sites/tests migrated; no Keel paint. Wording: “等上游版本/标签后再接，不 pin 未发布 commit”. |
+| any other family under active upstream work | none at B2 check beyond #115 (HUD #104–#110 unrelated) | move to waiting register with “等上游版本/标签后再接，不 pin 未发布 commit” |
 
-No S3 component is `waiting` for an unreleased tag. B0 records the register and
-the check; B1–B4 run the gate before starting/merging.
+No S3 component is `waiting` for an unreleased tag. On 2026-12-21 B2 moved
+`combobox` to `waiting` on the Owner's upstream issue #115 (so the live
+partition is consumed=17+, migrating=14, retained=5, waiting=2 with
+`toolbar`); the other 8 B2 components migrated on the pinned `sg-v1.11.1`. B0
+records the register and the check; B1–B4 run the gate before starting/merging.
 
 ### `sg-v1.11.1` pin effect on the register (bump landed; same 5 retained)
 
@@ -224,6 +245,16 @@ Before starting and before merging each B1–B4 PR:
    NOTICE/`SG_VERSION`/gates/theme equivalence), then the waiting batch
    consumes it. **B0 does not bump the pin and opens no upstream issue/PR or
    session message.**
+6. **B2 2026-12-21 result recorded here:** the gate listed `sg-v2.0.0` (breaking
+   shell unification; no form-component impact; pin kept `sg-v1.11.1`) and
+   open issue **#115** (Combobox controlled query/free-text/prefix). Owner
+   decision: **Option 1 upstream waiting** — `combobox` moved to `WAITING`
+   (frozen unchanged; S2-A lint opt-out remains as the single waiting
+   exception) and the other 8 B2 form components migrated on pinned
+   `sg-v1.11.1`. Lint exit gate: `--root web/src/ui/kit` clean after `select`
+   migrates (select opt-out removed) with the `combobox.tsx` opt-out masked as
+   the one waiting exception; `--root web` shows only the 2 recorded
+   open-intelligent hits.
 
 Commands used for this register (results in §1):
 

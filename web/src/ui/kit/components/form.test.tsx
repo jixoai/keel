@@ -27,15 +27,15 @@ test("TUI: C2 输入件——Field 三态与键入回读", async () => {
 test("TUI: C2 开关件——Switch / Checkbox / RadioGroup 状态切换", async () => {
   const app = await open("./harness-choice.tsx");
   await app.waitFor("text:重试=开");
-  await app.press("id:switch-retry");
+  await app.press("id:switch-retry >> role:switch");
   await app.waitFor("text:重试=关");
-  await app.press("id:switch-retry");
+  await app.press("id:switch-retry >> role:switch");
   await app.waitFor("text:重试=开");
 
   await app.waitFor("text:记住=关");
-  await app.press("id:check-remember");
+  await app.press("id:check-remember >> role:checkbox");
   await app.waitFor("text:记住=开");
-  await expect(app.press("id:check-disabled")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  await expect(app.press("id:check-disabled >> role:checkbox")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
 
   await app.waitFor("text:档位=中");
   await app.press("label:低");
@@ -49,8 +49,6 @@ test("TUI: C2 Select 选择与 Command 过滤选择", async () => {
   await app.waitFor("text:模型=无");
 
   // Select: the trigger opens the list; the disabled row is not choosable.
-  // (The native Select's press target is its trigger row, not the wrapper the
-  // testID lands on, so the trigger is found by its shown placeholder.)
   await app.press("text:请选择模型");
   await app.waitFor("text:deepseek-pro");
   await app.press("text:deepseek-pro");

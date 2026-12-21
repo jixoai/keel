@@ -219,7 +219,10 @@ rewrite, and no batch edits another batch's components or shell files.
   `skeleton`, `spinner`, `progress`, `kbd`, `label` (10)
 - **AND** B2 covers `checkbox`, `combobox`, `field`, `input`, `number-input`,
   `radio-group`, `select`, `switch`, `textarea` (9) plus the `input-group`
-  evaluation
+  evaluation (**delivered 2026-12-21:** 8 migrated on pinned `sg-v1.11.1`;
+  `combobox` moved to `waiting` on upstream `jixoai/nsh-solid-glass#115` —
+  frozen unchanged, no migration claimed, S2-A lint opt-out kept as the single
+  waiting exception; searchable Select sites use the frozen Keel `Combobox`)
 - **AND** B3 covers `breadcrumb`, `collapsible`, `scroll-area`, `segmented`,
   `tabs`, `table` (6) plus retained/waiting-interface verification
 - **AND** B4 covers `alert-dialog`, `command`, `context-menu`, `dialog`,
@@ -258,12 +261,14 @@ rewrite, and no batch edits another batch's components or shell files.
   import/registry/pages/theme/size/icon/alignment/table/preview/shards gates
   and `git diff --check`
 - **AND** consumer lint is scoped correctly: B0 is advisory with the 2 expected
-  raw kit hits (`select.tsx:32`, `combobox.tsx:33`) currently masked by S2-A's
+  raw kit hits (`select.tsx:32`, `combobox.tsx:33`) masked by S2-A's
   whole-file opt-out comments (documented in `s3-b0-lint-baseline.md`); B2's
-  exit gate removes those two kit opt-out comments and makes
-  `--root web/src/ui/kit` clean; `--root web` then shows only the 2 recorded
-  open-intelligent hits until the follow-up. Because `--root` takes one root,
-  the commands run as separate invocations.
+  exit gate (adjusted per Owner decision, 2026-12-21) removes `select.tsx`'s
+  opt-out when select migrates and makes `--root web/src/ui/kit` clean, while
+  `combobox` moved to WAITING on upstream `jixoai/nsh-solid-glass#115` so its
+  S2-A opt-out remains masked as the single waiting exception; `--root web`
+  then shows only the 2 recorded open-intelligent hits until the follow-up.
+  Because `--root` takes one root, the commands run as separate invocations.
 
 #### Scenario: B4 migrates toolbar's overflow dependency, not a legacy export
 
@@ -486,7 +491,9 @@ beyond verified exports, no untagged pin.
   drafts/retained, and
   `nav-stack` is upstream-covered (`NavStack`/`NavPage`/`createNavStack`;
   `PageHeader` still absent) and left the retained set with the pin bump (5
-  retained); any *other* active upstream family still moves
+  retained); **`combobox` is the one B2 `waiting` item** registered on upstream
+  `jixoai/nsh-solid-glass#115` (controlled query/filterable, free-text commit,
+  prefix slot; frozen unchanged); any *other* active upstream family still moves
   to the waiting register with “等上游版本/标签后再接，不 pin 未发布 commit”
 - **AND** no coverage is assumed beyond the verified exports of the pinned
   `sg-v1.11.1` and no waiting item is

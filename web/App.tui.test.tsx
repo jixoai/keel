@@ -111,7 +111,7 @@ test("TUI: project creation explains that this host cannot render the icon", asy
   await app.press("id:work-new-project");
   await app.waitFor("text:项目说明");
   await app.waitFor(`id:project-member-${botId}`);
-  await app.press(`id:project-member-${botId}`);
+  await app.press(`id:project-member-${botId} >> role:checkbox`);
   await app.waitFor("text:1 位");
   await app.type("id:project-name", "项目成员旅程");
   // The TUI host has no offscreen canvas: the product keeps the text input but
@@ -389,7 +389,7 @@ test("TUI: 逐字预览开关", async () => {
   await app.waitFor("id:settings-page");
   await openSettingsSection(app, "general");
   await app.waitFor("text:逐字预览 开");
-  await app.press("label:切换逐字预览");
+  await app.press("id:settings-partials >> role:switch");
   await app.waitFor("text:逐字预览 关");
   expect(app.texts()).toContain("逐字预览 关");
 });

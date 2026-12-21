@@ -877,19 +877,14 @@ function GeneralSection() {
       <Card testID="settings-general">
         <CardHeader title="通用" description="会话的阅读偏好；只影响这台设备的界面，不进模型配置。" />
         <CardContent>
-          <Field
-            orientation="horizontal"
-            hint="回答生成时逐字显示；关闭后整段回复完成才出现。运行中的任务不受影响，下一次生成按新设置进行。"
-          >
-            <Switch
-              checked={store.showPartials()}
-              onChange={(checked) => void store.setPartials(checked)}
-              label={`逐字预览 ${store.showPartials() ? "开" : "关"}`}
-              accessibilityLabel="切换逐字预览"
-              testID="settings-partials"
-              style={touchStyle()}
-            />
-          </Field>
+          <Switch
+            checked={store.showPartials()}
+            onChange={(checked) => void store.setPartials(checked)}
+            label={`逐字预览 ${store.showPartials() ? "开" : "关"}`}
+            detail="回答生成时逐字显示；关闭后整段回复完成才出现。运行中的任务不受影响，下一次生成按新设置进行。"
+            accessibilityLabel="切换逐字预览"
+            testID="settings-partials"
+          />
         </CardContent>
       </Card>
     </View>
@@ -1317,7 +1312,6 @@ function AppearanceSection() {
             onChange={(value) => applyAppearance(value as Appearance)}
             accessibilityLabel={t("settings.appearance.preference")}
             testID="settings-appearance-preference"
-            optionStyle={touchStyle()}
           />
         </Field>
         <Field
@@ -1334,7 +1328,6 @@ function AppearanceSection() {
             onChange={(value) => applyLocale(value as LocalePreference)}
             accessibilityLabel={t("settings.language.title")}
             testID="settings-language-preference"
-            optionStyle={touchStyle()}
           />
         </Field>
       </CardContent>
@@ -2817,7 +2810,6 @@ function ProviderConfigDialog() {
               value={editorId()}
               placeholder="s2api"
               size="field"
-              height={fieldHeightProp()}
               onChange={(value) => {
                 editorId.set(value);
                 editorIdError.set(null);
@@ -2831,7 +2823,6 @@ function ProviderConfigDialog() {
               value={editorName()}
               placeholder="例如 S2API"
               size="field"
-              height={fieldHeightProp()}
               onChange={(value) => editorName.set(value)}
             />
           </Field>
@@ -2840,7 +2831,6 @@ function ProviderConfigDialog() {
               testID="provider-config-protocol"
               accessibilityLabel="接口协议"
               size="field"
-              height={fieldHeightProp()}
               items={API_PROTOCOLS.map((item) => ({ ...item, title: protocolLabel(item.value) }))}
               value={editorApiType()}
               placeholder="选择协议"
@@ -2861,7 +2851,6 @@ function ProviderConfigDialog() {
               value={editorBaseUrl()}
               placeholder="https://…"
               size="field"
-              height={fieldHeightProp()}
               onChange={(value) => {
                 editorBaseUrl.set(value);
                 editorBaseUrlError.set(null);
@@ -4414,7 +4403,6 @@ function ProviderAddEndpointStep() {
               testID="provider-add-protocol"
               accessibilityLabel="接口协议"
               size="field"
-              height={fieldHeightProp()}
               items={API_PROTOCOLS.map((item) => ({ ...item, title: protocolLabel(item.value) }))}
               value={providerAddApiType()}
               placeholder="选择协议"
@@ -4442,7 +4430,6 @@ function ProviderAddEndpointStep() {
           placeholder="https://…"
           invalid={!!providerAddBaseUrlError()}
           size="field"
-          height={fieldHeightProp()}
           onChange={(value) => {
             providerAddBaseUrl.set(value);
             providerAddBaseUrlError.set(null);
@@ -4533,7 +4520,6 @@ function ProviderAddCredentialStep() {
             value={providerAddId()}
             placeholder="例如 local-gateway"
             size="field"
-            height={fieldHeightProp()}
             invalid={!!providerAddIdError()}
             disabled={providerAddFlowBusy() || store.settingsSaving()}
             onChange={(value) => {
@@ -4549,7 +4535,6 @@ function ProviderAddCredentialStep() {
             value={providerAddName()}
             placeholder="例如 Local Gateway"
             size="field"
-            height={fieldHeightProp()}
             disabled={providerAddFlowBusy() || store.settingsSaving()}
             onChange={(value) => providerAddName.set(value)}
           />
@@ -4662,7 +4647,6 @@ function ProviderAddDiscoverStep() {
           value={providerAddSeedModel()}
           placeholder="例如 deepseek-v4.1-flash"
           size="field"
-          height={fieldHeightProp()}
           onChange={(value) => providerAddSeedModel.set(value)}
         />
       </Field>
@@ -4772,7 +4756,6 @@ function ProviderAddModelsStep() {
           value={providerAddModelQuery()}
           placeholder="搜索模型 ID 或上游显示名…"
           size="field"
-          height={fieldHeightProp()}
           onChange={(value) => providerAddModelQuery.set(value)}
         />
       </If>
@@ -4936,7 +4919,6 @@ function ProviderAddCapabilityPanel() {
                     value={draft().contextWindow !== undefined ? String(draft().contextWindow) : ""}
                     placeholder="例如 128000"
                     size="field"
-                    height={fieldHeightProp()}
                     onChange={(value) => {
                       const text = value.trim();
                       const parsed = Number(text);
@@ -4953,7 +4935,6 @@ function ProviderAddCapabilityPanel() {
                     value={draft().maxOutputTokens !== undefined ? String(draft().maxOutputTokens) : ""}
                     placeholder="例如 8192"
                     size="field"
-                    height={fieldHeightProp()}
                     onChange={(value) => {
                       const text = value.trim();
                       const parsed = Number(text);
@@ -5327,7 +5308,6 @@ function FlagRow(props: { testID: string; label: string; checked: boolean; onCha
         checked={props.checked}
         onChange={props.onChange}
         label={props.label}
-        size="sm"
         accessibilityLabel={props.label}
       />
     </View>
@@ -5515,7 +5495,6 @@ function ModelMetadataDialog() {
             checked={modelEditorFree()}
             onChange={(checked) => modelEditorFree.set(checked)}
             label="免费 / 零价"
-            size="sm"
             accessibilityLabel="标记为免费或零价"
           />
           <Button
@@ -5819,7 +5798,6 @@ function ChangeDefaultDialog() {
             testID="default-provider"
             accessibilityLabel="默认服务商"
             size="field"
-            height={fieldHeightProp()}
             items={providers().map((provider) => ({
               value: provider.id,
               title: providerNameOf(provider),
@@ -5843,7 +5821,6 @@ function ChangeDefaultDialog() {
             testID="default-model"
             accessibilityLabel="默认模型"
             size="field"
-            height={fieldHeightProp()}
             items={modelItems()}
             value={replaceModelId()}
             disabled={modelItems().length === 0}
@@ -5858,7 +5835,6 @@ function ChangeDefaultDialog() {
             testID="default-reasoning"
             accessibilityLabel="默认思考档"
             size="field"
-            height={fieldHeightProp()}
             items={reasoningItems()}
             value={replaceReasoning()}
             disabled={reasoningItems().length <= 1}
@@ -6302,7 +6278,6 @@ export function SecretsSection() {
                   maxLength={128}
                   disabled={!available()}
                   size="field"
-                  height={fieldHeightProp()}
                 />
               </Field>
               <Field label={t("settings.secrets.form.value")} hint={t("settings.secrets.form.valueHint")}>
@@ -6316,7 +6291,6 @@ export function SecretsSection() {
                   maxLength={4096}
                   disabled={!available()}
                   size="field"
-                  height={fieldHeightProp()}
                 />
               </Field>
             </FieldGroup>
@@ -7544,7 +7518,6 @@ function UpdateCard() {
                             value={updateMirrorDraft()}
                             placeholder="https://gh-proxy.com"
                             size="field"
-                            height={fieldHeightProp()}
                             onChange={(value) => updateMirrorDraft.set(value)}
                           />
                         </Field>
@@ -7558,7 +7531,6 @@ function UpdateCard() {
                             value={updateManifestDraft()}
                             placeholder="https://github.com/jixoai/keel/releases/latest"
                             size="field"
-                            height={fieldHeightProp()}
                             onChange={(value) => updateManifestDraft.set(value)}
                           />
                         </Field>

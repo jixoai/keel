@@ -121,6 +121,7 @@
       "src/surfaces/registry.test.ts",
       "src/surfaces/speech/components/components.test.tsx",
       "src/ui/kit/components/alignment.test.tsx",
+      "src/ui/kit/components/b2-forms.test.tsx",
       "src/ui/kit/components/motion.test.tsx",
       "src/ui/kit/components/overlay.test.tsx",
       "src/ui/kit/components/p0.test.tsx",

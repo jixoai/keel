@@ -290,7 +290,6 @@ export function GroupsPage() {
             placeholder={t("identity.accounts.searchGroups")}
             accessibilityLabel={t("identity.accounts.searchGroups")}
             size="field"
-            height={fieldHeightProp()}
           />
         </SheetHead>
         <If when={identityAccess.groupsLoading() && all().length === 0}>
@@ -657,7 +656,6 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
             placeholder={t("identity.groups.searchCapabilitiesKey")}
             accessibilityLabel={t("identity.groups.searchCapabilities")}
             size="field"
-            height={fieldHeightProp()}
             style={{ width: isMobile() ? column.scopeWide : column.fieldMax }}
           />
         }
@@ -1218,7 +1216,6 @@ function LedgerSheet() {
               checked={confirmHighRisk()[change().key] === true}
               onChange={(checked) => confirmHighRisk.update((map) => ({ ...map, [change().key]: checked }))}
               label={t("identity.groups.confirmHighRisk", { target: target() })}
-              style={touchStyle()}
             />
           );
         }}
@@ -1371,7 +1368,6 @@ function AddMemberDialog(props: { groupId: string }) {
         placeholder={t("identity.group.members.search")}
         accessibilityLabel={t("identity.group.members.search")}
         size="field"
-        height={fieldHeightProp()}
       />
       <If when={rows().length === 0}>
         <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("identity.group.members.none")}</Text>
@@ -1485,7 +1481,6 @@ function CreateGroupDialog() {
           placeholder={t("identity.group.create.namePlaceholder")}
           accessibilityLabel={t("identity.group.create.name")}
           size="field"
-          height={fieldHeightProp()}
         />
       </Field>
       <Field label={t("identity.group.presets.title")} hint={t("identity.group.presets.copyNote")}>
@@ -1595,7 +1590,6 @@ function CopyGroupDialog(props: { groupId: string }) {
           onChange={(value) => name.set(value)}
           accessibilityLabel={t("identity.groups.copyName")}
           size="field"
-          height={fieldHeightProp()}
         />
       </Field>
       <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>

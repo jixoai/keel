@@ -21,7 +21,7 @@ import {
   InputGroupButton,
   InputGroupInput,
   Segmented,
-  Select,
+  ToggleGroup,
   type SelectItem,
   corners,
   lineHeight,} from "../ui/kit";
@@ -305,19 +305,19 @@ export function CredentialField(props: {
             invalid={props.invalid}
             cleanable={false}
             prefix={
-              <Select
-                testID={`${testID()}-kind`}
-                accessibilityLabel={t("settings.credential.kindA11y")}
-                items={[
-                  { value: "env", title: "env" },
-                  { value: "secret", title: "secret" },
-                ]}
-                value={kind()}
-                disabled={props.disabled}
-                size="field"
-                variant="ghost"
-                onChange={(value) => setKind(value === "secret" ? "secret" : "env")}
-              />
+              <View style={{ height: "100%", justifyContent: "center" }}>
+                <ToggleGroup
+                  testID={`${testID()}-kind`}
+                  accessibilityLabel={t("settings.credential.kindA11y")}
+                  options={[
+                    { value: "env", label: "env" },
+                    { value: "secret", label: "secret" },
+                  ]}
+                  value={kind()}
+                  disabled={props.disabled}
+                  onChange={(value) => setKind(value === "secret" ? "secret" : "env")}
+                />
+              </View>
             }
           />
         )}

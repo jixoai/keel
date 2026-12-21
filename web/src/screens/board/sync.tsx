@@ -648,7 +648,6 @@ function SyncEnabledSwitch() {
             }
             void boardStore.setSyncEnabled(true);
           }}
-          style={touchStyle()}
         />
         <Text style={{ fontSize: typeScale.sm, color: enabled() ? color.foreground : color.mutedForeground }}>
           {enabled() ? t("board.sync.entry.enabled") : t("board.sync.entry.disabled")}
