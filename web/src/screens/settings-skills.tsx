@@ -58,7 +58,7 @@ import {
   radius,
   column,
   corners,} from "../ui/kit";
-import { fieldHeightProp, isMobile, touchStyle } from "./books/common";
+import { isMobile, touchStyle } from "./books/common";
 
 // ---- form state (module-level, like the other settings sections) ----------
 
@@ -599,7 +599,6 @@ export function SkillsSection() {
                   checked={installAllowUntrusted()}
                   onChange={(checked) => installAllowUntrusted.set(checked)}
                   label={`允许未信任源 ${installAllowUntrusted() ? "是" : "否"}`}
-                  accessibilityLabel="允许从未信任源安装"
                 />
               </Field>
             </FieldGroup>

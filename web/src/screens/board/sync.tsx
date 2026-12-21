@@ -629,18 +629,12 @@ function SyncEnabledSwitch() {
         testID="board-sync-switch-row"
         style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: space.sm, paddingBottom: space.sm }}
       >
-        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>
-          {t("board.sync.switch.label")}
-        </Text>
         <Switch
           testID="board-sync-enabled-switch"
           checked={enabled()}
           disabled={busy()}
-          accessibilityLabel={
-            enabled()
-              ? t("board.sync.switch.onA11y")
-              : t("board.sync.switch.offA11y")
-          }
+          label={t("board.sync.switch.label")}
+          first
           onChange={(checked) => {
             if (!checked) {
               syncSwitchConfirm.set(true);

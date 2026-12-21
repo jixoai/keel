@@ -50,7 +50,7 @@ import {
   type SelectItem,
   radius,
   corners,} from "../ui/kit";
-import { fieldHeightProp, isMobile, touchStyle } from "./books/common";
+import { isMobile, touchStyle } from "./books/common";
 
 // ---- the draft (module-level, like every other settings section) ----------
 

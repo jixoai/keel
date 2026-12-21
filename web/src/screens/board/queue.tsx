@@ -65,7 +65,7 @@ import {
 import { store } from "../../data/store";
 import { can } from "../../data/permissions";
 import { workNavigation } from "../../data/work-navigation";
-import { copyText, fieldHeightProp, isMobile, PageEmpty, PressRow, StateNote, touchStyle } from "../books/common";
+import { copyText, isMobile, PageEmpty, PressRow, StateNote, touchStyle } from "../books/common";
 import {
   boardDialog,
   channelManageOpen,

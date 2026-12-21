@@ -253,7 +253,7 @@ import {
 } from "./settings-nav";
 import { SkillsSection } from "./settings-skills";
 import { StorageSection, loadStorageSection } from "./settings-storage";
-import { BOOK_TOUCH_PX, LiveBadge, PressRow, fieldHeightProp, isMobile, touchSquare, touchStyle } from "./books/common";
+import { BOOK_TOUCH_PX, LiveBadge, PressRow, isMobile, touchSquare, touchStyle } from "./books/common";
 import { managementDoors } from "./books/management";
 import { pluginSlots, runDataAction, type PluginActionHandlers } from "../plugins";
 import { PluginActionButtons, PluginSettingsSections } from "../plugins/slots";
@@ -882,7 +882,6 @@ function GeneralSection() {
             onChange={(checked) => void store.setPartials(checked)}
             label={`逐字预览 ${store.showPartials() ? "开" : "关"}`}
             detail="回答生成时逐字显示；关闭后整段回复完成才出现。运行中的任务不受影响，下一次生成按新设置进行。"
-            accessibilityLabel="切换逐字预览"
             testID="settings-partials"
           />
         </CardContent>
@@ -2865,7 +2864,6 @@ function ProviderConfigDialog() {
               editorCredentialError.set(null);
             }}
             label="本机服务，无需密钥"
-            accessibilityLabel="本机服务无需密钥"
             disabled={store.settingsSaving()}
           />
           <If when={!editorNoKey()}>
@@ -4453,7 +4451,6 @@ function ProviderAddEndpointStep() {
               providerAddBaseUrlError.set(null);
             }}
             label="仍然使用相同地址"
-            accessibilityLabel="确认仍然使用相同服务地址"
           />
         </Notice>
       </If>
@@ -4577,7 +4574,6 @@ function ProviderAddCredentialStep() {
           providerAddCredentialError.set(null);
         }}
         label="本机服务，无需密钥"
-        accessibilityLabel="本机服务无需密钥"
         disabled={providerAddFlowBusy() || store.settingsSaving()}
       />
       <If when={!providerAddNoKey()}>
@@ -4782,7 +4778,6 @@ function ProviderAddModelsStep() {
                     testID={`provider-add-model-${modelId()}`}
                     checked={selected().includes(modelId())}
                     label={probeModelLabel(row(), modelId())}
-                    accessibilityLabel={`选择模型 ${probeModelLabel(row(), modelId())}`}
                     onChange={(checked) => toggleProviderAddModel(modelId(), checked)}
                   />
                   <If when={probeModelLabel(row(), modelId()) !== modelId()}>
@@ -5308,7 +5303,6 @@ function FlagRow(props: { testID: string; label: string; checked: boolean; onCha
         checked={props.checked}
         onChange={props.onChange}
         label={props.label}
-        accessibilityLabel={props.label}
       />
     </View>
   );
@@ -5495,7 +5489,6 @@ function ModelMetadataDialog() {
             checked={modelEditorFree()}
             onChange={(checked) => modelEditorFree.set(checked)}
             label="免费 / 零价"
-            accessibilityLabel="标记为免费或零价"
           />
           <Button
             testID="model-pricing-clear"

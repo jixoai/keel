@@ -10,12 +10,16 @@
 //   and `first` are sg additions (forwarded).
 // - `children` is removed (0 product call sites; rich labels migrated to
 //   sector call-site content where needed).
-// - `accessibilityLabel` and `testID`: sg's row exposes neither. A no-paint
-//   `View` wrapper carries `testID` and any custom `accessibilityLabel`
-//   (layout-free: no colour/surface/ink/radius/shadow/geometry). The wrapper's
-//   node is a labelled container around sg's native checkbox role.
-// - `style` is removed (8 call sites passed touch/layout here): sg's 34pt row
-//   and its own touch behavior apply; accepted phone delta recorded.
+// - `testID`: sg's row exposes no testID. A no-paint `View` wrapper carries
+//   only `testID` (and caller layout `style`); it carries no accessibility
+//   label, so the native checkbox role is the one accessible node.
+// - `accessibilityLabel`: removed. sg GlassCheckbox names the role from its
+//   visible `label` only (it has no accessibilityLabel prop), so the visible
+//   label is the accessible name. Custom names that differed from the visible
+//   label are dropped to the visible name; upstream parity request recorded in
+//   the B2 register/evidence residuals.
+// - `style` carries caller layout only on the wrapper; sg's 34pt row and its
+//   own touch behavior apply; accepted phone delta recorded.
 //
 // Deleted: the Keel box paint (glassPrimary/glassGroove, 16px indicator,
 // check/dash glyphs, hover/disabled styles) and the Keel label Text.
@@ -31,7 +35,6 @@ export function Checkbox(props: {
   label?: string;
   detail?: string;
   first?: boolean;
-  accessibilityLabel?: string;
   testID?: string;
   style?: ViewStyle;
 }) {
@@ -47,9 +50,9 @@ export function Checkbox(props: {
       first={props.first}
     />
   );
-  if (props.testID === undefined && props.accessibilityLabel === undefined && props.style === undefined) return control;
+  if (props.testID === undefined && props.style === undefined) return control;
   return (
-    <View testID={props.testID} accessibilityLabel={props.accessibilityLabel} style={props.style}>
+    <View testID={props.testID} style={props.style}>
       {control}
     </View>
   );

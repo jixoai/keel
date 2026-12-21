@@ -541,7 +541,6 @@ export const EXCLUDED_KIT_EXPORTS: Record<string, string> = {
   SelectItem: "Type alias declared by web/src/ui/kit/components/select.tsx; no runtime value or renderer.",
   SheetSide: "Type alias declared by web/src/ui/kit/components/sheet.tsx; no runtime value or renderer.",
   ControlSize: "Type alias declared by web/src/ui/kit/components/styles.tsx; no runtime value or renderer.",
-  SwitchSize: "Type alias declared by web/src/ui/kit/components/switch.tsx; no runtime value or renderer.",
   ToggleSize: "Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.",
   ToggleVariant: "Type alias declared by web/src/ui/kit/components/toggle.tsx; no runtime value or renderer.",
   NavPageSlot: "Type alias declared by web/src/ui/kit/components/nav-stack.tsx; no runtime value or renderer.",

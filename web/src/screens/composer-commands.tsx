@@ -321,7 +321,6 @@ function CommandFieldControl(props: {
           checked={value() === true}
           disabled={props.disabled}
           label={value() === true ? "开" : "关"}
-          accessibilityLabel={field().label}
           onChange={(next) => props.onChange(next)}
         />
       </If>

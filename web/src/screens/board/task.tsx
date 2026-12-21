@@ -1303,7 +1303,6 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
                   checked={needsPicked().includes(entry().id)}
                   disabled={!needsPicked().includes(entry().id) && needsPicked().length >= 20}
                   label={`#${entry().id} ${(entry().message?.text.split("\n")[0] ?? "").slice(0, 48)}`}
-                  accessibilityLabel={t("board.task.dialog.needA11y", { id: entry().id })}
                   onChange={() => toggle(entry().id)}
                 />
               )}

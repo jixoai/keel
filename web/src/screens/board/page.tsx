@@ -570,7 +570,6 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
             testID="board-new-task-claim"
             checked={newTaskClaim()}
             label={t("board.newTask.claimNow")}
-            accessibilityLabel={t("board.newTask.claimNow")}
             onChange={(checked) => newTaskClaim.set(checked)}
           />
           <If when={newTaskNeeds().length > 0}>
@@ -597,7 +596,6 @@ function NewTaskSheet(props: { onCreated: (id: string) => void }) {
                       checked={newTaskNeeds().includes(entry().id)}
                       disabled={!newTaskNeeds().includes(entry().id) && newTaskNeeds().length >= 20}
                       label={`#${entry().id} ${(entry().message?.text.split("\n")[0] ?? "").slice(0, 40)}`}
-                      accessibilityLabel={t("board.newTask.needA11y", { id: entry().id })}
                       onChange={(checked) =>
                         newTaskNeeds.update((list) =>
                           checked ? [...list.filter((value) => value !== entry().id), entry().id] : list.filter((value) => value !== entry().id),

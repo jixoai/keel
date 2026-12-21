@@ -689,7 +689,6 @@ function ProjectCreateSheet() {
                 testID={`project-member-${source()!.bot!.id}`}
                 checked={memberIds().includes(source()!.bot!.id)}
                 label={source()!.bot!.name}
-                accessibilityLabel={`项目成员 ${source()!.bot!.name}`}
                 onChange={(checked) => setBotMember(source()!.bot!.id, checked)}
               />
             ) : null}
@@ -699,7 +698,6 @@ function ProjectCreateSheet() {
                   testID={`project-member-${bot().botId}`}
                   checked={memberIds().includes(bot().botId)}
                   label={bot().name}
-                  accessibilityLabel={`项目成员 ${bot().name}`}
                   onChange={(checked) => setBotMember(bot().botId, checked)}
                 />
               )}

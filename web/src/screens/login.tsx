@@ -27,7 +27,7 @@ import { Button, Card, CardContent, CardHeader, Empty, Field, Input, Spinner, co
   corners,
   overlay,} from "../ui/kit";
 import { store } from "../data/store";
-import { fieldHeightProp, touchStyle } from "./books/common";
+import { touchStyle } from "./books/common";
 
 /** One quiet strip above the form: a success/notice or a refusal that belongs
  * to the whole gate rather than one field. */

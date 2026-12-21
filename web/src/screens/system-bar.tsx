@@ -224,7 +224,6 @@ function SoundSettingsDialog() {
             checked={soundPreferences().enabled}
             onChange={(checked) => setSoundEnabled(checked)}
             label={`提示音 ${soundPreferences().enabled ? "开" : "关"}`}
-            accessibilityLabel="切换审批提示音"
           />
         </View>
         <View style={{ flexDirection: "column", gap: space.sm }}>

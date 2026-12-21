@@ -17,7 +17,9 @@
 //   (`width: column.x`, `flex: 1`) stay caller-owned layout only.
 // - `error`: a string paints sg's destructive edge; `invalid` boolean maps to
 //   sg `error` when no message is given (edge only — sg Select renders no
-//   error text row; the enclosing Field renders the message).
+//   error text row; the enclosing Field renders the message). The edge-only
+//   sentinel is a single space (sg tests `Boolean(props.error)`, so the edge
+//   paints without rendering any text; no hardcoded English "Invalid").
 // - `disabled`/`open`/`onOpenChange` (sg boolean)/`testID`/`style` forward.
 // - `accessibilityLabel` is required by sg (all 54 product call sites pass
 //   one).
@@ -77,7 +79,7 @@ export function Select(props: {
       onChange={(value) => props.onChange?.(value)}
       placeholder={props.placeholder ?? "请选择"}
       accessibilityLabel={props.accessibilityLabel}
-      error={props.error ?? (props.invalid ? "Invalid" : undefined)}
+      error={props.error ?? (props.invalid ? " " : undefined)}
       disabled={props.disabled}
       size={props.size === "sm" ? "sm" : "md"}
       open={props.open}

@@ -10,17 +10,24 @@
 //   sg additions (forwarded).
 // - `size` is removed (2 product `size="sm"` sites dropped; sg has one row).
 // - `children` is removed (0 product call sites).
-// - `accessibilityLabel` and `testID`: sg's row exposes neither. A no-paint
-//   `View` wrapper carries `testID` and any custom `accessibilityLabel`
-//   (layout-free; the sg row keeps its own switch role and accessible name).
+// - `testID`: sg's row exposes no testID. A no-paint `View` wrapper carries
+//   only `testID` (and caller layout `style`); it carries no accessibility
+//   label, so the native switch role is the one accessible node.
+// - `accessibilityLabel`: removed. sg GlassSwitch names the role from its
+//   visible `label` only (it has no accessibilityLabel prop), so the visible
+//   label is the accessible name. Label-less product Switch sites gained a
+//   visible label from existing i18n copy (board watcher/schedule action,
+//   board sync row) or count as standalone rows with `first`; custom names
+//   that differed are dropped to the visible name and recorded as an upstream
+//   parity request.
+// - `first`: forwarded; standalone action-row switches pass `first={true}` so
+//   sg's row divider is not painted above a trailing switch.
 // - `style` is forwarded to the wrapper (caller layout only; 5 sites passed
 //   `touchStyle()` — layout minHeight, no paint).
 //
 // Deleted: the Keel track/thumb paint (glassPrimary/glassGroove/glassKnob,
 // 28/32px geometry, translate transform, hover/disabled styles) and the old
 // label Text.
-export type SwitchSize = "sm" | "default";
-
 import type { ViewStyle } from "nsh";
 import { View } from "nsh";
 import { Switch as GlassSwitch } from "../../solid-glass";
@@ -32,7 +39,6 @@ export function Switch(props: {
   label?: string;
   detail?: string;
   first?: boolean;
-  accessibilityLabel?: string;
   testID?: string;
   style?: ViewStyle;
 }) {
@@ -46,9 +52,9 @@ export function Switch(props: {
       first={props.first}
     />
   );
-  if (props.testID === undefined && props.accessibilityLabel === undefined && props.style === undefined) return control;
+  if (props.testID === undefined && props.style === undefined) return control;
   return (
-    <View testID={props.testID} accessibilityLabel={props.accessibilityLabel} style={props.style}>
+    <View testID={props.testID} style={props.style}>
       {control}
     </View>
   );
