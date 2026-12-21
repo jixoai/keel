@@ -1,5 +1,5 @@
 {
-  "codeCommit": "9c11807134c9c384da7099b2f6daa0e941492d2a",
+  "codeCommit": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
   "baseCommit": "7bcdd84634e53144384ee632c629195e868a2cbf",
   "sourceDirtyAtCapture": [],
   "builds": {
@@ -11,9 +11,9 @@
       }
     },
     "after": {
-      "commit": "9c11807134c9c384da7099b2f6daa0e941492d2a",
+      "commit": "700a0881f9fa63af9df4978e4869bfbd52e891c5",
       "package": {
-        "sha256": "57753d8e7bfe8b4b9cf29bda0981b199b99e16241278b8ccf954d42d4534f610",
+        "sha256": "818a407cc144429650f0d9ca6ce900aa969dd5410ba10922962bbac3e4b37ff9",
         "files": 83
       }
     }
@@ -48,169 +48,151 @@
       "board-sync",
       "board-automation",
       "identity",
+      "identity-groups",
+      "account-create-bot",
+      "groups-create",
+      "team-create",
+      "bot-work",
       "records",
       "kit"
     ]
   },
   "visual": [
     {
-      "file": "web/kit/ComponentsPreview.tsx",
-      "screens": [
-        "kit"
-      ],
-      "before": "shots/before/matrix/kit-1024-dark-zh.png",
-      "after": "shots/after/matrix/kit-1024-dark-zh.png",
-      "note": "Matrix rows for kit at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit 1024 dark zh.",
-      "registrant": "wedge1",
-      "date": "2026-12-21"
-    },
-    {
       "file": "web/kit/kit-manifest.tsx",
       "screens": [
-        "kit"
+        "kit-select"
       ],
-      "before": "shots/before/matrix/kit-1024-dark-zh.png",
-      "after": "shots/after/matrix/kit-1024-dark-zh.png",
-      "note": "Matrix rows for kit at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit 1024 dark zh.",
+      "before": "shots/before/kit/select-1024-dark-zh.png",
+      "after": "shots/after/kit/select-1024-dark-zh.png",
+      "note": "Captured pair for kit-select (kit-select); representative kit component card at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
-    },
-    {
-      "file": "web/kit/preview/components-canvas.tsx",
-      "screens": [
-        "kit"
-      ],
-      "before": "shots/before/matrix/kit-1024-dark-zh.png",
-      "after": "shots/after/matrix/kit-1024-dark-zh.png",
-      "note": "Matrix rows for kit at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit 1024 dark zh.",
-      "registrant": "wedge1",
-      "date": "2026-12-21"
-    },
-    {
-      "file": "web/kit/preview/preview-manifest.tsx",
-      "screens": [
-        "kit"
-      ],
-      "before": "shots/before/matrix/kit-1024-dark-zh.png",
-      "after": "shots/after/matrix/kit-1024-dark-zh.png",
-      "note": "Matrix rows for kit at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit 1024 dark zh.",
-      "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/board/automation.tsx",
       "screens": [
+        "board-automation-switch",
         "board-automation"
       ],
-      "before": "shots/before/matrix/board-automation-1024-dark-zh.png",
-      "after": "shots/after/matrix/board-automation-1024-dark-zh.png",
-      "note": "Matrix rows for board-automation at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board-automation 1024 dark zh.",
+      "before": "shots/before/harness/board-automation-switch-1024-zh.png",
+      "after": "shots/after/harness/board-automation-switch-1024-zh.png",
+      "note": "Captured pair for board-automation-switch (board-automation-switch, board-automation); representative harness state at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/board/page.tsx",
       "screens": [
-        "board"
+        "board-new-task"
       ],
-      "before": "shots/before/matrix/board-1024-dark-zh.png",
-      "after": "shots/after/matrix/board-1024-dark-zh.png",
-      "note": "Matrix rows for board at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board 1024 dark zh.",
+      "before": "shots/before/harness/board-new-task-1024-zh.png",
+      "after": "shots/after/harness/board-new-task-1024-zh.png",
+      "note": "Captured pair for board-new-task (board-new-task); representative harness state at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/board/queue.tsx",
       "screens": [
-        "board"
+        "board-filter"
       ],
-      "before": "shots/before/matrix/board-1024-dark-zh.png",
-      "after": "shots/after/matrix/board-1024-dark-zh.png",
-      "note": "Matrix rows for board at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board 1024 dark zh.",
+      "before": "shots/before/harness/board-filter-1024-zh.png",
+      "after": "shots/after/harness/board-filter-1024-zh.png",
+      "note": "Captured pair for board-filter (board-filter); representative harness state at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/board/sync.tsx",
       "screens": [
-        "board-sync"
+        "board-sync-switch"
       ],
-      "before": "shots/before/matrix/board-sync-1024-dark-zh.png",
-      "after": "shots/after/matrix/board-sync-1024-dark-zh.png",
-      "note": "Matrix rows for board-sync at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board-sync 1024 dark zh.",
+      "before": "shots/before/harness/board-sync-switch-1024-zh.png",
+      "after": "shots/after/harness/board-sync-switch-1024-zh.png",
+      "note": "Captured pair for board-sync-switch (board-sync-switch); representative harness state at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/board/task.tsx",
       "screens": [
+        "board-needs",
         "board-task"
       ],
-      "before": "shots/before/matrix/board-task-1024-dark-zh.png",
-      "after": "shots/after/matrix/board-task-1024-dark-zh.png",
-      "note": "Matrix rows for board-task at 390/768/1024/1440 x light/dark (zh-CN); representative pair is board-task 1024 dark zh.",
+      "before": "shots/before/harness/board-needs-1024-zh.png",
+      "after": "shots/after/harness/board-needs-1024-zh.png",
+      "note": "Captured pair for board-needs (board-needs, board-task); representative harness state at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",
       "screens": [
-        "identity",
-        "records"
+        "account-create-bot",
+        "identity"
       ],
-      "before": "shots/before/matrix/records-1024-dark-zh.png",
-      "after": "shots/after/matrix/records-1024-dark-zh.png",
-      "note": "Matrix rows for identity, records at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records 1024 dark zh.",
+      "before": "shots/before/matrix/account-create-bot-1024-dark-zh.png",
+      "after": "shots/after/matrix/account-create-bot-1024-dark-zh.png",
+      "note": "Captured pair for account-create-bot (account-create-bot, identity); representative matrix route at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/books/bots.tsx",
       "screens": [
-        "identity",
-        "records"
+        "bot-work"
       ],
-      "before": "shots/before/matrix/records-1024-dark-zh.png",
-      "after": "shots/after/matrix/records-1024-dark-zh.png",
-      "note": "Matrix rows for identity, records at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records 1024 dark zh.",
+      "before": "shots/before/matrix/bot-work-1024-dark-zh.png",
+      "after": "shots/after/matrix/bot-work-1024-dark-zh.png",
+      "note": "Captured pair for bot-work (bot-work); representative matrix route at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/books/groups.tsx",
       "screens": [
-        "identity",
-        "records"
+        "identity-groups",
+        "groups-create"
       ],
-      "before": "shots/before/matrix/records-1024-dark-zh.png",
-      "after": "shots/after/matrix/records-1024-dark-zh.png",
-      "note": "Matrix rows for identity, records at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records 1024 dark zh.",
+      "before": "shots/before/matrix/groups-create-1024-dark-zh.png",
+      "after": "shots/after/matrix/groups-create-1024-dark-zh.png",
+      "note": "Captured pair for groups-create (identity-groups, groups-create); representative matrix route at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/books/records.tsx",
       "screens": [
-        "identity",
         "records"
       ],
       "before": "shots/before/matrix/records-1024-dark-zh.png",
       "after": "shots/after/matrix/records-1024-dark-zh.png",
-      "note": "Matrix rows for identity, records at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records 1024 dark zh.",
+      "note": "Captured pair for records (records); representative matrix route at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/books/teams.tsx",
       "screens": [
-        "identity",
-        "records"
+        "team-create"
       ],
-      "before": "shots/before/matrix/records-1024-dark-zh.png",
-      "after": "shots/after/matrix/records-1024-dark-zh.png",
-      "note": "Matrix rows for identity, records at 390/768/1024/1440 x light/dark (zh-CN); representative pair is records 1024 dark zh.",
+      "before": "shots/before/matrix/team-create-1024-dark-zh.png",
+      "after": "shots/after/matrix/team-create-1024-dark-zh.png",
+      "note": "Captured pair for team-create (team-create); representative matrix route at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/login.tsx",
+      "screens": [
+        "login"
+      ],
+      "before": "shots/before/harness/login-1024-zh.png",
+      "after": "shots/after/harness/login-1024-zh.png",
+      "note": "Captured pair for login (login); representative harness state at 1024 zh/dark.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings-checkpoints.tsx",
@@ -219,64 +201,65 @@
       ],
       "before": "shots/before/matrix/settings-checkpoints-1024-dark-zh.png",
       "after": "shots/after/matrix/settings-checkpoints-1024-dark-zh.png",
-      "note": "Matrix rows for settings-checkpoints at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-checkpoints 1024 dark zh.",
+      "note": "Captured pair for settings-checkpoints (settings-checkpoints); representative matrix route at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings-credential.tsx",
       "screens": [
-        "settings-models"
+        "provider-add"
       ],
-      "before": "shots/before/matrix/settings-models-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-models-1024-dark-zh.png",
-      "note": "Matrix rows for settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh.",
+      "before": "shots/before/harness/provider-add-1024-zh.png",
+      "after": "shots/after/harness/provider-add-1024-zh.png",
+      "note": "Captured pair for provider-add (provider-add); representative harness state at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings-devices.tsx",
       "screens": [
-        "settings-devices"
+        "devices-add"
       ],
-      "before": "shots/before/matrix/settings-devices-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-devices-1024-dark-zh.png",
-      "note": "Matrix rows for settings-devices at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-devices 1024 dark zh.",
+      "before": "shots/before/harness/devices-add-1024-zh.png",
+      "after": "shots/after/harness/devices-add-1024-zh.png",
+      "note": "Captured pair for devices-add (devices-add); representative harness state at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings-skills.tsx",
       "screens": [
-        "settings-skills"
+        "skills-addable"
       ],
-      "before": "shots/before/matrix/settings-skills-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-skills-1024-dark-zh.png",
-      "note": "Matrix rows for settings-skills at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-skills 1024 dark zh.",
+      "before": "shots/before/harness/skills-addable-1024-zh.png",
+      "after": "shots/after/harness/skills-addable-1024-zh.png",
+      "note": "Captured pair for skills-addable (skills-addable); representative harness state at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings-storage.tsx",
       "screens": [
-        "settings-storage"
+        "storage-add"
       ],
-      "before": "shots/before/matrix/settings-storage-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-storage-1024-dark-zh.png",
-      "note": "Matrix rows for settings-storage at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-storage 1024 dark zh.",
+      "before": "shots/before/harness/storage-add-1024-zh.png",
+      "after": "shots/after/harness/storage-add-1024-zh.png",
+      "note": "Captured pair for storage-add (storage-add); representative harness state at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings.tsx",
       "screens": [
-        "settings-models"
+        "settings-general",
+        "provider-add"
       ],
-      "before": "shots/before/matrix/settings-models-1024-dark-zh.png",
-      "after": "shots/after/matrix/settings-models-1024-dark-zh.png",
-      "note": "Matrix rows for settings-models at 390/768/1024/1440 x light/dark (zh-CN); representative pair is settings-models 1024 dark zh.",
+      "before": "shots/before/matrix/settings-general-1024-dark-zh.png",
+      "after": "shots/after/matrix/settings-general-1024-dark-zh.png",
+      "note": "Captured pair for settings-general (settings-general, provider-add); representative matrix route at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/work-navigation.tsx",
@@ -285,9 +268,9 @@
       ],
       "before": "shots/before/matrix/workspace-1024-dark-zh.png",
       "after": "shots/after/matrix/workspace-1024-dark-zh.png",
-      "note": "Matrix rows for workspace at 390/768/1024/1440 x light/dark (zh-CN); representative pair is workspace 1024 dark zh.",
+      "note": "Captured pair for workspace (workspace); representative matrix route at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/checkbox.tsx",
@@ -296,9 +279,9 @@
       ],
       "before": "shots/before/kit/checkbox-1024-dark-zh.png",
       "after": "shots/after/kit/checkbox-1024-dark-zh.png",
-      "note": "Matrix rows for kit-checkbox at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit-checkbox 1024 dark zh.",
+      "note": "Captured pair for kit-checkbox (kit-checkbox); representative kit component card at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/field.tsx",
@@ -307,9 +290,9 @@
       ],
       "before": "shots/before/kit/field-1024-dark-zh.png",
       "after": "shots/after/kit/field-1024-dark-zh.png",
-      "note": "Matrix rows for kit-field at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit-field 1024 dark zh.",
+      "note": "Captured pair for kit-field (kit-field); representative kit component card at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/input.tsx",
@@ -318,9 +301,9 @@
       ],
       "before": "shots/before/kit/input-1024-dark-zh.png",
       "after": "shots/after/kit/input-1024-dark-zh.png",
-      "note": "Matrix rows for kit-input at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit-input 1024 dark zh.",
+      "note": "Captured pair for kit-input (kit-input); representative kit component card at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/number-input.tsx",
@@ -329,9 +312,9 @@
       ],
       "before": "shots/before/kit/number-input-1024-dark-zh.png",
       "after": "shots/after/kit/number-input-1024-dark-zh.png",
-      "note": "Matrix rows for kit-number-input at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit-number-input 1024 dark zh.",
+      "note": "Captured pair for kit-number-input (kit-number-input); representative kit component card at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/radio-group.tsx",
@@ -340,9 +323,9 @@
       ],
       "before": "shots/before/kit/radio-group-1024-dark-zh.png",
       "after": "shots/after/kit/radio-group-1024-dark-zh.png",
-      "note": "Matrix rows for kit-radio-group at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit-radio-group 1024 dark zh.",
+      "note": "Captured pair for kit-radio-group (kit-radio-group); representative kit component card at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/select.tsx",
@@ -351,9 +334,9 @@
       ],
       "before": "shots/before/kit/select-1024-dark-zh.png",
       "after": "shots/after/kit/select-1024-dark-zh.png",
-      "note": "Matrix rows for kit-select at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit-select 1024 dark zh.",
+      "note": "Captured pair for kit-select (kit-select); representative kit component card at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/switch.tsx",
@@ -362,9 +345,9 @@
       ],
       "before": "shots/before/kit/switch-1024-dark-zh.png",
       "after": "shots/after/kit/switch-1024-dark-zh.png",
-      "note": "Matrix rows for kit-switch at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit-switch 1024 dark zh.",
+      "note": "Captured pair for kit-switch (kit-switch); representative kit component card at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/textarea.tsx",
@@ -373,249 +356,319 @@
       ],
       "before": "shots/before/kit/textarea-1024-dark-zh.png",
       "after": "shots/after/kit/textarea-1024-dark-zh.png",
-      "note": "Matrix rows for kit-textarea at 390/768/1024/1440 x light/dark (zh-CN); representative pair is kit-textarea 1024 dark zh.",
+      "note": "Captured pair for kit-textarea (kit-textarea); representative kit component card at 1024 zh/dark.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     }
   ],
   "exemptions": [
     {
       "file": "openspec/changes/keel-sg-component-migration/design.md",
       "type": "type 1",
-      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation docs and the capture script).",
+      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation/runbook docs and the capture script).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md",
       "type": "type 1",
-      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation docs and the capture script).",
+      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation/runbook docs and the capture script).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b0-lint-baseline.md",
       "type": "type 1",
-      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation docs and the capture script).",
+      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation/runbook docs and the capture script).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b0-retained-upstream-register.md",
       "type": "type 1",
-      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation docs and the capture script).",
+      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation/runbook docs and the capture script).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/s3-b0-selector-a11y-touch.md",
+      "type": "type 1",
+      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation/runbook docs and the capture script).",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/s3-b2-input-group-password-evaluation.md",
       "type": "type 1",
-      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation docs and the capture script).",
+      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation/runbook docs and the capture script).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/specs/solid-glass-component-migration/spec.md",
       "type": "type 1",
-      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation docs and the capture script).",
+      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation/runbook docs and the capture script).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "openspec/changes/keel-sg-component-migration/tasks.md",
       "type": "type 1",
-      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation docs and the capture script).",
+      "proof": "Change documentation/evidence-script bookkeeping only (B2 tasks, design/spec/register/lint/evaluation/runbook docs and the capture script).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "scripts/kit-disposition.mjs",
       "type": "type 1",
-      "proof": "Tooling guard: WAITING registry gained the combobox entry on upstream jixoai/nsh-solid-glass#115; --self-test PASS and --web web clean (waiting=2).",
+      "proof": "Tooling guard: WAITING registry carries the combobox entry on upstream jixoai/nsh-solid-glass#115 (accepted upstream, pending sg-v2.1.0 tag); --self-test PASS and --web web clean (waiting=2).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "scripts/web-tests-shards.json",
       "type": "type 1",
       "proof": "Generated shard manifest beside the new B2 test file; node scripts/web-tests-shards.mjs --check PASS (191 files, union matches git ls-files).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/citations.lock.json",
+      "type": "type 1",
+      "proof": "Site documentation citation anchor refresh (settings.tsx:6643 `settings-plugins` card) and citations.lock.json refresh; node site/scripts/check-citations.mjs PASS (1504 citations); documentation only, no product pixels.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/harness/plugins/index.md",
+      "type": "type 1",
+      "proof": "Site documentation citation anchor refresh (settings.tsx:6643 `settings-plugins` card) and citations.lock.json refresh; node site/scripts/check-citations.mjs PASS (1504 citations); documentation only, no product pixels.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/zh/harness/plugins/index.md",
+      "type": "type 1",
+      "proof": "Site documentation citation anchor refresh (settings.tsx:6643 `settings-plugins` card) and citations.lock.json refresh; node site/scripts/check-citations.mjs PASS (1504 citations); documentation only, no product pixels.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
     },
     {
       "file": "web/App.tui.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/kit/ComponentsCanvas.test.tsx",
       "type": "type 1",
       "proof": "Test-only change (variant expectations and checkbox/switch role selectors for the sg rows).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/kit/ComponentsPreview.tsx",
+      "type": "type 1",
+      "proof": "Standalone ComponentsPreview host (web/kit/App.tsx, not in the packaged product bundle); its searchable Select -> frozen Combobox change is covered by preview-manifest/ComponentsCanvas tests and the kit gallery; no product pixels.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
     },
     {
       "file": "web/kit/kit-registry.generated.tsx",
       "type": "type 1",
-      "proof": "Generated beside its input by web/kit/gen-registry.mjs; --check PASS (kit+preview+pages byte-identical).",
+      "proof": "Generated beside its input by web/kit/gen-registry.mjs; --check PASS (kit+preview+pages byte-identical after the dead SwitchSize type-only export removal).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/kit/preview/components-canvas.tsx",
+      "type": "type 1",
+      "proof": "Standalone preview renderer (not in the product bundle); preview-manifest/ComponentsCanvas tests cover the Select defaultValue removal and preview variants; no product pixels.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/kit/preview/list-preview.tsx",
+      "type": "type 1",
+      "proof": "Standalone preview-only composite ListPreview (not in the product bundle); its Checkbox now passes the visible label (`选择 <title>`) instead of a wrapper a11y name, covered by ComponentsCanvas tests; no product pixels.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
     },
     {
       "file": "web/kit/preview/preview-manifest.test.ts",
       "type": "type 1",
       "proof": "Test-only change (variant expectations and checkbox/switch role selectors for the sg rows).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/kit/preview/preview-manifest.tsx",
+      "type": "type 1",
+      "proof": "Standalone preview manifest metadata (not in the product bundle); preview-manifest.test.ts and gen-registry --check cover the manifest/exclusion changes; form component contracts are exercised by the kit per-component shots.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/board/board.tui.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/board/board.web.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/books/books.tui.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/books/bots-teams.tui.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
-      "file": "web/src/screens/login.tsx",
+      "file": "web/src/screens/composer-commands.tsx",
       "type": "type 1",
-      "proof": "Consistent Field height removal only (Field/Input driven); fixture/deep-link journeys auto-authenticate, so the login gate is not mounted in the matrix. The login harness capture (login-1024-zh.png) exercises the migrated Field/Input form and login.harness.test.ts passes.",
+      "proof": "The changed form controls (field/input/select/switch/textarea) live in the slash-command argument form, which the fixture conversation does not open. Covered by commands-states.tui.test.tsx / commands.tui.test.tsx; the Select invalid edge (the only invalid-only product site) is captured in the select-invalid harness shot and assert no English 'Invalid'.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/model-picker.tsx",
       "type": "type 1",
       "proof": "The only B2 change is removing optionStyle from the RadioGroup (model-picker dialog opened by an interaction not scripted in the matrix). The dialog is covered by model-picker/settings-models TUI tests; accepted touch delta recorded.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/sandbox-grants.tsx",
       "type": "type 1",
-      "proof": "Sandbox grants Field + add-value Select->frozen Combobox; the matrix has no sandbox-grants route; harness sandbox-grants.harness? (permission scenario not in B2). Journey covered by sandbox-grants.tui.test.tsx.",
+      "proof": "Sandbox grants Field + add-value Select->frozen Combobox; the matrix has no sandbox-grants route; the grants journey is covered by sandbox-grants.tui.test.tsx.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/session-list.tsx",
       "type": "type 1",
       "proof": "Not mounted by the product App (the workspace list is WorkNavigation). The B2 change is the search Input migration (height/focusStyle -> sg Input + icon=search); verified by TUI probes and the session-freeze/session-list tests. No product route renders it.",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings-devices.tui.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings-models.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings-models.web.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/settings-provider-add.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/screens/share-dialog.tsx",
       "type": "type 1",
       "proof": "Share dialog opens only via the session/Bot share action (not a matrix route). B2 change: searchable Select -> frozen Combobox for the subject picker. Covered by share.tui.test.tsx (add/revoke journey).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/system-bar.tsx",
+      "type": "type 1",
+      "proof": "B2 owns only the SoundSettings Switch block (sound-settings-enabled), rendered in the system-bar overlay not captured on matrix routes. Covered by books.tui.test.tsx (sound-settings-enabled shows) and system-bar.test.tsx.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/alignment.harness.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/alignment.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/b2-forms.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/form.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/harness-b2-forms.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/components/harness-form.tsx",
+      "type": "type 1",
+      "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/harness-p1-coverage.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/components/p1-coverage.test.tsx",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     },
     {
       "file": "web/src/ui/kit/test/s3-b0-form-contract.ts",
       "type": "type 1",
       "proof": "Test/harness/contract data only; exercised by the kit/TUI/web suites (nsh test runs listed in the PR).",
       "registrant": "wedge1",
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     }
   ],
   "assertions": [
@@ -1131,6 +1184,156 @@
     },
     {
       "name": "before/identity/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/identity-groups/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=219 lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/identity-groups/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/identity-groups/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/identity-groups/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/account-create-bot/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=674 lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/account-create-bot/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/account-create-bot/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/account-create-bot/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/groups-create/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=424 lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/groups-create/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/groups-create/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/groups-create/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/team-create/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=366 lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/team-create/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/team-create/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/team-create/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/bot-work/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=316 lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/bot-work/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/bot-work/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/bot-work/390/light/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
     },
@@ -1700,6 +1903,156 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "before/identity-groups/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=219 lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/identity-groups/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/identity-groups/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/identity-groups/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/account-create-bot/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=674 lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/account-create-bot/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/account-create-bot/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/account-create-bot/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/groups-create/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=424 lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/groups-create/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/groups-create/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/groups-create/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/team-create/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=366 lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/team-create/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/team-create/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/team-create/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/bot-work/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=316 lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/bot-work/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/bot-work/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/bot-work/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
       "name": "before/records/390/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=655 lang=zh-CN"
@@ -2261,6 +2614,156 @@
     },
     {
       "name": "before/identity/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/identity-groups/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=273 lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/identity-groups/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/identity-groups/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/identity-groups/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/account-create-bot/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=680 lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/account-create-bot/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/account-create-bot/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/account-create-bot/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/groups-create/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=478 lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/groups-create/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/groups-create/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/groups-create/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/team-create/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=380 lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/team-create/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/team-create/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/team-create/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/bot-work/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=378 lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/bot-work/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/bot-work/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/bot-work/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
     },
@@ -2830,6 +3333,156 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "before/identity-groups/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=273 lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/identity-groups/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/identity-groups/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/identity-groups/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/account-create-bot/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=680 lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/account-create-bot/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/account-create-bot/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/account-create-bot/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/groups-create/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=478 lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/groups-create/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/groups-create/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/groups-create/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/team-create/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=380 lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/team-create/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/team-create/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/team-create/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/bot-work/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=378 lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/bot-work/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/bot-work/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/bot-work/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
       "name": "before/records/768/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=669 lang=zh-CN"
@@ -3391,6 +4044,156 @@
     },
     {
       "name": "before/identity/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/identity-groups/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=273 lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/identity-groups/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/identity-groups/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/identity-groups/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/account-create-bot/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=708 lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/account-create-bot/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/account-create-bot/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/account-create-bot/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/groups-create/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=478 lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/groups-create/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/groups-create/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/groups-create/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/team-create/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=361 lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/team-create/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/team-create/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/team-create/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/bot-work/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=511 lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/bot-work/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/bot-work/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/bot-work/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
     },
@@ -3960,6 +4763,156 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "before/identity-groups/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=273 lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/identity-groups/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/identity-groups/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/identity-groups/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/account-create-bot/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=708 lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/account-create-bot/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/account-create-bot/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/account-create-bot/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/groups-create/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=478 lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/groups-create/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/groups-create/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/groups-create/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/team-create/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=361 lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/team-create/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/team-create/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/team-create/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/bot-work/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=511 lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/bot-work/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/bot-work/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/bot-work/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
       "name": "before/records/1024/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=654 lang=zh-CN"
@@ -4521,6 +5474,156 @@
     },
     {
       "name": "before/identity/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/identity-groups/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=1551 lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/identity-groups/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/identity-groups/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/identity-groups/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/account-create-bot/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=824 lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/account-create-bot/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/account-create-bot/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/account-create-bot/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/groups-create/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=1756 lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/groups-create/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/groups-create/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/groups-create/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/team-create/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=368 lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/team-create/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/team-create/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/team-create/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/bot-work/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=516 lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/bot-work/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/bot-work/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/bot-work/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
     },
@@ -5090,6 +6193,156 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "before/identity-groups/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=1551 lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/identity-groups/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/identity-groups/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/identity-groups/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/identity-groups/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/account-create-bot/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=824 lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/account-create-bot/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/account-create-bot/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/account-create-bot/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/account-create-bot/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/groups-create/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=1756 lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/groups-create/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/groups-create/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/groups-create/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/groups-create/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/team-create/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=368 lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/team-create/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/team-create/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/team-create/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/team-create/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/bot-work/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=516 lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/bot-work/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/bot-work/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "before/bot-work/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/bot-work/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
       "name": "before/records/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=874 lang=zh-CN"
@@ -5160,14 +6413,59 @@
       "detail": "bytes=38378 size=1024x900"
     },
     {
-      "name": "before/login/1024/system/zh: harness state reached (nsh test single-session assertions passed: 登录)",
+      "name": "before/login/1024/system/zh: harness state reached (nsh test single-session assertions passed: 登录表单（用户名/密码）)",
       "pass": true,
-      "detail": "bytes=18981 size=1024x900"
+      "detail": "bytes=26233 size=1024x900"
     },
     {
-      "name": "before/provider-add/1024/system/zh: harness state reached (nsh test single-session assertions passed: 添加 Provider)",
+      "name": "before/provider-add/1024/system/zh: harness state reached (nsh test single-session assertions passed: 凭据引用：环境变量 + 输入 + 密钥候选)",
       "pass": true,
-      "detail": "bytes=149804 size=1024x900"
+      "detail": "bytes=114770 size=1024x900"
+    },
+    {
+      "name": "before/devices-add/1024/system/zh: harness state reached (nsh test single-session assertions passed: 添加设备对话框（跳过探测 Switch 行）)",
+      "pass": true,
+      "detail": "bytes=68138 size=1024x900"
+    },
+    {
+      "name": "before/skills-addable/1024/system/zh: harness state reached (nsh test single-session assertions passed: 技能可添加面板（控件 + 未信任源 Switch）)",
+      "pass": true,
+      "detail": "bytes=82984 size=1024x900"
+    },
+    {
+      "name": "before/storage-add/1024/system/zh: harness state reached (nsh test single-session assertions passed: 存储新增 mount 卡片（Input/Select）)",
+      "pass": true,
+      "detail": "bytes=121668 size=1024x900"
+    },
+    {
+      "name": "before/board-sync-switch/1024/system/zh: harness state reached (nsh test single-session assertions passed: 同步 Switch 行（同步 · 启用）)",
+      "pass": true,
+      "detail": "bytes=125814 size=1024x900"
+    },
+    {
+      "name": "before/board-automation-switch/1024/system/zh: harness state reached (nsh test single-session assertions passed: 自动化 Switch 行（可见标签 + 无分隔线）)",
+      "pass": true,
+      "detail": "bytes=138999 size=1024x900"
+    },
+    {
+      "name": "before/board-new-task/1024/system/zh: harness state reached (nsh test single-session assertions passed: 新建任务表单)",
+      "pass": true,
+      "detail": "bytes=136459 size=1024x900"
+    },
+    {
+      "name": "before/board-filter/1024/system/zh: harness state reached (nsh test single-session assertions passed: 筛选面板)",
+      "pass": true,
+      "detail": "bytes=118896 size=1024x900"
+    },
+    {
+      "name": "before/board-needs/1024/system/zh: harness state reached (nsh test single-session assertions passed: 任务前置选择对话框)",
+      "pass": true,
+      "detail": "bytes=97326 size=1024x900"
+    },
+    {
+      "name": "before/select-invalid/1024/system/zh: harness state reached (nsh test single-session assertions passed: Select 无效边（无英文 Invalid 文案）)",
+      "pass": true,
+      "detail": "bytes=10025 size=1024x900"
     },
     {
       "name": "before/kit-input/1024/light/zh: screen rendered with body text",
@@ -5982,7 +7280,7 @@
     {
       "name": "after/board-automation/390/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=668 lang=zh-CN"
+      "detail": "textLength=778 lang=zh-CN"
     },
     {
       "name": "after/board-automation/390/light/zh: <html lang> matches capture locale",
@@ -6041,6 +7339,156 @@
     },
     {
       "name": "after/identity/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/identity-groups/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=219 lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/identity-groups/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/identity-groups/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/identity-groups/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/account-create-bot/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=670 lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/account-create-bot/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/account-create-bot/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/account-create-bot/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/groups-create/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=424 lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/groups-create/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/groups-create/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/groups-create/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/team-create/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=362 lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/team-create/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/team-create/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/team-create/390/light/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/bot-work/390/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=288 lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/390/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/bot-work/390/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/bot-work/390/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/bot-work/390/light/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
     },
@@ -6547,7 +7995,7 @@
     {
       "name": "after/board-automation/390/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=668 lang=zh-CN"
+      "detail": "textLength=778 lang=zh-CN"
     },
     {
       "name": "after/board-automation/390/dark/zh: <html lang> matches capture locale",
@@ -6606,6 +8054,156 @@
     },
     {
       "name": "after/identity/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/identity-groups/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=219 lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/identity-groups/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/identity-groups/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/identity-groups/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/account-create-bot/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=670 lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/account-create-bot/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/account-create-bot/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/account-create-bot/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/groups-create/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=424 lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/groups-create/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/groups-create/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/groups-create/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/team-create/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=362 lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/team-create/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/team-create/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/team-create/390/dark/zh: 390 uses mobile nav and hides sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/bot-work/390/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=288 lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/390/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/bot-work/390/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/bot-work/390/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/bot-work/390/dark/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
     },
@@ -7112,7 +8710,7 @@
     {
       "name": "after/board-automation/768/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=730 lang=zh-CN"
+      "detail": "textLength=843 lang=zh-CN"
     },
     {
       "name": "after/board-automation/768/light/zh: <html lang> matches capture locale",
@@ -7171,6 +8769,156 @@
     },
     {
       "name": "after/identity/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/identity-groups/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=273 lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/identity-groups/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/identity-groups/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/identity-groups/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/account-create-bot/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=676 lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/account-create-bot/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/account-create-bot/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/account-create-bot/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/groups-create/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=478 lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/groups-create/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/groups-create/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/groups-create/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/team-create/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=376 lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/team-create/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/team-create/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/team-create/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/bot-work/768/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=350 lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/768/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/bot-work/768/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/bot-work/768/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/bot-work/768/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
     },
@@ -7677,7 +9425,7 @@
     {
       "name": "after/board-automation/768/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=730 lang=zh-CN"
+      "detail": "textLength=843 lang=zh-CN"
     },
     {
       "name": "after/board-automation/768/dark/zh: <html lang> matches capture locale",
@@ -7736,6 +9484,156 @@
     },
     {
       "name": "after/identity/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/identity-groups/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=273 lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/identity-groups/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/identity-groups/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/identity-groups/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/account-create-bot/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=676 lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/account-create-bot/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/account-create-bot/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/account-create-bot/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/groups-create/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=478 lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/groups-create/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/groups-create/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/groups-create/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/team-create/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=376 lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/team-create/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/team-create/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/team-create/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/bot-work/768/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=350 lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/768/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/bot-work/768/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/bot-work/768/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/bot-work/768/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
     },
@@ -8242,7 +10140,7 @@
     {
       "name": "after/board-automation/1024/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=728 lang=zh-CN"
+      "detail": "textLength=839 lang=zh-CN"
     },
     {
       "name": "after/board-automation/1024/light/zh: <html lang> matches capture locale",
@@ -8301,6 +10199,156 @@
     },
     {
       "name": "after/identity/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/identity-groups/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=273 lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/identity-groups/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/identity-groups/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/identity-groups/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/account-create-bot/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=704 lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/account-create-bot/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/account-create-bot/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/account-create-bot/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/groups-create/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=478 lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/groups-create/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/groups-create/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/groups-create/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/team-create/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=357 lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/team-create/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/team-create/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/team-create/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/bot-work/1024/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=483 lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/1024/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/bot-work/1024/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/bot-work/1024/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/bot-work/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
     },
@@ -8807,7 +10855,7 @@
     {
       "name": "after/board-automation/1024/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=728 lang=zh-CN"
+      "detail": "textLength=839 lang=zh-CN"
     },
     {
       "name": "after/board-automation/1024/dark/zh: <html lang> matches capture locale",
@@ -8866,6 +10914,156 @@
     },
     {
       "name": "after/identity/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/identity-groups/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=273 lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/identity-groups/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/identity-groups/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/identity-groups/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/account-create-bot/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=704 lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/account-create-bot/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/account-create-bot/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/account-create-bot/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/groups-create/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=478 lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/groups-create/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/groups-create/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/groups-create/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/team-create/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=357 lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/team-create/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/team-create/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/team-create/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/bot-work/1024/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=483 lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/1024/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/bot-work/1024/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/bot-work/1024/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/bot-work/1024/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
     },
@@ -9372,7 +11570,7 @@
     {
       "name": "after/board-automation/1440/light/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=728 lang=zh-CN"
+      "detail": "textLength=838 lang=zh-CN"
     },
     {
       "name": "after/board-automation/1440/light/zh: <html lang> matches capture locale",
@@ -9431,6 +11629,156 @@
     },
     {
       "name": "after/identity/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/identity-groups/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=1551 lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/identity-groups/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/identity-groups/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/identity-groups/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/account-create-bot/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=820 lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/account-create-bot/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/account-create-bot/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/account-create-bot/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/groups-create/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=1756 lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/groups-create/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/groups-create/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/groups-create/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/team-create/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=364 lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/team-create/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/team-create/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/team-create/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/bot-work/1440/light/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=488 lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/1440/light/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/bot-work/1440/light/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/bot-work/1440/light/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/bot-work/1440/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
     },
@@ -9937,7 +12285,7 @@
     {
       "name": "after/board-automation/1440/dark/zh: screen rendered with body text",
       "pass": true,
-      "detail": "textLength=728 lang=zh-CN"
+      "detail": "textLength=838 lang=zh-CN"
     },
     {
       "name": "after/board-automation/1440/dark/zh: <html lang> matches capture locale",
@@ -10000,6 +12348,156 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "after/identity-groups/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=1551 lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/identity-groups/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/identity-groups/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/identity-groups/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/identity-groups/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/account-create-bot/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=820 lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/account-create-bot/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/account-create-bot/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/account-create-bot/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/account-create-bot/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/groups-create/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=1756 lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/groups-create/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/groups-create/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/groups-create/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/groups-create/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/team-create/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=364 lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/team-create/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/team-create/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/team-create/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/team-create/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/bot-work/1440/dark/zh: screen rendered with body text",
+      "pass": true,
+      "detail": "textLength=488 lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/1440/dark/zh: <html lang> matches capture locale",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/bot-work/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/bot-work/1440/dark/zh: NativeShell mounted",
+      "pass": true,
+      "detail": "shell=true toolbar=true"
+    },
+    {
+      "name": "after/bot-work/1440/dark/zh: document scroll is bounded to viewport",
+      "pass": true,
+      "detail": "scrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/bot-work/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
       "name": "after/records/1440/dark/zh: screen rendered with body text",
       "pass": true,
       "detail": "textLength=874 lang=zh-CN"
@@ -10052,7 +12550,7 @@
     {
       "name": "after/form/1024/system/zh: harness state reached (nsh test single-session assertions passed: 会话标题)",
       "pass": true,
-      "detail": "bytes=29183 size=1024x900"
+      "detail": "bytes=30793 size=1024x900"
     },
     {
       "name": "after/choice/1024/system/zh: harness state reached (nsh test single-session assertions passed: 自动重试)",
@@ -10070,14 +12568,59 @@
       "detail": "bytes=38145 size=1024x900"
     },
     {
-      "name": "after/login/1024/system/zh: harness state reached (nsh test single-session assertions passed: 登录)",
+      "name": "after/login/1024/system/zh: harness state reached (nsh test single-session assertions passed: 登录表单（用户名/密码）)",
       "pass": true,
-      "detail": "bytes=18981 size=1024x900"
+      "detail": "bytes=26176 size=1024x900"
     },
     {
-      "name": "after/provider-add/1024/system/zh: harness state reached (nsh test single-session assertions passed: 添加 Provider)",
+      "name": "after/provider-add/1024/system/zh: harness state reached (nsh test single-session assertions passed: 凭据引用：环境变量 + 输入 + 密钥候选)",
       "pass": true,
-      "detail": "bytes=149804 size=1024x900"
+      "detail": "bytes=113398 size=1024x900"
+    },
+    {
+      "name": "after/devices-add/1024/system/zh: harness state reached (nsh test single-session assertions passed: 添加设备对话框（跳过探测 Switch 行）)",
+      "pass": true,
+      "detail": "bytes=68344 size=1024x900"
+    },
+    {
+      "name": "after/skills-addable/1024/system/zh: harness state reached (nsh test single-session assertions passed: 技能可添加面板（控件 + 未信任源 Switch）)",
+      "pass": true,
+      "detail": "bytes=81539 size=1024x900"
+    },
+    {
+      "name": "after/storage-add/1024/system/zh: harness state reached (nsh test single-session assertions passed: 存储新增 mount 卡片（Input/Select）)",
+      "pass": true,
+      "detail": "bytes=120856 size=1024x900"
+    },
+    {
+      "name": "after/board-sync-switch/1024/system/zh: harness state reached (nsh test single-session assertions passed: 同步 Switch 行（同步 · 启用）)",
+      "pass": true,
+      "detail": "bytes=124787 size=1024x900"
+    },
+    {
+      "name": "after/board-automation-switch/1024/system/zh: harness state reached (nsh test single-session assertions passed: 自动化 Switch 行（可见标签 + 无分隔线）)",
+      "pass": true,
+      "detail": "bytes=150535 size=1024x900"
+    },
+    {
+      "name": "after/board-new-task/1024/system/zh: harness state reached (nsh test single-session assertions passed: 新建任务表单)",
+      "pass": true,
+      "detail": "bytes=133534 size=1024x900"
+    },
+    {
+      "name": "after/board-filter/1024/system/zh: harness state reached (nsh test single-session assertions passed: 筛选面板)",
+      "pass": true,
+      "detail": "bytes=118051 size=1024x900"
+    },
+    {
+      "name": "after/board-needs/1024/system/zh: harness state reached (nsh test single-session assertions passed: 任务前置选择对话框)",
+      "pass": true,
+      "detail": "bytes=96200 size=1024x900"
+    },
+    {
+      "name": "after/select-invalid/1024/system/zh: harness state reached (nsh test single-session assertions passed: Select 无效边（无英文 Invalid 文案）)",
+      "pass": true,
+      "detail": "bytes=9977 size=1024x900"
     },
     {
       "name": "after/kit-input/1024/light/zh: screen rendered with body text",
@@ -10590,6 +13133,56 @@
       "detail": "light=0.7738 dark=0.0328"
     },
     {
+      "name": "before/identity-groups/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "6d04741a1e != 49e84703e5"
+    },
+    {
+      "name": "before/identity-groups/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.782 dark=0.0325"
+    },
+    {
+      "name": "before/account-create-bot/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "526e9c99a5 != c9dec01634"
+    },
+    {
+      "name": "before/account-create-bot/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8162 dark=0.0262"
+    },
+    {
+      "name": "before/groups-create/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "b52766cece != 9d51387692"
+    },
+    {
+      "name": "before/groups-create/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6398 dark=0.0255"
+    },
+    {
+      "name": "before/team-create/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "9b76513924 != 70098e0f83"
+    },
+    {
+      "name": "before/team-create/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6612 dark=0.0183"
+    },
+    {
+      "name": "before/bot-work/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "5cce112b16 != dc819646e8"
+    },
+    {
+      "name": "before/bot-work/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7939 dark=0.0314"
+    },
+    {
       "name": "before/records/390/zh: light and dark screenshots differ",
       "pass": true,
       "detail": "cd22ca5799 != cf9907401a"
@@ -10758,6 +13351,56 @@
       "name": "before/identity/768/zh: light is brighter than dark",
       "pass": true,
       "detail": "light=0.7727 dark=0.0211"
+    },
+    {
+      "name": "before/identity-groups/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "882030cc13 != 8ed14b6e9c"
+    },
+    {
+      "name": "before/identity-groups/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7813 dark=0.0181"
+    },
+    {
+      "name": "before/account-create-bot/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "cfb887e78b != 571ee90c01"
+    },
+    {
+      "name": "before/account-create-bot/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6353 dark=0.0145"
+    },
+    {
+      "name": "before/groups-create/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "05e313ad49 != b2ff079889"
+    },
+    {
+      "name": "before/groups-create/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5366 dark=0.0123"
+    },
+    {
+      "name": "before/team-create/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "73ca769c3b != 7c683bc468"
+    },
+    {
+      "name": "before/team-create/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5745 dark=0.0102"
+    },
+    {
+      "name": "before/bot-work/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "ac7469d3be != 67cd63eff8"
+    },
+    {
+      "name": "before/bot-work/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7769 dark=0.0209"
     },
     {
       "name": "before/records/768/zh: light and dark screenshots differ",
@@ -10930,6 +13573,56 @@
       "detail": "light=0.7801 dark=0.0205"
     },
     {
+      "name": "before/identity-groups/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "8c3d528b9d != 966d255463"
+    },
+    {
+      "name": "before/identity-groups/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7883 dark=0.018"
+    },
+    {
+      "name": "before/account-create-bot/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "171e109181 != 4fd1287924"
+    },
+    {
+      "name": "before/account-create-bot/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6072 dark=0.0129"
+    },
+    {
+      "name": "before/groups-create/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "90c50cbf38 != e243bd76e4"
+    },
+    {
+      "name": "before/groups-create/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5395 dark=0.0123"
+    },
+    {
+      "name": "before/team-create/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "512e04e6de != 37494548c9"
+    },
+    {
+      "name": "before/team-create/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.578 dark=0.0101"
+    },
+    {
+      "name": "before/bot-work/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "24a4dce024 != fcaa5323dc"
+    },
+    {
+      "name": "before/bot-work/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8012 dark=0.0264"
+    },
+    {
       "name": "before/records/1024/zh: light and dark screenshots differ",
       "pass": true,
       "detail": "560821b0ab != e22c418ae5"
@@ -11098,6 +13791,56 @@
       "name": "before/identity/1440/zh: light is brighter than dark",
       "pass": true,
       "detail": "light=0.7738 dark=0.0208"
+    },
+    {
+      "name": "before/identity-groups/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "fc2646f9c3 != 2eef82ebb4"
+    },
+    {
+      "name": "before/identity-groups/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.773 dark=0.0181"
+    },
+    {
+      "name": "before/account-create-bot/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "d868ac6ab2 != 43bb985108"
+    },
+    {
+      "name": "before/account-create-bot/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.558 dark=0.01"
+    },
+    {
+      "name": "before/groups-create/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "29ca1ee47a != d0c0a15169"
+    },
+    {
+      "name": "before/groups-create/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.4965 dark=0.0086"
+    },
+    {
+      "name": "before/team-create/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "e3e6f8ece9 != 19b64c8e83"
+    },
+    {
+      "name": "before/team-create/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5306 dark=0.007"
+    },
+    {
+      "name": "before/bot-work/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "a7cf4da78d != e6014e2fdc"
+    },
+    {
+      "name": "before/bot-work/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8029 dark=0.0183"
     },
     {
       "name": "before/records/1440/zh: light and dark screenshots differ",
@@ -11342,12 +14085,12 @@
     {
       "name": "after/board-automation/390/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "1cc7b22bad != 2c7f64f654"
+      "detail": "efc68f51ac != 7ad56fb7e4"
     },
     {
       "name": "after/board-automation/390/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7651 dark=0.0395"
+      "detail": "light=0.7639 dark=0.0411"
     },
     {
       "name": "after/identity/390/zh: light and dark screenshots differ",
@@ -11358,6 +14101,56 @@
       "name": "after/identity/390/zh: light is brighter than dark",
       "pass": true,
       "detail": "light=0.7728 dark=0.0327"
+    },
+    {
+      "name": "after/identity-groups/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "c7bd806ace != 5b5a44de36"
+    },
+    {
+      "name": "after/identity-groups/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7812 dark=0.0323"
+    },
+    {
+      "name": "after/account-create-bot/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "fb5378b75f != 588b6cdb3c"
+    },
+    {
+      "name": "after/account-create-bot/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.817 dark=0.0263"
+    },
+    {
+      "name": "after/groups-create/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "e8cc050710 != c39a2c58a0"
+    },
+    {
+      "name": "after/groups-create/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6347 dark=0.0252"
+    },
+    {
+      "name": "after/team-create/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "2be2706224 != 75230f782a"
+    },
+    {
+      "name": "after/team-create/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6423 dark=0.0171"
+    },
+    {
+      "name": "after/bot-work/390/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "95ec5a9393 != a0c9dbb0bb"
+    },
+    {
+      "name": "after/bot-work/390/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7854 dark=0.0317"
     },
     {
       "name": "after/records/390/zh: light and dark screenshots differ",
@@ -11512,12 +14305,12 @@
     {
       "name": "after/board-automation/768/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "f0e0119742 != 41c375addc"
+      "detail": "82bde8e89c != 145031852a"
     },
     {
       "name": "after/board-automation/768/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7606 dark=0.0279"
+      "detail": "light=0.7562 dark=0.0321"
     },
     {
       "name": "after/identity/768/zh: light and dark screenshots differ",
@@ -11528,6 +14321,56 @@
       "name": "after/identity/768/zh: light is brighter than dark",
       "pass": true,
       "detail": "light=0.7731 dark=0.021"
+    },
+    {
+      "name": "after/identity-groups/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "f15c328f51 != b3464700bc"
+    },
+    {
+      "name": "after/identity-groups/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7815 dark=0.0181"
+    },
+    {
+      "name": "after/account-create-bot/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "80ca9f7c62 != d4dffa8e09"
+    },
+    {
+      "name": "after/account-create-bot/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6369 dark=0.0143"
+    },
+    {
+      "name": "after/groups-create/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "4eadb8543b != edc57d02da"
+    },
+    {
+      "name": "after/groups-create/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5373 dark=0.0123"
+    },
+    {
+      "name": "after/team-create/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "418a020f8c != 0edad1d402"
+    },
+    {
+      "name": "after/team-create/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5689 dark=0.0099"
+    },
+    {
+      "name": "after/bot-work/768/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "cb7e7fd265 != dd9cbf11c1"
+    },
+    {
+      "name": "after/bot-work/768/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7751 dark=0.0203"
     },
     {
       "name": "after/records/768/zh: light and dark screenshots differ",
@@ -11682,12 +14525,12 @@
     {
       "name": "after/board-automation/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "c6ce00759a != cb65e4a3c3"
+      "detail": "30048ecaa6 != 24782106a8"
     },
     {
       "name": "after/board-automation/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7727 dark=0.026"
+      "detail": "light=0.77 dark=0.0292"
     },
     {
       "name": "after/identity/1024/zh: light and dark screenshots differ",
@@ -11698,6 +14541,56 @@
       "name": "after/identity/1024/zh: light is brighter than dark",
       "pass": true,
       "detail": "light=0.7806 dark=0.0204"
+    },
+    {
+      "name": "after/identity-groups/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "bebeb23ca5 != e077e3ae01"
+    },
+    {
+      "name": "after/identity-groups/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7886 dark=0.018"
+    },
+    {
+      "name": "after/account-create-bot/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "ff5c31876a != 00c218685e"
+    },
+    {
+      "name": "after/account-create-bot/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6079 dark=0.013"
+    },
+    {
+      "name": "after/groups-create/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "40813e782c != aae39fbd6b"
+    },
+    {
+      "name": "after/groups-create/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5402 dark=0.0122"
+    },
+    {
+      "name": "after/team-create/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "e2259e8b78 != 173f212a96"
+    },
+    {
+      "name": "after/team-create/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5727 dark=0.0098"
+    },
+    {
+      "name": "after/bot-work/1024/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "839b44e489 != 327f03212b"
+    },
+    {
+      "name": "after/bot-work/1024/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7998 dark=0.0258"
     },
     {
       "name": "after/records/1024/zh: light and dark screenshots differ",
@@ -11852,12 +14745,12 @@
     {
       "name": "after/board-automation/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "0e43a63e5b != aa25d4691b"
+      "detail": "bd1ac30867 != 44c173ebaa"
     },
     {
       "name": "after/board-automation/1440/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.7877 dark=0.0187"
+      "detail": "light=0.7852 dark=0.0212"
     },
     {
       "name": "after/identity/1440/zh: light and dark screenshots differ",
@@ -11868,6 +14761,56 @@
       "name": "after/identity/1440/zh: light is brighter than dark",
       "pass": true,
       "detail": "light=0.7738 dark=0.0209"
+    },
+    {
+      "name": "after/identity-groups/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "3d1a35355a != 85fd6f52a6"
+    },
+    {
+      "name": "after/identity-groups/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.773 dark=0.0182"
+    },
+    {
+      "name": "after/account-create-bot/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "3ca825fecf != fa75edd6e2"
+    },
+    {
+      "name": "after/account-create-bot/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5588 dark=0.0099"
+    },
+    {
+      "name": "after/groups-create/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "ea656f8cbf != 58a45fb3e5"
+    },
+    {
+      "name": "after/groups-create/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.4968 dark=0.0086"
+    },
+    {
+      "name": "after/team-create/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "6236c41d47 != 4f7509b537"
+    },
+    {
+      "name": "after/team-create/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.5272 dark=0.0067"
+    },
+    {
+      "name": "after/bot-work/1440/zh: light and dark screenshots differ",
+      "pass": true,
+      "detail": "97e39bde7f != f31345e128"
+    },
+    {
+      "name": "after/bot-work/1440/zh: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8016 dark=0.018"
     },
     {
       "name": "after/records/1440/zh: light and dark screenshots differ",
@@ -11980,174 +14923,149 @@
       "detail": "light=0.8241 dark=0.0222"
     },
     {
-      "name": "screen form exercises B2 components (before/after differ)",
+      "name": "changed files covered (UNCOVERED=0)",
       "pass": true,
-      "detail": "differing cells=1"
+      "detail": "0 uncovered"
     },
     {
-      "name": "screen choice exercises B2 components (before/after differ)",
+      "name": "visual web/kit/kit-manifest.tsx: before/after pair differs (kit-select)",
       "pass": true,
-      "detail": "differing cells=1"
+      "detail": "before=ceb406f4e3 after=25f1179eae representative=kit-select matrixDiffCells=2"
     },
     {
-      "name": "screen number-input exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/board/automation.tsx: before/after pair differs (board-automation-switch, board-automation)",
       "pass": true,
-      "detail": "differing cells=1"
+      "detail": "before=bad4b5046f after=2a330474d5 representative=board-automation-switch matrixDiffCells=1"
     },
     {
-      "name": "screen input-group exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/board/page.tsx: before/after pair differs (board-new-task)",
       "pass": true,
-      "detail": "differing cells=1"
+      "detail": "before=3edbcbb539 after=e8fbe86bf1 representative=board-new-task matrixDiffCells=1"
     },
     {
-      "name": "screen workspace exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/board/queue.tsx: before/after pair differs (board-filter)",
       "pass": true,
-      "detail": "differing cells=6"
+      "detail": "before=3d4ab0aef3 after=a84f9dc115 representative=board-filter matrixDiffCells=1"
     },
     {
-      "name": "screen conversation exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/board/sync.tsx: before/after pair differs (board-sync-switch)",
       "pass": true,
-      "detail": "differing cells=4"
+      "detail": "before=9eec5c1801 after=462e271832 representative=board-sync-switch matrixDiffCells=1"
     },
     {
-      "name": "screen board-automation exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/board/task.tsx: before/after pair differs (board-needs, board-task)",
       "pass": true,
-      "detail": "differing cells=8"
+      "detail": "before=607d312726 after=cb48951c82 representative=board-needs matrixDiffCells=1"
     },
     {
-      "name": "screen board-task exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/books/accounts.tsx: before/after pair differs (account-create-bot, identity)",
       "pass": true,
-      "detail": "differing cells=6"
+      "detail": "before=4fd1287924 after=00c218685e representative=account-create-bot matrixDiffCells=8"
     },
     {
-      "name": "screen settings-general exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/books/bots.tsx: before/after pair differs (bot-work)",
       "pass": true,
-      "detail": "differing cells=8"
+      "detail": "before=fcaa5323dc after=327f03212b representative=bot-work matrixDiffCells=8"
     },
     {
-      "name": "screen settings-checkpoints exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/books/groups.tsx: before/after pair differs (identity-groups, groups-create)",
       "pass": true,
-      "detail": "differing cells=8"
+      "detail": "before=e243bd76e4 after=aae39fbd6b representative=groups-create matrixDiffCells=8"
     },
     {
-      "name": "screen identity exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/books/records.tsx: before/after pair differs (records)",
       "pass": true,
-      "detail": "differing cells=8"
+      "detail": "before=e22c418ae5 after=5dc610abbc representative=records matrixDiffCells=8"
     },
     {
-      "name": "screen records exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/books/teams.tsx: before/after pair differs (team-create)",
       "pass": true,
-      "detail": "differing cells=8"
+      "detail": "before=37494548c9 after=173f212a96 representative=team-create matrixDiffCells=8"
     },
     {
-      "name": "screen kit-input exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/login.tsx: before/after pair differs (login)",
       "pass": true,
-      "detail": "differing cells=2"
+      "detail": "before=989df27fd6 after=249d8a986b representative=login matrixDiffCells=1"
     },
     {
-      "name": "screen kit-textarea exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/settings-checkpoints.tsx: before/after pair differs (settings-checkpoints)",
       "pass": true,
-      "detail": "differing cells=2"
+      "detail": "before=7a1552b444 after=cc3e2efdfd representative=settings-checkpoints matrixDiffCells=8"
     },
     {
-      "name": "screen kit-checkbox exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/settings-credential.tsx: before/after pair differs (provider-add)",
       "pass": true,
-      "detail": "differing cells=2"
+      "detail": "before=0316093577 after=0c7c9152a7 representative=provider-add matrixDiffCells=1"
     },
     {
-      "name": "screen kit-switch exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/settings-devices.tsx: before/after pair differs (devices-add)",
       "pass": true,
-      "detail": "differing cells=2"
+      "detail": "before=324881543c after=e2789944c2 representative=devices-add matrixDiffCells=1"
     },
     {
-      "name": "screen kit-radio-group exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/settings-skills.tsx: before/after pair differs (skills-addable)",
       "pass": true,
-      "detail": "differing cells=2"
+      "detail": "before=7027c322e4 after=93acfe3dbf representative=skills-addable matrixDiffCells=1"
     },
     {
-      "name": "screen kit-select exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/settings-storage.tsx: before/after pair differs (storage-add)",
       "pass": true,
-      "detail": "differing cells=2"
+      "detail": "before=7fd290f11c after=81ce623ce3 representative=storage-add matrixDiffCells=1"
     },
     {
-      "name": "screen kit-field exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/settings.tsx: before/after pair differs (settings-general, provider-add)",
       "pass": true,
-      "detail": "differing cells=2"
+      "detail": "before=e033b39312 after=a932471174 representative=settings-general matrixDiffCells=8"
     },
     {
-      "name": "screen kit-number-input exercises B2 components (before/after differ)",
+      "name": "visual web/src/screens/work-navigation.tsx: before/after pair differs (workspace)",
       "pass": true,
-      "detail": "differing cells=2"
+      "detail": "before=112bef7748 after=69dca15c0f representative=workspace matrixDiffCells=6"
     },
     {
-      "name": "screen kit: captured state exposes no visible B2 control (honest unchanged pair)",
+      "name": "visual web/src/ui/kit/components/checkbox.tsx: before/after pair differs (kit-checkbox)",
       "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+      "detail": "before=c86874dfe5 after=46b2221d26 representative=kit-checkbox matrixDiffCells=2"
     },
     {
-      "name": "screen kit-combobox: captured state exposes no visible B2 control (honest unchanged pair)",
+      "name": "visual web/src/ui/kit/components/field.tsx: before/after pair differs (kit-field)",
       "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+      "detail": "before=25d8161916 after=1b80e7de5f representative=kit-field matrixDiffCells=2"
     },
     {
-      "name": "screen board: captured state exposes no visible B2 control (honest unchanged pair)",
+      "name": "visual web/src/ui/kit/components/input.tsx: before/after pair differs (kit-input)",
       "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+      "detail": "before=38d16fe891 after=962f5eca07 representative=kit-input matrixDiffCells=2"
     },
     {
-      "name": "screen board-sync: captured state exposes no visible B2 control (honest unchanged pair)",
+      "name": "visual web/src/ui/kit/components/number-input.tsx: before/after pair differs (kit-number-input)",
       "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+      "detail": "before=06ae16cc99 after=62c6e06003 representative=kit-number-input matrixDiffCells=2"
     },
     {
-      "name": "screen settings: captured state exposes no visible B2 control (honest unchanged pair)",
+      "name": "visual web/src/ui/kit/components/radio-group.tsx: before/after pair differs (kit-radio-group)",
       "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+      "detail": "before=26822f65fd after=e851a733be representative=kit-radio-group matrixDiffCells=2"
     },
     {
-      "name": "screen settings-models: captured state exposes no visible B2 control (honest unchanged pair)",
+      "name": "visual web/src/ui/kit/components/select.tsx: before/after pair differs (kit-select)",
       "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+      "detail": "before=ceb406f4e3 after=25f1179eae representative=kit-select matrixDiffCells=2"
     },
     {
-      "name": "screen settings-models-empty: captured state exposes no visible B2 control (honest unchanged pair)",
+      "name": "visual web/src/ui/kit/components/switch.tsx: before/after pair differs (kit-switch)",
       "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
+      "detail": "before=7ef950ee67 after=5845e4fd9f representative=kit-switch matrixDiffCells=2"
     },
     {
-      "name": "screen settings-devices: captured state exposes no visible B2 control (honest unchanged pair)",
+      "name": "visual web/src/ui/kit/components/textarea.tsx: before/after pair differs (kit-textarea)",
       "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
-    },
-    {
-      "name": "screen settings-skills: captured state exposes no visible B2 control (honest unchanged pair)",
-      "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
-    },
-    {
-      "name": "screen settings-storage: captured state exposes no visible B2 control (honest unchanged pair)",
-      "pass": true,
-      "detail": "differing cells=0; changed branch covered by harness/TUI/web journeys (see residuals/exemptions)"
-    },
-    {
-      "name": "screen login harness state captured in both builds",
-      "pass": true,
-      "detail": "differing=0"
-    },
-    {
-      "name": "screen provider-add harness state captured in both builds",
-      "pass": true,
-      "detail": "differing=0"
+      "detail": "before=91bbce4a5c after=16458c5f89 representative=kit-textarea matrixDiffCells=2"
     },
     {
       "name": "before/after packaged bundles differ",
       "pass": true,
-      "detail": "059c8df37f != 57753d8e7b"
-    },
-    {
-      "name": "changed files covered (UNCOVERED=0)",
-      "pass": true,
-      "detail": "0 uncovered"
+      "detail": "059c8df37f != 818a407cc1"
     },
     {
       "name": "source tree clean at capture",
@@ -12159,26 +15077,29 @@
     "acceptedDeltas": [
       "Field: sg FormField is column-only; the 2 orientation=\"horizontal\" product rows (settings General partials, settings-devices add skipProbe) migrated to standalone sg Switch rows with label + detail (former hint moved into detail). accessibilityLabel on Field is dropped (sg FormField has no label prop; the control + sg Label name the field).",
       "Input: sg size ladder replaces the Keel 24/28/32/34 ladder with sm=30/md=36; the 44px touch height override is dropped (accepted phone delta, sg Input has no height prop). multiline/focusStyle/height removed; product's only multiline Input is nsh/base Input in composer (not kit).",
-      "Select: sg Select is 30/36 (size sm/md); height ladder (field 34/44 touch) dropped (accepted phone delta). sg Select renders no error text row; invalid maps to an error edge string when no message is passed. group headings dropped (searchable group-heading sites moved to frozen Keel Combobox). triggerLeading/renderItemLeading provider logos in books/bots.tsx dropped (recorded residual/upstream request).",
-      "Checkbox/Switch: sg row layout (34pt min height, top divider; Switch 34x20 track) replaces the Keel bare box/32x18 track; sg has no testID/accessibilityLabel/style — a no-paint View wrapper carries testID + custom accessibilityLabel; tests use id:<testID> >> role:checkbox|switch. style/touchStyle and size=\"sm\" props dropped (accepted phone delta).",
+      "Select: sg Select is 30/36 (size sm/md); height ladder (field 34/44 touch) dropped (accepted phone delta). sg Select renders no error text row; invalid-only maps to an edge-only space sentinel (error=\" \") so the sg error edge paints with no hardcoded English text. group headings dropped (searchable group-heading sites moved to frozen Keel Combobox). triggerLeading/renderItemLeading provider logos in books/bots.tsx dropped (recorded residual/upstream request).",
+      "Checkbox/Switch: sg row layout (34pt min height; Switch 34x20 track) replaces the Keel bare box/32x18 track; sg has no testID/accessibilityLabel/style. A testID-only no-paint View wrapper carries testID + caller layout style; it carries NO accessibility label, so the native checkbox/switch role has exactly one accessible node and its name is the visible label (no duplicate announcement). Custom accessibilityLabel names that differed are dropped to the visible label; sg has no accessibilityLabel prop (upstream parity request noted). Label-less Switch product sites (board automation watcher/schedule, board sync) gained visible labels from existing i18n and pass `first` (no 46px divider stub; sync is one labeled row). Switch track hit target is the 34x20 track only (label no longer toggles; before the label was inside the native Switch) — accepted sg row behavior, phone target note: track 34x20 vs 44 floor, row itself ≥46pt; record phone verification. style/touchStyle and size=\"sm\" props dropped.",
       "RadioGroup: sg RadioGroup + Radio composition has fixed 34pt rows; optionStyle (touchTargetStyle/touchStyle) dropped; testID carried by a no-paint View wrapper. orientation maps to sg axis.",
-      "NumberInput: direct re-export; legacy defaultValue/steps/size/height/placeholder/invalid/readOnly/prefix/suffix/onValueChange/testID/a11y dropped (0 product call sites; gallery/harness migrated to sg controlled value/onChange/label; no testID on sg, selectors use the required label).",
-      "Textarea: direct re-export; sg heights rows*20+16 and padding replace the Keel frame (rows preserved); testID lands on input + ${testID}-field wrapper.",
-      "Combobox: WAITING on upstream jixoai/nsh-solid-glass#115 (controlled query/filterable, free-text commit, prefix/suffix slot); file frozen unchanged (nsh/base + S2-A lint opt-out kept) and searchable Select sites use the frozen Keel Combobox (single-select via value array, cleanable=false). No migration claim.",
-      "Settings credential prefix: ghost Select replaced by an sg ToggleGroup (env/secret) inside the frozen Combobox prefix slot; the ToggleGroup's own 32pt tray is centered in a layout-only View wrapper inside the 36/44pt shell (no paint)."
+      "NumberInput: direct re-export; legacy defaultValue/steps/size/height/placeholder/invalid/readOnly/prefix/suffix/onValueChange/testID/a11y dropped (0 product call sites; gallery/harness migrated to sg controlled value/onChange/label; no testID on sg, selectors use the required label). Disabled visual state is identical to default (upstream #118).",
+      "Textarea: direct re-export; sg heights rows*20+16 and padding replace the Keel frame; testID lands on input + ${testID}-field wrapper. work-navigation.tsx project description omitted rows and now passes rows={3} explicitly (legacy 3-row height preserved); surfaces/speech/index.tsx TTS text still omits rows — Keel default was 3 rows vs sg default 4, an accepted 3→4 height delta at that site (recorded here; no local override prop).",
+      "Combobox: WAITING on upstream jixoai/nsh-solid-glass#115; accepted upstream 2026-12-21 (additive pass-throughs on the sg-v2.0.0 worktree, targeted tag sg-v2.1.0 not released yet). File frozen unchanged (nsh/base + S2-A lint opt-out kept) and searchable Select sites use the frozen Keel Combobox (single-select via value array, cleanable=false). No migration claim; pin stays sg-v1.11.1 in B2.",
+      "Settings credential prefix: ghost Select replaced by an sg ToggleGroup (env/secret) inside the frozen Combobox prefix slot; the ToggleGroup's own 32pt tray is centered in a layout-only View wrapper inside the 36/44pt shell (no paint). Captured in the provider-add credential reference harness shot with env/secret/typed items.",
+      "Alignment test: the old ghost-Select kindRow same-band helper and kind backgroundColor null assertion no longer apply because the sg ToggleGroup prefix is a 32pt tray with its own sg surface inside the one 34pt Combobox shell; alignment.test.tsx now pins TUI center equality and graphical 32/32 height + center 0 explicitly (same-band height coverage kept on the graphical target), and the Combobox shell fill assertion remains; recorded here and in the PR."
     ],
     "residualOwnerItems": [
-      "Combobox waiting on jixoai/nsh-solid-glass#115: no migration until a tagged release; a separate pin-bump PR then migrates combobox.tsx (acceptance in retained-upstream-register §2).",
+      "UPSTREAM BLOCKING RESIDUAL — jixoai/nsh-solid-glass#118 (OPEN, P1, filed by Owner 2026-12-21): disabled visual states are invisible on GlassCheckbox/GlassRadio/RadioGroup/GlassNumberInput (disabled identical to default), GlassSwitch disabled keeps label/detail at full brightness, and a label-less GlassSwitch paints a stray 46px top divider. Keel-side label-less Switch sites are fixed (visible label + first; sync/automation captures show no divider stub) and wrappers carry no a11y label; B2 makes NO Keel paint override/fork and does NOT claim disabled visuals as changed. Disabled cells in kit-checkbox/kit-radio-group/kit-number-input/kit-switch are identical to default and are kept as documentation of #118. Resolution: upstream release then separate pin bump/adapter follow-up. Recorded in evidence residuals here, retained-upstream-register §2/§4, design §4/§5, tasks B2.4/B2.5/B2.14, spec, and PR body.",
+      "Combobox waiting on jixoai/nsh-solid-glass#115: OPEN P2, accepted upstream 2026-12-21 (additive pass-throughs implemented on the sg-v2.0.0 worktree; targeted next tag sg-v2.1.0 not released yet; no PR number/tag yet). Waiting rationale: accepted upstream, pending sg-v2.1.0 tag. combobox.tsx stays frozen (lint opt-out is the single waiting exception); a separate pin-bump PR then migrates combobox.tsx after sg-v2.1.0 ships.",
       "ProviderLogo marks in books/bots.tsx Select call sites (bot-default-model, bot-rebind-account, bot-create-model) moved out of the field: sg Select has no triggerLeading/renderItemLeading slots; recorded upstream request (generic leading/renderItem slot parity).",
-      "Checkbox/Switch custom accessibilityLabel carried by a no-paint wrapper while sg names the role by label; a11y review should confirm no duplicate announcement.",
+      "Checkbox/Switch visible-label a11y: custom accessibilityLabel names on 9 Checkbox sites and 10 Switch sites were dropped to the visible label because sg GlassCheckbox/GlassSwitch have no accessibilityLabel prop; wrapper a11y is removed (testID-only wrapper; no duplicate announcement). Recorded upstream parity request for accessibilityLabel; selectors/tests use role:checkbox|switch[visible label] or id:<testID> >> role.",
+      "Switch track hit target 34x20 only (label no longer toggles); phone 390 verification required for the track row (row ≥46pt, track 34x20 vs 44 floor); accepted sg row behavior, no touch override.",
       "input-group/password-input stay retained/frozen pending the InputGroup evaluation (s3-b2-input-group-password-evaluation.md); no implementation change in B2.",
-      "B2.14 lint exit gate adjusted per Owner decision: --root web/src/ui/kit clean after select migrates; combobox.tsx opt-out remains as the single waiting exception; --root web shows only the 2 recorded open-intelligent hits."
+      "B2.14 lint exit gate adjusted per Owner decision: --root web/src/ui/kit clean 83 consumer files after select migrates; combobox.tsx opt-out remains as the single waiting exception; --root web clean 431 consumer files / only the 2 recorded open-intelligent hits."
     ],
-    "overclaimNote": "Visual rows point at the best-matching captured pair; screens not on matrix routes (share dialog, model picker dialog, credential field, composer slash-command form, session-list, system-bar sound switch) are listed as exemptions or covered by the harness captures (form/choice/number-input/input-group/login/provider-add). Non-board rows differ via shared sg field faces, not necessarily every changed branch.",
+    "overclaimNote": "Every visual changed-file row has its own captured before/after pair with differing bytes (asserted in this script): kit per-component cards for component modules, kit-select for kit-manifest, settings-general+provider-add for settings.tsx, provider-add for settings-credential, devices-add/skills-addable/storage-add harness states for those setting screens, board-sync-switch/board-automation-switch harness rows, board-new-task/board-filter/board-needs for board page/queue/task, account-create-bot/groups-create/team-create/bot-work for books files, workspace/records matrix routes, and site/preview docs/tests/tooling as explicit type-1 exemptions. Standalone preview host files are not in the packaged product bundle (exempt with proof). Unchanged matrix screens (kit, kit-combobox, board, board-sync product route, settings, settings-models, settings-models-empty, settings-devices, settings-skills, settings-storage) are not used as representative evidence; their changed branches are covered by the harness pairs above.",
     "unreachableInCapture": [
-      "login/auth-gate (fixture auto-auth; harness login capture covers the form and login.harness.test.ts/TUI pass)",
-      "settings-credential CredentialField free-text Combobox (provider-add harness + settings-models.test.tsx/settings-provider-add.test.tsx cover the flow)",
-      "share dialog, model picker dialog, session-list product mount, system-bar sound switch, composer slash-command form"
+      "share dialog, model picker dialog, session-list product mount, system-bar sound switch, composer slash-command form (type 1 exemptions with TUI/web test proofs)",
+      "standalone ComponentsPreview host (web/kit/App.tsx) and preview-specific files (not in product package; type 1 exemptions with preview tests + gen-registry proof)",
+      "Disabled visual states on Checkbox/Radio/RadioGroup/NumberInput/Switch are upstream #118: unchanged from default in both builds; not claimed as changed."
     ]
   }
 }
