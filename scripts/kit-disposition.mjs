@@ -24,10 +24,11 @@
 //      must be gone; a `migrating` module may still carry them.
 //
 // The retained/waiting registry is deliberately small and honest about the
-// pinned sg surface. On pinned sg-v1.10.1 the 5 retained modules have no direct
-// sg export. sg-v1.10.1 exports NavStack/NavPage/createNavStack (not
-// PageHeader), so `nav-stack` left this registry with the sg-v1.10.1 pin bump
-// (it is an ordinary module now: a migration candidate, still not migrated).
+// pinned sg surface. On pinned sg-v1.11.0 the 5 retained modules have no direct
+// sg export (v1.11.0 adds no retained-item export). sg-v1.10.0+ exports
+// NavStack/NavPage/createNavStack (not PageHeader), so `nav-stack` left this
+// registry with the sg-v1.10.1 pin bump (it is an ordinary module now: a
+// migration candidate, still not migrated).
 //
 // Limits (static lexical scan, no TS parser): a multi-declarator `export const
 // A = 1, B = 2;` contributes only its first name to the dual-export check, and
@@ -53,30 +54,31 @@ const EXPECTED_MODULES = 47;
 const SOLID_GLASS_SPECIFIER = "../../solid-glass";
 
 /** Modules that keep their current implementation because the pinned sg
- * surface has no direct counterpart (sg-v1.10.1). Keyed by module slug. This
+ * surface has no direct counterpart (sg-v1.11.0). Keyed by module slug. This
  * is a registry, not a count: as upstream ships an export and the pin bumps,
  * remove the entry and the module becomes ordinary (component -> consumed /
- * migrating). `nav-stack` is the recorded example: sg-v1.10.1 exports
+ * migrating). `nav-stack` is the recorded example: sg-v1.10.0+ exports
  * NavStack/NavPage/createNavStack (no PageHeader), so the sg-v1.10.1 pin bump
  * removed it from this registry; it is now `migrating` (a migration
- * candidate, still not migrated by B1–B4). */
+ * candidate, still not migrated by B1–B4). sg-v1.11.0 adds no export for any
+ * of the 5 retained modules. */
 export const RETAINED = new Map([
-  ["input-group", "pinned sg-v1.10.1 has only the AI composer InputGroup (kit/ai.tsx), not a single-line form frame"],
-  ["item", "no matching export on pinned sg-v1.10.1"],
-  ["listbox", "no matching export on pinned sg-v1.10.1"],
-  ["password-input", "no matching export on pinned sg-v1.10.1"],
-  ["status", "no matching export on pinned sg-v1.10.1"],
+  ["input-group", "pinned sg-v1.11.0 has only the AI composer InputGroup (kit/ai.tsx), not a single-line form frame"],
+  ["item", "no matching export on pinned sg-v1.11.0"],
+  ["listbox", "no matching export on pinned sg-v1.11.0"],
+  ["password-input", "no matching export on pinned sg-v1.11.0"],
+  ["status", "no matching export on pinned sg-v1.11.0"],
 ]);
 
 /** Modules whose consume is scheduled later rather than in B1–B4's component
  * migrations, or that wait on a newer upstream release. `toolbar` is published
- * on the pinned sg-v1.10.1 (Toolbar/ToolbarGroup/ToolbarSeparator + MenuBar/
+ * on the pinned sg-v1.11.0 (Toolbar/ToolbarGroup/ToolbarSeparator + MenuBar/
  * MenuButton/Submenu) and stays waiting/consume-later: B4 migrates only its
  * bounded overflow-menu dependency; a Toolbar-family migration follows the
  * pin, and Keel drafts no duplicate. Kept as an evolvable registry so a future
  * waiting item only needs an entry. */
 export const WAITING = new Map([
-  ["toolbar", "Toolbar family published on pinned sg-v1.10.1 (Toolbar/ToolbarGroup/ToolbarSeparator + MenuBar/MenuButton/Submenu); consume-later — B4 migrates only the bounded overflow-menu dependency; no duplicate family"],
+  ["toolbar", "Toolbar family published on pinned sg-v1.11.0 (Toolbar/ToolbarGroup/ToolbarSeparator + MenuBar/MenuButton/Submenu); consume-later — B4 migrates only the bounded overflow-menu dependency; no duplicate family"],
 ]);
 
 /** Legacy compound/part exports the migration deletes in the same PR; once a

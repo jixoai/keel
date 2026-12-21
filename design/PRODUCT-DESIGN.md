@@ -931,7 +931,7 @@ Bot 没有浏览器。它的拒绝体验发生在会话里：
 
 - **组件**：shadcn/ui 官方件（经 `web/src/ui/kit/` 收编）；禁止页面内手写仿制。
 - **图标**：lucide 单色线性，24×24 网格，1.8pt 描边，圆头圆角；颜色只取主题令牌。
-- **颜色**：`web/theme.solid-glass.json`（stock Solid Glass，pinned `sg-v1.10.1`）；正文、底、面、卡、主操作都从该文件取，不在设计稿里另写 hex。
+- **颜色**：`web/theme.solid-glass.json`（stock Solid Glass，pinned `sg-v1.11.0`）；正文、底、面、卡、主操作都从该文件取，不在设计稿里另写 hex。
 - **材质**：solid-glass 家族令牌（`glass-rim` / `glass-inner` / `glass-edge` / `glass-shade` / `glass-lift`），只用于浮层、粘性条、选中态与需要分层的面板；不做彩色发光、渐变按钮、玻璃叠玻璃。
 - **圆角**：卡 12、控件 6、胶囊 999；不混用 8/16。
 - **字号地板（视觉评审后定）**：对象标题 30–32（唯一 H1）／节标题 18–20／正文 13–14／元数据 12／mono key 11／标签 ≥11；**禁止 10px 中文**（mono 编号、单位可 10）。非 disabled 文本对比度 ≥4.5:1；宁可删文案，不缩小字号。B 的层级靠字号对比与 hairline，不靠卡片；A baseline 用 20/13/11 + 卡片。

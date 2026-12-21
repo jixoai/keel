@@ -1,7 +1,7 @@
 // S3 B0.4 form contract matrix (keel-sg-component-migration B0.4) as data.
 //
-// One row per B2 form component: the Keel legacy API, the pinned sg-v1.10.1
-// target (audited on sg-v1.8.1; sg-v1.10.1 keeps these contracts and narrows
+// One row per B2 form component: the Keel legacy API, the pinned sg-v1.11.0
+// target (audited on sg-v1.8.1; sg-v1.10.1/sg-v1.11.0 keep these contracts and narrow
 // Input/Textarea host props), the disposition, the product call-site count, and a decision for
 // every prop/behaviour that cannot be forwarded unchanged. The decisions are
 // the machine-checkable half of the matrix (rendered by
@@ -93,8 +93,8 @@ export const FORM_CONTRACT_ROWS: FormContractRow[] = [
       { prop: "size", kind: "map", note: '65 sites: field(63)/sm(2). Map default|field|lg -> sg md, sm -> sm; sg heights 30/36 replace Keel 24/28/32/34' },
       { prop: "height", kind: "migrate", note: "59 sites (58 fieldHeightProp(), 1 mobile search height) pass the 44px touch floor; sg Input has no height prop. Migrate to sg's own touch behavior/phone check or record the touch delta (accepted, verified on phone); never pass a Keel height override" },
       { prop: "multiline", kind: "migrate", note: "1 site (composer.tsx:894) uses multiline on Input; migrate to the Textarea component (sg Textarea)" },
-      { prop: "readonly", kind: "forward", note: "sg v1.10.1 forwards readonly through nsh/base host props via split() (v1.8.0 added host passthrough, v1.10.1 keeps it; no product call site on Input)" },
-      { prop: "autoFocus", kind: "forward", note: "sg v1.10.1 forwards autoFocus (host props via split()); no product Input autoFocus found in plain Input tags (focus lives on Command/palettes)" },
+      { prop: "readonly", kind: "forward", note: "sg v1.10.1/v1.11.0 forward readonly through nsh/base host props via split() (v1.8.0 added host passthrough, v1.10.1 keeps it; v1.11.0 unchanged; no product call site on Input)" },
+      { prop: "autoFocus", kind: "forward", note: "sg v1.10.1/v1.11.0 forward autoFocus (host props via split()); no product Input autoFocus found in plain Input tags (focus lives on Command/palettes)" },
       { prop: "submitBehavior", kind: "migrate", note: '6 sites (4 files): "submit" x5 and submitOnEnter() ? "submit" : "newline" (composer.tsx:894). sg Input forwards submitBehavior since v1.8.0, but the single-line contract accepts submit only; migrate the ternary site and keep "submit" on Enter-submit forms' },
       { prop: "focusStyle", kind: "migrate", note: "1 site (session-list.tsx:578 borderless search field); sg owns its focus ring. Migrate the call site to sg's native look or record the residual; never pass focusStyle to sg" },
       { prop: "masked", kind: "forward", note: "8 sites; sg Input has masked" },
