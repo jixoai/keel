@@ -17,17 +17,17 @@
 // copy only through existing keys; no English copy change).
 //
 // Packages (nsh 0.10.1):
-//   git worktree add --detach /private/tmp/keel-s3-b1-base 20e34400
-//   (cd /private/tmp/keel-s3-b1-base && git submodule update --init third_party/nsh-solid-glass)
-//   (cd /private/tmp/keel-s3-b1-base/web && nsh package --target web -o /private/tmp/keel-b3-builds/before)
-//   (cd <b1 worktree>/web && nsh package --target web -o /private/tmp/keel-b3-builds/after)
+//   git worktree add --detach /private/tmp/keel-b3-baseline 9f830f78
+//   (cd /private/tmp/keel-b3-baseline && git submodule update --init third_party/nsh-solid-glass)
+//   (cd /private/tmp/keel-b3-baseline/web && nsh package --target web -o /private/tmp/keel-b3-builds/before)
+//   (cd <b3 worktree>/web && nsh package --target web -o /private/tmp/keel-b3-builds/after)
 //
 // Usage:
 //   node openspec/changes/keel-sg-component-migration/evidence/2026-12-22-b3-navigation/capture.mjs \
 //     --before /private/tmp/keel-b3-builds/before/Keel \
 //     --after  /private/tmp/keel-b3-builds/after/Keel \
 //     --base-commit 20e34400 --code-commit <HEAD> --diff-base 20e34400 \
-//     --out openspec/changes/keel-sg-component-migration/evidence/2026-12-21-b1-display
+//     --out openspec/changes/keel-sg-component-migration/evidence/2026-12-22-b3-navigation
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -63,6 +63,7 @@ const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-pars
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
 const diffBaseCommit = arg("diff-base", codeCommit);
 const only = arg("only", "all");
+const headCommit = arg("head-commit", codeCommitFull);
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const VIEWPORTS = [
@@ -88,10 +89,12 @@ const SCREENS = [
   { id: "settings-storage", path: "/settings/storage?fixture=1", wait: '[data-testid="settings-page"]' },
   { id: "settings-checkpoints", path: "/settings/checkpoints?fixture=1", wait: '[data-testid="settings-page"]' },
   { id: "board", path: "/board?fixture=1", wait: '[data-testid="board-page"], [data-testid="board-queue"]' },
-  { id: "board-task", path: "/board/798?fixture=1", wait: '[data-testid="board-task-lease-progress"], [data-testid="board-page"]', scrollTo: '[data-testid="board-task-lease-progress"]' },
+  { id: "board-task", path: "/board/812?fixture=1", wait: '[data-testid="board-task-lease-progress"], [data-testid="board-page"]', scrollTo: '[data-testid^="board-task-copy-error-panel-"]' },
   { id: "board-sync", path: "/board/sync?fixture=1", wait: '[data-testid="board-page"]' },
   { id: "plugins", path: "/plugins?fixture=1", wait: '[data-testid="plugins-page"], [data-testid="plugins-scroll"]' },
   { id: "identity", path: "/identity/accounts?fixture=1", wait: '[data-testid="identity-chapter"], [data-testid="identity-segment"]' },
+  { id: "identity-create", path: "/identity/accounts?fixture=1", wait: '[data-testid="identity-chapter"], [data-testid="identity-segment"]', viewports: ["1024"], click: '[data-testid="accounts-create"], [data-testid="accounts-create-page"]', waitAfter: '[data-testid="account-create-dialog"]' },
+  { id: "session-list", path: "/?fixture=1", wait: '[data-testid="work-mode-tabs"], [data-testid="work-navigation"]', viewports: ["390"], openFirstSession: true, click: '[data-testid="workspace-header-back"]', waitAfter: '[data-testid="session-list"]' },
   { id: "records", path: "/records?fixture=1", wait: '[data-testid="records-head"], [data-testid="records-page-scroll"]' },
   { id: "records-unavailable", path: "/records?fixture=1&recordsState=unavailable", wait: '[data-testid="records-unavailable"]' },
   { id: "records-forbidden", path: "/records?fixture=1&recordsState=forbidden", wait: '[data-testid="page-permission"]' },
@@ -566,6 +569,23 @@ async function clickElement(chrome, expression) {
   return chrome.evaluate(`(() => { const el = ${expression}; if (!el) return false; el.click(); return true; })()`);
 }
 
+async function mouseClick(chrome, selector) {
+  const point = await chrome.evaluate(`(() => {
+    const els = [...document.querySelectorAll(${JSON.stringify(selector)})];
+    const el = els.find((node) => { const r = node.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) || els[0];
+    if (!el) return null;
+    el.scrollIntoView({ block: "center", inline: "nearest" });
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`);
+  if (!point) return false;
+  await pause(150);
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+    await chrome.cdp("Input.dispatchMouseEvent", { type, x: point.x, y: point.y, button: "left", clickCount: 1 });
+  }
+  return true;
+}
+
 async function openFirstSession(chrome) {
   for (let attempt = 0; attempt < 16; attempt++) {
     const clicked = await chrome.evaluate(`(() => {
@@ -624,6 +644,11 @@ async function captureMatrix(chrome, phase, baseUrl) {
             await chrome.wait('document.querySelector(\'[data-testid="composer-surface"]\')', 15000);
           }
           if (screen.realtime) await switchToRealtime(chrome);
+          if (screen.click) {
+            await mouseClick(chrome, screen.click);
+            await pause(600);
+            if (screen.waitAfter) await chrome.wait(`document.querySelector(${JSON.stringify(screen.waitAfter)})`, 15000);
+          }
           if (screen.waitText) await chrome.wait(`document.body.innerText.includes(${JSON.stringify(screen.waitText)})`, 20000);
           if (screen.palette) {
             await pressModK(chrome);
@@ -648,165 +673,63 @@ async function captureMatrix(chrome, phase, baseUrl) {
   }
 }
 
-async function captureHarnesses(phase) {
-  const webDir = phase.id === "before" ? "/private/tmp/keel-s3-b1-base/web" : path.join(REPO, "web");
-  const out = path.join(outDir, "shots", phase.id, "harness");
-  mkdirSync(out, { recursive: true });
-  const testPath = path.join(webDir, "src/screens/board/evidence-capture.tmp.test.tsx");
-  const source = `import { expect, open, test } from "nsh/test";
-
-const zh = { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1024, height: 900, appearance: "light" as const };
-
-test("B1 evidence: board QueueError", async () => {
-  const app = await open("./harness.tsx", { ...zh, host: { params: { scenario: "error" } } });
-  await app.waitFor("id:board-queue-error", { timeout: 15000 });
-  expect(app.shows("id:board-queue-error")).toBe(true);
-  expect(app.texts()).toContain("没能读到任务队列");
-  await app.screenshot(${JSON.stringify(path.join(out, "queue-error-1024-zh.png"))});
-});
-
-test("B1 evidence: realtime transcript rows", async () => {
-  const app = await open("../../surfaces/realtime/components-harness.tsx", zh);
-  await app.waitFor("text:/转写中/", { timeout: 15000 });
-  expect(app.texts()).toContain("转写中（仅界面）");
-  expect(app.texts()).toContain("已打断");
-  await app.screenshot(${JSON.stringify(path.join(out, "realtime-rows-1024-zh.png"))});
-});
-
-test("B1 evidence: devices error notice", async () => {
-  const app = await open("../settings-devices.harness.tsx", { ...zh, host: { params: { scenario: "error" } } });
-  await app.waitFor("id:settings-devices-error", { timeout: 15000 });
-  expect(app.shows("id:settings-devices-error")).toBe(true);
-  await app.screenshot(${JSON.stringify(path.join(out, "devices-error-1024-zh.png"))});
-});
-
-test("B1 evidence: devices permission notice", async () => {
-  const app = await open("../settings-devices.harness.tsx", { ...zh, host: { params: { scenario: "permission" } } });
-  await app.waitFor("id:settings-devices-permission", { timeout: 15000 });
-  expect(app.shows("id:settings-devices-permission")).toBe(true);
-  await app.screenshot(${JSON.stringify(path.join(out, "devices-permission-1024-zh.png"))});
-});
-
-test("B1 evidence: secrets unavailable notice", async () => {
-  const app = await open("../settings-secrets.harness.tsx", { ...zh, host: { params: { fixture: true, scenario: "storage-disabled" } } });
-  await app.waitFor("text:/密钥存储未启用/", { timeout: 15000 });
-  expect(app.texts()).toContain("密钥存储未启用");
-  await app.screenshot(${JSON.stringify(path.join(out, "secrets-unavailable-1024-zh.png"))});
-});
-
-test("B1 evidence: sandbox permission notice", async () => {
-  const app = await open("../sandbox-grants.harness.tsx", { ...zh, host: { params: { scenario: "project-permission" } } });
-  await app.waitFor("id:project-sandboxes-permission", { timeout: 15000 });
-  expect(app.shows("id:project-sandboxes-permission")).toBe(true);
-  await app.screenshot(${JSON.stringify(path.join(out, "sandbox-permission-1024-zh.png"))});
-});
-
-test("B1 evidence: work project board empty", async () => {
-  const app = await open("../work-navigation.harness.tsx", { ...zh, host: { params: { scenario: "project-board-empty" } } });
-  await app.waitFor("id:work-project-toggle-project-board-harness", { timeout: 15000 });
-  await app.press("id:work-project-toggle-project-board-harness");
-  await app.waitFor("id:project-board-empty-project-board-harness", { timeout: 15000 });
-  expect(app.texts().join(" ")).toContain("已读取的任务里还没有 Board 工作");
-  await app.screenshot(${JSON.stringify(path.join(out, "work-board-empty-1024-zh.png"))});
-});
-`;
-  // Both phases render the realtime harness on the product surface: the
-  // harness is test-only presentation, so the before worktree gets the same
-  // background/padding shim (restored afterwards) to isolate the row change.
-  const harnessFile = path.join(webDir, "src/surfaces/realtime/components-harness.tsx");
-  const harnessBefore = readFileSync(harnessFile, "utf8");
-  const needsShim = !harnessBefore.includes("backgroundColor: color.background");
-  if (needsShim) {
-    writeFileSync(harnessFile, harnessBefore
-      .replace('import { mount, signal, View } from "nsh";', 'import { mount, signal, View } from "nsh";\nimport { color } from "../../ui/kit";')
-      .replace('<View style={{ flex: 1, gap: 8 }}>', '<View style={{ flex: 1, gap: 8, padding: 16, backgroundColor: color.background }}>'));
-  }
-  writeFileSync(testPath, source);
-  try {
-    const rustBin = path.join(process.env.HOME ?? "", ".rustup/toolchains/1.100.1-aarch64-apple-darwin/bin");
-    const result = spawnSync("nsh", ["test", "--target", "web", "src/screens/board/evidence-capture.tmp.test.tsx"], {
-      cwd: webDir,
-      env: { ...process.env, PATH: `${rustBin}:${process.env.PATH ?? ""}` },
-      encoding: "utf8",
-    });
-    if (result.status !== 0) throw new Error(`harness screenshot test failed (${phase.id}): ${result.stdout}\n${result.stderr}`);
-  } finally {
-    rmSync(testPath, { force: true });
-    if (needsShim) execFileSync("git", ["-C", webDir, "checkout", "--", "src/surfaces/realtime/components-harness.tsx"]);
-  }
-  const harnessShots = [
-    ["queue-error", "没能读到任务队列"],
-    ["realtime-rows", "转写中"],
-    ["devices-error", "设备"],
-    ["devices-permission", "设备"],
-    ["secrets-unavailable", "密钥存储未启用"],
-    ["sandbox-permission", "sandbox"],
-    ["work-board-empty", "board"],
-  ];
-  for (const [id, expectText] of harnessShots) {
-    const file = path.join(out, `${id}-1024-zh.png`);
-    if (!existsSync(file)) throw new Error(`harness screenshot missing: ${file}`);
-    const buffer = readFileSync(file);
-    const png = decodePng(buffer);
-    captures.push(recordShot({ phase: phase.id, screen: id, viewport: "1024", theme: "system", locale: "zh", file: path.relative(outDir, file), facts: { harness: true, expectedText: expectText, bytes: buffer.length }, harness: true }, buffer, png));
-    console.log(`${phase.id} ${id} 1024 system zh luma=${png.averageLuminance.toFixed(3)}`);
-  }
-}
 
 const COMPONENT_IDS = ["breadcrumb", "collapsible", "scroll-area", "segmented", "tabs", "table"];
 
 async function captureKitComponents(chrome, phase, baseUrl) {
-  for (const theme of THEMES) {
-    await chrome.viewport(1024, 900);
-    await chrome.navigateWithStorage(`${baseUrl}/kit?fixture=1`, theme);
-    await chrome.wait('document.querySelector(\'[data-testid="kit-exit"]\')', 30000);
-    await pause(700);
-    for (const id of COMPONENT_IDS) {
-      const name = id === "scroll-area" ? "ScrollArea" : id.charAt(0).toUpperCase() + id.slice(1);
-      const found = await chrome.evaluate(`(() => {
-        const candidates = [...document.querySelectorAll('*')].filter((el) => {
-          if ((el.textContent || '').trim() !== ${JSON.stringify(name)}) return false;
-          if (el.children.length > 0) return false;
+  for (const viewport of VIEWPORTS) {
+    for (const theme of THEMES) {
+      await chrome.viewport(viewport.width, viewport.height);
+      await chrome.navigateWithStorage(`${baseUrl}/kit?fixture=1`, theme);
+      await chrome.wait('document.querySelector(\'[data-testid="kit-exit"]\')', 30000);
+      await pause(700);
+      for (const id of COMPONENT_IDS) {
+        const name = id === "scroll-area" ? "ScrollArea" : id.charAt(0).toUpperCase() + id.slice(1);
+        const found = await chrome.evaluate(`(() => {
+          const candidates = [...document.querySelectorAll('*')].filter((el) => {
+            if ((el.textContent || '').trim() !== ${JSON.stringify(name)}) return false;
+            if (el.children.length > 0) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          });
+          const el = candidates.sort((a, b) => a.getBoundingClientRect().height - b.getBoundingClientRect().height)[0];
+          if (!el) return null;
+          el.scrollIntoView({ block: "center", inline: "nearest" });
+          return true;
+        })()`);
+        if (!found) throw new Error(`kit gallery has no ${name} title at ${viewport.name}/${theme}`);
+        await pause(450);
+        const file = path.join(outDir, "shots", phase.id, "kit", `${id}-${viewport.name}-${theme}-zh.png`);
+        const facts = await chrome.evaluate(MATRIX_FACTS);
+        const clip = await chrome.evaluate(`(() => {
+          const title = [...document.querySelectorAll('*')].filter((el) => (el.textContent || '').trim() === ${JSON.stringify(name)} && el.children.length === 0)[0];
+          if (!title) return null;
+          let el = title;
+          while (el.parentElement && (el.getBoundingClientRect().height < 80 || el.getBoundingClientRect().width < 160)) el = el.parentElement;
+          el.scrollIntoView({ block: "start", inline: "nearest" });
           const r = el.getBoundingClientRect();
-          return r.width > 0 && r.height > 0;
-        });
-        const el = candidates.sort((a, b) => a.getBoundingClientRect().height - b.getBoundingClientRect().height)[0];
-        if (!el) return null;
-        el.scrollIntoView({ block: "center", inline: "nearest" });
-        return true;
-      })()`);
-      if (!found) throw new Error(`kit gallery has no ${name} title`);
-      await pause(450);
-      const file = path.join(outDir, "shots", phase.id, "kit", `${id}-1024-${theme}-zh.png`);
-      const facts = await chrome.evaluate(MATRIX_FACTS);
-      const clip = await chrome.evaluate(`(() => {
-        const title = [...document.querySelectorAll('*')].filter((el) => (el.textContent || '').trim() === ${JSON.stringify(name)} && el.children.length === 0)[0];
-        if (!title) return null;
-        let el = title;
-        while (el.parentElement && (el.getBoundingClientRect().height < 80 || el.getBoundingClientRect().width < 160)) el = el.parentElement;
-        el.scrollIntoView({ block: "start", inline: "nearest" });
-        const r = el.getBoundingClientRect();
-        const x = Math.max(0, r.x + window.scrollX - 8);
-        const y = Math.max(0, r.y + window.scrollY - 8);
-        return { x, y, width: Math.max(200, Math.min(r.width + 16, window.innerWidth - 16)), height: Math.max(120, Math.min(r.height + 16, 1200)), scale: 1 };
-      })()`);
-      let buffer;
-      if (clip) {
-        const { data } = await chrome.cdp("Page.captureScreenshot", { format: "png", clip, captureBeyondViewport: true });
-        buffer = Buffer.from(data, "base64");
-        mkdirSync(path.dirname(file), { recursive: true });
-        writeFileSync(file, buffer);
-      } else {
-        buffer = await chrome.screenshot(file);
+          const x = Math.max(0, r.x + window.scrollX - 8);
+          const y = Math.max(0, r.y + window.scrollY - 8);
+          return { x, y, width: Math.max(200, Math.min(r.width + 16, window.innerWidth - 16)), height: Math.max(120, Math.min(r.height + 16, 1200)), scale: 1 };
+        })()`);
+        let buffer;
+        if (clip) {
+          const { data } = await chrome.cdp("Page.captureScreenshot", { format: "png", clip, captureBeyondViewport: true });
+          buffer = Buffer.from(data, "base64");
+          mkdirSync(path.dirname(file), { recursive: true });
+          writeFileSync(file, buffer);
+        } else {
+          buffer = await chrome.screenshot(file);
+        }
+        const png = decodePng(buffer);
+        captures.push(recordShot({ phase: phase.id, screen: `kit-${id}`, viewport: viewport.name, theme, locale: "zh", file: path.relative(outDir, file), facts: { ...facts, namedComponent: true } }, buffer, png));
+        console.log(`${phase.id} kit-${id} ${viewport.name} ${theme} zh luma=${png.averageLuminance.toFixed(3)}`);
       }
-      const png = decodePng(buffer);
-      captures.push(recordShot({ phase: phase.id, screen: `kit-${id}`, viewport: "1024", theme, locale: "zh", file: path.relative(outDir, file), facts }, buffer, png));
-      console.log(`${phase.id} kit-${id} 1024 ${theme} zh luma=${png.averageLuminance.toFixed(3)}`);
     }
   }
 }
 
-/** B1 changed-file map: visual rows share the screen pair that exercises the
+/** B3 changed-file map: visual rows share the screen pair that exercises the
  * file; unreachable screens and test/tooling files carry exemptions. */
 const EXEMPTIONS = {
   "site/citations.lock.json": ["type 1", "Generated citation lock refreshed for the shifted settings.tsx anchor; site/scripts/check-citations.mjs passes (1504 citations)."],
@@ -814,18 +737,18 @@ const EXEMPTIONS = {
   "web/src/ui/kit/components/harness-overlay.tsx": ["type 1", "TUI harness only (B4-owned overlays + Empty/Breadcrumb); B3 edits only its Breadcrumb demo to the items API, covered by overlay.test.tsx. Expect a rebase conflict with B4 #561."],
   "scripts/ui-alignment.mjs": ["type 1", "Gate only: retires the Segmented size/field-shell rules (sg Segmented has one fixed tray and no size/height prop); --self-test PASS."],
   "web/kit/kit-registry.generated.tsx": ["type 1", "Generated beside its input by web/kit/gen-registry.mjs; --check PASS (kit+preview+pages byte-identical)."],
-  "web/src/screens/books/bots.tsx": ["type 2", "The Bot detail page (/bots/<id>) is not scripted in the matrix; its Tabs and mobile horizontal strip are covered by books.tui.test.tsx (bot detail tabs, 390 segment strip)."],
-  "web/src/screens/books/run.tsx": ["type 2", "The run page mounts only on a Bot's run route, not scripted here; its two Segmented trays are covered by the run TUI tests."],
-  "web/src/screens/books/task-panel.tsx": ["type 2", "The task panel mounts inside a board/bot route, not scripted here; its Segmented section switch is covered by TUI tests."],
-  "web/src/screens/books/teams.tsx": ["type 2", "The teams page route is not scripted in the matrix; its Segmented section switch is covered by the teams TUI tests."],
-  "web/src/screens/settings-credential.tsx": ["type 2", "The credential reference editor lives inside the provider config dialog, not scripted; its Segmented mode switch is covered by settings-provider-add.test.tsx (credential reference mode)."],
+  "web/kit/preview/preview-manifest.tsx": ["type 1", "Metadata for the standalone ComponentsPreview host (web/preview-app.tsx); the product bundle mounts the kit-only gallery. gen-registry --check + preview-boundary prove the manifest/registry/page coverage consistency."],
+  "web/src/screens/books/bots.tsx": ["type 2", "The Bot detail page (/bots/<id>) is not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:539 case \"员工详情四档——宽屏顶部五 tab、768/390 五段 segment 与事实带\" presses bot-tab-* and asserts the 390 bot-segment strip."],
+  "web/src/screens/books/run.tsx": ["type 2", "The Bot run page is opened through a team start, not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:471 case \"运行页——泳道、失败横条、默认失败检查器与图切换\" (run-mode Segmented + run-inspector-tab-* switch) and :631 case \"运行页四档…\"."],
+  "web/src/screens/books/task-panel.tsx": ["type 2", "The task panel mounts inside a board/bot route, not scripted here. Real coverage: task-panel.tui.test.tsx case \"TUI: 运行页的任务面板入口——真实读数，图里有根卡、成员与分叉原点\" asserts the task-panel-section Segmented and its counts."],
+  "web/src/screens/books/teams.tsx": ["type 2", "The narrow team detail mounts the team-segment Segmented. Real coverage: bots-teams.tui.test.tsx:631 case \"运行页四档…\" (768 asserts team-segment-roster) and table-geometry.tui.test.tsx:81-88 (teams table tracks)."],
+  "web/src/screens/settings-credential.tsx": ["type 2", "The credential reference editor lives inside the provider config dialog, not scripted here. Real coverage: settings-models.test.tsx:215 case \"TUI: 凭据——直接粘贴密钥保存后输入框清空，显示掩码预览与「已保存」\" presses label:服务密钥 (the Segmented mode switch)."],
   "web/src/screens/model-picker.tsx": ["type 2", "The session model-picker dialog is opened by an interaction not scripted in the matrix; its ScrollArea fade removal is covered by the settings-models/web tests and the dialog TUI tests."],
   "web/src/surfaces/image/index.tsx": ["type 2", "The image surface mounts only for an image attachment; the fixture conversation does not open one. Its Breadcrumb/Tabs/Collapsible are covered by image.test.tsx."],
   "web/src/surfaces/speech/index.tsx": ["type 2", "The speech surface mounts only for a speech session; the fixture has none. Its Tabs are covered by the speech surface tests."],
   "web/src/screens/composer.tsx": ["type 2", "The composer delivery Tabs render only while busy with queue/guide options; the fixture conversation is not in that state. Covered by composer-queue-preview.tui.test.tsx and conversation.tui."],
 };
 
-const HARNESS_SHOTS = new Set(["queue-error", "realtime-rows", "devices-error", "devices-permission", "secrets-unavailable", "sandbox-permission", "work-board-empty"]);
 const REGISTRANT = "wedge1";
 const CAPTURE_DATE = "2026-12-22";
 
@@ -846,19 +769,18 @@ function coverageFor(file) {
   else if (file === "web/src/screens/settings-models.test.tsx" || file === "web/src/screens/settings-models.web.test.tsx" || file === "web/src/screens/settings-provider-add.test.tsx") return { kind: "exempt", exemptionType: "type 1", proof: "Test-only change: presses the new sg Collapsible titles/accessible labels instead of the deleted trigger testIDs; 44px trigger assertion retired as the accepted sg 42pt delta.", registrant: REGISTRANT, date: CAPTURE_DATE };
   else if (file === "web/src/screens/board/queue.tsx") screens = ["board"];
   else if (file === "web/src/screens/board/task.tsx") screens = ["board-task"];
+  else if (file === "web/src/screens/books/accounts.tsx") screens = ["identity-create"];
   else if (file.startsWith("web/src/screens/books/")) screens = file.endsWith("records.tsx") ? ["records"] : ["identity"];
   else if (file === "web/src/screens/messages.tsx") screens = ["conversation"];
   else if (file === "web/src/screens/plugins.tsx") screens = ["plugins"];
   else if (file === "web/src/screens/work-navigation.tsx") screens = ["workspace"];
-  else if (file === "web/src/screens/session-list.tsx") screens = ["workspace"];
+  else if (file === "web/src/screens/session-list.tsx") screens = ["session-list"];
   else if (file === "web/src/screens/model-picker.tsx") screens = ["settings-models"];
   if (!screens) return { kind: "uncovered", screens: [] };
   const representative = screens.includes("kit") ? "kit" : screens[screens.length - 1];
   const shot = (phase) => representative.startsWith("kit-")
     ? `shots/${phase}/kit/${representative.slice(4)}-1024-dark-zh.png`
-    : HARNESS_SHOTS.has(representative)
-      ? `shots/${phase}/harness/${representative}-1024-zh.png`
-      : `shots/${phase}/matrix/${representative}-1024-dark-zh.png`;
+    : `shots/${phase}/matrix/${representative}-1024-dark-zh.png`;
   return {
     kind: "visual",
     screens,
@@ -887,7 +809,7 @@ function renderHtml(report) {
   const shotRows = [...groups].map(([key, list]) => `<tr><td><code>${escapeHtml(key)}</code></td>${list.map((capture) => `<td><figure><img src="${escapeHtml(capture.file)}" loading="lazy"><figcaption>${capture.viewport} · ${capture.theme} · ${capture.locale} · ${capture.sha256.slice(0, 10)} · luma ${capture.averageLuminance}</figcaption></figure></td>`).join("")}</tr>`).join("\n");
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>S3 B1 display components — before/after evidence</title>
+<title>S3 B3 navigation/layout components — before/after evidence</title>
 <style>
   :root { color-scheme: dark; --bg:#111; --panel:#1a1a1a; --ink:#eee; --muted:#999; --line:#333; --ok:#6cc48f; --bad:#e8837a; }
   body { margin:0; padding:28px; background:var(--bg); color:var(--ink); font:14px/1.5 ui-sans-serif,system-ui,sans-serif; }
@@ -901,8 +823,8 @@ function renderHtml(report) {
   figcaption { color:var(--muted); font-size:10px; margin-top:4px; }
 </style></head>
 <body>
-<h1>S3 B1 display components — before/after evidence</h1>
-<p class="muted">Change <code>keel-sg-component-migration</code> batch B1 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted display components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (10 pinned Solid Glass adapters + migrated call sites). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.10.1</code> consumed as-is.</p>
+<h1>S3 B3 navigation/layout components — before/after evidence</h1>
+<p class="muted">Change <code>keel-sg-component-migration</code> batch B3 (#528 #519). Before = <code>${escapeHtml(report.baseCommit)}</code> packaged web (Keel-painted navigation/layout components), after = <code>${escapeHtml(report.codeCommit)}</code> packaged web (5 pinned Solid Glass re-exports + table layout wrapper + migrated call sites). Generated ${escapeHtml(report.generatedAt)}; <code>sg-v1.11.1</code> consumed as-is.</p>
 <div class="cards">
   <div class="card"><span class="muted">matrix captures</span><b>${report.captures.length}</b></div>
   <div class="card"><span class="muted">assertions failed</span><b>${report.summary.failed}</b></div>
@@ -940,7 +862,6 @@ async function main() {
     for (const phase of phases) {
       const baseUrl = `http://127.0.0.1:${phase.port}`;
       if (only === "all" || only === "matrix") await captureMatrix(chrome, phase, baseUrl);
-      if (only === "harness") await captureHarnesses(phase);
       if (only === "all" || only === "kit") await captureKitComponents(chrome, phase, baseUrl);
     }
   } finally {
@@ -964,6 +885,9 @@ async function main() {
     note(`${label}: no horizontal overflow`, facts.overflowsX === false, `docScrollWidth=${facts.docScrollWidth} innerWidth=${facts.viewport.width}`);
     if (kit) {
       note(`${label}: kit gallery mounted`, facts.hasKit, `kit=${facts.hasKit}`);
+      if (capture.screen !== "kit") {
+        note(`${label}: named component exists in the DOM`, facts.namedComponent === true, `named=${facts.namedComponent === true}`);
+      }
     } else {
       note(`${label}: NativeShell mounted`, facts.hasNativeShell && facts.hasNativeToolbar, `shell=${facts.hasNativeShell} toolbar=${facts.hasNativeToolbar}`);
       note(`${label}: document scroll is bounded to viewport`, facts.docScrollHeight <= facts.viewport.height + 2, `scrollHeight=${facts.docScrollHeight} innerHeight=${facts.viewport.height}`);
@@ -994,7 +918,7 @@ async function main() {
     note(`${key}: light is brighter than dark`, light.averageLuminance > dark.averageLuminance + 0.08, `light=${light.averageLuminance} dark=${dark.averageLuminance}`);
   }
 
-  // B1 changes product pixels: the changed component/screen pairs must differ,
+  // B3 changes product pixels: the changed component/screen pairs must differ,
   // while a screen the batch does not touch may stay identical.
   const diffCounts = new Map();
   for (const capture of captures) {
@@ -1003,7 +927,7 @@ async function main() {
     if (!after) { note(`pair/${capture.screen}/${capture.viewport}/${capture.theme}: matching after capture exists`, false, "missing"); continue; }
     if (after.sha256 !== capture.sha256) diffCounts.set(capture.screen, (diffCounts.get(capture.screen) ?? 0) + 1);
   }
-  for (const screen of ["kit", "conversation", "workspace", "board", "settings-models", "settings-devices", "settings-skills", "plugins", "identity", "records"]) {
+  for (const screen of ["kit", "conversation", "workspace", "session-list", "board", "board-task", "settings-models", "settings-devices", "settings-skills", "plugins", "identity", "identity-create", "records"]) {
     note(`screen ${screen} exercises B3 components (before/after differ)`, (diffCounts.get(screen) ?? 0) > 0, `differing cells=${diffCounts.get(screen) ?? 0}/8`);
   }
 
@@ -1021,6 +945,7 @@ async function main() {
 
   const coverage = {
     codeCommit: codeCommitFull,
+    headCommit,
     baseCommit,
     sourceDirtyAtCapture: dirtyAtCapture,
     builds: {
@@ -1066,6 +991,7 @@ async function main() {
     ownerRule: "Pinned sg-v1.11.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only wrappers only (Owner 2026-12-19).",
     generatedAt: new Date().toISOString(),
     codeCommit: codeCommitFull,
+    headCommit,
     baseCommit,
     diffBaseCommit,
     sourceDirtyAtCapture: dirtyAtCapture,
