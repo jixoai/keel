@@ -2,9 +2,9 @@
   "change": "keel-sg-component-migration",
   "slice": "S3 B3 navigation/layout components (#528 #519)",
   "ownerRule": "Pinned sg-v1.11.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only wrappers only (Owner 2026-12-19).",
-  "generatedAt": "2026-12-22T01:02:03.408Z",
-  "codeCommit": "485b83172995584fdee523ca32062a97bec32c05",
-  "headCommit": "9269931a6d92c38ba8d444efa7d55ad7801fc1e6",
+  "generatedAt": "2026-12-22T01:56:29.624Z",
+  "codeCommit": "65a1b34b4ca27b8955118c2b165b963aaecb776f",
+  "headCommit": "evidence-head",
   "baseCommit": "9f830f78a87353dc2cc07a48f2c6e0927e25b2ed",
   "diffBaseCommit": "9f830f78",
   "sourceDirtyAtCapture": [],
@@ -17,7 +17,7 @@
       }
     },
     "after": {
-      "commit": "485b83172995584fdee523ca32062a97bec32c05",
+      "commit": "65a1b34b4ca27b8955118c2b165b963aaecb776f",
       "package": {
         "sha256": "d6ecae1bff4062e8da4091c119548e13ed66836084f60acc615b97878d827363",
         "files": 83
@@ -80,7 +80,13 @@
       "P2 kit Tabs demo no longer shows the old caller-owned 标签内容 panel: sg Tabs owns no content; caller-owned panels are shown in product (image aspect/count, task-panel) and covered by those tests.",
       "Coverage note: the ScrollArea overlay thumb / model-picker fade state is not demonstrated in a static capture (no product fade remains; the thumb is exercised by scroll/TUI tests).",
       "Coverage note: Segmented has no 390 long-option-list demo; the 9 product sites use short labels and the item testIDs/TUI tests cover selection.",
+      "P2 kit-scroll-area 390 light/dark are byte-identical before/after: the static gallery demo renders the same at 390 (sg ScrollArea and the old wrapper agree when there is no overflow); 768/1024/1440 differ. The scrolling/thumb path is exercised by TUI scroll tests, not by a static image.",
       "Collapsible testID now lands on the disclosure panel (not the trigger); external automation must press by accessible label (label:高级 / label:详情). Recorded so automation does not regress."
+    ],
+    "reviewFixes": [
+      "board-task evidence now uses /board/812, where the CopyRow Collapsible really mounts (fixture lastError); all 8 cells differ and the new after image shows 查看原始错误.",
+      "kit components captured at 390/768/1024/1440 x light/dark; board-task, identity-create and session-list no longer share a pair.",
+      "CI regressions (board.web 3 / App.tui 2 / task-panel 1) fixed and proven green at the final code head."
     ],
     "overclaimNote": "Visual rows point at the best-matching captured pair. Bot detail/run/task-panel/teams routes, credential editor, model picker dialog, image/speech surfaces and the composer busy-mode tabs are not scripted in this matrix and are named exemptions with their TUI/web test proof.",
     "unreachableInCapture": [
@@ -89,11 +95,6 @@
       "session model picker dialog (interaction not scripted)",
       "image/speech surfaces (no fixture attachment/session of that kind)",
       "composer queue/guide Tabs (needs a busy run with options)"
-    ],
-    "reviewFixes": [
-      "board-task evidence now uses /board/812, where the CopyRow Collapsible really mounts (fixture lastError); all 8 cells differ and the new after image shows 查看原始错误.",
-      "kit components captured at 390/768/1024/1440 x light/dark; board-task, identity-create and session-list no longer share a pair.",
-      "CI regressions (board.web 3 / App.tui 2 / task-panel 1) fixed and proven green at the final code head."
     ]
   },
   "assertions": [
@@ -501,6 +502,11 @@
       "name": "before/board-task/390/light/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/board-task/390/light/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
     },
     {
       "name": "before/board-task/390/light/zh: board page mounted",
@@ -1148,6 +1154,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "before/board-task/390/dark/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "before/board-task/390/dark/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -1793,6 +1804,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "before/board-task/768/light/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "before/board-task/768/light/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -2408,6 +2424,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "before/board-task/768/dark/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "before/board-task/768/dark/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -3021,6 +3042,11 @@
       "name": "before/board-task/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/board-task/1024/light/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
     },
     {
       "name": "before/board-task/1024/light/zh: board page mounted",
@@ -3668,6 +3694,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "before/board-task/1024/dark/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "before/board-task/1024/dark/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -4313,6 +4344,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "before/board-task/1440/light/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "before/board-task/1440/light/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -4926,6 +4962,11 @@
       "name": "before/board-task/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/board-task/1440/dark/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
     },
     {
       "name": "before/board-task/1440/dark/zh: board page mounted",
@@ -6743,6 +6784,11 @@
       "detail": "mobile=true sidebar=false"
     },
     {
+      "name": "after/board-task/390/light/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "after/board-task/390/light/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -7386,6 +7432,11 @@
       "name": "after/board-task/390/dark/zh: 390 uses mobile nav and hides sidebar",
       "pass": true,
       "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/board-task/390/dark/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
     },
     {
       "name": "after/board-task/390/dark/zh: board page mounted",
@@ -8033,6 +8084,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "after/board-task/768/light/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "after/board-task/768/light/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -8648,6 +8704,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "after/board-task/768/dark/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "after/board-task/768/dark/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -9261,6 +9322,11 @@
       "name": "after/board-task/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/board-task/1024/light/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
     },
     {
       "name": "after/board-task/1024/light/zh: board page mounted",
@@ -9908,6 +9974,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "after/board-task/1024/dark/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "after/board-task/1024/dark/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -10553,6 +10624,11 @@
       "detail": "sidebar=true mobile=false"
     },
     {
+      "name": "after/board-task/1440/light/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
+    },
+    {
       "name": "after/board-task/1440/light/zh: board page mounted",
       "pass": true,
       "detail": "board=true"
@@ -11166,6 +11242,11 @@
       "name": "after/board-task/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
       "pass": true,
       "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/board-task/1440/dark/zh: board-task copy-error Collapsible mounted",
+      "pass": true,
+      "detail": "copyError=true"
     },
     {
       "name": "after/board-task/1440/dark/zh: board page mounted",
@@ -12980,7 +13061,7 @@
     {
       "name": "before/conversation/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "1fb2126822 != a4497787f2"
+      "detail": "1fb2126822 != 4a4bfe82f4"
     },
     {
       "name": "before/conversation/1024/zh: light is brighter than dark",
@@ -12990,7 +13071,7 @@
     {
       "name": "before/realtime/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "f72d24b855 != 2850e3718b"
+      "detail": "97ab505763 != 6b3fd68176"
     },
     {
       "name": "before/realtime/1024/zh: light is brighter than dark",
@@ -13120,12 +13201,12 @@
     {
       "name": "before/identity-create/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "564a475d15 != 2832e8527b"
+      "detail": "bf55ad3944 != 6df2d437bb"
     },
     {
       "name": "before/identity-create/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.5452 dark=0.0111"
+      "detail": "light=0.5451 dark=0.011"
     },
     {
       "name": "before/records/1024/zh: light and dark screenshots differ",
@@ -13190,7 +13271,7 @@
     {
       "name": "before/realtime/1440/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "8e387b5af7 != 5edd0bb74a"
+      "detail": "e92f628ff6 != a48aec23f7"
     },
     {
       "name": "before/realtime/1440/zh: light is brighter than dark",
@@ -14140,12 +14221,12 @@
     {
       "name": "after/identity-create/1024/zh: light and dark screenshots differ",
       "pass": true,
-      "detail": "ee4c9315e9 != 5b2978d699"
+      "detail": "c3a6cd3721 != ce15aee6e3"
     },
     {
       "name": "after/identity-create/1024/zh: light is brighter than dark",
       "pass": true,
-      "detail": "light=0.5491 dark=0.011"
+      "detail": "light=0.5491 dark=0.0109"
     },
     {
       "name": "after/records/1024/zh: light and dark screenshots differ",
@@ -14635,7 +14716,7 @@
     {
       "name": "screen session-list exercises B3 components (before/after differ)",
       "pass": true,
-      "detail": "differing cells=2/8"
+      "detail": "differing cells=2/2"
     },
     {
       "name": "screen board exercises B3 components (before/after differ)",
@@ -14675,7 +14756,7 @@
     {
       "name": "screen identity-create exercises B3 components (before/after differ)",
       "pass": true,
-      "detail": "differing cells=2/8"
+      "detail": "differing cells=2/2"
     },
     {
       "name": "screen records exercises B3 components (before/after differ)",
@@ -14700,7 +14781,7 @@
   ],
   "summary": {
     "captures": 408,
-    "assertions": 2920,
+    "assertions": 2936,
     "failed": 0,
     "uncovered": [],
     "changedFiles": 51,
@@ -14856,7 +14937,7 @@
       "after": "shots/after/matrix/identity-create-1024-dark-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-22",
-      "note": "Matrix rows for identity-create at 390/768/1024/1440 x light/dark (zh-CN); representative pair is identity-create 1024 dark zh."
+      "note": "Matrix rows for identity-create at 1024 x light/dark (zh-CN); representative pair is identity-create 1024 dark zh."
     },
     {
       "path": "web/src/screens/books/bots-teams.tui.test.tsx",
@@ -14870,7 +14951,7 @@
       "path": "web/src/screens/books/bots.tsx",
       "kind": "exempt",
       "exemptionType": "type 2",
-      "proof": "The Bot detail page (/bots/<id>) is not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:539 case \"员工详情四档——宽屏顶部五 tab、768/390 五段 segment 与事实带\" presses bot-tab-* and asserts the 390 bot-segment strip.",
+      "proof": "The Bot detail page (/bots/<id>) is not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:240 presses bot-tab-capabilities (and :440/:573 cover bot-tab-identity/sessions; :556 the 390 bot-segment strip).",
       "registrant": "wedge1",
       "date": "2026-12-22"
     },
@@ -14902,7 +14983,7 @@
       "path": "web/src/screens/books/run.tsx",
       "kind": "exempt",
       "exemptionType": "type 2",
-      "proof": "The Bot run page is opened through a team start, not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:471 case \"运行页——泳道、失败横条、默认失败检查器与图切换\" (run-mode Segmented + run-inspector-tab-* switch) and :631 case \"运行页四档…\".",
+      "proof": "The Bot run page is opened through a team start, not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:489-496 presses run-inspector-tab-tools and run-mode-graph/lanes in case \"运行页——泳道…\"; :631 covers the 768/390 inspector entry.",
       "registrant": "wedge1",
       "date": "2026-12-22"
     },
@@ -14926,7 +15007,7 @@
       "path": "web/src/screens/books/teams.tsx",
       "kind": "exempt",
       "exemptionType": "type 2",
-      "proof": "The narrow team detail mounts the team-segment Segmented. Real coverage: bots-teams.tui.test.tsx:631 case \"运行页四档…\" (768 asserts team-segment-roster) and table-geometry.tui.test.tsx:81-88 (teams table tracks).",
+      "proof": "The narrow team detail mounts the team-segment Segmented. Real coverage: bots-teams.tui.test.tsx:639-646 presses team-segment-records and asserts selection in case \"运行页四档…\"; table-geometry.tui.test.tsx:81-88 covers the teams table tracks.",
       "registrant": "wedge1",
       "date": "2026-12-22"
     },
@@ -14988,7 +15069,7 @@
       "after": "shots/after/matrix/session-list-390-dark-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-22",
-      "note": "Matrix rows for session-list at 390/768/1024/1440 x light/dark (zh-CN); representative pair is session-list 1024 dark zh."
+      "note": "Matrix rows for session-list at 390 x light/dark (zh-CN); representative pair is session-list 390 dark zh."
     },
     {
       "path": "web/src/screens/settings-credential.tsx",
@@ -15243,6 +15324,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15287,6 +15369,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15331,6 +15414,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15375,6 +15459,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15419,6 +15504,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15463,6 +15549,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15507,6 +15594,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15551,6 +15639,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15595,6 +15684,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15639,6 +15729,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15683,6 +15774,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15727,6 +15819,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15771,6 +15864,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15815,6 +15909,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15859,6 +15954,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15903,6 +15999,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15947,6 +16044,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -15991,6 +16089,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16035,6 +16134,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16079,6 +16179,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 150973,
@@ -16116,6 +16217,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16160,6 +16262,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16204,6 +16307,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16248,6 +16352,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16292,6 +16397,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16336,6 +16442,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16380,6 +16487,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16424,6 +16532,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16468,6 +16577,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16512,6 +16622,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16556,6 +16667,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16600,6 +16712,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16644,6 +16757,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16688,6 +16802,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16732,6 +16847,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16776,6 +16892,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16820,6 +16937,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16864,6 +16982,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16908,6 +17027,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -16952,6 +17072,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 53553,
@@ -16989,6 +17110,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17033,6 +17155,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17077,6 +17200,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17121,6 +17245,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -17165,6 +17290,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -17209,6 +17335,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -17253,6 +17380,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -17297,6 +17425,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -17341,6 +17470,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -17385,6 +17515,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -17429,6 +17560,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17473,6 +17605,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17517,6 +17650,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17561,6 +17695,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17605,6 +17740,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17649,6 +17785,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17693,6 +17830,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17737,6 +17875,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17781,6 +17920,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 309606,
@@ -17818,6 +17958,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17862,6 +18003,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17906,6 +18048,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -17950,6 +18093,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -17994,6 +18138,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18038,6 +18183,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18082,6 +18228,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18126,6 +18273,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18170,6 +18318,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18214,6 +18363,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18258,6 +18408,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18302,6 +18453,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18346,6 +18498,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18390,6 +18543,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18434,6 +18588,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18478,6 +18633,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18522,6 +18678,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18566,6 +18723,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18610,6 +18768,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 95515,
@@ -18647,6 +18806,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18691,6 +18851,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18735,6 +18896,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -18744,8 +18906,8 @@
           "bottom": 768
         }
       },
-      "bytes": 161800,
-      "sha256": "f72d24b855130b1b2681027b3b626481fd9d58990c7f918000e1ce53a6870441",
+      "bytes": 161810,
+      "sha256": "97ab505763c15d7ecf801dff7e6c1af66cd448e4be978d87f3bfb22507004ac2",
       "averageLuminance": 0.7606,
       "minLuminance": 0.004,
       "maxLuminance": 1,
@@ -18779,6 +18941,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18823,6 +18986,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18867,6 +19031,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18911,6 +19076,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18955,6 +19121,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -18999,6 +19166,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -19043,6 +19211,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -19087,6 +19256,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19131,6 +19301,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19175,6 +19346,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19219,6 +19391,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19263,6 +19436,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19307,6 +19481,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19316,9 +19491,9 @@
           "bottom": 768
         }
       },
-      "bytes": 178025,
-      "sha256": "564a475d151c5b9035fdf2263ba43268b51b9df9708e1d5beb08c8a97664742e",
-      "averageLuminance": 0.5452,
+      "bytes": 177576,
+      "sha256": "bf55ad3944398a1cde0a42bfd553e971a3606bfc1edd5d2fbf7a4e4e20be4223",
+      "averageLuminance": 0.5451,
       "minLuminance": 0.004,
       "maxLuminance": 1,
       "width": 1024,
@@ -19351,6 +19526,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19395,6 +19571,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19439,6 +19616,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19483,6 +19661,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 274132,
@@ -19520,6 +19699,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19564,6 +19744,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19573,8 +19754,8 @@
           "bottom": 768
         }
       },
-      "bytes": 138766,
-      "sha256": "a4497787f245ba2f661890650f95b762dea3d528f4671082d3abe643e9760c45",
+      "bytes": 138763,
+      "sha256": "4a4bfe82f480c64843a0f3dddb32ddc6e5cec5d8ee9ddca07e8e7a0cee5bd6d5",
       "averageLuminance": 0.0335,
       "minLuminance": 0.0021,
       "maxLuminance": 0.956,
@@ -19608,6 +19789,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -19617,8 +19799,8 @@
           "bottom": 768
         }
       },
-      "bytes": 139777,
-      "sha256": "2850e3718bf6b81af6a02c67a9a05799c4ee67fc66a59961aba9fe177481b173",
+      "bytes": 139778,
+      "sha256": "6b3fd68176216c790d31ce95da44fce19cbdc61c4b6c3cef6b7ae1b81f69a572",
       "averageLuminance": 0.0314,
       "minLuminance": 0.0021,
       "maxLuminance": 1,
@@ -19652,6 +19834,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -19696,6 +19879,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -19740,6 +19924,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -19784,6 +19969,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -19828,6 +20014,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -19872,6 +20059,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -19916,6 +20104,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -19960,6 +20149,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20004,6 +20194,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20048,6 +20239,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20092,6 +20284,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20136,6 +20329,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20180,6 +20374,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20189,9 +20384,9 @@
           "bottom": 768
         }
       },
-      "bytes": 101545,
-      "sha256": "2832e8527baa0c595c2961d667fb350d4d66e17b9315fe4aa85f00d782e5d446",
-      "averageLuminance": 0.0111,
+      "bytes": 101628,
+      "sha256": "6df2d437bbaecb9080b93b75bc326276069cbe5b86fd7a87085b68dec82c1189",
+      "averageLuminance": 0.011,
       "minLuminance": 0.0009,
       "maxLuminance": 0.956,
       "width": 1024,
@@ -20224,6 +20419,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20268,6 +20464,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20312,6 +20509,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20356,6 +20554,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 92431,
@@ -20393,6 +20592,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20437,6 +20637,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20481,6 +20682,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20491,7 +20693,7 @@
         }
       },
       "bytes": 185236,
-      "sha256": "8e387b5af7f5a490c66255bfa2545976945d78cbd688441ea265b0d12d29cdc9",
+      "sha256": "e92f628ff613e1050764ad2c290efdc3bcc901b20c667283fe4ab27a659ea36d",
       "averageLuminance": 0.773,
       "minLuminance": 0.004,
       "maxLuminance": 1,
@@ -20525,6 +20727,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -20569,6 +20772,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -20613,6 +20817,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -20657,6 +20862,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -20701,6 +20907,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -20745,6 +20952,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -20789,6 +20997,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -20833,6 +21042,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20877,6 +21087,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20921,6 +21132,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -20965,6 +21177,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21009,6 +21222,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21053,6 +21267,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21097,6 +21312,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21141,6 +21357,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21185,6 +21402,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 446563,
@@ -21222,6 +21440,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21266,6 +21485,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21310,6 +21530,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21319,8 +21540,8 @@
           "bottom": 900
         }
       },
-      "bytes": 163436,
-      "sha256": "5edd0bb74a6efa3373c7a7830b42b09a4b04e6b267e977939921dde04417c4bf",
+      "bytes": 163435,
+      "sha256": "a48aec23f7336ab64d503c448b4a3e8b68d6aae90319b65dd64f1af984badafe",
       "averageLuminance": 0.023,
       "minLuminance": 0.0021,
       "maxLuminance": 1,
@@ -21354,6 +21575,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -21398,6 +21620,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -21442,6 +21665,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -21486,6 +21710,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -21530,6 +21755,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -21574,6 +21800,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -21618,6 +21845,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -21662,6 +21890,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21706,6 +21935,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21750,6 +21980,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21794,6 +22025,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21838,6 +22070,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21882,6 +22115,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21926,6 +22160,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -21970,6 +22205,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -22014,6 +22250,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 125913,
@@ -22051,6 +22288,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22089,6 +22327,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22127,6 +22366,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22165,6 +22405,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22203,6 +22444,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22241,6 +22483,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22279,6 +22522,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22317,6 +22561,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22355,6 +22600,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22393,6 +22639,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22431,6 +22678,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22469,6 +22717,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22507,6 +22756,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22545,6 +22795,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22583,6 +22834,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22621,6 +22873,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22659,6 +22912,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22697,6 +22951,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22735,6 +22990,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22773,6 +23029,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22811,6 +23068,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22849,6 +23107,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22887,6 +23146,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22925,6 +23185,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -22963,6 +23224,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23001,6 +23263,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23039,6 +23302,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23077,6 +23341,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23115,6 +23380,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23153,6 +23419,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23191,6 +23458,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23229,6 +23497,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23267,6 +23536,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23305,6 +23575,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23343,6 +23614,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23381,6 +23653,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23419,6 +23692,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23457,6 +23731,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23495,6 +23770,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23533,6 +23809,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23571,6 +23848,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23609,6 +23887,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23647,6 +23926,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23685,6 +23965,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23723,6 +24004,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23761,6 +24043,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23799,6 +24082,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23837,6 +24121,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -23875,6 +24160,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -23919,6 +24205,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -23963,6 +24250,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24007,6 +24295,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24051,6 +24340,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24095,6 +24385,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24139,6 +24430,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24183,6 +24475,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24227,6 +24520,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24271,6 +24565,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24315,6 +24610,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24359,6 +24655,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24403,6 +24700,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24447,6 +24745,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24491,6 +24790,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24535,6 +24835,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24579,6 +24880,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24623,6 +24925,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24667,6 +24970,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24711,6 +25015,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 151070,
@@ -24748,6 +25053,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24792,6 +25098,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24836,6 +25143,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24880,6 +25188,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24924,6 +25233,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -24968,6 +25278,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25012,6 +25323,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25056,6 +25368,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25100,6 +25413,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25144,6 +25458,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25188,6 +25503,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25232,6 +25548,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25276,6 +25593,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25320,6 +25638,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25364,6 +25683,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25408,6 +25728,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25452,6 +25773,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25496,6 +25818,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25540,6 +25863,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 0,
           "y": 44,
@@ -25584,6 +25908,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 53519,
@@ -25621,6 +25946,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -25665,6 +25991,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -25709,6 +26036,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -25753,6 +26081,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -25797,6 +26126,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -25841,6 +26171,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -25885,6 +26216,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -25929,6 +26261,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -25973,6 +26306,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -26017,6 +26351,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -26061,6 +26396,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26105,6 +26441,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26149,6 +26486,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26193,6 +26531,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26237,6 +26576,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26281,6 +26621,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26325,6 +26666,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26369,6 +26711,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26413,6 +26756,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 309600,
@@ -26450,6 +26794,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26494,6 +26839,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26538,6 +26884,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26582,6 +26929,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -26626,6 +26974,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -26670,6 +27019,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -26714,6 +27064,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -26758,6 +27109,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -26802,6 +27154,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -26846,6 +27199,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -26890,6 +27244,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26934,6 +27289,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -26978,6 +27334,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27022,6 +27379,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27066,6 +27424,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27110,6 +27469,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27154,6 +27514,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27198,6 +27559,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27242,6 +27604,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 95415,
@@ -27279,6 +27642,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27323,6 +27687,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27367,6 +27732,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27411,6 +27777,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -27455,6 +27822,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -27499,6 +27867,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -27543,6 +27912,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -27587,6 +27957,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -27631,6 +28002,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -27675,6 +28047,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -27719,6 +28092,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27763,6 +28137,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27807,6 +28182,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27851,6 +28227,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27895,6 +28272,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27939,6 +28317,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -27948,8 +28327,8 @@
           "bottom": 768
         }
       },
-      "bytes": 176968,
-      "sha256": "ee4c9315e9c4e9dd20346129922299203231012b5d8dd0b1e99bce98385b462c",
+      "bytes": 176870,
+      "sha256": "c3a6cd37214ad4eb1acbd629b9e7cc195ed5de7fcd866dab0476204426994b8f",
       "averageLuminance": 0.5491,
       "minLuminance": 0.004,
       "maxLuminance": 1,
@@ -27983,6 +28362,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28027,6 +28407,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28071,6 +28452,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28115,6 +28497,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 274218,
@@ -28152,6 +28535,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28196,6 +28580,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28240,6 +28625,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28284,6 +28670,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -28328,6 +28715,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -28372,6 +28760,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -28416,6 +28805,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -28460,6 +28850,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -28504,6 +28895,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -28548,6 +28940,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -28592,6 +28985,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28636,6 +29030,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28680,6 +29075,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28724,6 +29120,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28768,6 +29165,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28812,6 +29210,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28821,9 +29220,9 @@
           "bottom": 768
         }
       },
-      "bytes": 101449,
-      "sha256": "5b2978d699ce93298b5a758a3837aa9caf010bb828cebeab3644a44a6fdc76da",
-      "averageLuminance": 0.011,
+      "bytes": 100951,
+      "sha256": "ce15aee6e3122ea5397da0742c4e70beb8709bf5caf59fca0f420a67b2ee77b5",
+      "averageLuminance": 0.0109,
       "minLuminance": 0.0009,
       "maxLuminance": 0.956,
       "width": 1024,
@@ -28856,6 +29255,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28900,6 +29300,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28944,6 +29345,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -28988,6 +29390,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 92382,
@@ -29025,6 +29428,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29069,6 +29473,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29113,6 +29518,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29157,6 +29563,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -29201,6 +29608,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -29245,6 +29653,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -29289,6 +29698,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -29333,6 +29743,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -29377,6 +29788,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -29421,6 +29833,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -29465,6 +29878,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29509,6 +29923,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29553,6 +29968,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29597,6 +30013,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29641,6 +30058,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29685,6 +30103,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29729,6 +30148,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29773,6 +30193,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29817,6 +30238,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 446513,
@@ -29854,6 +30276,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29898,6 +30321,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29942,6 +30366,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -29986,6 +30411,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -30030,6 +30456,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -30074,6 +30501,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -30118,6 +30546,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -30162,6 +30591,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -30206,6 +30636,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -30250,6 +30681,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": true,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 392,
           "y": 44,
@@ -30294,6 +30726,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -30338,6 +30771,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": true,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -30382,6 +30816,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": true,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -30426,6 +30861,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -30470,6 +30906,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -30514,6 +30951,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -30558,6 +30996,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -30602,6 +31041,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": {
           "x": 192,
           "y": 44,
@@ -30646,6 +31086,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null
       },
       "bytes": 125787,
@@ -30683,6 +31124,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -30721,6 +31163,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -30759,6 +31202,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -30797,6 +31241,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -30835,6 +31280,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -30873,6 +31319,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -30911,6 +31358,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -30949,6 +31397,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -30987,6 +31436,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31025,6 +31475,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31063,6 +31514,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31101,6 +31553,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31139,6 +31592,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31177,6 +31631,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31215,6 +31670,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31253,6 +31709,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31291,6 +31748,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31329,6 +31787,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31367,6 +31826,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31405,6 +31865,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31443,6 +31904,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31481,6 +31943,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31519,6 +31982,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31557,6 +32021,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31595,6 +32060,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31633,6 +32099,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31671,6 +32138,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31709,6 +32177,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31747,6 +32216,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31785,6 +32255,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31823,6 +32294,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31861,6 +32333,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31899,6 +32372,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31937,6 +32411,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -31975,6 +32450,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32013,6 +32489,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32051,6 +32528,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32089,6 +32567,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32127,6 +32606,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32165,6 +32645,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32203,6 +32684,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32241,6 +32723,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32279,6 +32762,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32317,6 +32801,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32355,6 +32840,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32393,6 +32879,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32431,6 +32918,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32469,6 +32957,7 @@
         "hasCommandPalette": false,
         "hasSettingsPage": false,
         "hasBoardPage": false,
+        "hasBoardTaskCopyError": false,
         "fillRect": null,
         "namedComponent": true
       },
@@ -32482,8 +32971,8 @@
     }
   ],
   "coverage": {
-    "codeCommit": "485b83172995584fdee523ca32062a97bec32c05",
-    "headCommit": "pending-evidence-head",
+    "codeCommit": "65a1b34b4ca27b8955118c2b165b963aaecb776f",
+    "headCommit": "evidence-head",
     "baseCommit": "9f830f78a87353dc2cc07a48f2c6e0927e25b2ed",
     "sourceDirtyAtCapture": [],
     "builds": {
@@ -32495,7 +32984,7 @@
         }
       },
       "after": {
-        "commit": "485b83172995584fdee523ca32062a97bec32c05",
+        "commit": "65a1b34b4ca27b8955118c2b165b963aaecb776f",
         "package": {
           "sha256": "d6ecae1bff4062e8da4091c119548e13ed66836084f60acc615b97878d827363",
           "files": 83
@@ -32581,7 +33070,7 @@
         ],
         "before": "shots/before/matrix/identity-create-1024-dark-zh.png",
         "after": "shots/after/matrix/identity-create-1024-dark-zh.png",
-        "note": "Matrix rows for identity-create at 390/768/1024/1440 x light/dark (zh-CN); representative pair is identity-create 1024 dark zh.",
+        "note": "Matrix rows for identity-create at 1024 x light/dark (zh-CN); representative pair is identity-create 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-22"
       },
@@ -32636,7 +33125,7 @@
         ],
         "before": "shots/before/matrix/session-list-390-dark-zh.png",
         "after": "shots/after/matrix/session-list-390-dark-zh.png",
-        "note": "Matrix rows for session-list at 390/768/1024/1440 x light/dark (zh-CN); representative pair is session-list 1024 dark zh.",
+        "note": "Matrix rows for session-list at 390 x light/dark (zh-CN); representative pair is session-list 390 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-22"
       },
@@ -32832,14 +33321,14 @@
       {
         "file": "web/src/screens/books/bots.tsx",
         "type": "type 2",
-        "proof": "The Bot detail page (/bots/<id>) is not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:539 case \"员工详情四档——宽屏顶部五 tab、768/390 五段 segment 与事实带\" presses bot-tab-* and asserts the 390 bot-segment strip.",
+        "proof": "The Bot detail page (/bots/<id>) is not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:240 presses bot-tab-capabilities (and :440/:573 cover bot-tab-identity/sessions; :556 the 390 bot-segment strip).",
         "registrant": "wedge1",
         "date": "2026-12-22"
       },
       {
         "file": "web/src/screens/books/run.tsx",
         "type": "type 2",
-        "proof": "The Bot run page is opened through a team start, not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:471 case \"运行页——泳道、失败横条、默认失败检查器与图切换\" (run-mode Segmented + run-inspector-tab-* switch) and :631 case \"运行页四档…\".",
+        "proof": "The Bot run page is opened through a team start, not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:489-496 presses run-inspector-tab-tools and run-mode-graph/lanes in case \"运行页——泳道…\"; :631 covers the 768/390 inspector entry.",
         "registrant": "wedge1",
         "date": "2026-12-22"
       },
@@ -32860,7 +33349,7 @@
       {
         "file": "web/src/screens/books/teams.tsx",
         "type": "type 2",
-        "proof": "The narrow team detail mounts the team-segment Segmented. Real coverage: bots-teams.tui.test.tsx:631 case \"运行页四档…\" (768 asserts team-segment-roster) and table-geometry.tui.test.tsx:81-88 (teams table tracks).",
+        "proof": "The narrow team detail mounts the team-segment Segmented. Real coverage: bots-teams.tui.test.tsx:639-646 presses team-segment-records and asserts selection in case \"运行页四档…\"; table-geometry.tui.test.tsx:81-88 covers the teams table tracks.",
         "registrant": "wedge1",
         "date": "2026-12-22"
       },
@@ -33382,6 +33871,11 @@
         "name": "before/board-task/390/light/zh: 390 uses mobile nav and hides sidebar",
         "pass": true,
         "detail": "mobile=true sidebar=false"
+      },
+      {
+        "name": "before/board-task/390/light/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
       },
       {
         "name": "before/board-task/390/light/zh: board page mounted",
@@ -34029,6 +34523,11 @@
         "detail": "mobile=true sidebar=false"
       },
       {
+        "name": "before/board-task/390/dark/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "before/board-task/390/dark/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -34674,6 +35173,11 @@
         "detail": "sidebar=true mobile=false"
       },
       {
+        "name": "before/board-task/768/light/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "before/board-task/768/light/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -35289,6 +35793,11 @@
         "detail": "sidebar=true mobile=false"
       },
       {
+        "name": "before/board-task/768/dark/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "before/board-task/768/dark/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -35902,6 +36411,11 @@
         "name": "before/board-task/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
         "pass": true,
         "detail": "sidebar=true mobile=false"
+      },
+      {
+        "name": "before/board-task/1024/light/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
       },
       {
         "name": "before/board-task/1024/light/zh: board page mounted",
@@ -36549,6 +37063,11 @@
         "detail": "sidebar=true mobile=false"
       },
       {
+        "name": "before/board-task/1024/dark/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "before/board-task/1024/dark/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -37194,6 +37713,11 @@
         "detail": "sidebar=true mobile=false"
       },
       {
+        "name": "before/board-task/1440/light/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "before/board-task/1440/light/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -37807,6 +38331,11 @@
         "name": "before/board-task/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
         "pass": true,
         "detail": "sidebar=true mobile=false"
+      },
+      {
+        "name": "before/board-task/1440/dark/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
       },
       {
         "name": "before/board-task/1440/dark/zh: board page mounted",
@@ -39624,6 +40153,11 @@
         "detail": "mobile=true sidebar=false"
       },
       {
+        "name": "after/board-task/390/light/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "after/board-task/390/light/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -40267,6 +40801,11 @@
         "name": "after/board-task/390/dark/zh: 390 uses mobile nav and hides sidebar",
         "pass": true,
         "detail": "mobile=true sidebar=false"
+      },
+      {
+        "name": "after/board-task/390/dark/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
       },
       {
         "name": "after/board-task/390/dark/zh: board page mounted",
@@ -40914,6 +41453,11 @@
         "detail": "sidebar=true mobile=false"
       },
       {
+        "name": "after/board-task/768/light/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "after/board-task/768/light/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -41529,6 +42073,11 @@
         "detail": "sidebar=true mobile=false"
       },
       {
+        "name": "after/board-task/768/dark/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "after/board-task/768/dark/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -42142,6 +42691,11 @@
         "name": "after/board-task/1024/light/zh: desktop keeps NativeShell sidebar and no mobile nav",
         "pass": true,
         "detail": "sidebar=true mobile=false"
+      },
+      {
+        "name": "after/board-task/1024/light/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
       },
       {
         "name": "after/board-task/1024/light/zh: board page mounted",
@@ -42789,6 +43343,11 @@
         "detail": "sidebar=true mobile=false"
       },
       {
+        "name": "after/board-task/1024/dark/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "after/board-task/1024/dark/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -43434,6 +43993,11 @@
         "detail": "sidebar=true mobile=false"
       },
       {
+        "name": "after/board-task/1440/light/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
+      },
+      {
         "name": "after/board-task/1440/light/zh: board page mounted",
         "pass": true,
         "detail": "board=true"
@@ -44047,6 +44611,11 @@
         "name": "after/board-task/1440/dark/zh: desktop keeps NativeShell sidebar and no mobile nav",
         "pass": true,
         "detail": "sidebar=true mobile=false"
+      },
+      {
+        "name": "after/board-task/1440/dark/zh: board-task copy-error Collapsible mounted",
+        "pass": true,
+        "detail": "copyError=true"
       },
       {
         "name": "after/board-task/1440/dark/zh: board page mounted",
@@ -45861,7 +46430,7 @@
       {
         "name": "before/conversation/1024/zh: light and dark screenshots differ",
         "pass": true,
-        "detail": "1fb2126822 != a4497787f2"
+        "detail": "1fb2126822 != 4a4bfe82f4"
       },
       {
         "name": "before/conversation/1024/zh: light is brighter than dark",
@@ -45871,7 +46440,7 @@
       {
         "name": "before/realtime/1024/zh: light and dark screenshots differ",
         "pass": true,
-        "detail": "f72d24b855 != 2850e3718b"
+        "detail": "97ab505763 != 6b3fd68176"
       },
       {
         "name": "before/realtime/1024/zh: light is brighter than dark",
@@ -46001,12 +46570,12 @@
       {
         "name": "before/identity-create/1024/zh: light and dark screenshots differ",
         "pass": true,
-        "detail": "564a475d15 != 2832e8527b"
+        "detail": "bf55ad3944 != 6df2d437bb"
       },
       {
         "name": "before/identity-create/1024/zh: light is brighter than dark",
         "pass": true,
-        "detail": "light=0.5452 dark=0.0111"
+        "detail": "light=0.5451 dark=0.011"
       },
       {
         "name": "before/records/1024/zh: light and dark screenshots differ",
@@ -46071,7 +46640,7 @@
       {
         "name": "before/realtime/1440/zh: light and dark screenshots differ",
         "pass": true,
-        "detail": "8e387b5af7 != 5edd0bb74a"
+        "detail": "e92f628ff6 != a48aec23f7"
       },
       {
         "name": "before/realtime/1440/zh: light is brighter than dark",
@@ -47021,12 +47590,12 @@
       {
         "name": "after/identity-create/1024/zh: light and dark screenshots differ",
         "pass": true,
-        "detail": "ee4c9315e9 != 5b2978d699"
+        "detail": "c3a6cd3721 != ce15aee6e3"
       },
       {
         "name": "after/identity-create/1024/zh: light is brighter than dark",
         "pass": true,
-        "detail": "light=0.5491 dark=0.011"
+        "detail": "light=0.5491 dark=0.0109"
       },
       {
         "name": "after/records/1024/zh: light and dark screenshots differ",
@@ -47516,7 +48085,7 @@
       {
         "name": "screen session-list exercises B3 components (before/after differ)",
         "pass": true,
-        "detail": "differing cells=2/8"
+        "detail": "differing cells=2/2"
       },
       {
         "name": "screen board exercises B3 components (before/after differ)",
@@ -47556,7 +48125,7 @@
       {
         "name": "screen identity-create exercises B3 components (before/after differ)",
         "pass": true,
-        "detail": "differing cells=2/8"
+        "detail": "differing cells=2/2"
       },
       {
         "name": "screen records exercises B3 components (before/after differ)",
@@ -47591,7 +48160,18 @@
       "residualOwnerItems": [
         "Table's column-template contract remains Keel-owned layout logic (table-layout.ts + the wrapper). If a future screen needs sorting/selection/pinned columns/virtualization, migrate it to sg DataTable wholesale instead of extending the wrapper.",
         "Collapsible custom trigger rows lose their leading status marks (spinner/tone chip) in the transcript; a11y/vision review should confirm the text-only title remains legible at 390.",
-        "Tabs no longer reveals the selected board state tab on a deep link; the list is scrollable on phones. Owner may want an upstream selected-item reveal request."
+        "Tabs no longer reveals the selected board state tab on a deep link; the list is scrollable on phones. Owner may want an upstream selected-item reveal request.",
+        "P2 board-390: the #814 queue card is cut at the ScrollArea viewport edge (content is scrollable/reachable; no Keel style override added — the cut is at the viewport, not a row boundary). 768/1024/1440 are clean.",
+        "P2 kit Tabs demo no longer shows the old caller-owned 标签内容 panel: sg Tabs owns no content; caller-owned panels are shown in product (image aspect/count, task-panel) and covered by those tests.",
+        "Coverage note: the ScrollArea overlay thumb / model-picker fade state is not demonstrated in a static capture (no product fade remains; the thumb is exercised by scroll/TUI tests).",
+        "Coverage note: Segmented has no 390 long-option-list demo; the 9 product sites use short labels and the item testIDs/TUI tests cover selection.",
+        "P2 kit-scroll-area 390 light/dark are byte-identical before/after: the static gallery demo renders the same at 390 (sg ScrollArea and the old wrapper agree when there is no overflow); 768/1024/1440 differ. The scrolling/thumb path is exercised by TUI scroll tests, not by a static image.",
+        "Collapsible testID now lands on the disclosure panel (not the trigger); external automation must press by accessible label (label:高级 / label:详情). Recorded so automation does not regress."
+      ],
+      "reviewFixes": [
+        "board-task evidence now uses /board/812, where the CopyRow Collapsible really mounts (fixture lastError); all 8 cells differ and the new after image shows 查看原始错误.",
+        "kit components captured at 390/768/1024/1440 x light/dark; board-task, identity-create and session-list no longer share a pair.",
+        "CI regressions (board.web 3 / App.tui 2 / task-panel 1) fixed and proven green at the final code head."
       ],
       "overclaimNote": "Visual rows point at the best-matching captured pair. Bot detail/run/task-panel/teams routes, credential editor, model picker dialog, image/speech surfaces and the composer busy-mode tabs are not scripted in this matrix and are named exemptions with their TUI/web test proof.",
       "unreachableInCapture": [

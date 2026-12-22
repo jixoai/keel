@@ -3,7 +3,7 @@
 // components, issue #528; change keel-sg-component-migration).
 //
 // Two real packaged web builds are driven through headless Chrome over CDP:
-//   before = origin/main 0eff546e (B3 components still Keel paint)
+//   before = origin/main 9f830f78 (B3 components still Keel paint)
 //   after  = the B3 code commit (5 DR components + table layout wrapper + call sites)
 //
 // Scope: the B3 navigation/layout component batch. Screens:
@@ -26,7 +26,7 @@
 //   node openspec/changes/keel-sg-component-migration/evidence/2026-12-22-b3-navigation/capture.mjs \
 //     --before /private/tmp/keel-b3-builds/before/Keel \
 //     --after  /private/tmp/keel-b3-builds/after/Keel \
-//     --base-commit 20e34400 --code-commit <HEAD> --diff-base 20e34400 \
+//     --base-commit 9f830f78 --code-commit <HEAD> --diff-base 9f830f78 \
 //     --out openspec/changes/keel-sg-component-migration/evidence/2026-12-22-b3-navigation
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -57,13 +57,14 @@ const arg = (name, fallback) => {
 const outDir = path.resolve(REPO, arg("out", EVIDENCE_REL));
 const beforeDir = path.resolve(arg("before", process.env.KEEL_B3_BEFORE_BUILD || "/private/tmp/keel-b3-builds/before/Keel"));
 const afterDir = path.resolve(arg("after", process.env.KEEL_B3_AFTER_BUILD || "/private/tmp/keel-b3-builds/after/Keel"));
-const baseCommitInput = arg("base-commit", "0eff546e");
+const baseCommitInput = arg("base-commit", "9f830f78");
 const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${baseCommitInput}^{commit}`], { encoding: "utf8" }).trim(); } catch { return baseCommitInput; } })();
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
 const codeCommitFull = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${codeCommit}^{commit}`], { encoding: "utf8" }).trim(); } catch { return codeCommit; } })();
 const diffBaseCommit = arg("diff-base", codeCommit);
 const only = arg("only", "all");
 const headCommit = arg("head-commit", codeCommitFull);
+const renderExisting = arg("render-existing", "");
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const VIEWPORTS = [
@@ -528,6 +529,9 @@ const MATRIX_FACTS = `(() => {
     hasCommandPalette: !!document.querySelector('[data-testid="command-palette"]'),
     hasSettingsPage: !!document.querySelector('[data-testid="settings-page"]'),
     hasBoardPage: !!document.querySelector('[data-testid="board-page"], [data-testid="board-queue"]'),
+    hasBoardTaskCopyError:
+      !!document.querySelector('[data-testid^="board-task-copy-error-panel-"]') &&
+      (document.querySelector('[data-testid^="board-task-copy-error-panel-"]')?.innerText || "").includes("查看原始错误"),
     fillRect: rect('[data-testid="native-shell-fill"]'),
   };
 })()`;
@@ -738,10 +742,10 @@ const EXEMPTIONS = {
   "scripts/ui-alignment.mjs": ["type 1", "Gate only: retires the Segmented size/field-shell rules (sg Segmented has one fixed tray and no size/height prop); --self-test PASS."],
   "web/kit/kit-registry.generated.tsx": ["type 1", "Generated beside its input by web/kit/gen-registry.mjs; --check PASS (kit+preview+pages byte-identical)."],
   "web/kit/preview/preview-manifest.tsx": ["type 1", "Metadata for the standalone ComponentsPreview host (web/preview-app.tsx); the product bundle mounts the kit-only gallery. gen-registry --check + preview-boundary prove the manifest/registry/page coverage consistency."],
-  "web/src/screens/books/bots.tsx": ["type 2", "The Bot detail page (/bots/<id>) is not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:539 case \"员工详情四档——宽屏顶部五 tab、768/390 五段 segment 与事实带\" presses bot-tab-* and asserts the 390 bot-segment strip."],
-  "web/src/screens/books/run.tsx": ["type 2", "The Bot run page is opened through a team start, not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:471 case \"运行页——泳道、失败横条、默认失败检查器与图切换\" (run-mode Segmented + run-inspector-tab-* switch) and :631 case \"运行页四档…\"."],
+  "web/src/screens/books/bots.tsx": ["type 2", "The Bot detail page (/bots/<id>) is not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:240 presses bot-tab-capabilities (and :440/:573 cover bot-tab-identity/sessions; :556 the 390 bot-segment strip)."],
+  "web/src/screens/books/run.tsx": ["type 2", "The Bot run page is opened through a team start, not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:489-496 presses run-inspector-tab-tools and run-mode-graph/lanes in case \"运行页——泳道…\"; :631 covers the 768/390 inspector entry."],
   "web/src/screens/books/task-panel.tsx": ["type 2", "The task panel mounts inside a board/bot route, not scripted here. Real coverage: task-panel.tui.test.tsx case \"TUI: 运行页的任务面板入口——真实读数，图里有根卡、成员与分叉原点\" asserts the task-panel-section Segmented and its counts."],
-  "web/src/screens/books/teams.tsx": ["type 2", "The narrow team detail mounts the team-segment Segmented. Real coverage: bots-teams.tui.test.tsx:631 case \"运行页四档…\" (768 asserts team-segment-roster) and table-geometry.tui.test.tsx:81-88 (teams table tracks)."],
+  "web/src/screens/books/teams.tsx": ["type 2", "The narrow team detail mounts the team-segment Segmented. Real coverage: bots-teams.tui.test.tsx:639-646 presses team-segment-records and asserts selection in case \"运行页四档…\"; table-geometry.tui.test.tsx:81-88 covers the teams table tracks."],
   "web/src/screens/settings-credential.tsx": ["type 2", "The credential reference editor lives inside the provider config dialog, not scripted here. Real coverage: settings-models.test.tsx:215 case \"TUI: 凭据——直接粘贴密钥保存后输入框清空，显示掩码预览与「已保存」\" presses label:服务密钥 (the Segmented mode switch)."],
   "web/src/screens/model-picker.tsx": ["type 2", "The session model-picker dialog is opened by an interaction not scripted in the matrix; its ScrollArea fade removal is covered by the settings-models/web tests and the dialog TUI tests."],
   "web/src/surfaces/image/index.tsx": ["type 2", "The image surface mounts only for an image attachment; the fixture conversation does not open one. Its Breadcrumb/Tabs/Collapsible are covered by image.test.tsx."],
@@ -789,7 +793,7 @@ function coverageFor(file) {
     after: shot("after"),
     registrant: REGISTRANT,
     date: CAPTURE_DATE,
-    note: `Matrix rows for ${screens.join(", ")} at 390/768/1024/1440 x light/dark (zh-CN); representative pair is ${representative} 1024 dark zh.`,
+    note: `Matrix rows for ${screens.join(", ")} at ${representative.startsWith("kit-") ? VIEWPORTS.map((v) => v.name).join("/") : (SCREENS.find((s) => s.id === representative)?.viewports ?? VIEWPORTS.map((v) => v.name)).join("/")} x light/dark (zh-CN); representative pair is ${representative} ${representative === "session-list" ? "390" : "1024"} dark zh.`,
   };
 }
 
@@ -800,7 +804,7 @@ function escapeHtml(value) {
 function renderHtml(report) {
   const failed = report.assertions.filter((entry) => !entry.pass);
   const assertionRows = report.assertions.map((entry) => `<tr class="${entry.pass ? "pass" : "fail"}"><td>${entry.pass ? "PASS" : "FAIL"}</td><td>${escapeHtml(entry.name)}</td><td>${escapeHtml(entry.detail)}</td></tr>`).join("\n");
-  const changedRows = report.changedFiles.map((entry) => `<tr class="${entry.kind === "uncovered" ? "fail" : ""}"><td><code>${escapeHtml(entry.path)}</code></td><td>${escapeHtml(entry.kind === "visual" ? "visual" : `type ${entry.exemptionType}`)}</td><td>${escapeHtml((entry.screens || []).join(", ") || "—")}</td><td>${escapeHtml(entry.proof || entry.note || "")}</td><td>${escapeHtml(entry.kind === "visual" ? entry.before : "")}</td></tr>`).join("\n");
+  const changedRows = report.changedFiles.map((entry) => `<tr class="${entry.kind === "uncovered" ? "fail" : ""}"><td><code>${escapeHtml(entry.path)}</code></td><td>${escapeHtml(entry.kind === "visual" ? "visual" : `type ${String(entry.exemptionType ?? entry.type ?? "").replace(/^type\s+/i, "")}`)}</td><td>${escapeHtml((entry.screens || []).join(", ") || "—")}</td><td>${escapeHtml(entry.proof || entry.note || "")}</td><td>${escapeHtml(entry.kind === "visual" ? entry.before : "")}</td></tr>`).join("\n");
   const groups = new Map();
   for (const capture of report.captures) {
     const key = `${capture.phase}/${capture.screen}`;
@@ -831,6 +835,8 @@ function renderHtml(report) {
   <div class="card"><span class="muted">assertions failed</span><b>${report.summary.failed}</b></div>
   <div class="card"><span class="muted">UNCOVERED</span><b>${report.summary.uncovered.length}</b></div>
   <div class="card"><span class="muted">source dirty</span><b>${report.sourceDirtyAtCapture.length}</b></div>
+  <div class="card"><span class="muted">codeCommit</span><b>${escapeHtml(String(report.codeCommit ?? "").slice(0, 8))}</b></div>
+  <div class="card"><span class="muted">headCommit</span><b>${escapeHtml(String(report.headCommit ?? "").slice(0, 8))}</b></div>
 </div>
 <p class="muted">Matrix: ${escapeHtml(report.matrix.viewports.join(" + "))} · ${escapeHtml(report.matrix.themes.join("/"))} · ${escapeHtml(report.matrix.locales.join("/"))} · ${escapeHtml(report.matrix.screens.join(", "))}. Build package hashes: before <code>${report.builds.before.package.sha256.slice(0, 16)}</code> / after <code>${report.builds.after.package.sha256.slice(0, 16)}</code>. Source dirty at capture: ${report.sourceDirtyAtCapture.length === 0 ? "[]" : escapeHtml(JSON.stringify(report.sourceDirtyAtCapture))}.</p>
 <h2>Assertions (${failed.length === 0 ? "all passed" : `${failed.length} failed`})</h2>
@@ -846,6 +852,26 @@ function renderHtml(report) {
 }
 
 async function main() {
+  if (renderExisting) {
+    const setHead = (value) => {
+      if (!value || typeof value !== "object") return;
+      if (Object.prototype.hasOwnProperty.call(value, "headCommit")) value.headCommit = headCommit;
+      for (const child of Object.values(value)) setHead(child);
+    };
+    const reportPath = path.join(outDir, "report.json");
+    const report = JSON.parse(readFileSync(reportPath, "utf8"));
+    setHead(report);
+    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    writeFileSync(path.join(outDir, "report.html"), renderHtml(report));
+    const coveragePath = path.join(outDir, "coverage.json");
+    if (existsSync(coveragePath)) {
+      const coverage = JSON.parse(readFileSync(coveragePath, "utf8"));
+      setHead(coverage);
+      writeFileSync(coveragePath, `${JSON.stringify(coverage, null, 2)}\n`);
+    }
+    console.log(`evidence: re-rendered report/coverage at ${headCommit} (no recapture)`);
+    return;
+  }
   for (const [id, dir] of [["before", beforeDir], ["after", afterDir]]) {
     if (!existsSync(path.join(dir, "index.html"))) throw new Error(`missing packaged build for ${id}: ${dir}`);
   }
@@ -898,6 +924,7 @@ async function main() {
         note(`${label}: desktop keeps NativeShell sidebar and no mobile nav`, facts.hasNativeSidebar && !facts.hasNativeMobileNav, `sidebar=${facts.hasNativeSidebar} mobile=${facts.hasNativeMobileNav}`);
       }
     }
+    if (capture.screen === "board-task") note(`${label}: board-task copy-error Collapsible mounted`, facts.hasBoardTaskCopyError === true, `copyError=${facts.hasBoardTaskCopyError === true}`);
     if (capture.screen === "conversation") note(`${label}: conversation composer mounted`, facts.hasComposer, `composer=${facts.hasComposer}`);
     if (capture.screen === "command-palette") note(`${label}: command palette overlay mounted`, facts.hasCommandPalette, `palette=${facts.hasCommandPalette}`);
     if (capture.screen.startsWith("settings")) note(`${label}: settings page mounted`, facts.hasSettingsPage, `settings=${facts.hasSettingsPage}`);
@@ -929,7 +956,8 @@ async function main() {
     if (after.sha256 !== capture.sha256) diffCounts.set(capture.screen, (diffCounts.get(capture.screen) ?? 0) + 1);
   }
   for (const screen of ["kit", "conversation", "workspace", "session-list", "board", "board-task", "settings-models", "settings-devices", "settings-skills", "plugins", "identity", "identity-create", "records"]) {
-    note(`screen ${screen} exercises B3 components (before/after differ)`, (diffCounts.get(screen) ?? 0) > 0, `differing cells=${diffCounts.get(screen) ?? 0}/8`);
+    const expectedCells = (captures.filter((c) => c.phase === "before" && c.screen === screen && !c.harness)).length;
+    note(`screen ${screen} exercises B3 components (before/after differ)`, (diffCounts.get(screen) ?? 0) > 0, `differing cells=${diffCounts.get(screen) ?? 0}/${expectedCells || 8}`);
   }
 
   note("before/after packaged bundles differ", phases[0].package.sha256 !== phases[1].package.sha256, `${phases[0].package.sha256.slice(0, 10)} != ${phases[1].package.sha256.slice(0, 10)}`);
@@ -979,6 +1007,7 @@ async function main() {
         "P2 kit Tabs demo no longer shows the old caller-owned 标签内容 panel: sg Tabs owns no content; caller-owned panels are shown in product (image aspect/count, task-panel) and covered by those tests.",
         "Coverage note: the ScrollArea overlay thumb / model-picker fade state is not demonstrated in a static capture (no product fade remains; the thumb is exercised by scroll/TUI tests).",
         "Coverage note: Segmented has no 390 long-option-list demo; the 9 product sites use short labels and the item testIDs/TUI tests cover selection.",
+        "P2 kit-scroll-area 390 light/dark are byte-identical before/after: the static gallery demo renders the same at 390 (sg ScrollArea and the old wrapper agree when there is no overflow); 768/1024/1440 differ. The scrolling/thumb path is exercised by TUI scroll tests, not by a static image.",
         "Collapsible testID now lands on the disclosure panel (not the trigger); external automation must press by accessible label (label:高级 / label:详情). Recorded so automation does not regress.",
       ],
       reviewFixes: [
