@@ -257,7 +257,7 @@ function PreviewWindowOverlay(props: { entryId: string; kind: "Dialog" | "AlertD
     <Button testID={`canvas-overlay-trigger-${props.entryId}`} size="sm" variant="outline" label={`打开 ${props.entryId}`} onPress={() => setLocal(true)} />
     {props.kind === "AlertDialog"
       ? <Component {...props.scenarioProps} open={isOpen()} onCancel={close} onConfirm={close} />
-      : <Component {...props.scenarioProps} open={isOpen()} onOpenChange={(event: { open: boolean }) => { if (!event.open) setLocal(false); }} />}
+      : <Component {...props.scenarioProps} open={isOpen()} onOpenChange={(open: boolean) => setLocal(open)} />}
   </View>;
 }
 

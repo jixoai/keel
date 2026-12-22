@@ -106,8 +106,11 @@ test("TUI: sg Dialog 短面板按内容收缩", async () => {
   // footer probes; the panel is the one bounded surface.
   expect(panel.height).toBeGreaterThan(0);
   expect(panel.height).toBeLessThan(400);
-  expect(app.shows("id:dialog-short-footer")).toBe(false);
+  // sg Dialog has no separate footer part; the caller's footer content still
+  // renders inside the one bounded panel (its close button is reachable).
+  expect(app.shows("id:dialog-short-close")).toBe(true);
   expect(app.texts()).toContain("短对话框正文");
+  expect(app.texts()).toContain("关闭短对话框");
   expect(app.shows("label:关闭")).toBe(true);
 });
 

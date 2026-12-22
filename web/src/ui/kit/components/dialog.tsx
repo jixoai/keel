@@ -23,13 +23,17 @@
 //   records the accepted delta.
 // - `showClose`: sg always renders its own close control (`closeLabel` names it).
 // - `onClose`: `onOpenChange(false)` is the close notification.
-// - `closeOnEscape` / `closeOnBackdropPress`: sg keeps nsh's native defaults; the
-//   busy provider-add flow guards its own close instead (accepted delta).
+// - `closeOnEscape` / `closeOnBackdropPress`: sg keeps nsh's native defaults.
+//   A caller that must refuse a close while a flow is busy passes the optional
+//   `closeGuard?: () => boolean`: a refused close keeps the sg component and
+//   re-opens its controlled layer (`open` false -> true) so the flow, draft and
+//   dialog stay in sync (no sg fork, no paint). Only the provider-add flow uses
+//   it (the base dialog's `closeOnEscape={!busy}` guard).
 // - `accessibilityLabel`: sg names the dialog from its `title` and has no
 //   label override; the three custom-label sites (command-palette,
 //   model-picker, MCP app view) are recorded Owner residuals.
 // - `style`: no Keel surface/geometry override on an sg component.
-import type { JSX, ViewStyle } from "nsh";
+import { cleanup, signal, type JSX, type ViewStyle } from "nsh";
 import { Dialog as GlassDialog } from "../../solid-glass";
 import { glassIconName } from "./icon-alias";
 import type { IconName } from "../../icons";
@@ -43,6 +47,8 @@ const dialogSize = (size: DialogSize | undefined): "sm" | "md" | "lg" =>
 export function Dialog(props: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Refuse a user close (Escape, backdrop, close control) while true. */
+  closeGuard?: () => boolean;
   title: string;
   description?: string;
   icon?: IconName;
@@ -55,10 +61,32 @@ export function Dialog(props: {
   closeLabel?: string;
   testID?: string;
 }) {
+  // nsh's controlled Dialog closes its native layer on onOpenChange(false)
+  // even while `open` stays true, and opens again when `open` goes false ->
+  // true. A refused close pulses this local flag so the same sg Dialog re-opens
+  // without painting or forking it.
+  const refused = signal(false);
+  let reopenTimer: ReturnType<typeof setTimeout> | null = null;
+  cleanup(() => {
+    if (reopenTimer) clearTimeout(reopenTimer);
+  });
+  const isOpen = () => (props.open ?? true) && !refused();
+  const change = (open: boolean) => {
+    if (!open && props.closeGuard?.()) {
+      refused.set(true);
+      if (reopenTimer) clearTimeout(reopenTimer);
+      reopenTimer = setTimeout(() => {
+        reopenTimer = null;
+        refused.set(false);
+      }, 0);
+      return;
+    }
+    props.onOpenChange?.(open);
+  };
   return (
     <GlassDialog
-      open={props.open ?? true}
-      onOpenChange={(open) => props.onOpenChange?.(open)}
+      open={isOpen()}
+      onOpenChange={change}
       title={props.title}
       description={props.description}
       icon={props.icon ? glassIconName(props.icon) : undefined}

@@ -574,8 +574,10 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
 - [x] B4.1 `dialog.tsx`: thin adapter over sg `Dialog`; map size default→md,
   onOpenChange event→boolean, title/description/footer/maxHeight/testID; no
-  product nav/fill usage found → migrate/drop `nav/navWidth/fill/showClose/
-  closeOnEscape/closeOnBackdropPress` (record gaps); **a11y:** sg uses `title`
+  product nav/fill usage found → migrate/drop `nav/navWidth/fill/showClose` (record gaps);
+  `closeOnEscape`/`closeOnBackdropPress` have no sg prop, so the one guard
+  caller (provider-add busy flow) uses the adapter's `closeGuard` (refused
+  close re-opens the controlled sg layer; see design §3.2); **a11y:** sg uses `title`
   as the accessible name and has no `accessibilityLabel` prop — preserve the
   **3 custom a11y call sites** (command-palette.tsx:336, model-picker.tsx:496,
   surfaces/mcp-app/view.tsx:786; B0 re-audit; planning snapshot 2) via

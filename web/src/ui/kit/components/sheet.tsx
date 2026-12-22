@@ -14,7 +14,7 @@
 // - `showClose`: sg always renders its own close control (`closeLabel` names it).
 // - `onClose`: `onOpenChange(false)` is the close notification.
 // - `closeOnEscape` / `closeOnBackdropPress` / `closeOnSwipe`: sg keeps nsh's
-//   native sheet policy.
+//   native sheet policy (no product sheet call site needed a busy guard).
 // - `style`: no Keel surface/geometry override on an sg component. The product's
 //   `height`/`maxHeight`/`minHeight` sheet styles are dropped; sg's own panel
 //   sizing (bottom content-sized, side 360/fullscreen, `width`) is accepted.

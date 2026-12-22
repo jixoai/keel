@@ -423,10 +423,19 @@ are unchanged.
 
 - **Dialog.** `size="default"` → `md`; `nav`/`navWidth` (no product use),
   `fill` (the MCP fullscreen surface uses sg `width`/`maxWidth`/`maxHeight`),
-  `showClose` (sg always shows its own control), explicit close flags and
-  `style` are dropped. sg names a dialog from `title` and has no
-  `accessibilityLabel`: the three custom-label sites
-  (`command-palette.tsx`, `model-picker.tsx`, `surfaces/mcp-app/view.tsx`)
+  `showClose` (sg always shows its own control) and `style` are dropped. The
+  base `closeOnEscape`/`closeOnBackdropPress` close-policy flags have no sg
+  prop: sg keeps nsh's native defaults. The one caller that refused close
+  while a flow is busy (provider-add: base passed
+  `closeOnEscape={!providerAddFlowBusy()}` / `closeOnBackdropPress={!busy}`)
+  now passes the adapter's optional `closeGuard={() => busy}`: a refused user
+  close (Escape, backdrop, sg close control) pulses the adapter's controlled
+  `open` (false→true on the next tick) so the same sg `Dialog` stays/re-opens
+  while the flow's state and draft remain in sync (no sg fork, no paint;
+  pinned by `settings-provider-add.test.tsx`: busy close control keeps the
+  dialog and the flow completes, free close dismisses normally). sg names a
+  dialog from `title` and has no `accessibilityLabel`: the three custom-label
+  sites (`command-palette.tsx`, `model-picker.tsx`, `surfaces/mcp-app/view.tsx`)
   are Owner residuals (their visible titles remain the accessible name). The
   titleless palette spike takes sg's native header/close (no Keel modal paint).
 - **AlertDialog.** `destructive`→`tone`, `size` maps ButtonSize→DialogSize

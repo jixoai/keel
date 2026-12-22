@@ -544,6 +544,49 @@ test("TUI: 添加 Provider——保存密钥在途时取消被禁用，完成后
   await app.waitFor("id:secret-preview-provider_openai", { state: "gone", timeout: 10_000 });
 }, 40_000);
 
+test("TUI: 添加 Provider——保存密钥在途时关闭控件不丢弹层，流程最终成功", async () => {
+  // A long in-flight credential write leaves room to press the sg close
+  // control while providerAddFlowBusy() is true.
+  const app = await openModelsWithSecrets({ fixtureCredentialDelayMs: 6000 });
+  await openAddSheet(app);
+  await app.press("id:provider-add-preset-openai");
+  await app.waitFor("id:provider-add-endpoint");
+  await app.press("id:provider-add-next");
+  await app.waitFor("id:provider-add-id");
+  await app.type("id:provider-add-credential-service-key", "sk-first-0123456789-aaaaaa");
+  await app.press("id:provider-add-credential-save");
+  expect(app.enabled("label:取消添加")).toBe(false);
+  // In flight: the sg close control must not dismiss the dialog (the base
+  // dialog's closeOnEscape={!busy} guard). The adapter's closeGuard re-opens
+  // its controlled layer while providerAddFlowBusy() refuses the close.
+  await app.press("label:关闭");
+  await app.wait(250);
+  expect(app.shows("id:provider-add-dialog")).toBe(true);
+  expect(app.texts()).toContain("服务密钥");
+  expect(app.enabled("label:取消添加")).toBe(false);
+
+  // Once the write settles the flow continues to success with no orphan key.
+  await app.waitFor("id:provider-add-credential-preview", { timeout: 20_000 });
+  expect(app.enabled("label:取消添加")).toBe(true);
+  await app.press("id:provider-add-continue");
+  await app.waitFor("id:provider-add-seed-model");
+  await app.press("id:provider-add-probe");
+  await app.waitFor("id:provider-add-model-deepseek-v4.1-pro");
+  await app.press("label:取消添加");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  await scrollToSecrets(app);
+  await app.waitFor("id:secret-preview-provider_openai", { state: "gone", timeout: 10_000 });
+}, 60_000);
+
+test("TUI: 添加 Provider——不在途时关闭控件正常关闭弹层", async () => {
+  const app = await openModels();
+  await openAddSheet(app);
+  expect(app.shows("id:provider-add-dialog")).toBe(true);
+  await app.press("label:关闭");
+  await app.waitFor("id:provider-add-dialog", { state: "gone" });
+  expect(app.shows("id:provider-add-dialog")).toBe(false);
+});
+
 test("TUI: 添加 Provider——探测草稿不算已添加，点同一预设继续新流程", async () => {
   const app = await openModels();
   await openAddSheet(app);

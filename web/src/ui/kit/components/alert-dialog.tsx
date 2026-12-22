@@ -16,7 +16,8 @@
 //   translation, not a metric override.
 //
 // Deleted (no sg prop; recorded gaps)
-// - `closeOnEscape` / `closeOnBackdropPress`: sg keeps nsh's native defaults.
+// - `closeOnEscape` / `closeOnBackdropPress`: sg keeps nsh's native defaults
+//   (no product alert call site needed a busy guard).
 // - `accessibilityLabel`: sg names the alert from its `title`; no product alert
 //   passed a custom label.
 // - `style`: no Keel surface/geometry override on an sg component.

@@ -5257,6 +5257,10 @@ function ProviderAddDialog() {
       maxHeight={overlay.tall}
       title={providerAddTitle()}
       description={providerAddDescription()}
+      // The busy flow refuses native Escape/backdrop/close-button dismissal
+      // through the adapter guard: the sg layer re-opens while closeProviderAdd
+      // would early-return (the base dialog's closeOnEscape={!busy} guard).
+      closeGuard={providerAddFlowBusy}
       onOpenChange={(open) => {
         if (!open) closeProviderAdd();
       }}
