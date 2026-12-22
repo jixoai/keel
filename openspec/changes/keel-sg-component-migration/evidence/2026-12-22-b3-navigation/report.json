@@ -4,7 +4,7 @@
   "ownerRule": "Pinned sg-v1.11.1 consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only wrappers only (Owner 2026-12-19).",
   "generatedAt": "2026-12-22T01:02:03.408Z",
   "codeCommit": "485b83172995584fdee523ca32062a97bec32c05",
-  "headCommit": "pending-evidence-head",
+  "headCommit": "9269931a6d92c38ba8d444efa7d55ad7801fc1e6",
   "baseCommit": "9f830f78a87353dc2cc07a48f2c6e0927e25b2ed",
   "diffBaseCommit": "9f830f78",
   "sourceDirtyAtCapture": [],
@@ -14974,8 +14974,8 @@
       "screens": [
         "session-list"
       ],
-      "before": "shots/before/matrix/session-list-1024-dark-zh.png",
-      "after": "shots/after/matrix/session-list-1024-dark-zh.png",
+      "before": "shots/before/matrix/session-list-390-dark-zh.png",
+      "after": "shots/after/matrix/session-list-390-dark-zh.png",
       "registrant": "wedge1",
       "date": "2026-12-22",
       "note": "Matrix rows for session-list at 390/768/1024/1440 x light/dark (zh-CN); representative pair is session-list 1024 dark zh."
@@ -32624,8 +32624,8 @@
         "screens": [
           "session-list"
         ],
-        "before": "shots/before/matrix/session-list-1024-dark-zh.png",
-        "after": "shots/after/matrix/session-list-1024-dark-zh.png",
+        "before": "shots/before/matrix/session-list-390-dark-zh.png",
+        "after": "shots/after/matrix/session-list-390-dark-zh.png",
         "note": "Matrix rows for session-list at 390/768/1024/1440 x light/dark (zh-CN); representative pair is session-list 1024 dark zh.",
         "registrant": "wedge1",
         "date": "2026-12-22"

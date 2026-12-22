@@ -778,9 +778,10 @@ function coverageFor(file) {
   else if (file === "web/src/screens/model-picker.tsx") screens = ["settings-models"];
   if (!screens) return { kind: "uncovered", screens: [] };
   const representative = screens.includes("kit") ? "kit" : screens[screens.length - 1];
+  const representativeViewport = representative === "session-list" ? "390" : "1024";
   const shot = (phase) => representative.startsWith("kit-")
     ? `shots/${phase}/kit/${representative.slice(4)}-1024-dark-zh.png`
-    : `shots/${phase}/matrix/${representative}-1024-dark-zh.png`;
+    : `shots/${phase}/matrix/${representative}-${representativeViewport}-dark-zh.png`;
   return {
     kind: "visual",
     screens,
