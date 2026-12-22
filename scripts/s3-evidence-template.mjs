@@ -20,14 +20,19 @@
 // Usage:
 //   node scripts/s3-evidence-template.mjs --self-test
 //   node scripts/s3-evidence-template.mjs --base <sha> --head <sha> \
-//     --coverage <coverage.json> --dir <evidence-dir> [--code-commit <sha>]
+//     --coverage <coverage.json> --dir <evidence-dir> [--code-commit <sha>] \
+//     [--report <file>] [--check]
+//
+// --check validates coverage and the dirty capture without writing anything;
+// it wins over --report (no report.json or report.html is created/overwritten
+// even when --report is passed).
 //
 // Exit codes: 0 covered (UNCOVERED=0), 1 uncovered / missing image / bad input, 2 usage.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -166,13 +171,54 @@ function runSelfTest() {
   if (!html.includes("UNCOVERED=0") || html.includes("uncovered\">")) problems.push("report HTML does not state UNCOVERED=0 cleanly");
   if (captureVerdict([], []) !== 0) problems.push("a clean capture should exit 0");
   if (captureVerdict([], ["web/src/ui/kit/components/card.tsx"]) !== 1) problems.push("a dirty capture should exit 1");
+  // `--check` is non-destructive even when `--report <file>` is passed: run the
+  // real CLI against a sentinel report and its sibling report.html and prove
+  // neither byte changes (and no reduced report is written into the evidence
+  // dir). The child's exit code is not asserted here (the repo may be dirty);
+  // this case proves only that the write path stays untouched.
+  {
+    const coveragePath = path.join(dir, "coverage.json");
+    fs.writeFileSync(coveragePath, JSON.stringify({ visual: [], exemptions: [] }));
+    const checkDir = path.join(dir, "check-evidence");
+    fs.mkdirSync(checkDir, { recursive: true });
+    const sentinelReport = path.join(dir, "sentinel-report.json");
+    const sentinelHtml = path.join(dir, "report.html");
+    const sentinelText = "SENTINEL: --check must not overwrite this report\n";
+    const sentinelHtmlText = "<!-- SENTINEL: --check must not overwrite report.html -->\n";
+    fs.writeFileSync(sentinelReport, sentinelText);
+    fs.writeFileSync(sentinelHtml, sentinelHtmlText);
+    const result = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(import.meta.url),
+        "--base",
+        "HEAD",
+        "--head",
+        "HEAD",
+        "--coverage",
+        coveragePath,
+        "--dir",
+        checkDir,
+        "--check",
+        "--report",
+        sentinelReport,
+      ],
+      { encoding: "utf8" },
+    );
+    if (result.status !== 0 && result.status !== 1) problems.push(`--check CLI exited unexpectedly (${result.status}): ${result.stderr}`);
+    if (fs.readFileSync(sentinelReport, "utf8") !== sentinelText) problems.push("--check --report overwrote the --report file");
+    if (fs.readFileSync(sentinelHtml, "utf8") !== sentinelHtmlText) problems.push("--check --report overwrote report.html beside --report");
+    if (fs.existsSync(path.join(checkDir, "report.json")) || fs.existsSync(path.join(checkDir, "report.html"))) {
+      problems.push("--check wrote a reduced report into the evidence dir");
+    }
+  }
   fs.rmSync(dir, { recursive: true, force: true });
   if (problems.length > 0) {
     console.error("s3-evidence-template: self-test FAIL");
     for (const problem of problems) console.error(`  ${problem}`);
     return 1;
   }
-  console.log("s3-evidence-template: self-test PASS — changed-file coverage requires a visual pair or exemption; missing coverage and missing images fail; report HTML renders UNCOVERED=0 and sourceDirtyAtCapture");
+  console.log("s3-evidence-template: self-test PASS — changed-file coverage requires a visual pair or exemption; missing coverage and missing images fail; report HTML renders UNCOVERED=0 and sourceDirtyAtCapture; --check never writes even with --report");
   return 0;
 }
 
@@ -243,14 +289,13 @@ function main() {
     ],
   };
   fs.mkdirSync(evidenceDir, { recursive: true });
-  // --check is a non-destructive validation: it never overwrites the batch's
-  // richer capture report (a reduced template report is only written on the
-  // default path or to an explicit --report file).
-  const reportPath = args.report ? path.resolve(args.report) : args.check ? null : path.join(evidenceDir, "report.json");
+  // --check is a non-destructive validation: it never writes or overwrites
+  // the batch's richer capture report, and it wins over --report (a reduced
+  // template report is only written on the default path or to an explicit
+  // --report file when --check is absent).
+  const reportPath = args.check ? null : args.report ? path.resolve(args.report) : path.join(evidenceDir, "report.json");
   if (reportPath) {
     fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-  }
-  if (reportPath) {
     const htmlPath = args.report ? path.join(path.dirname(path.resolve(args.report)), "report.html") : path.join(evidenceDir, "report.html");
     fs.writeFileSync(htmlPath, renderHtml(report));
   }

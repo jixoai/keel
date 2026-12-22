@@ -73,17 +73,19 @@ function messageTexts(view: Awaited<ReturnType<typeof open>>): string[] {
 }
 
 /** The audit's control: a message leaf that is on screen must not have its
- * rect cross the header. A leaf entirely above the clip box is overscan (the
- * list mounts rows above the viewport); it must report `clipped` and is not a
- * violation. A leaf that is even partially on screen must start below the
- * header's bottom edge — this is exactly the one-pixel attachment row the base
- * build lets through, and the outer clip box removes. */
+ * painted rect cross the header. A leaf entirely above the clip box is overscan
+ * (the list mounts rows above the viewport); it must report `clipped` and is
+ * not a violation. A leaf that is even partially on screen must paint starting
+ * below the header's bottom edge — the outer clip box removes the raw-box part
+ * above the clip top, and an unclipped leaf still fails on its raw box. */
 type BoxLike = { y: number; height: number; clipped?: boolean };
 /** The painted part of a leaf that intersects the header band, or `null`.
  * A row the clip box clips paints only its visible region; an unclipped row
- * paints its raw box (so a broken overflow still fails). */
+ * paints its raw box (so a broken overflow still fails). `clipped` is a
+ * required boolean on a real layout box; a missing/false flag takes the raw
+ * box path, so an undefined can never silently narrow the check into passing. */
 function visibleHeaderBleed(box: BoxLike, header: BoxLike, viewport: BoxLike): { y: number; bottom: number } | null {
-  const clipped = box.clipped !== false;
+  const clipped = box.clipped === true;
   const paintedTop = clipped ? Math.max(box.y, viewport.y) : box.y;
   const paintedBottom = clipped ? Math.min(box.y + box.height, viewport.y + viewport.height) : box.y + box.height;
   if (paintedBottom <= paintedTop) return null;
@@ -305,10 +307,11 @@ test("WEB: 1280 发布审批滚到底——可见的附件行不跨过表头下�
   const view = await app(1280);
   if (!(await browserTarget(view))) return;
   await openSession(view, "发布审批");
-  // The session opens at its bottom. On the base build the content is 927px
-  // tall and its last row starts at y=95: the attachment line crosses the
-  // header's 96px bottom edge by one pixel. The new clip box starts at 96 and
-  // the row starts below it.
+  // The session opens at its bottom. The approval row's attachment line sits
+  // at the clip top: CI run 50950232102 measured its raw leaf at y=38..62 with
+  // clipped=true, while the clip box paints only 44..62, so no painted pixel
+  // enters the 0..44 header (a local re-measure printed y=34..58). An
+  // unclipped row whose raw box enters the header still fails below.
   const attachmentLeaves = [
     "demo-shot.png",
     "38 KB",

@@ -19,7 +19,9 @@
 //
 // TUI: the section is a readable text summary first (the effective policy in
 // one sentence), then the same fields; no hover, drag or color-only state is
-// required. The TUI test presses the section rail and asserts the summary.
+// required. The TUI tests open the section through the real shell (the shell's
+// secondary column lists the groups; a section opens from its group/section
+// control) and assert the section states.
 import { effect, signal, Text, View } from "nsh";
 import type { CheckpointPolicyNarrowing, CheckpointPolicyUpdate, CheckpointPolicyValues, CheckpointPolicyView } from "../data/contract";
 import { store } from "../data/store";

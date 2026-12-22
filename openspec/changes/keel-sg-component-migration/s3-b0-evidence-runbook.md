@@ -55,6 +55,16 @@ Following the project visual-audit rule (as used by S2-A/S2-B evidence):
   pair and no exemption is `uncovered` and fails the run.
   `UNCOVERED` is **not** capture-row count: it is every changed file.
 
+**`headCommit` semantics:** a batch `report.json`/`coverage.json` carries
+`headCommit` = the evidence-generation commit the capture/re-render ran from
+(B3: `f8d50a3e`), beside `codeCommit` = the packaged product code commit (B3:
+`700ca604`) and `baseCommit` (B3: `9f830f78`). The batch's final PR head may be
+a later **evidence-only binding commit** that only re-labels `headCommit` and
+re-renders the same captures (`capture.mjs --render-existing`); `headCommit`
+is therefore **not** required to equal the final PR head. The evidence itself
+is unchanged when `sourceDirtyAtCapture=[]` and the shot hashes stay identical.
+Do not "correct" `headCommit` to the merge head.
+
 ## 3. Capture matrix
 
 | Axis | Values |
@@ -155,8 +165,10 @@ call-site screens (settings/books/board/surfaces). The B0 new tests:
 `node scripts/s3-evidence-template.mjs --base <sha> --head <sha> --coverage
 <coverage.json> --dir <evidence-dir> --check` validates changed-file coverage
 and the dirty capture without writing a reduced report over the batch's richer
-`report.json`/`report.html` (without `--check` the template overwrites them, so
-restore the capture output or pass `--report <file>` for a separate output).
+`report.json`/`report.html`. `--check` wins over `--report <file>`: even when
+`--report` is passed, no `report.json`/`report.html` is created or overwritten
+(proved by `--self-test`). Without `--check`, the template overwrites the
+batch's report files unless `--report <file>` names a separate output.
 
 ## 7. Evidence path and PR contents
 

@@ -180,7 +180,9 @@ does not change `third_party/nsh-solid-glass` or issue #528.
 ## S2-B. Settings secondary navigation + legacy settings shell removal
 
 - [x] S2-B.1 Build the settings `NativeShellSecondaryNav` from
-  `SETTINGS_GROUPS` when `route === "settings"`: `id/title/icon/detail`,
+  `SETTINGS_GROUPS` when `route === "settings"`: `id/title/icon` (no row
+  `detail`; the column accessibilityLabel is retained and no visible column
+  `title` is passed — Vision P2 removed the ellipsized detail and the heading),
   `activeId` = active group, `onNavigate` opens group home/default section
   (preserve `settings-nav.ts` as the single table and capability gates). This
   `secondaryNav` is added in S2-B (not S2-A).

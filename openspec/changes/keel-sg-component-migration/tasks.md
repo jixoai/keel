@@ -298,10 +298,14 @@ their then-current wording.
   description/action/children/testIDs; drop `size="sm"` and unsupported
   hover/active/focus/focusable props via call-site migration (record accepted
   padding/interaction delta); delete `glassCard` paint; update the B0-listed
-  Card call sites (14 touched in this batch).
+  Card call sites (16 product/kit files touched in this batch — 14 `web/src`
+  screens/surfaces + 2 `web/kit` generated/preview files — plus the
+  `card.tsx` adapter; `size="sm"` 14 tags / 10 files removed; an earlier
+  call-site-only count said 14).
 - [x] B1.4 `empty.tsx`: **TA, not DR** — sg `Empty` has no
   `accessibilityLabel` and **48** product call sites pass one (B0 re-audit on
-  `82616bbc`, 22 files; planning snapshot said 46). Keep a Keel `Empty`
+  `82616bbc`: 48 a11y sites across 20 files, and 172 compound refs across 22
+  files; planning snapshot said 46 / 157). Keep a Keel `Empty`
   thin adapter with a **no-paint a11y/testID wrapper** around sg `Empty`, map
   `icon`/`title`/`description`/`action`/`children`, and migrate the 22-file
   call sites (22 files for the 172 compound refs; 48 a11y sites across 20 files;
@@ -351,8 +355,10 @@ their then-current wording.
 - [x] B1.13 Evidence + review: script-generated before/after report per
   changed file at 390/768/1024/1440 × light/dark (+ TUI where reachable),
   changed-file coverage `UNCOVERED=0`, `sourceDirtyAtCapture` recorded; no
-  Keel style overrides; independent A/B/C + fresh vision PASS with P0/P1 zero;
-  run all gates in `design.md` §7; commit/PR open for review (do not merge).
+  Keel style overrides; independent A/B/C + fresh vision PASS with P0/P1 zero
+  (recorded review was non-vision fallback — vision model unavailable, fde2e
+  #130); run all gates in `design.md` §7; commit/PR open for review (do not
+  merge).
 
 ## B2. Form components (subagent `s3-b2-forms`)
 
@@ -473,7 +479,8 @@ their then-current wording.
   sync/automation switch rows and board sheets, and kit-select; upstream
   **#118** recorded as blocking residual for disabled visuals; independent
   A/B/C + fresh vision PASS, P0/P1 zero on pinned sg apart from #118 upstream
-  residual; all §7 gates; commit/PR open for review (no merge).
+  residual (recorded review was non-vision fallback — vision model
+  unavailable, fde2e #130); all §7 gates; commit/PR open for review (no merge).
 
 ## B3. Navigation/layout components (subagent `s3-b3-navigation`)
 
@@ -541,8 +548,9 @@ their then-current wording.
   `sourceDirtyAtCapture` recorded; no style overrides; independent A/B/C +
   **non-vision fallback PASS (vision model disabled, fde2e #130)**, P0/P1
   zero; all §7 gates; commit/PR open for review (no merge).
-- B3 follow-up (not this PR): `scripts/s3-evidence-template.mjs --check
-  --report` still writes the reduced report; tracked for an issue after merge.
+- B3 follow-up (fixed in the post-merge P2 cleanup #575):
+  `scripts/s3-evidence-template.mjs --check --report` no longer writes the
+  reduced report.
 
 ## B4. Overlay components (subagent `s3-b4-overlays`)
 
