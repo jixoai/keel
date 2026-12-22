@@ -41,5 +41,9 @@
 
 ## Review gates
 
-- [ ] A/B/C 独立复核：由主代理安排独立子代理复核后合并；本 change 不自行宣称可合并。
+- [x] A/B/C 独立复核：由主代理安排独立子代理复核后合并；本 change 不自行宣称可合并。
+  Evidence: delivered via PR #582 squash `c7f8a145` (MCP OAuth pending PG deadlock retry);
+  independent review round 1 verdict MERGE (P0/P1=0, P2×4: `--strict` requirement >500 chars,
+  stale PR-body line refs, trailing backoff sleep, unused `beginFailures`), fixes in `6b3da21b`
+  (squash-covered by `c7f8a145`; not reachable from main by itself); delta re-review verdict MERGE.
 - [x] P0/P1 在本 change 范围内清零；测试容器 `keel-580-pg` 已回收。
