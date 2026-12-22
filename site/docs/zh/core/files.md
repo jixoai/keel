@@ -116,7 +116,7 @@ unlink 失败或崩溃留下的文件由 orphan 扫描重试；扫描只碰 `<2-
 |---|---|---|
 | TTL sweep | `KEEL_BLOB_GC_INTERVAL=1m` | 领取已过期、无引用、已完成的 blob 行（`internal/blob/gc.go:86`） |
 | Orphan CAS 扫描 | `KEEL_BLOB_ORPHAN_INTERVAL=30m`，宽限 1h | 重试 unlink 与崩溃残留（`docs/BLOB-LIFECYCLE.md:140`） |
-| 缩略图扫描 | `KEEL_BLOB_THUMB_INTERVAL=30s` | 领取 `pending` 缩略图（`cmd/keel/serve.go:1842`） |
+| 缩略图扫描 | `KEEL_BLOB_THUMB_INTERVAL=30s` | 领取 `pending` 缩略图（`cmd/keel/serve.go:1854`） |
 
 ## 7. 缩略图
 
@@ -184,9 +184,9 @@ SELECT seq, tree_hash FROM session_snapshot
 
 | 配置 | 作用 | 出处 |
 |---|---|---|
-| `KEEL_CAS_DIR` | 大对象与 layerfs 的 CAS 根；未设置时退化为临时目录并告警 | `cmd/keel/serve.go:4043` |
-| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep 与 orphan 扫描周期 | `cmd/keel/serve.go:1846` |
-| `KEEL_BLOB_THUMB_INTERVAL` | 缩略图扫描周期 | `cmd/keel/serve.go:1842` |
+| `KEEL_CAS_DIR` | 大对象与 layerfs 的 CAS 根；未设置时退化为临时目录并告警 | `cmd/keel/serve.go:4061` |
+| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep 与 orphan 扫描周期 | `cmd/keel/serve.go:1858` |
+| `KEEL_BLOB_THUMB_INTERVAL` | 缩略图扫描周期 | `cmd/keel/serve.go:1854` |
 | `tenants.quota_storage_bytes` | 每租户存储上限，`0` = 不限 | `internal/store/schema.sql:1202` |
 
 ## 10. 细节在哪里

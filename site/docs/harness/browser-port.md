@@ -3,18 +3,20 @@
 > **Status.** The provider-neutral BrowserPort v1 contract ships in this repository:
 > the closed command/outcome/error vocabulary, the loopback wire command route, the
 > single-profile lease registry, the durable unknown-outcome journal on PostgreSQL and
-> SQLite, the audit rows on the existing `auth_events` ledger, and the in-process mock
-> adapter with its exported conformance suite. **Not delivered here:** the BU adapter
-> (change tasks 5.1/5.2, which depend on the existing loopback Omni bridge outside this
-> repository) and the journal HTTP read routes; the journal store and its caller/operator
-> service methods exist, but the only mounted wire route is
-> `POST /v1/browser-port/v1/commands`.
+> SQLite, the audit rows on the existing `auth_events` ledger, the in-process mock
+> adapter with its exported conformance suite, and the model-facing `browser`
+> product-extra tool (`browser.use`) over the shared host executor. **Not delivered
+> here:** the BU adapter (change tasks 5.1/5.2, which depend on the existing loopback
+> Omni bridge outside this repository) and the journal HTTP read routes; the journal
+> store and its caller/operator service methods exist, but the only mounted wire route
+> is `POST /v1/browser-port/v1/commands`. Production without a bound real adapter still
+> fails closed with `adapter_unavailable`.
 
 BrowserPort is a contract between Keel and one browser adapter. It is not a browser
 engine, not a new model primitive and not a queue. Keel defines the wire, identity,
 lease, typed outcomes, evidence, journal and audit boundaries; an adapter does the
-browsing. The only v1 caller is a trusted sidecar; v1 has **no model-facing `browser`
-tool**.
+browsing. The v1 callers are a trusted sidecar over the loopback wire and, since
+`keel-model-browser-tool`, the model-facing `browser` product-extra tool (see §10).
 
 ```
 Lens domain (accounts, SourceAccount ACL)          Lens owns this
@@ -165,7 +167,7 @@ closed); two matching manifests or an ambiguous trusted-tool declaration fail st
 
 The host generates the loopback wire URL and the secret **before** `manager.Boot`, so a
 declaring sidecar's first process starts with the same secret the handler verifies
-(`cmd/keel/serve.go:3509`). A manifest that declares only one name fails activation with
+(`cmd/keel/serve.go:3527`). A manifest that declares only one name fails activation with
 the missing name in its diagnostics; a manifest that declares neither receives neither
 value. The host-env consumer is frozen to the one audience plugin after boot, so a later
 install cannot acquire the secret without a restart that re-derives the route.
@@ -348,9 +350,10 @@ the wire cannot drift into a silent 401.
   (`internal/browserport/mock.go:695`). This limitation is recorded for the Lens bid
   pack; the bid-pack deliverable is Lens-owned. A future support contract must be a
   separate change.
-- **No model-facing `browser` tool in v1.** The model cannot call the wire: it needs the
-  per-process secret and a trusted envelope. A future model surface requires a separate
-  change with a closed schema and a default-profile binding, not an argument sanitizer.
+- **The model-facing `browser` tool is a product extra, not the wire.** The model
+  cannot call the wire: it needs the per-process secret and a trusted envelope. The
+  `browser` tool is a host-registered product extra over the shared host executor with
+  a closed schema, trusted identity and default-profile binding (§10).
 - **An offline work queue and platform/selector-change detection are Lens Core
   responsibilities.** Keel does not queue browser actions and does not detect
   platform-change drift in v1. It provides the signals Lens builds on: the durable
@@ -368,6 +371,61 @@ the wire cannot drift into a silent 401.
 - **The design's live-lease `requestId` replay cache is not implemented.** `requestId`
   currently correlates audit and journal rows; a side-effecting retry is still a new
   command.
+
+## 10. Model-facing `browser` tool
+
+The model-facing surface is exactly one product-extra aggregate tool named `browser`
+(not one of the eleven builtins; `BuiltinNames()` stays 11). It is registered by the
+product layer in host `ExtraTools` beside `owner` and `sandbox`, and every call requires
+the high-risk tenant-level permission key `browser.use` (`super-admin`
+`tenant-admin` and `bot-operator` hold it; `viewer`/`auditor` default-deny). A Bot must
+also list `browser` in its Harness tool whitelist to see it.
+
+- **Closed actions.** The action enum is exactly the 15 BrowserPort commands in contract
+  order: `open`, `read`, `snapshot`, `click`, `fill`, `press`, `scroll`, `waitFor`,
+  `upload`, `download`, `screenshot`, `getState`, `resume`, `release`, `close`.
+  `heartbeat` is not a model action. Unknown actions return typed `unknown_action` with
+  `availableActions` and invoke nothing. Calls run sequentially.
+- **Closed arguments.** Each action accepts only its BrowserPort argument matrix plus the
+  host-returned `leaseId` (`open` must not carry a lease; every other action requires
+  one). `upload` accepts `selector`, `fileRef` and `timeoutMs` only (no `ref`). Bounds:
+  `url` ≤ 2048, `selector` ≤ 512, `value` ≤ 16 KiB, `key` ≤ 64, `text` ≤ 2048, `leaseId`
+  ≤ 128, `timeoutMs` 1000–300000 ms (clamped to the host deadline), `dx`/`dy` ±100000.
+  `fileRef` is an adapter-local opaque token with a conservative non-path check; it is
+  never a host path. An out-of-matrix field is refused with `invalid_arguments`.
+- **Trusted identity.** The model never supplies `accountRef`, `profileRef`, `tenantId`,
+  `botId`, `accountId`, `sessionId`, `toolCallId`, `pluginId`, `requestId` or
+  `authMethod`; supplying any of them is refused as `invalid_arguments` before dispatch.
+  Tenant/Bot/account/session/tool-call id come from the trusted run scope and session
+  principal. The default-profile binding is profile key `default`,
+  `accountRef = keel-account:<accountId>`, `profileRef = keel-profile:<accountId>:default`,
+  resolved through the host `BrowserBindingResolver`; the adapter owns the opaque-ref
+  mapping. A human-only session (no Bot principal) fails closed.
+- **Result projection.** The model result carries the fixed tuple: `outcome`, `error`,
+  `journalId`, page identity (`leaseId`, `pageId`, `url`, `title`), bounded redacted
+  evidence (hashes/refs; never screenshot/download bytes), `snapshotRefs`, `state`
+  (lease limited to `{leaseId, state, expiresAt}`), `human`, `timeout`, `attempted` and
+  the feedback hint. It never echoes `accountRef`/`profileRef`/identity fields.
+  `needs_human` is a non-error result with `human.instructions` and a `resume`
+  `next_action`; `unknown_outcome` is terminal with the host `journalId` and a no-retry
+  hint; `timeout`/`cancelled`/`failed` and pre-dispatch refusals are toolsurface error
+  envelopes (`profile_busy`/`lease_lost` → `conflict`; port `policy_denied` →
+  `permission_denied`).
+- **Host renewal.** The host executor renews a pending `needs_human` lease with
+  `Port.Heartbeat` on a bounded 30 s ticker (up to 60 min) and stops on
+  `resume`/`release`/`close`, `lease_lost`, timeout/cancel, session termination or host
+  close. Ordinary open/page-command/idle leases are not heartbeated, so an abandoned
+  `open` expires at the 5 min idle TTL and frees the profile.
+- **Journal/audit.** Every call writes one `browser_port.command` audit row (plus lease
+  rows); `unknown_outcome` is journalled before release with the host `journalId`.
+  Audit/journal failure withholds the result as non-retryable `adapter_unavailable`. The
+  tool exposes no journal-read action.
+- **Fail-closed adapter.** The tool shares the wire's selected adapter. With no real
+  adapter statically bound (BU adapter tasks 5.1/5.2 still open), every action returns
+  typed `adapter_unavailable` non-retryable with no evidence or lease and writes the
+  failed command audit row; `KEEL_BROWSER_PORT_MOCK` remains a development/test-only
+  switch. The host runtime is built independently of the sidecar wire audience/secret,
+  so the model path works (fail-closed) without a BrowserPort sidecar.
 
 The integration contract for Lens, including the issue #4 disposition, is
 [`docs/LENS-BROWSER-INTEGRATION.md`](https://github.com/jixoai/keel/blob/main/docs/LENS-BROWSER-INTEGRATION.md).

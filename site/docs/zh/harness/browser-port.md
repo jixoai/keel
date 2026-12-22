@@ -1,8 +1,8 @@
 # BrowserPort（浏览器自动化契约）
 
-> **状态。** 本仓库交付的是提供方无关的 BrowserPort v1 契约：封闭的命令/结果/错误词表、loopback wire 命令路由、单 profile 租约注册表、PostgreSQL 与 SQLite 上的持久 unknown_outcome journal、复用既有 `auth_events` 账本的审计行，以及进程内 mock adapter 与其导出的 conformance 套件。**本次未交付：** BU adapter（change 任务 5.1/5.2，依赖本仓库之外现有的 loopback Omni bridge）与 journal 的 HTTP 读路由；journal 存储及其 caller/operator 服务方法已经存在，但挂载的 wire 路由只有 `POST /v1/browser-port/v1/commands`。
+> **状态。** 本仓库交付的是提供方无关的 BrowserPort v1 契约：封闭的命令/结果/错误词表、loopback wire 命令路由、单 profile 租约注册表、PostgreSQL 与 SQLite 上的持久 unknown_outcome journal、复用既有 `auth_events` 账本的审计行、进程内 mock adapter 与其导出的 conformance 套件，以及基于共享宿主执行器的模型侧 `browser` 产品扩展工具（`browser.use`）。**本次未交付：** BU adapter（change 任务 5.1/5.2，依赖本仓库之外现有的 loopback Omni bridge）与 journal 的 HTTP 读路由；journal 存储及其 caller/operator 服务方法已经存在，但挂载的 wire 路由只有 `POST /v1/browser-port/v1/commands`。未绑定真实 adapter 时，生产仍以 `adapter_unavailable` fail-closed。
 
-BrowserPort 是 Keel 与一个浏览器 adapter 之间的契约。它不是浏览器引擎，不是新的模型原语，也不是队列。Keel 定义 wire、身份、租约、类型化结果、证据、journal 与审计边界；真正执行浏览的是 adapter。v1 唯一的调用方是可信 sidecar；v1 **没有模型侧的 `browser` 工具**。
+BrowserPort 是 Keel 与一个浏览器 adapter 之间的契约。它不是浏览器引擎，不是新的模型原语，也不是队列。Keel 定义 wire、身份、租约、类型化结果、证据、journal 与审计边界；真正执行浏览的是 adapter。v1 的调用方是 loopback wire 上的可信 sidecar，以及自 `keel-model-browser-tool` 起的模型侧 `browser` 产品扩展工具（见 §10）。
 
 ```
 Lens 领域（账号、SourceAccount ACL）               由 Lens 拥有
@@ -126,7 +126,7 @@ HTTP 200，由 `outcome`/`error.code` 承载语义。错误词表是封闭的
 
 audience 在启动时从**唯一**一个在 `entry.env` 中同时声明 `KEEL_BROWSER_PORT_URL` 与 `KEEL_BROWSER_PORT_SECRET`、且恰好声明一个 `trusted_context` 工具的 sidecar 清单派生（`cmd/keel/browser_port.go:36`）。没有匹配清单时路由不武装（路径留在普通 session/bot-key 边界并 fail closed）；两个匹配清单或 trusted-tool 声明有歧义则启动失败。
 
-宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3509`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
+宿主在 `manager.Boot` **之前**生成 loopback wire URL 与 secret，因此声明方 sidecar 的第一个进程拿到的就是 handler 校验的同一个值（`cmd/keel/serve.go:3527`）。只声明一个名字的清单会在激活时失败，诊断里带出缺失的名字；两个名字都不声明的清单两个值都拿不到。boot 后 host-env consumer 会冻结到唯一 audience 插件，之后安装的插件无法取得 secret，除非重启并重新派生路由。
 
 `accountRef` 与 `profileRef` 是不透明的：调用方插件从可信主体与自己的领域存储派生它们。Keel 从不解析，只绑定与比较。跨 tenant/account 出示的 ref 返回 `policy_denied`；外来租约返回 `policy_denied`/`lease_lost`。
 
@@ -226,12 +226,24 @@ mock 是显式的开发/测试开关（`KEEL_BROWSER_PORT_MOCK`），永远不�
 ## 9. 范围决定与限制
 
 - **CA 证书与 USB key 不受支持。** `authMethod` 在语法上接受 `password`、`ca_certificate` 与 `usb_key`（`internal/browserport/contract.go:169`），但 CA/USB 请求返回类型化 `unsupported`，不启动任何部分流程（`internal/browserport/mock.go:695`）。该限制会记录给 Lens bid pack；bid-pack 交付物由 Lens 拥有。未来若支持必须是独立 change。
-- **v1 没有模型侧 `browser` 工具。** 模型无法调用 wire：它需要每进程 secret 与可信信封。未来模型面必须另立 change，使用封闭 schema 与默认 profile 绑定，而不是参数清洗器。
+- **模型侧 `browser` 工具是产品扩展，不走 wire。** 模型无法调用 wire：它需要每进程 secret 与可信信封。`browser` 工具是在共享宿主执行器上由宿主注册的产品扩展，带封闭 schema、可信身份与默认 profile 绑定（§10）。
 - **离线工作队列与平台/选择器漂移检测属于 Lens Core。** Keel v1 不对浏览器动作排队，也不检测平台变更。它提供 Lens 构建其上的信号：持久 `unknown_outcome` journal、`retryAfterMs`、证据哈希与 `lease_lost`。这是对 Lens issue #4 的有意处置，不是遗漏。
 - **每个 profile 一个活跃租约，没有持久会话。** 并发多租约与跨 adapter 重启的浏览器会话是非目标。
 - **BU adapter 是后续工作。** 任务 5.1/5.2（把现有 loopback Omni bridge 映射到 BrowserPort，并把 Omni 命令名/profile id/错误保持为 adapter 内部）**不在本 change 交付**。bridge 实现位于本仓库之外。契约不暴露 Omni 名称，adapter 必须通过同一 conformance 套件；在它绑定之前，生产保持 fail-closed。
 - **Journal HTTP 读路由尚未接线。** 存储、caller/operator 读、对账与 purge 服务方法已交付；当前只挂载命令 wire 路由。
 - **设计中的随租约 `requestId` 回放缓存尚未实现。** `requestId` 目前只关联审计与 journal 行；有副作用的重复请求仍是一条新命令。
+
+## 10. 模型侧 `browser` 工具
+
+模型面只有一个名字为 `browser` 的产品扩展聚合工具（不属于 11 个 builtin；`BuiltinNames()` 仍为 11）。它由产品层在宿主 `ExtraTools` 中与 `owner`、`sandbox` 并列注册，每次调用都需要高风险 tenant 级权限 key `browser.use`（`super-admin`、`tenant-admin`、`bot-operator` 持有；`viewer`/`auditor` 默认拒绝）。Bot 还必须在其 Harness 工具白名单中列出 `browser` 才能看到它。
+
+- **封闭动作。** 动作枚举恰为按契约顺序排列的 15 个 BrowserPort 命令：`open`、`read`、`snapshot`、`click`、`fill`、`press`、`scroll`、`waitFor`、`upload`、`download`、`screenshot`、`getState`、`resume`、`release`、`close`。`heartbeat` 不是模型动作。未知动作返回带 `availableActions` 的类型化 `unknown_action`，不调用任何后端。调用顺序执行。
+- **封闭参数。** 每个动作只接受其 BrowserPort 参数矩阵加宿主返回的 `leaseId`（`open` 不得携带 lease；其余动作必须携带）。`upload` 只接受 `selector`、`fileRef`、`timeoutMs`（无 `ref`）。边界：`url` ≤ 2048、`selector` ≤ 512、`value` ≤ 16 KiB、`key` ≤ 64、`text` ≤ 2048、`leaseId` ≤ 128、`timeoutMs` 1000–300000 ms（夹到宿主 deadline）、`dx`/`dy` ±100000。`fileRef` 是 adapter 本地的无路径形状不透明 token，绝不是宿主路径。矩阵外字段以 `invalid_arguments` 拒绝。
+- **可信身份。** 模型不得提供 `accountRef`、`profileRef`、`tenantId`、`botId`、`accountId`、`sessionId`、`toolCallId`、`pluginId`、`requestId` 或 `authMethod`；提供任一项都会在调度前以 `invalid_arguments` 拒绝。tenant/Bot/account/session/tool-call id 来自可信 run scope 与会话 principal。默认 profile 绑定是 profile key `default`、`accountRef = keel-account:<accountId>`、`profileRef = keel-profile:<accountId>:default`，通过宿主 `BrowserBindingResolver` 解析；adapter 负责不透明引用到 profile 的映射。没有 Bot principal 的人类会话 fail-closed。
+- **结果投影。** 模型结果携带固定元组：`outcome`、`error`、`journalId`、页面身份（`leaseId`、`pageId`、`url`、`title`）、有界脱敏证据（哈希/引用；绝不内联 screenshot/download 字节）、`snapshotRefs`、`state`（lease 仅限 `{leaseId, state, expiresAt}`）、`human`、`timeout`、`attempted` 与反馈 hint。绝不回显 `accountRef`/`profileRef`/身份字段。`needs_human` 是非错误结果，带 `human.instructions` 与 `resume` 的 `next_action`；`unknown_outcome` 是终态，带宿主 `journalId` 与禁止重试 hint；`timeout`/`cancelled`/`failed` 与调度前拒绝是 toolsurface 错误信封（`profile_busy`/`lease_lost` → `conflict`；port `policy_denied` → `permission_denied`）。
+- **宿主续约。** 宿主执行器用有界 30 秒 ticker 通过 `Port.Heartbeat` 续约待定 `needs_human` 租约（最长 60 分钟），并在 `resume`/`release`/`close`、`lease_lost`、timeout/cancel、会话终止或宿主关闭时停止。普通 open/页面命令/空闲租约不续约，因此被放弃的 `open` 在 5 分钟空闲 TTL 后过期并释放 profile。
+- **Journal/审计。** 每次调用写一条 `browser_port.command` 审计行（以及 lease 行）；`unknown_outcome` 在释放前写入 journal 并带宿主 `journalId`。审计/journal 失败会以不可重试的 `adapter_unavailable` 扣住结果。工具不暴露任何 journal 读动作。
+- **Fail-closed adapter。** 工具与 wire 共享同一个已选 adapter。未静态绑定真实 adapter（BU adapter 任务 5.1/5.2 仍 open）时，每个动作返回类型化 `adapter_unavailable`、不可重试、无证据无租约，并写入失败的命令审计行；`KEEL_BROWSER_PORT_MOCK` 仍只是开发/测试开关。宿主运行时独立于 sidecar wire audience/secret 构建，因此即使没有 BrowserPort sidecar，模型路径也可运行（fail-closed）。
 
 Lens 的集成契约（含 issue #4 处置）见
 [`docs/LENS-BROWSER-INTEGRATION.md`](https://github.com/jixoai/keel/blob/main/docs/LENS-BROWSER-INTEGRATION.md)。
