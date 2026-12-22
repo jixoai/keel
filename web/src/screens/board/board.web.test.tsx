@@ -243,6 +243,9 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
   }
   // sg Tabs is one horizontal (scrollable on phones) row, not a wrapped list.
   expect(rows.size).toBe(1);
+  // Single scrollable row: bounded height, no clip/overflow at 390.
+  expect(tablist!.height).toBeLessThanOrEqual(48);
+  expect(tablist!.clipped).toBe(false);
   // The open tab carries its five sub-chips; each is a real 44px target.
   const chips = view.layout("id:board-state-chips");
   expect(chips).toBeDefined();
@@ -262,7 +265,6 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
     chipRows.add(chip!.y);
   }
   expect(chipRows.size).toBeGreaterThanOrEqual(1);
-  expect(strip!.height).toBeGreaterThan(0);
   // The blocked chip narrows the open list in place; 全部 leaves the open
   // family and hides the chips; 打开 brings them back.
   await view.press("id:board-state-chip-blocked");

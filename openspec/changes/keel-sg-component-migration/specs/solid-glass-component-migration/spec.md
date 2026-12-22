@@ -242,7 +242,9 @@ rewrite, and no batch edits another batch's components or shell files.
   accessible name is its visible label only (task-panel counts are separate
   visible text — recorded AT residual), tab touch height 44/38→30 and
   Segmented tray 34/44→36, one horizontal ScrollArea moved to `nsh` `Scroll`,
-  model-picker `fade` dropped;
+  model-picker `fade` dropped; Collapsible `testID` lands on the disclosure
+  panel (trigger pressed by its accessible label — external automation
+  residual);
   the 5 retained + `toolbar` stay frozen/consume-later and their suites green)
 - **AND** B4 covers `alert-dialog`, `command`, `context-menu`, `dialog`,
   `dropdown-menu`, `sheet`, `tooltip` (7)
