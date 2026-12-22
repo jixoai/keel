@@ -11,8 +11,9 @@ single recipe; nothing below is hand-written per batch.
   breaking `sg-v2.0.0` shell unification), latest released upstream too (see
   `s3-b0-retained-upstream-register.md`). Prior pins: `sg-v1.11.1`
   (`fa024ff6…`) and `sg-v1.10.1` (`825d6e92…`); the B0 baseline capture was on
-  `sg-v1.8.1` (`312ad02`); B1–B4 record the pin they were captured on (the
-  open B4 PR #561 was captured on `sg-v1.10.1`).
+  `sg-v1.8.1` (`312ad02`); B1–B4 record the pin they were captured on (B4 PR #561
+  is rebased onto `sg-v2.1.0` at main `6544183a`, re-captured on that pin, and
+  consumes the upstream `#111` single-construction fix).
 - **Shell baseline sequence (already executed):** S2-A merged `f41775ca` →
   `chore/sg-v1.8.1` bump `82616bbc` (includes v1.7.2 left-nav scroll,
   brand/search overlay header, sidebarBlur top ramp) → post-bump NativeShell

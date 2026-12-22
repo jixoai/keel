@@ -6,8 +6,7 @@
 // the page never offers an OAuth wizard or an arbitrary URL.
 import { Text, View } from "nsh";
 import { t } from "nsh/i18n";
-import {
-  AlertDialog,
+import { AlertDialog,
   Badge,
   Button,
   Card,
@@ -24,7 +23,7 @@ import {
   space,
   typeScale,
   weight,
-  column,} from "../../ui/kit";
+  column, overlayHeight } from "../../ui/kit";
 import {
   boardClock,
   boardEventRefLabel,
@@ -569,15 +568,12 @@ function InboxSheet(props: { data: BoardSyncData }) {
       side="right"
       title={t("board.sync.inboxTitle", { platform: boardPlatformLabel(key() ?? "") })}
       description={t("board.sync.inboxDescription")}
-      onOpenChange={(event) => {
-        if (event.open) return;
+      onOpenChange={(open) => {
+        if (open) return;
         syncInboxOpen.set(null);
         boardStore.syncInboxKey.set("");
       }}
-      onClose={() => {
-        syncInboxOpen.set(null);
-        boardStore.syncInboxKey.set("");
-      }}
+
       footer={
         <Button
           size="field"
@@ -591,7 +587,7 @@ function InboxSheet(props: { data: BoardSyncData }) {
         />
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
           <If when={items().length === 0}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.sync.inboxEmpty")}</Text>

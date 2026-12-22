@@ -30,7 +30,7 @@ import {
   Badge,
   Button,
   DropdownMenu,
-  DropdownMenuItem,
+  type MenuAction,
   IconButton,
   box,
   color,
@@ -221,6 +221,23 @@ function BarAction(props: {
 function GlobalActions() {
   const soundOn = () => soundPreferences().enabled;
   const pending = () => store.sessions().filter((row) => row.pendingDecision === true).length;
+  /** The sound menu's rows: one toggle (checked while sounds are on) and the
+   * settings entry. sg renders the row face; these are data, not JSX rows. */
+  const soundMenuItems = (): MenuAction[] => [
+    {
+      id: "sound:toggle",
+      icon: soundOn() ? "volume-off" : "volume",
+      label: soundOn() ? "关闭提示音" : "打开提示音",
+      checked: soundOn(),
+      onSelect: () => setSoundEnabled(!soundOn()),
+    },
+    {
+      id: "sound:settings",
+      icon: "settings",
+      label: "声音设置",
+      onSelect: () => soundSettingsOpen.set(true),
+    },
+  ];
   return (
     <View
       testID="app-chrome-actions"
@@ -250,21 +267,12 @@ function GlobalActions() {
             <Button testID="app-chrome-sound" variant="ghost" label="声音" accessibilityLabel="声音选项" selected={soundOn()} />
           </If>
         }
-      >
-        <DropdownMenuItem
-          testID="app-chrome-sound-toggle"
-          icon={soundOn() ? "volume-off" : "volume"}
-          label={soundOn() ? "关闭提示音" : "打开提示音"}
-          checked={soundOn()}
-          onSelect={() => setSoundEnabled(!soundOn())}
-        />
-        <DropdownMenuItem
-          testID="app-chrome-sound-settings"
-          icon="settings"
-          label="声音设置"
-          onSelect={() => soundSettingsOpen.set(true)}
-        />
-      </DropdownMenu>
+        items={soundMenuItems()}
+        // Right-edge anchor: the window's right rim is the trigger's, so the
+        // popup stays inside the viewport with its own 4px inset (the old
+        // `margin` prop is gone; the popup no longer sits flush at the edge).
+        align="end"
+      />
       <BarAction
         testID="app-chrome-notifications"
         icon="bell"

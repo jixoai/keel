@@ -19,9 +19,9 @@ import {
   Badge,
   Button,
   Dialog,
-  DropdownMenu,
   Combobox,
-  DropdownMenuItem,
+  DropdownMenu,
+  type MenuAction,
   Field,
   IconButton,
   Input,
@@ -703,6 +703,21 @@ export function AccountPage(props: { accountId: string; showBack: boolean }) {
 
 function AccountHead(props: { accountId: string; name: string; disabled: boolean; superAdmin: boolean; botAccount: boolean }) {
   const detail = () => identityAccess.accountDetail();
+  /** The row menu: enable (checked) or disable this account, both behind the
+   * page's own confirmation. sg renders the row face from this data. */
+  const accountMenuItems = (): MenuAction[] => [
+    {
+      id: "account:toggle-disabled",
+      label: props.disabled ? t("identity.accounts.enable") : t("identity.accounts.disable"),
+      icon: props.disabled ? "check" : "lock",
+      destructive: !props.disabled,
+      checked: props.disabled,
+      onSelect: () => {
+        if (props.disabled) void identityAccess.setAccountDisabled(props.accountId, false);
+        else disableAccountRequest.set({ accountId: props.accountId, name: props.name });
+      },
+    },
+  ];
   const row = () => identityAccess.accounts().find((entry) => entry.accountId === props.accountId);
   const groups = () => detail()?.groups ?? [];
   const roles = () => roleBadgesOf(row(), detail(), props.superAdmin);
@@ -722,9 +737,9 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
             {(group) => <Badge variant="secondary" label={groupDisplayName(group().name, group().builtin)} />}
           </Each>
           <If when={roles().length > 2}>
-            <View tooltip={<Tooltip label={roles().map((group) => groupDisplayName(group.name, group.builtin)).join("、")} />}>
+            <Tooltip content={roles().map((group) => groupDisplayName(group.name, group.builtin)).join("、")}>
               <Badge variant="outline" label={`+${roles().length - 2}`} accessibilityLabel={t("identity.accounts.moreRoles", { count: roles().length - 2 })} />
-            </View>
+            </Tooltip>
           </If>
           <If when={props.disabled} else={<Badge variant="success" label={t("identity.status.active")} icon="check" />}>
             <Badge variant="destructive" label={t("identity.status.disabled")} />
@@ -767,19 +782,8 @@ function AccountHead(props: { accountId: string; name: string; disabled: boolean
                   style={touchSquare()}
                 />
               }
-            >
-              <DropdownMenuItem
-                testID="account-disable-menu"
-                label={props.disabled ? t("identity.accounts.enable") : t("identity.accounts.disable")}
-                icon={props.disabled ? "check" : "lock"}
-                danger={!props.disabled}
-                style={touchStyle()}
-                onSelect={() => {
-                  if (props.disabled) void identityAccess.setAccountDisabled(props.accountId, false);
-                  else disableAccountRequest.set({ accountId: props.accountId, name: props.name });
-                }}
-              />
-            </DropdownMenu>
+              items={accountMenuItems()}
+            />
           </If>
         </>
       }
@@ -986,20 +990,23 @@ function SourceCell(props: { sources: string[] }) {
   const head = props.sources[0];
   const extra = props.sources.length - 1;
   return (
-    <View
-      style={{ width: column.field, flexDirection: "row", alignItems: "center", gap: space.xxs, minWidth: 0 }}
-      tooltip={<Tooltip label={props.sources.join("、")} />}
-      accessibilityLabel={t("identity.accounts.sourcesLabel", { sources: props.sources.join(" · ") })}
-    >
-      <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
-        {head}
-      </Text>
-      {extra > 0 ? (
-        <Text testID={`source-more-${head}`} style={{ flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
-          +{extra}
+    <Tooltip content={props.sources.join("、")}>
+      {/* sg names the bubble, not the anchor: the readable name stays on the
+          anchor (a no-paint a11y attribute on the same layout view). */}
+      <View
+        accessibilityLabel={t("identity.accounts.sourcesLabel", { sources: props.sources.join(" · ") })}
+        style={{ width: column.field, flexDirection: "row", alignItems: "center", gap: space.xxs, minWidth: 0 }}
+      >
+        <Text style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1, textOverflow: "ellipsis" }}>
+          {head}
         </Text>
-      ) : null}
-    </View>
+        {extra > 0 ? (
+          <Text testID={`source-more-${head}`} style={{ flexShrink: 0, fontSize: typeScale.sm, color: color.mutedForeground }}>
+            +{extra}
+          </Text>
+        ) : null}
+      </View>
+    </Tooltip>
   );
 }
 
@@ -1413,8 +1420,8 @@ function AccountKeyIssueDialog(props: { accountId: string; name: string }) {
       open={accountKeyIssueOpen()}
       title={t("identity.account.keys.issueTitle")}
       description={t("identity.account.keys.issueDescription", { name: props.name })}
-      onOpenChange={(event) => {
-        if (!event.open) accountKeyIssueOpen.set(false);
+      onOpenChange={(open) => {
+        if (!open) accountKeyIssueOpen.set(false);
       }}
       footer={
         <>
@@ -1461,8 +1468,8 @@ function AccountKeyIssuedDialog() {
       open={issued() !== null}
       title={t("identity.account.keys.issuedTitle")}
       description={t("identity.account.keys.issuedDescription")}
-      onOpenChange={(event) => {
-        if (!event.open) {
+      onOpenChange={(open) => {
+        if (!open) {
           identityAccess.closeIssuedAccountKey();
           accountKeyCopied.set(false);
         }
@@ -1784,8 +1791,8 @@ export function CreateAccountDialog() {
     <Dialog
       testID="account-create-dialog"
       open={open()}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       title={created() ? t("identity.account.create.successTitle") : t("identity.account.create.title")}
       description={created() ? t("identity.account.create.successDescription") : t("identity.account.create.description")}
@@ -2077,8 +2084,8 @@ export function AddGroupDialog(props: { accountId: string }) {
     <Dialog
       testID="account-add-group-dialog"
       open={addGroupDialog()}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       title={t("identity.accounts.addGroup")}
       description={t("identity.accounts.addGroupHint")}
@@ -2216,8 +2223,8 @@ function ResetPasswordDialog() {
     <Dialog
       testID="account-reset-dialog"
       open={request() !== null}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       title={done() ? t("identity.accounts.resetDoneTitle") : t("identity.accounts.resetTitle", { name: request()?.name ?? "" })}
       description={done() ? t("identity.accounts.resetDoneBody") : t("identity.accounts.resetBody")}

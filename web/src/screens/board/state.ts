@@ -66,11 +66,16 @@ export const trackFilterEscape = (delta: 1 | -1): void => {
  * Escape/backdrop, the Done button and the page Escape) goes through
  * `requestFilterSheetClose`, so no path can skip the restore. */
 export const filterCloseQuery = signal<BoardQuery | null>(null);
+/** The query the address held when the sheet opened: the value the overlay's
+ * history pop restores. The close restore only re-applies over that value, so a
+ * filter the user picks right after closing is not overwritten. */
+export const filterOpenQuery = signal<BoardQuery | null>(null);
 
 /** Close the Filters sheet while remembering the query to restore. The first
  * close wins: a second close signal from the native overlay must not overwrite
  * the query with a value the overlay's history pop already reverted. */
 export const requestFilterSheetClose = (query: BoardQuery): void => {
+  if (!filterSheetOpen()) return;
   if (filterCloseQuery() === null) filterCloseQuery.set(query);
   filterSheetOpen.set(false);
 };
@@ -81,6 +86,12 @@ export const takeFilterCloseQuery = (): BoardQuery | null => {
   const kept = filterCloseQuery();
   filterCloseQuery.set(null);
   return kept;
+};
+/** Read and clear the query the address had when the sheet opened. */
+export const takeFilterOpenQuery = (): BoardQuery | null => {
+  const opened = filterOpenQuery();
+  filterOpenQuery.set(null);
+  return opened;
 };
 /** Re-run the Project filter resolution (the Board filter's retry). The
  * resolver lives in the page's route effect; this token only asks it to read

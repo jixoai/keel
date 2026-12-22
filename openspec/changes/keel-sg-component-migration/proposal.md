@@ -27,8 +27,11 @@ issue edit, no upstream issue/PR.
 > (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` still absent;
 > unchanged on `sg-v1.11.1`); `sg-v1.11.1` adds no retained-item export; it is
 > a migration candidate (still frozen, not migrated by B1–B4). B1–B4 are
-> not implemented yet (the B4 overlay PR #561 is open on `sg-v1.10.1`);
-> B0's files are listed in `design.md` §5. **Historical
+> tracked in their batch PRs; the B4 overlay PR #561 is rebased onto `sg-v2.1.0`
+> (main `6544183a`), consumes its `Command` props, migrates the harness
+> Breadcrumb to the B3 `items` API, and closes the upstream `#111` residual
+> (single-construction children shipped in `sg-v2.1.0`); B0's files are listed
+> in `design.md` §5. **Historical
 > snapshot:** B0 was written while `sg-v1.8.1` (`312ad02`) was pinned and
 > `sg-v1.10.1` was released-but-unpinned; earlier still, planning was written
 > when `sg-v1.7.0` was pinned, `sg-v1.7.2` latest and PR #81 open. Sentences

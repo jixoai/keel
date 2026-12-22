@@ -60,6 +60,10 @@ export const KIT_GROUPS: ReadonlyArray<{ id: KitGroupId; label: string }> = [
 const text = (value: string) => <Text style={{ color: color.foreground }}>{` ${value} `}</Text>;
 
 const demoHeading = (value: string) => <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{value}</Text>;
+/** sg MenuItem custom children: the caller owns the row content, so the ink
+ * must be the popover token (nsh's default Text ink is black, unreadable on the
+ * dark glass popup). */
+const menuText = (value: string) => <Text style={{ color: color.popoverForeground }}>{value}</Text>;
 const demoMuted = (value: string) => <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{value}</Text>;
 const demoConversation = () => (
   <View style={{ gap: space.md }}>
@@ -247,12 +251,6 @@ export const KIT_MANIFEST: KitEntry[] = [
     group: "overlay",
     base: { toasts: [{ id: "preview-toast", title: "已保存", tone: "success" }] },
     states: defaultThenEmpty({ toasts: [] }),
-  },
-  {
-    name: "TooltipText",
-    group: "overlay",
-    base: { label: "快捷提示" },
-    states: defaultThenEmpty({ label: "" }),
   },
   {
     name: "ComposerSurface",
@@ -558,26 +556,26 @@ export const KIT_MANIFEST: KitEntry[] = [
       const Overflow = need("ToolbarOverflow");
       const Toggle = need("Toggle");
       const Button = need("Button");
-      const MenuItem = need("DropdownMenuItem");
+      const MenuItem = need("MenuItem");
       return {
         // A function child defers the groups until the bar's provider is
         // mounted; the gallery's compose runs before any component mounts.
         children: () => (
           <>
             <Group accessibilityLabel="文本样式" priority={2}>
-              <Item priority={2} testID="toolbar-bold-item" menu={<MenuItem label="加粗" />}>
+              <Item priority={2} testID="toolbar-bold-item" menu={<MenuItem accessibilityLabel="加粗">{menuText("加粗")}</MenuItem>}>
                 <Toggle testID="toolbar-bold" label="加粗" />
               </Item>
-              <Item priority={2} testID="toolbar-italic-item" menu={<MenuItem label="斜体" />}>
+              <Item priority={2} testID="toolbar-italic-item" menu={<MenuItem accessibilityLabel="斜体">{menuText("斜体")}</MenuItem>}>
                 <Toggle testID="toolbar-italic" label="斜体" />
               </Item>
             </Group>
             <Separator />
             <Group accessibilityLabel="历史" priority={1}>
-              <Item priority={1} testID="toolbar-undo-item" menu={<MenuItem label="撤销" />}>
+              <Item priority={1} testID="toolbar-undo-item" menu={<MenuItem accessibilityLabel="撤销">{menuText("撤销")}</MenuItem>}>
                 <Button testID="toolbar-undo" label="撤销" size="sm" />
               </Item>
-              <Item priority={0} testID="toolbar-redo-item" menu={<MenuItem label="重做" />}>
+              <Item priority={0} testID="toolbar-redo-item" menu={<MenuItem accessibilityLabel="重做">{menuText("重做")}</MenuItem>}>
                 <Button testID="toolbar-redo" label="重做" size="sm" />
               </Item>
             </Group>
@@ -588,7 +586,7 @@ export const KIT_MANIFEST: KitEntry[] = [
               <Toggle testID="toolbar-ruler" label="标尺" />
             </Item>
             <Overflow testID="toolbar-overflow" accessibilityLabel="更多操作" label="更多工具">
-              <MenuItem label="清空格式" />
+              <MenuItem accessibilityLabel="清空格式">{menuText("清空格式")}</MenuItem>
             </Overflow>
           </>
         ),
@@ -829,47 +827,46 @@ export const KIT_MANIFEST: KitEntry[] = [
   {
     name: "Tooltip",
     group: "overlay",
-    base: { label: "保存并继续" },
+    // sg's Tooltip is the anchor form: it wraps the element it describes.
+    base: { content: "保存并继续", children: text("悬停或聚焦查看提示") },
     states: [
       { id: "default" },
       { id: "disabled", props: { disabled: true } },
-      { id: "empty", props: { label: "", children: text("") } },
+      { id: "empty", props: { content: "", children: null } },
     ],
-    note: "轻量提示气泡：由宿主元素的 tooltip 槽承载。",
+    note: "轻量提示气泡：锚点形式（Tooltip 包裹触发元素），sg 原生气泡。",
   },
   {
     name: "DropdownMenu",
     group: "overlay",
-    base: { trigger: text("操作菜单") },
-    compose: (need) => {
-      const Label = need("DropdownMenuLabel");
-      const Item = need("DropdownMenuItem");
-      const Separator = need("DropdownMenuSeparator");
-      return {
-        children: (
-          <>
-            <Label label="会话" />
-            <Item label="重命名" />
-            <Separator />
-            <Item label="删除" danger />
-          </>
-        ),
-      };
+    base: {
+      trigger: text("操作菜单"),
+      // sg rows are data (`MenuAction[]`); a section heading is a plain Text
+      // child and a break is `separatorBefore` (no legacy row/Label exports).
+      items: [
+        { id: "rename", label: "重命名" },
+        { id: "delete", label: "删除", destructive: true, separatorBefore: true },
+      ],
     },
-    states: defaultThenEmpty({ children: null }),
-    note: "下拉菜单：trigger + Label / Item / Separator。",
+    states: defaultThenEmpty({ items: [] }),
+    note: "下拉菜单：trigger + MenuAction[] 行（sg 行面）。",
+  },
+  {
+    name: "MenuSeparator",
+    group: "overlay",
+    base: {},
+    states: [{ id: "default" }],
+    note: "菜单分隔线（sg MenuSeparator）：行组之间的真实分隔，不是行的边框。",
   },
   {
     name: "ContextMenu",
     group: "overlay",
-    base: { trigger: text("右键区域") },
-    compose: (need) => {
-      const Item = need("ContextMenuItem");
-      const Separator = need("ContextMenuSeparator");
-      return { menu: <><Item label="复制路径" /><Separator /></> };
+    base: {
+      trigger: text("右键区域"),
+      items: [{ id: "copy-path", label: "复制路径" }],
     },
-    states: defaultThenEmpty({ menu: null }),
-    note: "右键菜单：trigger + menu 子元素。",
+    states: defaultThenEmpty({ items: [] }),
+    note: "右键菜单：trigger + MenuAction[] 行（sg 行面）。",
   },
   {
     name: "Toast",

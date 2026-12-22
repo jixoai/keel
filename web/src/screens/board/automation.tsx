@@ -6,8 +6,7 @@
 // stopped and can only be canceled — the server refuses a forced resume.
 import { Text, View } from "nsh";
 import { t } from "nsh/i18n";
-import {
-  AlertDialog,
+import { AlertDialog,
   Badge,
   Button,
   ScrollArea,
@@ -20,8 +19,7 @@ import {
   font,
   space,
   typeScale,
-  weight,
-} from "../../ui/kit";
+  weight, overlayHeight } from "../../ui/kit";
 import {
   boardActorName,
   boardClock,
@@ -280,11 +278,11 @@ function WatcherSheet() {
       side="right"
       title={t("board.auto.deliveries.title", { id: id() ?? "" })}
       description={t("board.auto.deliveries.description")}
-      onOpenChange={(event) => !event.open && watcherSheetId.set(null)}
-      onClose={() => watcherSheetId.set(null)}
+      onOpenChange={(open) => !open && watcherSheetId.set(null)}
+
       footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.auto.deliveries.closeA11y")} onPress={() => watcherSheetId.set(null)} style={touchStyle()} />}
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.sm }}>
           <If when={depth() !== undefined}>
             <Text testID={`board-watcher-depth-${id()}`} style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>
@@ -372,8 +370,8 @@ function NewWatcherSheet() {
       side={isMobile() ? "bottom" : "right"}
       title={t("board.auto.newWatcher.title")}
       description={t("board.auto.newWatcher.description")}
-      onOpenChange={(event) => !event.open && newWatcherOpen.set(false)}
-      onClose={() => newWatcherOpen.set(false)}
+      onOpenChange={(open) => !open && newWatcherOpen.set(false)}
+
       footer={
         <>
           <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newWatcher.cancelA11y")} onPress={() => newWatcherOpen.set(false)} style={touchStyle()} />
@@ -457,8 +455,8 @@ function NewScheduleSheet() {
       side={isMobile() ? "bottom" : "right"}
       title={t("board.auto.newSchedule.title")}
       description={t("board.auto.newSchedule.description")}
-      onOpenChange={(event) => !event.open && newScheduleOpen.set(false)}
-      onClose={() => newScheduleOpen.set(false)}
+      onOpenChange={(open) => !open && newScheduleOpen.set(false)}
+
       footer={
         <>
           <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.auto.newSchedule.cancelA11y")} onPress={() => newScheduleOpen.set(false)} style={touchStyle()} />

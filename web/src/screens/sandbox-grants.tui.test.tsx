@@ -145,3 +145,23 @@ test("TUI: 会话 Bash Sandbox——空态、错误态、权限态、只读态",
   await readonly.waitFor("id:session-sandboxes-readonly");
   expect(readonly.shows("id:session-sandboxes-add-submit")).toBe(false);
 });
+
+test("TUI: Bot 授权 Sheet——sg-v2.1.0 单次构造，面板只读一次 (#111)", async () => {
+  // Pinned sg-v2.1.0 memoizes Sheet's lazy children with `computed()`, so one
+  // open constructs the panel once and its mount effect reads the Bot list and
+  // the device list once each (the earlier pin constructed twice: bot=2/device=2).
+  const app = await openScenario("bot-sheet");
+  await app.waitFor("id:open-bot-sheet");
+  expect(joined(app)).toContain("bot=0 device=0");
+  await app.press("id:open-bot-sheet");
+  await app.waitFor("id:bot-sandboxes-empty");
+  await app.wait(400);
+  expect(joined(app)).toContain("bot=1 device=1");
+  // A second open builds once more: 2, never 4.
+  await app.press("label:关闭");
+  await app.waitFor("id:bot-sandboxes-empty", { state: "gone" });
+  await app.press("id:open-bot-sheet");
+  await app.waitFor("id:bot-sandboxes-empty");
+  await app.wait(400);
+  expect(joined(app)).toContain("bot=2 device=2");
+});

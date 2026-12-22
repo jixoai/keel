@@ -2,9 +2,10 @@
 // driving a readout the TUI gate asserts on. Not a product screen: it exists
 // so the extracted families have stable testIDs and live values to read back.
 import { mount, signal, Text, View } from "nsh";
+import { color } from "../tokens";
 import {
   Button,
-  DropdownMenuItem,
+  MenuItem,
   Item,
   ItemActions,
   ItemContent,
@@ -24,6 +25,13 @@ import {
 const bold = signal(false);
 const undo = signal(0);
 const opened = signal(0);
+
+/** A permanent overflow row: sg `MenuItem` content supplied by the caller. */
+const Row = (props: { label: string }) => (
+  <MenuItem accessibilityLabel={props.label}>
+    <Text style={{ color: color.popoverForeground }}>{props.label}</Text>
+  </MenuItem>
+);
 
 function Harness() {
   return (
@@ -51,12 +59,12 @@ function Harness() {
 
       <Toolbar testID="toolbar-overflow-bar" accessibilityLabel="溢出工具栏">
         <ToolbarOverflow testID="toolbar-overflow" accessibilityLabel="更多操作">
-          <DropdownMenuItem label="清空格式" />
+          <Row label="清空格式" />
         </ToolbarOverflow>
       </Toolbar>
       <Toolbar testID="toolbar-overflow-disabled-bar" accessibilityLabel="溢出禁用工具栏" disabled>
         <ToolbarOverflow testID="toolbar-overflow-disabled" accessibilityLabel="更多操作">
-          <DropdownMenuItem label="清空格式" />
+          <Row label="清空格式" />
         </ToolbarOverflow>
       </Toolbar>
       <Toolbar testID="toolbar-disabled" accessibilityLabel="禁用工具栏" disabled>

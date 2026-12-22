@@ -543,8 +543,8 @@ export function SandboxDetailPanel() {
       fullscreen={compact()}
       title={t("settings.sandboxDetail.title")}
       description={detailState().address ?? undefined}
-      onOpenChange={(event) => {
-        if (!event.open) closeSandboxDetail();
+      onOpenChange={(open) => {
+        if (!open) closeSandboxDetail();
       }}
       testID="sandbox-detail-panel"
     >

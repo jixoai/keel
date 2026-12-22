@@ -903,8 +903,8 @@ export function SandboxGrantSheets() {
         fullscreen={compact()}
         title={botTarget()?.botName ?? t("sandbox.bot.title")}
         description={t("sandbox.bot.sheetDescription")}
-        onOpenChange={(event) => {
-          if (!event.open) closeBotSandboxes();
+        onOpenChange={(open) => {
+          if (!open) closeBotSandboxes();
         }}
         testID="bot-sandboxes-sheet"
       >
@@ -921,8 +921,8 @@ export function SandboxGrantSheets() {
         fullscreen={compact()}
         title={t("sandbox.session.title")}
         description={sessionTarget()?.sessionTitle ?? undefined}
-        onOpenChange={(event) => {
-          if (!event.open) closeSessionSandboxes();
+        onOpenChange={(open) => {
+          if (!open) closeSessionSandboxes();
         }}
         testID="session-sandboxes-sheet"
       >

@@ -935,7 +935,7 @@ export function TaskDialogs(props: { taskId: string }) {
         open={dialog()?.kind === "complete"}
         title={t("board.task.dialog.completeTitle", { id: number() })}
         description={t("board.task.dialog.completeDescription")}
-        onOpenChange={(event) => !event.open && close()}
+        onOpenChange={(open) => !open && close()}
         footer={
           <>
             <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelCompleteA11y")} onPress={close} style={touchStyle()} />
@@ -974,7 +974,7 @@ export function TaskDialogs(props: { taskId: string }) {
         open={dialog()?.kind === "fail"}
         title={t("board.task.dialog.failTitle", { id: number() })}
         description={t("board.task.dialog.failDescription")}
-        onOpenChange={(event) => !event.open && close()}
+        onOpenChange={(open) => !open && close()}
         footer={
           <>
             <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelFailA11y")} onPress={close} style={touchStyle()} />
@@ -1015,7 +1015,7 @@ export function TaskDialogs(props: { taskId: string }) {
         open={dialog()?.kind === "block"}
         title={t("board.task.dialog.blockTitle", { id: number() })}
         description={t("board.task.dialog.blockDescription")}
-        onOpenChange={(event) => !event.open && close()}
+        onOpenChange={(open) => !open && close()}
         footer={
           <>
             <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelBlockA11y")} onPress={close} style={touchStyle()} />
@@ -1064,7 +1064,7 @@ export function TaskDialogs(props: { taskId: string }) {
         open={dialog()?.kind === "unblock"}
         title={t("board.task.dialog.unblockTitle", { id: number() })}
         description={t("board.task.dialog.unblockDescription")}
-        onOpenChange={(event) => !event.open && close()}
+        onOpenChange={(open) => !open && close()}
         footer={
           <>
             <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelUnblockA11y")} onPress={close} style={touchStyle()} />
@@ -1103,7 +1103,7 @@ export function TaskDialogs(props: { taskId: string }) {
         open={dialog()?.kind === "assign"}
         title={t("board.task.dialog.assignTitle", { id: number() })}
         description={t("board.task.dialog.assignDescription")}
-        onOpenChange={(event) => !event.open && close()}
+        onOpenChange={(open) => !open && close()}
         footer={
           <>
             <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelAssignA11y")} onPress={close} style={touchStyle()} />
@@ -1144,7 +1144,7 @@ export function TaskDialogs(props: { taskId: string }) {
         open={dialog()?.kind === "cancel"}
         title={t("board.task.dialog.cancelTitle", { id: number() })}
         description={t("board.task.dialog.cancelDescription")}
-        onOpenChange={(event) => !event.open && close()}
+        onOpenChange={(open) => !open && close()}
         footer={
           <>
             <Button variant="ghost" size="field" label={t("board.task.dialog.keepTask")} accessibilityLabel={t("board.task.dialog.keepTask")} onPress={close} style={touchStyle()} />
@@ -1254,7 +1254,7 @@ function NeedsDialog(props: { taskId: string; task: BoardTaskView | undefined })
       title={t("board.task.dialog.needsTitle", { id: props.taskId })}
       description={t("board.task.dialog.needsDescription")}
       maxHeight={isMobile() ? overlay.search : overlay.picker}
-      onOpenChange={(event) => !event.open && closeDialog()}
+      onOpenChange={(open) => !open && closeDialog()}
       footer={
         <>
           <Button variant="ghost" size="field" label={t("common.cancel")} accessibilityLabel={t("board.task.dialog.cancelNeedsA11y")} onPress={closeDialog} style={touchStyle()} />
@@ -1337,7 +1337,7 @@ function ShortcutHelp() {
       open={open()}
       title={t("board.shortcuts.title")}
       description={t("board.shortcuts.description")}
-      onOpenChange={(event) => !event.open && closeDialog()}
+      onOpenChange={(open) => !open && closeDialog()}
       footer={<Button size="field" label={t("common.close")} accessibilityLabel={t("board.shortcuts.closeA11y")} onPress={closeDialog} style={touchStyle()} />}
     >
       <View style={{ flexDirection: "column", gap: space.xs }}>

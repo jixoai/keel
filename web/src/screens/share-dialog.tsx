@@ -264,8 +264,8 @@ export function ShareDialog() {
           size="lg"
           title={target() ? `共享「${target()!.name}」` : "共享"}
           description={targetDescription()}
-          onOpenChange={(event) => {
-            if (!event.open) shares.close();
+          onOpenChange={(open) => {
+            if (!open) shares.close();
           }}
           footer={
             <Button
@@ -297,7 +297,12 @@ export function ShareDialog() {
           cancelLabel="取消"
           destructive
           onConfirm={() => void shares.confirmRevoke()}
-          onCancel={() => shares.cancelRevoke()}
+          // sg also reports a confirm as a cancel (the dialog closed). While
+          // the revoke is in flight the candidate must not be cleared under it:
+          // only an explicit cancel clears the pending choice.
+          onCancel={() => {
+            if (!shares.revoking()) shares.cancelRevoke();
+          }}
         />
       </If>
     </>

@@ -306,12 +306,14 @@ function PreviewContextMenu(props: { entryId: string; Component: PreviewComponen
   />;
 }
 
-/** Tooltip stays hover/focus-driven unless a preview URL forces it shown or hidden. */
+/** Tooltip stays hover/focus-driven unless a preview URL forces it shown or hidden. sg's Tooltip is the anchor form: the button is its child. */
 function PreviewTooltip(props: { entryId: string; Component: PreviewComponent; scenarioProps: Record<string, unknown>; overlayOpen?: OverlayOpenGetter; anchoredRequest?: (entryId: string) => void; initialOpen?: boolean }) {
   const Component = props.Component;
   const tooltipOpen = () => props.overlayOpen?.() === undefined ? (props.initialOpen === true ? true : undefined) : Boolean(props.overlayOpen?.());
   return <View style={{ alignItems: "flex-start" }}>
-    <Button testID="canvas-overlay-trigger-Tooltip" size="sm" variant="outline" label="悬停或聚焦查看提示" onPress={() => props.anchoredRequest?.(props.entryId)} tooltip={<Component {...props.scenarioProps} open={props.anchoredRequest ? false : tooltipOpen()} />} />
+    <Component {...props.scenarioProps} open={props.anchoredRequest ? false : tooltipOpen()}>
+      <Button testID="canvas-overlay-trigger-Tooltip" size="sm" variant="outline" label="悬停或聚焦查看提示" onPress={() => props.anchoredRequest?.(props.entryId)} />
+    </Component>
   </View>;
 }
 
@@ -442,7 +444,6 @@ export function EntryScenario(props: { entry: PreviewEntry; compact?: boolean; o
   const scenarioProps = { ...(entry.base ?? {}), ...(composed ?? {}), ...(variant ?? {}), ...(support.props ?? {}), ...(state ?? {}) };
   const overlayOpen = () => props.options?.overlayOpen?.();
   const stageWidth = props.options?.stageWidth;
-  if (entry.name === "TooltipText") return <View style={{ alignItems: "flex-start" }}><Button size="sm" variant="outline" label="悬停查看提示" tooltip={<resolved.Component {...scenarioProps} />} /></View>;
   if (entry.name === "ConversationColumn" || entry.name === "ComposerDock") return <resolved.Component {...scenarioProps} windowWidthPx={stageWidth ?? 1280} />;
   return renderScenario(entry, resolved.Component as PreviewComponent, scenarioProps, overlayOpen, props.options?.anchoredPopupRequest, props.options?.windowPopupRequest, props.options?.initialOverlayOpen === true);
 }

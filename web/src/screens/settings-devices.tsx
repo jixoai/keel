@@ -658,8 +658,8 @@ function AddDeviceDialog() {
       testID="settings-devices-add"
       title={t("settings.devices.add.title")}
       description={t("settings.devices.add.description")}
-      onOpenChange={(event) => {
-        if (!event.open) closeAddDevice();
+      onOpenChange={(open) => {
+        if (!open) closeAddDevice();
       }}
       footer={
         <View style={{ flexDirection: "row", gap: space.sm }}>

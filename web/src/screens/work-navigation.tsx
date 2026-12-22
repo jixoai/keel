@@ -34,15 +34,14 @@ import { uploadIconRecipe } from "../data/icon-save";
 import { StoredIcon, storedIconImagesEnabled } from "../ui/stored-icon";
 import { IconPreview } from "../ui/icon-preview";
 import { sessionTitle } from "../ui/session-title";
-import {
-  Avatar,
+import { Avatar,
   Badge,
   box,
   Button,
   Checkbox,
   color,
   ContextMenu,
-  ContextMenuItem,
+  type MenuAction,
   corners,
   Empty,
   font,
@@ -62,8 +61,7 @@ import {
   IconButton,
   touchHeightProp,
   workshop,
-  WORKSPACE_SHELL_HEADER_HEIGHT_PX,
-} from "../ui/kit";
+  WORKSPACE_SHELL_HEADER_HEIGHT_PX, overlayHeight } from "../ui/kit";
 import { Icon } from "../ui/icons";
 import { canDeleteSession, requestDelete } from "./delete-dialog";
 import { isMobile, StateNote, touchStyle } from "./books/common";
@@ -451,27 +449,48 @@ function SessionWorkRow(props: {
   return (
     <ContextMenu
       open={menuOpen()}
-      onOpenChange={(event) => menuOpen.set(event.open)}
+      onOpenChange={(open) => menuOpen.set(open)}
       accessibilityLabel={t("work.row.menuA11y", { title: sessionTitle(props.row) })}
       trigger={row}
-      menu={(
-        <View style={{ flexDirection: "column" }}>
-          <ContextMenuItem label={t("work.row.pinTop")} icon="arrow-up" disabled={!can("session.pin") || !workNavigation.apiAvailable()} onSelect={() => void pin("top")} />
-          <ContextMenuItem label={t("work.row.pinBottom")} icon="arrow-down" disabled={!can("session.pin") || !workNavigation.apiAvailable()} onSelect={() => void pin("bottom")} />
-          {pinned ? <ContextMenuItem label={t("work.row.unpin")} icon="minus" disabled={!can("session.pin") || !workNavigation.apiAvailable()} onSelect={() => void unpin()} /> : null}
-          <ContextMenuItem label={t("work.row.linkNewProject")} icon="plus" disabled={!can("project.manage") || !workNavigation.apiAvailable()} onSelect={props.onCreateFromSession} />
-          <ContextMenuItem
-            testID={`session-sandboxes-${props.row.sessionId}`}
-            label={t("work.row.sandboxes")}
-            icon="terminal"
-            disabled={!can("sandbox.read")}
-            onSelect={() => openSessionSandboxes(props.row.sessionId, props.row.bot?.id ?? "", sessionTitle(props.row))}
-          />
-          {exportAvailable() ? <ContextMenuItem testID={`session-export-${props.row.sessionId}`} label={t("work.row.export")} icon="download" onSelect={() => void openExport()} /> : null}
-          {canFreezeSession(props.row) ? <ContextMenuItem testID={`session-freeze-context-${props.row.sessionId}`} label={props.row.frozen ? t("work.row.unfreeze") : t("work.row.freeze")} icon="lock" onSelect={() => openSessionFreeze(props.row)} /> : null}
-          {canDeleteSession(props.row) ? <ContextMenuItem testID={`session-delete-${props.row.sessionId}`} label={t("work.row.delete")} icon="trash" danger onSelect={() => requestDelete(props.row.sessionId, sessionTitle(props.row))} /> : null}
-        </View>
-      )}
+      items={[
+        { id: "session:pin-top", label: t("work.row.pinTop"), icon: "arrow-up", disabled: !can("session.pin") || !workNavigation.apiAvailable(), onSelect: () => void pin("top") },
+        { id: "session:pin-bottom", label: t("work.row.pinBottom"), icon: "arrow-down", disabled: !can("session.pin") || !workNavigation.apiAvailable(), onSelect: () => void pin("bottom") },
+        ...(pinned
+          ? [{ id: "session:unpin", label: t("work.row.unpin"), icon: "minus" as const, disabled: !can("session.pin") || !workNavigation.apiAvailable(), onSelect: () => void unpin() }]
+          : []),
+        { id: "session:link-project", label: t("work.row.linkNewProject"), icon: "plus", disabled: !can("project.manage") || !workNavigation.apiAvailable(), onSelect: props.onCreateFromSession },
+        {
+          id: "session:sandboxes",
+          label: t("work.row.sandboxes"),
+          icon: "terminal",
+          disabled: !can("sandbox.read"),
+          onSelect: () => openSessionSandboxes(props.row.sessionId, props.row.bot?.id ?? "", sessionTitle(props.row)),
+        },
+        ...(exportAvailable()
+          ? [{ id: "session:export", label: t("work.row.export"), icon: "download" as const, onSelect: () => void openExport() }]
+          : []),
+        ...(canFreezeSession(props.row)
+          ? [
+              {
+                id: "session:freeze",
+                label: props.row.frozen ? t("work.row.unfreeze") : t("work.row.freeze"),
+                icon: "lock" as const,
+                onSelect: () => openSessionFreeze(props.row),
+              },
+            ]
+          : []),
+        ...(canDeleteSession(props.row)
+          ? [
+              {
+                id: "session:delete",
+                label: t("work.row.delete"),
+                icon: "trash" as const,
+                destructive: true,
+                onSelect: () => requestDelete(props.row.sessionId, sessionTitle(props.row)),
+              },
+            ]
+          : []),
+      ]}
     />
   );
 }
@@ -607,7 +626,7 @@ function ProjectCreateSheet() {
     <Sheet
       open={createOpen()}
       side="right"
-      onOpenChange={(event) => { if (!event.open) close(); }}
+      onOpenChange={(open) => { if (!open) close(); }}
       title="新建项目"
       description="项目只收纳明确关联的会话；成员由你选择。"
       testID="project-create-sheet"
@@ -618,7 +637,7 @@ function ProjectCreateSheet() {
         </>
       )}
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.lg, paddingBottom: space.lg }}>
           <View style={{ flexDirection: "column", gap: space.xs }}>
             <Text style={{ fontSize: typeScale.sm, color: color.foreground }}>项目名称</Text>
@@ -768,26 +787,25 @@ function ProjectBotGroup(props: {
     <View testID={`project-bot-${props.project.projectId}-${props.botId}`} style={{ flexDirection: "column", gap: space.xs, paddingLeft: space.lg }}>
       <ContextMenu
         open={menuOpen()}
-        onOpenChange={(event) => menuOpen.set(event.open)}
+        onOpenChange={(open) => menuOpen.set(open)}
         accessibilityLabel={`项目 Bot 操作 ${bot()?.name ?? "Bot"}`}
         trigger={header}
-        menu={(
-          <View style={{ flexDirection: "column" }}>
-            <ContextMenuItem
-              label={props.member ? "从项目成员中移除" : "加入项目成员"}
-              icon={props.member ? "minus" : "plus"}
-              disabled={!can("project.manage")}
-              onSelect={() => props.onMemberChange(!props.member)}
-            />
-            <ContextMenuItem
-              testID={`project-bot-sandboxes-${props.project.projectId}-${props.botId}`}
-              label="Sandbox 授权…"
-              icon="shield"
-              disabled={!can("sandbox.read")}
-              onSelect={() => openBotSandboxes(props.botId, bot()?.name ?? "Bot")}
-            />
-          </View>
-        )}
+        items={[
+          {
+            id: "project-bot:membership",
+            label: props.member ? "从项目成员中移除" : "加入项目成员",
+            icon: props.member ? "minus" : "plus",
+            disabled: !can("project.manage"),
+            onSelect: () => props.onMemberChange(!props.member),
+          },
+          {
+            id: "project-bot:sandboxes",
+            label: "Sandbox 授权…",
+            icon: "shield",
+            disabled: !can("sandbox.read"),
+            onSelect: () => openBotSandboxes(props.botId, bot()?.name ?? "Bot"),
+          },
+        ]}
       />
       {latest() ? (
         <SessionWorkRow row={latest()!} activeId={props.activeId} located={locatedSessionId() === latest()!.sessionId} onSelect={() => { workNavigation.selectedSessionId.set(null); props.onSelect(latest()!.sessionId); }} onCreateFromSession={() => props.onCreateFromSession(latest()!)} compact />
@@ -1119,7 +1137,7 @@ function RosterEntry(props: {
     <View testID={`work-bot-${bot().botId}`} style={{ flexDirection: "column", gap: space.xxs }}>
       <ContextMenu
         open={menuOpen()}
-        onOpenChange={(event) => menuOpen.set(event.open)}
+        onOpenChange={(open) => menuOpen.set(open)}
         accessibilityLabel={t("work.bots.menuA11y", { name: bot().name })}
         trigger={(
           <View
@@ -1172,23 +1190,16 @@ function RosterEntry(props: {
             />
           </View>
         )}
-        menu={(
-          <View style={{ flexDirection: "column" }}>
-            <ContextMenuItem
-              testID={`work-bot-detail-${bot().botId}`}
-              label={t("work.roster.openDetail")}
-              icon="bot"
-              onSelect={props.onOpenDetail}
-            />
-            <ContextMenuItem
-              testID={`work-bot-sandboxes-${bot().botId}`}
-              label={t("work.bots.sandboxes")}
-              icon="shield"
-              disabled={!can("sandbox.read")}
-              onSelect={() => openBotSandboxes(bot().botId, bot().name)}
-            />
-          </View>
-        )}
+        items={[
+          { id: "work-bot:detail", label: t("work.roster.openDetail"), icon: "bot", onSelect: props.onOpenDetail },
+          {
+            id: "work-bot:sandboxes",
+            label: t("work.bots.sandboxes"),
+            icon: "shield",
+            disabled: !can("sandbox.read"),
+            onSelect: () => openBotSandboxes(bot().botId, bot().name),
+          },
+        ]}
       />
       <If when={props.expanded}>
         <View
@@ -1581,7 +1592,7 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                         <View testID={`work-project-${project().projectId}`} style={{ flexDirection: "column", gap: space.sm, paddingBottom: space.sm }}>
                           <ContextMenu
                             open={projectMenuOpen()}
-                            onOpenChange={(event) => projectMenuOpen.set(event.open)}
+                            onOpenChange={(open) => projectMenuOpen.set(open)}
                             accessibilityLabel={`项目操作 ${project().name}`}
                             trigger={(
                               <View style={{ flexDirection: "row", alignItems: "center", gap: space.xxs }}>
@@ -1602,18 +1613,21 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                 <IconButton testID={`work-project-menu-${project().projectId}`} icon="dots" label={`项目操作 ${project().name}`} onPress={() => projectMenuOpen.set(true)} style={touchTargetStyle(isMobile())} />
                               </View>
                             )}
-                            menu={(
-                              <View style={{ flexDirection: "column" }}>
-                                <ContextMenuItem label={workNavigation.expandedProjects().includes(project().projectId) ? "收起项目" : "展开项目"} icon="layers" onSelect={() => workNavigation.toggleProject(project().projectId)} />
-                                <ContextMenuItem
-                                  testID={`work-project-sandboxes-${project().projectId}`}
-                                  label="Sandbox 授权…"
-                                  icon="shield"
-                                  disabled={!can("project.read")}
-                                  onSelect={() => projectSandboxTarget.set(project())}
-                                />
-                              </View>
-                            )}
+                            items={[
+                              {
+                                id: "project:toggle",
+                                label: workNavigation.expandedProjects().includes(project().projectId) ? "收起项目" : "展开项目",
+                                icon: "layers",
+                                onSelect: () => workNavigation.toggleProject(project().projectId),
+                              },
+                              {
+                                id: "project:sandboxes",
+                                label: "Sandbox 授权…",
+                                icon: "shield",
+                                disabled: !can("project.read"),
+                                onSelect: () => projectSandboxTarget.set(project()),
+                              },
+                            ]}
                           />
                           {workNavigation.expandedProjects().includes(project().projectId) ? (
                             <View testID={`work-project-expanded-${project().projectId}`} style={{ flexDirection: "column", gap: space.md }}>
@@ -1622,13 +1636,15 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
                                   testID={`project-add-member-menu-${project().projectId}`}
                                   accessibilityLabel={`添加 Bot 到项目 ${project().name}`}
                                   trigger={<Button testID={`project-add-member-${project().projectId}`} variant="ghost" size="sm" icon="plus" label="添加成员 Bot" style={{ alignSelf: "flex-start", marginLeft: space.lg }} />}
-                                  menu={(
-                                    <View style={{ flexDirection: "column" }}>
-                                      <Each of={botAccess.bots().filter((bot) => !bot.archived && !botIds().includes(bot.botId))} key={(bot) => bot.botId}>
-                                        {(bot) => <ContextMenuItem label={bot().name} icon="plus" onSelect={() => void changeMember(project(), bot().botId, true)} />}
-                                      </Each>
-                                    </View>
-                                  )}
+                                  items={botAccess
+                                    .bots()
+                                    .filter((bot) => !bot.archived && !botIds().includes(bot.botId))
+                                    .map((bot) => ({
+                                      id: `project-bot:add:${bot.botId}`,
+                                      label: bot.name,
+                                      icon: "plus" as const,
+                                      onSelect: () => void changeMember(project(), bot.botId, true),
+                                    }))}
                                 />
                               ) : null}
                               <Each of={botIds()} key={(botId) => botId}>
@@ -1661,8 +1677,8 @@ export function WorkNavigation(props: { onSelect: (id: string) => void; activeId
         fullscreen={isMobile()}
         title={projectSandboxTarget()?.name ?? t("sandbox.project.sheetTitle")}
         description={t("sandbox.project.sheetDescription")}
-        onOpenChange={(event) => {
-          if (!event.open) projectSandboxTarget.set(null);
+        onOpenChange={(open) => {
+          if (!open) projectSandboxTarget.set(null);
         }}
         testID="project-sandboxes-sheet"
       >

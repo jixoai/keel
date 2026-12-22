@@ -534,7 +534,7 @@ function AssetAction(props: {
   onPress: () => void;
 }) {
   return (
-    <View tooltip={<Tooltip label={props.hint} />}>
+    <Tooltip content={props.hint}>
       <IconButton
         icon={props.icon}
         size="sm"
@@ -542,7 +542,7 @@ function AssetAction(props: {
         testID={props.testID}
         onPress={props.onPress}
       />
-    </View>
+    </Tooltip>
   );
 }
 
@@ -929,8 +929,8 @@ function renderPreview() {
         title={asset ? assetTag(asset) : "资产"}
         description={asset?.prompt ?? ""}
         size="lg"
-        onOpenChange={(event) => {
-          if (!event.open) previewId.set(null);
+        onOpenChange={(open) => {
+          if (!open) previewId.set(null);
         }}
         footer={
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" }}>
@@ -1011,8 +1011,8 @@ function renderConfigDialog() {
             ? "图像网关已连接，生成会调用已配置的 Provider。"
             : "当前没有可用的图像生成服务，生成按钮暂不可用。"
         }
-        onOpenChange={(event) => {
-          if (!event.open) configOpen.set(false);
+        onOpenChange={(open) => {
+          if (!open) configOpen.set(false);
         }}
         footer={
           <Button

@@ -455,59 +455,32 @@ export function SessionModelPicker() {
       open={pickerOpen() && store.route() === "workspace" && !!store.activeId()}
       size="default"
       // The popup never grows past its natural height: the model list below
-      // carries its own viewport cap and scrolls inside it.
+      // carries its own viewport cap and scrolls inside it. sg centers the
+      // dialog itself; the old `margin: auto` placement is sg's own now.
       maxHeight={overlay.picker}
-      // Center the card in the runtime's dialog layer: nsh's dialog popup sits
-      // where its own style puts it, and `margin: auto` is the documented way
-      // to center it there (nsh `elements/dialog.md`, "a card centered over
-      // it"; the kit Dialog carries no placement of its own).
-      style={{ margin: "auto" }}
       title={t("modelPicker.dialog.title")}
       description={t("modelPicker.dialog.description")}
-      accessibilityLabel={t("modelPicker.dialog.a11y")}
       testID="session-model-picker"
-      onOpenChange={(event) => {
-        if (!event.open) {
+      onOpenChange={(open) => {
+        if (!open) {
           pickerOpen.set(false);
           errorDetailOpen.set(false);
         }
       }}
-      onClose={() => {
-        pickerOpen.set(false);
-        errorDetailOpen.set(false);
-      }}
+      // sg renders the footer band (hairline + padding + right alignment);
+      // the call site passes the action only.
       footer={
-        // The footer is its own band, not the tail of the model list: an
-        // opaque face and a hairline above it (the list's bottom fade sits on
-        // the other side of that line), so a sliced row can never read as part
-        // of this row — at 390 the two used to share one band.
-        <View
-          style={{
-            width: "100%",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "flex-end",
-            paddingTop: space.md,
-            borderTopWidth: 1,
-            borderTopColor: color.border,
-            backgroundColor: color.popover,
-          }}
-        >
-          {/* Clearing a selection is a reset, not a deletion: the neutral ghost
-              face is the honest treatment (danger is reserved for destructive
-              actions). */}
-          <Button
-            variant="ghost"
-            size="sm"
-            icon="refresh"
-            label={t("modelPicker.reset")}
-            accessibilityLabel={t("modelPicker.resetA11y")}
-            tooltip={t("modelPicker.resetTooltip")}
-            disabled={!session()}
-            style={touchTargetStyle(isMobile())}
-            onPress={() => store.setSessionSelection(null)}
-          />
-        </View>
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="refresh"
+          label={t("modelPicker.reset")}
+          accessibilityLabel={t("modelPicker.resetA11y")}
+          tooltip={t("modelPicker.resetTooltip")}
+          disabled={!session()}
+          style={touchTargetStyle(isMobile())}
+          onPress={() => store.setSessionSelection(null)}
+        />
       }
     >
       <View style={{ gap: space.lg }}>

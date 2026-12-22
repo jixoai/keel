@@ -20,8 +20,7 @@ import {
   Combobox,
   Dialog,
   DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
+  type MenuAction,
   Field,
   Input,
   ScrollArea,
@@ -403,12 +402,13 @@ function TeamsTable(props: { rows: TeamBotView[] }) {
               <View
                 testID={`team-mission-cell-${team().teamBotId}`}
                 accessibilityLabel={team().mission}
-                tooltip={<Tooltip label={team().mission} style={{ maxWidth: column.aside }} />}
                 style={{ minWidth: 0 }}
               >
-                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>
-                  {team().mission}
-                </Text>
+                <Tooltip content={team().mission}>
+                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>
+                    {team().mission}
+                  </Text>
+                </Tooltip>
               </View>
             </Td>
             <Td align="end">
@@ -458,11 +458,12 @@ function TeamsCards(props: { rows: TeamBotView[] }) {
             <View
               testID={`team-mission-card-${team().teamBotId}`}
               accessibilityLabel={team().mission}
-              tooltip={<Tooltip label={team().mission} style={{ maxWidth: column.aside }} />}
             >
-              <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>
-                {team().mission}
-              </Text>
+              <Tooltip content={team().mission}>
+                <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>
+                  {team().mission}
+                </Text>
+              </Tooltip>
             </View>
           </PressRow>
         )}
@@ -548,30 +549,28 @@ export function TeamPage(props: { teamId: string }) {
                 accessibilityLabel={t("teams.action.moreLabel")}
                 align="start"
                 trigger={<Button variant="ghost" size="sm" icon="dots" label={t("teams.action.more")} accessibilityLabel={t("teams.action.moreLabel")} style={{ width: "100%" }} />}
-              >
-                <DropdownMenuItem
-                  label={t("teams.action.share")}
-                  icon="users"
-                  disabled={!canShareResource("team_bot", team()?.ownerAccountId)}
-                  onSelect={() => openTeamBotShare(id(), name())}
-                />
-                <DropdownMenuItem
-                  label={t("teams.action.archive")}
-                  icon="trash"
-                  danger
-                  disabled={!canManage() || team()?.archived === true}
-                  onSelect={() => teamArchiveOpen.set(true)}
-                />
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  label={t("teams.action.copy")}
-                  icon="copy"
-                  disabled
-                  onSelect={() => {
-                    /* copying is a next-version action; disabled with the label */
-                  }}
-                />
-              </DropdownMenu>
+                items={[
+                  { id: "team:share", label: t("teams.action.share"), icon: "users", disabled: !canShareResource("team_bot", team()?.ownerAccountId), onSelect: () => openTeamBotShare(id(), name()) },
+                  {
+                    id: "team:archive",
+                    label: t("teams.action.archive"),
+                    icon: "trash",
+                    destructive: true,
+                    disabled: !canManage() || team()?.archived === true,
+                    onSelect: () => teamArchiveOpen.set(true),
+                  },
+                  {
+                    id: "team:copy",
+                    label: t("teams.action.copy"),
+                    icon: "copy",
+                    separatorBefore: true,
+                    disabled: true,
+                    onSelect: () => {
+                      /* copying is a next-version action; disabled with the label */
+                    },
+                  },
+                ]}
+              />
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, lineHeight: Math.round(typeScale.sm * lineHeight.normal) }}>
                 {dirty() ? t("teams.dirtyNote") : t("teams.registerNote")}
               </Text>
@@ -710,9 +709,10 @@ function TeamSummary() {
         <View
           testID={team() ? `team-mission-summary-${team()!.teamBotId}` : undefined}
           accessibilityLabel={team()?.mission ?? ""}
-          tooltip={<Tooltip label={team()?.mission ?? ""} style={{ maxWidth: column.aside }} />}
         >
-          <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>{team()?.mission}</Text>
+          <Tooltip content={team()?.mission ?? ""}>
+            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 2, textOverflow: "ellipsis" }}>{team()?.mission}</Text>
+          </Tooltip>
         </View>
       </View>
       <Segmented
@@ -1278,11 +1278,11 @@ function TeamLedgerSheet() {
       testID="team-ledger-sheet"
       open={teamLedgerOpen()}
       side={isMobile() ? "bottom" : "right"}
-      style={isMobile() ? { height: overlayHeight.create, maxHeight: "88%" } : undefined}
+
       title={t("teams.ledger.confirmTitle", { count: changes().length })}
       description={t("teams.ledger.confirmBody")}
-      onOpenChange={(event) => {
-        if (!event.open) close();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
       footer={
         <>
@@ -1299,7 +1299,7 @@ function TeamLedgerSheet() {
         </>
       }
     >
-      <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+      <ScrollArea maxHeight={overlayHeight.full}>
         <View style={{ flexDirection: "column", gap: space.md }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
             <If when={high().length > 0} else={<Badge variant="outline" label={t("teams.ledger.noHigh")} />}>
@@ -1408,11 +1408,11 @@ function TeamAddMemberDialog() {
       testID="team-add-member-sheet"
       open={teamAddMemberOpen()}
       side={isMobile() ? "bottom" : "right"}
-      style={isMobile() ? { height: overlayHeight.create, maxHeight: "88%" } : undefined}
+
       title={t("teams.roster.add")}
       description={t("teams.addMember.description")}
-      onOpenChange={(event) => {
-        if (!event.open) teamAddMemberOpen.set(false);
+      onOpenChange={(open) => {
+        if (!open) teamAddMemberOpen.set(false);
       }}
       footer={<Button variant="outline" label={t("common.done")} accessibilityLabel={t("teams.addMember.doneA11y")} onPress={() => teamAddMemberOpen.set(false)} style={touchStyle()} />}
     >
@@ -1432,7 +1432,7 @@ function TeamAddMemberDialog() {
             text={t("teams.addMember.denied")}
           />
         </If>
-        <ScrollArea style={{ flex: 1, minHeight: 0 }}>
+        <ScrollArea maxHeight={overlayHeight.full}>
           <If
             when={candidates().length > 0}
             else={<Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("teams.addMember.empty")}</Text>}
@@ -1494,8 +1494,8 @@ function TeamCaptainDialog() {
       open={teamCaptainOpen()}
       title={t("teams.roster.captain")}
       description={t("teams.captain.body")}
-      onOpenChange={(event) => {
-        if (!event.open) teamCaptainOpen.set(false);
+      onOpenChange={(open) => {
+        if (!open) teamCaptainOpen.set(false);
       }}
       footer={
         <>
@@ -1548,8 +1548,8 @@ function TeamCreateDialog() {
       description={t("teams.create.description")}
       size="lg"
       maxHeight={isMobile() ? overlay.sheet : overlay.dialog}
-      onOpenChange={(event) => {
-        if (!event.open) teamCreateOpen.set(false);
+      onOpenChange={(open) => {
+        if (!open) teamCreateOpen.set(false);
       }}
       footer={
         <>

@@ -44,7 +44,7 @@
 // | label | string? | – | heading at the top of the overflow menu |
 // | tooltip | JSX.Element? | – | hint for the "⋯" trigger |
 // | disabled | boolean? | false | the trigger takes no press (also when the bar is disabled) |
-// | side / align / sideOffset / margin | – | – | popup anchor and margins |
+// | side / align / sideOffset | – | – | popup anchor (the legacy `margin` was removed; `offset` stays 6) |
 // | testID / style | – | – | selector on the trigger and its overrides |
 // | children | JSX.Element? | – | permanent rows appended after the folded tools |
 //
@@ -59,13 +59,14 @@
 // its buttons and toggles are its items, and folding is off (the terminal is a
 // fixed grid).
 import type { Bounds, JSX, StyleProp, ViewProps, ViewStyle } from "nsh";
-import { cleanup, computed, context, platform, signal, split, View, windowSize } from "nsh";
+import { cleanup, computed, context, platform, signal, split, Text, View, windowSize } from "nsh";
 import {
   Toolbar as BaseToolbar,
   ToolbarGroup as BaseToolbarGroup,
   ToolbarSeparator as BaseToolbarSeparator,
   type OpenChangeReason,
 } from "nsh/base";
+import { text as sgText } from "../../solid-glass";
 import { color, space, touchTarget } from "../tokens";
 import {
   controlHeight,
@@ -75,7 +76,7 @@ import {
   touchTargetStyle,
 } from "./styles";
 import { TouchTargetContext } from "./touch-target";
-import { DropdownMenu, DropdownMenuLabel, DropdownMenuSeparator } from "./dropdown-menu";
+import { DropdownMenu, MenuSeparator } from "./dropdown-menu";
 import { IconButton } from "./button";
 
 /** How a `ToolbarGroup` folds when space runs out: `"unit"` folds the whole
@@ -170,8 +171,6 @@ export type ToolbarOverflowProps = {
   align?: "start" | "center" | "end";
   /** Gap between the trigger and the menu popup (default 6). */
   sideOffset?: number;
-  /** Safe-area margin of the menu popup (default 4, the kit's 4px ladder). */
-  margin?: number;
   /** Extra style for the "⋯" trigger. */
   style?: StyleProp<ViewStyle>;
   /** Permanent menu rows appended after any folded tools. */
@@ -488,7 +487,12 @@ export function ToolbarOverflow(props: ToolbarOverflowProps) {
     <If when={showTrigger()}>
       <DropdownMenu
         open={props.open == null ? internalOpen() : props.open}
-        onOpenChange={(event) => setOpen(event.open, event.reason)}
+        // sg reports a boolean; the toolbar's public `onOpenChange` keeps its
+        // `{ reason }` detail, in this block only (design §3.1's accepted
+        // residual: escape/outside/selection cannot be recovered from a
+        // boolean, so a close is `"cancel"` (the design's dismiss) and an open
+        // is `"triggerPress"`).
+        onOpenChange={(open) => setOpen(open, open ? "triggerPress" : "cancel")}
         trigger={
           <IconButton
             icon="dots"
@@ -502,23 +506,21 @@ export function ToolbarOverflow(props: ToolbarOverflowProps) {
         placement={props.side ?? "bottom"}
         align={props.align ?? "end"}
         offset={props.sideOffset ?? 6}
-        margin={props.margin ?? space.sm}
-        accessibilityLabel={props.accessibilityLabel ?? "更多操作"}
       >
         <If when={props.label}>
-          <DropdownMenuLabel label={props.label ?? ""} />
+          <OverflowHeading label={props.label ?? ""} />
           <If when={foldedSections().length > 0 || hasExtra}>
-            <DropdownMenuSeparator />
+            <MenuSeparator />
           </If>
         </If>
         <Each of={foldedSections()} key={(section) => section.key}>
           {(section, index) => (
             <>
               <If when={index() > 0}>
-                <DropdownMenuSeparator />
+                <MenuSeparator />
               </If>
               <If when={section().label}>
-                {(label) => <DropdownMenuLabel label={label()} />}
+                {(label) => <OverflowHeading label={label()} />}
               </If>
               <Each of={section().items} key={(item) => item.id}>
                 {(item) => {
@@ -530,11 +532,34 @@ export function ToolbarOverflow(props: ToolbarOverflowProps) {
           )}
         </Each>
         <If when={foldedSections().length > 0 && hasExtra}>
-          <DropdownMenuSeparator />
+          <MenuSeparator />
         </If>
         {readExtra()}
       </DropdownMenu>
     </If>
+  );
+}
+
+/** A section heading inside the overflow menu: non-interactive text, never a
+ * `MenuItem` (a heading is not an action). It uses Solid Glass's muted text
+ * role plus literal type values — design §3.1's explicit "sg text role +
+ * literal values" no-paint composition exception (owner: B4 toolbar overflow).
+ * Deletion condition: replace it with the upstream `MenuSectionHeading`
+ * primitive once it ships and Keel pins that tag. */
+function OverflowHeading(props: { label: string }) {
+  return (
+    <Text
+      style={{
+        fontSize: 11,
+        fontWeight: "600",
+        color: sgText.muted(),
+        paddingHorizontal: 8,
+        paddingTop: 8,
+        paddingBottom: 3,
+      }}
+    >
+      {props.label}
+    </Text>
   );
 }
 

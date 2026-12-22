@@ -21,7 +21,9 @@ captions, HUD primitives, overlay single-construction children, visible
 disabled states, Combobox parity; theme refreshed to stock v2.1.0; AppShell
 `fullBleed`→`fill` call sites adjusted; 5 retained unchanged; `combobox`
 WAITING→migration candidate, NOT migrated; `design.md` §9.9). B1–B4 are
-not fully implemented yet (the B4 overlay PR #561 is open on `sg-v1.10.1`).
+tracked in their batch PRs (the B4 overlay PR #561 is rebased onto `sg-v2.1.0`
+at main `6544183a`, consumes its `Command` props, migrated the harness
+Breadcrumb to the B3 `items` API, and closed the `#111` blocker fixed upstream).
 No product component is migrated in a pin bump and no issue/upstream is edited
 in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
 `sg-v1.7.0`) keep their then-current wording.
@@ -110,9 +112,10 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   future `MenuSectionHeading`, replace when tagged), `margin` **removed** and
   mapped to `offset`/`popupStyle`/trigger-wrapper, menu-level a11y as
   trigger/item labels + accepted residual/upstream request, and
-  `onOpenChange.reason` as an **accepted residual** (boolean approximates
-  `dismiss`/`trigger`, cannot recover escape/outside/selection) with one B4
-  adapter and deletion condition. Spec scenario and B4.4 list the
+  `onOpenChange.reason` as an **accepted residual** (the boolean maps
+  `false`→`"cancel"`, `true`→`"triggerPress"` in the toolbar block only and
+  cannot recover escape/outside/selection reasons) with one B4 adapter and
+  deletion condition. Spec scenario and B4.4 list the
   replacements; B3.8 now says toolbar overflow is migrated by B4 and B3 does
   not change it. Revalidated strict/diff; pushed new head, not merged.
 - [x] 0.12 Post-S2-A dependency bump consumed the planned wait status (separate
@@ -560,13 +563,13 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
 
 ## B4. Overlay components (subagent `s3-b4-overlays`)
 
-- [ ] B4.0 由子代理 `s3-b4-overlays` 执行：先读本 change 计划；只改 B4 批内文件
+- [x] B4.0 由子代理 `s3-b4-overlays` 执行：先读本 change 计划；只改 B4 批内文件
   （下列 7 个组件、它们的测试/harness、对应 call-site 屏幕、B4 manifest/
   preview/registry/pages 条目，以及 **`toolbar.tsx` 仅 overflow-menu block**
   的 DropdownMenu 依赖迁移）；B4 **可先于 B3 merge**，但其 settings 调用点
   受 S2-B 门控；开始前执行 §9.5/§9.6 上游等待 gate；完成后 tick 本批 tasks 并
   commit（标题带 `🤖jixoai/keel@wedge1⌨️` + trailer `🤖 wedge1`）。
-- [ ] B4.1 `dialog.tsx`: thin adapter over sg `Dialog`; map size default→md,
+- [x] B4.1 `dialog.tsx`: thin adapter over sg `Dialog`; map size default→md,
   onOpenChange event→boolean, title/description/footer/maxHeight/testID; no
   product nav/fill usage found → migrate/drop `nav/navWidth/fill/showClose/
   closeOnEscape/closeOnBackdropPress` (record gaps); **a11y:** sg uses `title`
@@ -578,18 +581,18 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   Dialog tags / 15 files) vs sg Dialog header/close (accept sg native or
   record Owner residual; no Keel modal paint); update 15-file call sites/
   tests.
-- [ ] B4.2 `alert-dialog.tsx`: thin adapter over sg `AlertDialog`/
+- [x] B4.2 `alert-dialog.tsx`: thin adapter over sg `AlertDialog`/
   `ConfirmDialog`; map `destructive`→`tone="destructive"`, size→DialogSize,
   confirm/cancel labels/onConfirm/onCancel and `testID-*` parts; record close
   flag gaps; delete old dialog/card paint; update 15-file call sites/tests.
-- [ ] B4.3 `sheet.tsx`: thin adapter over sg `Sheet`; map side/title/
+- [x] B4.3 `sheet.tsx`: thin adapter over sg `Sheet`; map side/title/
   description/footer/width/fullscreen/testID and event→boolean; migrate/drop
   close flags/showClose; **use the released `Drawer` (Sheet right-edge
   composition, pinned `sg-v1.11.1`, `src/sg/kit/layout-parts.tsx`)** — keep
   Sheet migration, evaluate `Drawer` only where it replaces a Keel use case,
   do not duplicate it; delete old sheet/backdrop paint; update 15-file call
   sites/tests.
-- [ ] B4.4 `dropdown-menu.tsx`: thin adapter over sg `DropdownMenu` + exported
+- [x] B4.4 `dropdown-menu.tsx`: thin adapter over sg `DropdownMenu` + exported
   `MenuItem`/`MenuSeparator`; pass `MenuAction[]`/children; map
   `DropdownMenuItem` (`danger`→`destructive`, checked/shortcut/disabled)/label
   and preserve item `testID`/a11y. **Migrate toolbar's overflow dependency in
@@ -609,52 +612,74 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   - menu-level `accessibilityLabel`: no sg prop → keep on trigger/IconButton
     and item labels; product-level need = accepted residual/upstream request,
     non-blocking B4; do not claim "preserve all";
-  - `onOpenChange.reason`: **accepted residual** (sg boolean approximates
-    `"trigger"`/`"dismiss"`; escape/outside/selection cannot be recovered);
-    adapter maps boolean→old signature or the call site drops `reason`;
-    compatibility layer lives only in B4's adapter/toolbar block, deleted when
-    callers use the boolean API or toolbar consumes the published Toolbar
-    family (pinned `sg-v1.11.1`).
+  - `onOpenChange.reason`: **accepted residual** (the boolean maps
+    `false`→`"cancel"`, `true`→`"triggerPress"` in the toolbar block only;
+    escape/outside/selection cannot be recovered); every other call site drops
+    `reason`; the mapping lives only in B4's toolbar block, deleted when callers
+    use the boolean API or toolbar consumes the published Toolbar family
+    (pinned `sg-v1.11.1`).
   Delete the legacy `DropdownMenu`/`DropdownMenuLabel`/`DropdownMenuSeparator`
   exports (no dual export/compatibility exception). Update 5-file call sites,
   `toolbar-followup` and tests.
-- [ ] B4.5 `context-menu.tsx`: thin adapter over sg `ContextMenu`; map
+- [x] B4.5 `context-menu.tsx`: thin adapter over sg `ContextMenu`; map
   `menu`→children/`items`, event→boolean; sg has **no `disabled`/
   `accessibilityLabel`**, so handle `disabled` in the adapter or migrate and
   preserve the **6 custom a11y call sites** (B0 re-audit; 6 tags / 2 files;
   planning snapshot 2) via no-paint wrapper/selector or explicit Owner
   residual; `ContextMenuItem` testID/a11y forwarded (9 items with testID today);
   delete old popup paint; update 2-file call sites/tests.
-- [ ] B4.6 `command.tsx`: thin adapter/spike over sg `Command`; map items→
+- [x] B4.6 `command.tsx`: thin adapter/spike over sg `Command`; map items→
   `CommandAction[]`, query/onQueryChange, `onSelect(id)`→item, placeholder/
   a11y/footer/testID; evaluate/document gaps (`autoFocus`, `loading`,
   `searchSuffix`, `maxHeight`, JSX `empty`, `header`, `searchable/filterable`,
   `onCancel`, `onHighlightChange`) in `command-palette`; migrate to sg native
   contract or record Owner residual (no style injection/local palette fork);
-  update tests/gallery.
-- [ ] B4.7 `tooltip.tsx`: thin adapter over sg `Tooltip`; map label→content,
+  update tests/gallery. **Resolved by the pinned sg-v1.11.1 (upstream
+  nsh-solid-glass#100 closed) and consumed here:** `Command.onCancel` (Escape
+  with an empty query closes the palette), `autoFocus` (the field takes the
+  keys on open), `loading` (busy list, empty state hidden) and `searchSuffix`
+  (catalog spinner) are forwarded by the adapter and wired in
+  `command-palette`. The JSX `empty` slot remains sg's localized `emptyText`;
+  `header`/`searchable`/`filterable` stay sg-side. No local fork or style
+  injection.
+- [x] B4.7 `tooltip.tsx`: thin adapter over sg `Tooltip`; map label→content,
   event→boolean, forward placement/align/delay/offset/disabled/a11y/testID;
   migrate `TooltipText`; delete old bubble paint; update 5-file call sites/
   tests.
-- [ ] B4.8 Update B4 manifest/preview/registry/pages entries; update overlay
+- [x] B4.8 Update B4 manifest/preview/registry/pages entries; update overlay
   harness/tests (`overlay`, `p1-*`, `command-palette`, `toolbar-followup`,
   TUI/web/affected screens); no stale compound refs; toolbar's overflow menu
   uses the new API and no legacy DropdownMenu export remains.
-- [ ] B4.9 Upstream wait gate (`sg-v2.1.0` pinned and latest released):
-  before starting/merging, run
+- [x] B4.9 Upstream wait gate (`sg-v2.1.0` pinned and latest released; B4
+  rebased onto main `6544183a`): before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B4's 7 components; the
   released `Drawer` (Sheet composition, `sg-v1.8.0` onward, pinned in
-  `sg-v2.1.0`) is not a new Sheet/overlay contract — do not duplicate it.
-  Upstream #111 (Dialog/Sheet children double construction) is fixed and
-  shipped in `sg-v2.1.0` (#114), so B4 #561 can rebase onto this pin and drop
-  its #111 blocker note. Any family under active upstream work moves to
-  waiting — no migration against an older pin, no duplicate upstream work, no
-  untagged pin; record “等上游版本/标签后再接，不 pin 未发布 commit”.
-- [ ] B4.10 Evidence + review: script-generated before/after per changed file
-  at 390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
-  `sourceDirtyAtCapture` recorded; no style overrides; independent A/B/C +
-  fresh vision PASS, P0/P1 zero; all §7 gates; commit/PR open for review (no
-  merge).
+  `sg-v2.1.0`)
+  is not a new Sheet/overlay contract — do not duplicate it. Upstream
+  `#111` (Dialog/Sheet children constructed twice) is fixed and shipped in
+  `sg-v2.1.0` (#114), so the B4 rebase drops the blocker and pins single
+  construction. Any family under active upstream work moves to waiting — no
+  migration against an older pin, no duplicate upstream work, no untagged pin;
+  record “等上游版本/标签后再接，不 pin 未发布 commit”.
+- [x] B4.10a Evidence: script-generated before/after per changed file at
+  390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
+  `sourceDirtyAtCapture=[]`, no style overrides; all §7 gates; commit/PR open
+  for review (no merge).
+- [x] B4.10b Independent A/B/C + fresh vision review rounds executed; B4's own
+  code P0/P1 zero (previous findings fixed and re-verified).
+- [x] B4.10c Final "P0/P1 zero on the pinned sg" gate — **closed on the
+  `sg-v2.1.0` pin** (main `6544183a`; upstream `#111/#114` shipped the
+  single-construction `computed()` body/footer memos): B4 rebased onto that
+  pin, dropped the `#111` blocker wording, and re-verified the affected call
+  sites. Pinned by `overlay.test.tsx` (kit harness Dialog/Sheet mount counters
+  construct once per open: 1, then 2 on reopen, never 4) and
+  `sandbox-grants.tui.test.tsx` (`bot-sheet`: the real Bot grant Sheet's
+  `BotSandboxesPanel` reads the Bot list and device list once per open:
+  `bot=1 device=1`, `bot=2 device=2` on reopen). Also migrated the kit
+  `harness-overlay.tsx` Breadcrumb to the B3 `items` API (`label:首页` press) so
+  B4 no longer imports the deleted B3 compound parts. Evidence regenerated on
+  `6544183a`; `UNCOVERED=0`, `sourceDirtyAtCapture=[]`. B4's own P0/P1 are
+  zero and there is no remaining P1-class upstream residual on the pinned sg.
 
 ## Cross-batch / follow-up (unchecked; future work)
 

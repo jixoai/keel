@@ -258,7 +258,13 @@ rewrite, and no batch edits another batch's components or shell files.
   visible top is above the header bottom still fails (negative control in
   `conversation.web.test.tsx`).
 - **AND** B4 covers `alert-dialog`, `command`, `context-menu`, `dialog`,
-  `dropdown-menu`, `sheet`, `tooltip` (7)
+  `dropdown-menu`, `sheet`, `tooltip` (7), delivered on pinned `sg-v2.1.0`
+  (main `6544183a`): the sg-v2.1.0 overlay API is unchanged from `sg-v1.11.1`
+  for all seven, the upstream `#111` single-construction fix is consumed and
+  pinned (`overlay.test.tsx` mount counters; `sandbox-grants.tui.test.tsx`
+  `bot-sheet` read counters: one read per open), the kit harness Breadcrumb
+  uses the B3 `items` API, and the harness `Command` props
+  (`onCancel`/`autoFocus`/`loading`/`searchSuffix`) are forwarded
 - **AND** B0 shared prerequisites land first and cover the advisory as-is lint
   baseline, evolvable inventory/dual-export guard, selector/a11y/touch
   contract, form contract matrix, intra-kit/shared-screen ownership and merge
@@ -352,8 +358,8 @@ rewrite, and no batch edits another batch's components or shell files.
   wrapper; planning snapshot 46); Tabs/Breadcrumb/Collapsible/DropdownMenu/
   ContextMenu compound→data; Command missing `autoFocus`/`loading`/
   `searchSuffix`/`maxHeight`/`empty` JSX (on `sg-v2.1.0` `onCancel`/
-  `autoFocus`/`loading`/`searchPrefix`/`searchSuffix` now exist — B4 follow-up;
-  `maxHeight`/JSX `empty` remain gaps); Dialog required title/always-visible
+  `autoFocus`/`loading`/`searchPrefix`/`searchSuffix` exist and are consumed
+  by B4; `maxHeight`/JSX `empty` remain gaps); Dialog required title/always-visible
   close vs command-palette; Card `size="sm"`/header props; Table
   `columns`/`bare` vs the released `DataTable` on pinned `sg-v2.1.0`;
   Progress 0–1 vs 0–100; Skeleton `lines`/a11y; Checkbox/Switch row semantics

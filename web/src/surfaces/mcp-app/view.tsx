@@ -41,7 +41,7 @@ import {
   type DisplayMode,
 } from "./bridge";
 import { frameLoadVerdict } from "./frame-load";
-import { frameStyle, frameWrapperStyle, fullscreenDialogStyle } from "./layout";
+import { frameStyle, frameWrapperStyle } from "./layout";
 import {
   createReloadBudget,
   MAX_NAVIGATION_RELOADS,
@@ -788,13 +788,17 @@ export function McpAppView(props: McpAppViewProps) {
           title={title()}
           description="交互界面正在全屏显示。"
           testID={`mcp-app-fullscreen-${props.callId}`}
-          accessibilityLabel={`${title()} 全屏`}
-          fill
-          closeOnBackdropPress
-          onOpenChange={(event) => {
-            if (!event.open) requestMode("inline");
+          // sg Dialog has no `fill`/`fullscreen` form: the window's own size is
+          // passed through sg's native width/maxWidth/maxHeight props, and the
+          // body scrolls inside that bound (accepted delta: no screen-edge
+          // bleed and no backdrop-press lock; Escape/the close control return
+          // to inline).
+          width={windowSize().width}
+          maxWidth="100%"
+          maxHeight={windowSize().height}
+          onOpenChange={(open) => {
+            if (!open) requestMode("inline");
           }}
-          style={fullscreenDialogStyle()}
         >
           <View style={{ flex: 1, minHeight: 0 }}>{panel(true)}</View>
         </Dialog>

@@ -9,18 +9,6 @@
 import type { ViewStyle } from "nsh";
 import { INLINE_MIN_HEIGHT } from "./bridge";
 
-/** The fullscreen Dialog's box: the modal layer is fixed at the window's
- * top-left, so 100% is the window. (92% x 88% left a strip of the page
- * visible at the right and bottom.) */
-export function fullscreenDialogStyle(): ViewStyle {
-  return {
-    width: "100%",
-    maxWidth: "100%",
-    height: "100%",
-    maxHeight: "100%",
-  };
-}
-
 /** The frame's wrapper: inline lays out at its content; fullscreen is the
  * growing band between the panel's header and its resource line. */
 export function frameWrapperStyle(fullscreen: boolean): ViewStyle {

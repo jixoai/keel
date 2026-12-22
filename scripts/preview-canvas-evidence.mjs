@@ -434,9 +434,9 @@ for (const viewport of report.viewports) {
     // ---- B2. Single-variant entry hides variant controls; single-state hides state controls ----
     {
       const { context, page, errors } = await newPage(viewport.width, viewport.height);
-      await page.goto(`${BASE}?mode=canvas&theme=${theme}&entry=TooltipText`, { waitUntil: "networkidle" });
+      await page.goto(`${BASE}?mode=canvas&theme=${theme}&entry=Separator`, { waitUntil: "networkidle" });
       await waitReady(page);
-      await clickPresent(page, "TooltipText");
+      await clickPresent(page, "Separator");
       await page.waitForSelector('[data-testid="presentation-content"]', { state: "visible", timeout: 8000 });
       await page.waitForTimeout(250);
       const controls = await page.evaluate(() => ({
@@ -445,7 +445,7 @@ for (const viewport of report.viewports) {
         variantCards: document.querySelectorAll('[data-testid^="presentation-variant-card-"]').length,
         stateSelectors: document.querySelectorAll('[data-testid^="presentation-state-select-"]').length,
       }));
-      check(`${key}: single-variant TooltipText hides variant selectors/cards`, controls.title === "TooltipText" && controls.variantSelectors === 0 && controls.variantCards === 0, JSON.stringify(controls));
+      check(`${key}: single-variant Separator hides variant selectors/cards`, controls.title === "Separator" && controls.variantSelectors === 0 && controls.variantCards === 0, JSON.stringify(controls));
       result.flows.singleVariant = controls;
       await page.locator('[data-testid="presentation-close"]').click();
       await page.waitForSelector('[data-testid="presentation-content"]', { state: "hidden", timeout: 5000 });

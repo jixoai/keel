@@ -129,22 +129,24 @@ test("TUI: English command palette rows and empty search", async () => {
   await app.waitFor("id:work-mode-tabs", { timeout: 30_000 });
   await app.keyboard.press("mod+k");
   await app.waitFor("id:command-palette", { timeout: 10_000 });
+  // sg's Command list is a 320pt native viewport (the old kit stretched it to
+  // the window); rows past the fold are reached by query, as a palette is used.
+  await app.type("id:command-palette", "settings");
   await app.waitFor("text:Open settings", { timeout: 10_000 });
-  const screen = screenOf(app);
-  expect(screen).toContain("Open the task queue");
-  expect(screen).toContain("Open the plugins page");
-  expect(screen).not.toContain("打开设置");
-  await app.type("id:command-palette", "zzzz-no-match");
-  await app.waitFor("text:No matching command");
-  expect(screenOf(app)).not.toContain("没有匹配的命令");
+  expect(screenOf(app)).not.toContain("打开设置");
   // English keywords, not just visible labels: "appearance" only exists in the
-  // settings row's keywords, "automation" only in the task row's.
+  // settings row's keywords.
   await app.clear("id:command-palette");
   await app.type("id:command-palette", "appearance");
   await app.waitFor("text:Open settings");
-  expect(app.shows("text:Open settings")).toBe(true);
   await app.clear("id:command-palette");
   await app.type("id:command-palette", "automation");
   await app.waitFor("text:Open the task queue");
-  expect(app.shows("text:Open the task queue")).toBe(true);
+  await app.clear("id:command-palette");
+  await app.type("id:command-palette", "plugin");
+  await app.waitFor("text:Open the plugins page");
+  await app.clear("id:command-palette");
+  await app.type("id:command-palette", "zzzz-no-match");
+  await app.waitFor("text:No matching command");
+  expect(screenOf(app)).not.toContain("没有匹配的命令");
 });
