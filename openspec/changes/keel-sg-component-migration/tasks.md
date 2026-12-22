@@ -439,11 +439,14 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   after a tagged upstream release: separate pin bump, then migrate
   `combobox.tsx` to sg `Combobox` with controlled query/free-text/prefix
   slots (contract in register §2); wording “等上游版本/标签后再接，不 pin 未发布
-  commit”. **Update 2026-12-21:** upstream accepted #115 — additive
+  commit”. **Update 2026-12-21 (historical):** upstream accepted #115 — additive
   pass-throughs implemented on the `sg-v2.0.0` worktree, targeted tag
-  **`sg-v2.1.0`** not released yet; waiting rationale is “accepted upstream,
-  pending sg-v2.1.0 tag”; pin stays `sg-v1.11.1` in B2 and `combobox.tsx`
-  stays frozen. Other 8 B2 components migrated independently.
+  `sg-v2.1.0` (unreleased at that time); B2 ran on the pinned `sg-v1.11.1`
+  and kept `combobox.tsx` frozen. **Current state (2026-12-22):** `sg-v2.1.0`
+  is released and is the pinned tag on main (`6544183a`); `combobox` is a
+  migration candidate (not migrated by the bump or B4), and `combobox.tsx`
+  stays frozen until a separate B2 follow-up. Other 8 B2 components migrated
+  independently.
 - [x] B2.9 `number-input.tsx`: DR sg `NumberInput`; migrate gallery/harness to
   sg's API (0 product kit call sites verified in B0; record superseding 2A's
   retained status and dropped legacy props); delete old implementation; update
@@ -462,7 +465,7 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
 - [x] B2.12 Update B2 manifest/preview/registry/pages entries; update form
   harness/tests (`form`, `p1-coverage`, affected TUI/web suites); verify
   retained input-group tests still pass.
-- [x] B2.13 Upstream wait gate (`sg-v1.11.1` pinned and latest released):
+- [x] B2.13 Upstream wait gate (`sg-v1.11.1` pinned and latest released at B2 time; current pin is `sg-v2.1.0` on main `6544183a`):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B2's 9 components and the 5
   retained items on the pinned surface (none of the 5 is covered; v1.11.1 adds

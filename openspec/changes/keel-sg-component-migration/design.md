@@ -1393,7 +1393,11 @@ notes; no breaking changes):**
   round 1 by dropping the override (the inner content View is already a
   column); pinned by `books.tui.test.tsx` and the browser geometry case
   `web/src/screens/books/groups-ledger.web.test.tsx` (root row: viewport +
-  gutter bar beside it, diff inside `group-ledger-sheet-panel`). Grep of all
+  gutter bar beside it, diff inside sg Sheet `group-ledger-sheet-body`; sg
+  `Sheet` renders the root `testID` and `${testID}-body` only — the old Keel
+  kit `-panel` is gone after B4 migrated `sheet.tsx`, and the browser test was
+  updated from `group-ledger-sheet-panel` to `group-ledger-sheet-body`).
+  Grep of all
   product sg-component opening tags found no other ScrollArea/Tabs/Segmented
   root layout override; remaining `style` props are caller placement
   (`flex: 1`, `minHeight: 0`, width) only. Recorded as a visual/geometry
