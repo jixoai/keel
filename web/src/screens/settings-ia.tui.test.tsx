@@ -1,5 +1,7 @@
 // Settings IA acceptance (#145/#161, S2-B #528): groups → sections → one page,
-// the URL deep links, permission face, phone one-column layout, and the
+// the section routes rendered through the real shell (the `/settings/<section>`
+// URL table itself is pinned by `src/data/route.test.ts`; the TUI host cannot
+// play `host.handlers`), permission face, phone one-column layout, and the
 // declared S2-B layout (the shell's groups secondary column + content tabs;
 // no group/section rails and no glass content card).
 //
@@ -18,54 +20,47 @@ import {
   settingsGroupLabel,
   settingsSecondaryGroup,
 } from "./settings-test-helpers";
+import type { SettingsSection } from "./settings-nav";
 import { setLocale } from "nsh/i18n";
 
-const openSettingsAt = async (
-  path: string,
-  width: number,
-  storage?: Record<string, string>,
-  extraParams: Record<string, unknown> = {},
-) => {
-  try {
-    return await open("../../App.tsx", {
-      width,
-      locale: "zh-CN",
-      localeSettings: { languages: ["zh-CN"] },
-      ...(storage ? { storage } : {}),
-      host: {
-        params: { fixture: true, ...extraParams },
-        handlers: {
-          "keel.info": { origin: "http://settings.fixture" },
-          "keel.route": { path },
-        },
-      },
-    });
-  } catch (error) {
-    // The TUI host cannot play an embedding app's `host.handlers`; the
-    // deep-link table is exercised on the headless engine (the suite this file
-    // runs in by default) and the navigation itself by the TUI cases.
-    if ((error as { code?: string }).code === "ERR_NSH_TEST_UNSUPPORTED") return null;
-    throw error;
-  }
-};
-
-/** The real shell with no embedding handlers: the TUI host can play this, so
- * the 768 layout has a rendered assertion in the CI shard run, not only on the
- * headless engine. */
-const openShell = async (width: number) => {
+/** The real shell with no embedding handlers. The TUI host cannot play an
+ * embedding app's `host.handlers` (`ERR_NSH_TEST_UNSUPPORTED`), so every case
+ * navigates through the shell's own settings door and group/section controls
+ * (fixture launch params, which the TUI host does play, carry the state
+ * switches). The `/settings/<section>` deep-link table itself is pinned by
+ * `src/data/route.test.ts`; these cases pin the rendered pages those routes
+ * open. */
+const openShell = async (width: number, extraParams: Record<string, unknown> = {}) => {
   setLocale("zh-CN");
   return open("../../App.tsx", {
     width,
     locale: "zh-CN",
     localeSettings: { languages: ["zh-CN"] },
-    host: { params: { fixture: true } },
+    host: { params: { fixture: true, ...extraParams } },
   });
 };
 
+/** Open settings through the real shell and land on the section named by the
+ * shell's own navigation (not a `keel.route` handler). */
+const openShellAt = async (
+  section: SettingsSection | null,
+  width: number,
+  extraParams: Record<string, unknown> = {},
+) => {
+  const app = await openShell(width, extraParams);
+  await app.waitFor("id:native-shell");
+  await openSettings(app);
+  if (section === null) {
+    if (!app.shows("id:settings-home")) await backToSettingsHome(app);
+    await app.waitFor("id:settings-home");
+  } else {
+    await openSettingsSection(app, section);
+  }
+  return app;
+};
+
 test("TUI: 设置首页是二级导航——六个分组，分组打开第一节；能力不在首页一级", async () => {
-  setLocale("zh-CN");
-  const app = await openSettingsAt("/settings", 1280);
-  if (!app) return;
+  const app = await openShellAt(null, 1280);
   await app.waitFor("id:settings-home");
   expect(app.shows("id:native-secondary-nav")).toBe(true);
   for (const group of ["account", "models", "skills", "team", "appearance", "deployment"] as const) {
@@ -94,26 +89,23 @@ test("TUI: 设置首页是二级导航——六个分组，分组打开第一节
   expect(app.shows("id:settings-group-models")).toBe(true);
 });
 
-test("TUI: 深链 /settings/about 直接打开部署与诊断里的关于页", async () => {
-  setLocale("zh-CN");
-  const app = await openSettingsAt("/settings/about", 1280);
-  if (!app) return;
+test("TUI: 关于页——从部署与诊断进入关于页，不落在首页（深链表见 route.test）", async () => {
+  const app = await openShellAt("about", 1280);
   await app.waitFor("id:settings-about");
   expect(app.shows(settingsSecondaryGroup("deployment"))).toBe(true);
   expect(app.shows("id:settings-section-about")).toBe(true);
   const text = app.texts().join("\n");
   expect(text).toContain("版本");
   expect(text).toContain("构建");
-  // The page is its own address: the deep link did not land on the home.
+  // The page is its own address: navigating to it did not land on the home
+  // (the `/settings/about` deep-link mapping is pinned by route.test.ts).
   // The breadcrumb names the section, and the body is the about page.
   expect(app.shows("id:settings-about")).toBe(true);
   expect(app.shows("id:settings-home")).toBe(false);
 });
 
 test("TUI: 能力页是部署诊断的只读二级页，不再是设置一级分区", async () => {
-  setLocale("zh-CN");
-  const app = await openSettingsAt("/settings/capabilities", 1280);
-  if (!app) return;
+  const app = await openShellAt("capabilities", 1280);
   await app.waitFor("id:settings-capabilities");
   expect(app.shows("id:settings-group-capabilities")).toBe(false);
   expect(app.shows(settingsSecondaryGroup("deployment"))).toBe(true);
@@ -121,19 +113,13 @@ test("TUI: 能力页是部署诊断的只读二级页，不再是设置一级分
 });
 
 test("TUI: 模型页空态——没有 Provider 时给出下一步，不伪造卡片", async () => {
-  setLocale("zh-CN");
-  const app = await openSettingsAt("/settings/models", 1280, undefined, {
-    fixtureEmptyProviders: true,
-  });
-  if (!app) return;
+  const app = await openShellAt("models", 1280, { fixtureEmptyProviders: true });
   await app.waitFor("id:providers-empty");
   expect(app.texts().join("\n")).toContain("还没有 Provider");
 });
 
 test("TUI: 权限不足的二级页显示权限面，而不是空白或报错", async () => {
-  setLocale("zh-CN");
-  const app = await openSettingsAt("/settings/models", 1280, undefined, { denyModelRead: true });
-  if (!app) return;
+  const app = await openShellAt("models", 1280, { denyModelRead: true });
   await app.waitFor("id:settings-section-permission");
   const text = app.texts().join("\n");
   expect(text).toContain("没有权限访问这个页面");

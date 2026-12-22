@@ -237,9 +237,14 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
     expect(tab!.x).toBeGreaterThanOrEqual(tablist!.x);
     expect(right(tab!)).toBeLessThanOrEqual(right(tablist!));
     // sg Tab is 30pt high with no minWidth (36pt wide for a 2-char label at
-    // 390); accepted 44 -> 36 width / 44 -> 30 height delta. Still a real box.
+    // 390; observed 36 in Linux CI geometry); accepted 44 -> 36 width /
+    // 44 -> 30 height delta. The width lower bound (32pt) is the floor that
+    // catches a collapsed/missing tab: the box is bounded above by the
+    // tablist right edge and the height by 32, and all five tabs share one row
+    // and clear a real clickable width; a zero/near-zero box fails here rather
+    // than only via the rows.size === 1 and clip assertions below.
     expect(tab!.height).toBeLessThanOrEqual(32);
-    expect(tab!.width).toBeGreaterThan(0);
+    expect(tab!.width).toBeGreaterThanOrEqual(32);
     rows.add(tab!.y);
   }
   // sg Tabs is one horizontal (scrollable on phones) row, not a wrapped list.

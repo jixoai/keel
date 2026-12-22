@@ -246,11 +246,12 @@ rewrite, and no batch edits another batch's components or shell files.
   panel (trigger pressed by its accessible label — external automation
   residual);
   the 5 retained + `toolbar` stay frozen/consume-later and their suites green)
-- **AND** the conversation header-bleed gate uses the painted region: measured
-  at the failing approval row `header 0..44`, `viewport.y=44`, leaf
-  `y=34,bottom=58,clipped=true`, so `visibleTop=44` equals the header bottom and
-  no visible pixel enters the header; an unclipped row whose visible top is
-  above the header bottom still fails (negative control in
+- **AND** the conversation header-bleed gate uses the painted region: CI run
+  `50950232102` actual failing output at the approval row is `header 0..44`,
+  `viewport.y=44`, leaf `y=38,bottom=62,clipped=true` (painted `44..62`; a
+  local re-measure printed `y=34,bottom=58`), so `visibleTop=44` equals the
+  header bottom and no visible pixel enters the header; an unclipped row whose
+  visible top is above the header bottom still fails (negative control in
   `conversation.web.test.tsx`).
 - **AND** B4 covers `alert-dialog`, `command`, `context-menu`, `dialog`,
   `dropdown-menu`, `sheet`, `tooltip` (7)
