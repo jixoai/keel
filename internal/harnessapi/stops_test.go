@@ -617,8 +617,9 @@ func TestStopRenewalsSeamNotifiesUniqueTargetSessions(t *testing.T) {
 		t.Fatalf("session replay renewals = %v", got)
 	}
 
-	// Tenant route with two runs in one session and one run in another: two
-	// unique session notifications, never one per run.
+	// Tenant route with two runs in one session and one run in another, plus the
+	// earlier already-stopped session: one notification per unique in-scope
+	// session, never one per run (terminal-target scope sessions included).
 	sessionA, cardA := env.newSession(t)
 	env.newRun(t, sessionA, cardA)
 	env.newRun(t, sessionA, cardA)
@@ -629,7 +630,7 @@ func TestStopRenewalsSeamNotifiesUniqueTargetSessions(t *testing.T) {
 		t.Fatalf("tenant stop = %d %+v", code, body)
 	}
 	got = take()
-	if len(got) != 2 {
+	if len(got) != 3 {
 		t.Fatalf("tenant stop renewals = %v, want one per unique session", got)
 	}
 	seen := map[string]bool{}
@@ -639,7 +640,7 @@ func TestStopRenewalsSeamNotifiesUniqueTargetSessions(t *testing.T) {
 		}
 		seen[call[1]] = true
 	}
-	if !seen[sessionA.String()] || !seen[sessionB.String()] {
+	if !seen[session.String()] || !seen[sessionA.String()] || !seen[sessionB.String()] {
 		t.Fatalf("tenant stop missed sessions: %v", got)
 	}
 
@@ -696,5 +697,99 @@ func TestStopRenewalsSeamNotifiesUniqueTargetSessions(t *testing.T) {
 	}
 	if got := take(); len(got) != 0 {
 		t.Fatalf("empty-target stop notified renewals: %v", got)
+	}
+}
+
+// TestStopRenewalsSeamNotifiesTerminalTargetSessions pins item #583-2: a
+// durable stop whose scope contains only already-terminal Runs still returns
+// an empty targets array (200/allTerminal), yet the hosting process must stop
+// any pending BrowserPort needs_human renewal for the sessions in scope. A
+// scope with no Run at all remains an explicit no-op and never notifies.
+func TestStopRenewalsSeamNotifiesTerminalTargetSessions(t *testing.T) {
+	var (
+		mu    sync.Mutex
+		calls [][2]string
+	)
+	record := func(tenantID, sessionID string) {
+		mu.Lock()
+		calls = append(calls, [2]string{tenantID, sessionID})
+		mu.Unlock()
+	}
+	take := func() [][2]string {
+		mu.Lock()
+		defer mu.Unlock()
+		out := calls
+		calls = nil
+		return out
+	}
+	env := newStopEnv(t, func(cfg *Config) {
+		cfg.StopRenewals = record
+	})
+	terminalRun := func(env *stopEnv, session uuid.UUID, card store.TaskCardRow) store.RunRecord {
+		t.Helper()
+		run := env.newRun(t, session, card)
+		if _, err := env.st.FailRunAdmission(env.ctx, env.tenant, run.RunID, "terminal-target-test"); err != nil {
+			t.Fatalf("fail run admission: %v", err)
+		}
+		return run
+	}
+
+	// Session route over an already-terminal Run: empty targets, renewal stopped
+	// for the session, and replay keeps the same behavior.
+	session, card := env.newSession(t)
+	terminalRun(env, session, card)
+	if code, body := env.post(t, "/v1/sessions/"+session.String()+"/stop",
+		map[string]any{"requestId": "renewal-terminal-session"}); code != http.StatusOK ||
+		!body.AllTerminal || len(body.Targets) != 0 {
+		t.Fatalf("terminal session stop = %d %+v", code, body)
+	}
+	if got := take(); len(got) != 1 || got[0] != [2]string{env.tenant.String(), session.String()} {
+		t.Fatalf("terminal session stop renewals = %v, want one for %s", got, session)
+	}
+	if code, body := env.post(t, "/v1/sessions/"+session.String()+"/stop",
+		map[string]any{"requestId": "renewal-terminal-session"}); code != http.StatusOK ||
+		!body.AllTerminal || len(body.Targets) != 0 {
+		t.Fatalf("terminal session replay = %d %+v", code, body)
+	}
+	if got := take(); len(got) != 1 || got[0] != [2]string{env.tenant.String(), session.String()} {
+		t.Fatalf("terminal session replay renewals = %v, want one for %s", got, session)
+	}
+
+	// Run route over an already-terminal Run notifies that Run's session.
+	runSession, runCard := env.newSession(t)
+	run := terminalRun(env, runSession, runCard)
+	if code, body := env.post(t, "/v1/runs/"+run.RunID.String()+"/stop",
+		map[string]any{"requestId": "renewal-terminal-run"}); code != http.StatusOK ||
+		!body.AllTerminal || len(body.Targets) != 0 {
+		t.Fatalf("terminal run stop = %d %+v", code, body)
+	}
+	if got := take(); len(got) != 1 || got[0] != [2]string{env.tenant.String(), runSession.String()} {
+		t.Fatalf("terminal run stop renewals = %v, want one for %s", got, runSession)
+	}
+
+	// Tenant route over a terminal-only session notifies that session once.
+	tenantEnv := newStopEnv(t, func(cfg *Config) {
+		cfg.StopRenewals = record
+	})
+	tenantSession, tenantCard := tenantEnv.newSession(t)
+	terminalRun(tenantEnv, tenantSession, tenantCard)
+	if code, body := tenantEnv.post(t, "/v1/tenants/"+tenantEnv.tenant.String()+"/stop",
+		map[string]any{"requestId": "renewal-terminal-tenant"}); code != http.StatusOK ||
+		!body.AllTerminal || len(body.Targets) != 0 {
+		t.Fatalf("terminal tenant stop = %d %+v", code, body)
+	}
+	if got := take(); len(got) != 1 || got[0] != [2]string{tenantEnv.tenant.String(), tenantSession.String()} {
+		t.Fatalf("terminal tenant stop renewals = %v, want one for %s", got, tenantSession)
+	}
+
+	// A session with no Run at all stays an explicit no-op: no notification.
+	noRun, _ := env.newSession(t)
+	if code, body := env.post(t, "/v1/sessions/"+noRun.String()+"/stop",
+		map[string]any{"requestId": "renewal-terminal-empty"}); code != http.StatusOK ||
+		!body.AllTerminal || len(body.Targets) != 0 {
+		t.Fatalf("no-run session stop = %d %+v", code, body)
+	}
+	if got := take(); len(got) != 0 {
+		t.Fatalf("no-run session stop notified renewals: %v", got)
 	}
 }

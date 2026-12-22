@@ -175,7 +175,9 @@ idempotency key; a new call gets a new id.
 While a `needs_human` continuation is pending, the host executor MUST renew
 the lease with `Port.Heartbeat` on a bounded 30 s ticker, up to 60 min.
 Renewal MUST stop on `resume`, `release`/`close`, `lease_lost`, or run
-termination. Ordinary commands and idle leases MUST NOT be renewed, so an
+termination. A durable stop terminates renewal for every in-scope session even
+when the scope's Runs are already terminal (empty targets); a scope with no Run
+at all is a no-op. Ordinary commands and idle leases MUST NOT be renewed, so an
 abandoned `open` expires at the 5 min idle TTL. It MUST NOT rely on adapter
 page-command `Touch`. Heartbeats MUST be audited.
 
@@ -193,6 +195,12 @@ page-command `Touch`. Heartbeats MUST be audited.
 - **WHEN** a pending `needs_human` run/session terminates
 - **THEN** the host ticker stops, no further heartbeats are issued, and the
   lease expires at the idle TTL
+
+#### Scenario: terminal-target durable stop stops renewal
+- **WHEN** a durable stop scope contains an already-terminal Run whose session
+  still has a pending `needs_human` renewal
+- **THEN** the stop response reports empty targets (200 `allTerminal`) and the
+  host ticker still stops for that session; a scope with no Run does not notify
 
 ### Requirement: Evidence is bounded, redacted and hashed
 

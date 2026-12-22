@@ -375,15 +375,16 @@ func (s *Server) executeStop(w http.ResponseWriter, r *http.Request, tenantID uu
 	if after != nil {
 		after(r.Context(), result)
 	}
-	// A durable stop terminates the sessions it targets: notify the hosting
-	// process once per unique target session id (targets only, never a 409
-	// conflict, scope mismatch or empty-target no-op) so transient session
-	// resources such as pending BrowserPort needs_human lease renewals stop.
-	// The sub-agent cancel route also names its child session: when that
-	// route settled any target, the child is notified even if its own Run was
-	// not among the targets.
-	if s.cfg.StopRenewals != nil && len(result.Targets) > 0 {
-		seen := make(map[uuid.UUID]struct{}, len(result.Targets)+1)
+	// A durable stop closes the sessions in its scope: notify the hosting
+	// process once per unique session id. That covers non-terminal targets and
+	// sessions whose only Runs are already terminal (empty targets, but a
+	// pending BrowserPort needs_human lease renewal may still exist); a 409
+	// conflict, scope mismatch or scope with no Run at all never notifies. The
+	// sub-agent cancel route also names its child session: when that route
+	// settled any target or has terminal Runs in scope, the child is notified
+	// even if its own Run was not among the targets.
+	if s.cfg.StopRenewals != nil && (len(result.Targets) > 0 || len(result.ScopeSessions) > 0) {
+		seen := make(map[uuid.UUID]struct{}, len(result.Targets)+len(result.ScopeSessions)+1)
 		notify := func(sessionID uuid.UUID) {
 			if sessionID == uuid.Nil {
 				return
@@ -396,6 +397,9 @@ func (s *Server) executeStop(w http.ResponseWriter, r *http.Request, tenantID uu
 		}
 		for _, target := range result.Targets {
 			notify(target.SessionID)
+		}
+		for _, sessionID := range result.ScopeSessions {
+			notify(sessionID)
 		}
 		if route == stopRouteSubagent {
 			notify(resourceID)

@@ -420,8 +420,11 @@ the caller must pass `browser.use` explicitly (and hold it).
   `Port.Heartbeat` on a bounded 30 s ticker (up to 60 min) and stops on
   `resume`/`release`/`close`, `lease_lost`, timeout/cancel, run/session termination or
   host close. Every production termination path stops renewal: the session cancel seam
-  (`cancelFn`), durable stop routes (`POST /v1/{sessions,runs,tenants}:stop` and
-  `/v1/subagents/{id}/cancel` via the harnessapi `StopRenewals` seam), sub-agent
+  (`cancelFn`), durable stop routes (`POST /v1/sessions/{id}/stop`,
+  `POST /v1/runs/{id}/stop` and `POST /v1/tenants/{id}/stop`, plus
+  `/v1/subagents/{id}/cancel`, via the harnessapi `StopRenewals` seam; an
+  already-terminal target yields empty targets yet still stops renewal for the
+  in-scope session, while a scope with no Run is a no-op), sub-agent
   cancel/budget-exhaustion paths (`SubagentOptions.SessionStopped`) and superagent
   `CancelTree`. Ordinary open/page-command/idle leases are not heartbeated, so an
   abandoned `open` expires at the 5 min idle TTL and frees the profile.

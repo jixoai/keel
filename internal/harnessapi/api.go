@@ -77,12 +77,12 @@ var ErrSessionConflict = errors.New("harnessapi: session state does not allow th
 type CancelFunc func(ctx context.Context, tenantID, sessionID uuid.UUID) (harnessext.CancelResult, error)
 
 // StopRenewalsFunc is the durable-stop completion seam. After a stop's durable
-// transaction succeeds, the server calls it once per unique target session id
-// so the hosting process can stop transient session resources (for example a
-// pending BrowserPort needs_human lease renewal). The adapter lives in the
-// hosting process (cmd/keel); nil is a no-op. A request that fails before the
-// stop transaction (conflict, scope mismatch, missing request id, 404) or an
-// empty-target no-op never calls it.
+// transaction succeeds, the server calls it once per unique in-scope session id
+// (targets plus terminal-target scope sessions) so the hosting process stops
+// transient session resources (for example a pending BrowserPort needs_human
+// lease renewal). The adapter lives in the hosting process (cmd/keel); nil is
+// a no-op. A request that fails before the stop transaction (conflict, scope
+// mismatch, missing request id, 404) or a no-Run no-op never calls it.
 type StopRenewalsFunc func(tenantID, sessionID string)
 
 // RunStopService is the durable stop-batch seam behind the stop routes.
@@ -133,10 +133,10 @@ type Config struct {
 	// StopLocal optionally cancels/waits the exact local attempt a stop target
 	// names. Nil means every target is treated as remote: 202 without waiting.
 	StopLocal harnessext.LocalAttemptStopper
-	// StopRenewals notifies the hosting process after a durable stop settled
-	// target sessions, once per unique target session id (subagent cancels
-	// included). Nil is a no-op. It is called only after BeginStop succeeded
-	// with a non-empty target set.
+	// StopRenewals notifies the hosting process after a durable stop settled a
+	// session scope, once per unique session id (targets, terminal-target scope
+	// sessions and subagent cancels included). Nil is a no-op. It is called only
+	// after BeginStop succeeded with targets or terminal Runs in scope.
 	StopRenewals StopRenewalsFunc
 	// CompactSession runs one manual checkpoint compaction
 	// (POST /v1/sessions/{id}/compact). The adapter lives in the hosting process

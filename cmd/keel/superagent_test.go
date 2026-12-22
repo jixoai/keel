@@ -93,3 +93,25 @@ func TestSuperagentCancelTreeStopsSessionRenewal(t *testing.T) {
 		t.Fatalf("settled renewals = %v, want one for %s", calls, root)
 	}
 }
+
+// TestSuperagentCancelTreeFailureDoesNotStopRenewals pins the tightened seam:
+// a CancelSubtree result with no cancelled/settled ids (a failed or unwired
+// cancel) is not a real stop and must not notify StopRenewals for the root.
+func TestSuperagentCancelTreeFailureDoesNotStopRenewals(t *testing.T) {
+	var calls []string
+	record := func(tenantID, sessionID string) {
+		calls = append(calls, tenantID+"/"+sessionID)
+	}
+	tenantID, root := uuid.New(), uuid.New()
+	// No cancel seam wired: CancelSubtree reports the root as failed with no
+	// cancelled/settled ids and the tree cancel is refused.
+	runner := harnessext.NewSubagentRunner(harnessext.SubagentOptions{Logger: discardLogger()})
+	err := (superagentTreeCanceller{runner: runner, stopRenewals: record}).CancelTree(
+		context.Background(), tenantID, root, "stop")
+	if err == nil {
+		t.Fatal("CancelTree with an unwired cancel seam returned nil")
+	}
+	if len(calls) != 0 {
+		t.Fatalf("failed cancel notified renewals: %v", calls)
+	}
+}

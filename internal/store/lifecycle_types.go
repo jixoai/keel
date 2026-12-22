@@ -281,10 +281,17 @@ type StopTarget struct {
 // StopResult is the durable answer of BeginStop. Replayed is true when an
 // existing batch was returned instead of creating a new epoch/targets.
 type StopResult struct {
-	StopID   uuid.UUID
-	Epoch    int64
-	Targets  []StopTarget
-	Replayed bool
+	StopID  uuid.UUID
+	Epoch   int64
+	Targets []StopTarget
+	// ScopeSessions lists the sessions in the stop scope that have at least one
+	// Run created before the stop epoch (terminal Runs included). Targets
+	// excludes terminal Runs, so a zero-target stop still names these sessions:
+	// the hosting process stops their transient resources (for example a
+	// pending BrowserPort needs_human lease renewal). A session with no Run in
+	// scope is omitted.
+	ScopeSessions []uuid.UUID
+	Replayed      bool
 }
 
 // StopBatchRecord is one durable stop_batches row.

@@ -219,7 +219,11 @@ func (e *lcEngine) beginStop(ctx context.Context, req BeginStopRequest) (StopRes
 		}
 		lockedStates[sid] = state
 	}
-	return StopResult{StopID: stopID, Epoch: epoch, Targets: targets, Replayed: false}, nil
+	scopeSessions, err := e.stopScopeSessions(ctx, req.Scope, sessionIDs, epoch)
+	if err != nil {
+		return StopResult{}, err
+	}
+	return StopResult{StopID: stopID, Epoch: epoch, Targets: targets, ScopeSessions: scopeSessions, Replayed: false}, nil
 }
 
 type stopTargetApplyResult struct {
@@ -678,7 +682,83 @@ func (e *lcEngine) stopResultForBatch(ctx context.Context, batch StopBatchRecord
 	if batch.Epoch != nil {
 		epoch = *batch.Epoch
 	}
-	return StopResult{StopID: batch.StopID, Epoch: epoch, Targets: targets, Replayed: true}, nil
+	scope := StopScope{Kind: batch.ScopeKind, RunID: batch.ScopeRunID, SessionID: batch.ScopeSessionID}
+	scopeSessions, err := e.stopScopeSessionsForReplay(ctx, scope, epoch)
+	if err != nil {
+		return StopResult{}, err
+	}
+	return StopResult{StopID: batch.StopID, Epoch: epoch, Targets: targets, ScopeSessions: scopeSessions, Replayed: true}, nil
+}
+
+func (e *lcEngine) stopScopeSessionsForReplay(ctx context.Context, scope StopScope, epoch int64) ([]uuid.UUID, error) {
+	if epoch <= 0 {
+		return nil, nil
+	}
+	var sessionIDs []uuid.UUID
+	if scope.Kind == StopScopeSessionSubtree && scope.SessionID != nil {
+		set := make(map[uuid.UUID]struct{})
+		if err := e.expandSessionSubtree(ctx, *scope.SessionID, set); err != nil {
+			return nil, err
+		}
+		sessionIDs = sortedUUIDStrings(set)
+	}
+	return e.stopScopeSessions(ctx, scope, sessionIDs, epoch)
+}
+
+// stopScopeSessions lists the distinct sessions in the stop scope that had a
+// Run created before the stop epoch (terminal Runs included). It is the
+// renewal-notification projection: Targets excludes terminal Runs, but a
+// zero-target stop over terminal targets still closes their session resources.
+func (e *lcEngine) stopScopeSessions(ctx context.Context, scope StopScope, sessionIDs []uuid.UUID, epoch int64) ([]uuid.UUID, error) {
+	args := []any{e.d.uuidArg(e.tenantID), epoch}
+	where := fmt.Sprintf(`tenant_id = %s AND created_epoch < %s`, e.d.p(1), e.d.p(2))
+	switch scope.Kind {
+	case StopScopeRun:
+		args = append(args, e.d.uuidArg(*scope.RunID))
+		where += fmt.Sprintf(" AND run_id = %s", e.d.p(len(args)))
+	case StopScopeRootRun:
+		args = append(args, e.d.uuidArg(*scope.RunID))
+		where += fmt.Sprintf(" AND root_run_id = %s", e.d.p(len(args)))
+	case StopScopeSession:
+		args = append(args, e.d.uuidArg(*scope.SessionID))
+		where += fmt.Sprintf(" AND session_id = %s", e.d.p(len(args)))
+	case StopScopeSessionSubtree:
+		if len(sessionIDs) == 0 {
+			return nil, nil
+		}
+		placeholders := make([]string, 0, len(sessionIDs))
+		for _, sid := range sessionIDs {
+			args = append(args, e.d.uuidArg(sid))
+			placeholders = append(placeholders, e.d.p(len(args)))
+		}
+		where += " AND session_id IN (" + strings.Join(placeholders, ",") + ")"
+	case StopScopeTenant:
+		// tenant predicate already present
+	default:
+		return nil, ErrInvalidStopScope
+	}
+	q := fmt.Sprintf(`SELECT DISTINCT session_id FROM runs WHERE %s`, where)
+	rows, err := e.tx.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: stop scope sessions: %w", err)
+	}
+	defer rows.Close()
+	set := make(map[uuid.UUID]struct{})
+	for rows.Next() {
+		var raw any
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		sid, err := uuidFromAny(raw)
+		if err != nil {
+			return nil, err
+		}
+		set[sid] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return sortedUUIDStrings(set), nil
 }
 
 // stopTargetSessions resolves the scope's target session set (without locking
