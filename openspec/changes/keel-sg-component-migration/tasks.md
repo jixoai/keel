@@ -9,16 +9,22 @@ prerequisites** listed under B0 below; **the separate `sg-v1.10.1` pin bump
 `password-input`, `status`; `nav-stack` is a migration candidate, still frozen,
 not migrated); **the separate `sg-v1.11.1` pin bump (PR
 `feat/sg-v1.11.0-bump`, 2026-12-21; first targeted `sg-v1.11.0`, retargeted to
-its patch `sg-v1.11.1` before merge) pins the latest released tag** (v1.11.0
+its patch `sg-v1.11.1` before merge) pinned `sg-v1.11.1`** (v1.11.0
 additive: `PageStack` clone anchor + `cloneTop`/`settleSelection`, `Command`
 `onCancel`/`autoFocus`/`loading`/`searchPrefix`/`searchSuffix`, Preview dialog
 variant, i18n scanner hardening; v1.11.1 patch: i18n scanner edges, demo
-IconButton, docs, no public API change; 5 retained unchanged; `design.md`
-§9.8). B1–B4 are
-not implemented yet (the B4 overlay PR #561 is open on `sg-v1.10.1`). No
-product component is migrated and no issue/upstream is edited in this change.
-Historical entries (B0/planning snapshots on `sg-v1.8.1`/`sg-v1.7.0`) keep
-their then-current wording.
+IconButton, docs, no public API change; `design.md` §9.8); **the separate
+`chore/sg-v2.1.0-bump` PR (2026-12-22) pins the latest released tag
+`sg-v2.1.0`** (annotated tag `0bf89120…` → commit `a5e55c8dd`, published
+2026-12-22T08:23:53Z; breaking v2.0.0 shell unification + Windows frameless
+captions, HUD primitives, overlay single-construction children, visible
+disabled states, Combobox parity; theme refreshed to stock v2.1.0; AppShell
+`fullBleed`→`fill` call sites adjusted; 5 retained unchanged; `combobox`
+WAITING→migration candidate, NOT migrated; `design.md` §9.9). B1–B4 are
+not fully implemented yet (the B4 overlay PR #561 is open on `sg-v1.10.1`).
+No product component is migrated in a pin bump and no issue/upstream is edited
+in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
+`sg-v1.7.0`) keep their then-current wording.
 
 ## 0. Planning and documentation (this change)
 
@@ -634,15 +640,16 @@ their then-current wording.
   harness/tests (`overlay`, `p1-*`, `command-palette`, `toolbar-followup`,
   TUI/web/affected screens); no stale compound refs; toolbar's overflow menu
   uses the new API and no legacy DropdownMenu export remains.
-- [ ] B4.9 Upstream wait gate (`sg-v1.11.1` pinned and latest released):
+- [ ] B4.9 Upstream wait gate (`sg-v2.1.0` pinned and latest released):
   before starting/merging, run
   `s3-b0-retained-upstream-register.md` §4 for B4's 7 components; the
   released `Drawer` (Sheet composition, `sg-v1.8.0` onward, pinned in
-  `sg-v1.11.1`)
-  is not a new Sheet/overlay contract — do not duplicate it. Any family under
-  active upstream work moves to waiting — no migration against an older pin,
-  no duplicate upstream work, no untagged pin; record “等上游版本/标签后再接，
-  不 pin 未发布 commit”.
+  `sg-v2.1.0`) is not a new Sheet/overlay contract — do not duplicate it.
+  Upstream #111 (Dialog/Sheet children double construction) is fixed and
+  shipped in `sg-v2.1.0` (#114), so B4 #561 can rebase onto this pin and drop
+  its #111 blocker note. Any family under active upstream work moves to
+  waiting — no migration against an older pin, no duplicate upstream work, no
+  untagged pin; record “等上游版本/标签后再接，不 pin 未发布 commit”.
 - [ ] B4.10 Evidence + review: script-generated before/after per changed file
   at 390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
   `sourceDirtyAtCapture` recorded; no style overrides; independent A/B/C +
@@ -667,10 +674,10 @@ their then-current wording.
   (current briefing in `s3-b0-retained-upstream-register.md` §3); Keel waits
   for upstream version/tag before integrating; **never pin an untagged
   commit**; if upstream declines, record Owner decision before changing Keel.
-  `toolbar` was published in `sg-v1.8.0` and is **pinned in `sg-v1.10.1`/`sg-v1.11.1`**
+  `toolbar` was published in `sg-v1.8.0` and is **pinned in `sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.1.0`**
   (consumable; no duplicate draft); the **5 retained items** (`input-group`,
   `item`, `listbox`, `password-input`, `status`) remain retained on the pinned
-  `sg-v1.11.1` (no matching exports; v1.11.1 adds none); `nav-stack` left the retained list with the
+  `sg-v2.1.0` (no matching exports; v2.1.0 adds none); `nav-stack` left the retained list with the
   `sg-v1.10.1` pin bump (`NavStack`/`NavPage`/`createNavStack` exported, no
   `PageHeader`); DataTable/Scrollbar/Drawer are available on the pinned
   surface. Ask upstream about the 5 remaining retained items; do not
@@ -748,5 +755,38 @@ their then-current wording.
   migrated. Compatibility/visual-risk inventory: `design.md` §9.8; visual
   smoke: `openspec/changes/keel-sg-component-migration/evidence/2026-12-21-sg-v1.11.1/`.
   B4 follow-up (not in this bump): PR #561's recorded `Command` residual
-  (Escape with an empty query, `autoFocus`, `loading`, `searchSuffix`) is
-  resolvable on `sg-v1.11.0`/`sg-v1.11.1`; B4 PR #561 is still on `sg-v1.10.1`.
+  (Escape with an empty query, `autoFocus`, `loading`, `searchSuffix`) and
+  overlay single-construction blocker (#111/#114) are shipped in `sg-v2.1.0`
+  (pinned by X.10); B4 PR #561 can rebase on the new pin.
+
+- [x] X.10 `sg-v2.1.0` dependency bump (separate PR `chore/sg-v2.1.0-bump`,
+  2026-12-22): pinned the released tag `sg-v2.1.0` (annotated tag object
+  `0bf89120460c623131703974059213f8b465a3c7` → commit
+  `a5e55c8de29d9b78e6f7f03eb5c353fa698156ce`; GitHub release published
+  2026-12-22T08:23:53Z with 3 assets; upstream main same commit) from
+  `sg-v1.11.1` (`fa024ff6…`). Upstream 27 commits / 137 files, no `D` rows:
+  **breaking** v2.0.0 shell unification (shared `shell-core.tsx`;
+  `contentMode: "padded"|"fill"` replacing `fullBleed`/`scroll`;
+  `sg-shell-fullbleed`→`sg-shell-fill`; `showStatusDock`→`showStatusBar`;
+  `NativeShell.statusBar`→`statusLeft`/`statusRight`; edge-ramp clipping
+  #112; scroll gutter #113) + v2.1.0 additive (Windows frameless caption
+  buttons #126 + `appWindowControls`/`WINDOW_CAPTION_*`;
+  `ShellLabels` caption keys; HUD primitives #104–#108/#123 + `hudSurface`/
+  `hudBackdrop`/`hudWindow`/`HUD_BLUR` + theme tokens `signal*`/`hud-fill`/
+  `hud-edge`; overlay single-construction children #111/#114; visible disabled
+  states #118/#120/#124 + `GlassSwitch.accessibilityLabel`; Combobox parity
+  #119; SmallWindow design #121). Keel call-site adjustments: AppShell
+  `contentMode="fullBleed"`→`"fill"` in KitGallery/ComponentsPreview + tests/
+  `gen-registry.mjs` `sg-shell-fullbleed`→`sg-shell-fill`; `ShellLabels`
+  caption keys in `app-chrome.tsx`/locales/`KIT_SHELL_LABELS`;
+  `web/theme.solid-glass.json` refreshed to stock v2.1.0 (`theme-stock-
+  equivalence` passes). Product `NativeShell` stays `contentMode="fill"`;
+  no `statusBar`/removed props used; other shell harnesses unchanged.
+  `combobox` moved WAITING→migration candidate (#115 shipped) but NOT
+  migrated; 5 retained unchanged; disposition consumed=32/migrating=9/
+  retained=5/waiting=1. NOTICE/PRODUCT-DESIGN/README/design/smoke
+  `SG_VERSION=2.1.0` + v2.1.0-only assertions (HUD exports, caption helpers,
+  `GlassSwitch accessibilityLabel`). Compatibility inventory `design.md`
+  §9.9; visual smoke
+  `openspec/changes/keel-sg-component-migration/evidence/2026-12-22-sg-v2.1.0/`.
+  B4 #561 unblocked (upstream #111 residual now shipped) for rebase.

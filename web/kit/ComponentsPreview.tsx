@@ -130,7 +130,7 @@ function ReviewShell(props: { title: string; subtitle: string; children: JSX.Ele
       title={props.title}
       subtitle={props.subtitle}
       labels={KIT_SHELL_LABELS}
-      contentMode="fullBleed"
+      contentMode="fill"
       nativeGlass={false}
       // The review surface owns its preview-local theme control (the content
       // 主题 select below and the canvas toolbar), so the shell's built-in

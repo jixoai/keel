@@ -1,7 +1,7 @@
 // S3 B0.4 form contract matrix (keel-sg-component-migration B0.4) as data.
 //
-// One row per B2 form component: the Keel legacy API, the pinned sg-v1.11.1
-// target (audited on sg-v1.8.1; sg-v1.10.1/sg-v1.11.0/sg-v1.11.1 keep these contracts and narrow
+// One row per B2 form component: the Keel legacy API, the pinned sg-v2.1.0
+// target (audited on sg-v1.8.1; sg-v1.10.1/sg-v1.11.0/sg-v1.11.1/sg-v2.1.0 keep these contracts and narrow
 // Input/Textarea host props), the disposition, the product call-site count, and a decision for
 // every prop/behaviour that cannot be forwarded unchanged. The decisions are
 // the machine-checkable half of the matrix (rendered by
@@ -22,13 +22,16 @@
 //
 // B2 (2026-12-21) outcome: `combobox` moved to the WAITING disposition on
 // upstream jixoai/nsh-solid-glass#115 (controlled query/filterable, free-text
-// commit, prefix/suffix slot; accepted upstream 2026-12-21, additive
-// pass-throughs implemented on the sg-v2.0.0 worktree, targeted tag
-// `sg-v2.1.0` not released yet — waiting rationale “accepted upstream, pending
-// sg-v2.1.0 tag”); its file is frozen unchanged (lint opt-out remains) and no
+// commit, prefix/suffix slot). sg-v2.1.0 has now shipped those upstream
+// additions (query/defaultQuery/onQueryChange/filterable/loading/open/
+// onOpenChange/autoFocus/commitQuery/onEnter/prefix/suffix/renderItem/
+// renderGroup/groupStyle, selectable group/detail/icon in SelectItem), so the
+// waiting rationale is resolved; Keel's `Combobox` adapter is still frozen
+// unchanged (lint opt-out remains) and NOT migrated in this bump — no
 // migration is claimed. The other 8 components migrated (Field/Input/
 // Textarea/Select/Checkbox/Switch/RadioGroup/NumberInput); the decision rows
-// below keep the B0 contract audit as the decision record. B2 outcomes:
+// below keep the B0 contract audit as the decision record and are updated for
+// the sg-v2.1.0 pin. B2 outcomes:
 // Checkbox/Switch visible label is the accessible name; custom
 // accessibilityLabel names were dropped (no wrapper a11y; testID-only
 // wrapper; upstream accessibilityLabel parity request recorded); label-less
@@ -38,9 +41,11 @@
 // rows height delta (recorded in evidence residuals); Select
 // invalid-only maps to an edge-only space sentinel (no hardcoded English
 // text; sg Select renders no error row); upstream jixoai/nsh-solid-glass#118
-// (OPEN P1: disabled visuals invisible on Checkbox/Radio/RadioGroup/
-// NumberInput; Switch disabled label full brightness; label-less Switch
-// divider) is recorded as a blocking upstream residual — no Keel paint.
+// (disabled visuals invisible on Checkbox/Radio/RadioGroup/NumberInput;
+// Switch disabled label full brightness; label-less Switch divider) is fixed
+// and shipped in sg-v2.1.0 — the B2 blocking residual is resolved by this
+// pin; Keel's Select adapter still drops `group` although sg-v2.1.0
+// SelectItem has it (accepted delta; no Keel paint).
 export type FormDecisionKind = "map" | "forward" | "migrate" | "delta" | "residual";
 export type FormDisposition = "TA" | "DR" | "TA/DR";
 
@@ -115,8 +120,8 @@ export const FORM_CONTRACT_ROWS: FormContractRow[] = [
       { prop: "size", kind: "map", note: '65 sites: field(63)/sm(2). Map default|field|lg -> sg md, sm -> sm; sg heights 30/36 replace Keel 24/28/32/34' },
       { prop: "height", kind: "migrate", note: "59 sites (58 fieldHeightProp(), 1 mobile search height) pass the 44px touch floor; sg Input has no height prop. Migrate to sg's own touch behavior/phone check or record the touch delta (accepted, verified on phone); never pass a Keel height override" },
       { prop: "multiline", kind: "migrate", note: "1 site (composer.tsx:894) uses multiline on Input; migrate to the Textarea component (sg Textarea)" },
-      { prop: "readonly", kind: "forward", note: "sg v1.10.1/v1.11.0/v1.11.1 forward readonly through nsh/base host props via split() (v1.8.0 added host passthrough, v1.10.1 keeps it; v1.11.0/v1.11.1 unchanged; no product call site on Input)" },
-      { prop: "autoFocus", kind: "forward", note: "sg v1.10.1/v1.11.0/v1.11.1 forward autoFocus (host props via split()); no product Input autoFocus found in plain Input tags (focus lives on Command/palettes)" },
+      { prop: "readonly", kind: "forward", note: "sg v1.10.1/v1.11.0/v1.11.1/v2.1.0 forward readonly through nsh/base host props via split() (v1.8.0 added host passthrough, v1.10.1 keeps it; v1.11.0–v2.1.0 unchanged; no product call site on Input)" },
+      { prop: "autoFocus", kind: "forward", note: "sg v1.10.1/v1.11.0/v1.11.1/v2.1.0 forward autoFocus (host props via split()); no product Input autoFocus found in plain Input tags (focus lives on Command/palettes)" },
       { prop: "submitBehavior", kind: "migrate", note: '6 sites (4 files): "submit" x5 and submitOnEnter() ? "submit" : "newline" (composer.tsx:894). sg Input forwards submitBehavior since v1.8.0, but the single-line contract accepts submit only; migrate the ternary site and keep "submit" on Enter-submit forms' },
       { prop: "focusStyle", kind: "migrate", note: "1 site (session-list.tsx:578 borderless search field); sg owns its focus ring. Migrate the call site to sg's native look or record the residual; never pass focusStyle to sg" },
       { prop: "masked", kind: "forward", note: "8 sites; sg Input has masked" },
@@ -150,11 +155,12 @@ export const FORM_CONTRACT_ROWS: FormContractRow[] = [
   {
     component: "Select",
     keel: "Select({items,value,defaultValue,open/defaultOpen/onOpenChange(event),onChange,placeholder,size,variant,height,searchable/searchPlaceholder,disabled,invalid,placement/align,triggerLeading,renderItemLeading,a11y,testID,style})",
-    sg: "Select({items, value, onChange, placeholder?, accessibilityLabel: string, error?, disabled?, size?: sm|md, width?, open?, onOpenChange(bool), testID?, style?, empty?})",
+    sg: "Select({items: SelectItem{item includes group?, detail?, icon?}, value, onChange, placeholder?, accessibilityLabel: string, error?, disabled?, size?: sm|md, width?, open?, onOpenChange(bool), testID?, style?, empty?})",
     disposition: "TA",
     callSites: 54,
     callSiteFiles: "17 product files",
     decisions: [
+      { prop: "group", kind: "delta", note: "sg-v2.1.0 SelectItem has `group?: string | null` and sg Select draws the muted section heading; Keel's Select adapter currently drops group (accepted delta — only searchable model selectors carried group headings and those still use the frozen Keel Combobox). Upstream provides it; wire group through in a follow-up, no Keel paint" },
       { prop: "size", kind: "map", note: '47 sites: field(45)/sm(2); map field/default/lg -> md, sm -> sm (sg 30/36)' },
       { prop: "height", kind: "migrate", note: "39 sites pass fieldHeightProp() (44px touch floor); sg Select has no height prop — record accepted touch delta + phone verification, never a Keel height override" },
       { prop: "defaultValue/defaultOpen", kind: "migrate", note: "0 product call sites; drop (sg Select is controlled with optional open)" },
@@ -171,20 +177,21 @@ export const FORM_CONTRACT_ROWS: FormContractRow[] = [
   {
     component: "Combobox",
     keel: "Combobox({items,value[],onChange,open/defaultOpen/onOpenChange(event),multiple,query/onQueryChange,placeholder,size,height,disabled,invalid,cleanable,prefix/suffix,a11y,testID,inputTestID,empty})",
-    sg: "Combobox({items, value: string[], onChange, placeholder?, accessibilityLabel: string, multiple?, cleanable?, error?, disabled?, size?: sm|md, width?, emptyLabel?, testID?, inputTestID?, style?})",
+    sg: "Combobox({items: SelectItem{item includes group?, detail?, icon?}, value: string[], onChange, placeholder?, accessibilityLabel: string, multiple?, cleanable?, error?, disabled?, size?: sm|md, width?, emptyLabel?, query?, defaultQuery?, onQueryChange?, filterable?, loading?, open?, onOpenChange(bool)?, autoFocus?, commitQuery?, onEnter?, prefix?, suffix?, renderItem?, renderGroup?, groupStyle?, testID?, inputTestID?, style?})",
     disposition: "TA",
     callSites: 1,
-    callSiteFiles: "screens/settings-credential.tsx (reference field); WAITING on upstream jixoai/nsh-solid-glass#115 (frozen, no migration claimed)",
+    callSiteFiles: "screens/settings-credential.tsx (reference field); upstream jixoai/nsh-solid-glass#115 shipped in sg-v2.1.0 — Keel Combobox still frozen/not migrated (lint opt-out, no migration claimed in this bump)",
     decisions: [
-      { prop: "query/onQueryChange", kind: "migrate", note: "1 site (settings-credential.tsx:293-294) holds a controlled query; sg owns filtering (no query prop). Migrate the call site to sg's internal filter; record the delta" },
+      { prop: "query/onQueryChange", kind: "forward", note: "1 site (settings-credential.tsx:293-294) holds a controlled query; sg-v2.1.0 Combobox now supports controlled query/onQueryChange/defaultQuery + filterable. Forward when the frozen Keel Combobox is migrated; not migrated in this bump" },
       { prop: "height", kind: "migrate", note: "1 site passes fieldHeightProp(); sg has no height prop — accepted touch delta" },
       { prop: "invalid", kind: "map", note: "1 site (props.invalid boolean) -> sg error string (pass the message or drop invalid; sg Combobox error is string)" },
-      { prop: "prefix", kind: "migrate", note: "1 site mounts a ghost Select kind picker in prefix; sg Combobox has no prefix slot — migrate the kind switch to a sibling control/InputGroup composition; do not paint" },
-      { prop: "suffix", kind: "migrate", note: "0 product sites; drop" },
-      { prop: "empty", kind: "migrate", note: "0 product sites; sg has emptyLabel (string); migrate JSX empty to emptyLabel or a residual" },
-      { prop: "defaultOpen/open/onOpenChange", kind: "migrate", note: "0 product sites; sg Combobox owns open state (no open/onOpenChange props)" },
+      { prop: "prefix", kind: "forward", note: "1 site mounts a ghost Select kind picker in prefix; sg-v2.1.0 Combobox now has prefix/suffix slots. Forward when the frozen Keel Combobox is migrated; not migrated in this bump" },
+      { prop: "suffix", kind: "forward", note: "0 product sites; sg-v2.1.0 Combobox has suffix slot; drop/forward when migrated" },
+      { prop: "empty", kind: "map", note: "0 product sites; sg has emptyLabel (string); map JSX empty to emptyLabel or renderItem when migrated" },
+      { prop: "defaultOpen/open/onOpenChange", kind: "forward", note: "0 product sites; sg-v2.1.0 Combobox supports controlled open/onOpenChange. Forward when migrated; not migrated in this bump" },
       { prop: "multiple/cleanable", kind: "forward", note: "1 site sets cleanable={false}; multiple forwarded" },
       { prop: "accessibilityLabel/testID/inputTestID", kind: "forward", note: "1 site; sg testID wraps, inputTestID names the input (combobox role)" },
+      { prop: "group/detail/icon", kind: "forward", note: "sg-v2.1.0 Combobox items carry group/detail/icon and render section headings; the frozen Keel Combobox still renders its own group titles" },
     ],
   },
   {

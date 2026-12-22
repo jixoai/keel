@@ -1,0 +1,4008 @@
+{
+  "codeCommit": "b289880d156fdc9a325be16cadb03c3459c425eb",
+  "headCommit": "b289880d156fdc9a325be16cadb03c3459c425eb",
+  "baseCommit": "77778952879ff84ff59ec443048ef40b0afa325a",
+  "diffBaseCommit": "77778952",
+  "sourceDirtyAtCapture": [],
+  "builds": {
+    "before-product": {
+      "port": 13860,
+      "package": {
+        "sha256": "0faa68fc9c8b360a221251e4ded97cc527f045d0f0ee03db9ca9c6b9414226bd",
+        "files": 83
+      },
+      "commit": "77778952879ff84ff59ec443048ef40b0afa325a",
+      "label": "before-product"
+    },
+    "after-product": {
+      "port": 13861,
+      "package": {
+        "sha256": "3c000f902c0ef44619276deae4e4e06e68395ff9968ee2fb022a7046ae7eb25e",
+        "files": 83
+      },
+      "commit": "b289880d156fdc9a325be16cadb03c3459c425eb",
+      "label": "after-product"
+    },
+    "before-kit": {
+      "port": 13862,
+      "package": {
+        "sha256": "d356494118e2d9275303c97a42ca58d7ad72031b9c90ac06d88ba3ff6ad9804f",
+        "files": 48
+      },
+      "commit": "77778952879ff84ff59ec443048ef40b0afa325a",
+      "label": "before-kit"
+    },
+    "after-kit": {
+      "port": 13863,
+      "package": {
+        "sha256": "aece6f9fe6993a10bf4506d0e1a34759803d3ce4a8a596ce1711e1fa8a684e07",
+        "files": 48
+      },
+      "commit": "b289880d156fdc9a325be16cadb03c3459c425eb",
+      "label": "after-kit"
+    }
+  },
+  "matrix": {
+    "viewports": [
+      "390x844",
+      "768x1024",
+      "1024x768",
+      "1440x900"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "locales": [
+      "zh"
+    ],
+    "screens": [
+      "workspace",
+      "product-kit",
+      "kit-preview",
+      "preview-default"
+    ]
+  },
+  "visual": [
+    {
+      "file": "third_party/nsh-solid-glass",
+      "screens": [
+        "workspace",
+        "product-kit",
+        "kit-preview",
+        "preview-default"
+      ],
+      "before": "shots/before/matrix/workspace-1440-light-zh.png",
+      "after": "shots/after/matrix/workspace-1440-light-zh.png",
+      "note": "Submodule pin sg-v1.11.1 (fa024ff6) -> sg-v2.1.0 (a5e55c8d): breaking v2.0.0 shell unification (shared shell-core; contentMode fill; sg-shell-fill; status slots; edge-ramp #112; scroll gutter #113) + v2.1.0 additive (Windows frameless captions #126; HUD primitives/material/tokens; overlay single-construction #111/#114; visible disabled states #118/#120/#124; Combobox parity #119; SmallWindow docs #121). Real pixel deltas recorded per viewport/theme/screen; no crash/overflow/geometry regression asserted.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/kit/ComponentsPreview.tsx",
+      "screens": [
+        "preview-default"
+      ],
+      "before": "shots/before/matrix/preview-default-1440-light-zh.png",
+      "after": "shots/after/matrix/preview-default-1440-light-zh.png",
+      "note": "AppShell contentMode fullBleed->fill (breaking v2.0.0 rename); review controls/status unchanged.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/kit/KitGallery.tsx",
+      "screens": [
+        "product-kit",
+        "kit-preview"
+      ],
+      "before": "shots/before/matrix/product-kit-1440-light-zh.png",
+      "after": "shots/after/matrix/product-kit-1440-light-zh.png",
+      "note": "AppShell contentMode fullBleed->fill (breaking v2.0.0 rename) + ShellLabels caption keys; rail/title/status counts unchanged.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/locales/en.json",
+      "screens": [
+        "workspace"
+      ],
+      "before": "shots/before/matrix/workspace-1440-light-zh.png",
+      "after": "shots/after/matrix/workspace-1440-light-zh.png",
+      "note": "ShellLabels gained the four sg-v2.1.0 Windows frameless caption keys (minimizeWindow/maximizeWindow/restoreWindow/closeWindow) + locale copy; never drawn on web/macOS (frameless Windows only), so the captured workspace path is unchanged (matrix asserts).",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/locales/zh-CN.json",
+      "screens": [
+        "workspace"
+      ],
+      "before": "shots/before/matrix/workspace-1440-light-zh.png",
+      "after": "shots/after/matrix/workspace-1440-light-zh.png",
+      "note": "ShellLabels gained the four sg-v2.1.0 Windows frameless caption keys (minimizeWindow/maximizeWindow/restoreWindow/closeWindow) + locale copy; never drawn on web/macOS (frameless Windows only), so the captured workspace path is unchanged (matrix asserts).",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/app-chrome.tsx",
+      "screens": [
+        "workspace"
+      ],
+      "before": "shots/before/matrix/workspace-1440-light-zh.png",
+      "after": "shots/after/matrix/workspace-1440-light-zh.png",
+      "note": "ShellLabels gained the four sg-v2.1.0 Windows frameless caption keys (minimizeWindow/maximizeWindow/restoreWindow/closeWindow) + locale copy; never drawn on web/macOS (frameless Windows only), so the captured workspace path is unchanged (matrix asserts).",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/theme.solid-glass.json",
+      "screens": [
+        "workspace",
+        "product-kit",
+        "kit-preview",
+        "preview-default"
+      ],
+      "before": "shots/before/matrix/workspace-1440-light-zh.png",
+      "after": "shots/after/matrix/workspace-1440-light-zh.png",
+      "note": "Theme refreshed to stock sg-v2.1.0 cssVars: 10 new stock tokens signal/signal-soft/signal-line/hud-fill/hud-edge (light+dark); the 4 Keel technical tokens kept; theme-stock-equivalence passes. Tokens unused by Keel's own kit unless HUD is consumed; matrix records pixel parity/delta.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    }
+  ],
+  "exemptions": [
+    {
+      "file": ".github/workflows/ci.yml",
+      "type": 1,
+      "proof": "CI workflow: added the headless `groups-ledger.web.test.tsx` step in `web-extras` so the P1 ledger geometry gate runs for real in CI (the TUI shards skip it because the terminal grid has no `-bar` layout); no product pixel surface.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "NOTICE",
+      "type": 1,
+      "proof": "documentation: NOTICE; pin text updated to sg-v2.1.0",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "cmd/keel/browser_port.go",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "cmd/keel/browser_port_runtime_test.go",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "cmd/keel/serve.go",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "cmd/keel/storage_test.go",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "design/PRODUCT-DESIGN.md",
+      "type": 1,
+      "proof": "documentation: design/PRODUCT-DESIGN.md; pin text updated to sg-v2.1.0",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "internal/browserport/binding.go",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "internal/browserport/executor.go",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "internal/browserport/executor_test.go",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "internal/browserport/wire.go",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "internal/browserport/wire_persist_test.go",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-model-browser-tool/proposal.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-model-browser-tool/specs/model-browser-tool/spec.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-model-browser-tool/tasks.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-s2-sg-shell/design.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-s2-sg-shell/tasks.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/design.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/evidence/2026-12-21-b1-display/capture.mjs",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/proposal.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/s3-b0-lint-baseline.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/s3-b0-ownership.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/s3-b0-retained-upstream-register.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/s3-b0-selector-a11y-touch.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/s3-b2-input-group-password-evaluation.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/specs/solid-glass-component-migration/spec.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "openspec/changes/keel-sg-component-migration/tasks.md",
+      "type": 1,
+      "proof": "openspec docs/spec change: design.md §9.9 + tasks.md X.10 + S3 current-state pin + spec/proposal/B0 runbook/register; openspec validate keel-sg-component-migration --strict valid",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "scripts/kit-disposition.mjs",
+      "type": 1,
+      "proof": "kit-disposition --self-test --web web: PASS; partition consumed=32/migrating=9/retained=5/waiting=1 (combobox waiting->candidate); pin wording sg-v2.1.0",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "scripts/s3-evidence-template.mjs",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "scripts/settings-ia-evidence.mjs",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/citations.lock.json",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/core/files.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/harness/architecture.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/harness/browser-port.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/harness/creation-mode.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/harness/plugins/index.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/harness/plugins/kinds.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/zh/core/files.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/zh/harness/architecture.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/zh/harness/browser-port.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/zh/harness/creation-mode.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/zh/harness/plugins/index.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "site/docs/zh/harness/plugins/kinds.md",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/README.md",
+      "type": 1,
+      "proof": "documentation: web/README.md; pin text updated to sg-v2.1.0",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/kit/ComponentsPreviewShell.test.tsx",
+      "type": 1,
+      "proof": "test/harness/contract path: web/kit/ComponentsPreviewShell.test.tsx; executed by the TUI suite/smoke (nsh check + nsh test)",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/kit/KitGallery.test.tsx",
+      "type": 1,
+      "proof": "test/harness/contract path: web/kit/KitGallery.test.tsx; executed by the TUI suite/smoke (nsh check + nsh test)",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/kit/gen-registry.mjs",
+      "type": 1,
+      "proof": "kit gate tooling: scrollScript selector sg-shell-fullbleed -> sg-shell-fill (sg-v2.0.0 rename); node web/kit/gen-registry.mjs --check PASS (kit/preview/pages byte-identical)",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/board/board.web.test.tsx",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/books/books.tui.test.tsx",
+      "type": 1,
+      "proof": "test/harness/contract path: web/src/screens/books/books.tui.test.tsx; executed by the TUI suite/smoke (nsh check + nsh test)",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/books/groups-ledger.web.test.tsx",
+      "type": 1,
+      "proof": "new browser geometry test: web/src/screens/books/groups-ledger.web.test.tsx; executed headless by nsh test src/screens/books/groups-ledger.web.test.tsx PASS (negative control old flexDirection override FAIL); TUI grid skips it explicitly and CI web-extras runs the headless step",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/books/groups.tsx",
+      "type": 1,
+      "proof": "P1 fix round 1: LedgerSheet diff ScrollArea root `style={{ flexDirection: \"column\" }}` removed (inner content View is already a column). sg-v2.1.0 ScrollArea root is a row (viewport + 12 pt `-bar` gutter); the override squashed the bar below the viewport. Geometry/containment is pinned by web/src/screens/books/groups-ledger.web.test.tsx (browser layout, headless) and the TUI ledger case in books.tui.test.tsx; the 32-cell bump matrix does not open the permissions ledger sheet (workspace fixture is conversation/settings). Real coverage: `cd web && nsh test src/screens/books/groups-ledger.web.test.tsx` PASS + negative control (old override FAIL) + `nsh test --target tui src/screens/books/books.tui.test.tsx` 39/39 PASS.",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/conversation.web.test.tsx",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/settings-checkpoints.tsx",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/settings-ia.tui.test.tsx",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/screens/settings.tsx",
+      "type": 1,
+      "proof": "main-baseline change (77778952..11b8b7d5, e.g. #577/#578), unchanged by chore/sg-v2.1.0-bump; not part of the bump codeCommit diff",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/components/breadcrumb.tsx",
+      "type": 1,
+      "proof": "comment-only pin wording change (sg-v1.11.1 -> sg-v2.1.0): git diff 77778952..b289880d -- web/src/ui/kit/components/breadcrumb.tsx",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/components/collapsible.tsx",
+      "type": 1,
+      "proof": "comment-only pin wording change (sg-v1.11.1 -> sg-v2.1.0): git diff 77778952..b289880d -- web/src/ui/kit/components/collapsible.tsx",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/components/harness-s3-b0-prereq.tsx",
+      "type": 1,
+      "proof": "test/harness/contract path: web/src/ui/kit/components/harness-s3-b0-prereq.tsx; executed by the TUI suite/smoke (nsh check + nsh test)",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/components/s3-b0-prereq.test.tsx",
+      "type": 1,
+      "proof": "test/harness/contract path: web/src/ui/kit/components/s3-b0-prereq.test.tsx; executed by the TUI suite/smoke (nsh check + nsh test)",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/components/scroll-area.tsx",
+      "type": 1,
+      "proof": "comment-only pin wording change (sg-v1.11.1 -> sg-v2.1.0): git diff 77778952..b289880d -- web/src/ui/kit/components/scroll-area.tsx",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/components/segmented.tsx",
+      "type": 1,
+      "proof": "comment-only pin wording change (sg-v1.11.1 -> sg-v2.1.0): git diff 77778952..b289880d -- web/src/ui/kit/components/segmented.tsx",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/components/select.tsx",
+      "type": 1,
+      "proof": "comment-only header update (SelectItem.group exists in sg-v2.1.0; Keel Select adapter still drops group): git diff 11b8b7d5..codeCommit -- web/src/ui/kit/components/select.tsx",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/components/tabs.tsx",
+      "type": 1,
+      "proof": "comment-only pin wording change (sg-v1.11.1 -> sg-v2.1.0): git diff 77778952..b289880d -- web/src/ui/kit/components/tabs.tsx",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/kit/test/s3-b0-form-contract.ts",
+      "type": 1,
+      "proof": "test/harness/contract path: web/src/ui/kit/test/s3-b0-form-contract.ts; executed by the TUI suite/smoke (nsh check + nsh test)",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/solid-glass.smoke.harness.tsx",
+      "type": 1,
+      "proof": "test/harness/contract path: web/src/ui/solid-glass.smoke.harness.tsx; executed by the TUI suite/smoke (nsh check + nsh test)",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    },
+    {
+      "file": "web/src/ui/solid-glass.smoke.test.tsx",
+      "type": 1,
+      "proof": "test/harness/contract path: web/src/ui/solid-glass.smoke.test.tsx; executed by the TUI suite/smoke (nsh check + nsh test)",
+      "registrant": "wedge1",
+      "date": "2026-12-22"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "before/workspace/390/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=153"
+    },
+    {
+      "name": "before/workspace/390/light/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/workspace/390/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/workspace/390/light/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "before/workspace/390/light/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "before/workspace/390/light/zh: 390 uses phone nav and hides desktop sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=153"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "before/workspace/390/dark/zh: 390 uses phone nav and hides desktop sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "before/workspace/768/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=279"
+    },
+    {
+      "name": "before/workspace/768/light/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/workspace/768/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/workspace/768/light/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "before/workspace/768/light/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "before/workspace/768/light/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/768/light/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":980,\"right\":192,\"bottom\":1024} fill={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024}"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=279"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/768/dark/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":980,\"right\":192,\"bottom\":1024} fill={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024}"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=275"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/1024/light/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":724,\"right\":192,\"bottom\":768} fill={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768}"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=275"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/1024/dark/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":724,\"right\":192,\"bottom\":768} fill={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768}"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=275"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/1440/light/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":856,\"right\":192,\"bottom\":900} fill={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900}"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=275"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "before/workspace/1440/dark/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":856,\"right\":192,\"bottom\":900} fill={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900}"
+    },
+    {
+      "name": "before/product-kit/390/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11809"
+    },
+    {
+      "name": "before/product-kit/390/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/product-kit/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/product-kit/390/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/product-kit/390/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/product-kit/390/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/product-kit/390/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/product-kit/390/light/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "before/product-kit/390/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11809"
+    },
+    {
+      "name": "before/product-kit/390/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/product-kit/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/product-kit/390/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/product-kit/390/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/product-kit/390/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/product-kit/390/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/product-kit/390/dark/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "before/product-kit/768/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11836"
+    },
+    {
+      "name": "before/product-kit/768/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/product-kit/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/product-kit/768/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/product-kit/768/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/product-kit/768/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/product-kit/768/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/product-kit/768/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/product-kit/768/light/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "before/product-kit/768/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11836"
+    },
+    {
+      "name": "before/product-kit/768/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/product-kit/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/product-kit/768/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/product-kit/768/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/product-kit/768/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/product-kit/768/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/product-kit/768/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/product-kit/768/dark/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "before/product-kit/1024/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11955"
+    },
+    {
+      "name": "before/product-kit/1024/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/product-kit/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/product-kit/1024/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/product-kit/1024/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/product-kit/1024/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/product-kit/1024/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/product-kit/1024/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/product-kit/1024/light/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "before/product-kit/1024/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11955"
+    },
+    {
+      "name": "before/product-kit/1024/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/product-kit/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/product-kit/1024/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/product-kit/1024/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/product-kit/1024/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/product-kit/1024/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/product-kit/1024/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/product-kit/1024/dark/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "before/product-kit/1440/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11957"
+    },
+    {
+      "name": "before/product-kit/1440/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/product-kit/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/product-kit/1440/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/product-kit/1440/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/product-kit/1440/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/product-kit/1440/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/product-kit/1440/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/product-kit/1440/light/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "before/product-kit/1440/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11957"
+    },
+    {
+      "name": "before/product-kit/1440/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "before/product-kit/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/product-kit/1440/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/product-kit/1440/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/product-kit/1440/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/product-kit/1440/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/product-kit/1440/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/product-kit/1440/dark/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "before/kit-preview/390/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11803"
+    },
+    {
+      "name": "before/kit-preview/390/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/kit-preview/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/kit-preview/390/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/kit-preview/390/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/kit-preview/390/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/kit-preview/390/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/kit-preview/390/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11803"
+    },
+    {
+      "name": "before/kit-preview/390/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/kit-preview/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/kit-preview/390/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/kit-preview/390/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/kit-preview/390/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/kit-preview/390/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/kit-preview/768/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11830"
+    },
+    {
+      "name": "before/kit-preview/768/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/kit-preview/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/kit-preview/768/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/kit-preview/768/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/kit-preview/768/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/kit-preview/768/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/kit-preview/768/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/kit-preview/768/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11830"
+    },
+    {
+      "name": "before/kit-preview/768/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/kit-preview/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/kit-preview/768/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/kit-preview/768/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/kit-preview/768/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/kit-preview/768/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/kit-preview/768/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/kit-preview/1024/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11949"
+    },
+    {
+      "name": "before/kit-preview/1024/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/kit-preview/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/kit-preview/1024/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/kit-preview/1024/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/kit-preview/1024/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/kit-preview/1024/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/kit-preview/1024/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/kit-preview/1024/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11949"
+    },
+    {
+      "name": "before/kit-preview/1024/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/kit-preview/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/kit-preview/1024/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/kit-preview/1024/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/kit-preview/1024/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/kit-preview/1024/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/kit-preview/1024/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/kit-preview/1440/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11951"
+    },
+    {
+      "name": "before/kit-preview/1440/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/kit-preview/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/kit-preview/1440/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/kit-preview/1440/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/kit-preview/1440/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/kit-preview/1440/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/kit-preview/1440/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/kit-preview/1440/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11951"
+    },
+    {
+      "name": "before/kit-preview/1440/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/kit-preview/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/kit-preview/1440/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/kit-preview/1440/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/kit-preview/1440/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/kit-preview/1440/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/kit-preview/1440/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "before/preview-default/390/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=395"
+    },
+    {
+      "name": "before/preview-default/390/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/preview-default/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/preview-default/390/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/preview-default/390/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/preview-default/390/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/preview-default/390/light/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "before/preview-default/390/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=394"
+    },
+    {
+      "name": "before/preview-default/390/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/preview-default/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "before/preview-default/390/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "before/preview-default/390/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/preview-default/390/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/preview-default/390/dark/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "before/preview-default/768/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=423"
+    },
+    {
+      "name": "before/preview-default/768/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/preview-default/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/preview-default/768/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/preview-default/768/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/preview-default/768/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/preview-default/768/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/preview-default/768/light/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "before/preview-default/768/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=422"
+    },
+    {
+      "name": "before/preview-default/768/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/preview-default/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "before/preview-default/768/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "before/preview-default/768/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/preview-default/768/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/preview-default/768/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/preview-default/768/dark/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "before/preview-default/1024/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=529"
+    },
+    {
+      "name": "before/preview-default/1024/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/preview-default/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/preview-default/1024/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/preview-default/1024/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/preview-default/1024/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/preview-default/1024/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/preview-default/1024/light/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "before/preview-default/1024/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=528"
+    },
+    {
+      "name": "before/preview-default/1024/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/preview-default/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "before/preview-default/1024/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "before/preview-default/1024/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/preview-default/1024/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/preview-default/1024/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/preview-default/1024/dark/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "before/preview-default/1440/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=529"
+    },
+    {
+      "name": "before/preview-default/1440/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/preview-default/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/preview-default/1440/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/preview-default/1440/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/preview-default/1440/light/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/preview-default/1440/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/preview-default/1440/light/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "before/preview-default/1440/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=528"
+    },
+    {
+      "name": "before/preview-default/1440/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "before/preview-default/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "before/preview-default/1440/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "before/preview-default/1440/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "before/preview-default/1440/dark/zh: before AppShell uses the old contentMode=fullBleed (sg-shell-fullbleed, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false outerScroll=false"
+    },
+    {
+      "name": "before/preview-default/1440/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "before/preview-default/1440/dark/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "after/workspace/390/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=153"
+    },
+    {
+      "name": "after/workspace/390/light/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/workspace/390/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/workspace/390/light/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "after/workspace/390/light/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "after/workspace/390/light/zh: 390 uses phone nav and hides desktop sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=153"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "after/workspace/390/dark/zh: 390 uses phone nav and hides desktop sidebar",
+      "pass": true,
+      "detail": "mobile=true sidebar=false"
+    },
+    {
+      "name": "after/workspace/768/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=279"
+    },
+    {
+      "name": "after/workspace/768/light/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/workspace/768/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/workspace/768/light/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "after/workspace/768/light/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "after/workspace/768/light/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/768/light/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":980,\"right\":192,\"bottom\":1024} fill={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024}"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=279"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/768/dark/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":980,\"right\":192,\"bottom\":1024} fill={\"x\":192,\"y\":44,\"width\":576,\"height\":980,\"right\":768,\"bottom\":1024}"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=275"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/1024/light/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":724,\"right\":192,\"bottom\":768} fill={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768}"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=275"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/1024/dark/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":724,\"right\":192,\"bottom\":768} fill={\"x\":192,\"y\":44,\"width\":832,\"height\":724,\"right\":1024,\"bottom\":768}"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=275"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/1440/light/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":856,\"right\":192,\"bottom\":900} fill={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900}"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=275"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: <html lang> is zh-CN",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: NativeShell mounted with fill page",
+      "pass": true,
+      "detail": "shell=true toolbar=true fill=true outerScroll=false oldBar=false"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: fill region is inside the viewport and tall",
+      "pass": true,
+      "detail": "fillRect={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: desktop keeps NativeShell sidebar (no phone nav)",
+      "pass": true,
+      "detail": "sidebar=true mobile=false"
+    },
+    {
+      "name": "after/workspace/1440/dark/zh: sidebar stays inside the viewport and does not overlap the fill page",
+      "pass": true,
+      "detail": "sidebar={\"x\":0,\"y\":44,\"width\":192,\"height\":856,\"right\":192,\"bottom\":900} fill={\"x\":192,\"y\":44,\"width\":1248,\"height\":856,\"right\":1440,\"bottom\":900}"
+    },
+    {
+      "name": "after/product-kit/390/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11809"
+    },
+    {
+      "name": "after/product-kit/390/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/product-kit/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/product-kit/390/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/product-kit/390/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/product-kit/390/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/product-kit/390/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "after/product-kit/390/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/product-kit/390/light/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "after/product-kit/390/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11809"
+    },
+    {
+      "name": "after/product-kit/390/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/product-kit/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/product-kit/390/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/product-kit/390/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/product-kit/390/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/product-kit/390/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "after/product-kit/390/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/product-kit/390/dark/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11836"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":64,\"y\":44,\"width\":704,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/product-kit/768/light/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11836"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":64,\"y\":44,\"width\":704,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/product-kit/768/dark/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11955"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":792,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/product-kit/1024/light/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11955"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":792,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/product-kit/1024/dark/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11957"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":1208,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/product-kit/1440/light/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11957"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=zh-CN"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":1208,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/product-kit/1440/dark/zh: product /kit keeps its exit action",
+      "pass": true,
+      "detail": "exit=true"
+    },
+    {
+      "name": "after/kit-preview/390/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11803"
+    },
+    {
+      "name": "after/kit-preview/390/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/kit-preview/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/kit-preview/390/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/kit-preview/390/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/kit-preview/390/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/kit-preview/390/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "after/kit-preview/390/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/kit-preview/390/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11803"
+    },
+    {
+      "name": "after/kit-preview/390/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/kit-preview/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/kit-preview/390/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/kit-preview/390/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/kit-preview/390/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/kit-preview/390/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "after/kit-preview/390/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/kit-preview/768/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11830"
+    },
+    {
+      "name": "after/kit-preview/768/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/kit-preview/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/kit-preview/768/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/kit-preview/768/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/kit-preview/768/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/kit-preview/768/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":64,\"y\":44,\"width\":704,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "after/kit-preview/768/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/kit-preview/768/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/kit-preview/768/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11830"
+    },
+    {
+      "name": "after/kit-preview/768/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/kit-preview/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/kit-preview/768/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/kit-preview/768/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/kit-preview/768/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/kit-preview/768/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":64,\"y\":44,\"width\":704,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "after/kit-preview/768/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/kit-preview/768/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/kit-preview/1024/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11949"
+    },
+    {
+      "name": "after/kit-preview/1024/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/kit-preview/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/kit-preview/1024/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/kit-preview/1024/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/kit-preview/1024/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/kit-preview/1024/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":792,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "after/kit-preview/1024/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/kit-preview/1024/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/kit-preview/1024/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11949"
+    },
+    {
+      "name": "after/kit-preview/1024/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/kit-preview/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/kit-preview/1024/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/kit-preview/1024/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/kit-preview/1024/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/kit-preview/1024/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":792,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "after/kit-preview/1024/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/kit-preview/1024/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/kit-preview/1440/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11951"
+    },
+    {
+      "name": "after/kit-preview/1440/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/kit-preview/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/kit-preview/1440/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/kit-preview/1440/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/kit-preview/1440/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/kit-preview/1440/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":1208,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "after/kit-preview/1440/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/kit-preview/1440/light/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/kit-preview/1440/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=11951"
+    },
+    {
+      "name": "after/kit-preview/1440/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/kit-preview/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/kit-preview/1440/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/kit-preview/1440/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/kit-preview/1440/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/kit-preview/1440/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":1208,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "after/kit-preview/1440/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/kit-preview/1440/dark/zh: gallery title + status counts + gallery Scroll",
+      "pass": true,
+      "detail": "title=true counts=true/true scroll=true"
+    },
+    {
+      "name": "after/preview-default/390/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=395"
+    },
+    {
+      "name": "after/preview-default/390/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/preview-default/390/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/preview-default/390/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/preview-default/390/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/preview-default/390/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/preview-default/390/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "after/preview-default/390/light/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "after/preview-default/390/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=394"
+    },
+    {
+      "name": "after/preview-default/390/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/preview-default/390/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=390 innerWidth=390"
+    },
+    {
+      "name": "after/preview-default/390/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=844 innerHeight=844"
+    },
+    {
+      "name": "after/preview-default/390/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/preview-default/390/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/preview-default/390/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":0,\"y\":44,\"width\":390,\"height\":800,\"right\":390,\"bottom\":844} viewport={\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "after/preview-default/390/dark/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "after/preview-default/768/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=423"
+    },
+    {
+      "name": "after/preview-default/768/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/preview-default/768/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/preview-default/768/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/preview-default/768/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/preview-default/768/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/preview-default/768/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":64,\"y\":44,\"width\":704,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "after/preview-default/768/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/preview-default/768/light/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "after/preview-default/768/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=422"
+    },
+    {
+      "name": "after/preview-default/768/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/preview-default/768/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=768 innerWidth=768"
+    },
+    {
+      "name": "after/preview-default/768/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=1024 innerHeight=1024"
+    },
+    {
+      "name": "after/preview-default/768/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/preview-default/768/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/preview-default/768/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":64,\"y\":44,\"width\":704,\"height\":980,\"right\":768,\"bottom\":1024} viewport={\"width\":768,\"height\":1024}"
+    },
+    {
+      "name": "after/preview-default/768/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/preview-default/768/dark/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "after/preview-default/1024/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=529"
+    },
+    {
+      "name": "after/preview-default/1024/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/preview-default/1024/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/preview-default/1024/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/preview-default/1024/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/preview-default/1024/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/preview-default/1024/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":792,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "after/preview-default/1024/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/preview-default/1024/light/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "after/preview-default/1024/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=528"
+    },
+    {
+      "name": "after/preview-default/1024/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/preview-default/1024/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1024 innerWidth=1024"
+    },
+    {
+      "name": "after/preview-default/1024/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=768 innerHeight=768"
+    },
+    {
+      "name": "after/preview-default/1024/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/preview-default/1024/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/preview-default/1024/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":792,\"height\":724,\"right\":1024,\"bottom\":768} viewport={\"width\":1024,\"height\":768}"
+    },
+    {
+      "name": "after/preview-default/1024/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/preview-default/1024/dark/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "after/preview-default/1440/light/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=529"
+    },
+    {
+      "name": "after/preview-default/1440/light/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/preview-default/1440/light/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/preview-default/1440/light/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/preview-default/1440/light/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/preview-default/1440/light/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/preview-default/1440/light/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":1208,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "after/preview-default/1440/light/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/preview-default/1440/light/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "after/preview-default/1440/dark/zh: screen rendered with text",
+      "pass": true,
+      "detail": "textLength=528"
+    },
+    {
+      "name": "after/preview-default/1440/dark/zh: <html lang> recorded",
+      "pass": true,
+      "detail": "lang=en"
+    },
+    {
+      "name": "after/preview-default/1440/dark/zh: no horizontal overflow",
+      "pass": true,
+      "detail": "docScrollWidth=1440 innerWidth=1440"
+    },
+    {
+      "name": "after/preview-default/1440/dark/zh: document scroll bounded to viewport",
+      "pass": true,
+      "detail": "docScrollHeight=900 innerHeight=900"
+    },
+    {
+      "name": "after/preview-default/1440/dark/zh: one sg AppShell owns the surface (no NativeShell)",
+      "pass": true,
+      "detail": "shells=1 sg=true native=false"
+    },
+    {
+      "name": "after/preview-default/1440/dark/zh: after AppShell uses contentMode=fill (sg-shell-fill, no outer shell Scroll)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false outerScroll=false"
+    },
+    {
+      "name": "after/preview-default/1440/dark/zh: sg shell fill region is inside the viewport",
+      "pass": true,
+      "detail": "sgFillRect={\"x\":232,\"y\":44,\"width\":1208,\"height\":856,\"right\":1440,\"bottom\":900} viewport={\"width\":1440,\"height\":900}"
+    },
+    {
+      "name": "after/preview-default/1440/dark/zh: desktop rail is present",
+      "pass": true,
+      "detail": "rail=true"
+    },
+    {
+      "name": "after/preview-default/1440/dark/zh: preview controls + review Scroll + status counts",
+      "pass": true,
+      "detail": "title=true controls=true scroll=true status=true/true"
+    },
+    {
+      "name": "before/product-kit/390/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/product-kit/390/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/product-kit/768/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/product-kit/768/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/product-kit/1024/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/product-kit/1024/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/product-kit/1440/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/product-kit/1440/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/kit-preview/390/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/kit-preview/390/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/kit-preview/768/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/kit-preview/768/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/kit-preview/1024/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/kit-preview/1024/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/kit-preview/1440/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/kit-preview/1440/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/preview-default/390/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/preview-default/390/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/preview-default/768/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/preview-default/768/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/preview-default/1024/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/preview-default/1024/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/preview-default/1440/light: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "before/preview-default/1440/dark: before AppShell exposes the old sg-shell-fullbleed (sg-v1.11.1)",
+      "pass": true,
+      "detail": "fullbleed=true fill=false"
+    },
+    {
+      "name": "after/product-kit/390/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/product-kit/390/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/product-kit/768/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/product-kit/768/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/product-kit/1024/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/product-kit/1024/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/product-kit/1440/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/product-kit/1440/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/kit-preview/390/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/kit-preview/390/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/kit-preview/768/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/kit-preview/768/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/kit-preview/1024/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/kit-preview/1024/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/kit-preview/1440/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/kit-preview/1440/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/preview-default/390/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/preview-default/390/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/preview-default/768/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/preview-default/768/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/preview-default/1024/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/preview-default/1024/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/preview-default/1440/light: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "after/preview-default/1440/dark: after AppShell exposes sg-shell-fill and no sg-shell-fullbleed (sg-v2.1.0)",
+      "pass": true,
+      "detail": "fill=true fullbleed=false"
+    },
+    {
+      "name": "before/workspace/390: light and dark screenshots differ",
+      "pass": true,
+      "detail": "b46968bc96 != 5bcf2382d3"
+    },
+    {
+      "name": "before/workspace/390: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7776 dark=0.0202"
+    },
+    {
+      "name": "before/workspace/768: light and dark screenshots differ",
+      "pass": true,
+      "detail": "04735f4d4e != 799c26e3a1"
+    },
+    {
+      "name": "before/workspace/768: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.779 dark=0.0236"
+    },
+    {
+      "name": "before/workspace/1024: light and dark screenshots differ",
+      "pass": true,
+      "detail": "0e54fdab87 != f539807d8f"
+    },
+    {
+      "name": "before/workspace/1024: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7864 dark=0.0241"
+    },
+    {
+      "name": "before/workspace/1440: light and dark screenshots differ",
+      "pass": true,
+      "detail": "0bb689ce7e != 233414b873"
+    },
+    {
+      "name": "before/workspace/1440: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7907 dark=0.0167"
+    },
+    {
+      "name": "before/product-kit/390: light and dark screenshots differ",
+      "pass": true,
+      "detail": "594eba0a65 != 2a77a7c669"
+    },
+    {
+      "name": "before/product-kit/390: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.688 dark=0.086"
+    },
+    {
+      "name": "before/product-kit/768: light and dark screenshots differ",
+      "pass": true,
+      "detail": "9f05d837ac != 4ecc4b1063"
+    },
+    {
+      "name": "before/product-kit/768: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7589 dark=0.043"
+    },
+    {
+      "name": "before/product-kit/1024: light and dark screenshots differ",
+      "pass": true,
+      "detail": "729b9f028d != d602bc203a"
+    },
+    {
+      "name": "before/product-kit/1024: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7557 dark=0.0456"
+    },
+    {
+      "name": "before/product-kit/1440: light and dark screenshots differ",
+      "pass": true,
+      "detail": "936832ed5a != 686fe20367"
+    },
+    {
+      "name": "before/product-kit/1440: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7744 dark=0.0345"
+    },
+    {
+      "name": "before/kit-preview/390: light and dark screenshots differ",
+      "pass": true,
+      "detail": "a7d673d1ca != ef4f9b8247"
+    },
+    {
+      "name": "before/kit-preview/390: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6888 dark=0.0851"
+    },
+    {
+      "name": "before/kit-preview/768: light and dark screenshots differ",
+      "pass": true,
+      "detail": "a252384be1 != 5abf517c9d"
+    },
+    {
+      "name": "before/kit-preview/768: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7593 dark=0.0426"
+    },
+    {
+      "name": "before/kit-preview/1024: light and dark screenshots differ",
+      "pass": true,
+      "detail": "a99423e071 != 66e754be35"
+    },
+    {
+      "name": "before/kit-preview/1024: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7561 dark=0.0453"
+    },
+    {
+      "name": "before/kit-preview/1440: light and dark screenshots differ",
+      "pass": true,
+      "detail": "d1887179fe != 8a964a7582"
+    },
+    {
+      "name": "before/kit-preview/1440: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7746 dark=0.0342"
+    },
+    {
+      "name": "before/preview-default/390: light and dark screenshots differ",
+      "pass": true,
+      "detail": "266cd51947 != a7c89a87b7"
+    },
+    {
+      "name": "before/preview-default/390: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8011 dark=0.0259"
+    },
+    {
+      "name": "before/preview-default/768: light and dark screenshots differ",
+      "pass": true,
+      "detail": "991b9e0bd5 != 4c0462b446"
+    },
+    {
+      "name": "before/preview-default/768: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.81 dark=0.0151"
+    },
+    {
+      "name": "before/preview-default/1024: light and dark screenshots differ",
+      "pass": true,
+      "detail": "1774bdcf76 != 18ba35f1de"
+    },
+    {
+      "name": "before/preview-default/1024: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8176 dark=0.0168"
+    },
+    {
+      "name": "before/preview-default/1440: light and dark screenshots differ",
+      "pass": true,
+      "detail": "de21e8551b != 157533871b"
+    },
+    {
+      "name": "before/preview-default/1440: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8182 dark=0.0129"
+    },
+    {
+      "name": "after/workspace/390: light and dark screenshots differ",
+      "pass": true,
+      "detail": "678513f4a6 != 88bb35f68e"
+    },
+    {
+      "name": "after/workspace/390: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7776 dark=0.0202"
+    },
+    {
+      "name": "after/workspace/768: light and dark screenshots differ",
+      "pass": true,
+      "detail": "48e1dd8b38 != f8e2d1ff92"
+    },
+    {
+      "name": "after/workspace/768: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.779 dark=0.0236"
+    },
+    {
+      "name": "after/workspace/1024: light and dark screenshots differ",
+      "pass": true,
+      "detail": "e27c69397d != 2ec4654d4d"
+    },
+    {
+      "name": "after/workspace/1024: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7864 dark=0.0241"
+    },
+    {
+      "name": "after/workspace/1440: light and dark screenshots differ",
+      "pass": true,
+      "detail": "c56dc1b5e6 != dfd37838d2"
+    },
+    {
+      "name": "after/workspace/1440: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7907 dark=0.0167"
+    },
+    {
+      "name": "after/product-kit/390: light and dark screenshots differ",
+      "pass": true,
+      "detail": "594eba0a65 != 2a77a7c669"
+    },
+    {
+      "name": "after/product-kit/390: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.688 dark=0.086"
+    },
+    {
+      "name": "after/product-kit/768: light and dark screenshots differ",
+      "pass": true,
+      "detail": "33c90e8b1c != 22c31ccbfb"
+    },
+    {
+      "name": "after/product-kit/768: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7589 dark=0.043"
+    },
+    {
+      "name": "after/product-kit/1024: light and dark screenshots differ",
+      "pass": true,
+      "detail": "899fb2eeb4 != a6f3d9da35"
+    },
+    {
+      "name": "after/product-kit/1024: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7557 dark=0.0456"
+    },
+    {
+      "name": "after/product-kit/1440: light and dark screenshots differ",
+      "pass": true,
+      "detail": "e96fd759a1 != 9137c710be"
+    },
+    {
+      "name": "after/product-kit/1440: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7744 dark=0.0345"
+    },
+    {
+      "name": "after/kit-preview/390: light and dark screenshots differ",
+      "pass": true,
+      "detail": "a7d673d1ca != ef4f9b8247"
+    },
+    {
+      "name": "after/kit-preview/390: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.6888 dark=0.0851"
+    },
+    {
+      "name": "after/kit-preview/768: light and dark screenshots differ",
+      "pass": true,
+      "detail": "110fd7797a != 9292754702"
+    },
+    {
+      "name": "after/kit-preview/768: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7593 dark=0.0426"
+    },
+    {
+      "name": "after/kit-preview/1024: light and dark screenshots differ",
+      "pass": true,
+      "detail": "802f13fe6f != 3afa72ca41"
+    },
+    {
+      "name": "after/kit-preview/1024: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7561 dark=0.0453"
+    },
+    {
+      "name": "after/kit-preview/1440: light and dark screenshots differ",
+      "pass": true,
+      "detail": "94f55d2a1b != 2782351db6"
+    },
+    {
+      "name": "after/kit-preview/1440: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.7746 dark=0.0342"
+    },
+    {
+      "name": "after/preview-default/390: light and dark screenshots differ",
+      "pass": true,
+      "detail": "266cd51947 != a7c89a87b7"
+    },
+    {
+      "name": "after/preview-default/390: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8011 dark=0.0259"
+    },
+    {
+      "name": "after/preview-default/768: light and dark screenshots differ",
+      "pass": true,
+      "detail": "e2f39781f5 != 23fb9547bc"
+    },
+    {
+      "name": "after/preview-default/768: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.81 dark=0.0151"
+    },
+    {
+      "name": "after/preview-default/1024: light and dark screenshots differ",
+      "pass": true,
+      "detail": "2a47093e61 != 5fa1cd7d03"
+    },
+    {
+      "name": "after/preview-default/1024: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8176 dark=0.0168"
+    },
+    {
+      "name": "after/preview-default/1440: light and dark screenshots differ",
+      "pass": true,
+      "detail": "35179d8449 != 609ad2df41"
+    },
+    {
+      "name": "after/preview-default/1440: light is brighter than dark",
+      "pass": true,
+      "detail": "light=0.8182 dark=0.0129"
+    },
+    {
+      "name": "matrix pairs complete (32 before/after pairs)",
+      "pass": true,
+      "detail": "pairs=32"
+    },
+    {
+      "name": "pixel-diff accounting recorded for every pair (changed + identical = 32)",
+      "pass": true,
+      "detail": "changed=26 identical=6"
+    },
+    {
+      "name": "appNativeShell: usesNativeShell",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "appNativeShell: contentModeFill",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "appNativeShell: nativeGlassFalse",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "appNativeShell: forceMobileRule",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "appNativeShell: appearanceToggle",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "appNativeShell: secondaryNavOnlySettings",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "appNativeShell: noOldSystemBar",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "appNativeShell: noRemovedContentMode",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "kitAppShell: galleryContentModeFill",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "kitAppShell: galleryNoFullBleed",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "kitAppShell: galleryCaptionLabels",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "kitAppShell: previewContentModeFill",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "kitAppShell: previewNoFullBleed",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "kitAppShell: previewStatusSlots",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "sgAsIs: version",
+      "pass": true,
+      "detail": "2.1.0"
+    },
+    {
+      "name": "sgAsIs: nativeFillTestID",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "sgAsIs: shellCorePresent",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "sgAsIs: noFullBleedTestID",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "sgAsIs: windowControlsHelper",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "sgAsIs: hudExports",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "before product bundle carries the old v1.11.1 marker (sg-shell-fullbleed) and lacks v2.1.0 markers",
+      "pass": true,
+      "detail": "{\"sg-shell-fullbleed\":1,\"sg-shell-fill\":0,\"minimizeWindow\":0,\"windowControl\":1,\"native-mobile-ramp\":1,\"native-more-grabber\":1,\"hud-fill\":0,\"signal-soft\":0,\"blur(30px) saturate(168%)\":0}"
+    },
+    {
+      "name": "after product bundle carries the v2.0/2.1 markers (sg-shell-fill, caption labels, HUD tokens) and no sg-shell-fullbleed",
+      "pass": true,
+      "detail": "{\"sg-shell-fullbleed\":0,\"sg-shell-fill\":1,\"minimizeWindow\":7,\"windowControl\":2,\"native-mobile-ramp\":1,\"native-more-grabber\":1,\"hud-fill\":2,\"signal-soft\":2,\"blur(30px) saturate(168%)\":0}"
+    },
+    {
+      "name": "before kit bundle carries sg-shell-fullbleed and lacks v2.1.0 markers",
+      "pass": true,
+      "detail": "{\"sg-shell-fullbleed\":1,\"sg-shell-fill\":0,\"minimizeWindow\":0,\"windowControl\":0,\"native-mobile-ramp\":0,\"native-more-grabber\":0,\"hud-fill\":0,\"signal-soft\":0,\"blur(30px) saturate(168%)\":0}"
+    },
+    {
+      "name": "after kit bundle carries sg-shell-fill + v2.1.0 markers and no sg-shell-fullbleed",
+      "pass": true,
+      "detail": "{\"sg-shell-fullbleed\":0,\"sg-shell-fill\":1,\"minimizeWindow\":3,\"windowControl\":1,\"native-mobile-ramp\":0,\"native-more-grabber\":0,\"hud-fill\":2,\"signal-soft\":2,\"blur(30px) saturate(168%)\":0}"
+    },
+    {
+      "name": "changed files covered (UNCOVERED=0)",
+      "pass": true,
+      "detail": "0 uncovered (74 changed files)"
+    },
+    {
+      "name": "source tree clean at capture",
+      "pass": true,
+      "detail": "no tracked changes"
+    }
+  ],
+  "residuals": {
+    "overclaimNote": "Visual rows point at the best-matching captured pair. The P1 fix round 1 LedgerSheet diff override is not part of the 32-cell static matrix (interaction dialog); it is covered by the real browser geometry test groups-ledger.web.test.tsx and the TUI ledger case."
+  }
+}

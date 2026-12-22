@@ -710,6 +710,13 @@ jobs:
         # assertions would otherwise run only on a developer's headless host.
         # Run this one file headless once so the regression gate is real in CI.
         run: cd web && nsh test src/ui/kit/components/toolbar-followup.test.tsx
+      - name: headless LedgerSheet ScrollArea geometry gate (extras)
+        # PR #579 review P1: the books ledger diff ScrollArea root is a row
+        # (viewport + 12 pt `-bar` gutter). The TUI shards have no layout tree
+        # and skip this case; run it headless once so the row geometry,
+        # containment and the negative control against a caller flexDirection
+        # override are real in CI.
+        run: cd web && nsh test src/screens/books/groups-ledger.web.test.tsx
 
   kit:
     # Issue #445: `web/tsconfig.json` excludes `kit/**` (it must never pull the

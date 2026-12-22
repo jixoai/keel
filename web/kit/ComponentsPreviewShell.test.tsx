@@ -11,15 +11,15 @@ import { expect, open, test } from "nsh/test";
 
 const shell = (app: Awaited<ReturnType<typeof open>>) => ({
   shells: app.count("id:sg-shell"),
-  fullBleed: app.shows("id:sg-shell-fullbleed"),
+  fill: app.shows("id:sg-shell-fill"),
   outerScroll: app.shows("id:sg-shell-scroll"),
   native: app.shows("id:native-shell"),
 });
 
-test("TUI: default preview is one full-bleed AppShell around the review surface", async () => {
+test("TUI: default preview is one fill AppShell around the review surface", async () => {
   const app = await open("./ComponentsPreviewHarness.tsx", { width: 1440, height: 900 });
   await app.waitFor("id:sg-shell");
-  expect(shell(app)).toEqual({ shells: 1, fullBleed: true, outerScroll: false, native: false });
+  expect(shell(app)).toEqual({ shells: 1, fill: true, outerScroll: false, native: false });
   const page = app.texts().join("\n");
   expect(page).toContain("Components Preview");
   for (const label of ["全部", "Pages · 页面", "Composites · 复合组件", "Components · 组件"]) expect(page).toContain(label);
@@ -32,13 +32,13 @@ test("TUI: default preview is one full-bleed AppShell around the review surface"
   await app.press("label:Pages · 页面");
   await app.waitFor("id:preview-entry-card-Conversation");
   expect(app.texts().join("\n")).toContain("Conversation · page · page");
-  expect(shell(app)).toEqual({ shells: 1, fullBleed: true, outerScroll: false, native: false });
+  expect(shell(app)).toEqual({ shells: 1, fill: true, outerScroll: false, native: false });
 });
 
 test("TUI: ?mode=canvas is one AppShell and the rail section filters the canvas groups", async () => {
   const app = await open("./ComponentsPreviewCanvasHarness.tsx", { width: 1440, height: 900 });
   await app.waitFor("id:canvas-root");
-  expect(shell(app)).toEqual({ shells: 1, fullBleed: true, outerScroll: false, native: false });
+  expect(shell(app)).toEqual({ shells: 1, fill: true, outerScroll: false, native: false });
   expect(app.shows("id:canvas-group-jump-base")).toBe(true);
   expect(app.shows("id:canvas-group-jump-pages")).toBe(true);
 
@@ -46,5 +46,5 @@ test("TUI: ?mode=canvas is one AppShell and the rail section filters the canvas 
   await app.waitFor("id:canvas-group-jump-base", { state: "gone" });
   expect(app.shows("id:canvas-group-jump-pages")).toBe(true);
   expect(app.shows("id:canvas-group-jump-form")).toBe(false);
-  expect(shell(app)).toEqual({ shells: 1, fullBleed: true, outerScroll: false, native: false });
+  expect(shell(app)).toEqual({ shells: 1, fill: true, outerScroll: false, native: false });
 });

@@ -4,9 +4,12 @@ Executed in the B0 worktree on `origin/main` `82616bbc` (2026-12-20), with the
 then-pinned `third_party/nsh-solid-glass` at **`sg-v1.8.1`** (`312ad02`). The
 upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 (unchanged between `sg-v1.7.0` and `sg-v1.8.1`; also unchanged through pinned
-`sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.1`). The current pin is `sg-v1.11.1`
-(`fa024ff6…`, patch on v1.11.0; v1.11.0 additive on `sg-v1.10.1`); the baseline
-numbers below remain the B0 snapshot.
+`sg-v1.10.0`/`sg-v1.10.1`/`sg-v1.11.1`/`sg-v2.0.0`/`sg-v2.1.0`). The current
+pin is `sg-v2.1.0` (`a5e55c8d…`, additive on the breaking `sg-v2.0.0` shell
+unification; theme refreshed to stock v2.1.0); the baseline numbers below
+remain the B0 snapshot. On the sg-v2.1.0 tree the current counts are `clean —
+81 consumer files` under `web/src/ui/kit` and `clean — 433 consumer files`
+under `web`.
 
 ## Commands and observed results
 

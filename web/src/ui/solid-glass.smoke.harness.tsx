@@ -14,6 +14,10 @@ import {
   DataTable,
   DockArea,
   Drawer,
+  GlassSwitch,
+  InlineConfirm,
+  Waveform,
+  hudSurface,
   Editor,
   EmojiPicker,
   Menu,
@@ -66,6 +70,10 @@ function SolidGlassSmoke() {
         <Text>{`titleBar=${typeof TitleBar}`}</Text>
         <Text>{`menu=${typeof Menu}`}</Text>
         <Text>{`sgVersion=${SG_VERSION}`}</Text>
+        <GlassSwitch label="visible-switch-label" accessibilityLabel="smoke-switch-label" checked={false} onChange={() => {}} />
+        <Text>{`waveform=${typeof Waveform}`}</Text>
+        <Text>{`inlineConfirm=${typeof InlineConfirm}`}</Text>
+        <Text>{`hudSurface=${typeof hudSurface}`}</Text>
       </View>
     </Panel>
   );
