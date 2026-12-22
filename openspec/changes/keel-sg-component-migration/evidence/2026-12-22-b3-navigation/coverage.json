@@ -15108,7 +15108,12 @@
     "residualOwnerItems": [
       "Table's column-template contract remains Keel-owned layout logic (table-layout.ts + the wrapper). If a future screen needs sorting/selection/pinned columns/virtualization, migrate it to sg DataTable wholesale instead of extending the wrapper.",
       "Collapsible custom trigger rows lose their leading status marks (spinner/tone chip) in the transcript; a11y/vision review should confirm the text-only title remains legible at 390.",
-      "Tabs no longer reveals the selected board state tab on a deep link; the list is scrollable on phones. Owner may want an upstream selected-item reveal request."
+      "Tabs no longer reveals the selected board state tab on a deep link; the list is scrollable on phones. Owner may want an upstream selected-item reveal request.",
+      "P2 board-390: the #814 queue card is cut at the ScrollArea viewport edge (content is scrollable/reachable; no Keel style override added — the cut is at the viewport, not a row boundary). 768/1024/1440 are clean.",
+      "P2 kit Tabs demo no longer shows the old caller-owned 标签内容 panel: sg Tabs owns no content; caller-owned panels are shown in product (image aspect/count, task-panel) and covered by those tests.",
+      "Coverage note: the ScrollArea overlay thumb / model-picker fade state is not demonstrated in a static capture (no product fade remains; the thumb is exercised by scroll/TUI tests).",
+      "Coverage note: Segmented has no 390 long-option-list demo; the 9 product sites use short labels and the item testIDs/TUI tests cover selection.",
+      "Collapsible testID now lands on the disclosure panel (not the trigger); external automation must press by accessible label (label:高级 / label:详情). Recorded so automation does not regress."
     ],
     "overclaimNote": "Visual rows point at the best-matching captured pair. Bot detail/run/task-panel/teams routes, credential editor, model picker dialog, image/speech surfaces and the composer busy-mode tabs are not scripted in this matrix and are named exemptions with their TUI/web test proof.",
     "unreachableInCapture": [
@@ -15117,6 +15122,11 @@
       "session model picker dialog (interaction not scripted)",
       "image/speech surfaces (no fixture attachment/session of that kind)",
       "composer queue/guide Tabs (needs a busy run with options)"
+    ],
+    "reviewFixes": [
+      "board-task evidence now uses /board/812, where the CopyRow Collapsible really mounts (fixture lastError); all 8 cells differ and the new after image shows 查看原始错误.",
+      "kit components captured at 390/768/1024/1440 x light/dark; board-task, identity-create and session-list no longer share a pair.",
+      "CI regressions (board.web 3 / App.tui 2 / task-panel 1) fixed and proven green at the final code head."
     ]
   }
 }
