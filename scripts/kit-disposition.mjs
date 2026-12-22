@@ -24,8 +24,8 @@
 //      must be gone; a `migrating` module may still carry them.
 //
 // The retained/waiting registry is deliberately small and honest about the
-// pinned sg surface. On pinned sg-v2.1.0 the 5 retained modules have no direct
-// sg export (v2.1.0 adds no retained-item export). sg-v1.10.0+ exports
+// pinned sg surface. On pinned sg-v2.1.1 the 5 retained modules have no direct
+// sg export (v2.1.0/v2.1.1 add no retained-item export). sg-v1.10.0+ exports
 // NavStack/NavPage/createNavStack (not PageHeader), so `nav-stack` left this
 // registry with the sg-v1.10.1 pin bump (it is an ordinary module now: a
 // migration candidate, still not migrated).
@@ -54,20 +54,21 @@ const EXPECTED_MODULES = 47;
 const SOLID_GLASS_SPECIFIER = "../../solid-glass";
 
 /** Modules that keep their current implementation because the pinned sg
- * surface has no direct counterpart (sg-v2.1.0). Keyed by module slug. This
+ * surface has no direct counterpart (sg-v2.1.1). Keyed by module slug. This
  * is a registry, not a count: as upstream ships an export and the pin bumps,
  * remove the entry and the module becomes ordinary (component -> consumed /
  * migrating). `nav-stack` is the recorded example: sg-v1.10.0+ exports
  * NavStack/NavPage/createNavStack (no PageHeader), so the sg-v1.10.1 pin bump
  * removed it from this registry; it is now `migrating` (a migration
- * candidate, still not migrated by B1–B4). sg-v2.1.0 adds no export for any
- * of the 5 retained modules. */
+ * candidate, still not migrated by B1–B4). sg-v2.1.0 and the sg-v2.1.1 patch
+ * add no export for any of the 5 retained modules (RingMeter is a new HUD
+ * primitive, not a retained-item counterpart). */
 export const RETAINED = new Map([
-  ["input-group", "pinned sg-v2.1.0 has only the AI composer InputGroup (kit/ai.tsx), not a single-line form frame"],
-  ["item", "no matching export on pinned sg-v2.1.0"],
-  ["listbox", "no matching export on pinned sg-v2.1.0"],
-  ["password-input", "no matching export on pinned sg-v2.1.0"],
-  ["status", "no matching export on pinned sg-v2.1.0"],
+  ["input-group", "pinned sg-v2.1.1 has only the AI composer InputGroup (kit/ai.tsx), not a single-line form frame"],
+  ["item", "no matching export on pinned sg-v2.1.1"],
+  ["listbox", "no matching export on pinned sg-v2.1.1"],
+  ["password-input", "no matching export on pinned sg-v2.1.1"],
+  ["status", "no matching export on pinned sg-v2.1.1"],
 ]);
 
 /** Modules whose consume is scheduled later rather than in B1–B4's component
@@ -75,12 +76,12 @@ export const RETAINED = new Map([
  * overflow-menu dependency (the module imports the Solid Glass barrel for the
  * overflow menu and the section headings), so its disposition is `consumed`;
  * the published Toolbar family (Toolbar/ToolbarGroup/ToolbarSeparator +
- * MenuBar/MenuButton/Submenu, pinned sg-v2.1.0) still follows the pin as a
+ * MenuBar/MenuButton/Submenu, pinned sg-v2.1.0+) still follows the pin as a
  * separate migration and Keel drafts no duplicate.
  *
  * `combobox` waited here through B2 on upstream jixoai/nsh-solid-glass#115
  * (controlled query/filterable, free-text commit, prefix/suffix slots). That
- * additive parity shipped in pinned `sg-v2.1.0`, so `combobox` left this
+ * additive parity shipped in pinned `sg-v2.1.0` (and carried in sg-v2.1.1), so `combobox` left this
  * registry like `nav-stack` left RETAINED on its bump: it is now `migrating`
  * (a migration candidate) but NOT migrated here — `combobox.tsx` stays frozen
  * unchanged with its S2-A lint opt-out until a separate follow-up PR migrates

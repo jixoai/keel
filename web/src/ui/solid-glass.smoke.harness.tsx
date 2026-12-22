@@ -27,6 +27,7 @@ import {
   NavStack,
   Panel,
   RichEditor,
+  RingMeter,
   Scrollbar,
   SG_VERSION,
   SplitView,
@@ -35,6 +36,7 @@ import {
   Toolbar,
   UnifiedShell,
   createNavStack,
+  ringMeterTicks,
 } from "./solid-glass";
 
 function SolidGlassSmoke() {
@@ -74,6 +76,8 @@ function SolidGlassSmoke() {
         <Text>{`waveform=${typeof Waveform}`}</Text>
         <Text>{`inlineConfirm=${typeof InlineConfirm}`}</Text>
         <Text>{`hudSurface=${typeof hudSurface}`}</Text>
+        <Text>{`ringMeter=${typeof RingMeter}`}</Text>
+        <Text>{`ringMeterTicks=${typeof ringMeterTicks}`}</Text>
       </View>
     </Panel>
   );

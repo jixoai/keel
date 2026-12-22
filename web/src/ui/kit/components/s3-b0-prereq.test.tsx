@@ -2,7 +2,7 @@
 //
 // Mounts the pinned Solid Glass primitives directly (`harness-s3-b0-prereq.tsx`)
 // and pins what the pinned Solid Glass layer (B0 audited sg-v1.8.1; current
-// pin sg-v2.1.0) exposes as the stable test surface:
+// pin sg-v2.1.1) exposes as the stable test surface:
 //
 //   WITH testID: Input/Textarea/Select/Combobox (plus `-field` wrapper),
 //   Tabs, Empty, Skeleton — `id:` selectors stay valid.
