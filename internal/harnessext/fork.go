@@ -573,6 +573,13 @@ func (r *SubagentRunner) cancelOne(ctx context.Context, tenantID, sessionID uuid
 		r.auditCancel(ctx, tenantID, sessionID, result, reason)
 		return result, err
 	}
+	// The run is stopped (cancelled/cancelling) or was already terminal
+	// (settled): stop transient session resources (a pending BrowserPort
+	// needs_human lease renewal). An error or an "idle" queued run that no
+	// canceller stopped left the session alive, so keep its renewal.
+	if r.sessionStopped != nil && (result.Cancelled || result.Status == "settled") {
+		r.sessionStopped(tenantID.String(), sessionID.String())
+	}
 	if result.Cancelled {
 		r.update(sessionID, func(record *SubagentRecord) {
 			record.Status = "cancelled"

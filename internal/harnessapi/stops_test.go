@@ -567,3 +567,134 @@ func TestRunStopCancelsParentSessionDecisionAttributedToChildRun(t *testing.T) {
 		t.Fatalf("parent decision = %+v ok=%v, want cancelled", got, ok)
 	}
 }
+
+// TestStopRenewalsSeamNotifiesUniqueTargetSessions pins the durable-stop
+// completion seam: after a stop transaction settles a non-empty target set,
+// the server calls StopRenewals once per unique target session id. Pre-stop
+// failures (conflict, scope mismatch, missing request id, 404) and an
+// empty-target no-op never call it; the subagent cancel route includes its
+// child session.
+func TestStopRenewalsSeamNotifiesUniqueTargetSessions(t *testing.T) {
+	var (
+		mu    sync.Mutex
+		calls [][2]string
+	)
+	record := func(tenantID, sessionID string) {
+		mu.Lock()
+		calls = append(calls, [2]string{tenantID, sessionID})
+		mu.Unlock()
+	}
+	take := func() [][2]string {
+		mu.Lock()
+		defer mu.Unlock()
+		out := calls
+		calls = nil
+		return out
+	}
+	env := newStopEnv(t, func(cfg *Config) {
+		cfg.StopRenewals = record
+	})
+
+	// Session route with one pending target: one notification for that session.
+	session, card := env.newSession(t)
+	env.newRun(t, session, card)
+	if code, body := env.post(t, "/v1/sessions/"+session.String()+"/stop",
+		map[string]any{"requestId": "renewal-session"}); code != http.StatusOK || len(body.Targets) != 1 {
+		t.Fatalf("session stop = %d %+v", code, body)
+	}
+	got := take()
+	if len(got) != 1 || got[0] != [2]string{env.tenant.String(), session.String()} {
+		t.Fatalf("session stop renewals = %v, want one for %s", got, session)
+	}
+
+	// Replaying the same request is idempotent: the target set is refreshed and
+	// the (idempotent) seam runs again for the same unique session.
+	if code, body := env.post(t, "/v1/sessions/"+session.String()+"/stop",
+		map[string]any{"requestId": "renewal-session"}); code != http.StatusOK || len(body.Targets) != 1 {
+		t.Fatalf("session replay = %d %+v", code, body)
+	}
+	if got := take(); len(got) != 1 || got[0] != [2]string{env.tenant.String(), session.String()} {
+		t.Fatalf("session replay renewals = %v", got)
+	}
+
+	// Tenant route with two runs in one session and one run in another: two
+	// unique session notifications, never one per run.
+	sessionA, cardA := env.newSession(t)
+	env.newRun(t, sessionA, cardA)
+	env.newRun(t, sessionA, cardA)
+	sessionB, cardB := env.newSession(t)
+	env.newRun(t, sessionB, cardB)
+	if code, body := env.post(t, "/v1/tenants/"+env.tenant.String()+"/stop",
+		map[string]any{"requestId": "renewal-tenant"}); code != http.StatusOK || len(body.Targets) != 3 {
+		t.Fatalf("tenant stop = %d %+v", code, body)
+	}
+	got = take()
+	if len(got) != 2 {
+		t.Fatalf("tenant stop renewals = %v, want one per unique session", got)
+	}
+	seen := map[string]bool{}
+	for _, call := range got {
+		if call[0] != env.tenant.String() {
+			t.Fatalf("tenant stop renewal tenant = %q", call[0])
+		}
+		seen[call[1]] = true
+	}
+	if !seen[sessionA.String()] || !seen[sessionB.String()] {
+		t.Fatalf("tenant stop missed sessions: %v", got)
+	}
+
+	// Subagent cancel route: the child session is notified once.
+	parent, _ := env.newSession(t)
+	child, childCard := env.newSession(t)
+	env.newRun(t, child, childCard)
+	if err := env.st.RecordSubagentLink(env.ctx, store.SubagentLinkRow{
+		TenantID: env.tenant, SessionID: child, ParentSessionID: parent,
+		ModeID: "subagent", Depth: 1, MaxDepth: 4, MaxChildren: 8,
+	}); err != nil {
+		t.Fatalf("record child link: %v", err)
+	}
+	if code, body := env.post(t, "/v1/subagents/"+child.String()+"/cancel",
+		map[string]any{"requestId": "renewal-child"}); code != http.StatusOK || len(body.Targets) != 1 {
+		t.Fatalf("child cancel = %d %+v", code, body)
+	}
+	got = take()
+	if len(got) != 1 || got[0] != [2]string{env.tenant.String(), child.String()} {
+		t.Fatalf("child cancel renewals = %v, want one for %s", got, child)
+	}
+
+	// Pre-stop failures never notify: scope mismatch, missing request id,
+	// cross-route request-id conflict and unknown resource.
+	fresh, freshCard := env.newSession(t)
+	env.newRun(t, fresh, freshCard)
+	if code, errBody := env.postRaw(t, "/v1/sessions/"+fresh.String()+"/stop",
+		map[string]any{"requestId": "renewal-mismatch", "scope": "tenant"}); code != http.StatusBadRequest ||
+		errBody["code"] != "scope_route_mismatch" {
+		t.Fatalf("scope mismatch = %d %v", code, errBody)
+	}
+	if code, _ := env.postRaw(t, "/v1/sessions/"+fresh.String()+"/stop",
+		map[string]any{"scope": "session"}); code != http.StatusBadRequest {
+		t.Fatalf("missing request id = %d", code)
+	}
+	if code, errBody := env.postRaw(t, "/v1/sessions/"+fresh.String()+"/stop",
+		map[string]any{"requestId": "renewal-tenant"}); code != http.StatusConflict ||
+		errBody["code"] != "stop_request_conflict" {
+		t.Fatalf("request conflict = %d %v", code, errBody)
+	}
+	if code, _ := env.postRaw(t, "/v1/sessions/"+uuid.NewString()+"/stop",
+		map[string]any{"requestId": "renewal-missing"}); code != http.StatusNotFound {
+		t.Fatalf("unknown session = %d", code)
+	}
+	if got := take(); len(got) != 0 {
+		t.Fatalf("pre-stop failures notified renewals: %v", got)
+	}
+
+	// Empty-target no-op (session has no runs) never notifies.
+	empty, _ := env.newSession(t)
+	if code, body := env.post(t, "/v1/sessions/"+empty.String()+"/stop",
+		map[string]any{"requestId": "renewal-empty"}); code != http.StatusOK || len(body.Targets) != 0 {
+		t.Fatalf("empty stop = %d %+v", code, body)
+	}
+	if got := take(); len(got) != 0 {
+		t.Fatalf("empty-target stop notified renewals: %v", got)
+	}
+}

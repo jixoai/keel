@@ -748,3 +748,60 @@ func TestOwnerUpdateBotWithPermissionsNeedsGrantKey(t *testing.T) {
 		}
 	})
 }
+
+// TestBrowserToolRequiresBrowserUse pins S3.2 at the authorization seam: every
+// closed browser action requires browser.use, and a denial stops before the
+// backend could dispatch (the authorizer never calls the tool). A Harness
+// narrowing that drops browser.use is the same missing-key denial.
+func TestBrowserToolRequiresBrowserUse(t *testing.T) {
+	for _, action := range toolsurface.BrowserActions() {
+		t.Run(action, func(t *testing.T) {
+			fake := &fakeAccess{principal: access.Principal{TenantID: testTenant, AccountID: testAccount, BotID: "bot-1"}}
+			auth := newTestAuthorizer(t, fake)
+			args := `{"action":"` + action + `"}`
+			if err := auth.AuthorizeToolCall(context.Background(), testScope, call("browser", args)); err != nil {
+				t.Fatalf("browser.%s grant refused: %v", action, err)
+			}
+			if len(fake.authorized) != 1 || fake.authorized[0].Key != access.KeyBrowserUse {
+				t.Fatalf("authorize calls = %+v, want one browser.use decision", fake.authorized)
+			}
+			if fake.authorized[0].Resource.Type != "session" || fake.authorized[0].Resource.ID != testSession.String() {
+				t.Fatalf("resource = %+v, want ambient session", fake.authorized[0].Resource)
+			}
+		})
+	}
+
+	// Missing browser.use (or Harness narrowing) denies before the backend runs.
+	args := `{"action":"open","url":"https://example.test/"}`
+	fake := &fakeAccess{
+		principal: access.Principal{TenantID: testTenant, AccountID: testAccount, BotID: "bot-1"},
+		decisions: map[string]access.Decision{
+			access.KeyBrowserUse + "/" + testSession.String(): {
+				Allow: false, Key: access.KeyBrowserUse, Reason: access.ReasonMissingKey,
+				Detail: "harness holds no browser.use",
+			},
+		},
+	}
+	auth := newTestAuthorizer(t, fake)
+	refusal := wantAccessError(t, auth.AuthorizeToolCall(context.Background(), testScope, call("browser", args)),
+		agent.ToolAccessPermissionDenied)
+	if refusal.Key != access.KeyBrowserUse || refusal.Reason != "missing_key" {
+		t.Fatalf("refusal = %+v", refusal)
+	}
+	if len(fake.audits) != 0 {
+		t.Fatalf("a denied browser call was audited as accepted: %+v", fake.audits)
+	}
+
+	// An unknown/omitted action on the known browser tool still needs the
+	// fail-closed base key browser.use; it cannot probe for free.
+	for _, raw := range []string{`{"action":"bogus"}`, `{}`} {
+		probe := &fakeAccess{principal: access.Principal{TenantID: testTenant, AccountID: testAccount, BotID: "bot-1"}}
+		probeAuth := newTestAuthorizer(t, probe)
+		if err := probeAuth.AuthorizeToolCall(context.Background(), testScope, call("browser", raw)); err != nil {
+			t.Fatalf("browser probe %s refused: %v", raw, err)
+		}
+		if len(probe.authorized) != 1 || probe.authorized[0].Key != access.KeyBrowserUse {
+			t.Fatalf("browser probe %s = %+v, want browser.use", raw, probe.authorized)
+		}
+	}
+}

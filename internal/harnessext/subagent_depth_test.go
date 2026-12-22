@@ -788,3 +788,80 @@ func TestSubagentToolEntrySharesDepthGuard(t *testing.T) {
 		t.Fatalf("tool refusal created %d sessions", h.gate.count()-before)
 	}
 }
+
+// TestSubagentCancelStopsSessionRenewalOncePerStoppedSession pins the
+// SessionStopped seam: CancelSubtree notifies once for the root and each
+// cancelled/settled descendant, and not for a queued run with no active
+// attempt that no canceller stopped (idle).
+func TestSubagentCancelStopsSessionRenewalOncePerStoppedSession(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		stopped []string
+	)
+	record := func(tenantID, sessionID string) {
+		mu.Lock()
+		defer mu.Unlock()
+		stopped = append(stopped, tenantID+"/"+sessionID)
+	}
+	take := func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		out := stopped
+		stopped = nil
+		return out
+	}
+	h := newDepthHarness(t, intPtr(3), func(opts *harnessext.SubagentOptions) {
+		opts.SessionStopped = record
+	})
+	control := harnessext.NewRunControlWithCanceller(pendingRuns{}, &recordingCanceller{}, testLogger())
+	h.runner = harnessext.NewSubagentRunner(harnessext.SubagentOptions{
+		Gate: h.gate, Edge: h.kern, Events: h.kern, Runs: pendingRuns{}, Control: control,
+		Logger: testLogger(), MaxDepth: intPtr(3), SessionStopped: record,
+	})
+	child := h.spawn(t, h.root, harnessext.SpawnRequest{})
+	grandchild := h.spawn(t, uuid.MustParse(child.SessionID), harnessext.SpawnRequest{})
+	result, err := h.runner.CancelSubtree(context.Background(), h.tenant, h.root, "test")
+	if err != nil {
+		t.Fatalf("cancel subtree: %v", err)
+	}
+	if len(result.CancelledIDs) != 3 {
+		t.Fatalf("cancelled ids = %v, want root+child+grandchild", result.CancelledIDs)
+	}
+	got := take()
+	want := map[string]bool{
+		h.tenant.String() + "/" + h.root.String():      true,
+		h.tenant.String() + "/" + child.SessionID:      true,
+		h.tenant.String() + "/" + grandchild.SessionID: true,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("session stopped calls = %v, want each of %v once", got, want)
+	}
+	for _, id := range got {
+		if !want[id] {
+			t.Fatalf("unexpected session stopped call %q", id)
+		}
+		delete(want, id)
+	}
+
+	// A queued run no canceller stops answers "idle": the session was not
+	// stopped, so the renewal hook must not fire.
+	h2 := newDepthHarness(t, intPtr(3), func(opts *harnessext.SubagentOptions) {
+		opts.SessionStopped = record
+	})
+	h2.runner = harnessext.NewSubagentRunner(harnessext.SubagentOptions{
+		Gate: h2.gate, Edge: h2.kern, Events: h2.kern, Runs: pendingRuns{},
+		Control: harnessext.NewRunControl(pendingRuns{}, testLogger()),
+		Logger:  testLogger(), MaxDepth: intPtr(3), SessionStopped: record,
+	})
+	h2.spawn(t, h2.root, harnessext.SpawnRequest{})
+	result, err = h2.runner.CancelSubtree(context.Background(), h2.tenant, h2.root, "test")
+	if err != nil {
+		t.Fatalf("idle subtree cancel: %v", err)
+	}
+	if len(result.FailedIDs) != 2 || len(result.CancelledIDs) != 0 {
+		t.Fatalf("idle subtree = %+v, want no cancelled ids", result)
+	}
+	if got := take(); len(got) != 0 {
+		t.Fatalf("idle cancel notified session stopped: %v", got)
+	}
+}

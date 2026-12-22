@@ -263,6 +263,11 @@ BrowserPort v1 复用同一份 `keel.invocation` 信封，但它是**独立的�
 - 生产默认绑定 fail-closed port（每个命令 `adapter_unavailable`）；in-process mock 只在
   `KEEL_BROWSER_PORT_MOCK` 开发/测试开关下绑定。真实 adapter 是静态装配的，没有动态
   browser-adapter 插件加载；BU adapter 是后续工作，契约不暴露 Omni 命令名。
+- 模型侧的 `browser` 工具是**宿主运行时的产品扩展**（`ExtraTools` 中与 `owner`、`sandbox`
+  并列，受 `browser.use` 与 Bot Harness 白名单门控），不是 sidecar 提供的插件工具；它走宿主
+  共享执行器与可信会话 principal，不依赖 BrowserPort sidecar 清单。`keel.browser-use` 仍是
+  未合并且不是模型面，in-process 插件发布名为 `browser` 的工具会在装配时与产品扩展重名而
+  被拒绝（fail closed）。
 - 命令/结果/租约/journal/审计的完整契约见站点
   [`site/docs/harness/browser-port.md`](../site/docs/harness/browser-port.md)；Lens 集成与
   issue #4 处置见 [`docs/LENS-BROWSER-INTEGRATION.md`](LENS-BROWSER-INTEGRATION.md)，bid pack

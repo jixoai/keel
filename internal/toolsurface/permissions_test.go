@@ -14,9 +14,9 @@ func TestPermissionCatalogIsComplete(t *testing.T) {
 		t.Fatal("permission catalog is empty")
 	}
 	// The eleven builtin tools, the six model tools built by mediawiring,
-	// the two super-agent worker tools, the owner administration tool and the
-	// sandbox device tool (product extras).
-	for _, tool := range append(BuiltinNames(), ImageGenerate, VideoGenerate, SpeechTTS, SpeechSTT, DecisionAsk, VisionGround, Report, Ask, Owner, Sandbox) {
+	// the two super-agent worker tools, and the owner, sandbox and browser
+	// product extras.
+	for _, tool := range append(BuiltinNames(), ImageGenerate, VideoGenerate, SpeechTTS, SpeechSTT, DecisionAsk, VisionGround, Report, Ask, Owner, Sandbox, Browser) {
 		found := false
 		for _, entry := range ToolPermissionManifest() {
 			if entry.Tool == tool {
@@ -86,6 +86,26 @@ func TestRequiredKeyMapping(t *testing.T) {
 		{Owner, ActionListBots, access.KeyBotRead},
 		{Owner, ActionListTeams, access.KeyTeamBotRead},
 		{Owner, ActionConfigureCU, access.KeyCUConfigure},
+		// Every browser action maps to browser.use, including an unknown or
+		// omitted action (fail-closed base key so the tool's own unknown_action
+		// error reaches the model).
+		{Browser, BrowserActionOpen, access.KeyBrowserUse},
+		{Browser, BrowserActionRead, access.KeyBrowserUse},
+		{Browser, BrowserActionSnapshot, access.KeyBrowserUse},
+		{Browser, BrowserActionClick, access.KeyBrowserUse},
+		{Browser, BrowserActionFill, access.KeyBrowserUse},
+		{Browser, BrowserActionPress, access.KeyBrowserUse},
+		{Browser, BrowserActionScroll, access.KeyBrowserUse},
+		{Browser, BrowserActionWaitFor, access.KeyBrowserUse},
+		{Browser, BrowserActionUpload, access.KeyBrowserUse},
+		{Browser, BrowserActionDownload, access.KeyBrowserUse},
+		{Browser, BrowserActionScreenshot, access.KeyBrowserUse},
+		{Browser, BrowserActionGetState, access.KeyBrowserUse},
+		{Browser, BrowserActionResume, access.KeyBrowserUse},
+		{Browser, BrowserActionRelease, access.KeyBrowserUse},
+		{Browser, BrowserActionClose, access.KeyBrowserUse},
+		{Browser, "bogus", access.KeyBrowserUse},
+		{Browser, "", access.KeyBrowserUse},
 		// An unknown or omitted action on a known aggregate tool falls back to
 		// the tool's base key so the tool's own unknown_action error reaches the
 		// model.

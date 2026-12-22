@@ -18,18 +18,24 @@ use BrowserPort; issue `jixoai/keel#565` records that the BU adapter
 `feat/fde2e-bu-cu-plugins` (`429b83fe`, not an ancestor of `main`) as a Node
 sidecar over the Omni bridge.
 
-This change plans the model surface over the existing BrowserPort contract. It
-started planning-only (no product code, no wire contract, no plugin, no UI);
-S1 is now implemented dark (shared host executor, host BrowserPort runtime,
-canonical binding resolver, needs_human-only heartbeat renewal), while S2/S3
-(tool surface, permission key, model backend) are not implemented.
+This change implements the model surface over the existing BrowserPort contract.
+It started planning-only (no product code, no wire contract, no plugin, no UI);
+S1 is implemented and landed dark (shared host executor, host BrowserPort
+runtime, canonical binding resolver, needs_human-only heartbeat renewal), and
+S2 (tool surface, `browser.use` key, model backend), S3 (tests/evidence) and
+S4 (docs) are implemented on `feat/565-s2-browser-tool` (PR #581). S5 (BU
+adapter binding, journal HTTP read routes, browser UI) remains out of scope
+and unimplemented.
 
 ## What Changes
 
-Planning history plus S1 implementation. The design fixes the surface entry,
+Planning history plus S1–S4 implementation. The design fixes the surface entry,
 schema, identity/default binding, permissions, fail-closed behavior,
 audit/journal semantics, dependency ordering and test/evidence plan; S1 has
-landed dark without wiring the model tool.
+landed dark and S2–S4 (tool surface, permission key, model backend, tests and
+docs) are implemented on `feat/565-s2-browser-tool` (PR #581), while S5
+(real adapter binding, journal HTTP read routes, browser UI) remains out of
+scope.
 
 ### 1. Model-facing entry: product-extra aggregate tool `browser`
 
@@ -105,7 +111,9 @@ landed dark without wiring the model tool.
   first.
 - Slices S1 (host runtime/executor + default binding + lease renewal), S2
   (tool surface + permission key/display set + backend), S3 (tests/evidence),
-  S4 (docs). No slice touches `web/src/screens/board/*` or
+  S4 (docs). S1–S4 are implemented (S1 merged dark; S2–S4 in PR #581, on
+  `feat/565-s2-browser-tool`); S5 remains unimplemented. No slice touches
+  `web/src/screens/board/*` or
   `web/src/ui/kit/components/{select,switch,checkbox,textarea}.tsx`; the only
   `web/` files in scope are the permission display catalogue/locales/fixture
   set required by the key addition (S2) and its TUI catalogue test.
@@ -115,8 +123,8 @@ landed dark without wiring the model tool.
 - No BrowserPort wire/contract change; no new command; no plugin branch merge;
   no new UI; no new HTTP route; no product implementation in the planning PR.
   S1 (already landed dark) adds only the shared host executor/runtime/binding
-  seam and renewal; S2 adds the tool surface, permission key and model
-  backend.
+  seam and renewal; S2–S4 (PR #581) add the tool surface, permission key,
+  model backend, tests and docs.
 
 ## Capabilities
 
@@ -155,8 +163,9 @@ adds the new capability's delta only.
 
 ## Impact
 
-- Planning files only under `openspec/changes/keel-model-browser-tool/`.
-- Implementation will touch `internal/browserport` (host executor), `cmd/keel`
+- Planning files under `openspec/changes/keel-model-browser-tool/`; S1–S4
+  implementation landed as described below.
+- Implementation touches `internal/browserport` (host executor), `cmd/keel`
   (`browser_port*.go`, `browser_tool.go`, `serve.go` ExtraTools wiring),
   `internal/toolsurface` (`browser.go`, `permissions.go`,
   `permissions_test.go`), `internal/access` (`keys.go`, `builtin.go`,

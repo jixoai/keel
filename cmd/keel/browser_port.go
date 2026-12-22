@@ -337,6 +337,22 @@ func (r *browserPortRuntime) StopSessionRenewals(tenantID, sessionID string) {
 	r.executor.StopSessionRenewals(tenantID, sessionID)
 }
 
+// browserPortStopRenewals returns the nil-safe callback production
+// termination paths (durable stops, sub-agent cancels, superagent CancelTree)
+// share: it resolves the host BrowserPort runtime lazily through the holder and
+// stops pending needs_human renewal for the closed session. A nil holder or nil
+// runtime is a no-op.
+func browserPortStopRenewals(holder *browserRuntimeHolder) func(tenantID, sessionID string) {
+	return func(tenantID, sessionID string) {
+		if holder == nil {
+			return
+		}
+		if runtime := holder.browserPortRuntime(); runtime != nil {
+			runtime.StopSessionRenewals(tenantID, sessionID)
+		}
+	}
+}
+
 // Close stops every pending needs_human renewal. The host close path calls it.
 func (r *browserPortRuntime) Close() {
 	if r == nil || r.executor == nil {

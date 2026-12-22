@@ -166,6 +166,10 @@ export const CAPABILITIES: CapabilitySpec[] = [
   // screen frame and spends a configured vision provider. It is the
   // session-scoped tool key, separate from media.invoke/model.invoke.
   spec("vision.ground", "视觉定位", "high"),
+  // Model-facing browser tool (change keel-model-browser-tool): drives a real
+  // logged-in browser profile through the closed BrowserPort action set; one
+  // high-risk tenant-level key covers all 15 actions.
+  spec("browser.use", "使用浏览器", "high", TENANT_SCOPES),
 ];
 
 const byKey = new Map(CAPABILITIES.map((entry) => [entry.key, entry]));
@@ -239,6 +243,7 @@ const DOMAIN_ORDER: Array<{ id: string; label: string; icon: string }> = [
   { id: "approval", label: "审批", icon: "check" },
   { id: "decision", label: "决策", icon: "brain" },
   { id: "vision", label: "视觉", icon: "eye" },
+  { id: "browser", label: "浏览器", icon: "external" },
 ];
 
 const domainIndex = new Map(DOMAIN_ORDER.map((domain, index) => [domain.id, index]));

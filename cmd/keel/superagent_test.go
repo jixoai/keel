@@ -60,3 +60,36 @@ func TestSuperagentToolBackendFailsClosedWithoutOrchestrator(t *testing.T) {
 		t.Fatalf("err = %v, want superagent_unavailable", err)
 	}
 }
+
+// TestSuperagentCancelTreeStopsSessionRenewal pins the superagent cancellation
+// seam: a cancelled worker tree notifies StopRenewals for the stopped root and
+// each cancelled/settled descendant, and a nil runner still notifies the root
+// session it was asked to cancel.
+func TestSuperagentCancelTreeStopsSessionRenewal(t *testing.T) {
+	var calls []string
+	record := func(tenantID, sessionID string) {
+		calls = append(calls, tenantID+"/"+sessionID)
+	}
+	tenantID, root := uuid.New(), uuid.New()
+	// Nil runner: the seam still stops the named root session.
+	calls = nil
+	if err := (superagentTreeCanceller{stopRenewals: record}).CancelTree(context.Background(), tenantID, root, "stop"); err != nil {
+		t.Fatalf("nil runner cancel: %v", err)
+	}
+	if len(calls) != 1 || calls[0] != tenantID.String()+"/"+root.String() {
+		t.Fatalf("nil runner renewals = %v, want one for %s", calls, root)
+	}
+	// Real runner with an already-settled session: CancelSubtree reports the
+	// root as settled and the tree seam stops renewal for it once.
+	calls = nil
+	runner := harnessext.NewSubagentRunner(harnessext.SubagentOptions{
+		Control: harnessext.NewRunControl(statusReader{status: "cancelled"}, discardLogger()),
+		Logger:  discardLogger(),
+	})
+	if err := (superagentTreeCanceller{runner: runner, stopRenewals: record}).CancelTree(context.Background(), tenantID, root, "stop"); err != nil {
+		t.Fatalf("settled cancel: %v", err)
+	}
+	if len(calls) != 1 || calls[0] != tenantID.String()+"/"+root.String() {
+		t.Fatalf("settled renewals = %v, want one for %s", calls, root)
+	}
+}

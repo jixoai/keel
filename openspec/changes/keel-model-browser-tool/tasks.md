@@ -3,11 +3,11 @@
 Issue jixoai/keel#565 (Void confirmed on jixoai/fde2e-void#50 that its V1 story
 needs a Keel-side model-facing `browser` tool with a closed schema, default
 profile binding and permission key). This change started as **planning only**
-(section 0 below records that history). **Current state: S1 is implemented and
-landed dark — the shared host executor, host BrowserPort runtime, canonical
-binding resolver and needs_human-only heartbeat renewal exist, and the model
-tool is not wired. S2/S3 (tool surface, `browser.use` key, model backend) are
-not implemented.** Nothing is merged and #565 is not closed.
+(section 0 below records that history). **Current state: S1 landed dark and
+S2 (tool surface, `browser.use` key, model backend), S3 tests/evidence and S4
+docs are implemented on `feat/565-s2-browser-tool`; S5 (BU adapter, journal
+HTTP read routes, UI) remains out of scope and unshipped.** Nothing is merged
+and #565 is not closed.
 
 ## 0. Planning (this change; historical)
 
@@ -102,8 +102,9 @@ fail-closed.
       `adapter_unavailable` for all 15 commands. Production run/session cancel
       stops pending renewal through `newSessionCancelFunc` (`cancelFn` in
       `cmd/keel/serve.go`) after a successful `CancelSubtree`; durable stop
-      routes (`Stops`/`StopLocal`) do not go through `cancelFn` and are left
-      for S2 (`StopSessionRenewals` call there).
+      routes (`Stops`/`StopLocal`) did not go through `cancelFn` in S1 and
+      were left for S2 — S2 wired them through the harnessapi `StopRenewals`
+      seam (see S2.6 evidence; historical S1 note kept).
 - [x] S1.3 Add a `BrowserBindingResolver` seam with the canonical default:
       profile key `default`, `accountRef = "keel-account:" +
       accountId`, `profileRef = "keel-profile:" + accountId + ":default"`.
@@ -137,14 +138,16 @@ fail-closed.
       seam (`cancelFn`, built by `newSessionCancelFunc` in `cmd/keel/serve.go`)
       calls `browserPortHost.StopSessionRenewals` after a successful subtree
       cancel; durable stop routes (`Stops`/`StopLocal`) are a separate
-      harnessapi path and are not wired to renewal stop in S1 — tracked for S2.
+      harnessapi path and were not wired to renewal stop in S1 — wired in S2
+      through the harnessapi `StopRenewals` seam (`executeStop` + subagent
+      cancel; test `TestBrowserPortDurableStopStopsPendingRenewal`).
       Also isolated the existing `TestStorageBindFlagsKeepWorking` fixture with
       `t.Chdir`/`KEEL_HOME` so `go test ./cmd/keel/...` never writes
       `.keel/storage-identity.json` into the source tree.
 
 ## S2. Tool surface, permission key and model backend
 
-- [ ] S2.1 Add `KeyBrowserUse = "browser.use"` in `internal/access/keys.go`
+- [x] S2.1 Add `KeyBrowserUse = "browser.use"` in `internal/access/keys.go`
       (`key(KeyBrowserUse, "Use the browser", RiskHigh, RelationNone,
       tenantScopes...)`) and `{Key: KeyBrowserUse, Scope: ScopeTenant}` to the
       `bot-operator` preset in `internal/access/builtin.go`; keep `viewer`/
@@ -160,7 +163,8 @@ fail-closed.
       keep the TUI catalogue test green
       (`web/src/screens/books/books.tui.test.tsx:206` derives the count from
       `CAPABILITIES.length`, so no hard-coded count edit is needed).
-- [ ] S2.2 Add `internal/toolsurface/browser.go`: `const Browser = "browser"`
+  - Evidence: `internal/access/keys.go` (`KeyBrowserUse`, high-risk tenant-level key), `internal/access/builtin.go` (`bot-operator` tenant grant; `super-admin`/`tenant-admin` inherit via `allKeysAt`), `internal/access/keys_test.go` (acceptance list + `wantCatalogSize = 79`), `internal/access/builtin_test.go` (`TestBrowserUseKeyAndPresetGrants`); web `permission-catalog.ts` (`spec("browser.use", "使用浏览器", "high", TENANT_SCOPES)` + `DOMAIN_ORDER` browser row), `web/locales/{en,zh-CN}.json` (`identity.domain.browser` / `identity.capability.browser_use`), `web/src/data/fixture-identity.ts` (`"browser.use": "tenant"`); `nsh check` pass, `fixture-identity.test.ts` 7/7, `permissions.test.ts` 7/7, `books.tui.test.tsx` 39/39 (count derived from `CAPABILITIES.length` = 79).
+- [x] S2.2 Add `internal/toolsurface/browser.go`: `const Browser = "browser"`
       (product extra, not in `BuiltinNames`), `browserActions` = the 15
       BrowserPort commands in contract order (`open`, `read`, `snapshot`,
       `click`, `fill`, `press`, `scroll`, `waitFor`, `upload`, `download`,
@@ -170,7 +174,8 @@ fail-closed.
       `owner.go:100-104`), `sequential: true`, `unknownToRun: false`, nil
       backend -> `not_wired`, description stating closed actions, trusted
       identity/refs, `needs_human`+`resume`, terminal `unknown_outcome`.
-- [ ] S2.3 Add the closed argument schema: per-command fields exactly equal to
+  - Evidence: `internal/toolsurface/browser.go` (`Browser`, `BrowserActions`, `BrowserBackend`, `NewBrowserTool`, `browserSchema`/`browserValidationSchema`, `sequential: true`, `unknownToRun: false`, nil backend -> `not_wired`); `internal/toolsurface/browser_test.go` (`TestBrowserToolSurfaceClosedContract`, `TestBrowserToolDescriptionAndActionsAreExact`).
+- [x] S2.3 Add the closed argument schema: per-command fields exactly equal to
       the BrowserPort args matrix (`wire.go:590-626`) plus `leaseId`; identity
       and ref fields (`accountRef`, `profileRef`, `tenantId`, `botId`,
       `accountId`, `sessionId`, `toolCallId`, `pluginId`) absent and rejected;
@@ -184,7 +189,8 @@ fail-closed.
       drive/UNC prefix), resolved by the adapter, never a host path. Supplying
       identity/ref keys or an out-of-matrix field is refused with the
       toolsurface `invalid_arguments` envelope before dispatch.
-- [ ] S2.4 Add permission rows: `Browser` in `knownToolActions()` with all 15
+  - Evidence: `internal/toolsurface/browser.go` (`ParseBrowserArgs`, `browserArgsAllowedFields`, `browserForbiddenFields`, bounds, `validBrowserFileRef`); `internal/toolsurface/browser_test.go` (`TestBrowserArgsClosedMatrix`, `TestBrowserArgsParsesTypedFields`).
+- [x] S2.4 Add permission rows: `Browser` in `knownToolActions()` with all 15
       actions and 15 `{Tool: Browser, Action: ..., Key: access.KeyBrowserUse}`
       rows in `toolPermissionCatalog` (`permissions.go:140-176`). Update
       `TestPermissionCatalogIsComplete` (`permissions_test.go:16-30`) to include
@@ -193,7 +199,8 @@ fail-closed.
       builtin-only domain catalog (`botteam/coherence.go:130-161`); owner edits
       with a product extra require an explicit grant
       (`cmd/keel/owner_tool.go:608-614,1420-1428`).
-- [ ] S2.5 Add `cmd/keel/browser_tool.go`: resolve run scope + session
+  - Evidence: `internal/toolsurface/permissions.go` (15 browser rows + `knownToolActions()` browser entry); `internal/toolsurface/permissions_test.go` (`TestPermissionCatalogIsComplete`, `TestRequiredKeyMapping` browser cases); `internal/toolauth/authorizer_test.go` (`TestBrowserToolRequiresBrowserUse`); botteam builtin-only catalog unchanged.
+- [x] S2.5 Add `cmd/keel/browser_tool.go`: resolve run scope + session
       principal + tool call id (`owner_tool.go:147-167`,
       `sandbox_tool.go:85-103`, `agentcore.ToolCallIDFromContext`); build
       `browserport.Invocation` (PluginID empty, Bot required); reject any
@@ -214,32 +221,36 @@ fail-closed.
       `profile_busy`/`lease_lost`); fail closed (`not_wired` /
       `adapter_unavailable`) when runtime/audit/journal/adapter is absent; do
       not expose a journal-read action.
-- [ ] S2.6 Register `toolsurface.NewBrowserTool(browserToolBackend)` in
+  - Evidence: `cmd/keel/browser_tool.go` (`browserToolBackend.Invoke`, `deriveRequestID`, `validBrowserCallToken`, `browserportArgs`, `browserProjection`, `browserToolErrorCode`, `browserErrorResult`); `cmd/keel/browser_tool_test.go` (`TestBrowserToolInvalidArgumentsRefusedBeforeDispatch`, `TestBrowserToolMissingExecutionContextFailsClosed`, `TestBrowserToolDefaultBindingAndLeaseLifecycle`, `TestBrowserToolAdapterUnavailableFailsClosed`, `TestBrowserToolNeedsHumanResumeAndProjection`, `TestBrowserToolUnknownOutcomeJournalledAndTerminal`, `TestBrowserToolWithholdsResultOnAuditFailure`, `TestBrowserToolWithholdsUnknownOutcomeWhenJournalCannotPersist`, `TestBrowserToolUnsafeToolCallIDFallsBackToGeneratedRequestID`, `TestBrowserToolAllFifteenActionsHappyPath`, `TestBrowserToolConformanceViaBackend`).
+- [x] S2.6 Register `toolsurface.NewBrowserTool(browserToolBackend)` in
       `cmd/keel/serve.go` `ExtraTools` beside `NewOwnerTool`/`NewSandboxTool`
-      (`serve.go:1517-1519`), with lazy runtime resolution because `ExtraTools`
-      is assembled before the plugin surface runtime exists (`serve.go:3762`).
+      (`serve.go:1528-1531`), with lazy runtime resolution because `ExtraTools`
+      is assembled before the plugin surface runtime exists (`serve.go:2772-2777`).
       Reserve `browser` as the product-extra name: an in-process plugin
       publishing `browser` is rejected at assembly as a duplicate
       (`pluginpkg/manifest.go:838-839`, `agenttool/registry.go:70-79`).
       `BuiltinNames()`/`BuiltinTools()` unchanged (11 builtins); manifest hash
       of the builtin set unchanged.
+  - Evidence: `cmd/keel/serve.go` (`opts.browserRuntime` holder at 1283-1286, `ExtraTools` registration at 1530-1532, runtime hand-off at 2783-2784; termination wiring at 2531, 2699, 2956); `cmd/keel/browser_tool.go` (`browserRuntimeHolder`); `cmd/keel/browser_port.go` (`browserPortStopRenewals`); `internal/harnessapi/stops.go` (`executeStop` StopRenewals seam) and `internal/harnessapi/stops_test.go` (`TestStopRenewalsSeamNotifiesUniqueTargetSessions`); `internal/harnessext/{subagent.go,fork.go}` (`SessionStopped`) and `internal/harnessext/subagent_depth_test.go` (`TestSubagentCancelStopsSessionRenewalOncePerStoppedSession`); `cmd/keel/browser_tool_stop_test.go` (`TestBrowserPortDurableStopStopsPendingRenewal` real durable stop -> no heartbeats, lease expires at TTL; `TestBrowserServeAssemblesBrowserRuntimeHolder` runServe fills the holder); `cmd/keel/superagent_test.go` (`TestSuperagentCancelTreeStopsSessionRenewal`); `cmd/keel/browser_tool_test.go` (`TestBrowserToolNotWiredWhenRuntimeAbsent`, `TestBrowserToolExtraRegistrationRejectsPluginBrowserTool` — duplicate `browser` plugin tool fails registry registration, builtin manifest hash unchanged, adding the extra changes it, 11 builtins).
 
 ## S3. Tests and evidence
 
-- [ ] S3.1 Surface/contract tests: `BuiltinNames` still 11; advertised enum is
+- [x] S3.1 Surface/contract tests: `BuiltinNames` still 11; advertised enum is
       exactly the 15 actions; unknown action returns `unknown_action` with
       `availableActions` and never calls the backend; fields outside an
       action's matrix return `invalid_arguments`; nil backend returns
       `not_wired`; sequential execution mode set; description names the closed
       set and human/unknown rules.
-- [ ] S3.2 Denial tests: model args with `accountRef`/`profileRef`/`tenantId`/
+  - Evidence: `internal/toolsurface/browser_test.go` (`TestBrowserToolSurfaceClosedContract`, `TestBrowserToolDescriptionAndActionsAreExact`).
+- [x] S3.2 Denial tests: model args with `accountRef`/`profileRef`/`tenantId`/
       `botId`/`accountId`/`sessionId`/`toolCallId`/`pluginId` return typed
       `invalid_arguments`, open no profile, write no adapter call; missing run
       scope/principal returns typed refusal; missing
       `browser.use` and Harness narrowing deny at toolauth before the backend
       (no adapter execution); `viewer`/`auditor` do not hold the key;
       super-admin/tenant-admin/bot-operator do.
-- [ ] S3.3 Default binding and lease tests: derived invocation carries
+  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolInvalidArgumentsRefusedBeforeDispatch`, `TestBrowserToolMissingExecutionContextFailsClosed`); `internal/toolauth/authorizer_test.go` (`TestBrowserToolRequiresBrowserUse`); `internal/access/builtin_test.go` (`TestBrowserUseKeyAndPresetGrants`).
+- [x] S3.3 Default binding and lease tests: derived invocation carries
       tenant/Bot/account/session/tool-call; default refs are exactly
       `keel-account:<accountId>` and `keel-profile:<accountId>:default`; two
       accounts derive distinct bindings; second open on same profile returns
@@ -253,13 +264,15 @@ fail-closed.
       `keel-account:<accountId>` / `keel-profile:<accountId>:default` (or
       resolve the canonical refs to those fixtures) instead of relying on the
       default config.
-- [ ] S3.4 Adapter-unavailable fail-closed test: with
+  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolDefaultBindingAndLeaseLifecycle` — foreign unknown lease is exactly `conflict`/`lease_lost`, stale lease `conflict`; `TestBrowserToolTwoAccountsDeriveDistinctBindings` — cross-account lease is exactly `permission_denied`/`policy_denied`; test mock `Bindings` use canonical `keel-account:<uuid>`/`keel-profile:<uuid>:default` refs; `TestBrowserToolUnsafeToolCallIDFallsBackToGeneratedRequestID` covers control-char and overlong tool call ids); `cmd/keel/browser_port.go` runtime binding seam (`ResolveBinding`).
+- [x] S3.4 Adapter-unavailable fail-closed test: with
       `BrowserPortMock=false` every action returns `outcome:"failed"`,
       `error.code:"adapter_unavailable"`, non-retryable, no evidence or lease,
       and writes the failed `browser_port.command` audit row; with
       `KEEL_BROWSER_PORT_MOCK=1` only dev/test fixtures succeed; production
       wiring never selects mock.
-- [ ] S3.5 BrowserPort outcome/evidence tests (mock + exported
+  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolAdapterUnavailableFailsClosed`); `cmd/keel/browser_port_runtime_test.go` (`TestBrowserPortHostRuntimeFailsClosedWithoutMock`).
+- [x] S3.5 BrowserPort outcome/evidence tests (mock + exported
       `browserporttest` conformance suite): happy paths for all 15 actions;
       evidence bounds/hashes/refs and fail-closed redaction (password, CSRF,
       cookie, bearer-shaped values absent; fill value not echoed; screenshot/
@@ -273,13 +286,15 @@ fail-closed.
       stops on `resume`/release/close/run termination, and an ordinary `open`
       abandoned without a human step expires at the 5 min idle TTL and frees
       the profile; heartbeat audit and lease expiry are covered.
-- [ ] S3.6 Audit tests: one `browser_port.command` row per call with all five
+  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolAllFifteenActionsHappyPath`, `TestBrowserToolEvidenceRedactionAndBounds`, `TestBrowserToolNeedsHumanResumeAndProjection`, `TestBrowserToolTimeoutAndCancelledMapToEnvelope`, `TestBrowserToolUnknownOutcomeJournalledAndTerminal`, `TestBrowserToolWithholdsUnknownOutcomeWhenJournalCannotPersist`, `TestBrowserToolNeedsHumanHeartbeatRenewalAndIdleExpiry`, `TestBrowserToolNeedsHumanRenewalStopsOnReleaseAndClose`, `TestBrowserToolNeedsHumanRenewalStopsOnSessionTermination`, `TestBrowserToolConformanceViaBackend`); `cmd/keel/browser_tool_stop_test.go` (`TestBrowserPortDurableStopStopsPendingRenewal`); S1 executor tests cover heartbeat audit/expiry and lease drain.
+- [x] S3.6 Audit tests: one `browser_port.command` row per call with all five
       identity fields, refs, command, outcome, error code, phase/attempted,
       duration, leaseId/journalId/requestId and the five evidence SHA-256
       digests; lease acquire/release/close rows; expiry sweep/drain; audit
       failure withholds the result; no page body/HTML/text/form value/blob ref/
       cookie/credential in any row.
-- [ ] S3.7 Verification commands: `go test` on affected packages
+  - Evidence: `cmd/keel/browser_tool_test.go` (`TestBrowserToolAuditRowsAreIdentifierOnly`, `TestBrowserToolWithholdsResultOnAuditFailure`, `TestBrowserToolWithholdsUnknownOutcomeWhenJournalCannotPersist`, `TestBrowserToolUnknownOutcomeJournalledAndTerminal`, `TestBrowserToolUnsafeToolCallIDFallsBackToGeneratedRequestID`); browserport audit/executor/wire audit tests.
+- [x] S3.7 Verification commands: `go test` on affected packages
       (`internal/browserport`, `internal/toolsurface`, `internal/access`,
       `internal/toolauth`, `cmd/keel`), `go vet` on those packages,
       `openspec validate keel-model-browser-tool --strict`, `git diff --check`,
@@ -287,19 +302,23 @@ fail-closed.
       permission-catalogue/TUI assertions for `permission-catalog.ts`,
       `fixture-identity.ts`, locales and `books.tui.test.tsx`). Record output
       in the implementation PR.
+  - Evidence: exact commands and output recorded in PR #581 body (Gates section); the gates marked pass there are the ones verified.
 
 ## S4. Documentation
 
-- [ ] S4.1 Update `site/docs/harness/browser-port.md` and the `zh` mirror
+- [x] S4.1 Update `site/docs/harness/browser-port.md` and the `zh` mirror
       (`site/docs/zh/harness/browser-port.md`) with the model-facing `browser`
       tool (closed schema, default profile binding, `browser.use`, fail-closed
       adapter note) while keeping BU adapter/journal-route limits accurate.
-- [ ] S4.2 Update `docs/LENS-BROWSER-INTEGRATION.md` §10 limits (model tool
+  - Evidence: `site/docs/harness/browser-port.md` §10 (status/limitations updated), `site/docs/zh/harness/browser-port.md` §10 mirror; `node site/scripts/check-citations.mjs` OK (1506), `node site/scripts/parity.mjs` OK.
+- [x] S4.2 Update `docs/LENS-BROWSER-INTEGRATION.md` §10 limits (model tool
       status) and `docs/PLUGIN-EXTENSIBILITY.md` §4.2 (the model tool is a
       host runtime product extra, not a sidecar; `keel.browser-use` remains
       unmerged/not the model surface).
-- [ ] S4.3 Keep the harness docs index/sidebar links valid (EN and zh) and the
+  - Evidence: `docs/LENS-BROWSER-INTEGRATION.md` §10 item 3 + §11 `browser_tool.go` reference; `docs/PLUGIN-EXTENSIBILITY.md` §4.2 bullet (product extra, `browser` name reserved, `keel.browser-use` unmerged).
+- [x] S4.3 Keep the harness docs index/sidebar links valid (EN and zh) and the
       citation pins current if the implementation changes cited lines.
+  - Evidence: `site/docs/harness/index.md` + `site/docs/zh/harness/index.md` rows updated; `cmd/keel/serve.go` line-number citations refreshed across `site/docs` and `site/citations.lock.json` rewritten (`--update` after verifying each moved line semantics); `parity.mjs` OK, `check-citations.mjs` OK (1506).
 
 ## S5. External follow-ups (not this change; do not claim delivered)
 
@@ -343,7 +362,7 @@ fail-closed.
 ## Out of scope
 
 - Product implementation in the planning phase (historical); S1 is now
-  implemented dark, while S2/S3 remain unimplemented.
+  implemented dark; S2 (tool surface, `browser.use` key, model backend), S3 tests and S4 docs are implemented on `feat/565-s2-browser-tool` (PR #581); S5 (BU adapter, journal HTTP read routes, UI) remains unimplemented.
 - BrowserPort v1 contract/wire/auth/secret changes; new commands; a model
   journal-read tool; new HTTP/CLI/UI routes.
 - BU adapter 5.1/5.2 implementation and journal HTTP read route wiring.

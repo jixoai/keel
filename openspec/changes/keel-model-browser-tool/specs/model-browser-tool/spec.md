@@ -143,8 +143,9 @@ evidence/result fields and the human/resume hint. It MUST omit
 
 #### Scenario: failed outcome carries a typed code
 - **WHEN** a command returns `failed` or `timeout`
-- **THEN** the result carries `error.code` from the closed error-code set and
-  `IsError` true in the toolsurface envelope
+- **THEN** the model result carries the closed BrowserPort error code in
+  `browserError.code` (and `browserCode`, `outcome`), the toolsurface envelope
+  `error.code` is the mapped toolsurface code, and `IsError` is true
 
 #### Scenario: identity refs are not echoed
 - **WHEN** any browser result is projected for the model
@@ -270,8 +271,10 @@ exported BrowserPort conformance suite before serving production commands.
 #### Scenario: production with no adapter bound
 - **WHEN** a model calls any `browser` action while `KEEL_BROWSER_PORT_MOCK` is
   unset and no real adapter is bound
-- **THEN** the result is `outcome:"failed"`, `error.code:"adapter_unavailable"`,
-  non-retryable, with no evidence or lease
+- **THEN** the toolsurface error envelope carries `error.code:"backend_error"`
+  (the mapped code) with `error.browserCode:"adapter_unavailable"` and
+  `error.browserError.code:"adapter_unavailable"`, the model result carries
+  `outcome:"failed"`, `retryable:false`, and no evidence or lease
 
 #### Scenario: mock is dev/test only
 - **WHEN** a test enables `KEEL_BROWSER_PORT_MOCK` with the deterministic mock
@@ -345,14 +348,18 @@ blob refs, cookies or credentials.
 ### Requirement: Slice scope MUST stay explicit and tracked
 
 The change MUST record its implementation state honestly: S1 landed dark, S2
-(tool surface, `browser.use` key, model backend) and S3 not implemented, no
-plugin branch merged, no issue edited, no `web/` file touched by S1, and
-`openspec validate keel-model-browser-tool --strict` passing.
+(tool surface, `browser.use` key, model backend), S3 tests/evidence and S4
+docs are implemented (PR #581, `feat/565-s2-browser-tool`), S5 follow-ups
+(real adapter binding, journal HTTP read routes, browser UI) remain
+unimplemented, no plugin branch is merged, no issue is edited (planning only
+touched planning files; S1 did not touch `web/`), and
+`openspec validate keel-model-browser-tool --strict` passes.
 
-#### Scenario: S1 landed dark, S2/S3 pending
+#### Scenario: S1-S4 implemented, S5 pending
 - **WHEN** this change's implementation state is reviewed
-- **THEN** S1 code exists and the S2/S3 surface, key and backend are absent;
-  strict validation passes and `git diff --check` is clean
+- **THEN** S1 code exists and the S2/S3 surface, key and backend exist on the
+  implementation branch, S5 is recorded as unimplemented, strict validation
+  passes and `git diff --check` is clean
 
 #### Scenario: implementation dependencies are explicit
 - **WHEN** the implementation slices are compared with the BrowserPort change

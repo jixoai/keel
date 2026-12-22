@@ -224,7 +224,12 @@ Issue #4 的剩余两项（离线队列、平台变更检测）是**有意的范
    `POST /v1/browser-port/v1/commands`。在路由接线前，Lens 不能通过 HTTP 读取 journal；
    只能依赖结果里的 `journalId` 与宿主服务层。
 2. **`requestId` 幂等缓存未实现。** 当前是关联键，不是去重保证。
-3. **没有模型侧 `browser` 工具。** 调用必须来自可信 sidecar；模型不能直接触达 wire。
+3. **模型侧 `browser` 工具是宿主产品扩展，不是 sidecar。** 模型不能直接触达 wire（它需要
+   每进程 secret 与可信信封）；模型可调用宿主注册的产品扩展工具 `browser`（`browser.use`，
+   封闭的 15 个 BrowserPort 动作、可信身份与默认 profile 绑定、`needs_human`/`resume`、
+   `unknown_outcome`/`journalId`），与 wire 共享同一宿主执行器、审计与租约。未绑定真实
+   adapter 时，该工具每个动作都返回类型化、不可重试的 `adapter_unavailable`（fail-closed）。
+   API key 与信封仍只属于可信 sidecar。见 `site/docs/harness/browser-port.md` §10。
 4. **CA/USB 不支持**，CAPTCHA 求解是人的动作；bid pack 必须声明这些限制，见
    [`docs/LENS-BID-PACK-LIMITATIONS.md`](LENS-BID-PACK-LIMITATIONS.md)。
 
@@ -234,4 +239,4 @@ Issue #4 的剩余两项（离线队列、平台变更检测）是**有意的范
 - bid pack 限制：[`docs/LENS-BID-PACK-LIMITATIONS.md`](LENS-BID-PACK-LIMITATIONS.md)
 - OpenSpec change：`openspec/changes/keel-browser-port/`
 - 契约源码：`internal/browserport/`（v1 wire、租约、journal、审计、mock）
-- 宿主装配：`cmd/keel/browser_port.go`、`cmd/keel/serve.go`
+- 宿主装配：`cmd/keel/browser_port.go`、`cmd/keel/browser_tool.go`、`cmd/keel/serve.go`

@@ -47,7 +47,7 @@ const superagentModeID = collab.ModeSuperagent
 // The caller parses the config once: the same cfg decides whether the plugin is
 // disabled and supplies the WorkerBot the board importer must stamp on an
 // imported ticket.
-func newSuperagentRuntime(ctx context.Context, cfg superagentConfig, tenantID uuid.UUID, st *store.Store, domain *superagentstore.Store, registry *collab.ModeRegistry, bridge *accesswire.Bridge, subagents *harnessext.SubagentRunner, starter *harnessext.TurnStarter, changed func(uuid.UUID), log *slog.Logger) (*superagent.Orchestrator, error) {
+func newSuperagentRuntime(ctx context.Context, cfg superagentConfig, tenantID uuid.UUID, st *store.Store, domain *superagentstore.Store, registry *collab.ModeRegistry, bridge *accesswire.Bridge, subagents *harnessext.SubagentRunner, starter *harnessext.TurnStarter, changed func(uuid.UUID), stopSuperagentRenewals func(tenantID, sessionID string), log *slog.Logger) (*superagent.Orchestrator, error) {
 	if !cfg.Enabled {
 		return nil, nil
 	}
@@ -190,7 +190,7 @@ func newSuperagentRuntime(ctx context.Context, cfg superagentConfig, tenantID uu
 		Sessions: domain, Audit: audit, Outbox: outbox,
 		WorkerWatcher:       superagentWorkerWatcher{ctx: ctx, store: domain, runner: subagents, log: log},
 		WorkerInspector:     superagentWorkerInspector{runs: storeSessions{Store: st}, runner: subagents},
-		WorkerTreeCanceller: superagentTreeCanceller{runner: subagents},
+		WorkerTreeCanceller: superagentTreeCanceller{runner: subagents, stopRenewals: stopSuperagentRenewals},
 		Slots:               superagent.NewSlots(domain, superagent.SlotPolicy{Max: cfg.Slots, HumanReserved: cfg.HumanSlots}),
 		// The console answer/resume/stop loop has its own authorization seam. It
 		// is the caller's authenticated task.write grant at tenant scope; the
@@ -297,13 +297,30 @@ func (o superagentOperator) AuthorizeTaskWrite(ctx context.Context, tenantID uui
 // seams together cover every descendant.
 type superagentTreeCanceller struct {
 	runner *harnessext.SubagentRunner
+	// stopRenewals stops a pending BrowserPort needs_human lease renewal for a
+	// stopped worker session (and its cancelled/settled descendants). Nil is a
+	// no-op; the runner's SessionStopped hook normally covers each cancelOne,
+	// and this seam also covers a nil runner or a root cancel error.
+	stopRenewals func(tenantID, sessionID string)
 }
 
 func (c superagentTreeCanceller) CancelTree(ctx context.Context, tenantID, sessionID uuid.UUID, reason string) error {
 	if c.runner == nil {
+		if c.stopRenewals != nil {
+			c.stopRenewals(tenantID.String(), sessionID.String())
+		}
 		return nil
 	}
 	result, err := c.runner.CancelSubtree(ctx, tenantID, sessionID, reason)
+	if c.stopRenewals != nil {
+		stopped := append(append([]string(nil), result.CancelledIDs...), result.SettledIDs...)
+		if len(stopped) == 0 {
+			stopped = []string{sessionID.String()}
+		}
+		for _, id := range stopped {
+			c.stopRenewals(tenantID.String(), id)
+		}
+	}
 	if err != nil {
 		return err
 	}
