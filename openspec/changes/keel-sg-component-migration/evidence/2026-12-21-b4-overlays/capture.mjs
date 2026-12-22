@@ -63,12 +63,12 @@ const only = arg("only", null);
 const viewportFilter = arg("viewports", null);
 const themeFilter = arg("themes", null);
 const beforeDir = path.resolve(arg("before", process.env.KEEL_B4_BEFORE_BUILD || "/private/tmp/keel-b4-builds2/before/Keel"));
-const afterDir = path.resolve(arg("after", process.env.KEEL_B4_AFTER_BUILD || "/private/tmp/keel-b4-builds2/after/Keel"));
+const afterDir = path.resolve(arg("after", process.env.KEEL_B4_AFTER_BUILD || "/private/tmp/keel-b4-builds3/after/Keel"));
 // The standalone preview package (web/kit/nsh.json): its `?mode=canvas` host is
 // the only place a real component's forced-open state can be captured. The
 // product `/kit` route mounts the gallery only.
 const beforePreviewDir = path.resolve(arg("before-preview", "/private/tmp/keel-b4-builds2/before-kit/KitGallery"));
-const afterPreviewDir = path.resolve(arg("after-preview", "/private/tmp/keel-b4-builds2/after-kit/KitGallery"));
+const afterPreviewDir = path.resolve(arg("after-preview", "/private/tmp/keel-b4-builds3/after-kit/KitGallery"));
 const baseCommitInput = arg("base-commit", "6544183a");
 const baseCommit = (() => { try { return execFileSync("git", ["-C", REPO, "rev-parse", `${baseCommitInput}^{commit}`], { encoding: "utf8" }).trim(); } catch { return baseCommitInput; } })();
 const codeCommit = arg("code-commit", execFileSync("git", ["-C", REPO, "rev-parse", "HEAD"], { encoding: "utf8" }).trim());
@@ -1385,6 +1385,7 @@ async function main() {
       ["sg-v2.1.0 Dialog/Sheet single construction (overlay.test.tsx mount counters 1/2, never 4)", "src/ui/kit/components/overlay.test.tsx", ["--target", "tui", "src/ui/kit/components/overlay.test.tsx"]],
       ["sg-v2.1.0 single construction on the real Bot grant Sheet (sandbox-grants.tui.test.tsx bot-sheet reads 1/1 then 2/2)", "src/screens/sandbox-grants.tui.test.tsx", ["--target", "tui", "src/screens/sandbox-grants.tui.test.tsx"]],
       ["web-extras regression: groups-ledger.web.test.tsx (LedgerSheet diff geometry inside sg Sheet group-ledger-sheet-body)", "src/screens/books/groups-ledger.web.test.tsx", ["src/screens/books/groups-ledger.web.test.tsx"]],
+      ["review round 2 A-axis P1: settings-provider-add.test.tsx busy close guard keeps dialog / free close dismisses", "src/screens/settings-provider-add.test.tsx", ["--target", "tui", "src/screens/settings-provider-add.test.tsx"]],
     ]) {
       const run = spawnSync("nsh", ["test", ...args], { cwd: path.join(REPO, "web"), env: probeEnv, encoding: "utf8", timeout: 420000 });
       const tail = (run.stdout ?? "").split("\n").filter((line) => /tests: .*passed|single|单次构造|construct once|bot=|mounts:|HEADLESS:/.test(line)).slice(-4).join(" | ");
@@ -1414,6 +1415,7 @@ async function main() {
         "Dialog: size default -> md; nav/navWidth (no product use), fill (MCP fullscreen uses width/maxWidth/maxHeight), showClose (sg always renders its own control), explicit close flags and style are dropped; sg's panel is centred and 420/360/640 wide.",
         "Dialog: sg names a dialog from its title and has no accessibilityLabel; the three custom-label sites (command-palette, model-picker, MCP app view) keep their visible title as the name (accepted Owner residual).",
         "Dialog (command palette spike): the titleless zero-padding card becomes sg's native titled header + close control and the sg Command's own glass pane; no Keel modal paint (accepted sg-native look).",
+        "Dialog close guard (review round 2 A-axis P1): base closeOnEscape/closeOnBackdropPress flags have no sg prop. ProviderAddDialog passes the adapter's optional closeGuard={providerAddFlowBusy}: a refused user close pulses the adapter's controlled open false->true so the same sg Dialog re-opens while the busy flow refuses closeProviderAdd (no sg fork, no paint; pinned by settings-provider-add.test.tsx busy/free close cases run inside this capture).",
         "AlertDialog: destructive -> tone=destructive; size maps ButtonSize (sm/lg pass, default/field -> md); close flags are sg defaults; a confirm also passes through the dialog close notification, so onCancel handlers stay idempotent.",
         "Sheet: showClose/onClose/close flags/style are dropped; the product's sheet height/maxHeight styles are gone (sg's own panel sizing). An inner flex Scroll cannot resolve against sg's body on the TUI; sheet bodies bound it with a window-based maxHeight on the Keel ScrollArea (layout only).",
         "Sheet: the released Drawer was evaluated and not used (every Keel sheet names its side; no use case is replaced, no duplicate).",

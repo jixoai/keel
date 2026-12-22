@@ -2,8 +2,8 @@
   "change": "keel-sg-component-migration",
   "slice": "S3 B4 overlay components (#528 #519)",
   "ownerRule": "Pinned sg-v2.1.0 (a5e55c8de29d9b78e6f7f03eb5c353fa698156ce) consumed as-is; no Keel surface/ink/geometry/radius/shadow override; layout-only wrappers only (Owner 2026-12-19).",
-  "generatedAt": "2026-12-22T15:37:07.151Z",
-  "codeCommit": "a160412e2fa7f4d34b04bdacb7e372a8bc1e4485",
+  "generatedAt": "2026-12-22T17:24:32.724Z",
+  "codeCommit": "7f812b57ebbe47096789d289edaa0f7a0f60d063",
   "baseCommit": "6544183a2c7aa4de4bf2993798fafd2571e7a957",
   "diffBaseCommit": "6544183a",
   "sourceDirtyAtCapture": [],
@@ -16,9 +16,9 @@
       }
     },
     "after": {
-      "commit": "a160412e2fa7f4d34b04bdacb7e372a8bc1e4485",
+      "commit": "7f812b57ebbe47096789d289edaa0f7a0f60d063",
       "package": {
-        "sha256": "87b6f2e66bdbaa6f007e2fd64586dc01abecc3bd3b342420d12d96c117a8ba50",
+        "sha256": "6f9a517caefe6f00190100615179bf4d04f2c9c6964794e690773299dff4a56f",
         "files": 83
       }
     }
@@ -60,6 +60,7 @@
       "Dialog: size default -> md; nav/navWidth (no product use), fill (MCP fullscreen uses width/maxWidth/maxHeight), showClose (sg always renders its own control), explicit close flags and style are dropped; sg's panel is centred and 420/360/640 wide.",
       "Dialog: sg names a dialog from its title and has no accessibilityLabel; the three custom-label sites (command-palette, model-picker, MCP app view) keep their visible title as the name (accepted Owner residual).",
       "Dialog (command palette spike): the titleless zero-padding card becomes sg's native titled header + close control and the sg Command's own glass pane; no Keel modal paint (accepted sg-native look).",
+      "Dialog close guard (review round 2 A-axis P1): base closeOnEscape/closeOnBackdropPress flags have no sg prop. ProviderAddDialog passes the adapter's optional closeGuard={providerAddFlowBusy}: a refused user close pulses the adapter's controlled open false->true so the same sg Dialog re-opens while the busy flow refuses closeProviderAdd (no sg fork, no paint; pinned by settings-provider-add.test.tsx busy/free close cases run inside this capture).",
       "AlertDialog: destructive -> tone=destructive; size maps ButtonSize (sm/lg pass, default/field -> md); close flags are sg defaults; a confirm also passes through the dialog close notification, so onCancel handlers stay idempotent.",
       "Sheet: showClose/onClose/close flags/style are dropped; the product's sheet height/maxHeight styles are gone (sg's own panel sizing). An inner flex Scroll cannot resolve against sg's body on the TUI; sheet bodies bound it with a window-based maxHeight on the Keel ScrollArea (layout only).",
       "Sheet: the released Drawer was evaluated and not used (every Keel sheet names its side; no use case is replaced, no duplicate).",
@@ -16637,7 +16638,7 @@
     {
       "name": "before/after packaged bundles differ",
       "pass": true,
-      "detail": "fb36d74b70 != 87b6f2e66b"
+      "detail": "fb36d74b70 != 6f9a517cae"
     },
     {
       "name": "alert-dialog-confirm special and kit-alert-dialog render the same sg state (byte-equal disclosed)",
@@ -16662,26 +16663,31 @@
     {
       "name": "sg-v2.1.0 Dialog/Sheet single construction (overlay.test.tsx mount counters 1/2, never 4)",
       "pass": true,
-      "detail": "exit=0; ✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Dialog / AlertDialog / Sheet 打开与关闭 (2.9s)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Popover / DropdownMenu / ContextMenu 交互 (1.9s)\n✓ Src/ui/"
+      "detail": "exit=0; ✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Dialog / AlertDialog / Sheet 打开与关闭 (3.1s)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Popover / DropdownMenu / ContextMenu 交互 (2.0s)\n✓ Src/ui/"
     },
     {
       "name": "sg-v2.1.0 single construction on the real Bot grant Sheet (sandbox-grants.tui.test.tsx bot-sheet reads 1/1 then 2/2)",
       "pass": true,
-      "detail": "exit=0; ✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——成功态列出授权、设备与所有者，并可移除 (700ms)\n✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——添加一个 Sandbox 走服务端并重读列表 (1.3s)\n✓ Src/screens/sandbo"
+      "detail": "exit=0; ✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——成功态列出授权、设备与所有者，并可移除 (711ms)\n✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——添加一个 Sandbox 走服务端并重读列表 (1.4s)\n✓ Src/screens/sandbo"
     },
     {
       "name": "web-extras regression: groups-ledger.web.test.tsx (LedgerSheet diff geometry inside sg Sheet group-ledger-sheet-body)",
       "pass": true,
-      "detail": "exit=0; ✓ Bundled src/screens/native-target-probe.harness.tsx (446024 B in 7.1 ms)\n✓ Bundled App.tsx (5086451 B in 257.2 ms)\n✓ Src/screens/books/groups-ledger.web.test.tsx › HEADLESS: LedgerSheet diff ScrollA"
+      "detail": "exit=0; ✓ Bundled src/screens/native-target-probe.harness.tsx (446024 B in 6.9 ms)\n✓ Bundled App.tsx (5086908 B in 256.1 ms)\n✓ Src/screens/books/groups-ledger.web.test.tsx › HEADLESS: LedgerSheet diff ScrollA"
+    },
+    {
+      "name": "review round 2 A-axis P1: settings-provider-add.test.tsx busy close guard keeps dialog / free close dismisses",
+      "pass": true,
+      "detail": "exit=0; ✓ Src/screens/settings-provider-add.test.tsx › TUI: 添加 Provider——首屏是可搜索的预设网格，含自定义/导入入口 (7.4s)\n✓ Src/screens/settings-provider-add.test.tsx › TUI: 添加 Provider——预设区域切换后地址跟随，自定义无密钥路径可完成 (10.6s)\n✓ Src/scr"
     }
   ],
   "summary": {
     "captures": 516,
     "matrixCaptures": 224,
-    "assertions": 3317,
+    "assertions": 3318,
     "failed": 0,
     "uncovered": [],
-    "changedFiles": 75,
+    "changedFiles": 77,
     "differingCells": {
       "kit": 8,
       "kit-alert-dialog": 8,
@@ -17196,6 +17202,22 @@
     },
     {
       "path": "web/src/screens/settings-models.test.tsx",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Test/harness only (B4 TUI/selector migration or the sg-v2.1.0 single-construction probe); no product pixels.",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
+      "path": "web/src/screens/settings-models.web.test.tsx",
+      "kind": "exempt",
+      "exemptionType": "type 1",
+      "proof": "Test/harness only (B4 TUI/selector migration or the sg-v2.1.0 single-construction probe); no product pixels.",
+      "registrant": "wedge1",
+      "date": "2026-12-21"
+    },
+    {
+      "path": "web/src/screens/settings-provider-add.test.tsx",
       "kind": "exempt",
       "exemptionType": "type 1",
       "proof": "Test/harness only (B4 TUI/selector migration or the sg-v2.1.0 single-construction probe); no product pixels.",
@@ -40513,7 +40535,7 @@
     }
   ],
   "coverage": {
-    "codeCommit": "a160412e2fa7f4d34b04bdacb7e372a8bc1e4485",
+    "codeCommit": "7f812b57ebbe47096789d289edaa0f7a0f60d063",
     "baseCommit": "6544183a2c7aa4de4bf2993798fafd2571e7a957",
     "sourceDirtyAtCapture": [],
     "builds": {
@@ -40525,9 +40547,9 @@
         }
       },
       "after": {
-        "commit": "a160412e2fa7f4d34b04bdacb7e372a8bc1e4485",
+        "commit": "7f812b57ebbe47096789d289edaa0f7a0f60d063",
         "package": {
-          "sha256": "87b6f2e66bdbaa6f007e2fd64586dc01abecc3bd3b342420d12d96c117a8ba50",
+          "sha256": "6f9a517caefe6f00190100615179bf4d04f2c9c6964794e690773299dff4a56f",
           "files": 83
         }
       }
@@ -41053,6 +41075,20 @@
       },
       {
         "file": "web/src/screens/settings-models.test.tsx",
+        "type": "type 1",
+        "proof": "Test/harness only (B4 TUI/selector migration or the sg-v2.1.0 single-construction probe); no product pixels.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/settings-models.web.test.tsx",
+        "type": "type 1",
+        "proof": "Test/harness only (B4 TUI/selector migration or the sg-v2.1.0 single-construction probe); no product pixels.",
+        "registrant": "wedge1",
+        "date": "2026-12-21"
+      },
+      {
+        "file": "web/src/screens/settings-provider-add.test.tsx",
         "type": "type 1",
         "proof": "Test/harness only (B4 TUI/selector migration or the sg-v2.1.0 single-construction probe); no product pixels.",
         "registrant": "wedge1",
@@ -57720,7 +57756,7 @@
       {
         "name": "before/after packaged bundles differ",
         "pass": true,
-        "detail": "fb36d74b70 != 87b6f2e66b"
+        "detail": "fb36d74b70 != 6f9a517cae"
       },
       {
         "name": "alert-dialog-confirm special and kit-alert-dialog render the same sg state (byte-equal disclosed)",
@@ -57745,17 +57781,22 @@
       {
         "name": "sg-v2.1.0 Dialog/Sheet single construction (overlay.test.tsx mount counters 1/2, never 4)",
         "pass": true,
-        "detail": "exit=0; ✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Dialog / AlertDialog / Sheet 打开与关闭 (2.9s)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Popover / DropdownMenu / ContextMenu 交互 (1.9s)\n✓ Src/ui/"
+        "detail": "exit=0; ✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Dialog / AlertDialog / Sheet 打开与关闭 (3.1s)\n✓ Src/ui/kit/components/overlay.test.tsx › TUI: C4 Popover / DropdownMenu / ContextMenu 交互 (2.0s)\n✓ Src/ui/"
       },
       {
         "name": "sg-v2.1.0 single construction on the real Bot grant Sheet (sandbox-grants.tui.test.tsx bot-sheet reads 1/1 then 2/2)",
         "pass": true,
-        "detail": "exit=0; ✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——成功态列出授权、设备与所有者，并可移除 (700ms)\n✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——添加一个 Sandbox 走服务端并重读列表 (1.3s)\n✓ Src/screens/sandbo"
+        "detail": "exit=0; ✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——成功态列出授权、设备与所有者，并可移除 (711ms)\n✓ Src/screens/sandbox-grants.tui.test.tsx › TUI: 项目 Sandbox——添加一个 Sandbox 走服务端并重读列表 (1.4s)\n✓ Src/screens/sandbo"
       },
       {
         "name": "web-extras regression: groups-ledger.web.test.tsx (LedgerSheet diff geometry inside sg Sheet group-ledger-sheet-body)",
         "pass": true,
-        "detail": "exit=0; ✓ Bundled src/screens/native-target-probe.harness.tsx (446024 B in 7.1 ms)\n✓ Bundled App.tsx (5086451 B in 257.2 ms)\n✓ Src/screens/books/groups-ledger.web.test.tsx › HEADLESS: LedgerSheet diff ScrollA"
+        "detail": "exit=0; ✓ Bundled src/screens/native-target-probe.harness.tsx (446024 B in 6.9 ms)\n✓ Bundled App.tsx (5086908 B in 256.1 ms)\n✓ Src/screens/books/groups-ledger.web.test.tsx › HEADLESS: LedgerSheet diff ScrollA"
+      },
+      {
+        "name": "review round 2 A-axis P1: settings-provider-add.test.tsx busy close guard keeps dialog / free close dismisses",
+        "pass": true,
+        "detail": "exit=0; ✓ Src/screens/settings-provider-add.test.tsx › TUI: 添加 Provider——首屏是可搜索的预设网格，含自定义/导入入口 (7.4s)\n✓ Src/screens/settings-provider-add.test.tsx › TUI: 添加 Provider——预设区域切换后地址跟随，自定义无密钥路径可完成 (10.6s)\n✓ Src/scr"
       }
     ],
     "residuals": {
@@ -57763,6 +57804,7 @@
         "Dialog: size default -> md; nav/navWidth (no product use), fill (MCP fullscreen uses width/maxWidth/maxHeight), showClose (sg always renders its own control), explicit close flags and style are dropped; sg's panel is centred and 420/360/640 wide.",
         "Dialog: sg names a dialog from its title and has no accessibilityLabel; the three custom-label sites (command-palette, model-picker, MCP app view) keep their visible title as the name (accepted Owner residual).",
         "Dialog (command palette spike): the titleless zero-padding card becomes sg's native titled header + close control and the sg Command's own glass pane; no Keel modal paint (accepted sg-native look).",
+        "Dialog close guard (review round 2 A-axis P1): base closeOnEscape/closeOnBackdropPress flags have no sg prop. ProviderAddDialog passes the adapter's optional closeGuard={providerAddFlowBusy}: a refused user close pulses the adapter's controlled open false->true so the same sg Dialog re-opens while the busy flow refuses closeProviderAdd (no sg fork, no paint; pinned by settings-provider-add.test.tsx busy/free close cases run inside this capture).",
         "AlertDialog: destructive -> tone=destructive; size maps ButtonSize (sm/lg pass, default/field -> md); close flags are sg defaults; a confirm also passes through the dialog close notification, so onCancel handlers stay idempotent.",
         "Sheet: showClose/onClose/close flags/style are dropped; the product's sheet height/maxHeight styles are gone (sg's own panel sizing). An inner flex Scroll cannot resolve against sg's body on the TUI; sheet bodies bound it with a window-based maxHeight on the Keel ScrollArea (layout only).",
         "Sheet: the released Drawer was evaluated and not used (every Keel sheet names its side; no use case is replaced, no duplicate).",
