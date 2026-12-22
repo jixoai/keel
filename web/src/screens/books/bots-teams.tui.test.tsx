@@ -634,8 +634,16 @@ test("TUI: 运行页四档——768 检查器入口、390 时间线与检查器 
   await pad.waitFor("id:teams-head");
   await pad.press("label:打开团队 客服团队");
   await pad.waitFor("id:team-roster");
-  // Narrow TeamSummary mounts the sg Segmented section switch with item testIDs.
+  // Narrow TeamSummary mounts the sg Segmented section switch with item testIDs;
+  // pressing 记录 switches the section and the selected state.
   expect(pad.shows("id:team-segment-roster")).toBe(true);
+  expect(pad.accessibility("id:team-segment-roster")?.selected).toBe(true);
+  await pad.press("id:team-segment-records");
+  await pad.waitFor("id:team-records");
+  expect(pad.accessibility("id:team-segment-records")?.selected).toBe(true);
+  expect(pad.accessibility("id:team-segment-roster")?.selected).toBe(false);
+  await pad.press("id:team-segment-roster");
+  await pad.waitFor("id:team-roster");
   await pad.press("id:team-start");
   await pad.waitFor("id:team-start-dialog");
   await pad.press("id:team-start-dialog-confirm");

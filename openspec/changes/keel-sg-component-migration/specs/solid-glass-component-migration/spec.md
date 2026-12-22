@@ -240,7 +240,7 @@ rewrite, and no batch edits another batch's components or shell files.
   title/description/icon, Segmented 36pt tray + no per-item a11y label,
   Tabs `wrap`→`scrollable` + no deep-link reveal/per-tab underline, sg Tab's
   accessible name is its visible label only (task-panel counts are separate
-  visible text — recorded AT residual), tab touch height 44/38→30 and
+  visible text — recorded AT residual), tab touch 44/38→30 high and 44→36 wide, and
   Segmented tray 34/44→36, one horizontal ScrollArea moved to `nsh` `Scroll`,
   model-picker `fade` dropped; Collapsible `testID` lands on the disclosure
   panel (trigger pressed by its accessible label — external automation

@@ -20,7 +20,6 @@
 // patch.
 import { afterEach, expect, open, test } from "nsh/test";
 import { openPrimaryNav, openSettings } from "../shell-test-helpers";
-import { token } from "nsh";
 import { setLocale } from "nsh/i18n";
 
 const zh = () => setLocale("zh-CN");
@@ -237,8 +236,10 @@ test("WEB: 390 队列——5 主 tab + 5 子 chips，未见挤压或裁切，子
     expect(tab!.clipped).toBe(false);
     expect(tab!.x).toBeGreaterThanOrEqual(tablist!.x);
     expect(right(tab!)).toBeLessThanOrEqual(right(tablist!));
-    expect(tab!.height).toBeLessThanOrEqual(45);
-    expect(tab!.width).toBeGreaterThanOrEqual(44);
+    // sg Tab is 30pt high with no minWidth (36pt wide for a 2-char label at
+    // 390); accepted 44 -> 36 width / 44 -> 30 height delta. Still a real box.
+    expect(tab!.height).toBeLessThanOrEqual(32);
+    expect(tab!.width).toBeGreaterThan(0);
     rows.add(tab!.y);
   }
   // sg Tabs is one horizontal (scrollable on phones) row, not a wrapped list.
@@ -432,7 +433,7 @@ const heightOf = (view: Awaited<ReturnType<typeof openBoard>>, selector: string)
   return box!.height;
 };
 
-test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 38 / dense 34）", async () => {
+test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 30 / dense 34）", async () => {
   const view = await openBoard(1440);
   if (!(await browserTarget(view))) return;
   await view.waitFor("id:board-row-812", { timeout: 20_000 });
@@ -463,7 +464,7 @@ test("WEB: 1440 控件按角色落到 sg 尺寸（按钮 34 / tabs 38 / dense 34
   expect(heightOf(view, "id:board-new-task-submit")).toBe(34);
 }, 120_000);
 
-test("WEB: 390 触控——同一组控件都清过 44px 下限", async () => {
+test("WEB: 390 触控——同一组控件都清过 44px 下限（sg tab 30 高 / 36 宽 delta）", async () => {
   const view = await openBoard(390);
   if (!(await browserTarget(view))) return;
   await view.waitFor("id:board-row-812", { timeout: 20_000 });

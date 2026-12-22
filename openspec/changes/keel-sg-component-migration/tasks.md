@@ -539,8 +539,8 @@ their then-current wording.
 - [x] B3.10 Evidence + review: script-generated before/after per changed file
   at 390/768/1024/1440 × light/dark (+ TUI), `UNCOVERED=0`,
   `sourceDirtyAtCapture` recorded; no style overrides; independent A/B/C +
-  fresh vision PASS, P0/P1 zero; all §7 gates; commit/PR open for review (no
-  merge).
+  **non-vision fallback PASS (vision model disabled, fde2e #130)**, P0/P1
+  zero; all §7 gates; commit/PR open for review (no merge).
 
 ## B4. Overlay components (subagent `s3-b4-overlays`)
 
