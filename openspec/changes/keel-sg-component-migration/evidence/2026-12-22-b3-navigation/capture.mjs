@@ -659,10 +659,13 @@ async function captureMatrix(chrome, phase, baseUrl) {
             await chrome.wait('document.querySelector(\'[data-testid="command-palette"]\')', 10000);
           }
           if (screen.scrollTo) {
-            await chrome.evaluate(`(() => {
+            const scrolled = await chrome.evaluate(`(() => {
               const el = document.querySelector(${JSON.stringify(screen.scrollTo)});
-              if (el) el.scrollIntoView({ block: "center", inline: "nearest" });
-            })()`).catch(() => {});
+              if (!el) return false;
+              el.scrollIntoView({ block: "center", inline: "nearest" });
+              return true;
+            })()`);
+            if (!scrolled) throw new Error(`scrollTo target missing for ${screen.id}: ${screen.scrollTo}`);
             await pause(350);
           }
           await pause(650);
@@ -742,10 +745,10 @@ const EXEMPTIONS = {
   "scripts/ui-alignment.mjs": ["type 1", "Gate only: retires the Segmented size/field-shell rules (sg Segmented has one fixed tray and no size/height prop); --self-test PASS."],
   "web/kit/kit-registry.generated.tsx": ["type 1", "Generated beside its input by web/kit/gen-registry.mjs; --check PASS (kit+preview+pages byte-identical)."],
   "web/kit/preview/preview-manifest.tsx": ["type 1", "Metadata for the standalone ComponentsPreview host (web/preview-app.tsx); the product bundle mounts the kit-only gallery. gen-registry --check + preview-boundary prove the manifest/registry/page coverage consistency."],
-  "web/src/screens/books/bots.tsx": ["type 2", "The Bot detail page (/bots/<id>) is not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:240 presses bot-tab-capabilities (and :440/:573 cover bot-tab-identity/sessions; :556 the 390 bot-segment strip)."],
-  "web/src/screens/books/run.tsx": ["type 2", "The Bot run page is opened through a team start, not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:489-496 presses run-inspector-tab-tools and run-mode-graph/lanes in case \"运行页——泳道…\"; :631 covers the 768/390 inspector entry."],
+  "web/src/screens/books/bots.tsx": ["type 2", "The Bot detail page (/bots/<id>) is not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:414 presses bot-tab-identity and :573 bot-tab-sessions; :561 covers the 390/768 bot-segment strip."],
+  "web/src/screens/books/run.tsx": ["type 2", "The Bot run page is opened through a team start, not scripted in this matrix. Real coverage: bots-teams.tui.test.tsx:490 presses run-inspector-tab-tools and :496/:499 run-mode-graph/lanes in case \"运行页——泳道…\"; :633 covers the 768/390 inspector entry."],
   "web/src/screens/books/task-panel.tsx": ["type 2", "The task panel mounts inside a board/bot route, not scripted here. Real coverage: task-panel.tui.test.tsx case \"TUI: 运行页的任务面板入口——真实读数，图里有根卡、成员与分叉原点\" asserts the task-panel-section Segmented and its counts."],
-  "web/src/screens/books/teams.tsx": ["type 2", "The narrow team detail mounts the team-segment Segmented. Real coverage: bots-teams.tui.test.tsx:639-646 presses team-segment-records and asserts selection in case \"运行页四档…\"; table-geometry.tui.test.tsx:81-88 covers the teams table tracks."],
+  "web/src/screens/books/teams.tsx": ["type 2", "The narrow team detail mounts the team-segment Segmented. Real coverage: bots-teams.tui.test.tsx:641-645 presses team-segment-records and asserts selection in case \"运行页四档…\"; table-geometry.tui.test.tsx:81-88 covers the teams table tracks."],
   "web/src/screens/settings-credential.tsx": ["type 2", "The credential reference editor lives inside the provider config dialog, not scripted here. Real coverage: settings-models.test.tsx:215 case \"TUI: 凭据——直接粘贴密钥保存后输入框清空，显示掩码预览与「已保存」\" presses label:服务密钥 (the Segmented mode switch)."],
   "web/src/screens/model-picker.tsx": ["type 2", "The session model-picker dialog is opened by an interaction not scripted in the matrix; its ScrollArea fade removal is covered by the settings-models/web tests and the dialog TUI tests."],
   "web/src/surfaces/image/index.tsx": ["type 2", "The image surface mounts only for an image attachment; the fixture conversation does not open one. Its Breadcrumb/Tabs/Collapsible are covered by image.test.tsx."],
