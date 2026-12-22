@@ -16,6 +16,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/jixoai/keel/internal/store/pgadapter"
+	"github.com/jixoai/keel/internal/store/storage"
 )
 
 func mcpOAuthTestStore(t *testing.T) (*Store, uuid.UUID) {
@@ -729,5 +733,200 @@ func TestMCPOAuthCredentialsBoundToRow(t *testing.T) {
 	}
 	if _, err := st.LoadMCPOAuthCredentials(ctx, otherTenant, server, box); err == nil {
 		t.Fatal("ciphertext decrypted for another tenant")
+	}
+}
+
+// retryFakeResult is a storage.Result with a fixed RowsAffected.
+type retryFakeResult int64
+
+func (r retryFakeResult) RowsAffected() int64 { return int64(r) }
+
+// retryFakeDB fails Exec/Begin with a chosen SQLSTATE a bounded number of
+// times, then succeeds. It proves the MCP OAuth pending retry classification
+// and attempt budget without a PostgreSQL server.
+type retryFakeDB struct {
+	storage.DB
+	execFailures int
+	execCalls    int
+	rows         int64
+
+	beginFailures int
+	beginCalls    int
+	txExecFails   int
+	txExecCalls   int
+	txPermanent   error
+}
+
+func (d *retryFakeDB) Exec(context.Context, string, ...any) (storage.Result, error) {
+	d.execCalls++
+	if d.execFailures > 0 {
+		d.execFailures--
+		return nil, pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
+	}
+	return retryFakeResult(d.rows), nil
+}
+
+func (d *retryFakeDB) Begin(context.Context) (storage.Tx, error) {
+	d.beginCalls++
+	if d.beginFailures > 0 {
+		d.beginFailures--
+		return nil, pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
+	}
+	return &retryFakeTx{db: d}, nil
+}
+
+type retryFakeTx struct {
+	storage.Tx
+	db *retryFakeDB
+}
+
+func (t *retryFakeTx) Exec(context.Context, string, ...any) (storage.Result, error) {
+	t.db.txExecCalls++
+	if t.db.txPermanent != nil {
+		return nil, t.db.txPermanent
+	}
+	if t.db.txExecFails > 0 {
+		t.db.txExecFails--
+		return nil, pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
+	}
+	return retryFakeResult(1), nil
+}
+
+func (t *retryFakeTx) Commit(context.Context) error   { return nil }
+func (t *retryFakeTx) Rollback(context.Context) error { return nil }
+
+func TestMCPOAuthPendingRetryClassification(t *testing.T) {
+	for _, code := range []string{"40P01", "40001", "55P03", "57014"} {
+		calls := 0
+		err := retryMCPOAuthPending(context.Background(), func() error {
+			calls++
+			if calls < 3 {
+				return fmt.Errorf("wrapped: %w", pgadapter.Classify(&pgconn.PgError{Code: code}))
+			}
+			return nil
+		})
+		if err != nil {
+			t.Errorf("code %s: retry returned %v, want nil after 3 calls", code, err)
+		}
+		if calls != 3 {
+			t.Errorf("code %s: calls = %d, want 3", code, calls)
+		}
+	}
+}
+
+func TestMCPOAuthPendingRetryStopsOnPermanentFailure(t *testing.T) {
+	calls := 0
+	permanent := pgadapter.Classify(&pgconn.PgError{Code: "23505"})
+	err := retryMCPOAuthPending(context.Background(), func() error {
+		calls++
+		return fmt.Errorf("wrapped: %w", permanent)
+	})
+	if err == nil || !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("error = %v, want wrapped ErrConflict", err)
+	}
+	if calls != 1 {
+		t.Fatalf("calls = %d, want 1 (no replay for a permanent failure)", calls)
+	}
+}
+
+func TestMCPOAuthPendingRetryBudgetIsBounded(t *testing.T) {
+	calls := 0
+	transient := pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
+	err := retryMCPOAuthPending(context.Background(), func() error {
+		calls++
+		return fmt.Errorf("wrapped: %w", transient)
+	})
+	if err == nil || !errors.Is(err, storage.ErrTransient) {
+		t.Fatalf("error = %v, want wrapped ErrTransient", err)
+	}
+	if calls != mcpOAuthPendingRetryAttempts {
+		t.Fatalf("calls = %d, want the %d-attempt budget", calls, mcpOAuthPendingRetryAttempts)
+	}
+}
+
+func TestMCPOAuthPendingRetryHonorsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	calls := 0
+	err := retryMCPOAuthPending(ctx, func() error {
+		calls++
+		return pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
+	}
+	if calls != 1 {
+		t.Fatalf("calls = %d, want 1 after cancellation", calls)
+	}
+}
+
+func TestMCPOAuthPendingPruneReplaysTransientFailure(t *testing.T) {
+	db := &retryFakeDB{execFailures: 2, rows: 7}
+	st := &Store{pool: db}
+	removed, err := st.PruneMCPOAuthPending(context.Background(), time.Now())
+	if err != nil {
+		t.Fatalf("prune: %v", err)
+	}
+	if removed != 7 {
+		t.Fatalf("removed = %d, want 7 from the successful replay", removed)
+	}
+	if db.execCalls != 3 {
+		t.Fatalf("exec calls = %d, want 3 (two deadlocks + one success)", db.execCalls)
+	}
+}
+
+func TestMCPOAuthPendingStartReplaysWholeTransaction(t *testing.T) {
+	db := &retryFakeDB{txExecFails: 1}
+	st := &Store{pool: db}
+	err := st.StartMCPOAuthPending(context.Background(), MCPOAuthPending{
+		TenantID: uuid.New(), Server: "retry-server", State: uuid.NewString(),
+		CodeVerifier: "verifier", RedirectURL: "https://app.example/callback",
+		AuthorizationURL: "https://auth.example/authorize", ExpiresAt: time.Now().Add(time.Minute),
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	if db.beginCalls != 2 {
+		t.Fatalf("begin calls = %d, want 2 (one aborted transaction + one replay)", db.beginCalls)
+	}
+	// Each attempt runs advisory lock, supersede and insert: 3 Execs per
+	// transaction, and the first transaction's deadlock aborts it at the first.
+	if db.txExecCalls != 4 {
+		t.Fatalf("tx exec calls = %d, want 4 (1 failed + 3 on the replay)", db.txExecCalls)
+	}
+}
+
+func TestMCPOAuthPendingStartReplaysBeginFailure(t *testing.T) {
+	db := &retryFakeDB{beginFailures: 1}
+	st := &Store{pool: db}
+	err := st.StartMCPOAuthPending(context.Background(), MCPOAuthPending{
+		TenantID: uuid.New(), Server: "retry-server", State: uuid.NewString(),
+		CodeVerifier: "verifier", RedirectURL: "https://app.example/callback",
+		AuthorizationURL: "https://auth.example/authorize", ExpiresAt: time.Now().Add(time.Minute),
+	})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	if db.beginCalls != 2 {
+		t.Fatalf("begin calls = %d, want 2 (one transient begin failure + one successful begin)", db.beginCalls)
+	}
+	if db.txExecCalls != 3 {
+		t.Fatalf("tx exec calls = %d, want 3 on the successful attempt", db.txExecCalls)
+	}
+}
+
+func TestMCPOAuthPendingStartDoesNotRetryPermanentFailure(t *testing.T) {
+	db := &retryFakeDB{txPermanent: pgadapter.Classify(&pgconn.PgError{Code: "23505"})}
+	st := &Store{pool: db}
+	err := st.StartMCPOAuthPending(context.Background(), MCPOAuthPending{
+		TenantID: uuid.New(), Server: "retry-server", State: uuid.NewString(),
+		CodeVerifier: "verifier", RedirectURL: "https://app.example/callback",
+		AuthorizationURL: "https://auth.example/authorize", ExpiresAt: time.Now().Add(time.Minute),
+	})
+	if !errors.Is(err, storage.ErrConflict) {
+		t.Fatalf("start error = %v, want wrapped ErrConflict", err)
+	}
+	if db.beginCalls != 1 || db.txExecCalls != 1 {
+		t.Fatalf("begin/tx exec calls = %d/%d, want 1/1 (permanent failure is not replayed)", db.beginCalls, db.txExecCalls)
 	}
 }
