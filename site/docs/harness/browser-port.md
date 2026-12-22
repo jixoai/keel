@@ -39,10 +39,10 @@ Content-Type: application/json
 
 - **Loopback only.** Both the `Host` header and the transport peer must be loopback;
   an empty or non-loopback value is refused before the secret is read
-  (`internal/browserport/wire.go:332`).
+  (`internal/browserport/wire.go:338`).
 - **Bounded.** The body is capped at 1 MiB and `deadlineMs` is bound to
   1–300 seconds (default 30 s) (`internal/browserport/wire.go:32`, `internal/browserport/wire.go:33`,
-  `internal/browserport/wire.go:370`).
+  `internal/browserport/wire.go:376`).
 - **Strict JSON.** Unknown fields, a wrong `v`, a wrong argument for the command and a
   malformed body are `invalid_request`; no adapter runs in the validation phase.
 - **One request shape.** There is no second in-process shape: the wire maps JSON directly
@@ -165,7 +165,7 @@ closed); two matching manifests or an ambiguous trusted-tool declaration fail st
 
 The host generates the loopback wire URL and the secret **before** `manager.Boot`, so a
 declaring sidecar's first process starts with the same secret the handler verifies
-(`cmd/keel/serve.go:3480`). A manifest that declares only one name fails activation with
+(`cmd/keel/serve.go:3509`). A manifest that declares only one name fails activation with
 the missing name in its diagnostics; a manifest that declares neither receives neither
 value. The host-env consumer is frozen to the one audience plugin after boot, so a later
 install cannot acquire the secret without a restart that re-derives the route.
